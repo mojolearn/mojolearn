@@ -1672,24 +1672,86 @@ int64_t mojolearn_member_shape(int64_t family, int64_t state, int64_t *features,
  * mojolearn_member_call_named RECORDS what it was sent ("member op=<op>" then "array X", "array y" and
  * "array sample_weight" as describe_array shows each: a vector of weights_len, or a described array with its shape,
  * then the keywords) and fits nothing. Read back with stub.last (the record of the last estimator call). */
+/* THE METHODS EVERY CLASS ANSWERS: fit, and the three canned operations an adapter presents rows from (predict: one
+ * value a row; transform: one value a row per X column; predict_proba: two values a row), and score (one number). Their
+ * forms come from mojolearn_member_call_form; their dst is written 1, 2, ... by mojolearn_member_call_named. */
+typedef struct {
+    const char *name;
+    int64_t op, inputs, output, rank;
+} stub_method;
+static const stub_method STUB_METHODS[] = {
+    {"fit", MOJOLEARN_OP_FIT,
+     MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF,
+     0},
+    {"predict", MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1},
+    {"transform", MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2},
+    {"predict_proba", MOJOLEARN_OP_PREDICT_PROBA, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2},
+    {"score", MOJOLEARN_OP_SCORE, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS,
+     MOJOLEARN_OUTPUT_SCALAR, 0},
+};
+#define STUB_N_METHODS ((int64_t)(sizeof STUB_METHODS / sizeof STUB_METHODS[0]))
+
+static const stub_method *stub_method_of(const char *method, int64_t index) {
+    for (int64_t k = 0; k < STUB_N_METHODS; ++k) {
+        if (method != NULL ? strcmp(method, STUB_METHODS[k].name) == 0 : index == k) return &STUB_METHODS[k];
+    }
+    return NULL;
+}
+
+static const stub_method *stub_method_by_op(int64_t op) {
+    for (int64_t k = 0; k < STUB_N_METHODS; ++k) {
+        if (STUB_METHODS[k].op == op) return &STUB_METHODS[k];
+    }
+    return NULL;
+}
+
+/* THE FORM OF THE COMING CALL of a canned operation (predict, transform, predict_proba): X's rows by 1, X's columns or
+ * 2, float64, at the method's rank, MOJOLEARN_CALL_FORM_DST, the same rank and extents in X's terms (words 8 ..). A fit
+ * output, a fit and any other operation are refused in words. */
+int64_t mojolearn_member_call_form(int64_t family, int64_t state, int64_t op, int64_t flags, const void *x,
+                                   int64_t rows, int64_t cols, int64_t x_dtype, const void *y, int64_t y_rows,
+                                   int64_t y_cols, int64_t y_dtype, int64_t n_keywords, int64_t *form) {
+    (void)family; (void)x; (void)x_dtype; (void)y; (void)y_cols; (void)y_dtype; (void)n_keywords;
+    if (form == NULL) return stub_fail(2, "mojolearn_member_call_form: form must not be NULL");
+    if (state_at(state) == NULL) return dead_state(state);
+    const stub_method *m = stub_method_by_op(op);
+    if (m == NULL || m->output != MOJOLEARN_OUTPUT_ROWS || (flags & 0xffff) != 0) {
+        return stub_fail(1, "NotImplementedError: mojolearn stub library: no canned form for op %lld (flags %lld)",
+                         (long long)op, (long long)flags);
+    }
+    int64_t n = x != NULL ? rows : y_rows;
+    int64_t width = op == MOJOLEARN_OP_PREDICT ? 1 : op == MOJOLEARN_OP_TRANSFORM ? (cols > 0 ? cols : 1) : 2;
+    for (int k = 0; k < MOJOLEARN_X_FORM_WORDS; ++k) form[k] = 0;
+    form[0] = n;
+    form[1] = width;
+    form[2] = MOJOLEARN_DTYPE_F64;
+    form[3] = m->rank;
+    form[4] = n;
+    form[5] = m->rank == 2 ? width : 0;
+    form[7] = MOJOLEARN_CALL_FORM_DST;
+    form[8] = m->rank;
+    form[9] = n;
+    form[10] = m->rank == 2 ? width : 0;
+    return 0;
+}
+
 int64_t mojolearn_estimator_method(const char *estimator, const char *method, int64_t index, char *name_buf,
                                    int64_t name_cap, int64_t *count, int64_t *op, int64_t *fit_output,
                                    int64_t *inputs, int64_t *output, int64_t *output_dtype, int64_t *role,
                                    int64_t *query) {
     (void)estimator;
-    if (count != NULL) *count = 1;
+    if (count != NULL) *count = STUB_N_METHODS;
     if (method == NULL && index == -1) return 0;
-    if ((method != NULL && strcmp(method, "fit") != 0) || (method == NULL && index != 0)) {
+    const stub_method *m = stub_method_of(method, index);
+    if (m == NULL) {
         return stub_fail(1, "AttributeError: the stub estimator has no method '%s'", method != NULL ? method : "?");
     }
-    if (name_buf != NULL && name_cap > 3) memcpy(name_buf, "fit", 4);
-    if (op != NULL) *op = MOJOLEARN_OP_FIT;
+    if (name_buf != NULL && name_cap > (int64_t)strlen(m->name)) memcpy(name_buf, m->name, strlen(m->name) + 1);
+    if (op != NULL) *op = m->op;
     if (fit_output != NULL) *fit_output = 0;
-    /* X, an optional y (a fit's y form is recorded: a vector [n] or an (n, 1) matrix) and sample weights */
-    if (inputs != NULL) {
-        *inputs = MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS;
-    }
-    if (output != NULL) *output = MOJOLEARN_OUTPUT_SELF;
+    /* fit: X, an optional y (a fit's y form is recorded: a vector [n] or an (n, 1) matrix) and sample weights */
+    if (inputs != NULL) *inputs = m->inputs;
+    if (output != NULL) *output = m->output;
     if (output_dtype != NULL) *output_dtype = -1;
     if (role != NULL) *role = 0;
     if (query != NULL) *query = -1;
@@ -1699,13 +1761,14 @@ int64_t mojolearn_estimator_method(const char *estimator, const char *method, in
 int64_t mojolearn_estimator_method_output(const char *estimator, const char *method, int64_t index, char *name_buf,
                                           int64_t cap, int64_t *n_outputs, int64_t *dtype, int64_t *rank) {
     (void)estimator; (void)index;
-    if (method == NULL || strcmp(method, "fit") != 0) {
+    const stub_method *m = method != NULL ? stub_method_of(method, -1) : NULL;
+    if (m == NULL) {
         return stub_fail(1, "AttributeError: the stub estimator has no method '%s'", method != NULL ? method : "?");
     }
-    if (name_buf != NULL && cap > 3) memcpy(name_buf, "fit", 4);
+    if (name_buf != NULL && cap > (int64_t)strlen(m->name)) memcpy(name_buf, m->name, strlen(m->name) + 1);
     if (n_outputs != NULL) *n_outputs = 1;
-    if (dtype != NULL) *dtype = -1;
-    if (rank != NULL) *rank = 0;
+    if (dtype != NULL) *dtype = m->output == MOJOLEARN_OUTPUT_ROWS ? MOJOLEARN_DTYPE_F64 : -1;
+    if (rank != NULL) *rank = m->rank;
     return 0;
 }
 
@@ -1722,15 +1785,29 @@ int64_t mojolearn_member_call_named(int64_t family, int64_t state, int64_t op,
                                     const int64_t *const *dst_shapes, const int64_t *dst_dtypes,
                                     int64_t flags, double *value, int64_t *result) {
     (void)family; (void)n_arrays; (void)array_keys; (void)arrays; (void)ranks; (void)shapes; (void)array_dtypes;
-    (void)n_dst; (void)dsts; (void)dst_ranks; (void)dst_shapes; (void)dst_dtypes; (void)flags;
+    (void)flags;
     if (result != NULL) *result = 0;
     if (state_at(state) == NULL) return dead_state(state);
+    /* a method's one dst (predict, transform, predict_proba: mojolearn_member_call_form's DST form) is written with the
+     * canned values 1, 2, ... in its dtype: nothing is computed, the caller reads what it allocated */
+    if (n_dst >= 1 && dsts != NULL && dsts[0] != NULL && dst_ranks != NULL && dst_shapes != NULL &&
+        dst_dtypes != NULL && !(dst_dtypes[0] & MOJOLEARN_LAYOUT_STRIDED)) {
+        int64_t count = 1;
+        for (int64_t k = 0; k < dst_ranks[0]; ++k) count *= dst_shapes[0] != NULL ? dst_shapes[0][k] : 0;
+        int64_t dt = dst_dtypes[0] & 0xff;
+        int64_t item = elem_bytes(dt);
+        if (item > 0) {
+            for (int64_t i = 0; i < count; ++i) {
+                put_elem((unsigned char *)dsts[0] + i * item, dt, (double)(i + 1), i + 1, 0);
+            }
+        }
+    }
     if (n_keywords > 0 && kinds == NULL) {
         return stub_fail(2, "mojolearn_member_call_named: kinds must not be NULL with n_keywords %lld", (long long)n_keywords);
     }
     sbuf rec = {0};
     sb_add(&rec, "member op=%lld\n", (long long)op);
-    if (x != NULL) {
+    if (x != NULL && (op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT)) {
         /* the shape mojolearn_member_shape answers after this call (a canned form of the call's own extents) */
         pthread_mutex_lock(&g_lock);
         sstate *fit_st = state_at(state);
