@@ -949,6 +949,14 @@ typedef struct mojolearn_device_array {
  * attribute read (mojolearn_estimator_attribute) (core/result_array.mojo `result_text_utf8`), so every adapter
  * decodes text strictly and no adapter has a policy of
  * its own. Bytes the caller must get back as they are travel as a byte string (MOJOLEARN_FIELD_BYTES). */
+/* THE CORE'S RULE FOR int64 ANSWERS: an int64 field (MOJOLEARN_DTYPE_I64: a count, an index, a parameter's int) is
+ * answered exactly, and no presentation rule is stated: every adapter returns its language's exact carrier of
+ * int64 (Python numpy.int64 / int, Go int64, Rust i64, C++ std::int64_t, Julia Int64, MATLAB int64, Lean Int64 / an
+ * exact Nat, Mojo Int64, R doubles with the exact words in attr "ml_int64", a bit64::integer64 where installed),
+ * never a narrower type chosen because the values fit it and never a truncation. THE CORE'S RULE FOR AN ARRAY
+ * WRITTEN IN PLACE (MOJOLEARN_ARRAY_INOUT, a method's in-place block array): it must be float32 in C order; any
+ * other dtype or layout the core refuses in its words ("is written in place, so it must be float32 in C order"),
+ * so no adapter narrows one to float32, writes it back or refuses it itself. */
 /* ABI 14 (lane core-labels-out, row 4): `classes` of mojolearn_member_fit: y AS THE CALLER HOLDS IT. The core routes it
  * by the fit method's schema inputs (core/member_present.mojo `member_present_y_role`): labels encoded (as
  * MOJOLEARN_CLASSES_LABELS), targets cast (an integer y too), a y taken as given kept, and a method of class codes
