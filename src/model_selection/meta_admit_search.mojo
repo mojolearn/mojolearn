@@ -198,7 +198,7 @@ from model_selection.split_member import split_spec_of_handle, split_sampler_ord
 from model_selection.split_grid import SplitGridLayout, split_grid_layout, split_grid_expand
 # best_estimator_ as a state of the C state table (audit p3-e1c): made by name as every C state is, its fitted blocks
 # copied in from the search's refitted member: the one clone body of every handle attribute (lane p3-e0b)
-from ensemble.meta_admit_result import meta_fitted_clone
+from ensemble.meta_admit_result import meta_fitted_clone_shaped  # lane w80-shapes: best_estimator_ keeps the shape
 from ensemble.meta_admit_result import meta_named_state  # lane lack-a3 (scorer_)
 from core.member_meta_archive import meta_fitted_meta_clone  # lane parity-large-c (G17): a META base's best
 from core.member_param_tree import tree_nested_of  # lane parity-large-c (G17): a nested key's new handle resolved
@@ -3284,8 +3284,12 @@ def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) 
             _candidate_values(ne, record, grid, candidates[fitted.best()], record.nested_keys[0],
                               record.nested_values[0], keys, values)
         # the one clone body (core/meta_admit_result.mojo; lane p3-e0b): made by name with the best candidate's
-        # values, the refitted member's blocks copied in, the fit's labels kept, minted; the caller owns it
-        handle = meta_fitted_clone(record.nested_index[0], keys, values, plans[0], source, labels, record.y_dtype)
+        # values, the refitted member's blocks copied in, the fit's labels kept, minted; the caller owns it. Lane
+        # w80-shapes: with the search's fitted shape (the refit saw the search's X and y as given), kept by a leaf of a
+        # from-fit family that reads none from its blocks (an SVC / GaussianNB / GP best refused n_features_in_), as
+        # the META base above keeps it
+        handle = meta_fitted_clone_shaped(record.nested_index[0], keys, values, plans[0], source, labels,
+                                          record.fitted_shape, record.y_dtype)
     var out = List[ResultArray]()
     out.append(_i64_array(String("best_estimator_"), [handle], 0))
     out.append(_i64_array(String("family"), [ne.family], 0))

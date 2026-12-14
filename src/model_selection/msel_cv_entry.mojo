@@ -105,7 +105,7 @@ from core.member_host_door import member_host_named_refusal, member_host_fit, me
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_nested_of
 from core.member_state_entry import member_state_find, MemberStatePtr
 from ensemble.meta_admit_named import meta_admit_renew
-from ensemble.meta_admit_result import meta_fitted_clone
+from ensemble.meta_admit_result import meta_fitted_clone_shaped  # lane w80-shapes: the kept folds keep the shape
 from model_selection.meta_admit_search import meta_search_fitted_words, meta_search_tool_notices
 from ensemble.ensemble_member import (
     META_SEARCH_HEAD, meta_state_search_targets, meta_state_search_tool, meta_state_kept_units, meta_state_base_plan,
@@ -709,8 +709,12 @@ def _kept_estimators(handle: Int) raises -> List[Int64]:
         if states[u] == 0:
             out.append(Int64(0))
             continue
-        out.append(Int64(meta_fitted_clone(record.nested_index[0], record.nested_keys[0], record.nested_values[0],
-                                           plan, states[u], labels, record.y_dtype)))
+        # lane w80-shapes: with the carrier's fitted shape (each fold saw X's columns and y's outputs as given), kept
+        # by a META unit and by a leaf of a from-fit family that reads none from its blocks (an SVC fold estimator
+        # refused n_features_in_)
+        out.append(Int64(meta_fitted_clone_shaped(record.nested_index[0], record.nested_keys[0],
+                                                  record.nested_values[0], plan, states[u], labels,
+                                                  record.fitted_shape, record.y_dtype)))
     return out^
 
 

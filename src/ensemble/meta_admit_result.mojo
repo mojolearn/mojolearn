@@ -91,6 +91,8 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_host_door import member_host_new_named
+# lane w80-shapes: a from-fit leaf copy keeps the given shape where it reads none (`meta_fitted_clone_shaped`)
+from core.member_host_surface import member_host_shape, member_host_shape_from_fit
 from core.member_host_door import member_host_attribute_state  # nested-meta AUDIT I: initial_imputer_
 from core.member_schema_run import schema_attribute_find  # nested-meta AUDIT I
 from core.member_meta_archive import meta_fitted_meta_clone  # nested-meta AUDIT I: a fitted nested META as a state
@@ -149,11 +151,9 @@ def meta_named_state(index: Int, keys: List[String], values: List[SchemaValue]) 
         raise error^
 
 
-def meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaValue], src: MemberPlan, src_state: Int,
-                      labels: List[MemberLabels], y_dtype: Int) raises -> Int:
-    """`meta_fitted_clone_shaped` with no fitted shape (every caller that does not know the nested state's input shape:
-    a leaf answers its shape from its own blocks; a nested META clone then has none). One call, once per handle read."""
-    return meta_fitted_clone_shaped(index, keys, values, src, src_state, labels, List[Int](), y_dtype)
+# lane w80-shapes (2026-12-14): `meta_fitted_clone`, the form with no fitted shape, is deleted: its two last callers
+# (a search's best_estimator_ of a leaf base, cross_validate's kept fold estimators) now hand the search's / the
+# carrier's shape, so every clone is `meta_fitted_clone_shaped`; "meta_fitted_clone" in a note elsewhere names it.
 
 
 def meta_fitted_clone_shaped(index: Int, keys: List[String], values: List[SchemaValue], src: MemberPlan, src_state: Int,
@@ -168,8 +168,9 @@ def meta_fitted_clone_shaped(index: Int, keys: List[String], values: List[Schema
     `fitted_shape` (lane w62-nested-export): [features, outputs, classes] of the input the nested state was fitted on
     (`_unit_shape`; empty: not known), kept by a nested META clone's record: an ENSEMBLE state has no shape reading of
     its own (core/member_host_surface.mojo `member_host_shape_from_fit`), so without it the clone refused
-    n_features_in_ "no fitted-shape reading for the Ensemble member family". A leaf clone ignores it (it reads its own
-    blocks; a kept shape would override that reading for the families that have one)."""
+    n_features_in_ "no fitted-shape reading for the Ensemble member family". A leaf clone keeps it only when its
+    family has no block reading of its own (lane w80-shapes: SVM, NaiveBayes, GP, ...); a family that reads its blocks
+    answers from them (a kept shape would override that reading)."""
     if index < 0:
         raise Error("RuntimeError: mojolearn core C API: a fitted nested estimator was not made by name (no schema "
             + "estimator to clone it from)")
@@ -202,6 +203,23 @@ def meta_fitted_clone_shaped(index: Int, keys: List[String], values: List[Schema
         # (get_feature_names_out of a Pipeline / FeatureUnion / ColumnTransformer entry, core/member_names.mojo and
         # core/member_names_rules.mojo) raised NotFittedError on a fitted member. One Bool store per handle read
         made.record.fitted = True
+        if len(fitted_shape) == 3 and member_host_shape_from_fit(made.plan.family):
+            # lane w80-shapes: a LEAF copy of a family whose shape is the one its last fit saw (SVM, NaiveBayes, GP,
+            # the k-NN family, ...: core/member_host_surface.mojo `member_host_shape_from_fit`) had none: the copy
+            # was never fitted through the door, so its record kept no shape, and n_features_in_ / n_classes_ of a
+            # best_estimator_, calibrated_classifiers_ / estimators_ entry, set_params or conformal copy of a fitted
+            # SVC were refused "no fitted-shape reading for the ... member family". It keeps the caller's
+            # `fitted_shape` (the source's own record shape, or the META's `_unit_shape`) only where the copy has no
+            # reading of its own: a family that reads its blocks (Logistic, the trees, XLinear, ...) answers from
+            # them as before, so no kept shape ever overrides a block reading. One shape read (an export view, or
+            # the refusal's words) once per handle read of a from-fit leaf; nothing for any other copy
+            var reads_own = True
+            try:
+                _ = member_host_shape(made.plan, made.state, made.record.mask, made.record.kind, List[Int]())
+            except:
+                reads_own = False
+            if not reads_own:
+                made.record.fitted_shape = fitted_shape.copy()
         var kept = MemberSchemaRecord()
         swap(kept, made.record)
         handle = member_state_mint(made.plan.copy(), made.state, kept^)
