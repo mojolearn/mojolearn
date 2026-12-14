@@ -274,6 +274,9 @@ from core.last_error import last_error_get  # lane final-core: the slot moved to
 # mojolearn_core_last_error_result's fields (lane behind-c-a, B8): the core's one rule, moved unchanged to
 # core/refusal_result.mojo (2026-12-14) so the forms test's stand-in library mints them with the same body
 from core.refusal_result import refusal_result_fields
+# the dotted-result nesting the grid candidates, the problems list and the named answers still build here (the import
+# went with the refusal body's move; its other uses stayed: agent task w281)
+from core.result_store import ResultNesting
 # the RESULT readers' bodies (moved unchanged to capi/result_c.mojo, 2026-12-14: the forms test's stand-in library
 # exports the same calls)
 from capi.result_c import (
