@@ -347,6 +347,12 @@ typedef struct {
      * the placeholder "S#<handle>" */
     int64_t *cands;
     int ncands;
+    /* stand-in: a state made by a construction whose state arguments were unbound twins (VotingClassifier of two fresh
+     * states): per candidate link_sym[j] the symbols ITS recorded construction gave those arguments (link_vals[j *
+     * nlink_args + i] for the state link_handles[i]); binding this state binds them (bind_links) */
+    int nlinks, nlink_args;
+    int64_t *link_sym, *link_vals;
+    int64_t link_handles[8];
 } sinst;
 
 static imap g_states;      /* handle -> sinst */
@@ -1982,6 +1988,66 @@ static char *replace_all(const char *s, const char *from, const char *to) {
  * holds the lock). */
 #define TWIN_MAX 8
 #define TWIN_TRIES 20000
+#define TWIN_HEADS 256
+
+/* THE TWINS OF A CONSTRUCTION'S ARGUMENTS (Go glue test, second execution: set_params on a VotingClassifier, an
+ * IterativeImputer of a Ridge state, a conformal regressor of a held estimator; 3 lines, and the cases' later calls).
+ * A construction whose state arguments are unbound twins matches the chains of SEVERAL assignments of them (each case
+ * made its own LogisticRegression, GaussianNB and VotingClassifier alike). The new state was given the twins of the
+ * FIRST matching chain alone (one symbol: bound at once), so its later calls were another case's. Now every matching
+ * chain is kept (c->heads, with the symbols it gave the arguments), the new state's candidates are the symbols of all
+ * of them, and the state remembers per candidate its arguments' symbols: when its own later call binds it, its
+ * arguments are bound to that construction's symbols (bind_links), never to another case's. */
+static void heads_add(glue_call *c, glue_entry *head, sinst *const *s, const int64_t *syms, int n) {
+    if (c->cls != GLUE_NEW || n <= 0 || n > TWIN_MAX || c->nheads >= TWIN_HEADS) return;
+    if (c->heads == NULL) {
+        c->heads = (glue_entry **)calloc(TWIN_HEADS, sizeof(glue_entry *));
+        c->twin_syms = (int64_t *)calloc((size_t)TWIN_HEADS * TWIN_MAX, sizeof(int64_t));
+        if (c->heads == NULL || c->twin_syms == NULL) abort();
+        c->ntwins = n;
+        for (int i = 0; i < n; ++i) c->twin_handles[i] = s[i]->handle;
+    }
+    if (n != c->ntwins) return;
+    for (int i = 0; i < n; ++i) c->twin_syms[c->nheads * c->ntwins + i] = syms[i];
+    c->heads[c->nheads++] = head;
+}
+
+static void bind_links(sinst *s);
+
+/* bind a twin to `sym` (one of its candidates), and the arguments of its construction with it (the caller holds the
+ * lock) */
+static void bind_to(sinst *s, int64_t sym) {
+    s->sym = sym;
+    imap_put(&g_sym_bound, sym, (void *)1);
+    if (imap_get(&g_sym_first, sym) == NULL) imap_put(&g_sym_first, sym, s);   /* a handle answered back */
+    free(s->cands);
+    s->cands = NULL;
+    s->ncands = 0;
+    bind_links(s);
+}
+
+static void bind_links(sinst *s) {
+    if (s->nlinks == 0) return;
+    int j = 0;
+    while (j < s->nlinks && s->link_sym[j] != s->sym) ++j;
+    int64_t *vals = s->link_vals;
+    int nargs = s->nlink_args, found = j < s->nlinks;
+    int64_t handles[TWIN_MAX];
+    memcpy(handles, s->link_handles, sizeof(int64_t) * (size_t)nargs);
+    free(s->link_sym);
+    s->link_sym = NULL;
+    s->link_vals = NULL;
+    s->nlinks = 0;
+    for (int i = 0; found && i < nargs; ++i) {
+        sinst *a = (sinst *)imap_get(&g_states, handles[i]);
+        int64_t v = vals[j * nargs + i];
+        if (a == NULL || a->ncands == 0 || imap_get(&g_sym_bound, v) != NULL) continue;
+        int holds = 0;
+        for (int k = 0; k < a->ncands && !holds; ++k) holds = a->cands[k] == v;
+        if (holds) bind_to(a, v);
+    }
+    free(vals);
+}
 typedef struct {
     glue_call *c;
     int n;
@@ -2022,7 +2088,12 @@ static void twin_try(twin_search *t, int depth) {
             free(k);
             return;
         }
-        for (int i = 0; i < t->n; ++i) t->seen[i][t->at[i]] = 1;
+        int64_t syms[TWIN_MAX];
+        for (int i = 0; i < t->n; ++i) {
+            t->seen[i][t->at[i]] = 1;
+            syms[i] = t->s[i]->cands[t->at[i]];
+        }
+        heads_add(t->c, head, t->s, syms, t->n);   /* (a construction: every matching chain, heads_add) */
         if (t->first == NULL) {
             t->first = head;
             t->first_key = k;
@@ -2064,15 +2135,8 @@ static glue_entry *bind_twins(glue_call *c, sinst **states, int n) {
                 if (t.seen[i][j]) s->cands[kept++] = s->cands[j];   /* in place, record order kept */
             s->ncands = kept;
             s->sym = s->cands[0];
-            if (kept == 1) {
-                imap_put(&g_sym_bound, s->sym, (void *)1);
-                if (imap_get(&g_sym_first, s->sym) == NULL) imap_put(&g_sym_first, s->sym, s);
-                free(s->cands);
-                s->cands = NULL;
-                s->ncands = 0;
-            } else {
-                all_bound = 0;
-            }
+            if (kept == 1) bind_to(s, s->sym);
+            else all_bound = 0;
         }
         free(t.seen[i]);
     }
@@ -2116,6 +2180,7 @@ static glue_entry *bind_twin(glue_call *c) {
             free(k);
             continue;
         }
+        heads_add(c, head, &s, &s->cands[i], 1);   /* (a construction: every matching chain, heads_add) */
         s->cands[kept++] = s->cands[i];   /* in place: kept <= i, and nothing is written when none holds the call */
         if (first == NULL) {
             first = head;
@@ -2128,11 +2193,7 @@ static glue_entry *bind_twin(glue_call *c) {
     s->ncands = kept;
     s->sym = s->cands[0];
     if (kept == 1) {
-        imap_put(&g_sym_bound, s->sym, (void *)1);
-        if (imap_get(&g_sym_first, s->sym) == NULL) imap_put(&g_sym_first, s->sym, s);   /* a handle answered back */
-        free(s->cands);
-        s->cands = NULL;
-        s->ncands = 0;
+        bind_to(s, s->sym);   /* (and its construction's arguments, bind_links) */
         sb_free(&c->key);
         sb_str(&c->key, first_key);
     }
@@ -2363,6 +2424,11 @@ static void call_free(glue_call *c) {
     sb_free(&c->outs);
     free((void *)c->mismatch);
     c->mismatch = NULL;
+    free(c->heads);
+    free(c->twin_syms);
+    c->heads = NULL;
+    c->twin_syms = NULL;
+    c->nheads = 0;
 }
 
 static void capture_error_model(int64_t *model);
@@ -2716,15 +2782,26 @@ void go_new_state(glue_call *c, const char *name, int64_t *p) {
     if (v != NULL && v[0] == 'S') {
         /* the twins: every symbol the chain of this very construction answered, not bound yet */
         int64_t cands[256];
+        int from[256];   /* the heads index each candidate came from (-1: the one chain) */
         int n = 0;
         LOCK();
-        for (glue_entry *e = c->head; e != NULL && n < 256; e = e->next) {
-            char *w = outs_get(e->outs, name);
-            if (w != NULL && w[0] == 'S') {
-                int64_t sym = strtoll(w + 1, NULL, 10);
-                if (imap_get(&g_sym_bound, sym) == NULL) cands[n++] = sym;
+        /* (a construction of unbound twin arguments: the chains of every assignment that matched, heads_add) */
+        int nchains = c->nheads > 1 ? c->nheads : 1;
+        for (int h = 0; h < nchains; ++h) {
+            glue_entry *chain = c->nheads > 1 ? c->heads[h] : c->head;
+            for (glue_entry *e = chain; e != NULL && n < 256; e = e->next) {
+                char *w = outs_get(e->outs, name);
+                if (w != NULL && w[0] == 'S') {
+                    int64_t sym = strtoll(w + 1, NULL, 10);
+                    int dup = 0;
+                    for (int i = 0; i < n && !dup; ++i) dup = cands[i] == sym;
+                    if (!dup && imap_get(&g_sym_bound, sym) == NULL) {
+                        from[n] = c->nheads > 1 ? h : -1;
+                        cands[n++] = sym;
+                    }
+                }
+                free(w);
             }
-            free(w);
         }
         sinst *s;
         if (n > 1) {
@@ -2738,6 +2815,21 @@ void go_new_state(glue_call *c, const char *name, int64_t *p) {
         } else {
             s = rep_new_state(n == 1 ? cands[0] : strtoll(v + 1, NULL, 10));
             imap_put(&g_sym_bound, s->sym, (void *)1);
+        }
+        if (c->nheads > 1 && n >= 1) {
+            /* per candidate, the symbols its construction gave the twin arguments (bind_links) */
+            s->nlinks = n;
+            s->nlink_args = c->ntwins;
+            memcpy(s->link_handles, c->twin_handles, sizeof(int64_t) * (size_t)c->ntwins);
+            s->link_sym = (int64_t *)malloc(sizeof(int64_t) * (size_t)n);
+            s->link_vals = (int64_t *)malloc(sizeof(int64_t) * (size_t)n * (size_t)c->ntwins);
+            if (s->link_sym == NULL || s->link_vals == NULL) abort();
+            for (int j = 0; j < n; ++j) {
+                s->link_sym[j] = cands[j];
+                memcpy(&s->link_vals[j * c->ntwins], &c->twin_syms[from[j] * c->ntwins],
+                       sizeof(int64_t) * (size_t)c->ntwins);
+            }
+            if (n == 1) bind_links(s);   /* one candidate left: its arguments are its construction's now */
         }
         UNLOCK();
         *p = s->handle;

@@ -71,6 +71,12 @@ typedef struct glue_call {
     int64_t function;    /* a function's call: its id (its outputs' names for a dst / RESULT form change) */
     int64_t pending;     /* stand-in: a state argument still bound to several recorded symbols (docs "twins") */
     struct glue_entry *head;   /* stand-in: the chain the entry was found in */
+    /* stand-in: a construction naming unbound twins (docs "twins"): every recorded chain some assignment of them
+     * matched (heads), and per chain the symbol it gave each twin (twin_syms[k * ntwins + i] for twin_handles[i]) */
+    int nheads, ntwins;
+    struct glue_entry **heads;
+    int64_t twin_handles[8];
+    int64_t *twin_syms;
 } glue_call;
 
 #define GLUE_SEP '\x1f'
