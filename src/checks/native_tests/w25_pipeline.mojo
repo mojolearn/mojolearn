@@ -45,7 +45,12 @@ running its steps by hand").
     `member_handoff_read` / `_put` / `_write`) does not move; on a GPU column the hand-off slots counter
     (RUC_HANDOFF_SLOTS) does, so the device route was taken. Both counters exist in the native checks' GPU build only
     (`-D MOJOLEARN_RESIDENT_UPLOAD_COUNT=1`, the existing device-copy counter of checks/native_tests/
-    resident_second_call.mojo); on the host column both stay 0, and no slot is made there.
+    resident_second_call.mojo); on the host column both stay 0, and no slot is made there. THEY ARE ASSERTED ONLY
+    WHOLE-CORE (lane w72-w25, 2026-12-14): in the unit front (checks/native_tests/check_form.mojo CHECK_UNIT_FRONT,
+    True in the check tree) the steps run in the built meta unit, whose library is built without the define, so this
+    program's counters cannot see its moves; there, and in a build without the define, the check prints the
+    assertion as NOT ASSERTED. Every case above is asserted in every form. (Whole-core by name is the whole product in
+    one device image, which the product never builds: tools/ops/native_testsuite_groups.py whole_core_reason.)
     Fail-proof: drop the float32 rounding of a float64 step output in ensemble/meta_pipeline_run.mojo `_through` (hand
     the next step the float64 block as float32 words): cases 0, 1 and 3 differ. Drop `fold_x_emit`'s slot branch
     (core/fold_x_device.mojo: download into the negative word): case 7 fails on a GPU column. Make `_through` read
@@ -65,6 +70,7 @@ from core.member_schema_types import (
 from core.device_route import DEVICE_CPU
 from core.member_notice_text import member_notices_render
 from core.resident_upload_count import RUC_HANDOFF, RUC_HANDOFF_SLOTS, RESIDENT_UPLOAD_COUNT, resident_upload_copies
+from checks.native_tests.check_form import CHECK_UNIT_FRONT
 
 comptime _ROWS = 12
 comptime _COLS = 3
@@ -563,14 +569,29 @@ def test_pipeline_cases() raises:
                 report += ": raised " + raised[c]
     require(report.byte_length() == 0, "w25 pipeline cases failed:" + report)
     _ = len(raised)
-    var moved = resident_upload_copies(RUC_HANDOFF) - crossings
-    require(moved == 0, "no block crossed the bus between two device steps (" + String(moved)
-            + " host crossings of the hand-off helper)")
-    var made = resident_upload_copies(RUC_HANDOFF_SLOTS) - slots
-    if gpu and RESIDENT_UPLOAD_COUNT:
-        require(made > 0, "the device route was taken on the GPU column (hand-off slots made)")
+    # THE COUNTERS ARE READ ONLY WHERE THEY COUNT (lane w72-w25, module note): in the unit front (CHECK_UNIT_FRONT)
+    # the Pipeline's steps run in the built meta unit, compiled without MOJOLEARN_RESIDENT_UPLOAD_COUNT, so its hand-off
+    # notes never reach this program's counters; without the define there are no counters. Either way both counters
+    # read 0 whatever the route did: the line says so instead of a vacuous 0 == 0.
+    comptime if RESIDENT_UPLOAD_COUNT and not CHECK_UNIT_FRONT:
+        var moved = resident_upload_copies(RUC_HANDOFF) - crossings
+        require(moved == 0, "no block crossed the bus between two device steps (" + String(moved)
+                + " host crossings of the hand-off helper)")
+        var made = resident_upload_copies(RUC_HANDOFF_SLOTS) - slots
+        if gpu:
+            require(made > 0, "the device route was taken on the GPU column (hand-off slots made)")
+        else:
+            require(made == 0, "no hand-off slot is made on the host column")
     else:
-        require(made == 0, "no hand-off slot is made on the host column")
+        _ = crossings
+        _ = slots
+        _ = gpu
+        comptime if CHECK_UNIT_FRONT:
+            print("w25 pipeline: NO-DOWNLOAD ASSERTION NOT ASSERTED on this build: the fits ran in built units, whose"
+                  + " hand-off counters this program cannot read (owed: FOLLOWUPS)")
+        else:
+            print("w25 pipeline: NO-DOWNLOAD ASSERTION NOT ASSERTED on this build: no hand-off counters (built without"
+                  + " -D MOJOLEARN_RESIDENT_UPLOAD_COUNT=1)")
     _ = len(failed)
 
 

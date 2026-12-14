@@ -616,10 +616,14 @@ def whole_core_reason(column: str, name: str, text: str) -> str:
     """Why check `name` (source `text`) cannot run against the built units on `column`, "" when it can: a WHOLE_CORE
     name, or, on the GPU column, a reader of the resident upload counters (core/resident_upload_count.mojo: compiled
     only under -D MOJOLEARN_RESIDENT_UPLOAD_COUNT=1, the native checks' GPU define; the library units are built without
-    it and note nothing, so the counters would read 0 around a fit that ran in a unit)."""
+    it and note nothing, so the counters would read 0 around a fit that ran in a unit). A reader that also reads THE
+    CHECK FORM WORD (checks/native_tests/check_form.mojo `CHECK_UNIT_FRONT`, True in the check tree: tools/ops/
+    check_overlay.py write_check_form) knows its form and reports its counter assertion NOT ASSERTED in the unit front,
+    so it is planned there like every other check (lane w72-w25: w25_pipeline makes its states by name, and whole-core
+    by name is the whole product compiled into one device image, which the product never builds)."""
     if name in WHOLE_CORE:
         return WHOLE_CORE[name]
-    if column == "gpu" and "resident_upload_copies" in text:
+    if column == "gpu" and "resident_upload_copies" in text and "CHECK_UNIT_FRONT" not in text:
         return "reads_the_resident_upload_counters:_the_built_units_are_compiled_without_MOJOLEARN_RESIDENT_UPLOAD_COUNT"
     return ""
 
