@@ -11,9 +11,12 @@ None") that the C path serves and that constructs with its defaults:
   - get_params device is None by default (the old "device is a constructor parameter with default None");
   - 'tpu', 'GPU', ' cpu', '' and 'None' are refused at construction in the shared words
     "ValueError: device must be 'gpu', 'cpu' or None, got ..." (the old "unknown device is refused in words");
-  - the other column's word is refused at construction in the core's words (core/member_route_rule.mojo
-    `member_route_device_refusal`: DEVICE_GPU_ABSENT_TEXT on the CPU column, MEMBER_ROUTE_CPU_ELSEWHERE_TEXT on a GPU
-    column; the old "explicit gpu is refused in words on a cpu-only installation");
+  - the other column's word is refused at construction by this column's ROUTE in the core's words
+    (core/member_route_rule.mojo `member_route_device_refusal`: DEVICE_GPU_ABSENT_TEXT on the CPU column, the old
+    "explicit gpu is refused in words on a cpu-only installation"; on a GPU column MEMBER_ROUTE_CPU_FORWARD_TEXT, the
+    words the GPU library's C entries catch to forward device='cpu' to the CPU column's library. This check calls the
+    route directly, with no C entry in front of it; the served call, through the C library, is
+    tests/native/parity_b_devices2_check.mojo `check_column_cpu_words` and `check_scaler_cpu_bytes`);
   - this column's own word constructs and get_params answers it as given;
   - set_params(device='tpu') is refused and leaves get_params device None (the old "set_params refusal leaves the
     estimator unchanged").
@@ -38,7 +41,7 @@ from core.member_schema_types import SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEM
 from core.member_schema import schema_find
 from core.member_host_door import member_host_named_refusal
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_CPU_FORWARD_TEXT
 
 comptime _UNKNOWN_WORDS = "device must be 'gpu', 'cpu' or None, got"
 
@@ -52,11 +55,13 @@ def _other_word() -> String:
 
 
 def _other_words() -> String:
-    """The start of the other column's refusal (core/device_route.mojo DEVICE_GPU_ABSENT_TEXT,
-    core/member_route_rule.mojo MEMBER_ROUTE_CPU_ELSEWHERE_TEXT)."""
+    """The other column's refusal by this column's ROUTE (core/device_route.mojo DEVICE_GPU_ABSENT_TEXT on the CPU
+    column; on a GPU column core/member_route_rule.mojo MEMBER_ROUTE_CPU_FORWARD_TEXT, the words a GPU library's C
+    entries catch to forward the call to the CPU column's library: fad6756f5f replaced MEMBER_ROUTE_CPU_ELSEWHERE_TEXT
+    with them; the served call through the C library is parity_b_devices2_check `check_column_cpu_words`)."""
     if MEMBER_ROUTE_COLUMN_HOST:
         return String("ValueError: device='gpu' needs a GPU build of mojolearn")
-    return String("ValueError: device='cpu' runs on the CPU column")
+    return String(MEMBER_ROUTE_CPU_FORWARD_TEXT)
 
 
 def _required() -> List[String]:

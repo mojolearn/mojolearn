@@ -93,7 +93,7 @@ from core.member_abi import (
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES,
 )
-from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_MODE_DEFAULT
+from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_MODE_DEFAULT, member_route_device_refusal
 from core.member_route_resolve import member_route, member_route_words
 from model_selection.msel_route_entries import meta_route_glue  # lane untangle2-meta: moved with the store entries
 from core.member_schema import schema_find, schema_words_staged_on, schema_repr, schema_str, schema_type_name, schema_format
@@ -555,6 +555,18 @@ def meta_admit_boost_serves(e: SchemaEstimator) -> Bool:
 def meta_admit_boost(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
                      mut nested: List[MetaNested]) raises -> MemberPlan:
     """The admitted plan of a Bagging or AdaBoost estimator made by name (module note). Once per construction."""
+    # THE ENSEMBLE'S OWN DEVICE (lane w73-parity-b-device, GPU job nvc1-0003 parity_b_devices2): this library's column,
+    # a device of another column refused as `member_host_new_named` and ensemble/meta_admit_vote.mojo refuse it, before
+    # anything is cloned or admitted. Was not asked here (the plan is routed with the default device): on a GPU library
+    # BaggingClassifier(device='cpu') was made and fitted on the GPU, with its members, so the C root never forwarded
+    # it (it forwards a construction, a set_params remake and a load on the refusal's MEMBER_ROUTE_CPU_FORWARD_MARK,
+    # capi `_new_named_forward`, `_set_params_moved`); the members run on the ensemble's device (`_device_check`).
+    # On the CPU column device='gpu' gets the same DEVICE_GPU_ABSENT_TEXT core/member_host_door.mojo
+    # `member_host_new_admitted` gave it after the admission, now before it. One pack and one compare, once per
+    # construction
+    var device_refusal = member_route_device_refusal(schema_words_staged_on(e, keys, values).device)
+    if device_refusal.byte_length() > 0:
+        raise Error(device_refusal)
     if e.kind == META_BAG_CLASSIFIER or e.kind == META_BAG_REGRESSOR:
         return _admit_bagging(e, keys, values, nested)
     if e.kind == META_ADA_CLASSIFIER or e.kind == META_ADA_REGRESSOR:
