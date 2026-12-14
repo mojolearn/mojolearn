@@ -1,35 +1,124 @@
 {
-  "doc": "THE DELIBERATE MISTAKES (data; tools/ops/stand_in_sabotage.py applies each to the GENERATED adapter of its language, runs that language's forms test over the stand-in, and requires it RED, then restores the file). Generic kinds act on the expected calls' first fitting case (src/capi/tests/stand_in/expected_calls.json), on the quoted core keys in the generated file after the case's path or class name: swap_value_keys (two values of different kinds: the record's kinds differ), drop_value_key (a value's key renamed: its line is absent), swap_array_keys (two arrays: their data differ, array k is sent + 10 k), swap_setting_keys (a construction's two settings of different kinds). A literal patch is {file, find, replace}: the text must be found exactly once. Array ORDER is not a sabotage: the core reads arrays by name, so no order is a meaning (expected_calls.json rules.array_order).",
-  "files": {
-    "python": ["python_capi/mojolearn_capi/_generated_functions.py", "python_capi/mojolearn_capi/_generated_estimators.py"],
-    "go": ["go/mojolearn/functions_generated.go", "go/mojolearn/estimators_generated.go"],
-    "rust": ["rust/mojolearn/src/*.rs"],
-    "cpp": ["cpp/include/mojolearn/functions.hpp", "cpp/include/mojolearn/estimators.hpp"],
-    "julia": ["julia/Mojolearn.jl/src/functions_generated.jl", "julia/Mojolearn.jl/src/estimators_generated.jl"],
-    "r": ["r/mojolearn/R/*.R"],
-    "matlab": ["matlab/mojolearn/**/*.m"],
-    "lean": ["lean/Mojolearn/Generated/Functions/*.lean", "lean/Mojolearn/Generated/Estimators/*.lean"],
-    "mojo": ["src/mojo_api/estimators_generated.mojo"]
-  },
-  "generic": {
-    "python": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys"],
-    "go": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys"],
-    "rust": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys"],
-    "cpp": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys"],
-    "julia": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys"],
-    "r": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys"],
-    "matlab": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys"],
-    "lean": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys"],
-    "mojo": ["swap_setting_keys"]
-  },
-  "literal": {
-    "python": [
-      {"name": "read_a_handle_through_a_float", "file": "python_capi/mojolearn_capi/_runtime.py",
-       "find": "h = int(outputs[k].reshape(-1)[0] if hasattr(outputs[k], \"reshape\") else outputs[k])",
-       "replace": "h = int(float(outputs[k].reshape(-1)[0] if hasattr(outputs[k], \"reshape\") else outputs[k]))"},
-      {"name": "send_a_float_as_an_int", "file": "python_capi/mojolearn_capi/_runtime.py",
-       "find": "kind, numbers[j] = _VALUE[\"float\"], float(v)",
-       "replace": "kind, numbers[j] = _VALUE[\"int\"], float(v)"}
-    ]
+  "doc": "THE DELIBERATE MISTAKES, PER LANGUAGE, AS EACH ADAPTER REALLY WRITES THE TEXT (data; tools/ops/stand_in_sabotage.py applies every kind to every language, runs that language's forms test over the stand-in, needs RED, restores the file byte for byte). A KEY rule acts on the expected calls' first fitting case (src/capi/tests/stand_in/expected_calls.json): in the language's files, after the anchor (a template of {path}, {ident} the path's last part, {flat} the path with '.' as '_', or {class}) and, when given, after the start marker that follows it, the first occurrence of the key template ({key}) of each key is swapped (swap_*) or renamed (drop_value_key). A LITERAL rule is {file, find, replace, count}: the text must occur exactly `count` times (default 1); it is written for the language's hand-written runtime where the mistake lives there (a handle's word, a value's kind, or the Mojo adapter's generic function entry, whose keys come from its caller). Every kind of every language must apply: one that does not is an ERROR of the check. Array ORDER is no kind: the core reads arrays by name.",
+  "kinds": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys", "read_a_handle_through_a_float",
+            "send_a_float_as_an_int"],
+  "languages": {
+    "python": {
+      "files": ["python_capi/mojolearn_capi/_generated_functions.py", "python_capi/mojolearn_capi/_generated_estimators.py"],
+      "swap_value_keys": {"anchor": "'{path}'", "key": "'{key}'"},
+      "drop_value_key": {"anchor": "'{path}'", "key": "'{key}'"},
+      "swap_array_keys": {"anchor": "'{path}'", "key": "'{key}'"},
+      "swap_setting_keys": {"anchor": "'{class}'", "key": "'{key}'"},
+      "read_a_handle_through_a_float": {"file": "python_capi/mojolearn_capi/_runtime.py",
+        "find": "h = int(outputs[k].reshape(-1)[0] if hasattr(outputs[k], \"reshape\") else outputs[k])",
+        "replace": "h = int(float(outputs[k].reshape(-1)[0] if hasattr(outputs[k], \"reshape\") else outputs[k]))"},
+      "send_a_float_as_an_int": {"file": "python_capi/mojolearn_capi/_runtime.py",
+        "find": "kind, numbers[j] = _VALUE[\"float\"], float(v)", "replace": "kind, numbers[j] = _VALUE[\"int\"], float(v)"}
+    },
+    "go": {
+      "files": ["go/mojolearn/functions_generated.go", "go/mojolearn/estimators_generated.go"],
+      "swap_value_keys": {"anchor": "\"{path}\"", "key": "\"{key}\""},
+      "drop_value_key": {"anchor": "\"{path}\"", "key": "\"{key}\""},
+      "swap_array_keys": {"anchor": "\"{path}\"", "key": "\"{key}\""},
+      "swap_setting_keys": {"anchor": "type {class}Params struct", "key": "ml:\"{key}\""},
+      "read_a_handle_through_a_float": {"file": "go/mojolearn/runtime.go",
+        "find": "if w, isInt := int64Words(a); isInt && len(w) == 1 {",
+        "replace": "if w, isInt := int64Words(a); false && isInt && len(w) == 1 {"},
+      "send_a_float_as_an_int": {"file": "go/mojolearn/runtime.go",
+        "find": "func Float(v float64) Value { return Value{kind: C.MOJOLEARN_VALUE_FLOAT, number: v} }",
+        "replace": "func Float(v float64) Value { return Value{kind: C.MOJOLEARN_VALUE_INT, number: v} }"}
+    },
+    "rust": {
+      "files": ["rust/mojolearn/src/*.rs"],
+      "swap_value_keys": {"anchor": "pub fn {ident}(", "key": "c\"{key}\""},
+      "drop_value_key": {"anchor": "pub fn {ident}(", "key": "c\"{key}\""},
+      "swap_array_keys": {"anchor": "pub fn {ident}(", "key": "c\"{key}\""},
+      "swap_setting_keys": {"anchor": "\"{class}\"", "key": "\"{key}\""},
+      "read_a_handle_through_a_float": {"file": "rust/mojolearn/src/runtime.rs",
+        "find": "let Some(h) = exact.or_else(|| first_word(&items[k].1)) else { continue };",
+        "replace": "let Some(h) = first_word(&items[k].1) else { continue }; let _ = exact;"},
+      "send_a_float_as_an_int": {"file": "rust/mojolearn/src/runtime.rs",
+        "find": "Value::Float(f) => (sys::MOJOLEARN_VALUE_FLOAT, 0, 0, *f, NO_TEXT),",
+        "replace": "Value::Float(f) => (sys::MOJOLEARN_VALUE_INT, 0, 0, *f, NO_TEXT),"}
+    },
+    "cpp": {
+      "files": ["cpp/include/mojolearn/functions.hpp", "cpp/include/mojolearn/estimators.hpp"],
+      "swap_value_keys": {"anchor": "pack_fields<{ident}_params>", "key": "{\"{key}\", &"},
+      "drop_value_key": {"anchor": "pack_fields<{ident}_params>", "key": "{\"{key}\", &"},
+      "swap_array_keys": {"anchor": "table(\"{path}\")", "key": "\"{key}\""},
+      "swap_setting_keys": {"anchor": "class {class} ", "key": "{\"{key}\", &"},
+      "read_a_handle_through_a_float": {"file": "cpp/include/mojolearn/mojolearn.hpp",
+        "find": "if (e.array.dtype() == MOJOLEARN_DTYPE_I64 && e.array.size() > 0) return e.array.data<std::int64_t>()[0];",
+        "replace": "if (false && e.array.dtype() == MOJOLEARN_DTYPE_I64 && e.array.size() > 0) return e.array.data<std::int64_t>()[0];"},
+      "send_a_float_as_an_int": {"file": "cpp/include/mojolearn/mojolearn.hpp",
+        "find": "Value(F f) noexcept : kind_(MOJOLEARN_VALUE_FLOAT), number_(static_cast<double>(f)) {}",
+        "replace": "Value(F f) noexcept : kind_(MOJOLEARN_VALUE_INT), number_(static_cast<double>(f)) {}"}
+    },
+    "julia": {
+      "files": ["julia/Mojolearn.jl/src/functions_generated.jl", "julia/Mojolearn.jl/src/estimators_generated.jl"],
+      "swap_value_keys": {"anchor": "Mojolearn._F_{flat}, ", "key": "{key} = "},
+      "drop_value_key": {"anchor": "Mojolearn._F_{flat}, ", "key": "{key} = "},
+      "swap_array_keys": {"anchor": "Mojolearn._F_{flat}, ", "key": "{key} = "},
+      "swap_setting_keys": {"anchor": "(Estimator{:{class}}, ", "key": "\"), \"{key}\", "},
+      "read_a_handle_through_a_float": {"file": "julia/Mojolearn.jl/src/runtime.jl",
+        "find": "haskey(rd.index, name) && (v = _read_field(rd, name))",
+        "replace": "false && (v = _read_field(rd, name))"},
+      "send_a_float_as_an_int": {"file": "julia/Mojolearn.jl/src/runtime.jl",
+        "find": "_push!(v, key, _VALUE.float; number = Float64(x))",
+        "replace": "_push!(v, key, _VALUE.int; number = Float64(x))"}
+    },
+    "r": {
+      "files": ["r/mojolearn/R/estimators_generated.R"],
+      "swap_value_keys": {"anchor": ".ml_function_call(\"{path}\"", "key": "{key} = "},
+      "drop_value_key": {"anchor": ".ml_function_call(\"{path}\"", "key": "{key} = "},
+      "swap_array_keys": {"anchor": ".ml_function_call(\"{path}\"", "key": "{key} = "},
+      "swap_setting_keys": {"anchor": ".ml_model(\"{class}\"", "key": "{key} = "},
+      "read_a_handle_through_a_float": {"file": "r/mojolearn/src/mojolearn_glue.c",
+        "find": "(x >= 9007199254740992.0 || x <= -9007199254740992.0)) {",
+        "replace": "(x >= 9007199254740992.0 && 0)) {"},
+      "send_a_float_as_an_int": {"file": "r/mojolearn/R/model.R",
+        "find": "kinds[i] <- bitwOr(as.integer(.ml_value_kinds[[\"float\"]]), 1024L)",
+        "replace": "kinds[i] <- as.integer(.ml_value_kinds[[\"int\"]])"}
+    },
+    "matlab": {
+      "files": ["matlab/mojolearn/+mojolearn/+internal/ml_function_spec.m", "matlab/mojolearn/+mojolearn/+internal/ml_schema_data.m"],
+      "swap_value_keys": {"anchor": "case '{path}'", "start": "'param_names'", "key": "'{key}'"},
+      "drop_value_key": {"anchor": "case '{path}'", "start": "'param_names'", "key": "'{key}'"},
+      "swap_array_keys": {"anchor": "case '{path}'", "start": "'array_names'", "key": "'{key}'"},
+      "swap_setting_keys": {"anchor": "function s = ml_schema_{class}()", "start": "s.param_names = {", "key": "'{key}'"},
+      "read_a_handle_through_a_float": {"file": "matlab/mojolearn/private/mojolearn_mex.c",
+        "find": "(x >= 9007199254740992.0 || x <= -9007199254740992.0)) {",
+        "replace": "(x >= 9007199254740992.0 && 0)) {"},
+      "send_a_float_as_an_int": {"file": "matlab/mojolearn/private/mojolearn_mex.c",
+        "find": "out->kinds[i] = MOJOLEARN_VALUE_FLOAT | MOJOLEARN_VALUE_UNTYPED;",
+        "replace": "out->kinds[i] = MOJOLEARN_VALUE_INT;"}
+    },
+    "lean": {
+      "files": ["lean/Mojolearn/Generated/Functions/*.lean", "lean/Mojolearn/Generated/Estimators/*.lean"],
+      "swap_value_keys": {"anchor": "\"{path}\"", "key": "(\"{key}\""},
+      "drop_value_key": {"anchor": "\"{path}\"", "key": "(\"{key}\""},
+      "swap_array_keys": {"anchor": "\"{path}\"", "key": "(\"{key}\""},
+      "swap_setting_keys": {"anchor": "namespace {class}", "key": "(\"{key}\""},
+      "read_a_handle_through_a_float": {"file": "lean/c/mojolearn_lean.c",
+        "find": "    lean_object *est = ml_est_wrap(family, handle, NULL, 0);",
+        "replace": "    lean_object *est = ml_est_wrap(family, (int64_t)(double)handle, NULL, 0);"},
+      "send_a_float_as_an_int": {"file": "lean/c/mojolearn_lean.c",
+        "find": "pk->kinds[i] = MOJOLEARN_VALUE_FLOAT;", "replace": "pk->kinds[i] = MOJOLEARN_VALUE_INT;"}
+    },
+    "mojo": {
+      "files": ["src/mojo_api/estimators_generated.mojo"],
+      "swap_value_keys": {"file": "src/mojo_api/functions.mojo", "find": "    var c = c_named(keys, values)",
+        "replace": "    var sabotaged = keys.copy()\n    if len(sabotaged) >= 2:\n        var first = sabotaged[0].copy()\n        sabotaged[0] = sabotaged[1].copy()\n        sabotaged[1] = first^\n    var c = c_named(sabotaged, values)"},
+      "drop_value_key": {"file": "src/mojo_api/functions.mojo", "find": "    var c = c_named(keys, values)",
+        "replace": "    var sabotaged = keys.copy()\n    if len(sabotaged) >= 1:\n        sabotaged[0] = sabotaged[0] + \"_sabotaged\"\n    var c = c_named(sabotaged, values)"},
+      "swap_array_keys": {"file": "src/mojo_api/functions.mojo", "find": "    var key_words = CKeys(array_keys)",
+        "replace": "    var sabotaged = array_keys.copy()\n    if len(sabotaged) >= 2:\n        var first = sabotaged[0].copy()\n        sabotaged[0] = sabotaged[1].copy()\n        sabotaged[1] = first^\n    var key_words = CKeys(sabotaged)"},
+      "swap_setting_keys": {"anchor": "struct {class}(", "key": "values, \"{key}\", "},
+      "read_a_handle_through_a_float": {"file": "src/mojo_api/functions.mojo",
+        "find": "out.exact[last] = dir_i64(d, result, name)", "replace": "_ = last", "count": 2},
+      "send_a_float_as_an_int": {"file": "src/mojo_api/member.mojo",
+        "find": "return SchemaValue(SCHEMA_VALUE_FLOAT, value, String(\"\"))",
+        "replace": "return SchemaValue(SCHEMA_VALUE_INT, value, String(\"\"))"}
+    }
   }
 }
