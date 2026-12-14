@@ -55,7 +55,7 @@ from sequence.ops import (
 from std.memory import bitcast
 from autograd.ops import ag_fold_block
 from autograd.composed_ops import OP_AGC_OPT_FINISH, AGC_FINISH_TENSORS, agc_set_bound
-from checks.numerics import ftz, identical_cos, identical_div, identical_mul, identical_pow64, identical_sqrt
+from checks.numerics import ftz, identical_cos, identical_div, identical_mul, identical_mul64, identical_pow64, identical_sqrt
 
 # Lane ag-pass5-composed (2026-10-19, PASS5_IDEAS idea 5), default on: a
 # trainer that finishes its raw gradients with OP_L2GRAD (weights: (g +
@@ -553,14 +553,18 @@ def optimizer_scalars(
         # torch _single_tensor_nadam (see sequence/recurrent.mojo::opt_scalars)
         var md = Float64(f7)
         var b164 = Float64(b1)
-        var mu = b164 * (1.0 - 0.5 * identical_pow64(0.96, Float64(t) * md))
-        var mu_next = b164 * (1.0 - 0.5 * identical_pow64(0.96, Float64(t + 1) * md))
+        # CONTRACTION CENSUS (lane w95-census-b, 2026-12-14, box job cpc1-0018: this function and its inlined copies
+        # in program_runtime _train_program_control fused 2 on host, sm_89 and gfx942): every float64 product that
+        # meets an addition or subtraction is pinned, as sequence/recurrent.mojo opt_scalars. Bits change (NAdam's
+        # step scalars) on every column together.
+        var mu = identical_mul64(b164, 1.0 - identical_mul64(0.5, identical_pow64(0.96, Float64(t) * md)))
+        var mu_next = identical_mul64(b164, 1.0 - identical_mul64(0.5, identical_pow64(0.96, Float64(t + 1) * md)))
         st.mu_prod = ftz(identical_mul(st.mu_prod, Float32(mu)))
         var mp = Float64(st.mu_prod)
         var lr64 = Float64(lr)
         f5 = Float32(1.0) - st.pw2
         f6 = Float32(-lr64 * (1.0 - mu) / (1.0 - mp))
-        f7 = Float32(-lr64 * mu_next / (1.0 - mp * mu_next))
+        f7 = Float32(-lr64 * mu_next / (1.0 - identical_mul64(mp, mu_next)))
     elif k == OPT_ADAGRAD:
         f5 = ftz(identical_div(lr, Float32(1.0) + ftz(identical_mul(Float32(t - 1), b1))))
     return (f5, f6, f7)

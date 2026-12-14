@@ -314,14 +314,18 @@ def op_amp_prepare64(t: Int, a: Args):
         c.unsafe_store(AMP_CELL_PW2, pw2)
         var md = Float64(a.f7)
         var b1 = Float64(a.f1)
-        var mu = b1 * (1.0 - 0.5 * identical_pow64(0.96, Float64(taken) * md))
-        var mu_next = b1 * (1.0 - 0.5 * identical_pow64(0.96, Float64(taken + 1) * md))
+        # CONTRACTION CENSUS (lane w95-census-b, 2026-12-14, box job cpc1-0018: HostExec OP_AMP_PREPARE64 fused 3 on
+        # the host column): every float64 product that meets an addition or subtraction is pinned, the products
+        # sequence/recurrent.mojo opt_scalars pins (this thread is its NAdam arm word for word), so the host column
+        # and the device thread compute the same correctly rounded steps. Bits change on every column together.
+        var mu = pinned_mul_f64(b1, 1.0 - pinned_mul_f64(0.5, identical_pow64(0.96, Float64(taken) * md)))
+        var mu_next = pinned_mul_f64(b1, 1.0 - pinned_mul_f64(0.5, identical_pow64(0.96, Float64(taken + 1) * md)))
         var mu_prod = ftz(identical_mul(c.unsafe_load(AMP_CELL_MU), Float32(mu)))
         c.unsafe_store(AMP_CELL_MU, mu_prod)
         var mp = Float64(mu_prod)
         var lr64 = Float64(lr)
         _amp_put_scalars(c, Float32(1.0) - pw2, Float32(-lr64 * (1.0 - mu) / (1.0 - mp)),
-                         Float32(-lr64 * mu_next / (1.0 - mp * mu_next)))
+                         Float32(-lr64 * mu_next / (1.0 - pinned_mul_f64(mp, mu_next))))
 
 
 @always_inline
