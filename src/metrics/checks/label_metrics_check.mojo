@@ -8,9 +8,10 @@ information, homogeneity / completeness / v-measure.
 THE SHAPE OF EVERY GATE HERE. The device's product is an INTEGER (a count,
 a contingency matrix, a pair of pair-counts) and is compared EXACTLY, per
 cell, against a host tally built by a different loop. The float epilogue
-(DEVIATIONS 650, 651) is compared BITWISE under IDENTICAL against an oracle
-written in this file -- serial, ascending, Float32 through the same
-`identical_log` / `identical_mul_add` / `ftz` -- and in both modes against
+(sf_epilogue_core.mojo, which replaced DEVIATION 651's Float32 fold) is
+compared BITWISE under IDENTICAL against an oracle written in this file --
+binary64 through core/soft_f64.mojo, in the documented chunked order -- and
+in both modes against
 a Float64 reference that spells the sklearn formula (not RAFT's grouping)
 to 1e-6 relative. Under FAST the bitwise line is a REPORT.
 
@@ -93,6 +94,20 @@ from checks.numerics import (
     numeric_mode_name,
 )
 from checks.native_tests.kit import download_host_into
+from core.soft_f64 import (
+    SF64_ZERO,
+    sf64_add,
+    sf64_div,
+    sf64_log,
+    sf64_mul,
+    sf64_neg,
+    sf64_sub,
+)
+from metrics.impl.stats.detail.sf_epilogue_core import (
+    EPI_CH,
+    sf64_from_i64,
+    sf_to_f64,
+)
 
 
 from checks.mode_policy import KERNEL_FORM_IDENTICAL as IDENTICAL
@@ -131,15 +146,85 @@ def _host_min_max(labels: List[Int32]) -> Tuple[Int32, Int32]:
     return (lo, hi)
 
 
-def _oracle_entropy_f32(counts: List[Int64], size: Int) -> Float32:
-    """Serial ascending, Float32, the same helpers. INDEPENDENT of
-    entropy.mojo's function: written from RAFT's `entropyOp`, not copied."""
-    var acc = Float32(0.0)
+def _oracle_sf_fold(terms: List[UInt64]) -> UInt64:
+    """The IDENTICAL fold order as sf_epilogue_core.mojo's header states it,
+    written here from that text (not copied): terms added ascending from
+    +0.0 inside chunks of EPI_CH, then the chunk sums folded by levels the
+    same way (at least one level) until one sum is left."""
+    var level = List[UInt64]()
+    var c0 = 0
+    while c0 < len(terms):
+        var acc = SF64_ZERO
+        for i in range(c0, min(c0 + EPI_CH, len(terms))):
+            acc = sf64_add(acc, terms[i])
+        level.append(acc)
+        c0 += EPI_CH
+    while True:
+        var nxt = List[UInt64]()
+        var s0 = 0
+        while s0 < len(level):
+            var acc = SF64_ZERO
+            for i in range(s0, min(s0 + EPI_CH, len(level))):
+                acc = sf64_add(acc, level[i])
+            nxt.append(acc)
+            s0 += EPI_CH
+        level = nxt^
+        if len(level) <= 1:
+            break
+    if len(level) == 0:
+        return SF64_ZERO
+    return level[0]
+
+
+def _oracle_entropy_sf(counts: List[Int64], size: Int) -> Float64:
+    """The IDENTICAL entropy: binary64 terms `(-p) * log(p)`, p = count /
+    size (an empty class adds +0.0), core/soft_f64.mojo arithmetic, the
+    chunked order above. Written from RAFT's `entropyOp`, not copied from
+    sf_epilogue_core.mojo's `entropy_term`."""
+    var terms = List[UInt64]()
+    var dsize = sf64_from_i64(size)
     for i in range(len(counts)):
+        var t = SF64_ZERO
         if counts[i] != Int64(0):
-            var p = ftz(Float32(counts[i]) / Float32(size))
-            acc = ftz(identical_mul_add(-p, ftz(identical_log(p)), acc))
-    return acc
+            var p = sf64_div(sf64_from_i64(Int(counts[i])), dsize)
+            if (p << UInt64(1)) != UInt64(0):
+                t = sf64_mul(sf64_neg(p), sf64_log(p))
+        terms.append(t)
+    return sf_to_f64(_oracle_sf_fold(terms))
+
+
+def _oracle_mi_sf(c: List[Int32], k: Int, size: Int, reverse: Bool) -> Float64:
+    """The IDENTICAL MI: binary64 cell terms `c * (log(size * c) - log(a *
+    b))` over the row-major cells (an empty cell adds +0.0), the chunked
+    order above, the total divided by size. `reverse` folds the cells
+    descending (the order gate's other arm)."""
+    var a = List[Int64]()
+    var b = List[Int64]()
+    for i in range(k):
+        var sa = Int64(0)
+        var sb = Int64(0)
+        for j in range(k):
+            sa += Int64(c[i * k + j])
+            sb += Int64(c[j * k + i])
+        a.append(sa)
+        b.append(sb)
+    var dsize = sf64_from_i64(size)
+    var terms = List[UInt64]()
+    var cells = k * k
+    for step in range(cells):
+        var idx = cells - 1 - step if reverse else step
+        var i = idx // k
+        var j = idx % k
+        var cij = c[idx]
+        var ab = a[i] * b[j]
+        var t = SF64_ZERO
+        if cij != Int32(0) and ab != Int64(0):
+            var dc = sf64_from_i64(Int(cij))
+            var l1 = sf64_log(sf64_mul(dsize, dc))
+            var l2 = sf64_log(sf64_from_i64(Int(ab)))
+            t = sf64_mul(dc, sf64_sub(l1, l2))
+        terms.append(t)
+    return sf_to_f64(sf64_div(_oracle_sf_fold(terms), dsize))
 
 
 def _oracle_mi_f32(c: List[Int32], k: Int, size: Int, reverse: Bool) -> Float32:
@@ -571,7 +656,7 @@ def check_entropy_epilogue(ctx: DeviceContext) raises:
     var got = entropy(ctx, dt, N, 0, 8)
     var c = _host_contingency(yt, yt, 0, 9)
     var counts = _counts_from(c, 9, True)
-    var oracle = Float64(_oracle_entropy_f32(counts, N))
+    var oracle = _oracle_entropy_sf(counts, N)
     var reference = _ref_entropy_f64(counts, N)
     _assert_bits64("entropy", got, oracle, IDENTICAL)
     var rel = _rel(got, reference)
@@ -598,7 +683,7 @@ def check_mutual_info_epilogue(ctx: DeviceContext) raises:
     var dp = upload_i32(ctx, yp)
     var got = mutual_info_score(ctx, dt, dp, N, 0, 8)
     var c = _host_contingency(yt, yp, 0, 9)
-    var oracle = Float64(_oracle_mi_f32(c, 9, N, False))
+    var oracle = _oracle_mi_sf(c, 9, N, False)
     var reference = _ref_mi_f64(c, 9, N)
     _assert_bits64("mutual_info_score", got, oracle, IDENTICAL)
     var rel = _rel(got, reference)
@@ -643,14 +728,14 @@ def check_homogeneity_completeness_v(ctx: DeviceContext) raises:
     var cpl = completeness_score(ctx, dt, dp, N, 0, 5)
     var v = v_measure(ctx, dt, dp, N, 0, 5)
     var c = _host_contingency(yt, yp, 0, 6)
-    var mi = Float64(_oracle_mi_f32(c, 6, N, False))
+    var mi = _oracle_mi_sf(c, 6, N, False)
     # COMPLETENESS IS homogeneity(pred, truth): RAFT recomputes MI over the
     # TRANSPOSED matrix (completeness_score.cu swaps the arrays), and a
-    # transposed fold is a different Float32 sum in the last bit. sklearn
+    # transposed fold is a different binary64 sum in the last bit. sklearn
     # computes one MI and uses it for both. The oracle matches RAFT.
-    var mi_t = Float64(_oracle_mi_f32(_transpose(c, 6), 6, N, False))
-    var ht = Float64(_oracle_entropy_f32(_counts_from(c, 6, True), N))
-    var hp = Float64(_oracle_entropy_f32(_counts_from(c, 6, False), N))
+    var mi_t = _oracle_mi_sf(_transpose(c, 6), 6, N, False)
+    var ht = _oracle_entropy_sf(_counts_from(c, 6, True), N)
+    var hp = _oracle_entropy_sf(_counts_from(c, 6, False), N)
     var oh = mi / ht if ht != 0.0 else 1.0
     var oc = mi_t / hp if hp != 0.0 else 1.0
     var ov = 0.0 if oh + oc == 0.0 else 2.0 * oh * oc / (oh + oc)
@@ -745,10 +830,10 @@ def check_homogeneity_completeness_v(ctx: DeviceContext) raises:
     var dps = upload_i32(ctx, yps)
     var vs = v_measure(ctx, dt, dps, N, 0, 9)
     var cs = _host_contingency(yt, yps, 0, 10)
-    var mis = Float64(_oracle_mi_f32(cs, 10, N, False))
-    var mis_t = Float64(_oracle_mi_f32(_transpose(cs, 10), 10, N, False))
-    var hts = Float64(_oracle_entropy_f32(_counts_from(cs, 10, True), N))
-    var hps = Float64(_oracle_entropy_f32(_counts_from(cs, 10, False), N))
+    var mis = _oracle_mi_sf(cs, 10, N, False)
+    var mis_t = _oracle_mi_sf(_transpose(cs, 10), 10, N, False)
+    var hts = _oracle_entropy_sf(_counts_from(cs, 10, True), N)
+    var hps = _oracle_entropy_sf(_counts_from(cs, 10, False), N)
     var ohs = mis / hts
     var ocs = mis_t / hps
     print(
@@ -791,6 +876,25 @@ def check_label_epilogue_order_is_visible(ctx: DeviceContext) raises:
         )
     if Float64(asc) == _ref_mi_f64(c, 9, N):
         raise Error("Float32 oracle equals the Float64 reference; unexpected")
+    # The IDENTICAL epilogue is binary64 (sf_epilogue_core.mojo): the gates
+    # above see a Float32 re-typing of it (the epilogue this file gated before
+    # 6fea1a45d5) because the widened Float32 fold differs from the binary64
+    # oracle. The reversed binary64 fold is REPORTED: 81 binary64 terms are not
+    # promised to round differently when reversed.
+    var sf_asc = _oracle_mi_sf(c, 9, N, False)
+    var sf_desc = _oracle_mi_sf(c, 9, N, True)
+    print(
+        "    MI binary64 chunked "
+        + bits64(sf_asc)
+        + " reversed "
+        + bits64(sf_desc)
+        + (" (differs)" if bits64(sf_asc) != bits64(sf_desc) else " (same bits here)")
+    )
+    if bits64(sf_asc) == bits64(Float64(asc)):
+        raise Error(
+            "binary64 oracle equals the widened Float32 fold; the bitwise gate"
+            " cannot see a re-typed epilogue"
+        )
     print("  OK")
 
 
