@@ -5962,9 +5962,25 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	var adataPtr *unsafe.Pointer
 	var aranksPtr, adtypesPtr *C.int64_t
 	var ashapesPtr **C.int64_t
+	// THE SIZING CALL'S DTYPE WORDS: mojolearn_function_call_form takes no data, so a described array's
+	// MOJOLEARN_LAYOUT_STRIDED word (a BoolMatrix) would reach it with its element dtype unread (the low byte 0: float32,
+	// where the C program states MOJOLEARN_DTYPE_BOOL); it is given the descriptor's element dtype, the dense word.
+	// Copied only when an array is described (a few words).
+	formDtypes := b.dtypes
+	// driver-loop: over the function's arrays (a few)
+	for k := range b.dtypes {
+		if b.dtypes[k]&C.MOJOLEARN_LAYOUT_STRIDED != 0 && b.ptrs[k] != nil {
+			if &formDtypes[0] == &b.dtypes[0] {
+				formDtypes = append([]C.int64_t(nil), b.dtypes...)
+			}
+			formDtypes[k] = (*C.mojolearn_strided)(b.ptrs[k]).dtype
+		}
+	}
+	var formDtypesPtr *C.int64_t
 	if len(b.keys) > 0 {
 		akeysPtr, adataPtr, aranksPtr, adtypesPtr, ashapesPtr = &b.keys[0], &b.ptrs[0], &b.ranks[0], &b.dtypes[0],
 			&b.shapes[0]
+		formDtypesPtr = &formDtypes[0]
 	}
 	nArrays := C.int64_t(len(b.keys))
 	// lane behind-c-a (E4): ONE sizing call, each output's rank, extents, dtype (one that follows an input array's in it)
@@ -5972,7 +5988,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	// function, and this runtime's allocation rule on the output's kind, rank, extents, dtype and nested / sizes forms)
 	err = ccall("function_call_form", func() C.int64_t {
 		return C.mojolearn_function_call_form(f.id, p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(), p.integersPtr(),
-			p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), nArrays, akeysPtr, aranksPtr, ashapesPtr, adtypesPtr,
+			p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), nArrays, akeysPtr, aranksPtr, ashapesPtr, formDtypesPtr,
 			&sranks[0], &sshapes[0], &sdtypes[0], &sforms[0])
 	})
 	if err != nil {
@@ -6193,6 +6209,23 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		// parameter's name; one read per such output, only for a function whose manifest names one)
 		var given map[string]string
 		for _, form := range f.forms { // small-loop(the function's output forms, a handful)
+			if form.handle && rd != nil {
+				// a handle output is the EXACT int64 word of its RESULT field, as the C program reads it
+				// (member_cases_run.h mc_take_states: "only that exact int64 word is a handle"), never the double of
+				// the values buffer: a handle above 2^53 does not survive a float64 (a handle is its index plus its
+				// generation << 32). From the RESULT's one read, no call.
+				if _, ok := rd.index[form.name]; ok {
+					if a, ferr := rd.field(form.name); ferr == nil {
+						if w, isInt := int64Words(a); isInt && len(w) == 1 {
+							for k := range out { // small-loop(the function's outputs, a handful)
+								if out[k].Name == form.name && !out[k].Absent {
+									out[k].Array = a
+								}
+							}
+						}
+					}
+				}
+			}
 			if form.handle && form.given != "" && rd != nil {
 				if name := rd.text("@given." + form.name); name != "" {
 					if given == nil {
