@@ -869,7 +869,7 @@ def cmd_keys(a) -> int:
         build, closures = CT.library_facts(m, "host", "identical")
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"verdict_table keys: WARNING: no library build keys ({exc}): the library key is the verify keys', and "
-              "every unit reaches every stack unit")
+              "every unit reaches every unit")
         build = None
     reach = CT.unit_reach(m, units, closures, {u: v.get("reaches") or [] for u, v in facts.items()})
     if a.unit_reach_out:
@@ -882,8 +882,10 @@ def cmd_keys(a) -> int:
     falls = [r for r in rows if r[3].startswith("tree-hash fallback")]
     print(f"verdict_table keys at {a.sha[:10]}: {len(rows)} rows ({sum(r[0] == 'native' for r in rows)} native, "
           f"{sum(r[2] == NO_KEY for r in rows)} without a key), {len(units)} units "
-          f"({sum(bool(v) for v in reach.values())} reaching others"
-          f"{'' if closures is not None else ', by no closure: every stack unit'}); tree-hash fallbacks: {len(falls)}")
+          f"({sum(bool(v) for v in reach.values())} reaching others, "
+          f"{sum(len(v) for v in reach.values())} reach edges"
+          f"{'' if closures is not None else ', by no closure: every unit reaches every unit'}); "
+          f"tree-hash fallbacks: {len(falls)}")
     for r in falls:
         print(f"  FALLBACK {r[0]} {r[1]}: {r[3]}")
     return 0
