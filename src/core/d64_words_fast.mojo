@@ -62,12 +62,15 @@ def d64f_mul(a: UInt64, b: UInt64) -> UInt64:
 
 @always_inline
 def d64f_exp(a: UInt64) -> UInt64:
-    return _w(portable_exp64(_v(a)))
+    # `[False]`: the products free to contract (audit w96a-numerics, 2026-12-14: since lane w96-numerics pinned
+    # every product of `portable_exp64` / `portable_log64` / `portable_pow64` for the identical tier, the fast forms
+    # name the unpinned instance, as they computed before; fast bits are free).
+    return _w(portable_exp64[False](_v(a)))
 
 
 @always_inline
 def d64f_log(a: UInt64) -> UInt64:
-    return _w(portable_log64(_v(a)))
+    return _w(portable_log64[False](_v(a)))
 
 
 @always_inline
@@ -77,4 +80,4 @@ def d64f_sqrt(a: UInt64) -> UInt64:
 
 @always_inline
 def d64f_pow(a: UInt64, p: UInt64) -> UInt64:
-    return _w(portable_pow64(_v(a), _v(p)))
+    return _w(portable_pow64[False](_v(a), _v(p)))
