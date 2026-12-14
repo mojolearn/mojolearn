@@ -38,10 +38,11 @@ def member_plan_cw_spec(value: SchemaValue) -> List[Float64]:
     """A class_weight DICT value as plan words (module note): its str keys counted, its numeric keys with their
     weights in the dict's order (the schema's DICT form: `keys` the str keys and `numbers` their values, else
     `numbers` the n keys then the n values: core/member_host_door.mojo `_cw_match`'s reading). Empty for any other
-    value. Once per construction. Lane w64-r-classweight (wave54 C1): a str key that spells a number names that code
-    (core/class_weight_plan.mojo `class_weight_text_key`, the rule `_cw_key_is` applies to every numeric class: R,
-    MATLAB and Julia String keys carry a numeric label only as text), kept as a numeric pair; a str key spelling no
-    number is counted as before (it names no code)."""
+    value. Once per construction. Lane w64-r-classweight (wave54 C1), narrowed by lane w80-r-adapter: a key of a dict
+    of R's NAMES (SCHEMA_DICT_NAMES) that spells a number names that code (core/class_weight_plan.mojo
+    `class_weight_text_key`, the rule `_cw_key_is` applies to every numeric class), kept as a numeric pair; any other
+    str key (a Python str, a Julia String, a MATLAB char key: those languages have numeric keys) and a name spelling no
+    number are counted (they name no code)."""
     var spec = List[Float64]()
     if value.kind != SCHEMA_VALUE_DICT:
         return spec^

@@ -1106,7 +1106,7 @@ def _cw_key_is(value: SchemaValue, key: Int, table: MemberLabels, c: Int, coded:
     1.0; a text key of text classes: the same str). `coded`: the fit's classes are codes 0 .. k-1. Lane
     w64-r-classweight (wave54 C1): a TEXT key of NUMERIC classes (codes or a numeric table) names the class whose number
     it spells (core/class_weight_plan.mojo `class_weight_text_key`: "3" names 3 and 3.0, exactly for an int64 class),
-    since R, MATLAB and Julia String keys carry a numeric label only as text; a text spelling no number names none
+    since an R named list carries a numeric label only as text; a text spelling no number names none
     (was: a text key never named a numeric class, so R's class_weight = list("0" = 1) was refused in every fit).
     Lane w80-r-adapter (FOLLOWUPS w64a-keys-runner): only a dict of the language's NAMES does that (an R named list,
     marked SCHEMA_DICT_NAMES at the boundary: core/member_schema.mojo `_tree_dict`); a text key the caller chose (a
@@ -1386,9 +1386,9 @@ def _cw_stream_table(e: SchemaEstimator, readv: SchemaGiven, mut options: List[F
     `_fit_c_source`): an index no key names holds NaN (a weight is never NaN: admitted here), and the all-one word holds
     the count of keys that index no class (negative, fractional, past 2^24). The member then applies scikit-learn's
     absent-key rule over the source's own classes (`class_weight_dict_refused`: refused only when a class is left
-    unweighted AND a key names no class; extra keys are ignored when every class is weighted). A text key names the
-    index whose number it spells (lane w64-r-classweight, wave54 C1: `_cw_key_is`'s rule for numeric classes, since R,
-    MATLAB and Julia String keys carry a numeric label only as text), else no index. A dict none of whose keys reaches
+    unweighted AND a key names no class; extra keys are ignored when every class is weighted). A key of a dict of R's
+    NAMES (SCHEMA_DICT_NAMES) names the index whose number it spells (lane w64-r-classweight, narrowed by lane
+    w80-r-adapter: `_cw_key_is`'s rule for numeric classes); any other text key indexes no class. A dict none of whose
     an index writes the empty table (k 0, every key stray), so the member refuses it in scikit-learn's words as the
     in-memory fit does (lane w80a-r: it wrote nothing, and the member's table check then said "holds -1 classes").
     Once per streamed fit; a handful of keys."""
