@@ -2316,6 +2316,7 @@ int64_t mojolearn_verify_find(const char *name, int64_t *lane) {
     sbuf rec = {0};
     sb_add(&rec, "verify_find %s\n", name);
     keep_last(&rec);
+    keep_text(&g_member, &g_member_len, &rec); /* (stub.last too, as verify_run's record) */
     free(rec.p);
     if (strcmp(name, "StubEstimator") == 0) *lane = 0;
     else if (strcmp(name, "stub.function") == 0) *lane = 1;

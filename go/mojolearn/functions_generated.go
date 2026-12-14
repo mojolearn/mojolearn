@@ -15687,6 +15687,9 @@ var verifyKinds = []string{"estimator", "function"}
 
 const verifyTamper = 1
 
+// verifyAll is the lane word of every verify test (the manifest's verify_all)
+const verifyAll = -1
+
 func verifyWord(words []string, code int64) string {
 	if code >= 0 && code < int64(len(words)) {
 		return words[code]
@@ -15709,13 +15712,22 @@ type VerifyRow struct {
 // on every device in identical mode). With tamper, each lane's first input word is changed by one unit in
 // its last place first. One row per lane; Outcome is "matched", "differs", "owed", "refused",
 // "not_on_column" or "unstable". Only "matched" is a pass: an "owed" lane has no recorded reference yet, so it
-// is not verified.
-func Verify(tamper bool) ([]VerifyRow, error) {
+// is not verified. An optional test names one lane to run (an estimator's class name or a function's
+// path); none runs every lane.
+func Verify(tamper bool, test ...string) ([]VerifyRow, error) {
 	flags := int64(0)
 	if tamper {
 		flags = verifyTamper
 	}
-	cols, err := verifyColumns(false, flags, []string{"lane", "kind", "outcome", "digest", "expected", "text"})
+	lane := int64(verifyAll)
+	if len(test) > 0 {
+		found, err := verifyLane(test[0])
+		if err != nil {
+			return nil, err
+		}
+		lane = found
+	}
+	cols, err := verifyColumns(false, flags, lane, []string{"lane", "kind", "outcome", "digest", "expected", "text"})
 	if err != nil {
 		return nil, err
 	}
@@ -15773,7 +15785,8 @@ type VerifyCoverageRow struct {
 // no lane.
 func VerifyCoverage() ([]VerifyCoverageRow, error) {
 	flags := int64(0)
-	cols, err := verifyColumns(true, flags, []string{"name", "kind", "lane", "fixture", "digest", "reference", "why", "covered", "covered_by"})
+	lane := int64(verifyAll)
+	cols, err := verifyColumns(true, flags, lane, []string{"name", "kind", "lane", "fixture", "digest", "reference", "why", "covered", "covered_by"})
 	if err != nil {
 		return nil, err
 	}

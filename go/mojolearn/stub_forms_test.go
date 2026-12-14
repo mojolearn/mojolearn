@@ -758,7 +758,7 @@ func TestStubFormsTheAdaptersOwnPacking(t *testing.T) {
 func TestStubFormsTheVerifyCallAndItsRows(t *testing.T) {
 	fields := []string{"lane", "kind", "outcome", "digest", "expected", "text"}
 	for _, flags := range []int64{0, 1} {
-		cols, err := verifyColumns(false, flags, fields)
+		cols, err := verifyColumns(false, flags, verifyAll, fields)
 		if err != nil {
 			t.Fatalf("verify flags %d: %v", flags, err)
 		}
@@ -772,7 +772,19 @@ func TestStubFormsTheVerifyCallAndItsRows(t *testing.T) {
 			}
 		}
 	}
-	cov, err := verifyColumns(true, 0, []string{"name", "lane"})
+	// the optional verify test (the manifest's verify_test): its name goes to mojolearn_verify_find as given, its lane
+	// to mojolearn_verify_run
+	if rows, err := Verify(false, "stub.function"); err != nil || len(rows) != 2 {
+		t.Errorf("Verify(false, \"stub.function\"): %v, %v", rows, err)
+	} else if rec := stubLast(t); !strings.HasPrefix(rec, "verify_run lane=1 flags=0") {
+		t.Errorf("a named verify test's record: %s", rec)
+	}
+	if _, err := Verify(false, "no_such_test"); err == nil {
+		t.Errorf("an unknown verify test was not refused")
+	} else if rec := stubLast(t); !strings.HasPrefix(rec, "verify_find no_such_test") {
+		t.Errorf("an unknown verify test's record: %s", rec)
+	}
+	cov, err := verifyColumns(true, 0, verifyAll, []string{"name", "lane"})
 	if err != nil {
 		t.Fatalf("verify coverage: %v", err)
 	}

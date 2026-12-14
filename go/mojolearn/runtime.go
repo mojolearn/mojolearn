@@ -6389,12 +6389,28 @@ func shapedField(name string, rank, rows, cols, dt C.int64_t, shape []C.int64_t,
 	return a, nil
 }
 
-// verifyColumns (ABI 12, lane CORE-VERIFY) runs THE CORE VERIFY: mojolearn_verify_run over every lane
-// (MOJOLEARN_VERIFY_ALL, flags) or, with coverage, mojolearn_verify_coverage (the core holds its process-wide lock for
+// verifyLane is the lane of the verify test named test (mojolearn_verify_find: an unknown name is refused in the
+// core's words). Once per Verify call that names a test.
+func verifyLane(test string) (int64, error) {
+	if err := checkLibrary(); err != nil {
+		return 0, err
+	}
+	name := C.CString(test)
+	defer C.free(unsafe.Pointer(name))
+	var lane C.int64_t
+	if err := ccall("verify_find", func() C.int64_t { return C.mojolearn_verify_find(name, &lane) }); err != nil {
+		return 0, err
+	}
+	return int64(lane), nil
+}
+
+// verifyColumns (ABI 12, lane CORE-VERIFY) runs THE CORE VERIFY: mojolearn_verify_run over lane (the generated Verify
+// passes the manifest's verify_all, every lane, or the lane of the test it names) with flags, or, with coverage,
+// mojolearn_verify_coverage (the core holds its process-wide lock for
 // the whole run: it makes, fits and frees states of kinds without MOJOLEARN_GIL_FREE and calls functions); the RESULT's fields
 // (the manifest's names, passed by the generated Verify) are read once each by name, the RESULT freed. The core
 // compares and hashes; this reads.
-func verifyColumns(coverage bool, flags int64, fields []string) (map[string]Array, error) {
+func verifyColumns(coverage bool, flags int64, lane int64, fields []string) (map[string]Array, error) {
 	if err := checkLibrary(); err != nil {
 		return nil, err
 	}
@@ -6404,7 +6420,7 @@ func verifyColumns(coverage bool, flags int64, fields []string) (map[string]Arra
 		err = ccall("verify_coverage", func() C.int64_t { return C.mojolearn_verify_coverage(&result) })
 	} else {
 		err = ccall("verify_run", func() C.int64_t {
-			return C.mojolearn_verify_run(C.int64_t(-1), C.int64_t(flags), &result)
+			return C.mojolearn_verify_run(C.int64_t(lane), C.int64_t(flags), &result)
 		})
 	}
 	if err != nil {

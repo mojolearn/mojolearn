@@ -2679,6 +2679,8 @@ def verify_go(verify, names):
            "var verifyOutcomes = %s" % words(verify["outcomes"]),
            "var verifyKinds = %s" % words(verify["kinds"]),
            "", "const verifyTamper = %d" % verify["tamper"], "",
+           "// verifyAll is the lane word of every verify test (the manifest's verify_all)",
+           "const verifyAll = %d" % verify["all"], "",
            "func verifyWord(words []string, code int64) string {",
            "\tif code >= 0 && code < int64(len(words)) {",
            "\t\treturn words[code]",
@@ -2692,7 +2694,8 @@ def verify_go(verify, names):
               "// on every device in identical mode). With tamper, each lane's first input word is changed by one unit in",
               "// its last place first. One row per lane; Outcome is \"matched\", \"differs\", \"owed\", \"refused\",",
               "// \"not_on_column\" or \"unstable\". Only \"matched\" is a pass: an \"owed\" lane has no recorded reference yet, so it",
-              "// is not verified."]),
+              "// is not verified. An optional %s names one lane to run (an estimator's class name or a function's" % verify["test"],
+              "// path); none runs every lane."]),
             ("VerifyCoverage", "VerifyCoverageRow", verify["coverage"], True,
              ["// VerifyCoverage lists which estimators and functions the verify covers: one row per estimator and",
               "// function, whether it has a verify lane, a fixture, a digest and a recorded reference, and why it has",
@@ -2709,11 +2712,19 @@ def verify_go(verify, names):
         out += ["}", ""]
         out += doc
         if coverage:
-            out += ["func %s() ([]%s, error) {" % (func, struct), "\tflags := int64(0)"]
+            out += ["func %s() ([]%s, error) {" % (func, struct), "\tflags := int64(0)",
+                    "\tlane := int64(verifyAll)"]
         else:
-            out += ["func %s(tamper bool) ([]%s, error) {" % (func, struct), "\tflags := int64(0)",
-                    "\tif tamper {", "\t\tflags = verifyTamper", "\t}"]
-        out += ["\tcols, err := verifyColumns(%s, flags, []string{%s})" % (
+            test = verify["test"]
+            out += ["func %s(tamper bool, %s ...string) ([]%s, error) {" % (func, test, struct), "\tflags := int64(0)",
+                    "\tif tamper {", "\t\tflags = verifyTamper", "\t}",
+                    "\tlane := int64(verifyAll)",
+                    "\tif len(%s) > 0 {" % test,
+                    "\t\tfound, err := verifyLane(%s[0])" % test,
+                    "\t\tif err != nil {", "\t\t\treturn nil, err", "\t\t}",
+                    "\t\tlane = found",
+                    "\t}"]
+        out += ["\tcols, err := verifyColumns(%s, flags, lane, []string{%s})" % (
                     "true" if coverage else "false", ", ".join(json.dumps(n) for n, _ in fields)),
                 "\tif err != nil {", "\t\treturn nil, err", "\t}"]
         n_from = None
