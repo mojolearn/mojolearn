@@ -73,6 +73,7 @@ import json
 import math
 import re
 
+from adapter_templates import go_glue_template
 from adapter_templates import names as naming
 from adapter_templates import plan
 
@@ -2933,13 +2934,15 @@ def render(manifest, conformance, function_conformance=None):
     estimators = estimators_go(plans, names)
     functions, _function_vars = functions_go(plans, names)
     constants = constants_go(plans, names)
-    # (lane thin-g1, Layer 3: no conformance_generated_test.go; conformance_cases_test.go reads the one case file)
+    # (lane w120-glue-tests: the end-to-end replay, conformance_cases_test.go and its runner, is deleted; the glue test,
+    # glue_test.go, is the fixed text of go_glue_template.py, added whole: it is not a generated wrapper file)
     files = {PKG + "/estimators_generated.go": estimators,
              PKG + "/functions_generated.go": functions,
              PKG + "/constants_generated.go": constants}
     out = {path: _multi_line_funcs(text) for path, text in files.items()}
     for path, text in out.items():
         no_unused_parameters(path, text)
+    out.update(go_glue_template.files())
     return out
 
 

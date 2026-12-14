@@ -114,6 +114,7 @@ ADAPTER_PATHS = {
 }
 #: generator template -> its adapter (tools/ops/adapter_templates/)
 TEMPLATE_ADAPTER = {"python_template.py": "python", "cpp_template.py": "cpp", "go_template.py": "go",
+                    "go_glue_template.py": "go",
                     "rust_template.py": "rust", "julia_template.py": "julia", "r_template.py": "r",
                     "lean_template.py": "lean", "matlab_template.py": "matlab", "mojo_template.py": "mojo",
                     "matlab_own_names.txt": "matlab", "r_attached_names.txt": "r"}
@@ -128,6 +129,15 @@ FORMS_ADAPTERS = ("python", "cpp", "go", "rust", "julia", "r", "lean", "matlab",
 #: the stub and its tier: a change here runs every adapter's forms test (and only those)
 FORMS_ALL = ("src/capi/tests/stub/", "tools/ops/adapter_forms.sh", "tools/ops/gen_capi_stub.py",
              "tools/ops/adapter_toolchains.sh")
+#: THE GLUE TESTS (lane w120-glue-tests, 2026-12-14; docs/ADAPTERS_GLUE_TESTS.md, tools/ops/glue_tests.sh): the adapters
+#: whose `adapter <name>` row is the glue test over the stand-in library (no fit runs), keyed by GLUE_INPUTS and the C
+#: runner (the record's inputs), never by the library (tools/ops/verdict_table.py adapter_key). The same list as
+#: GLUE_ADAPTERS in tools/ops/glue_tests.sh and tools/ops/adapter_tests_job.sh; an adapter joins it in the lane that
+#: writes its glue test and deletes its end-to-end suite.
+GLUE_ADAPTERS = ("go",)
+#: what every glue test reads besides its adapter's own files: the glue library, its generator and its scripts
+GLUE_INPUTS = ("src/capi/tests/glue/", "tools/ops/gen_glue_lib.py", "tools/ops/gen_capi_stub.py",
+               "tools/ops/glue_build.sh", "tools/ops/glue_record.sh", "tools/ops/glue_tests.sh")
 #: the case values the core answers: a change here is a change of the core's expectations, replayed by the C runner
 CASES = ("src/capi/tests/conformance.cases",)
 #: THE CHECK MACHINERY (lane w26-evidence, item 6: a change to any of the old list selected every check, 880 of 880).
@@ -200,6 +210,11 @@ def select_adapters(changed: list[str], lib: list[str]) -> dict[str, str]:
             continue
         if _under(p, CASES):
             why.setdefault("c", f"the core's case values {p} (replayed once, by the C runner)")
+        # lane w120-glue-tests: a glue test's inputs are the glue library, the C runner and the cases (the record's
+        # inputs), never the library's sources
+        if _under(p, GLUE_INPUTS) or _under(p, ADAPTER_PATHS["c"]):
+            for a in GLUE_ADAPTERS:
+                why.setdefault(a, f"its glue test's input {p}")
         for a, prefixes in ADAPTER_PATHS.items():
             if _under(p, prefixes):
                 why.setdefault(a, f"its own file {p}")

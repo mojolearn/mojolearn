@@ -163,6 +163,18 @@ def test_an_adapter_file_selects_that_adapter_and_no_native_check(tmp_path):
     assert native == [] and adapters == ["go"]
 
 
+def test_a_glue_input_selects_the_glue_adapters_and_a_core_change_does_not(tmp_path):
+    # lane w120-glue-tests (docs/ADAPTERS_GLUE_TESTS.md): a glue test's inputs are the glue library and the C runner (the
+    # record's), never the core: a core change is replayed by the C runner alone
+    root = _tree(tmp_path / "r")
+    _, adapters, _ = _select(root, tmp_path, {"tools/ops/gen_glue_lib.py": "# edited\n"})
+    assert adapters == list(tiers.GLUE_ADAPTERS)
+    _, adapters, _ = _select(root, tmp_path, {"src/capi/tests/capi_smoke.c": "/* edited */\n"})
+    assert adapters == ["c"] + list(tiers.GLUE_ADAPTERS)
+    _, adapters, _ = _select(root, tmp_path, {"src/core/shared.mojo": "def shared() -> Int:\n    return 11\n"})
+    assert adapters == ["c"]
+
+
 def test_a_template_selects_its_adapter_and_a_shared_input_selects_all_ten(tmp_path):
     root = _tree(tmp_path / "r")
     _, adapters, _ = _select(root, tmp_path, {"tools/ops/adapter_templates/julia_template.py": "# edited\n"})

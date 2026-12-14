@@ -62,7 +62,7 @@ unit_cmd() {
     case "$1" in
         go)
             have go || { echo "SKIP no go"; return; }
-            echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go test -count=1 -tags mojolearn_glue -run TestGlue ./..." ;;
+            echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go vet -tags mojolearn_glue ./... && go test -count=1 -tags mojolearn_glue -run TestGlue ./..." ;;
         *) echo "SKIP $1 has no glue test yet (its suite is tools/ops/adapter_tests_job.sh's)" ;;
     esac
 }
@@ -111,6 +111,9 @@ for a in "${AS[@]}"; do
            echo "$a: red (rc $rc; $mism MISMATCH lines): $( { grep -m 1 -a -E '^MISMATCH' "$OUT/logs/glue-$a.mismatches" 2> /dev/null \
                || grep -m 1 -a -E 'FAIL|glue: MISMATCH|panic|Error' "$OUT/logs/glue-$a.log"; } | cut -c1-220)" ;;
     esac
+    # the runner's own count lines (go test's package lines, the GLUE line, the report's first line) for a reader of
+    # this output (tools/ops/adapter_tests_job.sh keeps it as the adapter's log)
+    grep -a -E '^(ok|FAIL)[[:space:]]|^--- FAIL|^GLUE |^glue: ' "$OUT/logs/glue-$a.log" 2> /dev/null | head -n 30
 done
 say "wall $(( $(date +%s) - START ))s; logs in $OUT/logs"
 [ "$RED" -eq 0 ]

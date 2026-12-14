@@ -42,7 +42,11 @@
 #   python  pixi run -e test test-python (python_capi/tests on every core, pytest-xdist)
 #   cpp     cmake -S cpp; cmake --build -j cores; ctest -j cores (the README's -Werror build: a parameter taken and not
 #           sent fails it)
-#   go      . go/mojolearn/mojolearn_env.sh; go vet ./...; go test ./...
+#   go      THE GLUE TEST (lane w120-glue-tests; docs/ADAPTERS_GLUE_TESTS.md): tools/ops/glue_tests.sh go over the
+#           stand-in library and the record this job makes first (tools/ops/glue_record.sh: the C runner against the
+#           recorder, from $AT_LIB_DIR's CPU library); go vet of the package, then go test -tags mojolearn_glue. No fit
+#           runs. (Its end-to-end replay, conformance_test.go / conformance_cases_test.go / member_cases_test.go /
+#           runtime_test.go, is deleted: recoverable at 145f8439d1.) GLUE_ADAPTERS below lists the adapters so run.
 #   rust    rust/README.md's gate: cargo build; cargo test --features conformance (default threads: the multi-threaded
 #           abi10 test is the point); cargo clippy --all-targets --features conformance -- -D warnings; cargo test
 #           --features ndarray (toolchain AT_RUST_VERSION, default 1.83.0, with clippy)
@@ -119,11 +123,8 @@ unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
             echo "bash tools/ops/capi_smoke.sh" ;;
         python) echo "pixi run -e test test-python" ;;
         cpp) echo "cmake -S cpp -B '$W/cpp' && cmake --build '$W/cpp' -j $CORES && ctest --test-dir '$W/cpp' -j $CORES --output-on-failure" ;;
-        # (lane w51-adapters, wave50-cross C2: `go test ./...` shows no output of a passing package, so TestMain also
-        # writes its CONFORMANCE line to $MOJOLEARN_CONFORMANCE_LINE, printed here after the run, its rc kept)
-        go) echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go vet ./... && { rm -f '$W/go.conformance';" \
-                 "MOJOLEARN_CONFORMANCE_LINE='$W/go.conformance' go test ./...; rc=\$?; cat '$W/go.conformance' 2> /dev/null;" \
-                 "exit \$rc; }" ;;
+        # lane w120-glue-tests: the glue test over the stand-in and the record made below (GLUE_ADAPTERS, glue_wait)
+        go) glue_wait go ;;
         # (audit cicd-eval: rust/README.md's whole gate; was the conformance tests alone, without its build, its
         # clippy -D warnings and its ndarray tests)
         rust) echo "cd rust && export LD_LIBRARY_PATH='$LIB_DIR:$RT_DIR'\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH} CARGO_TARGET_DIR='$W/rust' && cargo build && cargo test --features conformance" \
@@ -151,6 +152,27 @@ unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
         *) echo "echo 'unknown adapter $1'; exit 2" ;;
     esac
 }
+# THE GLUE ADAPTERS (lane w120-glue-tests; tools/ops/check_tiers.py GLUE_ADAPTERS, tools/ops/glue_tests.sh): their unit
+# is the glue test over the stand-in, which replays the C runner's record. The record is made ONCE per job when any of
+# them is selected (tools/ops/glue_record.sh: four runs of the C runner side by side against the recorder, from the
+# CPU library in $AT_LIB_DIR; a minute or two), into $W/glue/records, started here beside the other units; a glue unit
+# waits for it ($W/glue/record.rc) and finds no record when it failed (red, naming it).
+GLUE_ADAPTERS=go
+glue_selected=0
+for a in ${GLUE_ADAPTERS//,/ }; do wanted "$a" && glue_selected=1; done
+glue_wait() {  # the glue unit's command: wait for the record, then the glue test
+    echo "while [ ! -f '$W/glue/record.rc' ]; do sleep 2; done; GLUE_DIR='$W/glue' bash tools/ops/glue_tests.sh $1"
+}
+RECORD_PID=""
+if [ "$glue_selected" = 1 ]; then
+    mkdir -p "$W/glue"
+    rm -f "$W/glue/record.rc"
+    say "the glue record: tools/ops/glue_record.sh from $LIB_DIR (logs/glue-record.log), beside the units"
+    ( GLUE_DIR="$W/glue" GLUE_REAL_DIR="$LIB_DIR" bash tools/ops/glue_record.sh > "$RES/logs/glue-record.log" 2>&1
+      echo $? > "$W/glue/record.rc" ) &
+    RECORD_PID=$!
+    printf '%s\n' 'logs/glue-record.log' >> "$RES/persist-keep.txt"
+fi
 SAMPLER=""
 declare -F busy_sampler > /dev/null && SAMPLER=$(busy_sampler "$RES/busy_cores.txt" 30)
 pids=()
