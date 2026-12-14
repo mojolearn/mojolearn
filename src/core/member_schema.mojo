@@ -2804,13 +2804,22 @@ def schema_given(e: SchemaEstimator, keys: List[String], values: List[SchemaValu
     return SchemaGiven(given^, finals^)
 
 
+@always_inline
+def output_when_holds(matched: Bool, exists_on_match: Bool) -> Bool:
+    """THE ONE RULE OF AN OUTPUT'S "when", for functions and methods alike: the output exists when its condition matched
+    and the mark says it exists on a match, or did not match and the mark says it exists otherwise. A function's
+    condition is its packed int slot equal to the mark's value (core/function_call.mojo `function_output_active`); a
+    method's is its keyword's final being truthy (`schema_output_active`). Both decide through this function only."""
+    return matched if exists_on_match else not matched
+
+
 def schema_output_active(out_when: List[Int], which: Int, finals: List[SchemaValue]) -> Bool:
     """Output `which` of a METHOD exists in this call: its "when" holds on the call's FINALS (`schema_given`'s: every
     keyword of the method, given or defaulted, in its params order), or it has none. `out_when` is SchemaMethod.out_when
     (the index of the keyword whose truthy final makes the output exist; -2 - index for a falsy final; -1 always; empty:
     every output always). The method form of core/function_call.mojo `function_output_active` (a function's "when" on
-    its packed int slot): kneighbors' and radius_neighbors' distances exist only while return_distance is truthy. A
-    few compares, once per output of a call of a method with such a mark."""
+    its packed int slot); both decide through `output_when_holds`: kneighbors' and radius_neighbors' distances exist
+    only while return_distance is truthy. A few compares, once per output of a call of a method with such a mark."""
     if which < 0 or which >= len(out_when):
         return True
     var w = out_when[which]
@@ -2818,7 +2827,7 @@ def schema_output_active(out_when: List[Int], which: Int, finals: List[SchemaVal
         return True
     var at = w if w >= 0 else -2 - w
     var matched = at < len(finals) and _truthy(finals[at])
-    return matched if w >= 0 else not matched
+    return output_when_holds(matched, w >= 0)
 
 
 def schema_outputs_absent(out_when: List[Int], finals: List[SchemaValue]) -> Int:
