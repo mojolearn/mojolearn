@@ -116,6 +116,23 @@ test_that("class_weight as a named list: R's names name the numeric labels they 
                "The classes, [1, 7], are not in class_weight", fixed = TRUE)
 })
 
+test_that("class_weight as a named numeric vector is the same dict of R's names, alone or inside a list", {
+  # lane w80a-r (audit of w80-r-adapter): R users write class_weight = c("1" = 1, "7" = 0.25); given alone it is the
+  # named list's marked dict (`.ml_values`), and inside a nested value (a multi-output list of dicts) `.ml_tree` lays it
+  # out as the same marked DICT node, word 2 = 1. Fail-proof: drop the named numeric branch of `.ml_tree` (the inner
+  # vector is then a LIST node of two numbers, 20 + 2 * 256, its names lost)
+  x <- matrix(c(-2, 1, -1, 2, 0, 0, 1, 0, 2, 1, 3, 0, 4, 2, 5, 1), ncol = 2L, byrow = TRUE)
+  y <- c(1, 1, 7, 7, 7, 7, 7, 7)
+  make <- function(...) random_forest_classifier(n_estimators = 3, max_depth = 2, bootstrap = FALSE, random_state = 7, ...)
+  by_vector <- fit(make(class_weight = c("1" = 1, "7" = 0.25)), x, y)
+  by_list <- fit(make(class_weight = list("1" = 1, "7" = 0.25)), x, y)
+  expect_identical(predict_proba(by_vector, x), predict_proba(by_list, x))
+  t <- mojolearn:::.ml_tree("class_weight", list(c("0" = 1, "1" = 5), list("0" = 2, "1" = 3)))
+  # nodes: the LIST (2 items); the vector's DICT (2 entries, marked) and its 4 key / value nodes; the list's DICT
+  expect_identical(t$words[c(1L, 3L, 4L, 13L, 14L)], c(20 + 2 * 256, 22 + 2 * 256, 1, 22 + 2 * 256, 1))
+  expect_identical(t$texts[c(3L, 5L)], c("0", "1"))
+})
+
 test_that("RandomForest argument checks", {
   # criterion is checked by the constructor (as Python's), max_features at fit after the data (as Python's)
   expect_error(random_forest("classifier", criterion = "squared_error"),
