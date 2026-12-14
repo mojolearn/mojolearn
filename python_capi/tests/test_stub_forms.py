@@ -66,6 +66,13 @@ def test_the_library_loaded_is_the_stub():
     assert rt.core_version() == "0.0.0+stub"
 
 
+def test_an_explicit_library_name_goes_to_the_selector_unchecked(tmp_path):
+    # the adapter has no name pattern of its own: the selector (adapters/select/mojolearn_select.c) refuses a name that
+    # is no installed library; a directory without the selector takes the name as given
+    assert not hasattr(rt, "_LIB_NAME")
+    assert rt._choose(str(tmp_path), "mojolearn_core_not_a_column") == "mojolearn_core_not_a_column"
+
+
 # ---- SENT: arrays in every dtype, rank and layout
 
 def test_a_matrix_in_both_orders_and_a_strided_view():

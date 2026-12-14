@@ -243,7 +243,8 @@ def _load_error(why):
         "MOJOLEARN_LIB_NAME (mojolearn_core_<target>_<identical|fast>); see python_capi/README.md" % why)
 
 
-_LIB_NAME = re.compile(r"^mojolearn_core(_(metal|sm_[0-9]+|gfx[0-9]+)_(identical|fast))?$")
+# (the MOJOLEARN_LIB_NAME pattern `_LIB_NAME` is deleted: the selector refuses a name that is no installed library,
+# naming the installed ones, adapters/select/mojolearn_select.c `sel_choose` rule 1)
 
 
 def _ext():
@@ -316,9 +317,6 @@ def _load():
     rtdir_given = os.environ.get("MOJOLEARN_RUNTIME_LIB_DIR")
     rtdir = rtdir_given or libdir
     explicit = os.environ.get("MOJOLEARN_LIB_NAME", "")
-    if explicit and not _LIB_NAME.match(explicit):
-        raise _load_error("MOJOLEARN_LIB_NAME %r is not a core library name (mojolearn_core, or "
-                          "mojolearn_core_<target>_<identical|fast>)" % explicit)
     name = _choose(libdir, explicit)
     runtime = []
     for rt in ("libKGENCompilerRTShared", "libAsyncRTMojoBindings"):

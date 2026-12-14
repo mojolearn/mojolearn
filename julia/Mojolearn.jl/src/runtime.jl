@@ -365,7 +365,8 @@ const _COLUMN = Ref((device = :cpu, vendor = :cpu, numeric_mode = :identical))
 # no C call is made into a runtime that may be shutting down.
 const _EXITING = Ref(false)
 
-const _LIB_NAME = r"^mojolearn_core(_(metal|sm_[0-9]+|gfx[0-9]+)_(identical|fast))?$"
+# (the MOJOLEARN_LIB_NAME pattern `_LIB_NAME` is deleted: the selector refuses a name that is no installed library,
+# naming the installed ones, adapters/select/mojolearn_select.c `sel_choose` rule 1)
 
 function _load_error(why::AbstractString)
     error("Mojolearn: $why. Set MOJOLEARN_LIB_DIR (the directory of libmojolearn_core), MOJOLEARN_RUNTIME_LIB_DIR " *
@@ -415,9 +416,6 @@ function _load_library()
     explicit = get(ENV, "MOJOLEARN_LIB_NAME", "")
     isempty(libdir) && _load_error("MOJOLEARN_LIB_DIR is not set")
     isempty(rtdir) && _load_error("MOJOLEARN_RUNTIME_LIB_DIR is not set")
-    isempty(explicit) || occursin(_LIB_NAME, explicit) ||
-        _load_error("MOJOLEARN_LIB_NAME '$explicit' is not a core library name " *
-                    "(mojolearn_core, or mojolearn_core_<target>_<identical|fast>)")
     name = _choose_library(libdir, explicit)
     for rt in ("libKGENCompilerRTShared", "libAsyncRTMojoBindings")
         path = joinpath(rtdir, rt * "." * Libdl.dlext)

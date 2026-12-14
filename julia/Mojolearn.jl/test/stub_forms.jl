@@ -41,6 +41,10 @@ end
 @testset "Mojolearn.jl light forms (stub library)" begin
     @testset "the library is the stub" begin
         @test ML.mojolearn_version() == "0.0.0+stub"
+        # no name pattern of the adapter's own: the selector refuses a name that is no installed library; a directory
+        # without the selector takes the explicit name as given
+        @test !isdefined(ML, :_LIB_NAME)
+        @test ML._choose_library(mktempdir(), "mojolearn_core_not_a_column") == "mojolearn_core_not_a_column"
     end
 
     @testset "arrays sent" begin
