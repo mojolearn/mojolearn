@@ -851,6 +851,15 @@ test_that("parsnip: the engine is registered for every model it serves, and its 
   expect_identical(.Random.seed, before)
 })
 
+test_that("a class name of any length is held whole: the glue caps no name", {
+  m <- fit(standard_scaler(), matrix(c(1, 2, 3, 4), 2))
+  long <- paste0("Stub", strrep("x", 300))
+  .Call(mojolearn:::C_ml_name_state, m$state, long)
+  .Call(mojolearn:::C_ml_free, m$state)
+  # the freed handle keeps the class name it held (for the core's closed words): the whole 304 bytes
+  expect_identical(attr(m$state, "mojolearn_class"), long)
+})
+
 test_that("a sparse X from the Matrix package reaches the core by its descriptor, read in place", {
   needs("Matrix")
   g <- Matrix::sparseMatrix(i = c(1, 2, 3), j = c(2, 3, 1), x = c(0.5, 1.5, 2.5), dims = c(3, 3), repr = "R")

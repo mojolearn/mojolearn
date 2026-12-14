@@ -14,11 +14,12 @@
  * of ops that change no state, g_ml_form_gen); the presentation rules ml_x_terms_dst and ml_form_dst (rank 1 or 2,
  * vector or matrix); the function outputs added for unnamed RESULT fields and the "@given." slots
  * (ml_function_call_body); the int64 range and NA refusals of named values and the logical NA refusal of a "bool" array
- * (ml_named_of, ml_arrays_of); the sparse slot length refusals (ml_sparse; MOJOLEARN_SPARSE_COUNTED lets the core
- * make them); the row-major to column-major copies of a BOOL / U8 attribute (ml_bytes_logical, ml_raw_attribute); a
+ * (ml_named_of, ml_arrays_of); (the sparse slot length refusals went, 2026-12-14: the core makes them from
+ * MOJOLEARN_SPARSE_COUNTED); the row-major to column-major copies of a BOOL / U8 attribute (ml_bytes_logical, ml_raw_attribute); a
  * list item's rank 2 (ml_attribute_value); nanoseconds to POSIXct seconds (ml_result_field_w); the "f32io"
  * narrowing and write-back (ml_arrays_of, ml_call_rich). Added by audit w14xa: the vendor words, a fixed table
- * (ml_column, ml_used); the 128-byte name limit (ML_NAME_CAP); the 64-output limit (ml_method_outputs); the verify's
+ * (ml_column, ml_used); (the 128-byte name limit and the 64-output limit went, 2026-12-14: names are held whole,
+ * answers asked at the core's length, a method's output count taken as the core answers it); the verify's
  * choice of every lane (ml_verify); an int64 field as an R integer when every value fits (ml_result_int64); the
  * float32 / float16 byte count against the extents (ml_arrays_of).
  *
@@ -96,7 +97,11 @@
 /* (Deleted, lane w140: the MOJOLEARN_VALUE_BYTES fallback of 15 for a header older than ABI 13; the check above
  * refuses every header but the manifest's, which declares it) */
 
-#define ML_NAME_CAP 128
+/* The first buffer a name the core answers is read into (THE TEXT BUFFER PROTOCOL, ML_TEXT_READ: a longer name is asked
+ * again at the length the core answers), and the buffer of mojolearn_estimator_method_output's output names (that entry
+ * answers no length: a name that does not fit is refused by the core in words naming the bytes it needs). Names R
+ * passes are never capped: the core reads NUL-ended names whole. */
+#define ML_NAME_FIRST 128
 
 /* Plain checked destinations are keyed by op, flags and the admitted input shape. At most ML_FORM_SLOTS per model. */
 #define ML_FORM_SLOTS 8
@@ -109,7 +114,7 @@ typedef struct {
 typedef struct {
     int64_t family;
     int64_t state;
-    char estimator[ML_NAME_CAP];
+    char *estimator; /* the class name, held whole (malloc'd; freed with the handle) */
     /* lane predict-cache: its plain calls' presented forms (ml_formed); a new handle (made, adopted, cloned, loaded)
        keeps none. R calls this glue from one thread, one .Call at a time: no lock */
     int n_forms, next_form;
@@ -937,6 +942,7 @@ static void ml_release(SEXP ptr) {
     (void)mojolearn_member_free(h->family, h->state);
     /* (ABI 11: the protected slot, the LENT buffers ml_keep_lent hung there, stays with the pointer until R collects it:
      * a state handed out by this one, ml_result_models, holds this pointer for the buffers it may borrow) */
+    free(h->estimator);
     free(h);
 }
 
@@ -1405,7 +1411,6 @@ static SEXP ml_new(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP int
                    SEXP tuples, SEXP handles) {
     ml_check_library();
     const char *name = ml_string(estimator, "estimator");
-    if (strlen(name) >= ML_NAME_CAP) Rf_error("mojolearn: estimator name too long");
     ml_named v;
     ml_named_of(keys, kinds, numbers, integers, bits, texts, tuples, 1, &v);
     ml_handles_of(handles, &v);
@@ -1560,7 +1565,6 @@ SEXP ml_new_block(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP inte
                   SEXP tuples, SEXP handles, SEXP array_keys, SEXP arrays, SEXP X) {
     ml_check_library();
     const char *name = ml_string(estimator, "estimator");
-    if (strlen(name) >= ML_NAME_CAP) Rf_error("mojolearn: estimator name too long");
     ml_named v;
     ml_named_of(keys, kinds, numbers, integers, bits, texts, tuples, 1, &v);
     ml_handles_of(handles, &v);
@@ -1779,10 +1783,10 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
     int64_t *sshapes = (int64_t *)ml_alloc((n_out > 0 ? n_out : 1) * MOJOLEARN_FUNCTION_RANK_MAX, sizeof(int64_t));
     int64_t *sdtypes = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
     for (int64_t k = 0; k < n_out; k++) {
-        /* THE TEXT BUFFER PROTOCOL (ABI 9 amended; ML_TEXT_READ): a name that does not fit ML_NAME_CAP is asked again
+        /* THE TEXT BUFFER PROTOCOL (ABI 9 amended; ML_TEXT_READ): a name that does not fit ML_NAME_FIRST is asked again
          * at its length (one call for every name that fits, the common case) */
         int64_t dtype = 0, rank = 0, length = 0, rc = 0;
-        ML_TEXT_READ(rc, oname[k], length, ML_NAME_CAP,
+        ML_TEXT_READ(rc, oname[k], length, ML_NAME_FIRST,
                      mojolearn_function_output(id, k, ML_TB, ML_TC, &length, &okind[k], &dtype, &rank));
         if (rc != 0) ml_raise_core("function_output", rc);
     }
@@ -3300,15 +3304,15 @@ SEXP ml_method_outputs(SEXP estimator, SEXP method) {
     const char *est = ml_string(estimator, "estimator"), *m = ml_string(method, "method");
     int64_t n = 0;
     ML_CHECK("method_output", mojolearn_estimator_method_output(est, m, -1, NULL, 0, &n, NULL, NULL));
-    if (n < 0 || n > 64) Rf_error("mojolearn: %s.%s answered %lld outputs", est, m, (long long)n);
+    if (n < 0) Rf_error("mojolearn: %s.%s answered %lld outputs", est, m, (long long)n);
     SEXP v = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)(1 + 2 * n)));
     SEXP nm = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n));
     INTEGER(v)[0] = (int)n;
     for (int64_t k = 0; k < n; k++) {
-        char name[ML_NAME_CAP];
+        char name[ML_NAME_FIRST];
         name[0] = '\0';
         int64_t dtype = 0, rank = 0;
-        ML_CHECK("method_output", mojolearn_estimator_method_output(est, m, k, name, ML_NAME_CAP, NULL, &dtype, &rank));
+        ML_CHECK("method_output", mojolearn_estimator_method_output(est, m, k, name, ML_NAME_FIRST, NULL, &dtype, &rank));
         INTEGER(v)[1 + 2 * k] = (int)dtype;
         INTEGER(v)[2 + 2 * k] = (int)rank;
         SET_STRING_ELT(nm, (R_xlen_t)k, Rf_mkChar(name));
@@ -3680,10 +3684,15 @@ SEXP ml_attribute(SEXP state, SEXP name) {
  * PROTECTed: the caller UNPROTECTs one slot. */
 static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator) {
     ml_handle *h = (ml_handle *)malloc(sizeof(ml_handle));
-    if (h == NULL) {
+    size_t n = strlen(estimator);
+    char *name = h != NULL ? (char *)malloc(n + 1) : NULL;
+    if (h == NULL || name == NULL) {
+        free(h);
         (void)mojolearn_member_free(family, state);
         Rf_error("mojolearn: out of memory for a model handle");
     }
+    memcpy(name, estimator, n + 1);
+    h->estimator = name;
     h->family = family;
     h->state = state;
     h->n_forms = 0;  /* (lane predict-cache: no kept form yet, ml_formed) */
@@ -3692,10 +3701,6 @@ static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator) {
     /* lane wiring-core (no adapter shifts an index): R counts from 1; the library adds the base to this state's position
      * outputs (attributes, method outputs, get_params). Every model R holds is adopted here, once. */
     (void)mojolearn_estimator_index_base(state, 1);
-    size_t n = strlen(estimator);
-    if (n >= ML_NAME_CAP) n = ML_NAME_CAP - 1;
-    memcpy(h->estimator, estimator, n);
-    h->estimator[n] = '\0';
     SEXP ptr = PROTECT(R_MakeExternalPtr(h, ml_tag_state(), R_NilValue));
     R_RegisterCFinalizerEx(ptr, ml_finalize, TRUE);
     return ptr;
@@ -3742,8 +3747,12 @@ SEXP ml_state_word(SEXP state) {
 SEXP ml_name_state(SEXP state, SEXP estimator) {
     ml_handle *h = ml_live(state);
     const char *name = ml_string(estimator, "estimator");
-    if (strlen(name) >= ML_NAME_CAP) Rf_error("mojolearn: estimator name too long");
-    memcpy(h->estimator, name, strlen(name) + 1);
+    size_t n = strlen(name);
+    char *kept = (char *)malloc(n + 1);
+    if (kept == NULL) Rf_error("mojolearn: out of memory for a model's class name");
+    memcpy(kept, name, n + 1);
+    free(h->estimator);
+    h->estimator = kept;
     return R_NilValue;
 }
 
@@ -3821,7 +3830,6 @@ SEXP ml_model_load(SEXP bytes, SEXP estimator, SEXP device) {
     ml_check_library();
     if (TYPEOF(bytes) != RAWSXP) Rf_error("mojolearn: the model file's bytes are a raw vector");
     const char *name = ml_string(estimator, "estimator");
-    if (strlen(name) >= ML_NAME_CAP) Rf_error("mojolearn: estimator name too long");
     /* adapters3 (item 4, the device word in R; core-admission row 22): `device` NULL (the library's own column) or its
      * text, as the core's device word (mojolearn_device_word refuses any other text in the constructor's words; a
      * value that is not one text goes as its deparsed text, is_text 0) */
@@ -3897,7 +3905,7 @@ static SEXP ml_state_class(SEXP blob) {
     const void *bytes = XLENGTH(blob) > 0 ? (const void *)RAW(blob) : NULL;
     int64_t length = 0, rc = 0;
     char *buf = NULL;
-    ML_TEXT_READ(rc, buf, length, ML_NAME_CAP, mojolearn_state_class(bytes, (int64_t)XLENGTH(blob), ML_TB, ML_TC,
+    ML_TEXT_READ(rc, buf, length, ML_NAME_FIRST, mojolearn_state_class(bytes, (int64_t)XLENGTH(blob), ML_TB, ML_TC,
                                                                       &length));
     if (rc != 0) ml_raise_core("state_class", rc);
     return Rf_ScalarString(Rf_mkCharLenCE(buf, (int)length, CE_UTF8));
@@ -3911,7 +3919,6 @@ SEXP ml_restore(SEXP estimator, SEXP blob) {
     if (TYPEOF(blob) != RAWSXP) Rf_error("mojolearn: a saved state's blob is a raw vector");
     SEXP own = PROTECT(Rf_isNull(estimator) ? ml_state_class(blob) : estimator);
     const char *name = ml_string(own, "estimator");
-    if (strlen(name) >= ML_NAME_CAP) Rf_error("mojolearn: estimator name too long");
     int64_t family = -1, state = 0;
     ML_CHECK("state_load", mojolearn_state_load(XLENGTH(blob) > 0 ? (const void *)RAW(blob) : NULL,
                                                 (int64_t)XLENGTH(blob), MOJOLEARN_DEVICE_DEFAULT,

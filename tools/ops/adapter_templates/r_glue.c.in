@@ -13,11 +13,12 @@
  * of ops that change no state, g_ml_form_gen); the presentation rules ml_x_terms_dst and ml_form_dst (rank 1 or 2,
  * vector or matrix); the function outputs added for unnamed RESULT fields and the "@given." slots
  * (ml_function_call_body); the int64 range and NA refusals of named values and the logical NA refusal of a "bool" array
- * (ml_named_of, ml_arrays_of); the sparse slot length refusals (ml_sparse; MOJOLEARN_SPARSE_COUNTED lets the core
- * make them); the row-major to column-major copies of a BOOL / U8 attribute (ml_bytes_logical, ml_raw_attribute); a
+ * (ml_named_of, ml_arrays_of); (the sparse slot length refusals went, 2026-12-14: the core makes them from
+ * MOJOLEARN_SPARSE_COUNTED); the row-major to column-major copies of a BOOL / U8 attribute (ml_bytes_logical, ml_raw_attribute); a
  * list item's rank 2 (ml_attribute_value); nanoseconds to POSIXct seconds (ml_result_field_w); the "f32io"
  * narrowing and write-back (ml_arrays_of, ml_call_rich). Added by audit w14xa: the vendor words, a fixed table
- * (ml_column, ml_used); the 128-byte name limit (ML_NAME_FIRST); the 64-output limit (ml_method_outputs); the verify's
+ * (ml_column, ml_used); (the 128-byte name limit and the 64-output limit went, 2026-12-14: names are held whole,
+ * answers asked at the core's length, a method's output count taken as the core answers it); the verify's
  * choice of every lane (ml_verify); an int64 field as an R integer when every value fits (ml_result_int64); the
  * float32 / float16 byte count against the extents (ml_arrays_of).
  *
@@ -3298,7 +3299,7 @@ SEXP ml_method_outputs(SEXP estimator, SEXP method) {
     const char *est = ml_string(estimator, "estimator"), *m = ml_string(method, "method");
     int64_t n = 0;
     ML_CHECK("method_output", mojolearn_estimator_method_output(est, m, -1, NULL, 0, &n, NULL, NULL));
-    if (n < 0 || n > 64) Rf_error("mojolearn: %s.%s answered %lld outputs", est, m, (long long)n);
+    if (n < 0) Rf_error("mojolearn: %s.%s answered %lld outputs", est, m, (long long)n);
     SEXP v = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)(1 + 2 * n)));
     SEXP nm = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n));
     INTEGER(v)[0] = (int)n;
