@@ -98,8 +98,8 @@
       ],
       "outputs": [
         {"name": "dx", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Gradient with respect to x."},
-        {"name": "dweight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Gradient with respect to weight; absent without a weight (Python's None)."},
-        {"name": "dbias", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Gradient with respect to bias; absent without a bias (Python's None)."}
+        {"name": "dweight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "optional": true, "doc": "Gradient with respect to weight; absent without a weight (Python's None)."},
+        {"name": "dbias", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "optional": true, "doc": "Gradient with respect to bias; absent without a bias (Python's None)."}
       ]
     }
   ]
