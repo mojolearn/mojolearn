@@ -235,6 +235,23 @@ def main : IO UInt32 := do
       | _ => return false : IO Bool)
     let (live2, doubles2) ← counts
     return ok && live2 == live && doubles2 == doubles
+  -- THE TABLE X as the C file lays it out (capi/mojolearn_core.h "A TABLE X"), read back without a core call: the
+  -- table words, each column piece, the text cells' tags, offsets and bytes, a CODES column and its categories (moved
+  -- from the deleted Tests/Main.lean, which ran over the real library only)
+  case "the table X's words" do
+    let codes := NDArray.ofBytes ⟨#[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]⟩ .i64 #[3]
+    let t : Table := { rows := 3, columns := #[
+        .numbers (NDArray.vector #[1.5, 2.5, 3.5]),
+        .texts #[some "red", none, some "blu"],
+        .codes codes #["a", "b"]] }
+    let w ← Runtime.tableWords t
+    let want : Array Int64 := #[3, 3, 3,
+      1, 0, 3, 0, 0, 1, 3,
+      2, 1, 3, 0, 0, -1, -1, 3, 0, 3, 0, 3, 3, 6, 114, 101, 100, 98, 108, 117,
+      5, 2, 3, 0, 1, 3, 3,
+      2, 2, 2, 0, 0, -1, -1, 3, 3, 0, 1, 2, 97, 98]
+    if w != want then IO.println s!"  the table's words {w}"
+    return w == want
   let failed ← failures.get
   IO.println s!"lean stub forms: {failed} failure(s)"
   return if failed == 0 then 0 else 1
