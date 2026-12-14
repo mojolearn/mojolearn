@@ -177,11 +177,16 @@ def main : IO UInt32 := do
   case "2 against 2.0" do
     let r ← echo #[] #[("i", .int 2), ("f", .float 2.0)]
     return has (lineOf r "value i") ["kind=INT", "integer=2"] && has (lineOf r "value f") ["kind=FLOAT", "number=2 "]
-  case "NaN and -0.0 keep their bits" do
-    let r ← echo #[] #[("nan", .float (0.0 / 0.0)), ("payload", .float (Float.ofBits 0x7FF8000000000001)),
-                       ("zero", .float (-0.0))]
-    return (has (lineOf r "value nan") ["bits=7ff8000000000000"] || has (lineOf r "value nan") ["bits=fff8000000000000"])
-      && has (lineOf r "value payload") ["bits=7ff8000000000001"] && has (lineOf r "value zero") ["bits=8000000000000000"]
+  -- each value written by its bits (no arithmetic of the language decides them) and checked on its own, its line
+  -- printed when it fails
+  for (key, bits, want) in [("nan", (0x7FF8000000000000 : UInt64), "bits=7ff8000000000000"),
+                            ("payload", 0x7FF8000000000001, "bits=7ff8000000000001"),
+                            ("zero", 0x8000000000000000, "bits=8000000000000000")] do
+    case s!"{key} keeps its bits" do
+      let l := lineOf (← echo #[] #[(key, .float (Float.ofBits bits))]) s!"value {key}"
+      let ok := has l ["kind=FLOAT", want]
+      if !ok then IO.println s!"  {l}"
+      return ok
   case "a map of numeric keys and one of number values" do
     let r ← echo #[] #[("numeric", .map #[(.int 1, .float 0.5), (.int 2, .float 1.5)]),
                        ("numbers", .map #[(.text "a", .float 1.0), (.text "b", .float 2.0)])]
