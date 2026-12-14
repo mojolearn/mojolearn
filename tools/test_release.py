@@ -412,8 +412,10 @@ def _freezing(tmp_path, monkeypatch, summary_rcs, forms_red="", **run_kw):
     monkeypatch.setattr(RC, "ROOT", _tier_repo(tmp_path / "repo"))
     monkeypatch.setattr(RC, "git", lambda *a, check=True: {"status": "", "rev-parse": COMMIT,
                                                             "branch": "origin/lane"}.get(a[0], ""))
-    # the forms rows are keyed by the commit's files and written from a clean checkout of it (verdict_table.write_forms)
-    monkeypatch.setattr(RC.VT, "tree_blobs", lambda repo, sha="HEAD": dict(_BLOBS) if sha == COMMIT else {})
+    # the forms rows are keyed by the commit's files and written from a clean checkout of it (verdict_table.write_forms;
+    # the checkout's HEAD is COMMIT)
+    monkeypatch.setattr(RC.VT, "tree_blobs",
+                        lambda repo, sha="HEAD": dict(_BLOBS) if sha in ("HEAD", COMMIT) else {})
     monkeypatch.setattr(RC.CT, "git", lambda repo, *a: {"rev-parse": COMMIT + "\n"}.get(a[0], ""))
     calls = []
 

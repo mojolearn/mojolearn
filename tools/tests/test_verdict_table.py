@@ -284,8 +284,9 @@ def test_the_plan_carries_unchanged_keys_and_runs_only_stale_or_missing_rows(tmp
     assert (out / "run-units.txt").read_text().strip() == "linear"
     # (no run-forms.txt: the forms run on the laptop, never on a rented box; lane w131-tools-off-box)
     assert not (out / "run-forms.txt").exists()
-    assert ("EVIDENCE PLAN: 5 rows really run (2 stale, 1 missing, 1 failed before, 1 for the verify lanes), "
-            "2 carried;") in printed
+    # (2026-12-14: the C replay is the one adapter row and is missing here, so it runs as missing, not for the verify
+    # lanes; the missing Mojo replay beside a carried C replay, which counted both, went with the Mojo replay)
+    assert "EVIDENCE PLAN: 4 rows really run (2 stale, 1 missing, 1 failed before), 2 carried;" in printed
     assert "estimated wall time about" in printed and "EVIDENCE tree-hash fallbacks: 1 (native tb: core/x.mojo" in printed
     # the estimate holds the compiles of the two checks that run (90 s each on 4 cores) and their last run times
     assert "EVIDENCE seconds %d" % VT.estimate({"native": ["tb", "tl"], "adapter": ["c"], "verify": []},
@@ -300,6 +301,18 @@ def test_the_plan_carries_unchanged_keys_and_runs_only_stale_or_missing_rows(tmp
                     str(tmp_path / "planned.txt"), "--units", "all", "--all"]) == 0
     assert (tmp_path / "all/run-native.txt").read_text() == "ta\ntb\ntl\n"
     assert (tmp_path / "all/run-adapters.txt").read_text().strip() == ",".join(CT.ADAPTERS)
+    # the C replay passed at its key: a stale verify unit still makes it run (its log is the verify's), counted for the
+    # verify lanes and not carried
+    _, rows = VT.read_table(table)
+    rows[("adapter", "c")] = _row("adapter", "c", "K-c", detail="(3s; cases all)", seconds="300")
+    VT.write_table(table, rows, sha=OLD, job="cpuchk-old")
+    out = tmp_path / "ev-c"
+    assert VT.main(["plan", "--keys", str(keys), "--table", str(table), "--out", str(out), "--native",
+                    str(tmp_path / "planned.txt"), "--adapters", "all", "--units", "all", "--cores", "4"]) == 0
+    printed = capsys.readouterr().out
+    assert (out / "run-adapters.txt").read_text().strip() == "c" and "adapter c" not in (out / "carried.txt").read_text()
+    assert ("EVIDENCE PLAN: 4 rows really run (2 stale, 0 missing, 1 failed before, 1 for the verify lanes), "
+            "2 carried;") in printed
 
 
 def test_an_owed_verify_unit_or_an_unknown_verdict_is_never_carried(tmp_path):

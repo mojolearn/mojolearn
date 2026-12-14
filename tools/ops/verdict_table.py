@@ -386,8 +386,11 @@ def write_forms(repo: Path, run: Path) -> tuple[int, str]:
     but the evidence directory's)."""
     repo, run = Path(repo).resolve(), Path(run)
     sha = CT.git(repo, "rev-parse", "HEAD").strip()
-    dirty = [ln[3:] for ln in CT.git(repo, "status", "--porcelain").splitlines()
-             if ln[3:] and not ln[3:].startswith(str(LATEST) + "/") and not ln[3:].startswith("build/")]
+    # every changed or untracked FILE outside the evidence directory and build/ (2026-12-14: plain `--porcelain` names
+    # an untracked directory once, `?? docs/`, so a first evidence directory in a checkout without docs/tests read as a
+    # change of the checkout and the write was refused)
+    dirty = [ln[3:] for ln in CT.git(repo, "status", "--porcelain", "--untracked-files=all", "--", ".",
+                                     f":(exclude){LATEST}", ":(exclude)build").splitlines() if ln[3:]]
     if dirty:
         return 1, (f"REFUSED: the checkout differs from {sha[:12]} ({len(dirty)} files: {', '.join(dirty[:5])}): "
                    "commit first, then run the forms")
@@ -1570,20 +1573,22 @@ FORMS_RUN_DIR = "build/adapter_forms"   # adapter_forms.sh's default ADAPTER_FOR
 
 
 def forms_gate(repo: Path, sha: str) -> list[str]:
-    """What is missing, red or stale among the forms rows (THE FORMS ROWS) for EXACTLY SHA: every language of
-    check_tiers.FORMS_ADAPTERS needs its row passed at the key its files have in commit SHA (a row proven at an earlier
-    commit whose inputs did not change since is carried). The forms are run on the laptop, never on the box: the
-    release gets them from tools/release_capi.py's freeze, which runs tools/ops/adapter_forms.sh at the frozen commit
-    and writes the rows (write_forms) when this list is not empty."""
+    """What is missing, red or stale among the forms rows (THE FORMS ROWS) of the checkout REPO, whose commit is the
+    gate's SHA (the release's freeze: HEAD is the frozen commit; at the publish HEAD is the record step's commit over
+    it, which changes only docs/tests/latest, in no forms key): every language of check_tiers.FORMS_ADAPTERS needs
+    its row passed at the key its files have at the checkout's HEAD (a row proven at an earlier commit whose inputs
+    did not change since is carried). The forms are run on the laptop, never on the box: the release gets them from
+    tools/release_capi.py's freeze, which runs tools/ops/adapter_forms.sh at the frozen commit and writes the rows
+    (write_forms) when this list is not empty."""
     fhead, frows = read_table(Path(repo) / LATEST, FORMS_TABLE)
     if fhead.get("format") != FORMAT or not frows:
         return [f"forms: no forms table ({LATEST}/{FORMS_TABLE}): bash tools/ops/adapter_forms.sh, then "
                 f"python3 tools/ops/verdict_table.py forms --run {FORMS_RUN_DIR}"]
     try:
-        blobs = tree_blobs(Path(repo), sha)
+        blobs = tree_blobs(Path(repo), "HEAD")
     except (subprocess.CalledProcessError, OSError) as e:
         # (before 2026-12-14 a failed read keyed every language over no files: each was named stale, never the cause)
-        return [f"forms: the files of {sha[:12]} could not be read ({e}): no forms row can be checked"]
+        return [f"forms: the checkout's files could not be read ({e}): no forms row can be checked for {sha[:12]}"]
     problems = []
     for x in CT.FORMS_ADAPTERS:
         row = frows.get(("forms", x))
@@ -1600,9 +1605,9 @@ def release_gate(repo: Path, sha: str, columns=("cpu",)) -> tuple[bool, list[str
     """(ok, what is missing or failed) of docs/tests/latest/verdicts.tsv for EXACTLY SHA. Its writer checked every
     row's key against SHA; the gate wants every native check of the CPU column at the checkout passed (the Mojo check
     rows), the C program's replay of the conformance cases (`adapter c`, check_tiers.ADAPTERS) passed with every case,
-    the nine languages' forms rows passed at their keys in SHA (forms_gate), every unit's `verify cpu/<unit>` passed
-    (never owed) when `cpu` is named, and each other named column's `verify <column>` passed and admitted at SHA. There
-    is no per-language end-to-end row. No waiver."""
+    the nine languages' forms rows passed at their keys in the checkout (forms_gate), every unit's
+    `verify cpu/<unit>` passed (never owed) when `cpu` is named, and each other named column's `verify <column>`
+    passed and admitted at SHA. There is no per-language end-to-end row. No waiver."""
     import native_checks_report as ncr
     head, rows = read_table(Path(repo) / LATEST)
     redo = (f"tools/cpu_central.sh check {sha} release (or main), then tools/cpu_central.sh evidence <id> "
@@ -1630,8 +1635,7 @@ def release_gate(repo: Path, sha: str, columns=("cpu",)) -> tuple[bool, list[str
     for x in CT.ADAPTERS:
         need("adapter", x, lambda r: re.search(r"\bcases all\b", r["detail"]) is not None,
              "passed without every conformance case replayed")
-    # THE FORMS ROWS: every language's forms test passed at the key its files have in SHA (before 2026-12-14 the keys
-    # were read at the checkout's HEAD, which a publish from a later checkout is not)
+    # THE FORMS ROWS: every language's forms test passed at the key its files have in the checkout (forms_gate)
     problems += forms_gate(Path(repo), sha)
     for c in columns:
         if c == "cpu":
