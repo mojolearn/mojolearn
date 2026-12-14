@@ -22,8 +22,8 @@
 # mojo_api are built after the group programs, each against the GPU column's C library and compiling no core:
 # MOJOLEARN_LIB_DIR (default the tree's build/capi) and MOJOLEARN_LIB_NAME (default
 # mojolearn_core_<NC_LIB_TARGET, default sm_89: the L40S>_identical), MOJOLEARN_RUNTIME_LIB_DIR (default the pixi
-# env's lib); [--env NC_LINK_BUILD_LIB=1] builds that library first when it is missing (else each linked check is a
-# red row naming it). They compile side by side up to the cores and memory and run in the same xargs as every check.
+# env's lib); NC_LINK_BUILD_LIB (default 1 since lane w71-devcrash; =0 turns it off) builds that library first when it
+# is missing (else each linked check is a red row naming it, and every core program falls back to whole-core). They compile side by side up to the cores and memory and run in the same xargs as every check.
 # THE UNIT FRONT FOR CHECKS (lane w44-unit-checks, 2026-12-13; tools/ops/native_testsuite.sh unit_form): the core checks
 # compile against the check tree, one program per library unit, and a program that reaches the split runtime runs
 # beside that same library's units, so it is needed by those checks too (built by the same NC_LINK_BUILD_LIB=1); the
@@ -55,6 +55,16 @@ cd "$TREE" || { echo "no tree $TREE"; exit 2; }
 [ -f tools/fixture_packs.py ] && python3 tools/fixture_packs.py unpack > /dev/null
 export PATH="/root/.pixi/bin:$PATH"
 say() { echo "[$(date +%H:%M:%S) native-checks-gpu] $*"; }
+# THE DEVICE COLUMN BUILDS ITS LIBRARY WHEN IT IS MISSING (lane w71-devcrash, 2026-12-14): NC_LINK_BUILD_LIB defaults to
+# 1. Without the sm_89 library, tools/ops/native_testsuite.sh build falls back to NC_TS_FORM=core (every program
+# whole-core), and a check that makes or fits a state by name (core/member_state_ops.mojo `member_state_new_named` ->
+# core/member_route_resolve.mojo `member_route`, the all-families resolver) then compiles the WHOLE product, every
+# family's device code, into one sm_89 image: job nvc1-0001 (d6931102a8) ran so, and lock_device_root0_check,
+# parity_b_device_check and w25_pipeline crashed the compiler there (rc 139 after ~1,500 s; with an unlimited stack it
+# grew past 22 GB), the only device-column checks that reach the resolver by name. In the unit front they compile
+# against the front's resolver and seams, as the CPU column (cpc1-0011, green) compiles them. NC_LINK_BUILD_LIB=0
+# keeps the old fallback.
+export NC_LINK_BUILD_LIB=${NC_LINK_BUILD_LIB:-1}
 [ -x /usr/local/cuda/bin/ptxas ] && export MODULAR_NVPTX_COMPILER_PATH=${MODULAR_NVPTX_COMPILER_PATH:-/usr/local/cuda/bin/ptxas}
 if [ ! -x /usr/bin/time ]; then
     (apt-get install -y -q time > "$RES/apt-time.log" 2>&1) || say "/usr/bin/time unavailable: peak RSS not recorded"
