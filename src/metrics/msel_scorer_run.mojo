@@ -148,6 +148,7 @@ appends (`refuse_word`), raised per side in that door's words, so the
 error_score rule applies as scikit-learn's scorer error would.
 """
 from std.memory import bitcast
+from checks.numerics import identical_mul64
 from core.arena_prog_run import MetricRoute
 from core.arena_prog_run import metric_inputs_run  # audit seams: `label_accuracy_value`'s run (back from core)
 from core.labels_accuracy_plan import label_accuracy_plan  # audit seams: its plan
@@ -819,7 +820,10 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         # the public accuracy_score's unweighted kernel (`row.kernel` note):
         # Float32(matches) / Float32(n), widened. The program's fraction is
         # matches / n correctly rounded, so the count is exact from it.
-        var matches = Int(fraction * Float64(count) + 0.5)
+        # lane w102-census-rest (2026-12-14, census cpc1-0022 LINE msel_scorer_value, fused 1/0): |fraction n - m| <=
+        # m 2^-53 < 0.5, so the count is m fused or not (exact by construction); pinned so the census needs no allow
+        # entry. Bits unchanged.
+        var matches = Int(identical_mul64(fraction, Float64(count)) + 0.5)
         return Float64(Float32(matches) / Float32(count))
     var value: Float64
     var warn = 0
@@ -1981,7 +1985,9 @@ def _fraction_digits(v: Float64) -> String:
     precision 8 prints it, without padding: the integer part, '.', then at
     most 8 fraction digits with the trailing zeros dropped."""
     var whole = Int(v)
-    var scaled = Int((v - Float64(whole)) * 1e8 + 0.5)
+    # lane w102-census-rest (2026-12-14, census cpc1-0022 LINE :1984): error-message digits only (not result
+    # arithmetic); pinned so the census needs no allow entry.
+    var scaled = Int(identical_mul64(v - Float64(whole), 1e8) + 0.5)
     if scaled >= 100000000:
         whole += 1
         scaled -= 100000000
