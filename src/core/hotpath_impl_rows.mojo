@@ -669,7 +669,11 @@ def strat_group_plan_i32(
                     ss = ss + pinned_mul_f64(dv, dv)
                 per_class[c] = sqrt(ss / Float64(K))
             var score = np_pairwise_sum_f64(per_class, 0, kk) / Float64(kk)
-            var close = best >= 0 and abs(score - best_score) <= 1e-8 + 1e-5 * abs(best_score)
+            # CONTRACTION CENSUS (lane w95-census-d, 2026-12-14; box job cpc1-0018, msel_plan_strat_group 1/0 on all
+            # three libraries): the bare `1e-8 + 1e-5 * |best|` was fused by the x86-64 (+fma) build, so a near tie's
+            # fold rested on the compiler; np.isclose rounds the product, then adds (NumPy does not fuse): the pinned
+            # product, then the add. Bits change (a fold choice exactly at the tolerance) on every column together.
+            var close = best >= 0 and abs(score - best_score) <= 1e-8 + pinned_mul_f64(1e-5, abs(best_score))
             if best < 0 or score < best_score or (close and fold_n[f] < best_n):
                 best = f
                 best_score = score
