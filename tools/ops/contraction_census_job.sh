@@ -134,12 +134,15 @@ for t in "${TS[@]}"; do
         *) RED=$(( RED + 1 )); RESULT+=("$t: compare rc $rc ($(tail -n 1 "$RES/compare-$t.txt"))") ;;
     esac
     while IFS= read -r line; do TABLE+=("| $t | ${line#UNIT }"); done < <(grep '^UNIT ' "$RES/compare-$t.txt")
-    if [ "$DEBUG" = 1 ] && [ "$DEBUG_RC" = 0 ]; then
+    # locate runs on the units whose line-table builds succeeded (it reads only files both builds hold): box job
+    # cpc1-0018: the meta unit crashed the compiler under the line-table flag on every target (rc 139 in 13 s) and
+    # the other 25 units' source lines were thrown away with it
+    if [ "$DEBUG" = 1 ]; then
         python3 tools/ops/contraction_census.py locate "$OUT/$t/default-g" "$OUT/$t/off-g" --json "$RES/locate-$t.json" \
             > "$RES/locate-$t.txt" 2>&1
     fi
 done
-[ "$DEBUG" = 1 ] && [ "$DEBUG_RC" != 0 ] && RESULT+=("line-table builds rc $DEBUG_RC (logs/build-g.log): no locate")
+[ "$DEBUG" = 1 ] && [ "$DEBUG_RC" != 0 ] && RESULT+=("line-table builds rc $DEBUG_RC (logs/build-g.log): locate covers the units that built; not located: $(grep -o 'FAILED [a-z0-9_]*/[a-z]*/[a-z0-9_]*' "$RES/logs/build-g.log" | awk -F/ '{print $3}' | sort -u | tr '\n' ' ')")
 if [ "$RED" -gt 0 ]; then
     VERDICT="red: ${RESULT[*]}"
 elif [ "$SITES" -gt 0 ]; then
