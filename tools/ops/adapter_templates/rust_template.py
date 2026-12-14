@@ -2028,6 +2028,9 @@ def estimator_rs(e):
             # lane FIX-TEMPLATES: no setter of its own (the builder's `set(name, value)` still takes it by name)
             out += ["    // LEFT: %s(%s): its setter: %s" % (name, p["name"], " ".join(str(why).split()))]
             continue
+        if plain_build and not held_types:
+            # the forms test's typed construction (forms_typed_rs): the type and each setter by core name
+            FORMS["estimators"].setdefault(core, {"type": name, "setters": {}})["setters"][p["name"]] = (ident, ty)
         text = "%s Python default: `%s`%s." % (str(p["doc"]).rstrip(".") + ".", default_shown(p),
                                                "; required" if p.get("required") else "")
         # (lane rust-offered, (d) "no parameter doc is repeated per setter": the device / numeric_mode setters no longer
@@ -2596,6 +2599,12 @@ def function_rs(f, ind, names):
                 pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]))
              if f["by_key_outputs"] else
              "%sstatic %s: FunctionCell = FunctionCell::new(%s);" % (pad, cell, c_lit(f["path"]))), ""]
+    # the forms test's typed call (forms_typed_rs): the wrapper, its required arguments in order (name, type, core name)
+    # and each optional argument's builder method by core name
+    FORMS["functions"][f["path"]] = {
+        "ident": ident, "module": f["module"],
+        "required": [(r[0], r[1], arg_core.get(r[0], r[0])) for r in required],
+        "optional": {arg_core.get(o[0], o[0]): (o[0], o[1]) for o in optional}}
     return out
 
 
@@ -2878,18 +2887,135 @@ def constants_text(plans):
     return "\n".join(out).rstrip("\n") + "\n"
 
 
+#: what the forms test's typed cases call, recorded as the wrappers are written (estimator_rs, function_rs)
+FORMS = {"functions": {}, "estimators": {}}
+
+#: where the forms test's typed entries go
+FORMS_OUT = "rust/mojolearn/tests/stub_forms_typed.rs"
+
+
+def _rs_value(ty, kind, value):
+    """The Rust expression of a case's value for an argument of Rust type `ty`."""
+    if kind == "estimator":
+        return "&state"
+    plain = {"int": str(int(value)) if kind == "int" else "", "float": repr(float(value)) if kind == "float" else "",
+             "bool": ("true" if value else "false") if kind == "bool" else "", "str": rust_str(value) if kind == "str"
+             else ""}[kind]
+    if ty in ("i64", "f64", "bool", "&str", "&'a str"):
+        return plain
+    if ty.startswith("Option<"):
+        return "Some(%s)" % plain
+    return {"int": "Value::Int(%s)", "float": "Value::Float(%s)", "bool": "Value::Bool(%s)",
+            "str": "Value::Text(%s.to_owned())"}[kind] % plain
+
+
+def _rs_array(rank):
+    return ("ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()" if rank == 2
+            else "ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap()")
+
+
+def forms_typed_rs(plans):
+    """THE TYPED ENTRIES OF THE FORMS TEST (rust/mojolearn/tests/stub_forms_typed.rs): one generated function and one
+    generated builder per distinct signature shape (plan.forms_cases, of what this template wrote: FORMS), each called
+    with plain values over the stub library and its record (stub.last) checked. One test, the cases in order (the
+    stub's record is one per process)."""
+    cases = plan.forms_cases(plans, lambda c: c["path"] in FORMS["functions"],
+                             lambda c: c["name"] in FORMS["estimators"])
+    state = FORMS["estimators"].get(plan.FORMS_STATE_CLASS)
+    out = ["// SPDX-License-Identifier: Apache-2.0", "//", "// " + GENERATED, "//",
+           "// THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): ONE generated function and ONE generated",
+           "// builder per distinct signature shape of the schema (tools/ops/adapter_templates/plan.py forms_cases), each",
+           "// called with plain values over the stub library, which answers these functions by their real paths and",
+           "// computes nothing; its record of the call (stub.last) shows the name, the arrays in order with their ranks,",
+           "// shapes and sums, and each value's kind and value.",
+           "//", '//     RUSTFLAGS="--cfg mojolearn_stub_forms" cargo test --test stub_forms_typed',
+           "#![allow(unexpected_cfgs)]", "#![cfg(mojolearn_stub_forms)]", "#![allow(unused_imports)]", "",
+           "use mojolearn::{call_function, ArrayRef, FunctionOutput, Value};", "",
+           "fn record_last() -> String {",
+           '    match call_function("stub.last", &[], &[]).unwrap().get("call") {',
+           "        Some(FunctionOutput::Text(t)) => t.clone(),",
+           '        other => panic!("stub.last answered {other:?}"),', "    }", "}", "",
+           "fn check(name: &str, record: &str, expect: &[(&str, &[&str])]) {",
+           "    let lines: Vec<&str> = record.lines().collect();", "    let mut last = 0usize;",
+           "    for (head, parts) in expect {",
+           "        let at = lines.iter().position(|l| l == head || l.starts_with(&format!(\"{head} \")))",
+           "            .unwrap_or_else(|| panic!(\"{name}: no line {head:?} in the record:\\n{record}\"));",
+           "        for p in parts.iter() {",
+           "            assert!(lines[at].contains(p), \"{name}: {:?} lacks {p:?}\", lines[at]);", "        }",
+           "        if head.starts_with(\"array \") {",
+           "            assert!(at >= last, \"{name}: the arrays arrived out of order:\\n{record}\");",
+           "            last = at;", "        }", "    }", "}", "",
+           "#[test]", "fn stub_forms_typed_entries() {"]
+
+    def expect_rs(expect):
+        return "&[%s]" % ", ".join("(%s, &[%s] as &[&str])" % (rust_str(h), ", ".join(rust_str(p) for p in parts))
+                                   for h, parts in expect)
+
+    if state is not None:
+        out.append("    let state = mojolearn::%s::builder().build().unwrap();" % state["type"])
+    for c in cases["functions"]:
+        r = FORMS["functions"][c["path"]]
+        if any(k == "estimator" for _n, k, _v, _req in c["values"]) and state is None:
+            continue
+        sent = {n: rank for n, _form, rank in c["arrays"]}
+        values = {n: (k, v) for n, k, v, _req in c["values"]}
+        args, ok = [], True
+        for arg, ty, core in r["required"]:
+            if core in sent:
+                args.append(_rs_array(sent[core]))
+            elif core in values:
+                args.append(_rs_value(ty, *values[core]))
+            else:
+                ok = False
+        if not ok:
+            continue
+        chain = []
+        for n, k, v, req in c["values"]:
+            if n in [core for _a, _t, core in r["required"]]:
+                continue
+            method, ty = r["optional"][n]
+            chain.append(".%s(%s)" % (method, _rs_value(ty, k, v)))
+        for n, form, rank in c["arrays"]:
+            if form == "keyword" and n in r["optional"]:
+                chain.append(".%s(%s)" % (r["optional"][n][0], _rs_array(rank)))
+        module = "::".join(["functions"] + (r["module"].split(".") if r["module"] else []))
+        out += ["    mojolearn::%s::%s(%s)%s.call().unwrap_or_else(|e| panic!(\"%s: {e}\"));" % (
+                    module, r["ident"], ", ".join(args), "".join(chain), c["path"]),
+                "    check(%s, &record_last(), %s);" % (rust_str(c["path"]), expect_rs(c["expect"]))]
+    for c in cases["estimators"]:
+        r = FORMS["estimators"][c["name"]]
+        chain = []
+        for n, k, v, _req in c["values"]:
+            if n in r["setters"]:
+                ident, ty = r["setters"][n]
+                chain.append(".%s(%s)" % (ident, _rs_value(ty, k, v)))
+            else:
+                chain.append(".set(%s, %s)" % (rust_str(n), _rs_value("impl Into<Value>", k, v)))
+        out += ["    let made = mojolearn::%s::builder()%s.build().unwrap_or_else(|e| panic!(\"%s: {e}\"));" % (
+                    r["type"], "".join(chain), c["name"]),
+                "    check(%s, &record_last(), %s);" % (rust_str(c["name"]), expect_rs(c["expect"])),
+                "    drop(made);"]
+    if state is not None:
+        out.append("    drop(state);")
+    out += ["}", ""]
+    return "\n".join(out)
+
+
 def render(manifest, conformance, function_conformance=None):
     """The four files. `function_conformance` is conformance.cases' X records, handed over by
     tools/ops/gen_adapters.py, read by plan.build_plans only (lane thin2-g1, Layer 3: tests/conformance.rs reads the
     cases from src/capi/tests/conformance.cases; the runner's registry is `estimators::registry`). The manifest is read
     once (plan.build_plans); everything below renders plans."""
     plans = plan.build_plans(manifest, conformance, function_conformance)
+    FORMS["functions"].clear()
+    FORMS["estimators"].clear()
     out = {SYS_OUT: sys_text(plans["words"]),
            EST_OUT: estimators_text(plans),
            FN_OUT: functions_text(plans),
            CONST_OUT: constants_text(plans)}
     for path in (EST_OUT, FN_OUT):
         no_unused_parameters(path, out[path])
+    out[FORMS_OUT] = forms_typed_rs(plans)
     return out
 
 

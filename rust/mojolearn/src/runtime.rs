@@ -9105,3 +9105,37 @@ mod table_tests {
         assert_eq!(&words[12..], &[3, 3, 3]);
     }
 }
+
+/// THE FORMS TEST'S HANDLE CASE (tools/ops/adapter_forms.sh runs it with the cfg, over the stub library): a function's
+/// new state whose handle is above 2^53 (stub.big_state) is adopted by the generated wrappers' handle form as the
+/// EXACT int64 word of its RESULT field, never the double of the values buffer (a handle is its index plus its
+/// generation << 32), and freed once. Inside the crate: the handle form is the generated wrappers' (FunctionCell).
+#[cfg(all(test, mojolearn_stub_forms))]
+mod stub_forms_handles {
+    use super::*;
+
+    static F_BIG: FunctionCell =
+        FunctionCell::formed(c"stub.big_state", &[], &[OutputForm { name: "model", handle: true, ..OutputForm::BASE }]);
+
+    fn counts() -> (f64, f64) {
+        let out = call_function("stub.counts", &[], &[]).unwrap();
+        match (out.get("live"), out.get("double_frees")) {
+            (Some(FunctionOutput::Scalar(l)), Some(FunctionOutput::Scalar(d))) => (*l, *d),
+            other => panic!("stub.counts answered {other:?}"),
+        }
+    }
+
+    #[test]
+    fn stub_forms_a_handle_above_2_53_from_a_function() {
+        let (live, doubles) = counts();
+        let out = FunctionCall::new().run(&F_BIG).unwrap();
+        let mut models = out.take_estimators("model").unwrap();
+        assert_eq!(models.len(), 1);
+        let model = models.pop().flatten().expect("the new state");
+        assert!(model.state > 1i64 << 53, "the handle {} is not the exact word above 2^53", model.state);
+        assert_eq!(model.name(), "KMeans", "the class read through the handle");
+        assert_eq!(counts(), (live + 1.0, doubles));
+        model.release().unwrap();
+        assert_eq!(counts(), (live, doubles), "not freed exactly once");
+    }
+}

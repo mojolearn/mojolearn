@@ -10,7 +10,7 @@
 #   2. runs each adapter's FORMS test over it, all adapters at once, one line per adapter:
 #        python  python_capi/tests/test_stub_forms.py (pytest; MOJOLEARN_STUB_FORMS=1)
 #        go      go/mojolearn/stub_forms_test.go (go test -tags mojolearn_stub_forms -run TestStubForms)
-#        rust    rust/mojolearn/tests/stub_forms.rs (RUSTFLAGS=--cfg mojolearn_stub_forms cargo test --test stub_forms)
+#        rust    rust/mojolearn/tests/stub_forms.rs, stub_forms_typed.rs (generated) and src/runtime.rs stub_forms_handles
 #        cpp     cpp/tests/stub_forms.cpp (c++ against the header-only adapter)
 #        julia   julia/Mojolearn.jl/test/stub_forms.jl
 #        r       r/mojolearn/tests/stub_forms.R (the package installed against the stub into a library of this run)
@@ -154,7 +154,10 @@ unit_cmd() {
             echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go test -count=1 -tags mojolearn_stub_forms -run TestStubForms ./..." ;;
         rust)
             have cargo || { echo "SKIP no cargo"; return; }
-            echo "cd rust && RUSTFLAGS='--cfg mojolearn_stub_forms' CARGO_TARGET_DIR='$RUST_TARGET' cargo test -p mojolearn --test stub_forms" ;;
+            # the forms test, the typed entries (generated) and the crate's own handle case (runtime.rs
+            # stub_forms_handles); one test thread: the stub keeps ONE record of the last call per process
+            echo "cd rust && RUSTFLAGS='--cfg mojolearn_stub_forms' CARGO_TARGET_DIR='$RUST_TARGET' cargo test -p mojolearn --test stub_forms --test stub_forms_typed -- --test-threads=1" \
+                 "&& RUSTFLAGS='--cfg mojolearn_stub_forms' CARGO_TARGET_DIR='$RUST_TARGET' cargo test -p mojolearn --lib stub_forms_ -- --test-threads=1" ;;
         cpp)
             have "$CXX" || { echo "SKIP no $CXX"; return; }
             echo "'$CXX' -std=c++17 -O0 -pthread -I cpp/include -I src/capi cpp/tests/stub_forms.cpp -L'$STUB' -lmojolearn_core $RPATH -o '$W/cpp_stub_forms' && '$W/cpp_stub_forms'" ;;
