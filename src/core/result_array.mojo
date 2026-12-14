@@ -224,6 +224,78 @@ struct ResultArray(Copyable, Movable):
         return self.rows if axis == 0 else self.cols
 
 
+@always_inline
+def _utf8_step(data: List[UInt8], i: Int, n: Int) -> Int:
+    """The byte length of the valid UTF-8 sequence starting at `i` (Unicode table 3-7: no overlong form, no surrogate,
+    nothing past U+10FFFF), else minus the length of its maximal invalid subpart (at least 1)."""
+    var b0 = Int(data[i])
+    if b0 < 0x80:
+        return 1
+    var need = 0
+    var lo = 0x80
+    var hi = 0xBF
+    if b0 >= 0xC2 and b0 <= 0xDF:
+        need = 1
+    elif b0 == 0xE0:
+        need = 2
+        lo = 0xA0
+    elif (b0 >= 0xE1 and b0 <= 0xEC) or b0 == 0xEE or b0 == 0xEF:
+        need = 2
+    elif b0 == 0xED:
+        need = 2
+        hi = 0x9F
+    elif b0 == 0xF0:
+        need = 3
+        lo = 0x90
+    elif b0 >= 0xF1 and b0 <= 0xF3:
+        need = 3
+    elif b0 == 0xF4:
+        need = 3
+        hi = 0x8F
+    else:
+        return -1
+    for k in range(1, need + 1):  # small-loop(the continuation bytes of one sequence: at most 3)
+        if i + k >= n:
+            return -k
+        var b = Int(data[i + k])
+        if b < (lo if k == 1 else 0x80) or b > (hi if k == 1 else 0xBF):
+            return -k
+    return need + 1
+
+
+def result_text_utf8(mut data: List[UInt8]):
+    """THE CORE'S ONE RULE FOR TEXT ANSWERS: every TEXT field a RESULT keeps is valid UTF-8. A byte sequence that is not
+    (a caller's bytes label, a name read from a model file) has each maximal invalid subpart replaced by U+FFFD (EF BF
+    BD), the replacement Python's errors="replace" and Rust's from_utf8_lossy make, so every language decodes the answer
+    strictly and gets the same text (was: Rust replaced, Python refused, the others passed the bytes on). The NUL that
+    ends each value is kept. One read of the field's bytes; a copy only when one is invalid. Once per TEXT field of a
+    RESULT (`result_mint`)."""
+    var n = len(data)
+    var i = 0
+    while i < n:  # small-loop(the field's bytes: the scan stops at the first invalid one)
+        var step = _utf8_step(data, i, n)
+        if step < 0:
+            break
+        i += step
+    if i >= n:
+        return
+    var fixed = List[UInt8](capacity=n + 8)
+    for k in range(i):  # small-loop(the valid prefix, copied once)
+        fixed.append(data[k])
+    while i < n:  # small-loop(the rest of the field's bytes)
+        var step = _utf8_step(data, i, n)
+        if step > 0:
+            for k in range(step):  # small-loop(one sequence: at most 4 bytes)
+                fixed.append(data[i + k])
+            i += step
+        else:
+            fixed.append(UInt8(0xEF))
+            fixed.append(UInt8(0xBF))
+            fixed.append(UInt8(0xBD))
+            i -= step
+    data = fixed^
+
+
 def result_shaped(var name: String, dtype: Int, shape: List[Int], var data: List[UInt8]) -> ResultArray:
     """One field of `shape` (row-major: rank 0 a scalar, rank 1 a vector, rank 2 rows x cols, rank > 2 keeping every
     extent, its flat view rows x the product of the rest) over `data`. A field of rank 2 or more whose trailing extents

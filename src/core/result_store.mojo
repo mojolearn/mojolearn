@@ -84,7 +84,7 @@ from core.result_array import (
     RESULT_LAYOUT_COLUMN_MAJOR, RESULT_DTYPE_TEXT, RESULT_NOTICES, RESULT_NOTICE_CATEGORIES, RESULT_NESTING,
     RESULT_NESTING_FORMS, RESULT_NESTING_COUNTS, RESULT_FORM_LIST, RESULT_FORM_TUPLE, RESULT_FORM_MAPPING,
     RESULT_KEY_ESCAPE, RESULT_FORM_FIELD, RESULT_ANSWER_VALUE, RESULT_ANSWER_FIELDS, RESULT_ANSWER_CSR,
-    RESULT_SHARED_TABLE,
+    RESULT_SHARED_TABLE, result_text_utf8,
 )
 
 
@@ -266,7 +266,11 @@ def _refused(handle: Int) -> Error:
 
 def result_mint(function: Int, var arrays: List[ResultArray], single_form: Int = RESULT_ANSWER_VALUE) raises -> Int:
     """Keep `arrays` (moved, never copied) as a result of `function` and return its handle (never 0). Once per call
-    that keeps a result. A mapping producer sets single_form to RESULT_ANSWER_FIELDS so its sole key is retained."""
+    that keeps a result. A mapping producer sets single_form to RESULT_ANSWER_FIELDS so its sole key is retained.
+    Every TEXT field is made valid UTF-8 here, once (`result_text_utf8`: the core's one rule for text answers)."""
+    for a in range(len(arrays)):  # small-loop(the result's fields)
+        if arrays[a].dtype == RESULT_DTYPE_TEXT:
+            result_text_utf8(arrays[a].data)
     var kept = alloc[FunctionResult](1)
     kept.unsafe_write(FunctionResult(function, arrays^, single_form))
     var store = _STORE.get_or_create_ptr()
