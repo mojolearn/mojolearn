@@ -17,7 +17,10 @@
  * (ml_named_of, ml_arrays_of); the sparse slot length refusals (ml_sparse; MOJOLEARN_SPARSE_COUNTED lets the core
  * make them); the row-major to column-major copies of a BOOL / U8 attribute (ml_bytes_logical, ml_raw_attribute); a
  * list item's rank 2 (ml_attribute_value); nanoseconds to POSIXct seconds (ml_result_field_w); the "f32io"
- * narrowing and write-back (ml_arrays_of, ml_call_rich).
+ * narrowing and write-back (ml_arrays_of, ml_call_rich). Added by audit w14xa: the vendor words, a fixed table
+ * (ml_column, ml_used); the 128-byte name limit (ML_NAME_CAP); the 64-output limit (ml_method_outputs); the verify's
+ * choice of every lane (ml_verify); an int64 field as an R integer when every value fits (ml_result_int64); the
+ * float32 / float16 byte count against the extents (ml_arrays_of); the probe's cap of at least 1 (ml_text_protocol).
  *
  * mojolearn_glue.c: THE R ADAPTER'S GENERIC .Call GLUE over the core's flat C API (mojolearn_core.h ABI 10, lane A3-R:
  * the training digest, what a state runs on, model files as bytes, clone, set_params on a fitted state, get_param's
