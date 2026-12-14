@@ -5,7 +5,9 @@ cells launched on the device (lane py-runtime-b), as Python's resident kit
 launched them: logs, lgamma and exp of 1 x 1 float32 words through `DKit`
 (the same `ew_cell` per element), each read home; the series and the
 bisection in float64 as on the host column. GPU binding only."""
+from checks.numerics import identical_mul64
 from x_decomp.chi2 import CHI2_BISECT, chi2_cf, chi2_series
+# the products feeding an add / subtract are pinned as in x_decomp/chi2.mojo (contraction census, lane w95-census-a)
 from x_decomp.kit import OP_EXP, OP_LOGS, mat_const
 from x_decomp.kit_device import DKit
 
@@ -29,11 +31,11 @@ def chi2_cdf_dev(mut k: DKit, dof: Float64, m: Float64) raises -> Float64:
     # apple-holes: the series's float32 prefactor underflowed far above the mean)
     if x < a + 1.0:
         var lg = _cell1(k, _OP_LGAMMA, a + 1, 0.0)
-        var pref = _cell1(k, OP_EXP, Float64(Float32(a * lx - x - lg)), 0.0)
+        var pref = _cell1(k, OP_EXP, Float64(Float32(identical_mul64(a, lx) - x - lg)), 0.0)
         return pref * chi2_series(a, x)
     var lga = _cell1(k, _OP_LGAMMA, a, 0.0)
-    var prefq = _cell1(k, OP_EXP, Float64(Float32(a * lx - x - lga)), 0.0)
-    return 1.0 - prefq * chi2_cf(a, x)
+    var prefq = _cell1(k, OP_EXP, Float64(Float32(identical_mul64(a, lx) - x - lga)), 0.0)
+    return 1.0 - identical_mul64(prefq, chi2_cf(a, x))
 
 
 def chi2_quantile_dev(mut k: DKit, dof: Float64, upper: Float64) raises -> Float64:

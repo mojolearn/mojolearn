@@ -10,6 +10,7 @@ unpacks the settings and inputs into the typed values below, releases the GIL
 around each step and packs the results; nothing here holds or calls Python.
 """
 from std.math import sqrt
+from checks.numerics import identical_mul64
 from x_decomp.mani_kit_run import (
     MRun, MK_F32P, MK_F64P,
     OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_SQRT, OP_SQ, OP_SCALE, OP_FMA, OP_ADDS, OP_GTS, OP_MIN, OP_LE,
@@ -579,7 +580,9 @@ def lle_smallest_run(mut run: MRun, k: Int, f: Int, nc: Int, max_iter: Int, seed
     var rn = 1.0 / sqrt(Float64(n))
     var hv = List[Float64](length=n, fill=rn)
     hv[n - 1] = rn - 1.0
-    var coef = 2.0 / (Float64(n - 1) * (rn * rn) + (rn - 1.0) * (rn - 1.0))
+    # pinned products (contraction census, lane w95-census-a: `_fit_lle` 1/0 on every library, this `a*b + c*d`
+    # inlined into it): each product rounded, then the add, on every column
+    var coef = 2.0 / (identical_mul64(Float64(n - 1), identical_mul64(rn, rn)) + identical_mul64(rn - 1.0, rn - 1.0))
     var h = run.of(hv, n, 1)
     var un = run.fill(rn, n, 1)
     var hrow = run.fill(rn, 1, n1)

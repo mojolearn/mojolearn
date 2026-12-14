@@ -9,6 +9,7 @@ native list (were Python `array('B')` stores), copied once by PACK. No Python
 (lane entangled-decompkit, 2026-11-12)."""
 from std.math import ceil, floor, inf
 from std.memory import bitcast
+from checks.numerics import identical_mul64
 from x_decomp.decomp_kit_run import (
     DKit, DK_SUB, DK_ADD, DK_MUL, DK_SCALE, DK_ABS, DK_RECIP, DK_SELECT, DK_LOGS, DK_ADDS, DK_LE,
 )
@@ -285,13 +286,15 @@ def mcd_fit_run(mut kit: DKit, x: Int, h: Int, seed_word: Int, assume_centered: 
 def mcd_offset_run(mut kit: DKit, dist: Int, contamination: Float64) raises -> Float64:
     # EllipticEnvelope's offset_: the contamination percentile of -dist_.
     var nv = kit.size(dist)
-    var q = 100.0 * contamination / 100.0 * Float64(nv - 1)
+    # pinned products (contraction census, lane w95-census-a: mcd_fit_run 1/0 on every library): NumPy's linear
+    # percentile, `q - lo` and `vlo + dv * frac` a rounded product then the add / subtract on every column
+    var q = identical_mul64(100.0 * contamination / 100.0, Float64(nv - 1))
     var lo = Int(floor(q))
     var hi = min(lo + 1, nv - 1)
     var order = kit.order(dist)
     var vlo = -kit.word(dist, Int(kit.word(order, nv - 1 - lo)))
     var vhi = -kit.word(dist, Int(kit.word(order, nv - 1 - hi)))
-    return Float64(Float32(vlo + (vhi - vlo) * (q - Float64(lo))))
+    return Float64(Float32(vlo + identical_mul64(vhi - vlo, q - Float64(lo))))
 
 
 def mcd_labels_run(mut kit: DKit, d: Int, offset: Float64) raises -> Int:

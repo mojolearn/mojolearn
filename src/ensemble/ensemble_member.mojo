@@ -221,7 +221,7 @@ from core.host_parallel import host_parallelize
 from core.member_convert import member_convert  # a hard vote's transform codes as float32 (lane care-members)
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from ensemble.ensemble_meta_run import meta_f64_zero
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from checks.numerics import GLOBAL_NUMERIC_MODE, identical_mul64
 from core.device_route import DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
 from ensemble.forest_calls import (
@@ -6463,7 +6463,9 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
             var r = Int(rr[i]) if index != 0 else i
             var weight = Float64(ww[r]) if has_w else 1.0
             sw += weight
-            mean += weight * Float64(yy[r * outputs + j])
+            # pinned products (contraction census, lane w95-census-a: `_score_multi::_r2` 6/0 on every library):
+            # each term a rounded product then the add, the same association as before, on every column
+            mean += identical_mul64(weight, Float64(yy[r * outputs + j]))
         mean = mean / sw if sw != 0.0 else 0.0
         var num = 0.0
         var den = 0.0
@@ -6472,8 +6474,8 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
             var weight = Float64(ww[r]) if has_w else 1.0
             var t = Float64(yy[r * outputs + j])
             var e = t - pp[i * outputs + j]
-            num += weight * e * e
-            den += weight * (t - mean) * (t - mean)
+            num += identical_mul64(identical_mul64(weight, e), e)
+            den += identical_mul64(identical_mul64(weight, t - mean), t - mean)
         var value = 1.0
         if den != 0.0:
             value = 1.0 - num / den
