@@ -1097,7 +1097,9 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             # into C order here (core/array_contiguous.mojo: row tasks across the cores, bytes as stored); a C-order X
             # stays by pointer. One AND for every other call; a converted answer is C order already
             var need = array_contiguous_bytes(desc)
-            held.x = List[UInt64](length=max((need + 7) // 8, 1), fill=UInt64(0))
+            # (audit w64a-admission: unfilled, as admission_array's copies: the copy writes every byte read after it;
+            # was a zero fill, a second pass over X)
+            held.x = List[UInt64](unsafe_uninit_length=max((need + 7) // 8, 1))
             array_contiguous(desc, Int(held.x.unsafe_ptr()), need)
             a.address = Int(held.x.unsafe_ptr())
             a.dtype = a.dtype & ~ADMIT_LAYOUT_COLUMN_MAJOR

@@ -933,7 +933,7 @@ def _int15_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) 
                            sh[0], sh[1], False)
         except e:
             if not String(e).startswith("OverflowError"):
-                raise e^
+                raise e  # (audit w64a-admission: the repo's re-raise form, as core/interchange_out.mojo)
             raise Error("OverflowError: mojolearn core C API: matmul_int15(): " + name + " (the hi plane) holds a code "
                 + "outside the int8 range (refused, never wrapped)")
         _int15_planes(a, which, name, String("matmul_int15"), operand)
