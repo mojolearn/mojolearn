@@ -387,3 +387,19 @@ def test_a_refused_set_params_leaves_the_state_unchanged():
     before = live_states()
     est.close()
     assert live_states() == before - 1
+
+
+# ---- THE VERIFY'S FORMS: the verify entry sends every lane and the tamper flag as given and reads every row (the
+# stub's canned two-lane report, its second lane DIFFERS under the tamper flag; nothing is verified)
+
+def test_the_verify_call_and_its_rows():
+    fields = ("lane", "kind", "outcome", "digest", "expected", "text")
+    for flags, outcome in ((0, [0, 0]), (1, [0, 1])):
+        cols = rt._verify_columns(False, flags, fields)
+        assert last_call().startswith("verify_run lane=-1 flags=%d" % flags), last_call()
+        assert [str(v) for v in cols["lane"]] == ["StubEstimator", "stub.function"], cols
+        assert [int(v) for v in cols["outcome"]] == outcome, cols
+        assert len(cols["digest"]) == 2 and len(cols["text"]) == 2
+    cov = rt._verify_columns(True, 0, ("name", "lane"))
+    assert last_call().startswith("verify_coverage")
+    assert [str(v) for v in cov["name"]] == ["StubEstimator"] and [int(v) for v in cov["lane"]] == [1]
