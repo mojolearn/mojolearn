@@ -1101,8 +1101,18 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
         # bool words (the fingerprint metrics' X too, whose MinMax counts read bools as 0 / 1), else as the int32 it is
         # stored as. An NA is NaN where the argument takes floats (as before), refused in words naming the argument
         # where it takes whole numbers only. A float32-cast member X of any other kind keeps the one conversion with NA
-        # as NaN and pays no scan
-        if not final_f32 or (source == MEMBER_BOOL32 and _takes(accept, ADMIT_DTYPE_BOOL)):
+        # as NaN and pays no scan.
+        # audit w64a-admission: an argument that takes floats only (sample weights, a float function array) reads no
+        # integers whatever the array holds: it keeps the ONE conversion with NA as NaN and pays no scan (was the scan
+        # plus `_convert` below, two passes for the same float answer). Integers are read where int32 (or the logical
+        # as given) is taken, or where the one conversion target is an integer dtype (`admission_target_dtype`)
+        var reads_whole = source == MEMBER_BOOL32 and _takes(accept, ADMIT_DTYPE_BOOL)
+        if not final_f32 and not reads_whole:
+            var whole_to = admission_target_dtype(CAST_KIND_SIGNED, accept, integer_to)
+            reads_whole = (_takes(accept, MEMBER_I32) or (source == MEMBER_BOOL32 and _takes(accept, MEMBER_BOOL32))
+                           or (whole_to != MEMBER_F32 and whole_to != MEMBER_F64 and whole_to != MEMBER_C64
+                               and whole_to != MEMBER_C128))
+        if reads_whole:
             var na = _first_int_na(desc, data, rank, swap, outer, inner)
             if na >= 0:
                 if not _takes(accept, MEMBER_F32) and not _takes(accept, MEMBER_F64):
