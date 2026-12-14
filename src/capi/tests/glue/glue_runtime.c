@@ -1361,6 +1361,17 @@ void gi_named(glue_call *c, const char *name, int64_t n, const char *const *keys
         x->key = kt.p ? kt.p : strdup("");
         named_value(c, &x->val, &x->alt, i, kinds, numbers, integers, texts, tuples, handles, &x->kind);
     }
+    if (m == 0) {
+        /* every value was a reserved one folded into another token (the "__classes__" count, the record's own
+         * "__index_base__"): the call has no named values, the same call as n 0. The core takes such a block as it takes
+         * none (the class count is member_fit's `classes`), so a member_call_named fit holding only "__classes__" and
+         * the C runner's member_fit with no keywords are one call (was "0{}" against "none": 92 mismatches of the Go
+         * glue test's second execution) */
+        free(vs);
+        kv_value(c, name, "none");
+        if (classes > 0) c->classes = classes;
+        return;
+    }
     if (keys != NULL) qsort(vs, (size_t)m, sizeof(nval), nval_cmp);   /* named values are a set: sorted by name */
     kv(c, name);
     sb_add(&c->key, "%" PRId64 "{", m);
