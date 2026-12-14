@@ -284,7 +284,7 @@
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
       ],
       "attributes": [
-        {"name": "classes_", "container": "list", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The class labels, in sorted order."},
+        {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "note": "lane w64-r-misc-core: no container, as ExtraTreesClassifier's (extra_trees.json): scikit-learn's GaussianProcessClassifier.classes_ is an ndarray; the 'list' of 8ae8f4c5be made the core present the labels as a nested RESULT, which R kept as a text fit's factor levels (R/model.R .ml_fit model$classes)", "doc": "The class labels, in sorted order."},
         {"name": "n_classes_", "shape_query": "classes", "shape": "scalar", "dtype": "I64", "doc": "Number of classes."},
         {"name": "X_train_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The training inputs."},
         {"name": "log_marginal_likelihood_value_", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "note": "lane M-GP: the member writes it at SCALARS word 6 (gaussian_process/gp_member.mojo `_gpc_lml_value`: the binary fit's value, else gaussian_process/gp_native_fit_summary.mojo GPCFitSummary.likelihood over the one-vs-rest fits, the body the Python door publishes)", "doc": "The binary fit's log marginal likelihood, or the mean over the binary fits past two classes."},
