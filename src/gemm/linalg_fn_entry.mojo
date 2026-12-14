@@ -919,6 +919,26 @@ def _int15_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) 
     var operand = _Int15Operand()
     var dtype = q[LINALG_FN_DTYPE0 + which]
     var parts = (1 if linalg_fn_given(a, which + 1) else 0) + (1 if linalg_fn_given(a, which + 2) else 0)
+    if parts == 2 and (dtype == MEMBER_I32 or dtype == MEMBER_I64):
+        # lane w64-r-int-arrays (box job cpc1-0006, conv_c.or298: "a_lo of dtype code 2 is not accepted"): the hi plane
+        # given beside its lo plane and exponents as int32 / int64 codes (R's integer: a language with no int8 type;
+        # the schema's lo plane casts the same codes, linalg.json a_lo / b_lo) is narrowed ONCE into an owned int8
+        # plane, range-checked by core/member_convert.mojo (a code outside int8 refused, never wrapped), then read as
+        # the int8 triple. Once per operand per call (row tasks inside member_convert); an int8 hi plane is untouched
+        var sh = linalg_fn_shape(a, which)
+        linalg_fn_admit_rank(name + " hi", sh, 2)
+        operand.owned_hi = List[Int8](unsafe_uninit_length=max(sh[0] * sh[1], 1))
+        try:
+            member_convert(a[LINALG_FN_IN0 + which], dtype, sh[1], Int(operand.owned_hi.unsafe_ptr()), LINALG_FN_DT_I8,
+                           sh[0], sh[1], False)
+        except e:
+            if not String(e).startswith("OverflowError"):
+                raise e^
+            raise Error("OverflowError: mojolearn core C API: matmul_int15(): " + name + " (the hi plane) holds a code "
+                + "outside the int8 range (refused, never wrapped)")
+        _int15_planes(a, which, name, String("matmul_int15"), operand)
+        operand.hi = Int(operand.owned_hi.unsafe_ptr())
+        return operand^
     if dtype == LINALG_FN_DT_I8:
         if parts != 2:
             raise Error("TypeError: mojolearn.linalg.matmul_int15: " + name + " is a tuple of " + String(parts + 1)
