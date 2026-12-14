@@ -41,12 +41,10 @@
 #       ADAPTER_FORMS_TOOLCHAINS  a box's kept toolchains (default AT_TOOLCHAINS, else /root/.cache/mojolearn-toolchains
 #                           when it exists): its Go, Rust, Julia and Lean put on the PATH
 #
-# Exit status: 0 when no adapter is red (a skipped adapter, whose toolchain is absent, is named and is not red, except
-# under ADAPTER_FORMS_SKIP_RED=1, the box job's setting until the forms left the rented box on 2026-12-14 (AGENTS.md
-# part 5, lane w131-tools-off-box): there a skip is red), 1 when one is, 2 when the stub itself did not
-# build.
+# Exit status: 0 when no adapter is red (a skipped adapter, whose toolchain is absent, is RED, naming what was
+# missing, unless ADAPTER_FORMS_SKIP_RED=0), 1 when one is, 2 when the stub itself did not build.
 #       ADAPTER_FORMS_INSTALL=1  install the selected adapters' missing toolchains first (tools/ops/adapter_toolchains.sh)
-#       ADAPTER_FORMS_SKIP_RED=1 a skipped adapter is red, naming what was missing
+#       ADAPTER_FORMS_SKIP_RED=0 a skipped adapter is only named, not red (setting up a machine; the default is 1)
 #
 # WHAT IT CHECKS: that each adapter SENDS every form right (each dtype, rank 0 to 3, row- and column-major, strided
 # views, text labels, every named value kind; read back from the stub's record of the call) and READS every form the
@@ -118,7 +116,9 @@ say "stub: $STUB/libmojolearn_core.$EXT ($(grep -m 1 -o '[0-9]* header functions
 # silent pass). The box job set both until 2026-12-14; no box job runs this script now (the forms run on the laptop
 # before every push, AGENTS.md part 5; lane w131-tools-off-box removed the box's forms unit).
 TC=${ADAPTER_FORMS_TOOLCHAINS:-${AT_TOOLCHAINS:-/root/.cache/mojolearn-toolchains}}
-SKIP_RED=${ADAPTER_FORMS_SKIP_RED:-0}
+# (2026-12-14: a skip is red by default: a skipped adapter reads as green and tests nothing; =0 only to list what is
+# missing on a machine being set up)
+SKIP_RED=${ADAPTER_FORMS_SKIP_RED:-1}
 # shellcheck source=adapter_toolchains.sh
 . "$TREE/tools/ops/adapter_toolchains.sh"
 if [ "${ADAPTER_FORMS_INSTALL:-0}" = 1 ] || [ -d "$TC" ]; then
@@ -255,7 +255,7 @@ for a in "${AS[@]}"; do
         0) echo "$a: green (${secs}s)" ;;
         skip)
             if [ "$SKIP_RED" = 1 ]; then
-                RED=$((RED + 1)); echo "$a: red: skipped on a box, where every toolchain is installed: $(head -n 1 "$OUT/logs/$a.log") (logs/toolchains.log)"
+                RED=$((RED + 1)); echo "$a: red: skipped (a skipped adapter tests nothing): $(head -n 1 "$OUT/logs/$a.log") (logs/toolchains.log)"
             else
                 echo "$a: skipped: $(head -n 1 "$OUT/logs/$a.log")"
             fi ;;

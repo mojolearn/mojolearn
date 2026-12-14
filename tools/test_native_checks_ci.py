@@ -1280,13 +1280,14 @@ def test_the_adapters_toolchains_are_one_copy_and_the_forms_tier_has_the_pinned_
 
 def test_a_skipped_forms_adapter_is_red_on_a_box(tmp_path):
     out = tmp_path / "forms"
-    env = {"PATH": "/usr/bin:/bin:/usr/local/bin", "ADAPTER_FORMS_DIR": str(out), "ADAPTER_FORMS_SKIP_RED": "1",
+    # (2026-12-14: a skip is red by default, on the laptop too; ADAPTER_FORMS_SKIP_RED=0 only names it)
+    env = {"PATH": "/usr/bin:/bin:/usr/local/bin", "ADAPTER_FORMS_DIR": str(out),
            "ADAPTER_FORMS_TOOLCHAINS": str(tmp_path / "no-toolchains"), "HOME": str(tmp_path)}
     r = subprocess.run(["bash", str(ROOT / "tools/ops/adapter_forms.sh"), "nosuch"], capture_output=True, text=True,
                        env=env, cwd=ROOT)
     assert r.returncode == 1, r.stdout + r.stderr
-    assert "nosuch: red: skipped on a box" in r.stdout and "unknown adapter nosuch" in r.stdout
-    env.pop("ADAPTER_FORMS_SKIP_RED")
+    assert "nosuch: red: skipped" in r.stdout and "unknown adapter nosuch" in r.stdout
+    env["ADAPTER_FORMS_SKIP_RED"] = "0"
     r = subprocess.run(["bash", str(ROOT / "tools/ops/adapter_forms.sh"), "nosuch"], capture_output=True, text=True,
                        env=env, cwd=ROOT)
     assert r.returncode == 0 and "nosuch: skipped: SKIP" not in r.stdout and "nosuch: skipped:" in r.stdout
