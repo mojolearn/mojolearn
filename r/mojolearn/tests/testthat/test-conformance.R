@@ -35,8 +35,8 @@ case_params <- function(case, extra = list()) {
 
 # The case's fit data as its fit takes it (ABI 10, W1C-GEN section 3 (6); capi/tests/capi_smoke.c case_fit_of):
 # y = the labels (a classifier's, a label transformer's), the targets, or none; X = the fixture's matrix, NULL for a
-# fit without X ("y_only": the labels or the series alone), a column of ones for "label_counts" (each row's label
-# count), or the fixture as rows x steps x 1 for a fit of rank-3 X (MOJOLEARN_INPUT_X3: one feature a step).
+# fit without X ("y_only": the labels or the series alone; "label_counts": y the list of each sample's label set), or
+# the fixture as rows x steps x 1 for a fit of rank-3 X (MOJOLEARN_INPUT_X3: one feature a step).
 case_xy <- function(case, fx) {
   inputs <- .Call(mojolearn:::C_ml_method, case$estimator, "fit")[[3L]]
   bit <- function(name) mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[[name]])
