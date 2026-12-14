@@ -65,14 +65,15 @@ from std.sys.compile import is_defined
 # "The GPU path"). The A/B, A = quantizer on, B = the staged path, timed B1, A, B2
 # in one job (ratio A / mean(B1, B2), noise floor |B2 - B1| / mean(B1, B2)):
 #   geometric mean <GEOMEAN> over <N> cases, mean noise floor <NOISE>: <VERDICT>
-#   taxi: plain <R>, classifier <R>, resident <R>, cross_validate <R>,
-#         cross_validate in a resident scope <R>, GridSearchCV <R>
-#   taxireg: regressor <R>, regressor cross_validate <R>, OrderedRMSE <R>
+#   (the lean schedule; with GBDT_AB_GRID=full, SUMMARY.md's "The record" line)
+#   taxi: plain <R>, resident <R>, cross_validate <R>, GridSearchCV (classifier) <R>
+#   taxireg: regressor cross_validate <R>
 #   taxicat (cat_features): plain <R>, cross_validate <R>, resident cv <R>
 #   istella: plain <R>, cross_validate <R>
-#   non-board: covtype2 plain <R> / classifier <R> / cv <R>; synthetic
-#   2,500,000 x 20 <R> / <R>, 600,000 x 200 <R> / <R>, 1,000,000 x 48 <R> / <R>
+#   non-board: covtype2 classifier <R>; synthetic 2,500,000 x 20 <R>,
+#   600,000 x 200 <R>, 1,000,000 x 48 <R>
 #   slower cases (flagged): <NONE OR LIST>
+#   (OrderedRMSE is not timed: its fit never reads this switch)
 # Identity: the model and prediction hashes of A equal B's on every case (the same
 # border kernels, the same binarize arithmetic, the same index words): no bit
 # changes on any column. Quality equal (the same model). SUMMARY.md of the job,
