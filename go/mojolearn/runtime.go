@@ -333,12 +333,9 @@ func (s *CSR) view() (arrayView, error) {
 		return arrayView{absent: true}, nil
 	}
 	nnz := len(s.Indices)
-	if s.Rows < 0 || s.Cols < 0 || len(s.Indptr) != s.Rows+1 || (s.Data != nil && len(s.Data) != nnz) {
-		return arrayView{}, newError("ValueError", fmt.Sprintf("mojolearn: a %d x %d CSR has %d row pointers, %d "+
-			"indices and %d values", s.Rows, s.Cols, len(s.Indptr), nnz, len(s.Data)))
-	}
 	// ABI 15 (MOJOLEARN_SPARSE_COUNTED): the slices' lengths are known, so the descriptor is fifteen words, the three
-	// counts after the twelve, and the core refuses a short part in words before reading it
+	// counts after the twelve, and the core refuses a negative shape or a part whose length disagrees with the shape
+	// and nnz in words before reading it (src/core/sparse_counts.mojo, src/core/sparse_admit.mojo): Go checks nothing
 	counted := &countedSparse{d: C.mojolearn_sparse{layout: C.MOJOLEARN_SPARSE_CSR, rows: C.int64_t(s.Rows),
 		cols: C.int64_t(s.Cols), nnz: C.int64_t(nnz), data_dtype: C.MOJOLEARN_DTYPE_F64,
 		index_dtype: C.MOJOLEARN_DTYPE_I64, pointer_dtype: C.MOJOLEARN_DTYPE_I64, flags: C.MOJOLEARN_SPARSE_COUNTED},
@@ -995,15 +992,8 @@ func Column() (LibraryColumn, error) {
 	if device == C.MOJOLEARN_DEVICE_GPU {
 		col.Device = "gpu"
 	}
-	switch vendor {
-	case C.MOJOLEARN_VENDOR_CPU:
-		col.Vendor = "cpu"
-	case C.MOJOLEARN_VENDOR_METAL:
-		col.Vendor = "metal"
-	case C.MOJOLEARN_VENDOR_CUDA:
-		col.Vendor = "cuda"
-	case C.MOJOLEARN_VENDOR_HIP:
-		col.Vendor = "hip"
+	if word, ok := vendorWords[int64(vendor)]; ok { // (the manifest's vendor_codes; was a fixed switch here)
+		col.Vendor = word
 	}
 	if mode == C.MOJOLEARN_MODE_IDENTICAL {
 		col.NumericMode = "identical"
@@ -3075,8 +3065,7 @@ func (m *Model) invoke(op int64, flags C.int64_t, xv, yv, wv arrayView, keys []s
 	switch {
 	case flags != 0:
 		m.ownChanged() // (a query word or warnings asked: a method that may change the state; presentedForm)
-	case op == opPredict, op == opPredictProba, op == opDecision, op == opScore, op == opTransform,
-		op == opInverseTransform, op == opPredictStd, op == opScoreSamples, op == opNames:
+	case opKeepsState(op): // (the manifest's ops_keep_state, generated; was a list of op words here)
 	default:
 		m.ownChanged() // (a fit, a partial step, any other op)
 	}
@@ -4133,13 +4122,24 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 	flags := md.queryFlags()
 	useCache := len(b.ptrs) == 0
 askList:
-	const listCap = 64 // the header's limit of dsts per call
-	var counts [listCap]C.int64_t
+	// the first buffer of counts; a fit of more outputs is asked again at the count the core answered (no limit of
+	// Go's own: the core takes one dst per output for any count)
+	const firstAsk = 64
+	var first [firstAsk]C.int64_t
+	counts := first[:]
 	var t C.int64_t
 	if err := m.do("member_list_counts", func() C.int64_t {
-		return C.mojolearn_member_list_counts(family, state, C.int64_t(md.op), flags, &counts[0], listCap, &t)
+		return C.mojolearn_member_list_counts(family, state, C.int64_t(md.op), flags, &counts[0], firstAsk, &t)
 	}); err != nil {
 		return nil, err
+	}
+	if int(t) > len(counts) {
+		counts = make([]C.int64_t, int(t))
+		if err := m.do("member_list_counts", func() C.int64_t {
+			return C.mojolearn_member_list_counts(family, state, C.int64_t(md.op), flags, &counts[0], t, &t)
+		}); err != nil {
+			return nil, err
+		}
 	}
 	noY := arrayView{absent: true}
 	form, err := m.presentedForm(md.op, flags, xv, noY, len(keys), t == 0 && useCache)
@@ -4157,10 +4157,6 @@ askList:
 		parts = []*Matrix[T]{NewMatrix[T](rows, width)}
 		rank = form[3] // (the plain call's dst at the presented rank, as Model.call passes it)
 	} else {
-		if t > listCap {
-			return nil, newError("ValueError", fmt.Sprintf("mojolearn: %s: this fit has %d outputs; one call writes at "+
-				"most %d", md.name, int64(t), listCap))
-		}
 		if C.int64_t(want) != form[2] {
 			// (thin4-g1 D1(b): converted, as before thin3-g1, never refused) the RESULT form of the same call
 			return listConverted[T](m, md, xv, wv, keys, values, b, &pin, flags, rows, counts[:t])
@@ -4487,22 +4483,18 @@ func (m *Model) RuntimeNumericMode() (string, error) {
 	return "fast", nil
 }
 
-// RuntimeVendor returns the vendor the model runs on, "cpu", "metal", "cuda" or "hip" (Python's vendor_used();
+// RuntimeVendor returns the vendor the model runs on, "cpu", "metal", "cuda" or "hip" ("unknown" for a code this
+// package's manifest does not name) (Python's vendor_used();
 // mojolearn_member_used, ABI 10). It needs no fit.
 func (m *Model) RuntimeVendor() (string, error) {
 	vendor, _, err := m.used()
 	if err != nil {
 		return "", err
 	}
-	switch vendor {
-	case C.MOJOLEARN_VENDOR_METAL:
-		return "metal", nil
-	case C.MOJOLEARN_VENDOR_CUDA:
-		return "cuda", nil
-	case C.MOJOLEARN_VENDOR_HIP:
-		return "hip", nil
+	if word, ok := vendorWords[int64(vendor)]; ok { // (the manifest's vendor_codes; was a fixed switch here)
+		return word, nil
 	}
-	return "cpu", nil
+	return "unknown", nil // (a code the manifest does not name: "unknown", as Column and the other adapters answer)
 }
 
 func (m *Model) used() (vendor, mode C.int64_t, err error) {
@@ -6398,12 +6390,28 @@ func shapedField(name string, rank, rows, cols, dt C.int64_t, shape []C.int64_t,
 	return a, nil
 }
 
-// verifyColumns (ABI 12, lane CORE-VERIFY) runs THE CORE VERIFY: mojolearn_verify_run over every lane
-// (MOJOLEARN_VERIFY_ALL, flags) or, with coverage, mojolearn_verify_coverage (the core holds its process-wide lock for
+// verifyLane is the lane of the verify test named test (mojolearn_verify_find: an unknown name is refused in the
+// core's words). Once per Verify call that names a test.
+func verifyLane(test string) (int64, error) {
+	if err := checkLibrary(); err != nil {
+		return 0, err
+	}
+	name := C.CString(test)
+	defer C.free(unsafe.Pointer(name))
+	var lane C.int64_t
+	if err := ccall("verify_find", func() C.int64_t { return C.mojolearn_verify_find(name, &lane) }); err != nil {
+		return 0, err
+	}
+	return int64(lane), nil
+}
+
+// verifyColumns (ABI 12, lane CORE-VERIFY) runs THE CORE VERIFY: mojolearn_verify_run over lane (the generated Verify
+// passes the manifest's verify_all, every lane, or the lane of the test it names) with flags, or, with coverage,
+// mojolearn_verify_coverage (the core holds its process-wide lock for
 // the whole run: it makes, fits and frees states of kinds without MOJOLEARN_GIL_FREE and calls functions); the RESULT's fields
 // (the manifest's names, passed by the generated Verify) are read once each by name, the RESULT freed. The core
 // compares and hashes; this reads.
-func verifyColumns(coverage bool, flags int64, fields []string) (map[string]Array, error) {
+func verifyColumns(coverage bool, flags int64, lane int64, fields []string) (map[string]Array, error) {
 	if err := checkLibrary(); err != nil {
 		return nil, err
 	}
@@ -6413,7 +6421,7 @@ func verifyColumns(coverage bool, flags int64, fields []string) (map[string]Arra
 		err = ccall("verify_coverage", func() C.int64_t { return C.mojolearn_verify_coverage(&result) })
 	} else {
 		err = ccall("verify_run", func() C.int64_t {
-			return C.mojolearn_verify_run(C.int64_t(-1), C.int64_t(flags), &result)
+			return C.mojolearn_verify_run(C.int64_t(lane), C.int64_t(flags), &result)
 		})
 	}
 	if err != nil {

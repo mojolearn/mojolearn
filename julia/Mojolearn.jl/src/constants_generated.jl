@@ -18,6 +18,10 @@ const _LIST_WORDS = (drop = -1, passthrough = -2,)
 const _VALUE_LENT = Int64(256)
 const _VALUE_STRIDED = Int64(64)
 const _PACKAGE_VERSION = "0.9.1"
+# the vendor word of each vendor code (the manifest's vendor_codes) and the operations that change no state
+# of the model they are called on (its ops_keep_state): the runtime's tables are these
+const _VENDOR_WORDS = Dict{Int64,Symbol}(0 => :cpu, 1 => :metal, 2 => :cuda, 3 => :hip)
+const _PLAIN_OPS = (Int64(4), Int64(5), Int64(6), Int64(7), Int64(9), Int64(10), Int64(12), Int64(13), Int64(64))
 
 """The public module `Astro` of the Mojolearn core (Python's `mojolearn.astro`): its functions and constants."""
 module Astro

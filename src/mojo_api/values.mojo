@@ -26,10 +26,11 @@ from mojo_api.capi_extern import (
     MEMBER_I8, MEMBER_C64, MEMBER_C128, MEMBER_ESTIMATOR, MEMBER_DATETIME_NS, MEMBER_BOOL, MEMBER_I16, MEMBER_U16,
     MEMBER_U64, MEMBER_DATETIME, MEMBER_DATETIME_F64, MEMBER_BOOL32,
     SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,
-    MODE_IDENTICAL, VENDOR_CPU, VENDOR_METAL, VENDOR_CUDA, VENDOR_HIP,
+    MODE_IDENTICAL,
     NOTICE_CATEGORY_USER, NOTICE_CATEGORY_RUNTIME, NOTICE_CATEGORY_UNDEFINED_METRIC, NOTICE_CATEGORY_DATA_CONVERSION,
     NOTICE_CATEGORY_DEPRECATION, NOTICE_CATEGORY_COMPLEX, NOTICE_CATEGORY_NUMERIC_SPEED, NOTICE_CATEGORY_FIT_FAILED,
 )
+from mojo_api.words_generated import vendor_word
 
 #: The adapter's mark in an INTEGERS value's `integer`: its elements are a boolean mask's 0 / 1 (`named_bools`); the
 #: packer sends the value with MOJOLEARN_VALUE_BOOLS (mojo_api/capi_pack.mojo `CNamed.add`).
@@ -218,17 +219,10 @@ def member_used_mode_name(mode: Int) -> String:
 
 
 def member_used_vendor_name(vendor: Int) raises -> String:
-    """Python's vendor word of vendor word `vendor` (MOJOLEARN_VENDOR_*): 'cpu' / 'metal' / 'cuda' / 'hip'; another
-    word is refused."""
-    if vendor == VENDOR_CPU:
-        return String("cpu")
-    if vendor == VENDOR_METAL:
-        return String("metal")
-    if vendor == VENDOR_CUDA:
-        return String("cuda")
-    if vendor == VENDOR_HIP:
-        return String("hip")
-    raise Error("RuntimeError: unknown compiled vendor")
+    """Python's vendor word of vendor word `vendor` (MOJOLEARN_VENDOR_*): 'cpu' / 'metal' / 'cuda' / 'hip', 'unknown'
+    for a code the manifest does not name (as every other adapter answers; was a refusal here). The words are the
+    manifest's vendor_codes (mojo_api/words_generated.mojo), not a table of this file's own."""
+    return vendor_word(vendor)
 
 
 def member_notice_category_name(category: Int) -> String:

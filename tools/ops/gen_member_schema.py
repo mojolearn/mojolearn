@@ -7848,6 +7848,9 @@ def manifest_verify():
     core/verify_types.mojo VERIFY_* (tools/ops/check_capi_header.py checks both ways); "verify_report" and
     "verify_coverage" name the RESULT fields in order, each with its kind ("text" or "int64")."""
     return {"verify_all": -1,
+            # the optional argument every adapter's verify takes: one verify test by its name (mojolearn_verify_find
+            # answers its lane; an unknown name is refused there), absent: every test (verify_all)
+            "verify_test": "test",
             "verify_flags": {"tamper": 1},
             "verify_kinds": {"estimator": 0, "function": 1},
             # lane core-verify-commands (W-VC3): UNSTABLE, two runs of a selected lane's repeats gave two digests
@@ -7943,6 +7946,18 @@ def manifest_estimators(estimators):
            "classes_labels": CLASSES_LABELS,
            "device_codes": {"gpu": 0, "cpu": 1, "default": 2},
            "mode_codes": {"fast": 0, "identical": 1, "default": -1},
+           # the words of mojolearn_core_column / mojolearn_member_used's vendor codes (MOJOLEARN_VENDOR_*), which
+           # every adapter answers as text: read from here, never a table of the adapter's own
+           "vendor_codes": {"cpu": 0, "metal": 1, "cuda": 2, "hip": 3},
+           # every operation code (MOJOLEARN_OP_*), and the operations that change no state of the model they are
+           # called on (a call with a query word is read per call): the adapters' staleness rule for a kept form,
+           # read from here, never a list of the adapter's own
+           "op_codes": {"capabilities": 0, "new": 1, "free": 2, "fit": 3, "predict": 4, "predict_proba": 5,
+                        "decision": 6, "score": 7, "outputs": 8, "transform": 9, "inverse_transform": 10,
+                        "partial_fit": 11, "predict_std": 12, "score_samples": 13, "export": 14, "import": 15,
+                        "names": 64},
+           "ops_keep_state": ["predict", "predict_proba", "decision", "score", "transform", "inverse_transform",
+                              "predict_std", "score_samples", "names"],
            "estimators": []}
     layout = public_layout()
     formats = model_formats()

@@ -100,6 +100,8 @@ from mojo_api.capi_pack import (
 )
 # lane fields-form: a RESULT's one read (`ResultDir`), its element count rule and first capacity
 from mojo_api.capi_pack import ResultDir, RESULT_FIELD_WORDS, RESULT_READ_FIELDS, RESULT_READ_NAMES
+# the manifest's operations that change no state (generated)
+from mojo_api.words_generated import op_keeps_state
 from mojo_api.capi_pack import dir_has, dir_size, dir_f64, dir_i64, dir_bytes, dir_text_bytes
 
 comptime _ARGS = "ValueError: mojolearn Mojo API: "
@@ -1155,10 +1157,8 @@ def _plain_op(operation: Int) -> Bool:
     """Lane predict-cache: an op that changes no state (predict, predict_proba, decision, score, transform,
     inverse_transform, predict_std, score_samples, names). Every method that changes its state outside a fit carries a
     query word (a decode session's step / decode / forward / sync_state / close, a layer verb: core/schema/*.json)."""
-    return (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION
-            or operation == MEMBER_OP_SCORE or operation == MEMBER_OP_TRANSFORM
-            or operation == MEMBER_OP_INVERSE_TRANSFORM or operation == MEMBER_OP_PREDICT_STD
-            or operation == MEMBER_OP_SCORE_SAMPLES or operation == SCHEMA_OP_NAMES)
+    # (the ops are the manifest's ops_keep_state, mojo_api/words_generated.mojo; was a list of compares here)
+    return op_keeps_state(operation)
 
 
 @always_inline

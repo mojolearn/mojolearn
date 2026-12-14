@@ -15507,8 +15507,9 @@ def verify_show_paths(lanes=_FD_F_verify_show_paths[0], *, out=_FD_F_verify_show
 
 # ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables)
 
-from ._runtime import _verify_columns  # noqa: E402
+from ._runtime import _verify_columns, _verify_lane  # noqa: E402
 
+_VERIFY_ALL = -1
 _VERIFY_REPORT = (('lane', 'text'), ('kind', 'int64'), ('outcome', 'int64'), ('digest', 'text'), ('expected', 'text'), ('text', 'text'))
 _VERIFY_COVERAGE = (('name', 'text'), ('kind', 'int64'), ('lane', 'int64'), ('fixture', 'int64'), ('digest', 'int64'), ('reference', 'int64'), ('why', 'text'), ('covered', 'int64'), ('covered_by', 'text'))
 _VERIFY_OUTCOMES = {0: 'matched', 1: 'differs', 2: 'owed', 3: 'refused', 4: 'not_on_column', 5: 'unstable'}
@@ -15536,7 +15537,7 @@ def _verify_rows(columns, fields, flags):
     return rows
 
 
-def verify(*, tamper=False):
+def verify(*, tamper=False, test=None):
     """Verify this library's bits: every estimator and function lane of the core's verify runs on its small
     fixture, and the core compares its digest with the one reference recorded for the lane (the same on every
     device in identical mode).
@@ -15546,6 +15547,8 @@ def verify(*, tamper=False):
     tamper : bool, default False
         Change each lane's first input word by one unit in its last place first; every lane whose digest sees
         the change reports 'differs'.
+    test : str or None, default None
+        The name of one lane to run (an estimator's class name or a function's path); None runs every lane.
 
     Returns
     -------
@@ -15560,8 +15563,9 @@ def verify(*, tamper=False):
     >>> import mojolearn
     >>> not_verified = [r for r in mojolearn.verify() if r['outcome'] != 'matched']
     """
-    return _verify_rows(_verify_columns(False, _VERIFY_TAMPER if tamper else 0, [n for n, _ in _VERIFY_REPORT]),
-                        _VERIFY_REPORT, False)
+    lane = _VERIFY_ALL if test is None else _verify_lane(test)
+    return _verify_rows(_verify_columns(False, _VERIFY_TAMPER if tamper else 0, [n for n, _ in _VERIFY_REPORT],
+                                        lane), _VERIFY_REPORT, False)
 
 
 def verify_coverage():

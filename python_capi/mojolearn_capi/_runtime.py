@@ -160,7 +160,7 @@ OP_PARTIAL_FIT = 11
 # under a lock, by every fit of any estimator: a serving loop lost its forms whenever another estimator fitted.)
 # Every method that changes its state outside a fit carries a query word (a decode session's step / decode / forward /
 # sync_state / close, a layer verb: core/schema/*.json), so a plain call never changes its own form.
-_PLAIN_OPS = frozenset((4, 5, 6, 7, 9, 10, 12, 13, 64))
+_PLAIN_OPS = _K.OPS_KEEP_STATE  # (the manifest's ops_keep_state; was a fixed list here)
 _QUERY_MASK = 0xFFFF
 _FORM_SLOTS = 8  # the forms an estimator keeps (its few plain methods at their few X shapes)
 _FORM_GEN = [0]  # (a list: read without the lock, bumped under it)
@@ -181,7 +181,8 @@ RANK_MAX = 8
 DEVICE_GPU = 0
 DEVICE_DEFAULT = 2
 MODE_FAST = 0
-_VENDORS = ("cpu", "metal", "cuda", "hip")
+#: vendor code -> word (the manifest's vendor_codes; was a fixed table here)
+_VENDOR_WORDS = {code: word for word, code in _K.VENDOR_CODES.items()}
 
 _VALUE = _K.VALUE_KINDS
 _IN = _K.INPUTS
@@ -243,7 +244,8 @@ def _load_error(why):
         "MOJOLEARN_LIB_NAME (mojolearn_core_<target>_<identical|fast>); see python_capi/README.md" % why)
 
 
-_LIB_NAME = re.compile(r"^mojolearn_core(_(metal|sm_[0-9]+|gfx[0-9]+)_(identical|fast))?$")
+# (the MOJOLEARN_LIB_NAME pattern `_LIB_NAME` is deleted: the selector refuses a name that is no installed library,
+# naming the installed ones, adapters/select/mojolearn_select.c `sel_choose` rule 1)
 
 
 def _ext():
@@ -316,9 +318,6 @@ def _load():
     rtdir_given = os.environ.get("MOJOLEARN_RUNTIME_LIB_DIR")
     rtdir = rtdir_given or libdir
     explicit = os.environ.get("MOJOLEARN_LIB_NAME", "")
-    if explicit and not _LIB_NAME.match(explicit):
-        raise _load_error("MOJOLEARN_LIB_NAME %r is not a core library name (mojolearn_core, or "
-                          "mojolearn_core_<target>_<identical|fast>)" % explicit)
     name = _choose(libdir, explicit)
     runtime = []
     for rt in ("libKGENCompilerRTShared", "libAsyncRTMojoBindings"):
@@ -448,6 +447,7 @@ _result_shape = _C["mojolearn_result_shape"]
 _result_free = _C["mojolearn_result_free"]
 _result_notice = _C["mojolearn_result_notice"]
 _verify_run = _C["mojolearn_verify_run"]
+_verify_find = _C["mojolearn_verify_find"]  # (one verify test by name: the generated verify()'s optional argument)
 _verify_coverage = _C["mojolearn_verify_coverage"]
 _new_with_block = _C["mojolearn_estimator_new_with_block"]
 _state_save = _C["mojolearn_state_save"]
@@ -722,7 +722,7 @@ def _read_column():
     rc = _core_column(byref(d), byref(v), byref(m))
     if rc:
         _raise("core_column", rc)
-    vendor = _VENDORS[v.value] if 0 <= v.value < len(_VENDORS) else "unknown"
+    vendor = _VENDOR_WORDS.get(v.value, "unknown")
     return {"device": "gpu" if d.value == DEVICE_GPU else "cpu", "vendor": vendor,
             "numeric_mode": "fast" if m.value == MODE_FAST else "identical", "library": LIBRARY_NAME}
 
@@ -7225,7 +7225,7 @@ class _Estimator:
         # lane api-fix (api-parity2-a row 62): the old keyword; the core's answer (mojolearn_member_used, the state's
         # route record) does not depend on it
         v = self._used()[0]
-        return _VENDORS[v] if 0 <= v < len(_VENDORS) else "unknown"
+        return _VENDOR_WORDS.get(v, "unknown")
 
     # ---- model files (ABI 10, lane S1): the bytes the Python package's `save` writes, built and read by the core
 
@@ -8643,14 +8643,26 @@ def _result_warnings(result):
 # (Deleted, lane fields-form: `_result_names`, called by nothing; the names are the keys of `_result_directory`.)
 
 
-def _verify_columns(coverage, flags, fields):
-    """THE CORE VERIFY (ABI 12, lane CORE-VERIFY): mojolearn_verify_run over every lane (MOJOLEARN_VERIFY_ALL, `flags`)
-    or, with `coverage`, mojolearn_verify_coverage; the RESULT's `fields` (the manifest's "verify_report" /
-    "verify_coverage" names, passed by the generated `verify()`) read once each into {name: list}, the RESULT freed.
-    The core holds its process-wide lock for the whole run (capi/mojolearn_core.h THREADS). The core compares and
-    hashes; this reads."""
+def _verify_lane(test):
+    """The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the core's
+    words). Once per verify() call that names a test."""
+    if type(test) is not str:  # (representation: the C entry takes a text; no hook of the object is called)
+        raise TypeError("test is the name of a verify test (a str), got %s" % type(test).__name__)
+    lane = c_int64(0)
+    rc = _verify_find(test.encode("utf-8"), byref(lane))
+    if rc:
+        _raise("verify_find", rc)
+    return lane.value
+
+
+def _verify_columns(coverage, flags, fields, lane=-1):
+    """THE CORE VERIFY (ABI 12, lane CORE-VERIFY): mojolearn_verify_run over lane `lane` (the generated `verify()`
+    passes the manifest's verify_all, every lane, or the lane of the test it names) with `flags`, or, with `coverage`,
+    mojolearn_verify_coverage; the RESULT's `fields` (the manifest's "verify_report" / "verify_coverage" names, passed
+    by the generated `verify()`) read once each into {name: list}, the RESULT freed. The core holds its process-wide
+    lock for the whole run (capi/mojolearn_core.h THREADS). The core compares and hashes; this reads."""
     result = c_int64(0)
-    rc = _verify_coverage(byref(result)) if coverage else _verify_run(-1, flags, byref(result))
+    rc = _verify_coverage(byref(result)) if coverage else _verify_run(lane, flags, byref(result))
     if rc:
         _raise("verify_coverage" if coverage else "verify_run", rc)
     try:

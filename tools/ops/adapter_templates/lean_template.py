@@ -1553,16 +1553,22 @@ def verify_text(plans):
     out += [doc("Verify this library's bits: every estimator and function lane of the core's verify runs on its small "
                 "fixture and the core compares its digest with the one reference recorded for the lane (the same on "
                 "every device in identical mode). `tamper` changes each lane's first input word by one unit in its "
-                "last place first. Only \"matched\" is a pass: an \"owed\" lane has no recorded reference yet."),
-            "def verify (tamper : Bool := false) : IO (Array VerifyRow) := do",
-            "  let v ← Runtime.verify 0 (if tamper then %d else 0)" % int(verify["tamper"])]
+                "last place first. Only \"matched\" is a pass: an \"owed\" lane has no recorded reference yet. `%s` "
+                "names one lane to run (an estimator's class name or a function's path); `none` runs every lane."
+                % verify["test"]),
+            "def verify (tamper : Bool := false) (%s : Option String := none) : IO (Array VerifyRow) := do"
+            % verify["test"],
+            "  let which ← match %s with" % verify["test"],
+            "    | some name => Runtime.verifyLane name",
+            "    | none => pure (%d : Int64)" % verify["all"],
+            "  let v ← Runtime.verifyIn 0 (if tamper then %d else 0) which" % int(verify["tamper"])]
     out += reader("VerifyRow", report, False)
     out.append("")
     if coverage:
         out += [doc("Which estimators and functions the verify covers: whether each has a lane, a fixture, a digest "
                     "and a recorded reference, and why it has no lane."),
                 "def verifyCoverage : IO (Array CoverageRow) := do",
-                "  let v ← Runtime.verify 1 0"]
+                "  let v ← Runtime.verifyIn 1 0 (%d : Int64)" % verify["all"]]
         out += reader("CoverageRow", coverage, True)
         out.append("")
     out += ["end Mojolearn", ""]
@@ -1800,4 +1806,7 @@ def render(manifest, conformance, function_conformance=None):
     # (lane adapters-thin Layer 3: no Tests/ConformanceGenerated.lean: lean/Tests/Main.lean reads
     # src/capi/tests/conformance.cases)
     files[PKG + "/StubFormsTyped.lean"] = forms_typed_lean(plans, estimators, functions)
+    # the C file's vendor words and state-keeping operations (lean/c/mojolearn_lean.c includes it)
+    files[PKG + "/c/mojolearn_lean_words.h"] = plan.c_words_header(
+        plans["words"]["stated"], "/* " + HEAD.lstrip("- ") + " */", "MOJOLEARN_LEAN_WORDS_H")
     return files

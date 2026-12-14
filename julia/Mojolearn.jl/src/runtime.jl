@@ -117,7 +117,7 @@ const _CALL_CHECK_DST = Int64(1) << 60
 const _CALL_KEEP_FORM = Int64(1) << 59
 struct _StaleForm <: Exception end
 const _QUERY_MASK = Int64(65535)
-const _PLAIN_OPS = (Int64(4), Int64(5), Int64(6), Int64(7), Int64(9), Int64(10), Int64(12), Int64(13), Int64(64))
+# (_PLAIN_OPS is the manifest's ops_keep_state, generated into constants_generated.jl; was a fixed list here)
 @inline _plain_call(op::Int64, flags::Int64) = (flags & _QUERY_MASK) == 0 && op in _PLAIN_OPS
 # AUDIT predict-cache, THE RULE: a kept form is valid while BOTH counts are the ones it was asked at: the model's OWN
 # count (`form_own`, bumped under its state lock by its own fit, partial step, other op, query call, set_params! and
@@ -176,7 +176,8 @@ const _SPARSE_COUNTED = Int64(8)
 # lane core12 (MOJOLEARN_SPARSE_STRIDED_PARTS): the three parts given as rank-1 strided descriptors (any dtype or
 # layout; the core admits each once). Used by the SparseArrays extension for parts of another eltype (lane del-g2)
 const _SPARSE_STRIDED_PARTS = Int64(16)
-const _VENDORS = (:cpu, :metal, :cuda, :hip)
+# (the vendor words are the manifest's vendor_codes, generated into constants_generated.jl `_VENDOR_WORDS`; was a fixed
+# tuple `_VENDORS` here)
 # the Python warning class of each MOJOLEARN_NOTICE_CATEGORY_* word (capi/mojolearn_estimators.h, 1 .. 8)
 const _NOTICE_CATEGORIES = (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning, :DataConversionWarning,
                             :DeprecationWarning, :ComplexWarning, :NumericProfileSpeedWarning, :FitFailedWarning)
@@ -278,6 +279,7 @@ const _fp_result_notice = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 12 (lane CORE-VERIFY): the verify inside the core (its report and coverage are RESULT handles)
 const _fp_verify_run = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_verify_coverage = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_verify_find = Ref{Ptr{Cvoid}}(C_NULL)  # (one verify test by name: mojolearn_verify's optional `test`)
 
 const _ENTRIES = (
     :mojolearn_core_abi_version => _fp_core_abi_version,
@@ -336,6 +338,7 @@ const _ENTRIES = (
     :mojolearn_result_notice => _fp_result_notice,
     :mojolearn_verify_run => _fp_verify_run,
     :mojolearn_verify_coverage => _fp_verify_coverage,
+    :mojolearn_verify_find => _fp_verify_find,
 )
 
 const _LIB = Ref{Ptr{Cvoid}}(C_NULL)
@@ -365,7 +368,8 @@ const _COLUMN = Ref((device = :cpu, vendor = :cpu, numeric_mode = :identical))
 # no C call is made into a runtime that may be shutting down.
 const _EXITING = Ref(false)
 
-const _LIB_NAME = r"^mojolearn_core(_(metal|sm_[0-9]+|gfx[0-9]+)_(identical|fast))?$"
+# (the MOJOLEARN_LIB_NAME pattern `_LIB_NAME` is deleted: the selector refuses a name that is no installed library,
+# naming the installed ones, adapters/select/mojolearn_select.c `sel_choose` rule 1)
 
 function _load_error(why::AbstractString)
     error("Mojolearn: $why. Set MOJOLEARN_LIB_DIR (the directory of libmojolearn_core), MOJOLEARN_RUNTIME_LIB_DIR " *
@@ -415,9 +419,6 @@ function _load_library()
     explicit = get(ENV, "MOJOLEARN_LIB_NAME", "")
     isempty(libdir) && _load_error("MOJOLEARN_LIB_DIR is not set")
     isempty(rtdir) && _load_error("MOJOLEARN_RUNTIME_LIB_DIR is not set")
-    isempty(explicit) || occursin(_LIB_NAME, explicit) ||
-        _load_error("MOJOLEARN_LIB_NAME '$explicit' is not a core library name " *
-                    "(mojolearn_core, or mojolearn_core_<target>_<identical|fast>)")
     name = _choose_library(libdir, explicit)
     for rt in ("libKGENCompilerRTShared", "libAsyncRTMojoBindings")
         path = joinpath(rtdir, rt * "." * Libdl.dlext)
@@ -933,9 +934,10 @@ function _pack!(v::_Named, key::String, x)
         # and THE FOLDS WORDS; lane del-g2: the MOJOLEARN_VALUE_BASE1 mark on the TREE.)
         _pack_tree!(v, key, x)
     else
-        throw(ArgumentError("$key: a $(typeof(x)) is not a value the core takes (a number, a string or Symbol, " *
-                            "true / false, `nothing` for None, a Tuple, Vector or Dict of such values, a numeric " *
-                            "array, a model, or a Vector of models)"))
+        # any other value goes over as a TREE of one TREE_OTHER leaf (its type's name): the core refuses it in its
+        # words (src/capi/mojolearn_core_capi.mojo `_c_named_into`, the TREE_OTHER check). (Deleted: Julia's own
+        # ArgumentError for a value of a type the core does not take.)
+        _pack_tree!(v, key, x)
     end
     return v
 end
@@ -1039,10 +1041,11 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
                 node(String(f)); node(isdefined(x, f) ? getfield(x, f) : nothing)
             end
             return nothing
-        elseif leaves
-            kind, text = _TREE_OTHER, string(nameof(typeof(x)))
         else
-            throw(ArgumentError("$key: a $(typeof(x)) is not a value the core takes inside a nested value"))
+            # any other value: a TREE_OTHER leaf of its type's name, digest's or not; the core refuses it outside
+            # digest's value in its words (src/capi/mojolearn_core_capi.mojo `_c_named_into`, the TREE_OTHER check).
+            # (Deleted: Julia's own ArgumentError for such a value inside a nested one.)
+            kind, text = _TREE_OTHER, string(nameof(typeof(x)))
         end
         if kind == _VALUE.str
             # thin2-g2 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): a TEXT node's word 2 is its UTF-8 byte
@@ -3384,7 +3387,7 @@ The vendor whose kernels the model runs: `:cpu`, `:metal`, `:cuda` or `:hip` (Py
 """
 function vendor_used(@nospecialize(m::Estimator))
     v = _used(m).vendor
-    return 0 <= v < length(_VENDORS) ? _VENDORS[v + 1] : :unknown
+    return get(_VENDOR_WORDS, Int64(v), :unknown)
 end
 
 # mojolearn_member_used (ABI 10): the column the state runs on, from its route record. One call.
@@ -3525,7 +3528,7 @@ mojolearn_column() = _COLUMN[]
 function _read_column()
     d, v, mo = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
     _check("core_column", ccall(_fp_core_column[], Int64, (Ptr{Int64}, Ptr{Int64}, Ptr{Int64}), d, v, mo))
-    vendor = 0 <= v[] < length(_VENDORS) ? _VENDORS[v[] + 1] : :unknown
+    vendor = get(_VENDOR_WORDS, v[], :unknown)
     return (device = d[] == _DEVICE_GPU ? :gpu : :cpu, vendor = vendor,
             numeric_mode = mo[] == _MODE_FAST ? :fast : :identical)
 end
@@ -4418,16 +4421,25 @@ end
 # language takes the shape". The shape field is not part of it.
 _csr_items(f) = f isa NamedTuple ? Any[get(f, :indptr, nothing), get(f, :indices, nothing), get(f, :data, nothing)] : f
 
-# ABI 12 (lane CORE-VERIFY): THE CORE VERIFY. mojolearn_verify_run over every lane (MOJOLEARN_VERIFY_ALL = -1, `flags`)
+# The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the core's words).
+# Once per mojolearn_verify call that names a test.
+function _verify_lane(test::AbstractString)
+    lane = Ref{Int64}(0)
+    _check("verify_find", ccall(_fp_verify_find[], Int64, (Cstring, Ptr{Int64}), String(test), lane))
+    return lane[]
+end
+
+# ABI 12 (lane CORE-VERIFY): THE CORE VERIFY. mojolearn_verify_run over lane `lane` (MOJOLEARN_VERIFY_ALL = -1: every lane, `flags`)
 # or, with `coverage`, mojolearn_verify_coverage (the core holds its process-wide lock for the whole run); the RESULT's
 # `fields` (the manifest's names, passed by the generated `verify()`) read once each into a Dict, the RESULT freed. The
 # core compares and hashes; this reads.
-function _verify_columns(coverage::Bool, flags::Int64, fields)
+# `lane`: the generated mojolearn_verify's (the manifest's verify_all, or the lane `_verify_lane` answered).
+function _verify_columns(coverage::Bool, flags::Int64, fields, lane::Int64 = Int64(-1))
     r = Ref{Int64}(0)
     if coverage
         _check("verify_coverage", ccall(_fp_verify_coverage[], Int64, (Ptr{Int64},), r))
     else
-        _check("verify_run", ccall(_fp_verify_run[], Int64, (Int64, Int64, Ptr{Int64}), Int64(-1), flags, r))
+        _check("verify_run", ccall(_fp_verify_run[], Int64, (Int64, Int64, Ptr{Int64}), lane, flags, r))
     end
     try
         # (lane fields-form: the RESULT's one read; each listed column of rank 0 / 1 copied from it, no call)

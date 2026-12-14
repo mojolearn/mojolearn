@@ -37,9 +37,12 @@ structure CoverageRow where
   coveredBy : String
   deriving Repr
 
-/-- Verify this library's bits: every estimator and function lane of the core's verify runs on its small fixture and the core compares its digest with the one reference recorded for the lane (the same on every device in identical mode). `tamper` changes each lane's first input word by one unit in its last place first. Only "matched" is a pass: an "owed" lane has no recorded reference yet. -/
-def verify (tamper : Bool := false) : IO (Array VerifyRow) := do
-  let v ← Runtime.verify 0 (if tamper then 1 else 0)
+/-- Verify this library's bits: every estimator and function lane of the core's verify runs on its small fixture and the core compares its digest with the one reference recorded for the lane (the same on every device in identical mode). `tamper` changes each lane's first input word by one unit in its last place first. Only "matched" is a pass: an "owed" lane has no recorded reference yet. `test` names one lane to run (an estimator's class name or a function's path); `none` runs every lane. -/
+def verify (tamper : Bool := false) (test : Option String := none) : IO (Array VerifyRow) := do
+  let which ← match test with
+    | some name => Runtime.verifyLane name
+    | none => pure (-1 : Int64)
+  let v ← Runtime.verifyIn 0 (if tamper then 1 else 0) which
   let lane := Runtime.columnTexts v "lane"
   let kind := Runtime.columnInts v "kind"
   let outcome := Runtime.columnInts v "outcome"
@@ -50,7 +53,7 @@ def verify (tamper : Bool := false) : IO (Array VerifyRow) := do
 
 /-- Which estimators and functions the verify covers: whether each has a lane, a fixture, a digest and a recorded reference, and why it has no lane. -/
 def verifyCoverage : IO (Array CoverageRow) := do
-  let v ← Runtime.verify 1 0
+  let v ← Runtime.verifyIn 1 0 (-1 : Int64)
   let name := Runtime.columnTexts v "name"
   let kind := Runtime.columnInts v "kind"
   let lane := Runtime.columnInts v "lane"

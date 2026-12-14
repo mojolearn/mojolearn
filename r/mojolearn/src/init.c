@@ -40,7 +40,8 @@ SEXP ml_shape(SEXP);
 SEXP ml_save(SEXP);
 SEXP ml_restore(SEXP, SEXP);
 SEXP ml_column(void);
-SEXP ml_verify(SEXP, SEXP);
+SEXP ml_verify(SEXP, SEXP, SEXP);
+SEXP ml_verify_lane(SEXP);
 SEXP ml_digest(SEXP);
 SEXP ml_training_digest(SEXP);
 SEXP ml_used(SEXP);
@@ -78,7 +79,8 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_save", (DL_FUNC)&ml_save, 1},
     {"ml_restore", (DL_FUNC)&ml_restore, 2},
     {"ml_column", (DL_FUNC)&ml_column, 0},
-    {"ml_verify", (DL_FUNC)&ml_verify, 2},
+    {"ml_verify", (DL_FUNC)&ml_verify, 3},
+    {"ml_verify_lane", (DL_FUNC)&ml_verify_lane, 1},
     {"ml_digest", (DL_FUNC)&ml_digest, 1},
     {"ml_training_digest", (DL_FUNC)&ml_training_digest, 1},
     {"ml_used", (DL_FUNC)&ml_used, 1},

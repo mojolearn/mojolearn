@@ -9797,6 +9797,8 @@ lockEnvironment(models_config, bindings = TRUE)
 .ml_verify_outcomes <- c("matched", "differs", "owed", "refused", "not_on_column", "unstable")
 .ml_verify_kinds <- c("estimator", "function")
 .ml_verify_tamper <- 1L
+# the lane word of every verify test (the manifest's verify_all)
+.ml_verify_all <- -1L
 
 .ml_verify_frame <- function(fields, columns, flags) {
   out <- list()
@@ -9817,12 +9819,14 @@ lockEnvironment(models_config, bindings = TRUE)
 }
 
 #' Verify this library's bits: every lane of the core's verify, its digest against its one reference
-mojolearn_verify <- function(tamper = FALSE) {
-  .ml_verify_frame(.Call(C_ml_verify, FALSE, if (isTRUE(tamper)) .ml_verify_tamper else 0L),
+#' (`test`: the name of one lane to run, an estimator's class name or a function's path; NULL every lane)
+mojolearn_verify <- function(tamper = FALSE, test = NULL) {
+  lane <- if (is.null(test)) .ml_verify_all else .Call(C_ml_verify_lane, test)
+  .ml_verify_frame(.Call(C_ml_verify, FALSE, if (isTRUE(tamper)) .ml_verify_tamper else 0L, lane),
                    .ml_verify_report, FALSE)
 }
 
 #' Which estimators and functions the verify covers
 mojolearn_verify_coverage <- function() {
-  .ml_verify_frame(.Call(C_ml_verify, TRUE, 0L), .ml_verify_coverage, TRUE)
+  .ml_verify_frame(.Call(C_ml_verify, TRUE, 0L, .ml_verify_all), .ml_verify_coverage, TRUE)
 }

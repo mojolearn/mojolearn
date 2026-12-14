@@ -141,7 +141,9 @@ meanwhile. Byte-level models take their text as `NDArray.ofUTF8 "..."`, and a ba
 ## Verify
 
 `Mojolearn.verify` runs the core's own verification of this library's bits and answers one row per lane (`matched` is
-a pass); `Mojolearn.verify (tamper := true)` shows that it can fail; `Mojolearn.verifyCoverage` lists what it covers.
+a pass); `Mojolearn.verify (tamper := true)` shows that it can fail; `Mojolearn.verify (test := some "KMeans")` runs
+one verify test by name (an estimator's class name or a function's path); `Mojolearn.verifyCoverage` lists what it
+covers.
 
 ## Tests
 

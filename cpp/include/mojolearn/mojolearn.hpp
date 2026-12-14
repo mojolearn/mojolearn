@@ -135,6 +135,8 @@
 #endif
 
 #include "mojolearn_core.h"
+// the manifest's vendor words and state-keeping operations (generated: tools/ops/gen_adapters.py --lang cpp)
+#include "words.hpp"
 
 // (Deleted, lane parity-wiring round 2: a hand-written assertion of C API version 12, stale since ABI 13. The version
 // is asserted where it is generated: estimators.hpp's `static_assert(abi_version == MOJOLEARN_CORE_ABI_VERSION)`,
@@ -643,19 +645,29 @@ struct VerifyColumn {
     std::vector<std::int64_t> ints;
 };
 
-/// THE CORE VERIFY (ABI 12, lane CORE-VERIFY): mojolearn_verify_run over every lane (MOJOLEARN_VERIFY_ALL, `flags`) or,
+/// The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the core's words).
+/// Once per verify call that names a test.
+inline std::int64_t verify_lane(const std::string &test) {
+    check_library();
+    std::int64_t lane = 0;
+    check(mojolearn_verify_find(test.c_str(), &lane), "verify_find");
+    return lane;
+}
+
+/// THE CORE VERIFY (ABI 12, lane CORE-VERIFY): mojolearn_verify_run over lane `lane` with `flags` or,
 /// with `coverage`, mojolearn_verify_coverage (the core holds its process-wide lock for the whole run); the RESULT's
 /// `fields` (the manifest's names, passed by the
 /// generated mojolearn::verify) read once each by name, the RESULT freed on every path. The core compares and hashes;
 /// this reads.
-inline std::vector<VerifyColumn> verify_columns(bool coverage, std::int64_t flags,
+inline std::vector<VerifyColumn> verify_columns(bool coverage, std::int64_t flags, std::int64_t lane,
                                                 const std::vector<const char *> &fields) {
     check_library();
     std::int64_t result = 0;
     if (coverage) {
         check(mojolearn_verify_coverage(&result), "verify_coverage");
     } else {
-        check(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, flags, &result), "verify_run");
+        // `lane`: the generated verify's (the manifest's verify_all, or the lane verify_lane answered)
+        check(mojolearn_verify_run(lane, flags, &result), "verify_run");
     }
     struct Freed {
         std::int64_t handle;
@@ -1018,10 +1030,8 @@ private:
         static_assert(detail::is_element_v<V>, "sparse values are float, double, int32 or int64");
         static_assert(detail::dtype_word<I>() == MOJOLEARN_DTYPE_I32 || detail::dtype_word<I>() == MOJOLEARN_DTYPE_I64,
                       "sparse indices and pointers are int32 or int64");
-        if (rows < 0 || cols < 0 || nnz < 0) {
-            throw Error("ValueError: mojolearn: a sparse matrix of " + std::to_string(rows) + " x " +
-                        std::to_string(cols) + " with " + std::to_string(nnz) + " entries: a count is negative");
-        }
+        // a negative shape or entry count goes over as given: the core refuses it in words
+        // (src/core/sparse_admit.mojo `_desc_read`, src/core/member_csr_input.mojo)
         SparseMatrix s;
         s.d_.layout = layout;
         s.d_.rows = rows;
@@ -2604,11 +2614,8 @@ inline void state_may_change() noexcept { form_generation.fetch_add(1); }
 
 /// The ops whose plain call (no query word, no warnings asked) changes no state: predict, predict_proba, decision,
 /// score, transform, inverse_transform, predict_std, score_samples, get_feature_names_out.
-inline bool plain_query_op(std::int64_t op) noexcept {
-    return op == MOJOLEARN_OP_PREDICT || op == MOJOLEARN_OP_PREDICT_PROBA || op == MOJOLEARN_OP_DECISION ||
-           op == MOJOLEARN_OP_SCORE || op == MOJOLEARN_OP_TRANSFORM || op == MOJOLEARN_OP_INVERSE_TRANSFORM ||
-           op == MOJOLEARN_OP_PREDICT_STD || op == MOJOLEARN_OP_SCORE_SAMPLES || op == MOJOLEARN_OP_NAMES;
-}
+/// (The list is the manifest's ops_keep_state, generated into words.hpp; was a list of compares here.)
+inline bool plain_query_op(std::int64_t op) noexcept { return generated::op_keeps_state(op); }
 
 } // namespace detail
 
@@ -3720,8 +3727,7 @@ public:
     std::string runtime_vendor() {
         std::int64_t vendor = -1;
         used(nullptr, &vendor, nullptr);
-        static const char *const vendors[] = {"cpu", "metal", "cuda", "hip"};
-        return vendor >= 0 && vendor <= 3 ? vendors[vendor] : "unknown";
+        return generated::vendor_word(vendor);  // (the manifest's vendor_codes; was a fixed table here)
     }
 
     /// scikit-learn's set_params (mojolearn_estimator_set_params; ABI 10): the named values replace or join the model's
@@ -4383,11 +4389,22 @@ protected:
         for (;;) {
             const std::int64_t flags = detail::query_flags(m);
             const bool keyworded = !keywords.empty() || !detail::none_given(extra);
-            constexpr std::int64_t cap = 64;  // the header's limit of dsts per call
-            std::int64_t counts[cap] = {};
+            // the first buffer of counts; a fit of more outputs is asked again at the count the core answered (no
+            // limit of the adapter's own: the core takes one dst per output for any count)
+            constexpr std::int64_t first_ask = 64;
+            std::int64_t first[first_ask] = {};
+            std::vector<std::int64_t> more;
+            const std::int64_t *counts = first;
             std::int64_t t = 0;
-            detail::check(mojolearn_member_list_counts(family_, state_, m.op, flags, counts, cap, &t),
+            detail::check(mojolearn_member_list_counts(family_, state_, m.op, flags, first, first_ask, &t),
                           "member_list_counts");
+            if (t > first_ask) {
+                more.assign(static_cast<std::size_t>(t), 0);
+                std::int64_t again = 0;
+                detail::check(mojolearn_member_list_counts(family_, state_, m.op, flags, more.data(), t, &again),
+                              "member_list_counts");
+                counts = more.data();
+            }
             const detail::Extent size = output_extent(m.op, flags, X, Input(), keyworded ? 1 : 0, t == 0 && keepable);
 
             if (t == 0) {
@@ -4405,10 +4422,6 @@ protected:
                 continue;
             }
 
-            if (t > cap) {
-                throw Error("ValueError: mojolearn: this " + std::string(estimator_) + " fit has " +
-                            std::to_string(t) + " outputs; one call writes at most " + std::to_string(cap));
-            }
             if (detail::dtype_word<T>() == size.dtype) {
                 list_into(m, X, keywords, extra, flags, size, counts, t, parts);
                 return parts;
@@ -5691,10 +5704,9 @@ inline Column column() {
     detail::check_library();
     std::int64_t device = -1, vendor = -1, mode = -1;
     detail::check(mojolearn_core_column(&device, &vendor, &mode), "core_column");
-    static const char *const vendors[] = {"cpu", "metal", "cuda", "hip"};
     Column c;
     c.device = device == MOJOLEARN_DEVICE_GPU ? "gpu" : "cpu";
-    c.vendor = vendor >= 0 && vendor <= 3 ? vendors[vendor] : "unknown";
+    c.vendor = generated::vendor_word(vendor);  // (the manifest's vendor_codes; was a fixed table here)
     c.numeric_mode = mode == MOJOLEARN_MODE_IDENTICAL ? "identical" : "fast";
     return c;
 }

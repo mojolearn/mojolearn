@@ -358,6 +358,9 @@ MANIFEST_TABLES = {"value_kinds": "MOJOLEARN_VALUE_", "value_flags": "MOJOLEARN_
                    "stages": "MOJOLEARN_STAGE_", "inputs": "MOJOLEARN_INPUT_", "outputs": "MOJOLEARN_OUTPUT_",
                    "roles": "MOJOLEARN_ROLE_", "scores": "MOJOLEARN_SCORE_", "device_codes": "MOJOLEARN_DEVICE_",
                    "mode_codes": "MOJOLEARN_MODE_",
+                   # the vendor words and the operation codes the adapters read from the manifest (their own fixed
+                   # tables are deleted); "ops_keep_state" is a list of "op_codes" keys, checked below
+                   "vendor_codes": "MOJOLEARN_VENDOR_", "op_codes": "MOJOLEARN_OP_",
                    # ABI 12 (lane CORE-VERIFY): the manifest's verify words (tools/ops/gen_member_schema.py
                    # `manifest_verify`), which every generated adapter's verify() reads
                    "verify_kinds": "MOJOLEARN_VERIFY_KIND_", "verify_outcomes": "MOJOLEARN_VERIFY_OUTCOME_",
@@ -399,6 +402,10 @@ def manifest_problems(root, defines):
             elif defines[name] != value:
                 problems.append("%s: \"%s\".\"%s\" = %s but %s %s = %d" % (MANIFEST, table, key, value, HEADER, name,
                                                                          defines[name]))
+    keep = manifest.get("ops_keep_state")
+    ops = manifest.get("op_codes") if isinstance(manifest.get("op_codes"), dict) else {}
+    if not isinstance(keep, list) or not keep or any(k not in ops for k in keep):
+        problems.append("%s: \"ops_keep_state\" is a list of \"op_codes\" keys, got %r" % (MANIFEST, keep))
     for key, name in sorted(MANIFEST_SCALARS.items()):
         carried.add(name)
         if key in manifest and defines.get(name) != manifest[key]:

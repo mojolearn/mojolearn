@@ -1,0 +1,66 @@
+{
+  "source": "the member cases the case runner's generic input and output forms make possible (Andrew, 2026-12-14: generic support in the existing C runner for sparse inputs, nested values and output arrays, no product logic): the sparse counts refused in the core's words (src/core/sparse_counts.mojo), a values array of another length than its indices refused, a TREE_OTHER / TREE_RECORD node refused at construction (src/capi/mojolearn_core_capi.mojo `_c_named_into`), a list-form call of more than 64 outputs served (mojolearn_member_call_named takes one dst per output for any count). The adapters' own checks of these went to the core (agent task w271); these cases replay the core's answers.",
+  "cases": [
+    {"name": "sparse_pagerank_cycle_csr",
+     "fixture": "PageRank() on the directed 3-cycle given as a CSR descriptor with its counts (MOJOLEARN_SPARSE_COUNTED, every count right): pagerank_ three float32 scores, each 1/3 within 1e-6, as the dense 5-cycle case gives 1/5",
+     "estimator": "PageRank",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 3, "cols": 3, "nnz": 3,
+          "indptr": {"dtype": "I64", "data": [0, 1, 2, 3]}, "indices": {"dtype": "I64", "data": [1, 2, 0]},
+          "data": {"dtype": "F32", "data": [1, 1, 1]}}}]},
+       {"attribute": "pagerank_", "expect": [{"values": [0.3333333333333333, 0.3333333333333333, 0.3333333333333333], "tolerance": 1e-6, "dtype": "F32"}]}
+     ]},
+    {"name": "sparse_counts_pointers_short",
+     "fixture": "the same CSR with three row pointers for its three rows (its counts the parts' own lengths): refused before any pointer is read, in the core's words naming the counts needed and given (src/core/sparse_counts.mojo; the R and Go adapters checked this themselves before)",
+     "estimator": "PageRank",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 3, "cols": 3, "nnz": 3,
+          "indptr": {"dtype": "I64", "data": [0, 1, 2]}, "indices": {"dtype": "I64", "data": [1, 2, 0]},
+          "data": {"dtype": "F32", "data": [1, 1, 1]}}}],
+        "refusal": {"contains": "CSR of 3 rows needs 4 pointers, 3 given"}}
+     ]},
+    {"name": "sparse_counts_indices_short",
+     "fixture": "the CSR whose descriptor states two indices for its three stored entries (a deliberately short count): refused before the indices are read, the counts named (src/core/sparse_counts.mojo)",
+     "estimator": "PageRank",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 3, "cols": 3, "nnz": 3,
+          "indptr": {"dtype": "I64", "data": [0, 1, 2, 3]}, "indices": {"dtype": "I64", "data": [1, 2, 0]},
+          "data": {"dtype": "F32", "data": [1, 1, 1]}, "counts": [4, 2, 3]}}],
+        "refusal": {"contains": "must hold indptr[-1] entries (3; 2 indices, 3 values given)"}}
+     ]},
+    {"name": "sparse_values_other_length",
+     "fixture": "the CSR with four values for its three indices: refused (src/core/sparse_counts.mojo `_same_counts`: one word of each per stored entry; the Go and Rust adapters refused a values slice of another length before their checks moved to the core)",
+     "estimator": "PageRank",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 3, "cols": 3, "nnz": 3,
+          "indptr": {"dtype": "I64", "data": [0, 1, 2, 3]}, "indices": {"dtype": "I64", "data": [1, 2, 0]},
+          "data": {"dtype": "F32", "data": [1, 1, 1, 1]}}}],
+        "refusal": {"contains": "hold one word per stored entry (3 indices, 4 values given)"}}
+     ]},
+    {"name": "tree_other_refused_at_construction",
+     "fixture": "KMeans(init=<a value of a type the core takes nowhere>) given as a TREE of one TREE_OTHER leaf (its type's name 'complex', as Julia and Lean send such a value): refused at construction in the core's words (src/capi/mojolearn_core_capi.mojo `_c_named_into`; Julia and Lean refused it themselves before)",
+     "estimator": "KMeans", "construct": [{"param": "init", "kind": "tree", "nodes": [{"kind": "other", "text": "complex"}]}],
+     "refusal": {"contains": "init: a value of type complex is not a value the core takes (a number, a text"},
+     "calls": []},
+    {"name": "tree_record_refused_at_construction",
+     "fixture": "KMeans(init=[<an object of class Point>]): a TREE whose LIST holds a TREE_RECORD node (an object, no fields): refused at construction, an object being a value of the digest functions only (src/capi/mojolearn_core_capi.mojo `_c_named_into`; Lean refused a record itself before)",
+     "estimator": "KMeans", "construct": [{"param": "init", "kind": "tree", "nodes": [{"kind": "list", "count": 1}, {"kind": "record", "count": 0, "text": "Point"}]}],
+     "refusal": {"contains": "init: a record (an object of class Point) is a value of the digest functions only"},
+     "calls": []},
+    {"name": "list_form_65_outputs_served",
+     "fixture": "KNeighborsClassifier(n_neighbors=1) fitted on two rows and a y of 65 output columns (row 0 every label 0, row 1 every label 1): predict_proba is one array per output, 65 dsts of 2 x 2 written in place (the core takes one dst per output for any count; the Go, Rust and C++ adapters refused more than 64 before and Lean took a RESULT detour); each output answers [[1, 0], [0, 1]]",
+     "estimator": "KNeighborsClassifier", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 10]},
+                                    {"key": "y", "dtype": "F64", "shape": [2, 65], "fill": {"rule": "repeat", "values": [0, 1], "times": 65}}]},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 10]}],
+        "dsts": {"dtype": "F32", "count": 65, "shape": [2, 2]},
+        "expect": [{"of": "dsts", "tolerance": 1e-6, "values": [
+          1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1,
+          1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1,
+          1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1,
+          1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1,
+          1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1]}]}
+     ]}
+  ]
+}

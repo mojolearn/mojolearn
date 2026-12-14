@@ -295,6 +295,7 @@ from core.member_param_tree import tree_fold_words
 from core.member_param_tree import TREE_BYTES  # lane thin3-core: a BYTES leaf with its length, hexed by the core
 from core.member_param_tree import TREE_DICT  # lane core9: a DICT get_param answered as a TREE
 from core.member_param_tree import TREE_LIST, TREE_TUPLE, TREE_RECORD  # lane fix-py: container nodes (UNTYPED test)
+from core.member_param_tree import TREE_OTHER  # a value of no kind the core takes: refused outside digest's TREE
 # lane core-forms (B1 / B3 / B4): a named value and a presented attribute written as RESULT fields
 from core.answer_fields import (
     answer_value_fields, answer_attribute_fields, answer_join, answer_text, answer_texts, answer_none, answer_i64,
@@ -2609,12 +2610,14 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
     if n_arrays < 0 or n_arrays > _NAMED_MAX or (n_arrays > 0 and (arrays == 0 or ranks == 0 or array_dtypes == 0)):
         return _arguments("mojolearn_member_call_named: arrays, ranks and array_dtypes must hold n_arrays = "
             + String(n_arrays) + " arrays (0 .. " + String(_NAMED_MAX) + ")")
-    # an admit method takes up to 64 outputs (each of rank 0 .. 8); every other method 0, 1 or 2 (checked below, once
-    # the state's methods are known)
-    if n_dst < 0 or n_dst > 64:
-        return _arguments("mojolearn_member_call_named: n_dst is 0 .. 2 (0 .. 64 for an admit method or a list-form "
-            + "fit's outputs), got "
-            + String(n_dst))
+    # an admit method takes up to 64 outputs (each of rank 0 .. 8), a list-form fit one dst per output (any count: the
+    # core checks it against the fit's own count, member_host_list_dst_sizes), every other method 0, 1 or 2 (all checked
+    # below, once the state's methods are known). No limit an adapter has to know for a list-form fit: it sizes its dst
+    # block from mojolearn_member_list_counts' *t (the adapters' own 64-output caps and Lean's RESULT detour past 64
+    # are deleted)
+    if n_dst < 0:
+        return _arguments("mojolearn_member_call_named: n_dst is 0 .. 2 (0 .. 64 for an admit method, the fit's "
+            + "output count for a list-form fit), got " + String(n_dst))
     if n_dst > 0 and (dsts == 0 or dst_ranks == 0 or dst_dtypes == 0):
         return _arguments("mojolearn_member_call_named: dsts, dst_ranks and dst_dtypes must hold n_dst = "
             + String(n_dst) + " outputs")
@@ -2725,6 +2728,10 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         var makes_state = len(entry[].record.state_ops) > 0 and entry[].record.makes_state(op, method_query)
         if kept_word != 0 and (admit or makes_state):
             return _arguments("this method requires a fresh output form")
+        if admit and n_dst > 64:
+            # (the admit members read their dst block by the 64-output bound; one compare, admit methods only)
+            return _arguments("mojolearn_member_call_named: n_dst is 0 .. 64 for an admit method, got "
+                + String(n_dst))
         if not admit and n_dst > 2 and member_host_list_attribute(entry[].record, op, method_query) < 0:
             # (lane thin2-core: a list-form method takes one dst per output of a several-output fit: checked against
             # the fit's counts in the call below. One compare for every other operation, only when n_dst > 2)
@@ -4935,9 +4942,13 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             for k in range(2 * t_n):  # small-loop(the node words of one caller's nested value, once per call)
                 node_words.append(w_src[k])
             var t_offset = 0
+            # the first TREE_OTHER or TREE_RECORD node (a value of a type, or an object, that only digest's value takes)
+            var other_at = -1
             for k in range(t_n):  # small-loop(the nodes of one caller's nested value, once per call)
                 node_doubles.append(d_src[k])
                 var node_kind = Int(node_words[2 * k]) & 255
+                if (node_kind == TREE_OTHER or node_kind == TREE_RECORD) and other_at < 0:
+                    other_at = k
                 # lane fix-py (round5 Python: "node 2 / 11 of the TREE carries MOJOLEARN_VALUE_UNTYPED on a kind other
                 # than FLOAT" for a param grid, folds, a state dict): a CONTAINER node's word is its kind | (its child
                 # count << 8), so a count with bit 2 set (4 .. 7, 12 .. 15, ...) has the UNTYPED bit (1024 = 4 << 8)
@@ -4977,6 +4988,30 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             tree.exact = node_words^
             tree.numbers = node_doubles^
             tree.texts = node_texts^
+            if other_at >= 0:
+                # A TREE_OTHER leaf (any value of a type the core takes nowhere, its text the type's name) or a
+                # TREE_RECORD node (an object, its text the class name) is taken only by a function's
+                # "tree_structure" param (digest's value: its structure names the type); any other value holding one
+                # is refused here, once, for every adapter (the Julia and Lean adapters refused such a value
+                # themselves before this check moved to the core; capi/mojolearn_core.h, the TREE leaves). Two
+                # compares a node; nothing more for a TREE without such a node
+                var digest_tree = False
+                if function >= 0:
+                    try:
+                        digest_tree = _function_keeps_tree(function, named[i])
+                    except error:
+                        return _Named.refused_whole(String(error))
+                if not digest_tree:
+                    var where = String(" is not a value the core takes inside a nested value")
+                    if other_at == 0:
+                        where = String(" is not a value the core takes (a number, a text, true / false, None, a list, "
+                            + "tuple or dict of such values, a numeric array, a model, or a list of models)")
+                    var noun = String("a value of type ")
+                    if (Int(tree.exact[2 * other_at]) & 255) == TREE_RECORD:
+                        noun = String("a record (an object of class ")
+                        where = String(") is a value of the digest functions only")
+                    return _Named.refused_whole("TypeError: " + what + ": " + named[i] + ": " + noun
+                        + tree.texts[other_at] + where)
             if untyped_here:
                 # lane core-asks (item 2 c, d): an UNTYPED TREE (a listed container, a dict, a tuple holding None) is
                 # marked and read by the parameter's stated type (core/member_untyped.mojo `_untyped_python_forms`);

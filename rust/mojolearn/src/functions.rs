@@ -34315,6 +34315,8 @@ pub mod signal {
 const VERIFY_OUTCOMES: [&str; 6] = ["matched", "differs", "owed", "refused", "not_on_column", "unstable"];
 const VERIFY_KINDS: [&str; 2] = ["estimator", "function"];
 const VERIFY_TAMPER: i64 = 1;
+/// The lane word of every verify test (the manifest's `verify_all`).
+const VERIFY_ALL: i64 = -1;
 
 fn verify_word(words: &[&str], code: i64) -> String {
     usize::try_from(code).ok().and_then(|i| words.get(i)).map_or_else(|| "unknown".to_string(), |w| (*w).to_string())
@@ -34355,9 +34357,19 @@ pub struct VerifyRow {
 /// fixture, and the core compares its digest with the one reference recorded for the lane (the same on
 /// every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in
 /// its last place first. One row per lane. Only `"matched"` is a pass: an `"owed"` lane has no
-/// recorded reference yet, so it is not verified.
+/// recorded reference yet, so it is not verified. [`verify_test`] runs one lane by name.
 pub fn verify(tamper: bool) -> crate::Result<Vec<VerifyRow>> {
-    let columns = crate::runtime::verify_columns(false, if tamper { VERIFY_TAMPER } else { 0 }, &[c"lane", c"kind", c"outcome", c"digest", c"expected", c"text"])?;
+    verify_rows(tamper, VERIFY_ALL)
+}
+
+/// [`verify`] of one lane: `test` names it (an estimator's class name or a function's path); an
+/// unknown name is refused in the core's words.
+pub fn verify_test(tamper: bool, test: &str) -> crate::Result<Vec<VerifyRow>> {
+    verify_rows(tamper, crate::runtime::verify_lane(test)?)
+}
+
+fn verify_rows(tamper: bool, lane: i64) -> crate::Result<Vec<VerifyRow>> {
+    let columns = crate::runtime::verify_columns(false, if tamper { VERIFY_TAMPER } else { 0 }, lane, &[c"lane", c"kind", c"outcome", c"digest", c"expected", c"text"])?;
     let c0 = verify_texts(columns.first());
     let c1 = verify_ints(columns.get(1));
     let c2 = verify_ints(columns.get(2));
@@ -34402,7 +34414,8 @@ pub struct VerifyCoverageRow {
 /// Which estimators and functions the verify covers: one row per estimator and function, whether it has a
 /// verify lane, a fixture, a digest and a recorded reference, and why it has no lane.
 pub fn verify_coverage() -> crate::Result<Vec<VerifyCoverageRow>> {
-    let columns = crate::runtime::verify_columns(true, 0, &[c"name", c"kind", c"lane", c"fixture", c"digest", c"reference", c"why", c"covered", c"covered_by"])?;
+    let lane = VERIFY_ALL;
+    let columns = crate::runtime::verify_columns(true, 0, lane, &[c"name", c"kind", c"lane", c"fixture", c"digest", c"reference", c"why", c"covered", c"covered_by"])?;
     let c0 = verify_texts(columns.first());
     let c1 = verify_ints(columns.get(1));
     let c2 = verify_ints(columns.get(2));

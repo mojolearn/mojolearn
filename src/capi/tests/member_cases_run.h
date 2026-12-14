@@ -545,6 +545,50 @@ static void mc_value_dict(mc_case *c, int64_t e, cr_values *v, int64_t j) {
     }
 }
 
+/* a nested value (kind "tree": tools/ops/conformance_cases.py `_tree`, its nodes pre-order) laid into
+   MOJOLEARN_VALUE_TREE's buffers exactly as the case gives them (capi/mojolearn_core.h: n nodes, two int64 words each,
+   the node's kind | its child count << 8 and an INT leaf's integer; one double each; one NUL-ended text each), the
+   node words through the handles column h[j]. Layout only: what the nodes mean is the library's to accept or refuse,
+   and the case states its answer. Kept by the case. */
+static void mc_value_tree(mc_case *c, int64_t e, cr_values *v, int64_t j, const int64_t **h) {
+    static const char *const kinds[] = {"int", "float", "bool", "str", "None", "list", "tuple", "dict", "record",
+                                        "other"};
+    static const int64_t codes[] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_BOOL,
+                                    MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_NONE, MOJOLEARN_TREE_LIST,
+                                    MOJOLEARN_TREE_TUPLE, MOJOLEARN_TREE_DICT, MOJOLEARN_TREE_RECORD,
+                                    MOJOLEARN_TREE_OTHER};
+    const cr_record *r = c->r;
+    int64_t nodes = cr_get(r, e, "nodes"), n = cr_len(r, nodes), i = 0, bytes = 0;
+    for (int64_t x = cr_first(r, nodes); x >= 0; x = cr_after(r, nodes, x)) {
+        const char *s = mc_text(c, cr_str(r, cr_get(r, x, "text")));
+        bytes += (int64_t)strlen(s ? s : "") + 1;
+    }
+    int64_t *w = (int64_t *)mc_kept(&c->keep, cr_alloc((size_t)(2 * n > 0 ? 2 * n : 1), sizeof(int64_t)));
+    double *d = (double *)mc_kept(&c->keep, cr_alloc((size_t)(n > 0 ? n : 1), sizeof(double)));
+    char *t = (char *)mc_kept(&c->keep, cr_alloc((size_t)(bytes > 0 ? bytes : 1), 1)), *at = t;
+    for (int64_t x = cr_first(r, nodes); x >= 0; x = cr_after(r, nodes, x), i++) {
+        const char *kind = cr_str(r, cr_get(r, x, "kind"));
+        int64_t code = MOJOLEARN_VALUE_NONE;
+        for (size_t k = 0; kind && k < sizeof kinds / sizeof kinds[0]; k++)
+            if (!strcmp(kind, kinds[k])) code = codes[k];
+        int64_t integer = cr_integer(r, cr_get(r, x, "integer"));
+        w[2 * i] = code | (cr_integer(r, cr_get(r, x, "count")) << 8);
+        w[2 * i + 1] = code == MOJOLEARN_VALUE_INT ? integer : 0; /* (a TEXT leaf NUL-ended: word 2 = 0) */
+        d[i] = code == MOJOLEARN_VALUE_INT ? (double)integer : cr_number(r, cr_get(r, x, "number"));
+        const char *s = mc_text(c, cr_str(r, cr_get(r, x, "text")));
+        size_t k = s ? strlen(s) : 0;
+        if (k) memcpy(at, s, k);
+        at[k] = '\0';
+        at += k + 1;
+    }
+    v->kinds[j] = MOJOLEARN_VALUE_TREE;
+    v->integers[j] = n;
+    v->numbers[j] = 0.0;
+    v->tuples[j] = d;
+    v->texts[j] = t;
+    h[j] = w;
+}
+
 /* the record's values as the C API's six arrays plus (version 2) the handles column (*handles: NULL when no value
    needs one: an estimator list, tensor ids). Kept by the case. -1: a kind or a ref this runner cannot pass. */
 static int mc_values_h(mc_case *c, int64_t list, cr_values *v, const int64_t *const **handles) {
@@ -573,6 +617,12 @@ static int mc_values_h(mc_case *c, int64_t list, cr_values *v, const int64_t *co
         for (int k = 0; kind && k < 12; k++)
             if (!strcmp(kind, words[k])) code = codes[k];
         if (from != NULL && kind != NULL && !strcmp(kind, "tensors")) code = MOJOLEARN_VALUE_TENSORS;
+        if (kind != NULL && !strcmp(kind, "tree")) {
+            v->keys[j] = cr_str(r, cr_get(r, e, "key"));
+            mc_value_tree(c, e, v, j, h);
+            *handles = h;
+            continue;
+        }
         if (code < 0) {
             mc_fail(c, "a value of kind %s this runner does not know", kind ? kind : "?");
             return -1;
@@ -777,6 +827,56 @@ typedef struct {
 
 #define MC_ARRAYS 16
 
+/* a sparse array (conformance_cases.py `_sparse`) as the C library's descriptor: mojolearn_sparse's twelve words,
+   then (MOJOLEARN_SPARSE_COUNTED) the three counts the case states, deliberately short ones included so a case tests
+   the library's refusal (the generator keeps every count within its part). Laid exactly as the case gives it: the
+   parts in their dtypes, the shape, nnz, layout and counts as stated; nothing about them is checked here. */
+typedef struct {
+    mojolearn_sparse d;
+    int64_t counts[3];
+} mc_sparse;
+
+/* the descriptor of sparse record `s` (its parts kept by the case), its shape in *rows / *cols; NULL (printed) on a
+   part of a dtype this runner cannot write */
+static const void *mc_sparse_of(mc_case *c, int64_t s, const char *key, int64_t *rows, int64_t *cols) {
+    static const char *const names[3] = {"indptr", "indices", "data"};
+    const cr_record *r = c->r;
+    const void *parts[3] = {NULL, NULL, NULL};
+    int64_t dtypes[3] = {MOJOLEARN_DTYPE_I64, MOJOLEARN_DTYPE_I64, MOJOLEARN_DTYPE_F64};
+    for (int k = 0; k < 3; k++) {
+        int64_t p = cr_get(r, s, names[k]), data = cr_get(r, p, "data");
+        const char *word = cr_str(r, cr_get(r, p, "dtype"));
+        if (word == NULL || !*word) continue; /* (no values given: the pattern form, a NULL data array) */
+        int64_t dtype = mc_dtype_code(word), size = mc_element_bytes(dtype), n = cr_len(r, data), i = 0;
+        if (dtype < 0 || size == 0) {
+            mc_fail(c, "sparse array %s: its %s's dtype %s is one this runner cannot write", key, names[k], word);
+            return NULL;
+        }
+        unsigned char *b = (unsigned char *)mc_kept(&c->keep, cr_alloc((size_t)(n > 0 ? n : 1), (size_t)size));
+        for (int64_t x = cr_first(r, data); x >= 0; x = cr_after(r, data, x), i++)
+            mc_store(b, dtype, i, cr_number(r, x), cr_integer(r, x));
+        parts[k] = b;
+        dtypes[k] = dtype;
+    }
+    mc_sparse *m = (mc_sparse *)mc_kept(&c->keep, cr_alloc(1, sizeof(mc_sparse)));
+    m->d.layout = cr_integer(r, cr_get(r, s, "layout"));
+    m->d.rows = *rows = cr_integer(r, cr_get(r, s, "rows"));
+    m->d.cols = *cols = cr_integer(r, cr_get(r, s, "cols"));
+    m->d.nnz = cr_integer(r, cr_get(r, s, "nnz"));
+    m->d.data = parts[2];
+    m->d.data_dtype = dtypes[2];
+    m->d.indices = parts[1];
+    m->d.index_dtype = dtypes[1];
+    m->d.pointers = parts[0];
+    m->d.pointer_dtype = dtypes[0];
+    m->d.flags = MOJOLEARN_SPARSE_COUNTED |
+                 (cr_kind(r, cr_get(r, s, "canonical")) == 't' ? MOJOLEARN_SPARSE_CANONICAL : 0);
+    m->d.reserved = 0;
+    int64_t counts = cr_get(r, s, "counts");
+    for (int k = 0; k < 3; k++) m->counts[k] = cr_integer(r, cr_at(r, counts, k));
+    return m;
+}
+
 /* the record's arrays (normalized: key, to, dtype, shape, data, ref); -1 on a problem (printed) */
 static int mc_arrays(mc_case *c, int64_t list, mc_array *out, int64_t *n_out) {
     const cr_record *r = c->r;
@@ -790,6 +890,20 @@ static int mc_arrays(mc_case *c, int64_t list, mc_array *out, int64_t *n_out) {
         memset(a, 0, sizeof *a);
         a->key = cr_str(r, cr_get(r, e, "key"));
         a->to = cr_str(r, cr_get(r, e, "to"));
+        int64_t sparse = cr_get(r, e, "sparse");
+        if (sparse >= 0 && cr_kind(r, sparse) == 'o') {
+            /* a sparse array: its descriptor where the dense array would go (x, or the block), dtype
+               MOJOLEARN_LAYOUT_SPARSE, rank 2 of its stated shape */
+            int64_t rows = 0, cols = 0;
+            a->data = mc_sparse_of(c, sparse, a->key, &rows, &cols);
+            if (a->data == NULL) return -1;
+            a->dtype = MOJOLEARN_LAYOUT_SPARSE;
+            a->rank = 2;
+            a->shape[0] = rows;
+            a->shape[1] = cols;
+            a->count = 0;
+            continue;
+        }
         const char *ref = cr_str(r, cr_get(r, e, "ref"));
         if (ref && *ref) {
             mc_field f;
@@ -915,6 +1029,13 @@ static int mc_construct(mc_case *c, int64_t list, cr_values *v, const int64_t *c
         int64_t code = -1, value = cr_get(r, e, "value");
         for (int k = 0; kind && k < 12; k++)
             if (!strcmp(kind, kinds[k])) code = codes[k];
+        if (kind != NULL && !strcmp(kind, "tree")) {
+            /* a nested value (`mc_value_tree`): the make goes through _new_with_handles, which takes its node words */
+            v->keys[j] = cr_str(r, cr_get(r, e, "param"));
+            mc_value_tree(c, e, v, j, h);
+            *handles = h;
+            continue;
+        }
         if (code < 0) {
             mc_fail(c, "a construct value of kind %s this runner does not know", kind ? kind : "?");
             return -1;
@@ -1101,6 +1222,56 @@ static int64_t mc_method(mc_case *c, const mc_slot *on, const char *method, int6
                                     (op == MOJOLEARN_OP_PARTIAL_FIT ? MOJOLEARN_OP_PARTIAL_FIT : 0) | steps, 0, NULL, 0,
                                     0, 0, v.n, v.n ? v.keys : NULL, v.kinds, v.numbers, v.integers, v.texts, v.tuples);
     int64_t flags = (op == MOJOLEARN_OP_FIT ? fit_output : (query >= 0 ? query + 1 : 0)) | steps;
+    int64_t dst_rec = cr_get(r, call, "dsts");
+    if (dst_rec >= 0 && cr_kind(r, dst_rec) == 'o') {
+        /* a block of output arrays ("dsts": conformance_cases.py `_dsts`): zeroed host arrays of the case's dtype and
+           shapes, one per dst, handed to the call (no RESULT asked, as an adapter's in-place call); their elements,
+           dst after dst, answered as the field "dsts" (rank 1) for the case's expectations. Nothing is computed here */
+        int64_t shapes = cr_get(r, dst_rec, "shapes"), t = cr_len(r, shapes), k = 0, total = 0;
+        int64_t ddtype = mc_dtype_code(cr_str(r, cr_get(r, dst_rec, "dtype"))), size = mc_element_bytes(ddtype);
+        if (ddtype < 0 || size == 0 || t < 1) {
+            mc_fail(c, "dsts: a dtype this runner cannot write, or no dst");
+            return MC_BROKEN;
+        }
+        void **dptr = (void **)mc_kept(&c->keep, cr_alloc((size_t)t, sizeof(void *)));
+        int64_t *dranks = (int64_t *)mc_kept(&c->keep, cr_alloc((size_t)t, sizeof(int64_t)));
+        int64_t *ddtypes = (int64_t *)mc_kept(&c->keep, cr_alloc((size_t)t, sizeof(int64_t)));
+        int64_t *dcount = (int64_t *)mc_kept(&c->keep, cr_alloc((size_t)t, sizeof(int64_t)));
+        int64_t *dext = (int64_t *)mc_kept(&c->keep, cr_alloc((size_t)(8 * t), sizeof(int64_t)));
+        const int64_t **dshapes = (const int64_t **)mc_kept(&c->keep, cr_alloc((size_t)t, sizeof(int64_t *)));
+        for (int64_t s = cr_first(r, shapes); s >= 0; s = cr_after(r, shapes, s), k++) {
+            int64_t rank = cr_len(r, s), count = 1;
+            for (int64_t q = 0; q < rank && q < 8; q++) {
+                dext[8 * k + q] = cr_integer(r, cr_at(r, s, q));
+                count *= dext[8 * k + q];
+            }
+            dranks[k] = rank;
+            ddtypes[k] = ddtype;
+            dshapes[k] = dext + 8 * k;
+            dcount[k] = count;
+            dptr[k] = mc_kept(&c->keep, cr_alloc((size_t)(count > 0 ? count : 1), (size_t)size));
+            total += count;
+        }
+        int64_t rc = mojolearn_member_call_named(on->family, on->state, op, x, xr, xc, xt, y, yr, yc, yt, w, wl, wt,
+                                                 v.n, v.n ? v.keys : NULL, v.kinds, v.numbers, v.integers, v.texts,
+                                                 v.tuples, handles, nb, nb ? bkeys : NULL, nb ? bdata : NULL, branks,
+                                                 bshapes, bdtypes, t, dptr, dranks, dshapes, ddtypes, flags,
+                                                 &out->value, NULL);
+        if (rc != 0) return rc;
+        mc_field *f = &out->fields[out->n_fields];
+        memset(f, 0, sizeof *f);
+        f->dtype = ddtype;
+        f->rank = 1;
+        f->shape[0] = total;
+        f->count = total;
+        f->raw_bytes = total * size;
+        f->raw = cr_alloc((size_t)(total > 0 ? total : 1), (size_t)size);
+        for (int64_t j = 0, at = 0; j < t; at += dcount[j] * size, j++)
+            if (dcount[j] > 0) memcpy((unsigned char *)f->raw + at, dptr[j], (size_t)(dcount[j] * size));
+        mc_field_values(f);
+        out->field_names[out->n_fields++] = "dsts";
+        return 0;
+    }
     return mojolearn_member_call_named(on->family, on->state, op, x, xr, xc, xt, y, yr, yc, yt, w, wl, wt, v.n,
                                        v.n ? v.keys : NULL, v.kinds, v.numbers, v.integers, v.texts, v.tuples, handles,
                                        nb, nb ? bkeys : NULL, nb ? bdata : NULL, branks, bshapes, bdtypes, 0, NULL,
@@ -2054,7 +2225,9 @@ static int mc_word_known(const char *word) {
         "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus",
         "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex",
         /* lane core-forms: the core's whole answers (B1, B4, B8b, R13, R15) */
-        "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm", "named_fit"};
+        "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm", "named_fit",
+        /* generic input and output forms (mc_sparse_of, mc_value_tree, the dsts block of mc_method) */
+        "sparse", "tree", "dsts"};
     for (size_t k = 0; word && k < sizeof known / sizeof known[0]; k++)
         if (!strcmp(word, known[k])) return 1;
     return 0;

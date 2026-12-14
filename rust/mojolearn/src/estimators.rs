@@ -34,6 +34,22 @@ use crate::runtime::{count_of, split_pairs, Windows};
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
 pub const SCHEMA_HASH: i64 = 575307978972888459;
 
+/// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
+pub(crate) fn vendor_word(code: i64) -> &'static str {
+    match code {
+        0 => "cpu",
+        1 => "metal",
+        2 => "cuda",
+        3 => "hip",
+        _ => "unknown",
+    }
+}
+
+/// The operations that change no state of the model they are called on (the manifest's `ops_keep_state`).
+pub(crate) fn op_keeps_state(op: i64) -> bool {
+    matches!(op, 4 | 5 | 6 | 7 | 9 | 10 | 12 | 13 | 64)
+}
+
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
 

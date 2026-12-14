@@ -2377,6 +2377,21 @@ def estimators_go(plans, names):
             "// built from others.",
             "const abiVersion = %d" % words["abi_version"], "",
             "const schemaHash int64 = %d" % int(words["schema_hash"]), ""]
+    stated = words["stated"]
+    out += ["// The vendor words of the core's vendor codes (the manifest's vendor_codes).",
+            "var vendorWords = map[int64]string{%s}" % ", ".join(
+                "%d: %s" % (code, go_str(word)) for word, code in sorted(stated["vendor_codes"].items(),
+                                                                         key=lambda kv: kv[1])), "",
+            "// opKeepsState: the operations that change no state of the model they are called on (the manifest's",
+            "// ops_keep_state; a switch, as cheap as the list of compares it replaced).",
+            "func opKeepsState(op int64) bool {",
+            "\tswitch op {",
+            "\tcase %s:" % ", ".join(
+                "%d" % c for c in sorted(stated["op_codes"][k] for k in stated["ops_keep_state"])),
+            "\t\treturn true",
+            "\t}",
+            "\treturn false",
+            "}", ""]
     if words["package_version"]:
         version = names.take("PackageVersion", "the manifest's package_version")
         out += ["// %s is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded "
@@ -2665,6 +2680,8 @@ def verify_go(verify, names):
            "var verifyOutcomes = %s" % words(verify["outcomes"]),
            "var verifyKinds = %s" % words(verify["kinds"]),
            "", "const verifyTamper = %d" % verify["tamper"], "",
+           "// verifyAll is the lane word of every verify test (the manifest's verify_all)",
+           "const verifyAll = %d" % verify["all"], "",
            "func verifyWord(words []string, code int64) string {",
            "\tif code >= 0 && code < int64(len(words)) {",
            "\t\treturn words[code]",
@@ -2678,7 +2695,7 @@ def verify_go(verify, names):
               "// on every device in identical mode). With tamper, each lane's first input word is changed by one unit in",
               "// its last place first. One row per lane; Outcome is \"matched\", \"differs\", \"owed\", \"refused\",",
               "// \"not_on_column\" or \"unstable\". Only \"matched\" is a pass: an \"owed\" lane has no recorded reference yet, so it",
-              "// is not verified."]),
+              "// is not verified. VerifyTest runs one lane by name."]),
             ("VerifyCoverage", "VerifyCoverageRow", verify["coverage"], True,
              ["// VerifyCoverage lists which estimators and functions the verify covers: one row per estimator and",
               "// function, whether it has a verify lane, a fixture, a digest and a recorded reference, and why it has",
@@ -2695,11 +2712,24 @@ def verify_go(verify, names):
         out += ["}", ""]
         out += doc
         if coverage:
-            out += ["func %s() ([]%s, error) {" % (func, struct), "\tflags := int64(0)"]
+            out += ["func %s() ([]%s, error) {" % (func, struct), "\tflags := int64(0)",
+                    "\tlane := int64(verifyAll)"]
         else:
-            out += ["func %s(tamper bool) ([]%s, error) {" % (func, struct), "\tflags := int64(0)",
+            # Verify(tamper) keeps its signature (no caller or function value breaks); the optional verify test (the
+            # manifest's verify_test) is the separate entry VerifyTest(tamper, test); both run the one body verifyRows
+            test = verify["test"]
+            names.take("VerifyTest", "the core verify (manifest \"verify\")")
+            out += ["func %s(tamper bool) ([]%s, error) {" % (func, struct),
+                    "\treturn verifyRows(tamper, int64(verifyAll))", "}", "",
+                    "// VerifyTest is Verify of one lane: %s names it (an estimator's class name or a function's path); an" % test,
+                    "// unknown name is refused in the core's words.",
+                    "func VerifyTest(tamper bool, %s string) ([]%s, error) {" % (test, struct),
+                    "\tlane, err := verifyLane(%s)" % test,
+                    "\tif err != nil {", "\t\treturn nil, err", "\t}",
+                    "\treturn verifyRows(tamper, lane)", "}", "",
+                    "func verifyRows(tamper bool, lane int64) ([]%s, error) {" % struct, "\tflags := int64(0)",
                     "\tif tamper {", "\t\tflags = verifyTamper", "\t}"]
-        out += ["\tcols, err := verifyColumns(%s, flags, []string{%s})" % (
+        out += ["\tcols, err := verifyColumns(%s, flags, lane, []string{%s})" % (
                     "true" if coverage else "false", ", ".join(json.dumps(n) for n, _ in fields)),
                 "\tif err != nil {", "\t\treturn nil, err", "\t}"]
         n_from = None

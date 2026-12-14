@@ -1216,7 +1216,7 @@ def verify_files(verify, folders):
         columns = "; ".join("'%s', '%s'" % (n, k) for n, k in fields)
         return "\n".join(
             ["function t = %s(varargin)" % func] + doc + ["%", HEAD] + flags_lines +
-            ["[names, values] = mojolearn.Model.verify_fields(%s, flags);" % ("true" if coverage else "false"),
+            ["[names, values] = mojolearn.Model.verify_fields(%s, flags, lane);" % ("true" if coverage else "false"),
              "columns = {%s};" % columns,
              "outcomes = %s;" % words(verify["outcomes"]),
              "kinds = %s;" % words(verify["kinds"]),
@@ -1239,8 +1239,11 @@ def verify_files(verify, folders):
     return {
         PKG + "verify.m": body(
             "verify", verify["report"], False,
-            ["p = inputParser;", "addParameter(p, 'tamper', false);", "parse(p, varargin{:});",
-             "flags = 0;", "if p.Results.tamper", "    flags = %d;" % tamper, "end"],
+            ["p = inputParser;", "addParameter(p, 'tamper', false);",
+             "addParameter(p, '%s', '');" % verify["test"], "parse(p, varargin{:});",
+             "flags = 0;", "if p.Results.tamper", "    flags = %d;" % tamper, "end",
+             "lane = %d;" % verify["all"], "if ~isempty(p.Results.%s)" % verify["test"],
+             "    lane = mojolearn.Model.verify_lane(p.Results.%s);" % verify["test"], "end"],
             ["%VERIFY  Verify this library's bits: every estimator and function lane of the core's verify runs on its",
              "%   small fixture, and the core compares its digest with the one reference recorded for the lane (the same",
              "%   on every device in identical mode). Only 'matched' is a pass: an 'owed' lane has no recorded",
@@ -1248,9 +1251,11 @@ def verify_files(verify, folders):
              "%   t = mojolearn.verify()                one table row per lane: lane, kind, outcome ('matched',",
              "%                                            'differs', 'owed', 'refused', 'not_on_column', 'unstable'), digest,",
              "%                                            expected, text",
-             "%   t = mojolearn.verify('tamper', true)    each lane's first input word one unit in its last place away"]),
+             "%   t = mojolearn.verify('tamper', true)    each lane's first input word one unit in its last place away",
+             "%%   t = mojolearn.verify('%s', name)        one lane only (an estimator's class name or a function's path)"
+             % verify["test"]]),
         PKG + "verify_coverage.m": body(
-            "verify_coverage", verify["coverage"], True, ["flags = 0;"],
+            "verify_coverage", verify["coverage"], True, ["flags = 0;", "lane = %d;" % verify["all"]],
             ["%VERIFY_COVERAGE  Which estimators and functions the verify covers.",
              "%   t = mojolearn.verify_coverage()   one table row per estimator and function: name, kind, whether it has",
              "%                                     a verify lane, a fixture, a digest and a recorded reference, and",
@@ -1449,6 +1454,9 @@ def render(manifest, conformance, function_conformance=None):
         out[c["matlab_dir"] + "%s.m" % c["matlab_name"]] = constant_file(c)
     out.update(verify_files(plans["verify"], folders))  # ABI 12 (lane CORE-VERIFY)
     out[INTERNAL + "ml_generated.m"] = generated_file(plans["words"], left)
+    # the gateway's vendor words and state-keeping operations (private/mojolearn_mex.c includes it)
+    out[ROOT + "private/mojolearn_mex_words.h"] = plan.c_words_header(
+        plans["words"]["stated"], "/* " + HEAD.lstrip("% ") + " */", "MOJOLEARN_MEX_WORDS_H")
     # (lane adapters-thin Layer 3: no tests/conformance_generated.m / function_conformance_generated.m: run_tests.m
     # reads src/capi/tests/conformance.cases itself)
     return out

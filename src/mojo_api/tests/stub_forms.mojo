@@ -397,6 +397,18 @@ def main() raises:
         var want = String("differs") if tamper else String("matched")
         check(failures, rec.startswith("verify_run lane=-1 flags=" + String(t)) and len(rows) == 2 and
               rows[0].lane == "StubEstimator" and rows[1].outcome == want, "the verify call and its rows")
+    # the optional verify test (the manifest's verify_test): its name to mojolearn_verify_find as given, its lane to
+    # mojolearn_verify_run; an unknown name refused by the core
+    var named = verify(False, String("stub.function"))
+    var named_last = call("stub.last", no_keys, no_values, List[String](), no_arrays).text("call")
+    check(failures, len(named) == 2 and len(named_last) > 0 and named_last[0].startswith("verify_run lane=1 flags=0"),
+          "a named verify test's lane")
+    var unknown_test = False
+    try:
+        _ = verify(False, String("no_such_test"))
+    except e:
+        unknown_test = True
+    check(failures, unknown_test, "an unknown verify test refused")
     adapter_own_forms(failures)
     print("mojo stub forms:", failures, "failure(s)")
     if failures > 0:

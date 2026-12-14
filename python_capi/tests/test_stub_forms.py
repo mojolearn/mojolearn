@@ -66,6 +66,13 @@ def test_the_library_loaded_is_the_stub():
     assert rt.core_version() == "0.0.0+stub"
 
 
+def test_an_explicit_library_name_goes_to_the_selector_unchecked(tmp_path):
+    # the adapter has no name pattern of its own: the selector (adapters/select/mojolearn_select.c) refuses a name that
+    # is no installed library; a directory without the selector takes the name as given
+    assert not hasattr(rt, "_LIB_NAME")
+    assert rt._choose(str(tmp_path), "mojolearn_core_not_a_column") == "mojolearn_core_not_a_column"
+
+
 # ---- SENT: arrays in every dtype, rank and layout
 
 def test_a_matrix_in_both_orders_and_a_strided_view():
@@ -415,6 +422,16 @@ def test_the_verify_call_and_its_rows():
         assert [str(v) for v in cols["lane"]] == ["StubEstimator", "stub.function"], cols
         assert [int(v) for v in cols["outcome"]] == outcome, cols
         assert len(cols["digest"]) == 2 and len(cols["text"]) == 2
+    # the optional verify test (the manifest's verify_test): its name goes to mojolearn_verify_find as given, its lane
+    # to mojolearn_verify_run; no name: the manifest's verify_all
+    rows = ml.verify(test="stub.function")
+    assert last_call().startswith("verify_run lane=1 flags=0"), last_call()
+    assert [r["lane"] for r in rows] == ["StubEstimator", "stub.function"], rows
+    with pytest.raises(KeyError):
+        ml.verify(test="no_such_test")
+    assert last_call().startswith("verify_find no_such_test"), last_call()
+    ml.verify()
+    assert last_call().startswith("verify_run lane=-1 flags=0"), last_call()
     cov = rt._verify_columns(True, 0, ("name", "lane"))
     assert last_call().startswith("verify_coverage")
     assert [str(v) for v in cov["name"]] == ["StubEstimator"] and [int(v) for v in cov["lane"]] == [1]

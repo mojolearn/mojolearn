@@ -357,8 +357,8 @@ fn stub_forms_a_refused_set_params_leaves_the_state() {
     est.release().unwrap();
 }
 
-/// The checks the adapter makes itself, before any call reaches the core: a view that does not hold its shape, a CSR
-/// whose pointer or value count is wrong, a sequence batch's extents, a NUL byte in a name, a text value or a label, a
+/// The checks the adapter makes itself, before any call reaches the core: a view that does not hold its shape (a CSR
+/// whose pointer or value count is wrong is the core's to refuse: handed over with its counts), a sequence batch's extents, a NUL byte in a name, a text value or a label, a
 /// tuple of texts packed with its unit separator, bytes that are no saved state; and a CSR X reaches the core by its
 /// descriptor, never read as dense. (These were the adapter's own part of the hand tests over the real library,
 /// tests/runtime.rs and tests/abi10.rs; what the core decides there is verify's and the C program's.)
@@ -370,8 +370,13 @@ fn stub_forms_the_adapters_own_checks_before_any_call() {
     let mut out = [0.0f32; 5];
     assert!(MatrixViewMut::new(&mut out, 2, 3).is_err());
     let (indptr, indices, values) = ([0i64, 1, 2, 3], [0i32, 1, 2], [1.0f64, 2.0, 3.0]);
-    assert!(SparseMatrix::csr(3, 3, &indptr[..3], &indices, Some(&values[..])).is_err(), "3 rows need 4 pointers");
-    assert!(SparseMatrix::csr(3, 3, &indptr, &indices, Some(&values[..2])).is_err(), "one value per stored entry");
+    // lengths that disagree with the shape go over as they are, with their counts: the core refuses them
+    // (src/core/sparse_counts.mojo), the adapter decides nothing
+    let short = SparseMatrix::csr(3, 3, &indptr[..3], &indices, Some(&values[..2])).expect("handed over as given");
+    let mut est = Estimator::new("KMeans", &Params::new()).unwrap();
+    est.fit(View::from(&short), None, &Options::new()).unwrap();
+    has(&line(&record_last(), "array X"), &["layout=sparse", "rows=3", "nnz=3", "counts=3,3,2"]);
+    est.release().unwrap();
     let sp = SparseMatrix::csr(3, 3, &indptr, &indices, Some(&values[..])).unwrap().canonical();
     assert_eq!((sp.rows(), sp.cols(), sp.nnz()), (3, 3, 3));
     let seq = [0.5f32; 24];

@@ -85,6 +85,10 @@ def main : IO UInt32 := do
   check "text value" (has (lineOf rec_ "value name") ["kind=TEXT", "text=hi"])
   check "bool value" (has (lineOf rec_ "value flag") ["kind=BOOL"])
   check "none value" (has (lineOf rec_ "value nothing") ["kind=NONE"])
+  -- a record given as a named value goes over as ONE TREE (its RECORD node, then its fields), never refused here: the
+  -- core refuses it outside digest's value (src/capi/mojolearn_core_capi.mojo `_c_named_into`)
+  let recRec ← echo #[] #[("obj", .record "Point" #[("x", .int 1)])]
+  check "a record value goes as a TREE" (has (lineOf recRec "value obj") ["kind=TREE", "nodes=?26,tx,i1"])
   -- each READ case on its own: an exception is that case's FAIL, the others still run (lane w20-forms: the second run
   -- died on the first exception)
   let case (name : String) (act : IO Bool) : IO Unit := do
@@ -274,12 +278,23 @@ def main : IO UInt32 := do
   -- tamper flag as given and reads every row of the report and of the coverage (the stub's canned two-lane report)
   for flags in [(0 : UInt32), 1] do
     case s!"the verify call with flags {flags} and its rows" do
-      let v ← Runtime.verify 0 flags
+      let v ← Runtime.verify 0 flags  -- (the two-argument form of before: every lane)
       let rec_ := textOf (output (← stub "stub.last") "call")
       let ok := rec_.startsWith s!"verify_run lane=-1 flags={flags}"
         && Runtime.columnTexts v "lane" == #["StubEstimator", "stub.function"]
       if !ok then IO.println s!"  {rec_}"
       return ok
+  -- the optional verify test (the manifest's verify_test): its name to mojolearn_verify_find as given, its lane to
+  -- mojolearn_verify_run; an unknown name refused by the core
+  case "a named verify test" do
+    let rows ← verify (test := some "stub.function")
+    let rec_ := textOf (output (← stub "stub.last") "call")
+    let refused ← (do let _ ← verify (test := some "no_such_test"); pure false) <|> pure true
+    let rec2 := textOf (output (← stub "stub.last") "call")
+    let ok := rec_.startsWith "verify_run lane=1 flags=0" && rows.size == 2 && refused
+      && rec2.startsWith "verify_find no_such_test"
+    if !ok then IO.println s!"  {rec_} / {rec2}"
+    return ok
   case "the verify coverage and its rows" do
     let v ← Runtime.verify 1 0
     let rec_ := textOf (output (← stub "stub.last") "call")

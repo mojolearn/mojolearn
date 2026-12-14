@@ -22,6 +22,19 @@ const abiVersion = 15
 
 const schemaHash int64 = 575307978972888459
 
+// The vendor words of the core's vendor codes (the manifest's vendor_codes).
+var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
+
+// opKeepsState: the operations that change no state of the model they are called on (the manifest's
+// ops_keep_state; a switch, as cheap as the list of compares it replaced).
+func opKeepsState(op int64) bool {
+	switch op {
+	case 4, 5, 6, 7, 9, 10, 12, 13, 64:
+		return true
+	}
+	return false
+}
+
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
 

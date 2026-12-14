@@ -663,14 +663,21 @@ test_that("print names the estimator and says when it is not fitted", {
 # tamper flag as given and reads every row of the report and of the coverage (the stub's canned two-lane report)
 test_that("the verify call and its rows", {
   for (flags in c(0L, 1L)) {
-    cols <- .Call(mojolearn:::C_ml_verify, FALSE, flags)
+    cols <- .Call(mojolearn:::C_ml_verify, FALSE, flags, -1L)
     rec <- stub_call("stub.last")$call
     expect_true(startsWith(rec, sprintf("verify_run lane=-1 flags=%d", flags)), info = rec)
     expect_identical(as.character(cols$lane), c("StubEstimator", "stub.function"))
     expect_equal(as.numeric(cols$outcome), c(0, flags))
     expect_length(cols$digest, 2L)
   }
-  cov <- .Call(mojolearn:::C_ml_verify, TRUE, 0L)
+  # the optional verify test (the manifest's verify_test): its name to mojolearn_verify_find as given, its lane to
+  # mojolearn_verify_run; an unknown name refused by the core
+  rows <- mojolearn_verify(test = "stub.function")
+  expect_true(startsWith(stub_call("stub.last")$call, "verify_run lane=1 flags=0"))
+  expect_identical(rows$lane, c("StubEstimator", "stub.function"))
+  expect_error(mojolearn_verify(test = "no_such_test"), "no verify test named", fixed = TRUE)
+  expect_true(startsWith(stub_call("stub.last")$call, "verify_find no_such_test"))
+  cov <- .Call(mojolearn:::C_ml_verify, TRUE, 0L, -1L)
   expect_true(startsWith(stub_call("stub.last")$call, "verify_coverage"))
   expect_identical(as.character(cov$name), "StubEstimator")
 })
@@ -834,9 +841,11 @@ test_that("parsnip: the engine is registered for every model it serves, and its 
   expect_true(startsWith(rec, "framework parsnip model=svm_rbf mode=regression"), info = rec)
   expect_true(has(record_line(rec, "value margin"), "number=0.2") && has(record_line(rec, "value cost"), "2"),
               info = rec)
-  # R's own refusal: the engine's fit function names the models it serves
-  expect_error(mojolearn_parsnip_fit(x, y, parsnip_model = "boost_tree", parsnip_mode = "classification"),
-               "mojolearn_parsnip_fit() serves parsnip's rand_forest", fixed = TRUE)
+  # a model the engine does not serve is handed to the core unchanged: R refuses nothing itself (the core refuses it,
+  # src/core/member_parsnip.mojo `_class_of`; the stub makes a canned state)
+  invisible(mojolearn_parsnip_fit(x, y, parsnip_model = "boost_tree", parsnip_mode = "classification"))
+  rec <- made()
+  expect_true(startsWith(rec, "framework parsnip model=boost_tree mode=classification"), info = rec)
   # a formula fit encodes factor predictors as indicator columns (parsnip's traditional encoding)
   d <- mtcars
   d$cyl <- factor(d$cyl)
@@ -849,12 +858,29 @@ test_that("parsnip: the engine is registered for every model it serves, and its 
   expect_identical(.Random.seed, before)
 })
 
+test_that("a class name of any length is held whole: the glue caps no name", {
+  m <- fit(standard_scaler(), matrix(c(1, 2, 3, 4), 2))
+  long <- paste0("Stub", strrep("x", 300))
+  .Call(mojolearn:::C_ml_name_state, m$state, long)
+  .Call(mojolearn:::C_ml_free, m$state)
+  # the freed handle keeps the class name it held (for the core's closed words): the whole 304 bytes
+  expect_identical(attr(m$state, "mojolearn_class"), long)
+})
+
 test_that("a sparse X from the Matrix package reaches the core by its descriptor, read in place", {
   needs("Matrix")
   g <- Matrix::sparseMatrix(i = c(1, 2, 3), j = c(2, 3, 1), x = c(0.5, 1.5, 2.5), dims = c(3, 3), repr = "R")
   expect_s4_class(g, "dgRMatrix")
   invisible(fit(standard_scaler(), g))
   expect_true(has(last_x(), "layout=sparse", "format=csr", "rows=3", "cols=3", "nnz=3"), info = last_x())
+  expect_true(has(last_x(), "counts=4,3,3"), info = last_x())
+  # slot lengths that disagree with the shape are handed over as they are, with their counts: the core refuses them
+  # (src/core/sparse_counts.mojo), R checks nothing itself
+  bad <- g
+  methods::slot(bad, "p", check = FALSE) <- c(0L, 1L, 2L, 3L, 3L)
+  methods::slot(bad, "x", check = FALSE) <- c(0.5, 1.5, 2.5, 3.5)
+  invisible(fit(standard_scaler(), bad))
+  expect_true(has(last_x(), "layout=sparse", "rows=3", "nnz=3", "counts=5,3,4"), info = last_x())
 })
 
 # NAMED OMISSIONS, printed and counted on every run like the other languages': R code that runs on an answer the stub

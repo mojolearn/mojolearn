@@ -405,12 +405,13 @@ pub enum Vendor {
 impl Vendor {
     /// `"cpu"`, `"metal"`, `"cuda"` or `"hip"`.
     pub fn as_str(self) -> &'static str {
-        match self {
-            Vendor::Cpu => "cpu",
-            Vendor::Metal => "metal",
-            Vendor::Cuda => "cuda",
-            Vendor::Hip => "hip",
-        }
+        // the words are the manifest's vendor_codes (generated: crate::estimators::vendor_word), not a table here
+        crate::estimators::vendor_word(match self {
+            Vendor::Cpu => sys::MOJOLEARN_VENDOR_CPU,
+            Vendor::Metal => sys::MOJOLEARN_VENDOR_METAL,
+            Vendor::Cuda => sys::MOJOLEARN_VENDOR_CUDA,
+            Vendor::Hip => sys::MOJOLEARN_VENDOR_HIP,
+        })
     }
 }
 
@@ -809,9 +810,9 @@ impl SparseIndex for i64 {}
 /// slices handed to the core by one descriptor, passed where X goes (`View::from(&sparse)`, x_dtype
 /// MOJOLEARN_LAYOUT_SPARSE) or as a function's array (`ArrayRef::from(&sparse)`). Nothing is copied. The logical matrix
 /// is rows x cols (samples x features). Which methods take it is the core's (the manifest's MOJOLEARN_INPUT_SPARSE;
-/// UMAP's fit with metric='precomputed' today); any other refuses in its words. The lengths are checked here (the
-/// core reads `nnz` values and `rows + 1` / `cols + 1` / `nnz` pointer words through the descriptor, so a shorter
-/// slice would be read past: the one check only the adapter can make); every index's bounds and order are the core's.
+/// UMAP's fit with metric='precomputed' today); any other refuses in its words. The slices' lengths travel in the
+/// descriptor (MOJOLEARN_SPARSE_COUNTED), so the core refuses a slice shorter than the shape and nnz say before it
+/// reads it; every length, index bound and order is the core's to check.
 /// Rust's ecosystem has no sparse type in std; `sprs` is not integrated (no build here to check its API against).
 #[derive(Clone, Copy, Debug)]
 #[repr(C)]
@@ -825,29 +826,17 @@ pub struct SparseMatrix<'a> {
 }
 
 impl<'a> SparseMatrix<'a> {
-    #[allow(clippy::too_many_arguments)] // the descriptor's fields, each checked once
     fn make<I: SparseIndex, P: SparseIndex, D: Element>(
         layout: i64,
         rows: usize,
         cols: usize,
         pointers: &'a [P],
-        pointers_len: usize,
         indices: &'a [I],
         data: Option<&'a [D]>,
-        what: &str,
     ) -> Result<Self> {
+        // the slices' lengths go over as the three counts (MOJOLEARN_SPARSE_COUNTED): the core refuses a part whose
+        // length disagrees with the shape and nnz (src/core/sparse_counts.mojo); Rust decides nothing
         let nnz = indices.len();
-        if pointers.len() != pointers_len {
-            return Err(Error::adapter(
-                "ValueError",
-                format!("{what}: {} pointer words given, {pointers_len} needed", pointers.len()),
-            ));
-        }
-        if let Some(d) = data {
-            if d.len() != nnz {
-                return Err(Error::adapter("ValueError", format!("{what}: {} values for {nnz} stored entries", d.len())));
-            }
-        }
         Ok(SparseMatrix {
             desc: sys::mojolearn_sparse {
                 layout,
@@ -881,8 +870,7 @@ impl<'a> SparseMatrix<'a> {
         indices: &'a [I],
         data: Option<&'a [D]>,
     ) -> Result<Self> {
-        let n = rows.checked_add(1).ok_or_else(|| Error::adapter("ValueError", "SparseMatrix::csr: rows overflow"))?;
-        Self::make(sys::MOJOLEARN_SPARSE_CSR, rows, cols, indptr, n, indices, data, "SparseMatrix::csr")
+        Self::make(sys::MOJOLEARN_SPARSE_CSR, rows, cols, indptr, indices, data)
     }
 
     /// CSC: `indptr` cols + 1 offsets, `indices` the row of each stored entry, `data` its value (None: all 1).
@@ -893,8 +881,7 @@ impl<'a> SparseMatrix<'a> {
         indices: &'a [I],
         data: Option<&'a [D]>,
     ) -> Result<Self> {
-        let n = cols.checked_add(1).ok_or_else(|| Error::adapter("ValueError", "SparseMatrix::csc: cols overflow"))?;
-        Self::make(sys::MOJOLEARN_SPARSE_CSC, rows, cols, indptr, n, indices, data, "SparseMatrix::csc")
+        Self::make(sys::MOJOLEARN_SPARSE_CSC, rows, cols, indptr, indices, data)
     }
 
     /// COO: the row and the column of each stored entry, `data` its value (None: all 1).
@@ -905,7 +892,7 @@ impl<'a> SparseMatrix<'a> {
         col: &'a [I],
         data: Option<&'a [D]>,
     ) -> Result<Self> {
-        Self::make(sys::MOJOLEARN_SPARSE_COO, rows, cols, row, col.len(), col, data, "SparseMatrix::coo")
+        Self::make(sys::MOJOLEARN_SPARSE_COO, rows, cols, row, col, data)
     }
 
     /// Indices and pointers count from 1 (MOJOLEARN_SPARSE_ONE_BASED: Julia's, Fortran's).
@@ -3497,19 +3484,8 @@ fn has_estimator(v: &Value) -> bool {
 /// outside a fit carries a query word (a decode session's step / decode / forward / sync_state / load_state / close, a
 /// layer verb, add_seasonality: core/schema/*.json), so a plain call never changes its own presented form. Two compares.
 fn plain_call(op: i64, flags: i64) -> bool {
-    flags & sys::MOJOLEARN_QUERY_MASK == 0
-        && matches!(
-            op,
-            sys::MOJOLEARN_OP_PREDICT
-                | sys::MOJOLEARN_OP_PREDICT_PROBA
-                | sys::MOJOLEARN_OP_DECISION
-                | sys::MOJOLEARN_OP_SCORE
-                | sys::MOJOLEARN_OP_TRANSFORM
-                | sys::MOJOLEARN_OP_INVERSE_TRANSFORM
-                | sys::MOJOLEARN_OP_PREDICT_STD
-                | sys::MOJOLEARN_OP_SCORE_SAMPLES
-                | sys::MOJOLEARN_OP_NAMES
-        )
+    // (the ops are the manifest's ops_keep_state, generated: crate::estimators::op_keeps_state; was a list here)
+    flags & sys::MOJOLEARN_QUERY_MASK == 0 && crate::estimators::op_keeps_state(op)
 }
 
 /// The presented forms an estimator keeps (its few plain methods at their few X shapes).
@@ -4542,22 +4518,34 @@ impl Estimator {
     /// read ([`Estimator::list_converted`]; thin4-g1 D1(b), as before thin3-g1).
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers a list-form method
     pub(crate) fn call_list<T: Element>(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<Vec<Matrix<T>>> {
-        const CAP: usize = 64; // the header's limit of dsts per call
+        // the first buffer of counts; a fit of more outputs is asked again at the count the core answered (no limit of
+        // the adapter's own: the core takes one dst per output for any count)
+        const FIRST: usize = 64;
         let (family, state, op, flags) = (self.family, self.state, info.op, info.flags());
-        let mut counts = [0i64; CAP];
+        let mut first = [0i64; FIRST];
         let mut t = 0i64;
         let rc = self.locked(&[], || {
-            // SAFETY: a live handle; counts CAP writable words (cap CAP), t a live local.
-            unsafe { sys::mojolearn_member_list_counts(family, state, op, flags, counts.as_mut_ptr(), CAP as i64, &mut t) }
+            // SAFETY: a live handle; first FIRST writable words (cap FIRST), t a live local.
+            unsafe { sys::mojolearn_member_list_counts(family, state, op, flags, first.as_mut_ptr(), FIRST as i64, &mut t) }
         });
         check("member_list_counts", rc)?;
         if t == 0 {
             return Ok(vec![self.call_rows::<T>(info, x, options)?]);
         }
         let t = whole(t, "a list's output count")?;
-        if t > CAP {
-            return Err(Error::adapter("ValueError", format!("{}: this fit has {t} outputs; one call writes at most {CAP}", self.name())));
-        }
+        let mut more = Vec::new();
+        let counts: &[i64] = if t <= FIRST {
+            &first[..]
+        } else {
+            more.resize(t, 0i64);
+            let mut again = 0i64;
+            let rc = self.locked(&[], || {
+                // SAFETY: a live handle; more t writable words (cap t), again a live local.
+                unsafe { sys::mojolearn_member_list_counts(family, state, op, flags, more.as_mut_ptr(), t as i64, &mut again) }
+            });
+            check("member_list_counts", rc)?;
+            &more[..]
+        };
         let f = self.call_form(op, flags, &x, &YArg::none(), options)?;
         if f.dtype != T::DTYPE {
             // (thin4-g1 D1(b): converted, as before thin3-g1, never refused) the RESULT form of the same call (n_dst 0):
@@ -7820,15 +7808,16 @@ pub(crate) enum VerifyColumn {
 /// and frees states of kinds without MOJOLEARN_GIL_FREE and calls functions); the RESULT's `fields` (the manifest's names,
 /// passed by the generated `verify()`) read once each by name, the RESULT freed. The core compares and hashes; this
 /// reads.
-pub(crate) fn verify_columns(coverage: bool, flags: i64, fields: &[&CStr]) -> Result<Vec<VerifyColumn>> {
+pub(crate) fn verify_columns(coverage: bool, flags: i64, lane: i64, fields: &[&CStr]) -> Result<Vec<VerifyColumn>> {
     ensure_loaded()?;
     let mut result = 0i64;
     let rc = if coverage {
         // SAFETY: result a live local (NULL RULES: "result may NOT be NULL").
         unsafe { sys::mojolearn_verify_coverage(&mut result) }
     } else {
-        // SAFETY: result a live local; the lane word MOJOLEARN_VERIFY_ALL and a flag word of the header.
-        unsafe { sys::mojolearn_verify_run(sys::MOJOLEARN_VERIFY_ALL, flags, &mut result) }
+        // SAFETY: result a live local; `lane` the generated verify's (the manifest's verify_all, or a lane
+        // verify_lane answered) and a flag word of the header.
+        unsafe { sys::mojolearn_verify_run(lane, flags, &mut result) }
     };
     check(if coverage { "verify_coverage" } else { "verify_run" }, rc)?;
     // (lane fields-form: the RESULT's one read, every column copied from it)
@@ -7836,6 +7825,18 @@ pub(crate) fn verify_columns(coverage: bool, flags: i64, fields: &[&CStr]) -> Re
     // SAFETY: a live result handle, freed once here ("Free a result").
     let _ = unsafe { sys::mojolearn_result_free(result) };
     out
+}
+
+/// The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the core's words).
+/// Once per `verify` call that names a test.
+pub(crate) fn verify_lane(test: &str) -> Result<i64> {
+    ensure_loaded()?;
+    let name = CString::new(test).map_err(|_| Error::adapter("ValueError", "a verify test's name holds a NUL byte"))?;
+    let mut lane = 0i64;
+    // SAFETY: name a live NUL-ended text, lane a live local (NULL RULES: "name, lane may NOT be NULL").
+    let rc = unsafe { sys::mojolearn_verify_find(name.as_ptr(), &mut lane) };
+    check("verify_find", rc)?;
+    Ok(lane)
 }
 
 /// One verify column from the RESULT's one read (lane fields-form: a listed field copied from its stored bytes, an
@@ -9152,7 +9153,7 @@ mod stub_forms_handles {
     fn stub_forms_the_verify_call_and_its_rows() {
         let fields = [c"lane", c"kind", c"outcome", c"digest", c"expected", c"text"];
         for (flags, outcome) in [(0i64, [0i64, 0]), (sys::MOJOLEARN_VERIFY_FLAG_TAMPER, [0, 1])] {
-            let cols = verify_columns(false, flags, &fields).unwrap();
+            let cols = verify_columns(false, flags, sys::MOJOLEARN_VERIFY_ALL, &fields).unwrap();
             assert!(last_record().starts_with(&format!("verify_run lane=-1 flags={flags}")), "{}", last_record());
             assert_eq!(cols.len(), 6);
             match (&cols[0], &cols[2]) {
@@ -9163,7 +9164,18 @@ mod stub_forms_handles {
                 other => panic!("the report's columns: {other:?}"),
             }
         }
-        let cov = verify_columns(true, 0, &[c"name", c"lane"]).unwrap();
+        // the optional verify test (the manifest's verify_test): its name to mojolearn_verify_find as given, its
+        // lane to mojolearn_verify_run; an unknown name refused by the core
+        let rows = crate::functions::verify_test(false, "stub.function").unwrap();
+        assert!(last_record().starts_with("verify_run lane=1 flags=0"), "{}", last_record());
+        assert_eq!(rows.len(), 2);
+        assert!(crate::functions::verify_test(false, "no_such_test").is_err());
+        assert!(last_record().starts_with("verify_find no_such_test"), "{}", last_record());
+        // the existing call form is unchanged: every lane
+        let all = crate::functions::verify(false).unwrap();
+        assert!(last_record().starts_with("verify_run lane=-1 flags=0"), "{}", last_record());
+        assert_eq!(all.len(), 2);
+        let cov = verify_columns(true, 0, sys::MOJOLEARN_VERIFY_ALL, &[c"name", c"lane"]).unwrap();
         assert!(last_record().starts_with("verify_coverage"));
         assert!(matches!(&cov[0], VerifyColumn::Texts(n) if n == &["StubEstimator".to_owned()]));
     }

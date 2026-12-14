@@ -858,6 +858,14 @@ def constants_jl(plans):
             # and 223 refusal mismatches). Read from the manifest's flags; a manifest without it fails generation
             "const _VALUE_STRIDED = Int64(%d)" % int(words["stated"]["value_flags"]["strided"]),
             "const _PACKAGE_VERSION = %s" % jl_string(str(words["package_version"])),
+            "# the vendor word of each vendor code (the manifest's vendor_codes) and the operations that change no state",
+            "# of the model they are called on (its ops_keep_state): the runtime's tables are these",
+            "const _VENDOR_WORDS = Dict{Int64,Symbol}(%s)" % ", ".join(
+                "%d => :%s" % (code, word) for word, code in sorted(words["stated"]["vendor_codes"].items(),
+                                                                     key=lambda kv: kv[1])),
+            "const _PLAIN_OPS = (%s)" % ", ".join(
+                "Int64(%d)" % c for c in sorted(words["stated"]["op_codes"][k]
+                                                 for k in words["stated"]["ops_keep_state"])),
             ""]
     for c in constants:
         if not c["julia_module"]:
@@ -1712,7 +1720,8 @@ def verify_jl(verify):
             "const _VERIFY_COVERAGE_KINDS = %s" % strings(k for _, k in coverage),
             "const _VERIFY_OUTCOMES = %s" % words(verify["outcomes"]),
             "const _VERIFY_KINDS = %s" % words(verify["kinds"]),
-            "const _VERIFY_TAMPER = Int64(%d)" % verify["tamper"], "",
+            "const _VERIFY_TAMPER = Int64(%d)" % verify["tamper"],
+            "const _VERIFY_ALL = Int64(%d)" % verify["all"], "",
             "function _verify_table(cols::Dict{String,Any}, names::Vector{String}, kinds::Vector{String}, flags::Bool)",
             "    values = Any[]",
             "    for (name, kind) in zip(names, kinds)",
@@ -1730,17 +1739,22 @@ def verify_jl(verify):
             "    return NamedTuple{Tuple(Symbol.(names))}(Tuple(values))",
             "end", "",
             '"""',
-            "    mojolearn_verify(; tamper = false)",
+            "    mojolearn_verify(; tamper = false, %s = nothing)" % verify["test"],
             "",
             "Verify this library's bits: every estimator and function lane of the core's verify runs on its small fixture,",
             "and the core compares its digest with the one reference recorded for the lane (the same on every device in",
             "identical mode). `tamper = true` changes each lane's first input word by one unit in its last place first.",
+            "`%s` names one lane to run (an estimator's class name or a function's path); `nothing` runs every lane." %
+            verify["test"],
             "Returns a column table: `lane`, `kind`, `outcome` (\"matched\", \"differs\", \"owed\", \"refused\",",
             "\"not_on_column\", \"unstable\"), `digest`, `expected`, `text`. Only \"matched\" is a pass: an \"owed\" lane has no",
             "recorded reference yet, so it is not verified.",
             '"""',
-            "mojolearn_verify(; tamper::Bool = false) = _verify_table(",
-            "    _verify_columns(false, tamper ? _VERIFY_TAMPER : Int64(0), _VERIFY_REPORT), _VERIFY_REPORT,",
+            "mojolearn_verify(; tamper::Bool = false, %s::Union{Nothing,AbstractString} = nothing) = _verify_table(" %
+            verify["test"],
+            "    _verify_columns(false, tamper ? _VERIFY_TAMPER : Int64(0), _VERIFY_REPORT,",
+            "                    %s === nothing ? _VERIFY_ALL : _verify_lane(%s)), _VERIFY_REPORT," % (
+                verify["test"], verify["test"]),
             "    _VERIFY_REPORT_KINDS, false)",
             "export mojolearn_verify", "",
             '"""',
@@ -1749,7 +1763,7 @@ def verify_jl(verify):
             "Which estimators and functions the verify covers: a column table of `name`, `kind`, whether each has a verify",
             "`lane`, a `fixture`, a `digest` and a recorded `reference`, and `why` it has no lane.",
             '"""',
-            "mojolearn_verify_coverage() = _verify_table(_verify_columns(true, Int64(0), _VERIFY_COVERAGE),",
+            "mojolearn_verify_coverage() = _verify_table(_verify_columns(true, Int64(0), _VERIFY_COVERAGE, _VERIFY_ALL),",
             "                                           _VERIFY_COVERAGE, _VERIFY_COVERAGE_KINDS, true)",
             "export mojolearn_verify_coverage", ""]
 

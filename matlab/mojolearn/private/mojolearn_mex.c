@@ -92,6 +92,9 @@
 #ifdef ML_HAVE_PATHS
 #include "mojolearn_mex_paths.h"
 #endif
+/* the manifest's vendor words and state-keeping operations, ml_vendor_word / ml_op_keeps_state (generated:
+ * tools/ops/gen_adapters.py --lang matlab) */
+#include "mojolearn_mex_words.h"
 
 #ifndef ML_DEFAULT_LIB_DIR
 #define ML_DEFAULT_LIB_DIR ""
@@ -106,7 +109,10 @@
 #define ML_EXT ".so"
 #endif
 
-#define ML_NAME_CAP 128
+/* The first buffer a name the core answers is read into (ML_TEXT_READ asks again at the length the core answers), and
+ * the buffer of mojolearn_estimator_method_output's output names (that entry answers no length: a name that does not
+ * fit is refused by the core in words naming the bytes it needs). Names MATLAB passes are never capped. */
+#define ML_NAME_FIRST 128
 #define ML_PATH_CAP 4096
 #define ML_RANK_MAX MOJOLEARN_FUNCTION_RANK_MAX
 /* the unit separator joining a DICT's text keys, an ESTIMATOR_LIST's names, a TEXTS value's items (the header) */
@@ -126,7 +132,7 @@
     X(estimator_get_param_items) X(estimator_get_param_sizes) X(estimator_notice) X(function_find)                    \
     X(function_describe) X(function_output) X(device_word)                                                              \
     X(function_call_form) X(function_call) X(result_get) X(result_shape)                                               \
-    X(result_notice) X(result_free) X(verify_run) X(verify_coverage)                                               \
+    X(result_notice) X(result_free) X(verify_run) X(verify_coverage) X(verify_find)                                \
     X(result_read) X(estimator_present_read) X(estimator_get_params_read)                                             \
     X(estimator_attribute_shape_n) X(estimator_get_param_times) X(estimator_index_base)                              \
     X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)                                \
@@ -137,9 +143,9 @@ ML_ENTRIES(ML_DECLARE)
 #undef ML_DECLARE
 
 static void *g_lib = NULL;              /* the core library, never closed */
-static char g_lib_name[ML_NAME_CAP];    /* its name (mojolearn_core, or mojolearn_core_<target>_<mode>) */
+static char *g_lib_name = NULL;         /* its name (mojolearn_core, or mojolearn_core_<target>_<mode>), held whole */
 static char g_lib_path[ML_PATH_CAP];    /* its path */
-static char g_use[ML_NAME_CAP];         /* the name `use` chose before the load ("" none) */
+static char *g_use = NULL;              /* the name `use` chose before the load (NULL none), held whole */
 
 /* ---- what an error would leak: the core handles THIS COMMAND holds that no MATLAB value owns yet ----------------
  * mexErrMsgIdAndTxt does not return: mxMalloc'd scratch and unreturned mxArrays are reclaimed by MATLAB, but a core
@@ -163,6 +169,24 @@ static int64_t *g_held = NULL;          /* (family, state) pairs this command ho
 static size_t g_held_n = 0, g_held_cap = 0;
 
 static void ml_fail(const char *fmt, ...); /* below, with the errors */
+
+/* a process-lifetime copy of a name of any length (malloc, never mxMalloc: it outlives the command); the old copy
+ * freed. No length cap: the core reads NUL-ended names whole. */
+static char *ml_keep_name(char *old, const char *name) {
+    size_t n = strlen(name);
+    char *kept = (char *)malloc(n + 1);
+    if (kept == NULL) ml_fail("MemoryError: mojolearn: no memory for a library name of %zu bytes", n);
+    memcpy(kept, name, n + 1);
+    free(old);
+    return kept;
+}
+
+/* A char array's text, whole: into `buf` (cap bytes) when it fits, else an mxArrayToString copy (reclaimed by MATLAB
+ * when the command returns); NULL when it is no text. One copy, no heap use for a text that fits. */
+static char *ml_field_name(const mxArray *a, char *buf, size_t cap) {
+    if (mxGetString(a, buf, (mwSize)cap) == 0) return buf;
+    return mxArrayToString(a);
+}
 
 /* lane adopt-r-matlab: the pairs live in malloc'd memory kept across commands (was mxMalloc'd per command): a command
  * that leaves the MEX without returning and without this file's error path (an mxMalloc / mxCreate* that fails aborts
@@ -459,27 +483,8 @@ static void ml_load_error(const char *why) {
             "(mojolearn_core_<target>_<identical|fast>), or rebuild with build_mojolearn; see matlab/README.md", why);
 }
 
-/* mojolearn_core, or mojolearn_core_<target>_<identical|fast> with target metal | sm_<digits> | gfx<digits> (the
- * library names tools/ops/capi_build.sh writes; the same rule as the Julia and ctypes adapters). */
-static int ml_valid_name(const char *name) {
-    const char *base = "mojolearn_core";
-    size_t nb = strlen(base);
-    if (strncmp(name, base, nb) != 0) return 0;
-    const char *p = name + nb;
-    if (*p == '\0') return 1;
-    if (*p++ != '_') return 0;
-    if (!strncmp(p, "metal_", 6)) {
-        p += 6;
-    } else if (!strncmp(p, "sm_", 3) || !strncmp(p, "gfx", 3)) {
-        p += 3;
-        const char *d = p;
-        while (*p >= '0' && *p <= '9') p++;
-        if (p == d || *p++ != '_') return 0;
-    } else {
-        return 0;
-    }
-    return !strcmp(p, "identical") || !strcmp(p, "fast");
-}
+/* (the library-name pattern `ml_valid_name` and its 128-byte cap are deleted: the selector refuses a name that is no
+ * installed library, naming the installed ones, adapters/select/mojolearn_select.c `sel_choose` rule 1) */
 
 static void *ml_dlopen(const char *path) {
     /* RTLD_NOW | RTLD_LOCAL: the flags the known-good loaders use for the same libraries (R's dyn.load, the Julia and
@@ -501,7 +506,7 @@ static void *ml_dlopen(const char *path) {
  * choice wins: Model.use(target, mode), else MOJOLEARN_LIB_NAME; else the installed identical GPU library whose device
  * is present; else the CPU library; else an error), through libmojolearn_select in the library directory. */
 static const char *ml_choose(const char *libdir, const char *explicit_name) {
-    static char chosen[ML_NAME_CAP + 4096];
+    static char chosen[4096]; /* the selector's answer: a library name, or its refusal text */
     char path[ML_PATH_CAP];
     snprintf(path, sizeof path, "%s/libmojolearn_select%s", libdir, ML_EXT);
     if (!ml_file(path)) return (explicit_name && explicit_name[0]) ? explicit_name : "mojolearn_core";
@@ -515,13 +520,7 @@ static const char *ml_choose(const char *libdir, const char *explicit_name) {
 
 static void ml_load(void) {
     if (g_lib != NULL) return;
-    const char *explicit_name = g_use[0] ? g_use : getenv("MOJOLEARN_LIB_NAME");
-    if (explicit_name && explicit_name[0] && (!ml_valid_name(explicit_name) || strlen(explicit_name) >= ML_NAME_CAP)) {
-        char why[ML_NAME_CAP + 160];
-        snprintf(why, sizeof why, "'%.*s' is not a core library name (mojolearn_core, or "
-                 "mojolearn_core_<target>_<identical|fast>)", ML_NAME_CAP, explicit_name);
-        ml_load_error(why);
-    }
+    const char *explicit_name = (g_use && g_use[0]) ? g_use : getenv("MOJOLEARN_LIB_NAME");
     const char *libdir = getenv("MOJOLEARN_LIB_DIR");
     if (libdir == NULL || libdir[0] == '\0') libdir = ML_DEFAULT_LIB_DIR;
     if (libdir[0] == '\0') ml_load_error("MOJOLEARN_LIB_DIR is not set and the MEX was built without one");
@@ -569,7 +568,7 @@ static void ml_load(void) {
         ml_fail("mojolearn: %s was built from estimator schema %lld but this MEX's header from schema %lld: rebuild the "
                 "library and the MEX from one checkout", path, (long long)hash, (long long)MOJOLEARN_SCHEMA_HASH);
     }
-    snprintf(g_lib_name, sizeof g_lib_name, "%s", name);
+    g_lib_name = ml_keep_name(g_lib_name, name);
     snprintf(g_lib_path, sizeof g_lib_path, "%s", path);
     g_lib = lib;
     mexLock();  /* models hold handles of this library: the MEX (and its entry table) stays for the process */
@@ -2741,10 +2740,7 @@ static void ml_result_all(int64_t result, mxArray **names, mxArray **values, mxA
         if (nrhs < (n)) ml_fail("mojolearn_mex: this command takes %d arguments", (n) - 1); \
     } while (0)
 
-static const char *ml_vendor_word(int64_t vendor) {
-    static const char *vendors[] = {"cpu", "metal", "cuda", "hip"};
-    return vendor >= 0 && vendor <= 3 ? vendors[vendor] : "unknown";
-}
+/* (ml_vendor_word is the manifest's vendor_codes, generated into mojolearn_mex_words.h; was a fixed table here) */
 
 /* 'use', name: the core library the next load opens (before the load only: a process loads one column). */
 static void cmd_use(ML_ARGS) {
@@ -2758,10 +2754,7 @@ static void cmd_use(ML_ARGS) {
         }
         return;
     }
-    if (name[0] != '\0' && !ml_valid_name(name)) {
-        ml_fail("'%s' is not a core library name (mojolearn_core, or mojolearn_core_<target>_<identical|fast>)", name);
-    }
-    snprintf(g_use, sizeof g_use, "%s", name);
+    g_use = ml_keep_name(g_use, name);
 }
 
 /* The loaded library's column: struct device, vendor, numeric_mode, library (its name), path. */
@@ -2914,15 +2907,15 @@ static void cmd_method_outputs(ML_ARGS) {
     char *est = ml_text(prhs[1], "estimator"), *m = ml_text(prhs[2], "method");
     int64_t n = 0;
     ML_CHECK("method_output", ml_estimator_method_output(est, m, -1, NULL, 0, &n, NULL, NULL));
-    if (n < 0 || n > 64) ml_fail("mojolearn: %s.%s answered %lld outputs", est, m, (long long)n);
+    if (n < 0) ml_fail("mojolearn: %s.%s answered %lld outputs", est, m, (long long)n);
     plhs[0] = mxCreateCellMatrix(1, (mwSize)n);
     plhs[1] = mxCreateDoubleMatrix(1, (mwSize)n, mxREAL);
     plhs[2] = mxCreateDoubleMatrix(1, (mwSize)n, mxREAL);
     for (int64_t k = 0; k < n; k++) {
-        char name[ML_NAME_CAP];
+        char name[ML_NAME_FIRST];
         name[0] = '\0';
         int64_t dtype = 0, rank = 0;
-        ML_CHECK("method_output", ml_estimator_method_output(est, m, k, name, ML_NAME_CAP, NULL, &dtype, &rank));
+        ML_CHECK("method_output", ml_estimator_method_output(est, m, k, name, ML_NAME_FIRST, NULL, &dtype, &rank));
         mxSetCell(plhs[0], (mwIndex)k, ml_cstr(name));
         mxGetPr(plhs[1])[k] = (double)dtype;
         mxGetPr(plhs[2])[k] = (double)rank;
@@ -3085,9 +3078,7 @@ static void ml_state_may_change(void) { g_form_gen++; }
  * the JSON files of core/schema/), so a plain call never changes its own form. Two compares. */
 static int ml_plain_call(int64_t op, int64_t flags) {
     if ((flags & (int64_t)MOJOLEARN_QUERY_MASK) != 0) return 0;
-    return op == MOJOLEARN_OP_PREDICT || op == MOJOLEARN_OP_PREDICT_PROBA || op == MOJOLEARN_OP_DECISION ||
-           op == MOJOLEARN_OP_SCORE || op == MOJOLEARN_OP_TRANSFORM || op == MOJOLEARN_OP_INVERSE_TRANSFORM ||
-           op == MOJOLEARN_OP_PREDICT_STD || op == MOJOLEARN_OP_SCORE_SAMPLES || op == MOJOLEARN_OP_NAMES;
+    return ml_op_keeps_state(op); /* (the manifest's ops_keep_state, generated; was a list of compares here) */
 }
 
 /* The ONE mojolearn_member_call_named, its answer returned (MOJOLEARN_NOTICED recorded in g_noticed and answered 0; any
@@ -3989,19 +3980,22 @@ static void cmd_present(ML_ARGS) {
     }
     /* (lane fields-form: "@handles" / "@names", the names field and both word fields from the one read: no call; was
      * two calls each, a sizing and a get per word field) */
-    char hname[ML_NAME_CAP];
+    /* (the field names held whole: on the stack when they fit, as before, mxArrayToString only past it: no cap of the
+     * gateway's own) */
+    char hbuf[ML_NAME_FIRST], nbuf[ML_NAME_FIRST];
+    char *hname = NULL;
     mxArray *hf = ml_dir_field(result, &d, "@handles");
     /* (wave 17, matlab.log estimators_ / estimator_ x6: "@handles" / "@names" are ONE TEXT value the core writes rank 1
      * (core/member_result.mojo), which the directory read answers as a one-cell column of texts, not a char row: its
      * one text is the name, as Julia's `_one_text` reads it) */
     if (mxIsCell(hf) && mxGetNumberOfElements(hf) == 1) hf = mxGetCell(hf, 0);
-    if (hf == NULL || !mxIsChar(hf) || mxGetString(hf, hname, sizeof hname) != 0) ml_fail("mojolearn: an answer of states names no handle field");
+    if (hf == NULL || !mxIsChar(hf) || (hname = ml_field_name(hf, hbuf, sizeof hbuf)) == NULL) ml_fail("mojolearn: an answer of states names no handle field");
     mxArray *names = mxCreateCellMatrix(0, 0);
     if (form[0] == MOJOLEARN_RESULT_FORM_NAMED_STATES) {
-        char nname[ML_NAME_CAP];
+        char *nname = NULL;
         mxArray *nf = ml_dir_field(result, &d, "@names");
         if (mxIsCell(nf) && mxGetNumberOfElements(nf) == 1) nf = mxGetCell(nf, 0);
-        if (nf == NULL || !mxIsChar(nf) || mxGetString(nf, nname, sizeof nname) != 0) ml_fail("mojolearn: named states name no names");
+        if (nf == NULL || !mxIsChar(nf) || (nname = ml_field_name(nf, nbuf, sizeof nbuf)) == NULL) ml_fail("mojolearn: named states name no names");
         names = ml_dir_field(result, &d, nname);  /* (a TEXT field: a column cell of the keys as texts) */
         if (mxIsChar(names)) {
             mxArray *one = mxCreateCellMatrix(1, 1);
@@ -4100,7 +4094,7 @@ static void cmd_state_class(ML_ARGS) {
     if (!mxIsUint8(prhs[1])) ml_fail("a saved state's blob is a uint8 array");
     int64_t length = 0, rc = 0;
     char *cls = NULL;
-    ML_TEXT_READ(rc, cls, length, ML_NAME_CAP, ml_state_class(mxGetData(prhs[1]), (int64_t)mxGetNumberOfElements(prhs[1]),
+    ML_TEXT_READ(rc, cls, length, ML_NAME_FIRST, ml_state_class(mxGetData(prhs[1]), (int64_t)mxGetNumberOfElements(prhs[1]),
                                                               ML_TB, ML_TC, &length));
     if (rc != 0) ml_raise_core("state_class", rc);
     plhs[0] = ml_str(cls, (size_t)length);
@@ -4231,7 +4225,7 @@ static void cmd_get_param(ML_ARGS) {
     double number = 0.0;
     char *text = NULL;
     int64_t rc = 0;
-    ML_TEXT_READ(rc, text, length, ML_NAME_CAP,
+    ML_TEXT_READ(rc, text, length, ML_NAME_FIRST,
                  ml_estimator_get_param(state, key, &kind, &number, &integer, ML_TB, ML_TC, &length, &handle));
     if (rc != 0) ml_raise_core("estimator_get_param", rc);
     /* lane thin9-g2 (mrun2-g2: a whole double answers an int and a float alike in MATLAB's form): the core's kind word
@@ -4708,7 +4702,7 @@ static void cmd_function_call(ML_ARGS) {
     int64_t *sdtypes = (int64_t *)mxMalloc(sizeof(int64_t) * no);
     for (int64_t k = 0; k < n_out; k++) {
         int64_t dtype = 0, rank = 0, length = 0, rc = 0;
-        ML_TEXT_READ(rc, oname[k], length, ML_NAME_CAP,
+        ML_TEXT_READ(rc, oname[k], length, ML_NAME_FIRST,
                      ml_function_output(id, k, ML_TB, ML_TC, &length, &okind[k], &dtype, &rank));
         if (rc != 0) ml_raise_core("function_output", rc);
     }
@@ -4935,21 +4929,34 @@ static void cmd_version(ML_ARGS) {
     plhs[0] = ml_version_value();
 }
 
-/* 'verify', coverage, flags -> names, values (ABI 12, lane CORE-VERIFY): THE CORE VERIFY. coverage false:
- * mojolearn_verify_run over every lane with `flags` (0, or MOJOLEARN_VERIFY_FLAG_TAMPER); true: mojolearn_verify_coverage.
+/* 'verify_lane', test -> the lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in
+ * the core's words), a double. Once per verify call that names a test. */
+static void cmd_verify_lane(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(2);
+    ml_load();
+    int64_t lane = 0;
+    ML_CHECK("verify_find", ml_verify_find(ml_text(prhs[1], "test"), &lane));
+    plhs[0] = mxCreateDoubleScalar((double)lane);
+}
+
+/* 'verify', coverage, flags, lane -> names, values (ABI 12, lane CORE-VERIFY): THE CORE VERIFY. coverage false:
+ * mojolearn_verify_run over lane `lane` (the generated verify.m's: the manifest's verify_all, or what 'verify_lane'
+ * answered) with `flags` (0, or MOJOLEARN_VERIFY_FLAG_TAMPER); true: mojolearn_verify_coverage.
  * The RESULT's every field (ml_result_all: two cell rows), the result freed. +mojolearn/verify.m (generated from the
  * manifest) makes the table. The core compares and hashes; this reads. */
 static void cmd_verify(ML_ARGS) {
     (void)nlhs;
-    ML_NEED(3);
+    ML_NEED(4);
     ml_load();
     int coverage = mxIsLogicalScalarTrue(prhs[1]);
     int64_t flags = ml_i64(prhs[2], "flags");
+    int64_t lane = ml_i64(prhs[3], "lane");
     int64_t result = 0;
     if (coverage) {
         ML_CHECK("verify_coverage", ml_verify_coverage(&result));
     } else {
-        ML_CHECK("verify_run", ml_verify_run(MOJOLEARN_VERIFY_ALL, flags, &result));
+        ML_CHECK("verify_run", ml_verify_run(lane, flags, &result));
     }
     g_held_result = result;  /* freed by an error path until ml_result_all releases it */
     mxArray *nt = NULL, *nc = NULL;
@@ -5062,7 +5069,7 @@ static const ml_entry ml_commands[] = {
     {"digest", cmd_digest, 1}, {"used", cmd_used, 1},
     {"state_save", cmd_state_save, 1}, {"state_load", cmd_state_load, 2},
     {"function_find", cmd_function_find, 1}, {"function_call", cmd_function_call, 5},
-    {"verify", cmd_verify, 2}, {"table_describe", cmd_table_describe, 1},
+    {"verify", cmd_verify, 3}, {"verify_lane", cmd_verify_lane, 1}, {"table_describe", cmd_table_describe, 1},
 };
 
 /* mojolearn_mex(command, ...): the command name, then its arguments (each command's comment above). Every command but

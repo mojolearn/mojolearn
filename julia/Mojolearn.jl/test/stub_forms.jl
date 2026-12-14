@@ -41,6 +41,10 @@ end
 @testset "Mojolearn.jl light forms (stub library)" begin
     @testset "the library is the stub" begin
         @test ML.mojolearn_version() == "0.0.0+stub"
+        # no name pattern of the adapter's own: the selector refuses a name that is no installed library; a directory
+        # without the selector takes the explicit name as given
+        @test !isdefined(ML, :_LIB_NAME)
+        @test ML._choose_library(mktempdir(), "mojolearn_core_not_a_column") == "mojolearn_core_not_a_column"
     end
 
     @testset "arrays sent" begin
@@ -293,6 +297,18 @@ end
     @test v.integers[end] == 15
 end
 
+@testset "a value of a type the core does not take goes over as a TREE_OTHER leaf, never refused here" begin
+    # the core refuses it outside digest's value (src/capi/mojolearn_core_capi.mojo `_c_named_into`); Julia only
+    # names its type
+    v = Mojolearn._Named()
+    Mojolearn._pack!(v, "alpha", 1 + 2im)
+    @test v.kinds[end] == Mojolearn._VALUE_TREE
+    @test v.integers[end] == 1 && v.handles[end][1] == Mojolearn._TREE_OTHER
+    Mojolearn._pack!(v, "grid", Dict("alpha" => [1.0, 2im]))
+    @test v.kinds[end] == Mojolearn._VALUE_TREE
+    @test Mojolearn._TREE_OTHER in v.handles[end][1:2:end]
+end
+
 @testset "a described float32 array of a construction is lent and pinned with its descriptor" begin
     v = Mojolearn._Named()
     x = rand(Float32, 8)
@@ -404,6 +420,13 @@ end
         @test Int.(collect(cols["outcome"])) == outcome
         @test length(cols["digest"]) == 2 && length(cols["text"]) == 2
     end
+    # the optional verify test (the manifest's verify_test): its name to mojolearn_verify_find as given, its lane to
+    # mojolearn_verify_run; an unknown name refused by the core
+    rows = Mojolearn.mojolearn_verify(test = "stub.function")
+    @test startswith(last_call(), "verify_run lane=1 flags=0")
+    @test collect(rows.lane) == ["StubEstimator", "stub.function"]
+    @test_throws Mojolearn.MojolearnError Mojolearn.mojolearn_verify(test = "no_such_test")
+    @test startswith(last_call(), "verify_find no_such_test")
     cov = Mojolearn._verify_columns(true, Int64(0), ("name", "lane"))
     @test startswith(last_call(), "verify_coverage")
     @test collect(String, cov["name"]) == ["StubEstimator"] && Int.(collect(cov["lane"])) == [1]

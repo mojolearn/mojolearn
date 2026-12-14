@@ -677,8 +677,16 @@ def argValue : Arg → Value
 -- MOJOLEARN_DTYPE_BOOL (thin2-core row 32: core/function_call.mojo `_nest_outputs`), which the C file reads as
 -- `Value.text` / a bool NDArray.)
 
+-- `lane`: the generated verify's (the manifest's verify_all, or what `verifyLane` answered)
 @[extern "ml_lean_verify"]
-opaque verify (coverage : UInt8) (flags : UInt32) : IO Value
+opaque verifyIn (coverage : UInt8) (flags : UInt32) (lane : Int64) : IO Value
+
+/-- The core verify over every lane (its call form before the optional verify test: unchanged for existing callers). -/
+def verify (coverage : UInt8) (flags : UInt32) : IO Value := verifyIn coverage flags (-1 : Int64)
+
+/-- The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the core's words). -/
+@[extern "ml_lean_verify_lane"]
+opaque verifyLane (test : @& String) : IO Int64
 
 /-- Column `name` of a result's fields as texts (the verify's tables). -/
 def columnTexts (v : Value) (name : String) : Array String :=
