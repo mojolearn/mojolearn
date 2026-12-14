@@ -1295,15 +1295,35 @@ def test_a_skipped_forms_adapter_is_red_on_a_box(tmp_path):
 def test_the_box_job_installs_the_test_environment_once_and_sets_its_cap_from_the_plan():
     job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
     code = "\n".join(ln for ln in job.splitlines() if not ln.lstrip().startswith("#"))
-    # one install before any unit; the tools unit installs nothing; the forms unit gets that interpreter and red skips
+    # one install before any unit; the tools unit installs nothing (the forms unit left the box: lane w131-tools-off-box)
     assert code.count("pixi install --locked -e test") == 1
     assert code.index("pixi install --locked -e test") < code.index("sched_loop")
-    assert 'MOJOLEARN_TEST_PY="${MOJOLEARN_TEST_PY:-}"' in code and "ADAPTER_FORMS_SKIP_RED=1" in code
-    assert 'echo "$TEST_ENV_RED" > "$RES/notrun/tools"' in code and 'echo "$TEST_ENV_RED" > "$RES/notrun/forms"' in code
+    assert 'echo "$TEST_ENV_RED" > "$RES/notrun/tools"' in code
+    assert 'if [ "$DO_TOOLS" = 1 ] || [ -n "$ADAPTERS_SEL" ]; then' in code
     # main and release write their own cap from the plan's EVIDENCE seconds into the queue's job dir
     assert 'echo "$need" > "$GQ_JOB_DIR/cap_min"' in code and "EVIDENCE seconds" in code
     q = (ROOT / "tools/gpu_queue_box.sh").read_text()
     assert "PLAN_MAX_CAP_MIN=$(cfg plan_max_cap 720)" in q and "export GQ_JOB_DIR=$d" in q
+
+
+def test_the_tiers_run_no_tool_tests_and_no_forms_on_the_box():
+    # AGENTS.md part 5 (Andrew, 2026-12-14): "Our own tooling's tests do not run on a rented box. They run on the laptop
+    # before every push." (lane w131-tools-off-box). The tiers (affected, main, release) queue neither the tool tests nor
+    # the adapter forms over the stub library; only the suites tools and all, asked for by name, run the tool tests.
+    job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
+    code = "\n".join(ln for ln in job.splitlines() if not ln.lstrip().startswith("#"))
+    assert 'TOOLS_OFF_BOX="not run on a rented box (AGENTS.md part 5); run on the laptop before the push"' in code
+    assert '[ "$TIER" = suite ] || { DO_TOOLS=0; say "tools: $TOOLS_OFF_BOX"; }' in code
+    # DO_TOOLS is decided before the queue reads it, and the suite still runs the tool tests
+    assert code.index('[ "$TIER" = suite ] || { DO_TOOLS=0;') < code.index('if [ "$DO_TOOLS" = 1 ]; then')
+    assert "tools) DO_TOOLS=1 ;; all) DO_NATIVE=1; DO_TOOLS=1 ;;" in code and "bash tools/run_tool_tests.sh" in code
+    # the forms unit, its selection and its verdict counts are gone; the summary's two lines say where they run
+    for gone in ("FORMS_SEL", "adapter_forms.sh \"$", "run-forms.txt", "tiers/forms.txt", "tiers/tools.txt",
+                 "TOOLS_LIST", "ADAPTER_FORMS_SKIP_RED"):
+        assert gone not in code, gone
+    assert 'if [ "$TIER" = suite ]; then echo "verdict tools: $(part_verdict "$TT" "$TF" "$TN")"' in code
+    assert 'else echo "verdict tools: $TOOLS_OFF_BOX"; fi' in code
+    assert 'echo "verdict forms: $TOOLS_OFF_BOX (tools/ops/adapter_forms.sh)"' in code
 
 
 # lane w50-tools: the adapter summary's reason line and counts, against lines of job 0104's real logs

@@ -88,9 +88,9 @@ file, no second copy. `add-columns` joins the release's admitted device columns;
         reach for `lib`
     plan --keys FILE --table DIR --out DIR [--native FILE] [--adapters a,b] [--units all] [--results DIR] [--all]
         the rows to really run (stale, missing or failed) and the carried ones; DIR/run-native.txt, run-adapters.txt,
-        run-units.txt, run-forms.txt, carried.txt; the carried native checks' results into --results (marked
-        `reused:`); prints EVIDENCE lines: the counts, the estimated wall time (and `EVIDENCE seconds N`), the
-        tree-hash fallbacks
+        run-units.txt, carried.txt (run-forms.txt went 2026-12-14 with the box's forms unit, lane
+        w131-tools-off-box); the carried native checks' results into --results (marked `reused:`);
+        prints EVIDENCE lines: the counts, the estimated wall time (and `EVIDENCE seconds N`), the tree-hash fallbacks
     update --table DIR --keys FILE --run RES --sha S --job TAG [--units U]   the rows RES really ran, nothing else
     last --table DIR --names FILE                     per check: the sha it last really ran at
     write --run DIR [--repo R]                        docs/tests/latest/ from a fetched job (tools/cpu_central.sh evidence)
@@ -669,7 +669,6 @@ def cmd_plan(a) -> int:
     (out / "run-native.txt").write_text("".join(n + "\n" for n in run["native"]))
     (out / "run-adapters.txt").write_text(",".join(run["adapter"]) + "\n")
     (out / "run-units.txt").write_text((",".join(run["verify"]) or "none") + "\n")
-    (out / "run-forms.txt").write_text(",".join(x for x in run["adapter"] if x in CT.FORMS_ADAPTERS) + "\n")
     (out / "carried.txt").write_text("".join(f"CARRIED {r['kind']} {r['name']} {r['verdict']} at {r['ran_sha'][:10]}\n"
                                              for r in carried))
     n_run = sum(len(v) for v in run.values())

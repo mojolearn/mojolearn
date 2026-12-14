@@ -87,14 +87,14 @@ def _change(root: Path, edits: dict[str, str]) -> tuple[str, str]:
     return base, _git(root, "rev-parse", "HEAD")
 
 
-def _select(root: Path, tmp: Path, edits: dict[str, str]) -> tuple[list[str], list[str], list[str]]:
+def _select(root: Path, tmp: Path, edits: dict[str, str]) -> tuple[list[str], list[str], str]:
+    """native checks, adapters and the selection's text (no tier selects tool tests or forms: lane w131-tools-off-box)"""
     since, sha = _change(root, edits)
     out = tmp / "sel"
     assert tiers.main(["--repo", str(root), "select", "--sha", sha, "--since", since, "--out", str(out)]) == 0
     native = (out / "native.txt").read_text().split()
     adapters = [a for a in (out / "adapters.txt").read_text().strip().split(",") if a]
-    tools = (out / "tools.txt").read_text().split()
-    return native, adapters, tools
+    return native, adapters, (out / "selection.txt").read_text()
 
 
 # ---- selection ---------------------------------------------------------------------------------------------------
@@ -257,12 +257,25 @@ def test_a_data_file_selects_the_check_whose_literal_names_it_and_an_unnamed_one
     assert native == ["ta", "tb", "tl"]  # no check names it: every check, never a silent skip
 
 
-def test_a_doc_change_selects_nothing_and_a_tool_selects_the_tests_naming_it(tmp_path):
+def test_a_doc_or_tool_change_selects_nothing_on_the_box(tmp_path):
+    # AGENTS.md part 5 (Andrew, 2026-12-14): our own tooling's tests do not run on a rented box; they run on the laptop
+    # before every push (lane w131-tools-off-box). A tier writes no tool test list and no forms list, and says so.
     root = _tree(tmp_path / "r")
-    native, adapters, tools = _select(root, tmp_path, {"docs/note.md": "other words\n"})
-    assert native == [] and adapters == [] and tools == []
-    _, _, tools = _select(root, tmp_path, {"tools/widget_tool.py": "# edited\n"})
-    assert tools == ["tools/test_widget.py"]
+    native, adapters, text = _select(root, tmp_path, {"docs/note.md": "other words\n"})
+    assert native == [] and adapters == []
+    native, adapters, text = _select(root, tmp_path, {"tools/widget_tool.py": "# edited\n"})
+    assert native == [] and adapters == []
+    assert tiers.TOOLS_OFF_BOX in text.splitlines() and "not run on a rented box (AGENTS.md part 5)" in tiers.TOOLS_OFF_BOX
+    assert not (tmp_path / "sel" / "tools.txt").exists() and not (tmp_path / "sel" / "forms.txt").exists()
+    assert "SELECT tools/" not in text
+    # the release and main tiers too
+    since, sha = _change(root, {"docs/note.md": "more words\n"})
+    for tier in ("main", "release"):
+        out = tmp_path / f"sel-{tier}"
+        assert tiers.main(["--repo", str(root), "select", "--sha", sha, "--since", since, "--tier", tier,
+                           "--out", str(out)]) == 0
+        assert not (out / "tools.txt").exists() and not (out / "forms.txt").exists()
+        assert tiers.TOOLS_OFF_BOX in (out / "selection.txt").read_text().splitlines()
 
 
 def test_the_tools_command_is_the_same_tool_selection_alone(tmp_path):
