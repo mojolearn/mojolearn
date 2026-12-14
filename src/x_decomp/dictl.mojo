@@ -10,6 +10,7 @@ forgetting factor and convergence tests in the same order. So the IDENTICAL
 words are the Python driver's; x_decomp/dictl_dev.mojo is the same driver
 text on DKit (with the FAST fused atom update where Python took it)."""
 from std.math import sqrt
+from checks.numerics import identical_mul64
 from x_decomp.cells import F32Ptr, mul
 from x_decomp.exec_trait import Exec
 from x_decomp.kit import (
@@ -140,7 +141,9 @@ def cost[E: Exec](mut k: Kit[E], X: Mat, code: Mat, D: Mat, alpha: Float64) rais
     """`_cost`."""
     var r = k.word(k.total(k.ew2(OP_SQDIFF, X, k.mm(code, D, False, False))))
     var l1 = k.word(k.total(k.ew1(OP_ABS, code, 0.0)))
-    return 0.5 * r + alpha * l1
+    # pinned products (contraction census, lane w95-census-a): sklearn's `0.5 * r + alpha * l1`, two roundings
+    # then the add on every column; dictl_dev.mojo spells its cost words the same way
+    return identical_mul64(0.5, r) + identical_mul64(alpha, l1)
 
 
 def dict_learning_loop[E: Exec](mut k: Kit[E], X: Mat, mut code: Mat, mut D: Mat, a: DlArgs,
@@ -212,7 +215,7 @@ def minibatch_loop[E: Exec](mut k: Kit[E], Xt: Mat, mut D: Mat, a: DlArgs, bs: I
             var al = Float64(b_n) / Float64(n + 1)
             if 1.0 < al:
                 al = 1.0
-            ewa = ewa * (1 - al) + c * al
+            ewa = identical_mul64(ewa, 1 - al) + identical_mul64(c, al)
         var diff = sqrt(k.word(k.total(k.ew2(OP_SQDIFF, D, old)))) / Float64(nc)
         if a.tol > 0 and diff <= a.tol:
             break

@@ -16,6 +16,7 @@ stopping iteration, the errors and every word are the per-iteration loop's
 (the host column, dictl.mojo). It read 3 + 2 nc words per iteration before
 (the used-atom count, A[j, j] per atom and its column move, two cost words)."""
 from std.math import sqrt
+from checks.numerics import identical_mul64
 from x_decomp.cells import F32Ptr
 from x_decomp.dictl import DlArgs, ENC_LARS, ENC_LASSO_CD, ENC_OMP, ENC_THRESHOLD, _enc_nnz
 from x_decomp.kit import (
@@ -178,7 +179,7 @@ def dict_learning_loop_dev(mut k: DKit, X: DMat, mut code: DMat, mut D: DMat, a:
         for it in range(i, last + 1):  # driver-loop: over the chunk's iterations, the stop test in their order
             var s = (it - 1) % K
             ii = it
-            errors.append(0.5 * Float64(hw.d[2 * s]) + a.alpha * Float64(hw.d[2 * s + 1]))
+            errors.append(identical_mul64(0.5, Float64(hw.d[2 * s])) + identical_mul64(a.alpha, Float64(hw.d[2 * s + 1])))
             var ne = len(errors)
             if ne > 1 and errors[ne - 2] - errors[ne - 1] < a.tol * errors[ne - 1]:
                 stopped = True
@@ -265,7 +266,7 @@ def minibatch_loop_dev(mut k: DKit, Xt: DMat, mut D: DMat, a: DlArgs, bs: Int, n
             var b_n = min(a0 + bs, n) - a0
             if Float64(st + 1) <= _mb_lim(n, b_n):
                 continue
-            var c = (0.5 * Float64(hw.d[3 * s]) + a.alpha * Float64(hw.d[3 * s + 1])) / Float64(b_n)
+            var c = (identical_mul64(0.5, Float64(hw.d[3 * s])) + identical_mul64(a.alpha, Float64(hw.d[3 * s + 1]))) / Float64(b_n)
             if not have_ewa:
                 ewa = c
                 have_ewa = True
@@ -273,7 +274,7 @@ def minibatch_loop_dev(mut k: DKit, Xt: DMat, mut D: DMat, a: DlArgs, bs: Int, n
                 var al = Float64(b_n) / Float64(n + 1)
                 if 1.0 < al:
                     al = 1.0
-                ewa = ewa * (1 - al) + c * al
+                ewa = identical_mul64(ewa, 1 - al) + identical_mul64(c, al)
             var diff = sqrt(Float64(hw.d[3 * s + 2])) / Float64(nc)
             if a.tol > 0 and diff <= a.tol:
                 stopped = True
