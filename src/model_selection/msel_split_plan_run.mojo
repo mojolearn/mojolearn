@@ -68,7 +68,7 @@ from core.native_descriptor_call import native_descriptor_call
 from core.xmetrics_descriptor_schema import MP_MODE, MP_VENDOR
 from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE
 from core.prep_entry_table import xp_transport_call
-from core.store_entry_table import xp_store_ref
+from x_prep.store_transport_device import xp_store_ref_published  # publishes on first use (lane w73-w25-case8)
 from model_selection.msel_split_run import (
     MSEL_SPLIT_NONE, MselFoldRows, msel_fold_rows_fits, msel_shuffled_fold_rows_plan, msel_stratified_fold_rows_plan,
 )
@@ -170,7 +170,7 @@ def msel_prog_store(route: MselSplitRoute) raises -> EntryRef:
     (`MselProgSlot`)."""
     var mode = native_descriptor_call(route.program, MP_MODE, [], [], [])
     var vendor = native_descriptor_call(route.program, MP_VENDOR, [], [], [])
-    return xp_store_ref(mode, vendor)
+    return xp_store_ref_published(mode, vendor)
 
 
 def msel_stratified_on_slot(route: MselSplitRoute, labels: MselCodes, form: Int, k: Int) -> Bool:

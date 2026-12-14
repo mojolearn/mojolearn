@@ -74,7 +74,7 @@ from core.host_parallel import host_parallelize
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.store_entry_table import xp_store_ref
+from x_prep.store_transport_device import xp_store_ref_published  # publishes on first use (lane w73-w25-case8)
 from core.xmetrics_descriptor_schema import MP_MODE, MP_VENDOR
 
 #: The old block's floor (bindings/mojolearn/_arena_io.py RESIDENT_MIN_WORDS): a buffer below this many 4-byte words
@@ -468,7 +468,7 @@ def resident_metric_slots(program: NativeDescriptorCall, addresses_at: Int, size
             var mode = native_descriptor_call(program, MP_MODE, [], [], [])
             var vendor = native_descriptor_call(program, MP_VENDOR, [], [], [])
             try:
-                store = Optional[EntryRef](xp_store_ref(mode, vendor))
+                store = Optional[EntryRef](xp_store_ref_published(mode, vendor))
             except error:
                 raise Error(_metric_store_refusal(mode, vendor, String(error)))
         # KEPT ON SECOND SIGHT: a metric's inputs include per-call temporaries (a fold's predictions, an entry's

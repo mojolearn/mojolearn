@@ -12,7 +12,10 @@ on one store.
 
 `store_transport_device_v1` is a transport entry with the x_prep numbering
 and signature (x_prep/transport_abi.mojo), published at `_mojolearn` init
-(`publish_store_transport_device`). The program operations (XP_RUN*) are
+(`publish_store_transport_device`) until bindings/ was deleted (e8b04101e1);
+since lane w73-w25-case8 (2026-12-14) by the first store resolve of a GPU
+image that finds the table empty (`xp_store_ref_published`, which every
+store caller uses). The program operations (XP_RUN*) are
 refused: programs run in the x_prep image, through its own transport entry.
 Device image only: a host image has no device store and publishes nothing.
 
@@ -24,7 +27,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.store_entry_table import STORE_TRANSPORT_ABI, store_table_publish
+from core.store_entry_table import STORE_TRANSPORT_ABI, store_table_publish, xp_store_ref
+from core.entry_table import EntryRef
+from std.sys import has_accelerator
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 from core.input_device import device_buffer_all_finite
 from std.memory import bitcast
@@ -134,3 +139,39 @@ def publish_store_transport_device() raises:
     var owner = STORE_TRANSPORT_DEVICE_OWNER.get_or_create_ptr()
     store_table_publish(Int(GLOBAL_NUMERIC_MODE), word, Int(owner),
         [String(STORE_TRANSPORT_ABI)], [XP_OP_COUNT], [store_transport_device_v1])
+
+
+def xp_store_ref_published(mode: Int, vendor: Int) raises -> EntryRef:
+    """The resident store entry of the image (`mode`, `vendor`) (core/store_entry_table.mojo `xp_store_ref`), with
+    THE LOST PUBLICATION restored (lane w73-w25-case8, 2026-12-14): the old base binding published this table at its
+    module init (bindings/_mojolearn.mojo:1891, deleted by e8b04101e1 with bindings/), and nothing in the C library
+    took that job over, so on every GPU column the table stayed unpublished: the Pipeline's device hand-off, the
+    member folds' device X, the model-selection slot route and a resident metric scope all read "provider is not
+    published" and took the host blocks (or refused) without naming it (GPU job nvc1-0003, w25_pipeline case 8: no
+    host step named on the L40S). So the first resolve on a GPU image that finds the table empty publishes this
+    image's entry (one body on the process's one store: x_prep/store_slot.mojo's SharedSlots) and resolves again.
+    Every later call is the plain resolve: one slot lookup and one acquire load, as before. Two images of one process
+    (the split library's units) may race to publish: the loser's "endpoint differs" is answered by the winner's
+    publication, read by the second resolve. A host build compiles no publication (its table is never published:
+    the host has no device store; the resolve refuses in the table's own words, as before)."""
+    try:
+        return xp_store_ref(mode, vendor)
+    except unpublished:
+        comptime if has_accelerator():
+            # only this image's own key is published here (another key, e.g. a host-column state's vendor 0 on a GPU
+            # library, refuses at once: no publication attempt per call)
+            if mode != Int(GLOBAL_NUMERIC_MODE) or vendor != xp_vendor_word(String(COMPILED_VENDOR)):
+                raise unpublished^
+            var why = String("")
+            try:
+                publish_store_transport_device()
+            except problem:
+                why = String(problem)
+            try:
+                return xp_store_ref(mode, vendor)
+            except again:
+                if why.byte_length() > 0:
+                    raise Error(String(again) + " (publishing this image's store entry: " + why + ")")
+                raise again^
+        else:
+            raise unpublished^

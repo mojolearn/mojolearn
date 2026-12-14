@@ -29,7 +29,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_SCOPE_NONE, MEMBER_HOME_HOST,
 )
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_mode, entry_ref_vendor
-from core.store_entry_table import xp_store_ref
+from x_prep.store_transport_device import xp_store_ref_published  # publishes on first use (lane w73-w25-case8)
 from core.host_parallel import host_widen_index_i64, host_parallelize
 from core.fold_x_word import fold_x_word
 from core.arena_cache_run import (
@@ -74,10 +74,11 @@ struct MemberFoldX(Movable):
 def member_fold_store(call: _Call) raises -> EntryRef:
     """The x_prep family store of the image the member's route resolved to
     (same mode and vendor words): the resident store entry its base binding
-    publishes (core/store_entry_table.mojo); raises when none is published
-    (a host route, or a tier whose base binding is not loaded)."""
+    publishes (core/store_entry_table.mojo; published by the first resolve
+    of a GPU image, x_prep/store_transport_device.mojo
+    `xp_store_ref_published`); raises on a host route or another image's key."""
     var route = call[].route
-    return xp_store_ref(entry_ref_mode(route.entry), entry_ref_vendor(route.entry))
+    return xp_store_ref_published(entry_ref_mode(route.entry), entry_ref_vendor(route.entry))
 
 
 def member_fold_store_ready(call: _Call) -> Bool:

@@ -41,7 +41,8 @@ from core.member_abi import (
 )
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved
-from core.store_entry_table import xp_store_ref
+# the store resolve that publishes this image's entry on first use (lane w73-w25-case8: the table had no publisher)
+from x_prep.store_transport_device import xp_store_ref_published
 from core.prep_entry_table import xp_transport_call
 from std.memory import bitcast
 from core.transport_abi import (
@@ -141,7 +142,7 @@ def member_handoff_enter(call: MutPointer[MemberCall, MutUntrackedOrigin], estim
 
 def member_handoff_finite(route: DeviceRoute, view: MemberMatrix) raises -> Bool:
     """Whether every float32 word of the hand-off VIEW is finite, tested on the device (XP_DEV_FINITE)."""
-    var store = xp_store_ref(route.mode, route.vendor)
+    var store = xp_store_ref_published(route.mode, route.vendor)
     return xp_transport_call(store, XP_DEV_FINITE, List[Int](), [view.data, view.rows * view.cols]) != 0
 
 
@@ -151,7 +152,7 @@ def member_handoff_route(route: DeviceRoute) -> Bool:
     if route.device == DEVICE_CPU or route.vendor <= 0:
         return False
     try:
-        _ = xp_store_ref(route.mode, route.vendor)
+        _ = xp_store_ref_published(route.mode, route.vendor)
         return True
     except:
         return False
@@ -185,7 +186,7 @@ def member_handoff_new(route: DeviceRoute, rows: Int, cols: Int) raises -> Membe
     """A fresh hand-off slot of rows x cols float32 words on the image of `route` (XP_DEV_CREATE: no upload; the
     member that writes it writes every word before any read). The caller frees it with `member_handoff_free`."""
     var h = MemberHandoff()
-    h.store = xp_store_ref(route.mode, route.vendor)
+    h.store = xp_store_ref_published(route.mode, route.vendor)
     h.rows = rows
     h.cols = cols
     h.slot = xp_transport_call(h.store, XP_DEV_CREATE, List[Int](), [max(rows * cols, 1)])
@@ -217,7 +218,7 @@ def member_handoff_input(route: DeviceRoute, address: Int, rows: Int, cols: Int)
     """A carrier's own INPUT put on the device once (the caller's host X of a union whose parts all read it there: the
     upload each part would make anyway, made once); not a crossing between two steps, so not counted."""
     var h = MemberHandoff()
-    h.store = xp_store_ref(route.mode, route.vendor)
+    h.store = xp_store_ref_published(route.mode, route.vendor)
     h.rows = rows
     h.cols = cols
     var source: List[Int] = [address]
@@ -233,7 +234,7 @@ def member_handoff_columns(route: DeviceRoute, src: MemberMatrix, cols: List[Int
     cross the bus. A union's column gather (offset 0) and its side-by-side placement (identity columns)."""
     if len(cols) == 0 or src.rows <= 0:
         return
-    var store = xp_store_ref(route.mode, route.vendor)
+    var store = xp_store_ref_published(route.mode, route.vendor)
     var scale = weight != 1.0
     var bits = Int(bitcast[DType.uint32](Float32(weight))) if scale else 0
     var source: List[Int] = [Int(cols.unsafe_ptr())]
@@ -257,7 +258,7 @@ def member_handoff_write_view(route: DeviceRoute, view: MemberMatrix, address: I
     scalers' per-column NaN restore)."""
     if view.rows * view.cols <= 0:
         return
-    var store = xp_store_ref(route.mode, route.vendor)
+    var store = xp_store_ref_published(route.mode, route.vendor)
     var source: List[Int] = [address]
     _ = xp_transport_call(store, XP_DEV_WRITE, source, [view.data, view.rows * view.cols])
     resident_upload_note(RUC_HANDOFF, view.rows * view.cols)
@@ -266,7 +267,7 @@ def member_handoff_write_view(route: DeviceRoute, view: MemberMatrix, address: I
 def member_handoff_read_view(route: DeviceRoute, view: MemberMatrix, address: Int) raises:
     """`member_handoff_read` of a hand-off VIEW on `route`'s image (a slot another owner keeps; nothing is freed)."""
     var h = MemberHandoff()
-    h.store = xp_store_ref(route.mode, route.vendor)
+    h.store = xp_store_ref_published(route.mode, route.vendor)
     h.slot = view.data
     h.rows = view.rows
     h.cols = view.cols
