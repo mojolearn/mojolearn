@@ -499,7 +499,11 @@ accumulation step `acc = ftz(identical_mul_add(carry[p][n], term, acc))`, then
 - Check: `mamba/checks/mamba3_s17_tail_tree_check.mojo` (host; three chunks
   with a partial last one; either order within 1e-3 of the float64 sum
   relative to the sum of absolute terms; the arm's tree bit-equal to
-  `gemm_oracle.mojo::fold_balanced_tree`).
+  `gemm_oracle.mojo::fold_balanced_tree`); and
+  `mamba/checks/mamba3_s17_device_tail_check.mojo` (device; the product entry
+  `mamba3_backward_s17_operands_into` on three chunks with a ragged last one,
+  qs 4, 8 and 64: every `d_dacs_rec` cell within the same float64 bound, and
+  the five outputs word for word equal to the host column's form).
 
 ## 10. Not claimed
 
