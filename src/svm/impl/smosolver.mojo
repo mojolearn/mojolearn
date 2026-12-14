@@ -39,8 +39,10 @@ gated 44 of 44 and the refusal in `solve` came out.
 # =========================================================================
 # DEVIATION 637 (IDENTITY_PATHS row 39, FACT 2): a NaN in `alpha` or `f`
 # RAISES at the end of the outer iteration that produced it, BEFORE that
-# iteration's card records, with their "SMO error: NaN found during
-# fitting" sentence. Theirs throws only on a NaN `diff`, and `diff` is the
+# iteration's card records, with ours by name (`SVM_NAN_FIT_REFUSAL`,
+# svm_parameter.mojo; theirs is "SMO error: NaN found during fitting",
+# whose fp64 / gamma='scale' advice is not offered). Theirs throws only on
+# a NaN `diff`, and `diff` is the
 # FIRST inner iteration's value (`return_buff[0]` is written at `n_iter ==
 # 0` only), so a NaN born at a later inner iteration (float overflow with
 # finite inputs: `inf - inf` in `f += q * (Kui - Kli)`, or a NaN kernel

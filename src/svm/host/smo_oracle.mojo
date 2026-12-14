@@ -1139,6 +1139,16 @@ def smo_oracle_fit[
                 nz_idx.append(Int32(_vec_index(Int(ws.idx[t]), n_rows, is_svr)))
                 nz_da.append(delta_alpha[t])
         var nnz = len(nz_idx)
+        # DEVIATION 637 on the host column, the device solver's NaN scan of
+        # alpha and f (`flag_nan_f32_kernel`, smosolver.mojo) at the same
+        # point: after the outer iteration's update, before its record. The
+        # block solve moves alpha only on the working set, UpdateF moves f
+        # only when a delta is nonzero, and an earlier NaN has already
+        # raised, so the working set and (when f moved) f are all it reads.
+        var nan_found = False
+        for t in range(n_ws):  # small-loop(the working set's alphas)
+            if _isnan[dt](alpha[Int(ws.idx[t])]):
+                nan_found = True
         if nnz > 0:
             var order = fold_order_for_host(nz_idx)
             # UpdateF's batch domain is n_rows for BOTH problems (the tile is
@@ -1202,6 +1212,23 @@ def smo_oracle_fit[
                 _update_f(0)
             else:
                 host_parallelize(_update_f, update_tasks)
+            # The f half of the NaN scan, over UpdateF's own row chunks (one
+            # word per task; SVR's second half rides the same row).
+            var nan_words = List[Int32](length=update_tasks, fill=Int32(0))
+            var nwp = nan_words.unsafe_ptr()
+            def _nan_f(task: Int) {imm f, imm nwp, imm update_chunk, imm n_rows, imm is_svr}:
+                var lo = task * update_chunk
+                var hi = min(lo + update_chunk, n_rows)
+                for i in range(lo, hi):
+                    if _isnan[dt](f[i]) or (is_svr and _isnan[dt](f[i + n_rows])):
+                        nwp.unsafe_store(task, Int32(1))
+            if update_tasks == 1:
+                _nan_f(0)
+            else:
+                host_parallelize(_nan_f, update_tasks)
+            for t in range(update_tasks):  # driver-loop: over the scan's tasks
+                if nan_words[t] != Int32(0):
+                    nan_found = True
         # CheckStoppingCondition
         if Float64(diff) > Float64(diff_prev) * 1.5 and n_outer_iter > 0:
             n_increased_diff += 1
@@ -1217,6 +1244,9 @@ def smo_oracle_fit[
         if diff < tol:
             keep_going = False
         if _isnan[dt](diff):
+            raise Error(SVM_NAN_FIT_REFUSAL)
+        if nan_found:
+            # NaN in alpha or f after this outer iteration, before its record.
             raise Error(SVM_NAN_FIT_REFUSAL)
         n_iter += inner
         n_outer_iter += 1
