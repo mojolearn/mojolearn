@@ -3276,6 +3276,18 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             result_release(handle)  # the caller asked for no result: nothing kept
         return CAPI_NOTICED if noticed else CAPI_OK
     except error:
+        if family == MEMBER_FAMILY_NN_OPTIM and n_keywords > 0:
+            # lane w98-optim-schedule (L40S run 5, parity_c_optim test_schedule_devices 991): an optimizer's ADMIT
+            # method (set_lr_schedule, the adapters' `opt.lr_schedule = s`) reads its keywords in the member's door
+            # (`member_host_call` above), not in `_c_named`: a schedule of the other library of the process (a
+            # device='cpu' schedule, made by the CPU column's library) is refused there by the schema reader as "value
+            # must be a state of its family (got state 0 ...)", which raises to here, so the `named.refusal` hook above
+            # never saw it. The device rule's words win where the devices differ (`_optim_call_schedule_device`); else
+            # the reader's refusal stands. Refusal path only: one compare for every other refused call, nothing on success
+            try:
+                _optim_call_schedule_device(_entry(family, state), n_keywords, kinds, integers)
+            except rule:
+                return _refused(String(rule))
         return _refused(String(error))
 
 
@@ -5481,8 +5493,9 @@ def _optim_schedule_device(owner: String, device: String, n: Int, keys: Int, kin
 
 def _optim_call_schedule_device(entry: MemberStatePtr, n: Int, kinds: Int, integers: Int) raises:
     """Lane w90a-forward (parity_c_optim test_schedule_devices 991: `opt.lr_schedule = <a device='cpu' schedule>` of a
-    device='gpu' optimizer on a GPU library): a call of THIS library's optimizer `entry` whose values `_c_named` REFUSED
-    (a schedule of the other library of the process is no live estimator state of this library, so the member's own
+    device='gpu' optimizer on a GPU library): a call of THIS library's optimizer `entry` whose values `_c_named` REFUSED,
+    or whose member door refused them (an admit method such as set_lr_schedule reads its keywords there: lane
+    w98-optim-schedule, the `_call_named_body` except) (a schedule of the other library of the process is no live estimator state of this library, so the member's own
     rule, training/optim_member.mojo `_schedule_device_agrees`, never ran) is refused in the rule's words when one of
     its ESTIMATOR values is a schedule (MEMBER_FAMILY_NN_SCHEDULE) constructed with another explicit device than the
     optimizer's own (core/meta_nested_device.mojo `optim_schedule_device_check`); else the reader's refusal stands.
