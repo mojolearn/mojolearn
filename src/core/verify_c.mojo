@@ -1,13 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE VERIFY THROUGH THE C FUNCTIONS (lane w110-verify-c-interface, 2026-12-14; Andrew: "verify tests at the C
-INTERFACE, in ONE fit per lane"; docs/plans/VERIFY_THROUGH_THE_PUBLIC_FUNCTIONS.md). A verify lane hands its inputs
-over AS A CALLER DOES (raw arrays with rows, cols and dtype words; settings as the named-value arrays of
-capi/mojolearn_core.h "NAMED VALUES"; earlier states as handles) to THE EXPORTED C FUNCTIONS every adapter calls
-(mojolearn_estimator_new_named / _new_with_handles, mojolearn_estimator_grid, mojolearn_member_fit,
-mojolearn_member_digest, mojolearn_member_free, mojolearn_function_call, mojolearn_result_free), so the lane's digest
-proves the C layer's
-decoding (capi/mojolearn_core_capi.mojo `_c_named`, `_call_named_body`'s views and words, `_c_views`) AND the core
-together, on the column. core/verify_run.mojo calls the wrappers below; its module note says which lanes take them.
+"""THE VERIFY THROUGH THE C FUNCTIONS (lane w110-verify-c-interface, finished by lane w110f-verify-c-interface,
+2026-12-14; Andrew: "verify tests at the C INTERFACE, in ONE fit per lane"; AGENTS.md part 2 "All testing is in verify,
+at the C interface"; docs/plans/VERIFY_THROUGH_THE_PUBLIC_FUNCTIONS.md). A verify lane hands its inputs over AS A CALLER
+DOES (raw arrays with rows, cols and dtype words; settings as the named-value arrays of capi/mojolearn_core.h "NAMED
+VALUES"; earlier states as handles; a method's arrays as its array block) to THE EXPORTED C FUNCTIONS every adapter
+calls, so the lane's digest proves the C layer's decoding (capi/mojolearn_core_capi.mojo `_c_named`,
+`_call_named_body`'s views and words, `_c_views`, the array block) AND the core together, on the column.
+core/verify_run.mojo calls the wrappers below for EVERY step of EVERY lane: the verify has one path.
+
+THE ENTRIES (VERIFY_C_*, in the slot's order): mojolearn_estimator_new_named / _new_with_handles (a construction),
+mojolearn_member_fit (a plain fit), mojolearn_member_digest, mojolearn_member_free, mojolearn_function_call,
+mojolearn_result_free, mojolearn_estimator_grid, mojolearn_member_call_named (a method call, a fit given handles, an
+array block or a fit output), mojolearn_estimator_set_params, mojolearn_model_save, mojolearn_model_load_as,
+mojolearn_result_digest, mojolearn_estimator_get_param / _param_names / _get_param_sizes / _get_param_items (a lane's
+get_params reads) and mojolearn_estimator_attribute (a TEXT attribute a lane's value names).
 
 WHERE THE ENTRIES COME FROM (the layering: only capi/ imports capi/, and core/verify_run.mojo is core, compiled into
 the front). The C root PUBLISHES the addresses of its own entries into THIS library's slot (capi/mojolearn_core_capi.mojo
@@ -17,13 +23,16 @@ late-bound entry exists), the same mechanism core/member_late_entry.mojo uses fo
 the calls go through those addresses with the C entries' own words (core/column_forward.mojo `column_call*`, the form
 the CPU column's forward uses). So the core imports nothing of capi/, and in a SPLIT library the addresses are the
 FRONT's entries, whose calls reach a lane's family through the front's resolver and seams exactly as a caller's call
-does. A process whose image holds no C root never published the table: every wrapper refuses in words (no core
-fallback: the verify has one path for each lane).
+does (the evidence unit, which compiles this module too, reads the same slot by its name). A process whose image holds
+no C root never published the table: every wrapper refuses in words (no core fallback), so every lane of such a
+program reads REFUSED with those words until it publishes (checks/native_tests/verify_lane_faults.mojo does).
 
 THE SLOT. One process-wide named slot per (vendor, numeric mode) of the library (core/shared_slot.mojo: a name is
 shared by every module of the process, so a CPU and a GPU library, or an identical and a fast one, each keep their own
 entries and never call another library's), as core/member_late_entry.mojo keeps them. Written with release stores,
-read with acquire loads; a repeated publication writes the same words.
+read with acquire loads, no lock: the words are written once per library per process (a repeated publication, also a
+concurrent one from a second thread, writes the same words), the FIRST word last, so a reader that sees it published
+sees every entry.
 
 THE NAMED VALUES (`_CNamed`): a call's keys and core `SchemaValue`s in the C form the entries decode, value kind by
 value kind, the inverse of capi `_c_named_into` (the form src/mojo_api/capi_pack.mojo `CNamed` writes for the Mojo
@@ -31,14 +40,19 @@ adapter; restated here for the core's own SchemaValue, because the core cannot i
 are passed BY ADDRESS (its numbers, exact words, handles, node words: the caller keeps the values alive and unchanged
 until the entry returns); only texts are laid out (each needs its NUL). The kinds the verify tables hold
 (core/verify_decode.mojo `verify_value_decode`) all have a form; ESTIMATOR / ESTIMATOR_LIST values carry the handles
-of states the lane made. `verify_c_values_carried` answers whether a value list has a C form at all (a NUMBERS tuple
-the C decoder caps at 4096 doubles, a LENT view, a kind of no form): such a lane keeps the core's steps, listed.
+of states the lane made. A value with no C form (a NUMBERS tuple the C decoder caps at 4096 doubles, a LENT view, a
+kind no table holds) is refused in words naming the lane's value: no caller can hand it over either.
+
+THREADS. A wrapper is one C call on the calling thread; the C entry takes the locks a caller's call takes
+(core/process_lock.mojo: the process lock for a kind without MEMBER_GIL_FREE, re-entrant on the verify's own thread,
+which holds it; nothing for a GIL_FREE kind, which is what a verify pool lane and the loopback peer's thread call).
+The last refusal is the calling thread's (core/last_error.mojo).
 
 COST: nothing on any other path (only the verify calls these, and the C root's publication is one slot fetch and one
 acquire load per verify entry call once published). Per lane: one construction, one fit, one digest and one free
-through the C entries (or one function call), plus the C decoding of the lane's few values and its tiny arrays.
-Serial by nature per call: each wrapper is one C call of one lane; the lanes themselves run on the verify's pool
-(core/core_verify.mojo PARALLEL PLAN).
+through the C entries (or one function call; a method call's lane one call more), plus the C decoding of the lane's
+few values and its tiny arrays. Serial by nature per call: each wrapper is one C call of one lane; the lanes
+themselves run on the verify's pool (core/core_verify.mojo PARALLEL PLAN).
 """
 from std.atomic import Atomic, Ordering
 from std.memory import unsafe_memcpy
@@ -50,7 +64,10 @@ from core.member_schema_types import (
     SCHEMA_VALUE_BYTES, SCHEMA_INTEGERS_BOOLS,
 )
 from core.last_error import last_error_get
-from core.column_forward import column_call2, column_call5, column_call10, column_call11, column_call23, column_call27
+from core.column_forward import (
+    column_call2, column_call5, column_call6, column_call9, column_call10, column_call11, column_call23,
+    column_call27, column_call36,
+)
 
 comptime _WORDS = "mojolearn core verify: "
 
@@ -59,6 +76,8 @@ comptime _WORDS = "mojolearn core verify: "
 comptime VerifyC1 = def(Int) thin abi("C") -> Int
 comptime VerifyC2 = def(Int, Int) thin abi("C") -> Int
 comptime VerifyC5 = def(Int, Int, Int, Int, Int) thin abi("C") -> Int
+comptime VerifyC6 = def(Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
+comptime VerifyC9 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC10 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC11 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC23 = def(
@@ -68,6 +87,10 @@ comptime VerifyC23 = def(
 comptime VerifyC27 = def(
     Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
     Int, Int, Int, Int, Int,
+) thin abi("C") -> Int
+comptime VerifyC36 = def(
+    Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
+    Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
 ) thin abi("C") -> Int
 
 #: The published entries, in the slot's order (capi/mojolearn_core_capi.mojo `verify_publish_c_entries` writes them).
@@ -79,10 +102,20 @@ comptime VERIFY_C_FREE = 4  # mojolearn_member_free (VerifyC2)
 comptime VERIFY_C_FUNCTION_CALL = 5  # mojolearn_function_call (VerifyC23)
 comptime VERIFY_C_RESULT_FREE = 6  # mojolearn_result_free (VerifyC1)
 comptime VERIFY_C_GRID = 7  # mojolearn_estimator_grid (VerifyC10)
-comptime VERIFY_C_ENTRIES = 8
+comptime VERIFY_C_CALL_NAMED = 8  # mojolearn_member_call_named (VerifyC36)
+comptime VERIFY_C_SET_PARAMS = 9  # mojolearn_estimator_set_params (VerifyC9)
+comptime VERIFY_C_MODEL_SAVE = 10  # mojolearn_model_save (VerifyC5)
+comptime VERIFY_C_MODEL_LOAD_AS = 11  # mojolearn_model_load_as (VerifyC6)
+comptime VERIFY_C_RESULT_DIGEST = 12  # mojolearn_result_digest (VerifyC5)
+comptime VERIFY_C_GET_PARAM = 13  # mojolearn_estimator_get_param (VerifyC9)
+comptime VERIFY_C_PARAM_NAMES = 14  # mojolearn_estimator_param_names (VerifyC6)
+comptime VERIFY_C_GET_PARAM_SIZES = 15  # mojolearn_estimator_get_param_sizes (VerifyC5)
+comptime VERIFY_C_GET_PARAM_ITEMS = 16  # mojolearn_estimator_get_param_items (VerifyC10)
+comptime VERIFY_C_ATTRIBUTE = 17  # mojolearn_estimator_attribute (VerifyC9)
+comptime VERIFY_C_ENTRIES = 18
 
-#: The C interface's words this module writes (capi/capi_abi.mojo; restated so the core imports nothing of capi/: the
-#: C root asserts each equal to its own in `verify_publish_c_entries`).
+#: The C interface's words this module writes (capi/capi_abi.mojo and capi/mojolearn_core.h; restated so the core
+#: imports nothing of capi/: the C root asserts each equal to its own in `verify_publish_c_entries`).
 comptime VERIFY_C_OK = 0  # CAPI_OK
 comptime VERIFY_C_NOTICED = 3  # CAPI_NOTICED: a success that left a warning
 comptime VERIFY_C_VALUE_INTEGERS = 11  # CAPI_VALUE_INTEGERS
@@ -90,12 +123,16 @@ comptime VERIFY_C_VALUE_TEXTS = 12  # CAPI_VALUE_TEXTS
 comptime VERIFY_C_VALUE_TREE = 16  # CAPI_VALUE_TREE
 comptime VERIFY_C_VALUE_BYTES = 15  # CAPI_VALUE_BYTES
 comptime VERIFY_C_VALUE_BOOLS = 128  # CAPI_VALUE_BOOLS
-comptime VERIFY_C_X_STEPS_SHIFT = 16  # CAPI_X_STEPS_SHIFT: X's step count in a fit's flags
+comptime VERIFY_C_X_STEPS_SHIFT = 16  # CAPI_X_STEPS_SHIFT: X's step count in a fit's or a call's flags
+comptime VERIFY_C_DTYPE_TEXT = 5  # SCHEMA_DTYPE_TEXT (MOJOLEARN_DTYPE_TEXT): a TEXT attribute's dtype word
+#: MOJOLEARN_DEVICE_DEFAULT (capi/mojolearn_core.h; core/member_route_rule.mojo MEMBER_ROUTE_DEVICE_DEFAULT): a model
+#: file is loaded on this library's column
+comptime VERIFY_C_DEVICE_DEFAULT = 2
+#: The reserved INT keyword of a named fit: its class count (capi `_take_classes`; y holds int32 codes 0 .. count-1)
+comptime VERIFY_C_CLASSES_KEYWORD = "__classes__"
 #: The C decoder's caps (capi `_c_named_into`): a NUMBERS tuple, an ARRAY / DICT / INTEGERS / BYTES value
 comptime _NUMBERS_MAX = 4096
 comptime _ELEMENTS_MAX = 16777216
-#: MOJOLEARN_DTYPE_F32 (core/member_abi.mojo MEMBER_F32): the weights' dtype word of a fit given no weights
-comptime _F32 = 0
 
 
 struct VerifyCEntries(Defaultable, Movable):
@@ -145,33 +182,42 @@ def _slot() raises -> _EntriesPtr:
 def verify_c_published() raises -> Bool:
     """Whether this library's C entries are published (one acquire load of the first word): the C root's early-out."""
     var slot = _slot()
+    if len(slot[].words) < VERIFY_C_ENTRIES:
+        return False  # (a slot another build of this module made shorter: `verify_c_publish` refuses it in words)
     var words = _WordPtr(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     return Int(Atomic.load[ordering=Ordering.ACQUIRE](words)) != 0
 
 
-def verify_c_publish(new_named: Int, new_with_handles: Int, fit: Int, digest: Int, state_free: Int,
-                     function_call: Int, result_free: Int, grid: Int) raises:
-    """THE PUBLICATION (the C root's `verify_publish_c_entries`, the addresses of its own exported entries): written
-    once per library per process (a repeat writes the same words). The first word is written LAST, so a reader that
-    sees it published sees every entry."""
-    var given: List[Int] = [new_named, new_with_handles, fit, digest, state_free, function_call, result_free, grid]
-    for j in range(VERIFY_C_ENTRIES):  # small-loop(the eight entries, once per publication)
-        if given[j] == 0:
+def verify_c_publish(addresses: List[Int]) raises:
+    """THE PUBLICATION (the C root's `verify_publish_c_entries`: the addresses of its own exported entries, one per
+    VERIFY_C_* in that order): written once per library per process (a repeat, also from a second thread at the same
+    time, writes the same words). The first word is written LAST, so a reader that sees it published sees every
+    entry."""
+    if len(addresses) != VERIFY_C_ENTRIES:
+        raise Error("RuntimeError: " + _WORDS + "the C root published " + String(len(addresses)) + " entries, the "
+            + "verify calls " + String(VERIFY_C_ENTRIES))
+    for j in range(VERIFY_C_ENTRIES):  # small-loop(the entries, once per publication)
+        if addresses[j] == 0:
             raise Error("RuntimeError: " + _WORDS + "the C root published no address for entry " + String(j))
     var slot = _slot()
+    if len(slot[].words) < VERIFY_C_ENTRIES:
+        raise Error("RuntimeError: " + _WORDS + "this process holds a verify entry table of " + String(len(slot[].words))
+            + " words, made by another build of the library (this one publishes " + String(VERIFY_C_ENTRIES) + ")")
     var words = _WordPtr(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var left = VERIFY_C_ENTRIES
-    while left > 0:  # small-loop(the eight entries, the first word last)
+    while left > 0:  # small-loop(the entries, the first word last)
         left -= 1
-        Atomic.store[ordering=Ordering.RELEASE](words + left, Int64(given[left]))
+        Atomic.store[ordering=Ordering.RELEASE](words + left, Int64(addresses[left]))
 
 
 def _entry(which: Int) raises -> Int:
     """The published address of entry `which`, refused in words when the C root never published the table (a process
     whose image holds no C root: the verify runs through the C functions only). One slot fetch and one acquire load."""
     var slot = _slot()
-    var words = _WordPtr(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](words + which))
+    var address = 0
+    if which >= 0 and which < len(slot[].words):
+        var words = _WordPtr(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+        address = Int(Atomic.load[ordering=Ordering.ACQUIRE](words + which))
     if address == 0:
         raise Error("RuntimeError: " + _WORDS + "a verify lane runs through the C library's functions, and this "
             + "process's C library published none (run the verify through mojolearn_verify_run or a verify command "
@@ -223,15 +269,24 @@ def _c_text(text: String) -> List[UInt8]:
     return out^
 
 
+def _text_of(bytes: List[UInt8], n: Int) -> String:
+    """The first `n` bytes of `bytes` (a C entry's answer) as a String. Once per text read."""
+    var kept = List[UInt8](capacity=max(n, 1))
+    for i in range(min(n, len(bytes))):  # small-loop(one short answer's bytes)
+        kept.append(bytes[i])
+    return String(StringSlice(unsafe_from_utf8=Span(kept)))
+
+
 # ---- the named values in the C form (capi/mojolearn_core.h "NAMED VALUES"; capi `_c_named_into`)
 
 
 def verify_c_values_carried(values: List[SchemaValue], handles_ok: Bool) -> Bool:
     """Whether every value of `values` has a C form `_CNamed.add` writes and the C decoder admits: the kinds of the
     verify tables (core/verify_decode.mojo), a NUMBERS tuple of at most 4096 doubles (its exact form, INTEGERS, any
-    length up to the decoder's cap), no LENT view; a TREE, BYTES, ESTIMATOR or ESTIMATOR_LIST value only where the
-    entry takes `handles` (`handles_ok`: a construction with handles, a function call; never a fit's keywords). A
-    scan of the lane's few values, once per lane run."""
+    length up to the decoder's cap), a DICT of text keys with one number per key, no LENT view; a TREE, BYTES,
+    ESTIMATOR or ESTIMATOR_LIST value only where the entry takes `handles` (`handles_ok`: a construction with handles,
+    a named call, a function call; never mojolearn_member_fit's keywords). A scan of the lane's few values, once per
+    call that has named values."""
     for i in range(len(values)):  # small-loop(the lane's values: a few)
         ref v = values[i]
         var kind = v.kind
@@ -247,12 +302,29 @@ def verify_c_values_carried(values: List[SchemaValue], handles_ok: Bool) -> Bool
             elif len(v.numbers) > _NUMBERS_MAX:
                 return False
             continue
-        if kind == SCHEMA_VALUE_ARRAY or kind == SCHEMA_VALUE_DICT:
-            if len(v.numbers) > 2 * _ELEMENTS_MAX or len(v.exact) > _ELEMENTS_MAX:
+        if kind == SCHEMA_VALUE_ARRAY:
+            if len(v.numbers) > _ELEMENTS_MAX or len(v.exact) > _ELEMENTS_MAX:
                 return False
             continue
-        if (kind == VERIFY_C_VALUE_TREE or kind == SCHEMA_VALUE_BYTES or kind == SCHEMA_VALUE_ESTIMATOR
-                or kind == SCHEMA_VALUE_ESTIMATOR_LIST):
+        if kind == SCHEMA_VALUE_DICT:
+            # text keys: the decoder reads one double per key at the values' address; numeric keys: n keys, n values
+            if len(v.keys) > 0 and len(v.numbers) != len(v.keys):
+                return False
+            if len(v.texts) > 0 and len(v.texts) != len(v.keys):
+                return False
+            if len(v.keys) > _ELEMENTS_MAX or len(v.numbers) > 2 * _ELEMENTS_MAX:
+                return False
+            continue
+        if kind == SCHEMA_VALUE_BYTES:
+            if not handles_ok or len(v.exact) != len(v.texts):
+                return False  # (the decoder reads one int64 length per item)
+            continue
+        if kind == VERIFY_C_VALUE_TREE:
+            # n nodes: 2n words, n doubles, n texts (the decoder reads them by n)
+            if not handles_ok or len(v.exact) != 2 * len(v.numbers) or len(v.texts) != len(v.numbers):
+                return False
+            continue
+        if kind == SCHEMA_VALUE_ESTIMATOR or kind == SCHEMA_VALUE_ESTIMATOR_LIST:
             if not handles_ok:
                 return False
             continue
@@ -298,6 +370,11 @@ def _address_f64(values: List[Float64]) -> Int:
 
 @always_inline
 def _address_i64(values: List[Int64]) -> Int:
+    return Int(values.unsafe_ptr()) if len(values) > 0 else 0
+
+
+@always_inline
+def _address_int(values: List[Int]) -> Int:
     return Int(values.unsafe_ptr()) if len(values) > 0 else 0
 
 
@@ -469,13 +546,22 @@ struct _CNamed(Movable):
 
 
 def _c_named(keys: List[String], values: List[SchemaValue], handles_ok: Bool) raises -> _CNamed:
-    """`keys` and `values` (one key per value) in the C form; refused in words when a value has none
+    """`keys` and `values` (one key per value) in the C form; refused in words naming the first value that has none
     (`verify_c_values_carried`). Once per call that has named values; none allocates nothing."""
     var n = len(values)
     if len(keys) != n:
         raise Error("RuntimeError: " + _WORDS + String(len(keys)) + " keys for " + String(n) + " values")
     if not verify_c_values_carried(values, handles_ok):
-        raise Error("RuntimeError: " + _WORDS + "a value of the lane has no form the C entry takes")
+        var which = String("")
+        for i in range(n):  # small-loop(the call's values, refusal path only)
+            var one = List[SchemaValue]()
+            one.append(values[i].copy())
+            if not verify_c_values_carried(one, handles_ok):
+                which = keys[i].copy()
+                break
+        raise Error("RuntimeError: " + _WORDS + "the value '" + which + "' has no form the C entry takes (a tuple of "
+            + "more than " + String(_NUMBERS_MAX) + " numbers, a lent view, a state where the entry takes no handles, "
+            + "or a kind no caller hands over)")
     var out = _CNamed(keys)
     for i in range(n):  # small-loop(the call's values)
         out.add(i, values[i])
@@ -488,7 +574,8 @@ def _c_named(keys: List[String], values: List[SchemaValue], handles_ok: Bool) ra
 def verify_c_new(name: String, keys: List[String], values: List[SchemaValue], mut family: Int) raises -> Int:
     """Estimator `name` made by name through mojolearn_estimator_new_named (or, when a value names states or needs
     `handles`, mojolearn_estimator_new_with_handles), as a caller makes it: its state handle, the family the entry
-    answered into `family`. Refused in the caller's words. Once per construction."""
+    answered into `family` (the one every later call of the state names). Refused in the caller's words. Once per
+    construction."""
     var named = _c_named(keys, values, True)
     var text = _c_text(name)
     var out = List[Int64](length=2, fill=Int64(0))  # *family, *state
@@ -505,7 +592,7 @@ def verify_c_new(name: String, keys: List[String], values: List[SchemaValue], mu
     _ = len(text)  # read through their addresses during the call (AGENTS.md part 6)
     _ = len(named.words)
     _ = len(named.text_store)
-    _ = named.keys.n
+    _ = len(named.keys.words)
     _ = len(values)
     _check(rc)
     family = Int(out[0])
@@ -517,23 +604,77 @@ def verify_c_new(name: String, keys: List[String], values: List[SchemaValue], mu
 
 
 def verify_c_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_dtype: Int, y: Int, y_rows: Int,
-                 y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int, classes: Int, flags: Int,
-                 keys: List[String], values: List[SchemaValue]) raises:
+                 y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int, weights_dtype: Int, classes: Int,
+                 flags: Int, keys: List[String], values: List[SchemaValue]) raises:
     """mojolearn_member_fit of C state `state` as a caller fits it: X `rows` x `cols` of `x_dtype` at `x` (0: none), y
-    `y_rows` x `y_cols` of `y_dtype` at `y` (0: none), `weights_len` float32 weights at `weights` (0: none), `classes`
-    the y role word (a code count, 0, MOJOLEARN_CLASSES_LABELS), `flags` 0 or MOJOLEARN_OP_PARTIAL_FIT with X's step
-    count (MOJOLEARN_X_STEPS), the fit's keywords as named values (no handles: the fit entry takes none); no fit output.
-    Refused in the caller's words. Once per fit."""
+    `y_rows` x `y_cols` of `y_dtype` at `y` (0: none), `weights_len` weights of `weights_dtype` (float32 or float64)
+    at `weights` (0: none), `classes` the y role word (a code count, 0, MOJOLEARN_CLASSES_LABELS, MOJOLEARN_CLASSES_GIVEN),
+    `flags` 0 or MOJOLEARN_OP_PARTIAL_FIT with X's step count (MOJOLEARN_X_STEPS), the fit's keywords as named values
+    (no handles: the fit entry takes none; such a fit is `verify_c_call`'s); no fit output. Refused in the caller's
+    words. Once per fit."""
     var named = _c_named(keys, values, False)
     var rc = column_call27(_entry(VERIFY_C_FIT), family, state, x, rows, cols, x_dtype, y, y_rows, y_cols, y_dtype,
-                           weights, weights_len, _F32, classes, flags, 0, 0, 0, 0, 0, named.n, named.keys_at(),
-                           named.kinds_at(), named.numbers_at(), named.integers_at(), named.texts_at(),
-                           named.tuples_at())
+                           weights, weights_len, weights_dtype, classes, flags, 0, 0, 0, 0, 0, named.n,
+                           named.keys_at(), named.kinds_at(), named.numbers_at(), named.integers_at(),
+                           named.texts_at(), named.tuples_at())
     _ = len(named.words)  # read through their addresses during the call
     _ = len(named.text_store)
-    _ = named.keys.n
+    _ = len(named.keys.words)
     _ = len(values)
     _check(rc)
+
+
+def verify_c_call(family: Int, state: Int, op: Int, x: Int, rows: Int, cols: Int, x_dtype: Int, y: Int, y_rows: Int,
+                  y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int, weights_dtype: Int, keys: List[String],
+                  values: List[SchemaValue], array_keys: List[String], datas: List[Int], ranks: List[Int64],
+                  shapes: List[Int], dtypes: List[Int64], dst: Int, dst_rank: Int, dst_shape: Int, dst_dtype: Int,
+                  flags: Int) raises -> Int:
+    """mojolearn_member_call_named of C state `state` as a caller calls it: operation `op` (a method's operation; FIT
+    or PARTIAL_FIT for a fit that needs this entry: keywords naming states, an array block, a fit output), X, y and
+    the weights as `verify_c_fit` takes them, the keywords as named values (handles allowed), the ARRAY BLOCK as
+    element addresses `datas`, ranks, extents addresses `shapes` and dtype words (each array read, or written, in
+    place; 0 an absent optional array), named by `array_keys` (one name per array) or, `array_keys` empty, positional
+    in the method's declared order, `flags` the method's query + 1 (a FIT: its fit output) with X's step count.
+    `dst` 0: no output buffer and a RESULT asked (every output kept by the core under its name): its handle (free it
+    with `verify_c_result_free`; 0 when the call kept none). `dst` not 0: ONE output buffer (output 0) of `dst_rank`
+    with its extents at `dst_shape` and dtype word `dst_dtype`, written by the call, a RESULT asked beside it. Refused
+    in the caller's words. Once per call."""
+    var n_arrays = len(datas)
+    if (len(ranks) != n_arrays or len(shapes) != n_arrays or len(dtypes) != n_arrays
+            or (len(array_keys) != 0 and len(array_keys) != n_arrays)):
+        raise Error("RuntimeError: " + _WORDS + "a call's array block is not one word per array")
+    var named = _c_named(keys, values, True)
+    var akeys = _CKeys(array_keys)
+    # [0 *result | 1 *value (a float64 word) | 2 dsts[0] | 3 dst_ranks[0] | 4 dst_shapes[0] | 5 dst_dtypes[0]]
+    var out = List[Int64](length=6, fill=Int64(0))
+    out[2] = Int64(dst)
+    out[3] = Int64(dst_rank)
+    out[4] = Int64(dst_shape)
+    out[5] = Int64(dst_dtype)
+    var at = Int(out.unsafe_ptr())
+    var n_dst = 1 if dst != 0 else 0
+    var rc = column_call36(_entry(VERIFY_C_CALL_NAMED), family, state, op, x, rows, cols, x_dtype, y, y_rows, y_cols,
+                           y_dtype, weights, weights_len, weights_dtype, named.n, named.keys_at(), named.kinds_at(),
+                           named.numbers_at(), named.integers_at(), named.texts_at(), named.tuples_at(),
+                           named.handles_at(), n_arrays, akeys.keys_at(), _address_int(datas), _address_i64(ranks),
+                           _address_int(shapes), _address_i64(dtypes), n_dst, at + 16 if n_dst > 0 else 0,
+                           at + 24 if n_dst > 0 else 0, at + 32 if n_dst > 0 else 0, at + 40 if n_dst > 0 else 0,
+                           flags, at + 8, at)
+    _ = len(named.words)  # read through their addresses during the call (AGENTS.md part 6)
+    _ = len(named.text_store)
+    _ = len(named.keys.words)
+    _ = len(akeys.words)
+    _ = len(values)
+    _ = len(datas)
+    _ = len(ranks)
+    _ = len(shapes)
+    _ = len(dtypes)
+    var handle = Int(out[0])
+    _ = len(out)  # written through its address above
+    if rc != VERIFY_C_OK and rc != VERIFY_C_NOTICED:
+        verify_c_result_free(handle)  # (a refused call answers no RESULT: 0, nothing freed)
+        raise Error(verify_c_refusal())
+    return handle
 
 
 def verify_c_digest(family: Int, state: Int) raises -> String:
@@ -548,11 +689,29 @@ def verify_c_digest(family: Int, state: Int) raises -> String:
     _ = len(length)  # written through its address above
     if n <= 0 or n >= len(buf):
         raise Error("RuntimeError: " + _WORDS + "mojolearn_member_digest answered a digest of " + String(n) + " bytes")
-    var kept = List[UInt8](capacity=n)
-    for i in range(n):  # small-loop(the 64 hex digits of one digest)
-        kept.append(buf[i])
+    var hex = _text_of(buf, n)
     _ = len(buf)  # written through its address above
-    return String(StringSlice(unsafe_from_utf8=Span(kept)))
+    return hex^
+
+
+def verify_c_result_digest(result: Int, name: String) raises -> String:
+    """The digest of RESULT `result` under `name` ("<class>.<method>", a function's path) through
+    mojolearn_result_digest (64 lowercase hex digits over its fields in name order), as a caller reads it. Refused in
+    the caller's words. Once per digested RESULT."""
+    var text = _c_text(name)
+    var buf = List[UInt8](length=65, fill=UInt8(0))
+    var length = List[Int64](length=1, fill=Int64(0))
+    var rc = column_call5(_entry(VERIFY_C_RESULT_DIGEST), result, Int(text.unsafe_ptr()), Int(buf.unsafe_ptr()),
+                          len(buf), Int(length.unsafe_ptr()))
+    _ = len(text)  # read through its address during the call
+    _check(rc)
+    var n = Int(length[0])
+    _ = len(length)  # written through its address above
+    if n <= 0 or n >= len(buf):
+        raise Error("RuntimeError: " + _WORDS + "mojolearn_result_digest answered a digest of " + String(n) + " bytes")
+    var hex = _text_of(buf, n)
+    _ = len(buf)  # written through its address above
+    return hex^
 
 
 def verify_c_free(family: Int, state: Int) raises:
@@ -575,9 +734,64 @@ def verify_c_grid(state: Int, which: Int, key: String, values: List[SchemaValue]
     _ = len(text)  # read through their addresses during the call
     _ = len(named.words)
     _ = len(named.text_store)
-    _ = named.keys.n
+    _ = len(named.keys.words)
     _ = len(values)
     _check(rc)
+
+
+def verify_c_set_params(state: Int, keys: List[String], values: List[SchemaValue]) raises:
+    """set_params of C state `state` through mojolearn_estimator_set_params, as a caller sets them: the named values
+    (handles allowed). Refused in the caller's words (an unknown name, a refused value). Once per set_params."""
+    var named = _c_named(keys, values, True)
+    var rc = column_call9(_entry(VERIFY_C_SET_PARAMS), state, named.n, named.keys_at(), named.kinds_at(),
+                          named.numbers_at(), named.integers_at(), named.texts_at(), named.tuples_at(),
+                          named.handles_at())
+    _ = len(named.words)  # read through their addresses during the call
+    _ = len(named.text_store)
+    _ = len(named.keys.words)
+    _ = len(values)
+    _check(rc)
+
+
+def verify_c_model_bytes(family: Int, state: Int) raises -> List[UInt8]:
+    """The model file's bytes of fitted C state `state` through mojolearn_model_save's two calls, as a caller saves it
+    (buf NULL sizes the file and keeps it on the state; the second call copies it). Refused in the caller's words (an
+    unfitted state, a class with no model file). Once per saved state."""
+    var length = List[Int64](length=1, fill=Int64(0))
+    _check(column_call5(_entry(VERIFY_C_MODEL_SAVE), family, state, 0, 0, Int(length.unsafe_ptr())))
+    var n = Int(length[0])
+    if n <= 0:
+        raise Error("RuntimeError: " + _WORDS + "mojolearn_model_save answered a model file of " + String(n) + " bytes")
+    var bytes = List[UInt8](length=n, fill=UInt8(0))
+    _check(column_call5(_entry(VERIFY_C_MODEL_SAVE), family, state, Int(bytes.unsafe_ptr()), n,
+                        Int(length.unsafe_ptr())))
+    if Int(length[0]) != n:
+        raise Error("RuntimeError: " + _WORDS + "mojolearn_model_save answered " + String(Int(length[0]))
+            + " bytes at its copy call, " + String(n) + " at its sizing call")
+    _ = len(length)  # written through its address above
+    return bytes^
+
+
+def verify_c_model_load(bytes: List[UInt8], expected: String, mut family: Int) raises -> Int:
+    """A fitted state from model file `bytes` through mojolearn_model_load_as on this library's column
+    (MOJOLEARN_DEVICE_DEFAULT), as a caller loads it: `expected` the class it must be ("": any); its handle (free it
+    with `verify_c_free`), the family the entry answered into `family`. Refused in the caller's words. Once per
+    load."""
+    var text = _c_text(expected)
+    var out = List[Int64](length=2, fill=Int64(0))  # *family, *state
+    var at = Int(out.unsafe_ptr())
+    var rc = column_call6(_entry(VERIFY_C_MODEL_LOAD_AS), Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes),
+                          VERIFY_C_DEVICE_DEFAULT, Int(text.unsafe_ptr()) if expected.byte_length() > 0 else 0, at,
+                          at + 8)
+    _ = len(text)  # read through their addresses during the call
+    _ = len(bytes)
+    _check(rc)
+    family = Int(out[0])
+    var state = Int(out[1])
+    _ = len(out)  # written through its address above
+    if state == 0:
+        raise Error("RuntimeError: " + _WORDS + "mojolearn_model_load_as answered no state")
+    return state
 
 
 def verify_c_function_call(function: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],
@@ -596,29 +810,28 @@ def verify_c_function_call(function: Int, keys: List[String], values: List[Schem
     var result = List[Int64](length=1, fill=Int64(0))
     var rc = column_call23(_entry(VERIFY_C_FUNCTION_CALL), function, named.n, named.keys_at(), named.kinds_at(),
                            named.numbers_at(), named.integers_at(), named.texts_at(), named.tuples_at(),
-                           named.handles_at(), n_arrays, akeys.keys_at(),
-                           Int(datas.unsafe_ptr()) if n_arrays > 0 else 0,
-                           Int(ranks.unsafe_ptr()) if n_arrays > 0 else 0,
-                           Int(shapes.unsafe_ptr()) if n_arrays > 0 else 0,
-                           Int(dtypes.unsafe_ptr()) if n_arrays > 0 else 0,
-                           0, 0, 0, 0, 0, scalars, n_scalars, Int(result.unsafe_ptr()))
+                           named.handles_at(), n_arrays, akeys.keys_at(), _address_int(datas), _address_i64(ranks),
+                           _address_int(shapes), _address_i64(dtypes), 0, 0, 0, 0, 0, scalars, n_scalars,
+                           Int(result.unsafe_ptr()))
     _ = len(named.words)  # read through their addresses during the call
     _ = len(named.text_store)
-    _ = named.keys.n
-    _ = akeys.n
+    _ = len(named.keys.words)
+    _ = len(akeys.words)
     _ = len(values)
     _ = len(datas)
     _ = len(ranks)
     _ = len(shapes)
     _ = len(dtypes)
-    _check(rc)
     var handle = Int(result[0])
     _ = len(result)  # written through its address above
+    if rc != VERIFY_C_OK and rc != VERIFY_C_NOTICED:
+        verify_c_result_free(handle)  # (a refused call answers no RESULT: 0, nothing freed)
+        raise Error(verify_c_refusal())
     return handle
 
 
 def verify_c_result_free(result: Int):
-    """Free RESULT `result` through mojolearn_result_free (the states it owns with it), as a caller frees it; 0:
+    """Free RESULT `result` through mojolearn_result_free (the folds states it owns with it), as a caller frees it; 0:
     nothing. Never raises (a release path: an unpublished table leaves the RESULT to the process)."""
     if result == 0:
         return
@@ -626,3 +839,112 @@ def verify_c_result_free(result: Int):
         _ = _call1(_entry(VERIFY_C_RESULT_FREE), result)
     except:
         pass
+
+
+# ---- a lane's reads of a state: get_params and a TEXT attribute
+
+
+def verify_c_param_names(state: Int) raises -> String:
+    """scikit-learn's get_params(deep=False) keys of C state `state` through mojolearn_estimator_param_names, as a
+    caller reads them: "<count>" then each key on its own line. Refused in the caller's words. Once per such read."""
+    var words = List[Int64](length=2, fill=Int64(0))  # *length, *count
+    var at = Int(words.unsafe_ptr())
+    _check(column_call6(_entry(VERIFY_C_PARAM_NAMES), state, 0, 0, 0, at, at + 8))
+    var n = Int(words[0])
+    var buf = List[UInt8](length=n + 1, fill=UInt8(0))
+    _check(column_call6(_entry(VERIFY_C_PARAM_NAMES), state, 0, Int(buf.unsafe_ptr()), len(buf), at, at + 8))
+    var count = Int(words[1])
+    _ = len(words)  # written through its address above
+    var joined = _text_of(buf, n)
+    _ = len(buf)  # written through its address above
+    return String(count) + "\n" + joined.replace(chr(31), "\n")
+
+
+def verify_c_param_text(state: Int, key: String) raises -> String:
+    """scikit-learn's get_params()[key] of C state `state` as a caller reads it (mojolearn_estimator_get_param, then
+    mojolearn_estimator_get_param_sizes and mojolearn_estimator_get_param_items for its elements), written as one
+    text a lane hashes: "<kind>:<integer>:<number's word>:<text>", then each element's float64 word after ",", each
+    exact integer after ";" and the joined names after "#". A STATE's handle differs per run, so of an ESTIMATOR value
+    only its kind is written, of an ESTIMATOR_LIST its count and names, and of a nested value (a TREE, whose nodes may
+    name states) its kind and node count. Refused in the caller's words (an unknown key). Once per named read."""
+    var name = _c_text(key)
+    var name_at = Int(name.unsafe_ptr())
+    # [0 kind | 1 number's word | 2 integer | 3 text length | 4 n_numbers | 5 n_integers | 6 texts length | 7 count |
+    #  8 texts length again]
+    var words = List[Int64](length=9, fill=Int64(0))
+    var at = Int(words.unsafe_ptr())
+    _check(column_call9(_entry(VERIFY_C_GET_PARAM), state, name_at, at, at + 8, at + 16, 0, 0, at + 24, 0))
+    var kind = Int(words[0])
+    var text_length = Int(words[3])
+    var text = List[UInt8](length=text_length + 1, fill=UInt8(0))
+    if text_length > 0:
+        _check(column_call9(_entry(VERIFY_C_GET_PARAM), state, name_at, 0, 0, 0, Int(text.unsafe_ptr()), len(text), 0,
+                            0))
+    var written = String(kind)
+    if kind == SCHEMA_VALUE_ESTIMATOR:
+        _ = len(name)
+        _ = len(words)
+        return written^
+    written += ":" + String(words[2]) + ":" + String(words[1]) + ":" + _text_of(text, text_length)
+    _ = len(text)  # written through its address above
+    if kind == VERIFY_C_VALUE_TREE:
+        _ = len(name)
+        _ = len(words)
+        return written^
+    _check(column_call5(_entry(VERIFY_C_GET_PARAM_SIZES), state, name_at, at + 32, at + 40, at + 48))
+    var n_numbers = Int(words[4])
+    var n_integers = Int(words[5])
+    var texts_length = Int(words[6])
+    var numbers = List[Int64](length=max(n_numbers, 1), fill=Int64(0))  # float64 words, read as their bits
+    var integers = List[Int64](length=max(n_integers, 1), fill=Int64(0))
+    var texts = List[UInt8](length=texts_length + 1, fill=UInt8(0))
+    _check(column_call10(_entry(VERIFY_C_GET_PARAM_ITEMS), state, name_at,
+                         Int(numbers.unsafe_ptr()) if n_numbers > 0 else 0, n_numbers,
+                         Int(integers.unsafe_ptr()) if n_integers > 0 else 0, n_integers,
+                         Int(texts.unsafe_ptr()) if texts_length > 0 else 0, len(texts) if texts_length > 0 else 0,
+                         at + 56, at + 64))
+    _ = len(name)  # read through its address during the calls
+    _ = len(words)  # written through its address above
+    for j in range(n_numbers):  # small-loop(the value's elements: a few)
+        written += "," + String(numbers[j])
+    if kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+        for j in range(n_integers):  # small-loop(the value's exact integers: a few)
+            written += ";" + String(integers[j])
+    else:
+        written += ";" + String(n_integers)  # the list's count, never its handles
+    if texts_length > 0:
+        written += "#" + _text_of(texts, texts_length)
+    _ = len(numbers)  # written through their addresses above
+    _ = len(integers)
+    _ = len(texts)
+    return written^
+
+
+def verify_c_attribute_text(class_name: String, state: Int, attribute: String) raises -> String:
+    """TEXT attribute `attribute` of C state `state` (a state of class `class_name`) through
+    mojolearn_estimator_attribute's two calls, as a caller reads it: its first value (the bytes up to the first NUL).
+    An attribute that is no TEXT, or holds none, is refused in words. Refused in the caller's words otherwise. Once
+    per attribute a lane's value names."""
+    var cls = _c_text(class_name)
+    var name = _c_text(attribute)
+    var words = List[Int64](length=3, fill=Int64(0))  # *rows, *cols (a TEXT's byte count), *dtype
+    var at = Int(words.unsafe_ptr())
+    _check(column_call9(_entry(VERIFY_C_ATTRIBUTE), Int(cls.unsafe_ptr()), state, Int(name.unsafe_ptr()), 0, 0, -1, at,
+                        at + 8, at + 16))
+    var n = Int(words[1])
+    if Int(words[2]) != VERIFY_C_DTYPE_TEXT or n <= 0:
+        raise Error("RuntimeError: " + _WORDS + class_name + "." + attribute + " is no TEXT attribute a lane value "
+            + "can name (dtype " + String(Int(words[2])) + ", " + String(n) + " bytes)")
+    var bytes = List[UInt8](length=n + 1, fill=UInt8(0))
+    _check(column_call9(_entry(VERIFY_C_ATTRIBUTE), Int(cls.unsafe_ptr()), state, Int(name.unsafe_ptr()),
+                        Int(bytes.unsafe_ptr()), n, -1, at, at + 8, at + 16))
+    _ = len(cls)  # read through their addresses during the calls
+    _ = len(name)
+    _ = len(words)  # written through its address above
+    var kept = List[UInt8](capacity=max(n, 1))
+    for i in range(n):  # small-loop(one attribute text's bytes, once per marked value)
+        if bytes[i] == 0:
+            break
+        kept.append(bytes[i])
+    _ = len(bytes)  # written through its address above
+    return String(StringSlice(unsafe_from_utf8=Span(kept)))

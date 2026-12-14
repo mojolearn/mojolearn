@@ -372,9 +372,10 @@ from core.verify_commands_entry import verify_commands_fn_entry_v1
 # lane w110-verify-c-interface: the verify's lanes call this library's exported entries through the table published by
 # `verify_publish_c_entries` (core/verify_c.mojo), and its words restated there are asserted here
 from core.verify_c import (
-    verify_c_publish, verify_c_published, VerifyC1, VerifyC2, VerifyC5, VerifyC10, VerifyC11, VerifyC23, VerifyC27,
+    verify_c_publish, verify_c_published, VerifyC1, VerifyC2, VerifyC5, VerifyC6, VerifyC9, VerifyC10, VerifyC11,
+    VerifyC23, VerifyC27, VerifyC36, VERIFY_C_ENTRIES,
     VERIFY_C_OK, VERIFY_C_NOTICED, VERIFY_C_VALUE_INTEGERS, VERIFY_C_VALUE_TEXTS, VERIFY_C_VALUE_TREE,
-    VERIFY_C_VALUE_BYTES, VERIFY_C_VALUE_BOOLS, VERIFY_C_X_STEPS_SHIFT,
+    VERIFY_C_VALUE_BYTES, VERIFY_C_VALUE_BOOLS, VERIFY_C_X_STEPS_SHIFT, VERIFY_C_DTYPE_TEXT, VERIFY_C_DEVICE_DEFAULT,
 )
 # lane mgpu-evidence (wired by lane evidence-section): the INTERNAL multi-GPU evidence entry (tools/ops/check_capi_header.py
 # INTERNAL_EXPORTS; not in mojolearn_core.h, the manifest or any adapter)
@@ -5825,7 +5826,14 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
                 except:
                     pass
                 raise error^
-        _put(family, e.family)
+        # lane w110f-verify-c-interface (found by the verify at the C interface: HostForest's lane): *family is THE
+        # MADE STATE's family, the word every later call of the state names (`_entry` -> `member_state_at` refuses any
+        # other). A construction by name may mint another class's state (HostForest(estimator='RandomForestRegressor')
+        # makes a RandomForest state, ensemble/host_forest_admit.mojo decision (k); the class's schema family is
+        # EXTRA_TREES): it answered the CLASS's schema family, so a C caller's fit, predict and free of that state were
+        # refused "state N is not a live ExtraTrees state" (core/member_state_ops.mojo `member_state_new_named` and the
+        # old core verify read the state's own family for the same reason). One table read per construction
+        _put(family, member_state_find(handle)[].family)
         _put(state, handle)
         return CAPI_OK
     except error:
@@ -8268,8 +8276,13 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_VALUE_BYTES == CAPI_VALUE_BYTES, "VERIFY_C_VALUE_BYTES is CAPI_VALUE_BYTES"
     comptime assert VERIFY_C_VALUE_BOOLS == CAPI_VALUE_BOOLS, "VERIFY_C_VALUE_BOOLS is CAPI_VALUE_BOOLS"
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
+    comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
+    comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
+    comptime assert VERIFY_C_ENTRIES == 18, "VERIFY_C_ENTRIES: one address below per entry, in its order"
     if verify_c_published():
         return
+    # each entry as a value of its C type (lane w110f: the type checks the entry's word count against the wrapper's),
+    # its address read from the value; the order is core/verify_c.mojo VERIFY_C_*
     var new_named: VerifyC10 = mojolearn_estimator_new_named
     var new_with_handles: VerifyC11 = mojolearn_estimator_new_with_handles
     var fit: VerifyC27 = mojolearn_member_fit
@@ -8278,16 +8291,36 @@ def verify_publish_c_entries() raises:
     var function_call: VerifyC23 = mojolearn_function_call
     var result_free: VerifyC1 = mojolearn_result_free
     var grid: VerifyC10 = mojolearn_estimator_grid
-    var at_new_named = UnsafePointer(to=new_named).bitcast[Int]()[]
-    var at_new_with_handles = UnsafePointer(to=new_with_handles).bitcast[Int]()[]
-    var at_fit = UnsafePointer(to=fit).bitcast[Int]()[]
-    var at_digest = UnsafePointer(to=digest).bitcast[Int]()[]
-    var at_state_free = UnsafePointer(to=state_free).bitcast[Int]()[]
-    var at_function_call = UnsafePointer(to=function_call).bitcast[Int]()[]
-    var at_result_free = UnsafePointer(to=result_free).bitcast[Int]()[]
-    var at_grid = UnsafePointer(to=grid).bitcast[Int]()[]
-    verify_c_publish(at_new_named, at_new_with_handles, at_fit, at_digest, at_state_free, at_function_call,
-                     at_result_free, at_grid)
+    var call_named: VerifyC36 = mojolearn_member_call_named
+    var set_params: VerifyC9 = mojolearn_estimator_set_params
+    var model_save: VerifyC5 = mojolearn_model_save
+    var model_load_as: VerifyC6 = mojolearn_model_load_as
+    var result_digest: VerifyC5 = mojolearn_result_digest
+    var get_param: VerifyC9 = mojolearn_estimator_get_param
+    var param_names: VerifyC6 = mojolearn_estimator_param_names
+    var get_param_sizes: VerifyC5 = mojolearn_estimator_get_param_sizes
+    var get_param_items: VerifyC10 = mojolearn_estimator_get_param_items
+    var attribute: VerifyC9 = mojolearn_estimator_attribute
+    var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
+    addresses.append(UnsafePointer(to=new_named).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=new_with_handles).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=fit).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=digest).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=state_free).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=function_call).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=result_free).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=grid).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=call_named).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=set_params).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=model_save).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=model_load_as).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=result_digest).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=get_param).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=param_names).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=get_param_sizes).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=get_param_items).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=attribute).bitcast[Int]()[])
+    verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
     _ = fit
@@ -8296,6 +8329,16 @@ def verify_publish_c_entries() raises:
     _ = function_call
     _ = result_free
     _ = grid
+    _ = call_named
+    _ = set_params
+    _ = model_save
+    _ = model_load_as
+    _ = result_digest
+    _ = get_param
+    _ = param_names
+    _ = get_param_sizes
+    _ = get_param_items
+    _ = attribute
 
 
 @export
