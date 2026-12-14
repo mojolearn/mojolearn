@@ -25,7 +25,7 @@ tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_re
          @t_state_warnings_errors, @t_refused_set_params, @t_construction_with_a_block, @t_list_root_outputs, ...
          @t_sizing_call_dtypes, @t_keywords, @t_fit_y_vector_against_matrix, @t_model_bytes_and_path, @t_handles, ...
          @t_matlab_own_names, @t_notice_words, @t_internal_helpers, @t_wrong_abi_and_schema, @t_nested_value_whole, ...
-         @t_table_x, @t_error_fields_and_mat_file, @t_verify_call_and_rows};
+         @t_table_x, @t_error_fields_and_mat_file, @t_verify_call_and_rows, @t_method_output_marked_absent};
 % the generated typed entries (run_stub_forms_typed.m, tools/ops/gen_adapters.py --lang matlab)
 % (a missing generated file is a failure, never a silent pass: run tools/ops/gen_adapters.py --lang matlab)
 if exist('run_stub_forms_typed', 'file') ~= 2
@@ -284,6 +284,19 @@ m = mojolearn.LinearRegression();
 m = m.fit(ones(3, 2), [1; 2; 3]);
 l = rline(stub_call('stub.last').call, 'array y');
 check(~isempty(strfind(l, 'rank=1 shape=3')) || ~isempty(strfind(l, 'rank=2 shape=3x1')), l);
+end
+
+function t_method_output_marked_absent()
+% the stub's kneighbors leaves the distances out under return_distance=false and marks them 0 in "@present": the
+% first output is then the indices, as the API MATLAB mirrors answers them alone
+m = mojolearn.NearestNeighbors('n_neighbors', 2);
+m = m.fit(ones(3, 1));
+[d, i] = m.kneighbors(ones(2, 1));
+check(isa(d, 'single') && isequal(double(d), [0.5 1.5; 2.5 3.5]), 'distances');
+check(isequal(double(i), [0 1; 2 3]), 'indices');
+only = m.kneighbors(ones(2, 1), 'return_distance', false);
+must(stub_call('stub.last').call, 'value return_distance');
+check(isequal(size(only), [2 2]) && isequal(double(only), [0 1; 2 3]), 'indices alone');
 end
 
 function t_model_bytes_and_path()
