@@ -236,6 +236,9 @@ def main : IO UInt32 := do
   case "image.map_coordinates" do
     let _ ← Mojolearn.Image.mapCoordinates (input := (typedArray 1)) (coordinates := (typedArray 1)) (order := Arg.given (.int 2)) (cval := Arg.given (.float 0.5)) (prefilter := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function image.map_coordinates", []), ("array input", ["rank=1", "shape=3", "sum=6"]), ("array coordinates", ["rank=1", "shape=3", "sum=6"]), ("value order", ["kind=INT", "integer=2"]), ("value cval", ["kind=FLOAT", "number=0.5"]), ("value prefilter", ["kind=BOOL", "number=1"])]
+  case "image.spline_filter" do
+    let _ ← Mojolearn.Image.splineFilter (input := (typedArray 1)) (order := Arg.given (.int 2))
+    return checkRecord (← lastRecord) [("function image.spline_filter", []), ("array input", ["rank=1", "shape=3", "sum=6"]), ("value order", ["kind=INT", "integer=2"])]
   case "IVFPQIndex" do
     let _ ← IVFPQIndex.new { nLists := Arg.given (.int 2), nProbes := Arg.given (.int 2), pqDim := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct IVFPQIndex", []), ("value n_lists", ["kind=INT", "integer=2"]), ("value n_probes", ["kind=INT", "integer=2"]), ("value pq_dim", ["kind=INT", "integer=2"])]
