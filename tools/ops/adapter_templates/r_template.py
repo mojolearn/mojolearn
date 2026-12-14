@@ -1706,10 +1706,11 @@ RUNTIME_DOCS = [
      "transform: a matrix; coef: a named vector or a matrix; print: the model, invisibly."),
     # lane adapt2: the held arrays of an optimizer, a list of tuples' texts (R/model.R)
     ("held_params", "The arrays an optimizer keeps",
-     "An optimizer (SGD, Adam, ...) keeps its own copies of the arrays it was made with and steps them in place: "
-     "this reads them as its steps left them.",
+     "An optimizer (SGD, Adam, ...) keeps its own float32 copies of the arrays it was made with and steps them in "
+     "place: this reads them as its steps left them.",
      [("held_params", None, "model")], [("model", "a model made with held arrays.")],
-     "a list of numeric vectors (or matrices), one per array given at construction; NULL for any other model."),
+     "a list of numeric vectors (or matrices), one per array given at construction, each value the float32 the "
+     "optimizer keeps (the given doubles are rounded to float32 when the model is made); NULL for any other model."),
     # lane adapters2 (genfix3 G3-3): check() of a result object (R/model.R)
     ("check_result_object", "check() of a result object",
      "Python's check(result): the report for a result object of this package (its class is read), or for a class "

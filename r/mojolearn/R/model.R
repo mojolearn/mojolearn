@@ -818,14 +818,24 @@ print.mojolearn_tensor <- function(x, ...) {
 #' The arrays a model keeps (an optimizer's params), as its steps left them
 #'
 #' @param model a model made with held arrays (SGD, Adam, ...).
-#' @return a list of numeric vectors (or matrices), one per array given at construction.
+#' @return a list of numeric vectors (or matrices), one per array given at construction, each value the float32 the
+#'   optimizer keeps (the given doubles are rounded to float32 when the model is made).
 held_params <- function(model) if (is.null(model$held)) NULL else lapply(model$held$params, .ml_float_array)
 
-# An array the core writes in place, as the model's OWN float32 value (`as_float32`: the core rounds R's doubles once;
-# a float value is copied through its doubles, exactly, so the caller's value is never written). An INOUT array of any
-# other dtype is the core's to refuse in its words; R neither narrows nor writes back (was: the glue's "f32io"
-# narrowing of R's doubles and its write-back after every call).
-.ml_own_float32 <- function(p) as_float32(if (inherits(p, "mojolearn_float")) .ml_float_array(p) else p)
+# An array the core writes in place, as the model's OWN float32 value, so the caller's value is never written (R has no
+# in-place update of a caller's vector): R's doubles rounded once by the core (`as_float32`, the core's astype), a
+# float32 value's bytes copied as they are (no conversion), a float16 one widened through its doubles. This is R's
+# representation of an in-place array (the glue's "f32io" form takes float32 bytes); the dtype rules stay the core's.
+# (Was: the glue's "f32io" narrowing of R's doubles and its write-back after every call.) Once per held array at
+# construction and clone, once per in-place array per call.
+.ml_own_float32 <- function(p) {
+  if (inherits(p, "mojolearn_float32")) {
+    b <- unclass(p)
+    # (an index subset allocates fresh bytes and drops the attributes: the core writes these, never the caller's)
+    return(.ml_float(b[seq_along(b)], "mojolearn_float32", dim(p), attr(p, "mojolearn_rank", exact = TRUE)))
+  }
+  as_float32(if (inherits(p, "mojolearn_float")) .ml_float_array(p) else p)
+}
 
 # One held array of a call: the model's own float32 value itself (never a copy: the core writes it in place), row-major
 # extents (a matrix's dims reversed: R holds it column by column).
