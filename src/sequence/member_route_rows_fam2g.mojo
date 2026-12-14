@@ -32,9 +32,19 @@ THE WORDS (what each member reads, its file's ROUTE SLOTS note):
     model: one library holds one mode, which is the process default mode's image the Python door uses.
   * the R^2 entry (`third`) serves a regressor kind's member SCORE (word 0, as the Python MLP door's
     `EntryRef(metrics_r2_entry(key), 0)`); the classifier kinds never read it.
-  * `flags` 0: the C library is the column's own image, never a CPU table beside a GPU set (the Python route's 1),
-    and it publishes no x_sequence member store, so no SEQ_ROUTE_STORE / fifth slot: the C API has no row index or
-    scope (core/seq_member_rows.mojo answers "no row index" without it).
+  * `flags`: the C library is the column's own image, never a CPU table beside a GPU set (the Python route's 1).
+    THE RESIDENT ROUTE (lane w75-seq-rows, 2026-12-14): a GPU column's MLP / SEQUENCE / CNN row puts the column's
+    x_sequence member device store (sequence/seq_member_store.mojo `seq_member_store_v1`, through the nn stack's
+    seam: autograd/seam_nnrt_entries.mojo `nnrt_entry_seq_member_store`, NNRT_ENTRY_SEQ_MEMBER_STORE in a split
+    build) in `fifth` with SEQ_ROUTE_STORE, word entry_ref_word(mode, vendor, XP_OP_COUNT): what the Python doors'
+    `seq_rows_admit` put there from the x_sequence image's table (bindings/member_mlp / cnn / sequence_boundary_door
+    .mojo at e8b04101e1^, entry 1 of bindings/_mojolearn_x_sequence.mojo's publication). So the members answer
+    MEMBER_CAN_ROW_INDEX and MEMBER_CAN_SCOPE on a GPU column, and a model-selection fold inside a resident scope
+    with X pinned is taken ON THE DEVICE out of the scope's "x_sequence" cache (core/seq_member_rows.mojo
+    `member_rows_open`); without the store (deleted with bindings/, e8b04101e1) every fold was gathered on the host
+    by the caller (core/member_set_run.mojo: a kind without the bit gets a gathered block) and nothing stayed
+    resident. The CPU column's rows carry no store (flags 0, no fifth): its members answer no row index or scope,
+    as before. ForecastSeq reads no X rows: no store.
   * the ForecastSeq glue entry carries `entry_ref_word(mode, vendor, count)`, the word the published tables give.
 
 FAST: one library per mode. A fast library compiles these same entries in fast mode (bindings/merged_groups.json
@@ -70,6 +80,10 @@ from sequence.forecast_seq_member import forecast_seq_member_v2
 # (the column's model table through the nn stack's seam, sub-lane split-stack-nn: once per route; the same pointer in
 # the single library)
 from autograd.seam_nnrt_entries import nnrt_entry_seq_model, nnrt_entry_xseq_glue
+# the GPU column's x_sequence member device store (lane w75-seq-rows; the route's `fifth`, module note)
+from autograd.seam_nnrt_entries import nnrt_entry_seq_member_store
+from core.seq_route_words import SEQ_ROUTE_STORE
+from core.transport_abi import XP_OP_COUNT
 # the R^2 entries of the metrics images
 # the R^2 entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import seam_metrics_r2_host, seam_metrics_r2_device
@@ -105,6 +119,15 @@ def cnn_route_row(mode: Int, vendor: Int, model: EntryRef) -> DeviceRoute:
     route.vendor = vendor
     route.entry = model
     return route^
+
+
+@always_inline
+def seq_route_store_row(mut route: DeviceRoute, store: EntryRef):
+    """THE RESIDENT ROUTE (module note): the column's x_sequence member device store in `fifth` with SEQ_ROUTE_STORE
+    (core/seq_member_rows.mojo `seq_rows_route` reads the two), on a GPU column's MLP / SEQUENCE / CNN route."""
+    route.fifth = store
+    route.has_fifth = True
+    route.flags |= SEQ_ROUTE_STORE
 
 
 @always_inline
@@ -159,8 +182,10 @@ def fam2g_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
             var model = nnrt_entry_seq_model()
             route = xseq_neural_route_row(m, v, EntryRef(model, 0), EntryRef(model, 0),
                 EntryRef(seam_metrics_r2_device(), 0))
+            seq_route_store_row(route, EntryRef(nnrt_entry_seq_member_store(), entry_ref_word(m, v, XP_OP_COUNT)))
         elif family == MEMBER_FAMILY_CNN:
             route = cnn_route_row(m, v, EntryRef(nnrt_entry_seq_model(), 0))
+            seq_route_store_row(route, EntryRef(nnrt_entry_seq_member_store(), entry_ref_word(m, v, XP_OP_COUNT)))
         else:
             route = forecast_seq_route_row(m, v,
                 EntryRef(nnrt_entry_xseq_glue(), entry_ref_word(m, v, XS_OP_COUNT)))
