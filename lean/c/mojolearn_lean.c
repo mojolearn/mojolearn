@@ -2480,9 +2480,11 @@ static const char *const ML_CSR_PARTS[4] = {"data", "indices", "indptr", "shape"
 static lean_object *ml_result_csr_read(int64_t result, const char *const *full);
 
 static lean_object *ml_result_csr(int64_t result, const char *prefix) {
-    /* the four field names built at their own length (no cap of the adapter's own) */
+    /* the four field names built at their own length (no cap of the adapter's own): on the stack when they fit, as
+     * before; a heap block only for a longer prefix */
     size_t cap = (prefix != NULL ? strlen(prefix) + 1 : 0) + sizeof "indices";
-    char *block = (char *)malloc(4 * cap);
+    char stack[4 * 256];
+    char *block = 4 * cap <= sizeof stack ? stack : (char *)malloc(4 * cap);
     if (block == NULL) return (ml_fail("out of memory for a sparse output's field names"), NULL);
     const char *full[4];
     for (int k = 0; k < 4; k++) {
@@ -2491,7 +2493,7 @@ static lean_object *ml_result_csr(int64_t result, const char *prefix) {
         full[k] = block + k * cap;
     }
     lean_object *out = ml_result_csr_read(result, full);
-    free(block);
+    if (block != stack) free(block);
     return out;
 }
 
@@ -2562,11 +2564,12 @@ static lean_object *ml_result_output(ml_nest *t, int64_t result, const char *nam
          * the sparse array, as a CSR RESULT is read (was none: "graph.indptr: 0 elements"); one name lookup, only for
          * an output with no field of its own */
         size_t cap = strlen(name) + sizeof ".indptr";
-        char *parts = (char *)malloc(cap);
+        char stack[256];  /* (the name on the stack when it fits, as before; a heap copy only past it) */
+        char *parts = cap <= sizeof stack ? stack : (char *)malloc(cap);
         if (parts == NULL) return (ml_fail("out of memory for an output's field name"), NULL);
         snprintf(parts, cap, "%s.indptr", name);
         int dotted = ml_result_has(result, parts);
-        free(parts);
+        if (parts != stack) free(parts);
         if (dotted) return ml_result_csr(result, name);
     }
     if (t->names == NULL && ml_nest_open(t, result, nested) != 0) return NULL;
@@ -2682,14 +2685,15 @@ static lean_object *ml_result_value(int64_t result, int method) {
     /* (lane fields-form: "@handles" / "@names" are form fields of the one read: their TEXT bytes copied whole, no call,
      * no cap of the adapter's own) */
     static const char *const words[2] = {"@handles", "@names"};
+    char held[2][256];  /* (on the stack when they fit, as before; a heap copy only past it) */
     char *into[2] = {NULL, NULL};
     for (int q = 0; q < 2; q++) {  /* small-loop(the two form words) */
         int64_t at = ml_dir_find(result, words[q]), nb = 0;
         const void *stored = at >= 0 ? ml_dir_bytes(at, &nb) : NULL;
         if (stored != NULL && t_dir.words[MOJOLEARN_RESULT_FIELD_WORDS * at + 1] == MOJOLEARN_DTYPE_TEXT && nb > 0) {
-            into[q] = (char *)malloc((size_t)nb + 1);
+            into[q] = (size_t)nb < sizeof held[q] ? held[q] : (char *)malloc((size_t)nb + 1);
             if (into[q] == NULL) {
-                free(into[0]);
+                if (into[0] != held[0]) free(into[0]);
                 free(first);
                 return (ml_fail("out of memory for a RESULT's form word"), NULL);
             }
@@ -2701,13 +2705,13 @@ static lean_object *ml_result_value(int64_t result, int method) {
     const char *hf = (handles != NULL && handles[0]) ? handles : attribute;
     lean_object *list = ml_wrap_states(result, hf, form != MOJOLEARN_RESULT_FORM_STATE);
     free(first);
-    free(handles);
+    if (handles != held[0]) free(handles);
     if (form != MOJOLEARN_RESULT_FORM_NAMED_STATES || list == NULL || names == NULL || !names[0]) {
-        free(names);
+        if (names != held[1]) free(names);
         return list;
     }
     lean_object *labels = ml_result_field(result, names);
-    free(names);
+    if (names != held[1]) free(names);
     if (labels == NULL) {
         lean_dec(list);
         return NULL;
