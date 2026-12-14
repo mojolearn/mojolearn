@@ -30,6 +30,9 @@ drives on a tiny in-memory model built here (the weights a CausalLM's load_state
 The index base of a 1-based state's positions (lane wiring-core; capi/tests/smoke_index_base.h): old-python-core r4 R
 moved the C library's `_add_base` into the core as core/index_base.mojo `index_base_add` (the one body), which
 test_index_base_add_body drives (arm capi/sabotage/c_index_base_not_applied.patch adds 0 to int32 / int64 positions).
+A streamed recurrent classifier's dict class_weight (lane w80a-r; core/member_host_door.mojo `_cw_stream_table`):
+keys that reach no class index write the empty table, so the member refuses them in scikit-learn's words
+(test_streamed_class_weight_keys_reaching_no_class).
 
 Modelled on checks/native_tests/parity_core_reads_check.mojo (the form) and core/core_verify.mojo `_made` /
 `_fixture_fit` (a state made by name and fitted through `member_state_fit`). Light fixtures (a few values); three
@@ -51,6 +54,10 @@ from core.member_state_table import member_state_find
 from core.member_abi import MEMBER_I64
 from core.member_host_params import member_host_set_params, member_host_param_value
 from core.member_host_door import member_host_attribute_state
+# lane w80a-r: a streamed fit's class_weight table (`_cw_stream_table`) from a dict read against the schema once
+from core.member_host_door import _cw_stream_table
+from core.member_schema import schema_given
+from core.member_schema_types import SCHEMA_VALUE_DICT, SCHEMA_PACK_FIT_OPTION, SCHEMA_DICT_NAMES
 from core.sparse_admit import sparse_dst_desc_read, sparse_desc_read, SPARSE_CSC
 # lane leftovers-b: CausalLM.generate / GenerationStream.read's RESULT steps on a tiny in-memory model
 from core.result_store import ResultArray
@@ -378,6 +385,51 @@ def test_index_base_add() raises:
     require(narrow[0] == -1 and narrow[1] == 3 and narrow[2] == 8, "int32 positions at base 1")
     _ = len(wide)  # written through the addresses above
     _ = len(narrow)
+
+
+def _stream_table(keys: List[String], weights: List[Float64], marked: Bool, mut word: Int) raises -> List[Float64]:
+    """LSTMClassifier's class_weight dict `keys` -> `weights` as a STREAMED fit's table (core/member_host_door.mojo
+    `_cw_stream_table`, fit(source=)); `marked`: an R named list's dict (SCHEMA_DICT_NAMES). `word`: the option word."""
+    ref e = schema_estimator_ref(schema_find(String("LSTMClassifier")))[]
+    word = -1
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters)
+        if e.params[j].name == "class_weight" and e.params[j].pack == SCHEMA_PACK_FIT_OPTION:
+            word = e.params[j].index
+    require(word >= 0, "LSTMClassifier's class_weight is a fit option")
+    var value = SchemaValue(SCHEMA_VALUE_DICT, weights.copy(), 0, keys.copy())
+    if marked:
+        value.integer = SCHEMA_DICT_NAMES
+    var names: List[String] = [String("class_weight")]
+    var values = List[SchemaValue]()
+    values.append(value^)
+    var readv = schema_given(e, names, values)
+    var options = List[Float64]()
+    _cw_stream_table(e, readv, options)
+    return options^
+
+
+def test_streamed_class_weight_keys_reaching_no_class() raises:
+    # lane w80a-r (audit of lane w80-r-adapter, its open doubt): a streamed fit's dict whose keys reach no class index
+    # ({'7': 0.25} from Python: a str key names no int class; {"-1": 2} from R) wrote no table, so the member's table
+    # check said "holds -1 classes" instead of scikit-learn's absent-key refusal of the in-memory fit. Now the k = 0
+    # table [0, stray = every key]: the member (sequence/sequence_member.mojo `_fit_c_source`) then refuses it in
+    # scikit-learn's words over the source's classes. An R name spelling 7 still reaches index 7. Fail-proof: put back
+    # `if reach == 0: return` in `_cw_stream_table` (the first two tables are then empty)
+    var word = -1
+    var seven: List[String] = [String("7")]
+    var quarter: List[Float64] = [0.25]
+    var chosen = _stream_table(seven, quarter, False, word)
+    require(len(chosen) == word + 3 and chosen[word + 1] == 0.0 and chosen[word + 2] == 1.0,
+            "a Python str key '7' writes the empty table with one stray key")
+    var minus: List[String] = [String("-1")]
+    var two: List[Float64] = [2.0]
+    var below = _stream_table(minus, two, True, word)
+    require(len(below) == word + 3 and below[word + 1] == 0.0 and below[word + 2] == 1.0,
+            "an R name '-1' indexes no class: the empty table with one stray key")
+    var named = _stream_table(seven, quarter, True, word)
+    require(len(named) == word + 3 + 8 and named[word + 1] == 8.0 and named[word + 2] == 0.0
+            and named[word + 3 + 7] == 0.25 and named[word + 3] != named[word + 3],
+            "an R name '7' weighs index 7, the indices before it NaN (no key names them)")
 
 
 def main() raises:

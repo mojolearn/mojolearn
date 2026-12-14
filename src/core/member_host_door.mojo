@@ -1388,8 +1388,10 @@ def _cw_stream_table(e: SchemaEstimator, readv: SchemaGiven, mut options: List[F
     absent-key rule over the source's own classes (`class_weight_dict_refused`: refused only when a class is left
     unweighted AND a key names no class; extra keys are ignored when every class is weighted). A text key names the
     index whose number it spells (lane w64-r-classweight, wave54 C1: `_cw_key_is`'s rule for numeric classes, since R,
-    MATLAB and Julia String keys carry a numeric label only as text), else no index; nothing for a dict none of whose
-    keys reaches an index, as before. Once per streamed fit; a handful of keys."""
+    MATLAB and Julia String keys carry a numeric label only as text), else no index. A dict none of whose keys reaches
+    an index writes the empty table (k 0, every key stray), so the member refuses it in scikit-learn's words as the
+    in-memory fit does (lane w80a-r: it wrote nothing, and the member's table check then said "holds -1 classes").
+    Once per streamed fit; a handful of keys."""
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
         ref p = e.params[j]
         if p.pack != SCHEMA_PACK_FIT_OPTION or j >= len(readv.finals) or readv.finals[j].kind != SCHEMA_VALUE_DICT:
@@ -1418,8 +1420,8 @@ def _cw_stream_table(e: SchemaEstimator, readv: SchemaGiven, mut options: List[F
         var reach = 0
         for key in range(n):  # small-loop(the dict's keys)
             reach = max(reach, _cw_class_index(numbers[key]) + 1)
-        if reach == 0:
-            return
+        # (lane w80a-r: no early return for reach 0: {'7': 0.25} from Python, {-1: 2} or {} write the k = 0 table, whose
+        # stray count is every key, and the member applies the absent-key rule over the source's classes)
         _cw_weights_admitted(value, first, n)
         var weights = List[Float64](length=reach, fill=nan[DType.float64]())
         var stray = 0
