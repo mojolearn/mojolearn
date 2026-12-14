@@ -193,6 +193,10 @@ from core.archive_member_entry import archive_model_load_class
 from core.archive_member_entry import archive_model_save
 from core.member_host_door import member_host_clone
 from core.member_host_params import member_host_class
+# lane w64-r-setparams: a state blob's newest named values given to the loaded state (`_saved_values_apply`)
+from core.member_host_params import member_host_set_params
+from core.member_schema import _same_value
+from core.member_schema_types import SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
 from core.member_schema_hash import SCHEMA_HASH  # (lane w55-schema-tables: the one-word module, not the table)
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.archive_member_common import (
@@ -214,6 +218,11 @@ comptime META_ARCHIVE_FORMAT = "mojolearn-meta-1"
 #: (lane core-state) THE STATE BLOB's tag (its first 16 bytes) and version: `meta_state_bytes` / `meta_state_load`
 comptime STATE_BLOB_FORMAT = "mojolearn-state1"
 comptime STATE_BLOB_VERSION = 1
+#: (lane w64-r-setparams) the state blob's newest-values mark after its inner bytes (`meta_state_bytes`): none; the
+#: record's own named values (a fitted state saved in its class's own model file); a waiting replacement's values
+comptime STATE_VALUES_NONE = 0
+comptime STATE_VALUES_OWN = 1
+comptime STATE_VALUES_WAITING = 2
 #: Version 2 (lane meta-rest): a nested state of META_BLOCK_NESTED carries a mark (CHILD or FOREIGN) and a VALUE's
 #: marker 2 is a FOREIGN node (module note THE FOREIGN CHILD).
 comptime META_ARCHIVE_VERSION = 2
@@ -405,7 +414,42 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
         w.text(record.feature_names[k])
     w.word(record.feature_names_mode)  # lane wire6 (audit-move-a W1): the names' convention, one word after them
     w.raw(Int(inner.unsafe_ptr()), len(inner))
-    _ = inner  # read by the copy above: alive past it (AGENTS.md part 6)
+    # lane w64-r-setparams (R adapter, box job cpc1-0006, conv_c.py99_{random_forest,extra_trees}_{classifier,regressor}
+    # _refused_settings_keep_the_fit: the last fit "was not refused"): THE NEWEST NAMED VALUES the inner bytes do not
+    # give back, after them: int64 mark (STATE_VALUES_NONE; STATE_VALUES_OWN: the record's named values, written for a
+    # fitted state whose inner bytes are the class's own model file, which holds its parameters in the file's own form,
+    # numeric_mode as the mode the state RAN in, so set_params(numeric_mode='typo') of a fitted forest, carried and
+    # checked at the next fit as scikit-learn checks it, came back 'identical'; STATE_VALUES_WAITING: the values of a
+    # replacement waiting for the next fit, `record.pending`, which no inner form holds) | NAMED (settings mark: its
+    # class and named values, nested estimators as CHILD NAMEDs). R copies a model by save / load before each
+    # set_params (R values are not shared), so its next set_params and its refit (the core's clone) read what the load
+    # gave back. `meta_state_load` sends the values that differ to the loaded state's set_params. CARE: once per save, a
+    # few words per named value; a state blob whose inner bytes are "mojolearn-meta-1" and nothing waits: one word
+    var values_mark = STATE_VALUES_NONE
+    if record.pending != 0:
+        values_mark = STATE_VALUES_WAITING
+    elif fitted and not _tagged(Int(inner.unsafe_ptr()), len(inner)):
+        values_mark = STATE_VALUES_OWN
+    _ = inner  # read by the copy and the tag test above: alive past them (AGENTS.md part 6)
+    # the NAMED is written apart first (every item is 8-aligned from its writer's first byte, and the blob's length is a
+    # multiple of 8 here, so its bytes append unchanged): values the settings form cannot write (a nested estimator
+    # freed with no copy kept) leave the mark NONE and the blob as it was before this section
+    var tail = _Writer()
+    try:
+        if values_mark == STATE_VALUES_WAITING:
+            var waiting = member_state_find(record.pending)
+            _save_named(tail, waiting[].record, waiting[].plan, waiting[].state, False, 0, True)
+        elif values_mark == STATE_VALUES_OWN:
+            _save_named(tail, record, plan, state, False, 0, True)
+    except:
+        values_mark = STATE_VALUES_NONE
+    w.word(values_mark)
+    if values_mark != STATE_VALUES_NONE and len(tail.bytes) > 0:
+        var at = len(w.bytes)
+        w.bytes.resize(at + len(tail.bytes), UInt8(0))
+        unsafe_memcpy(dest=_BytePtr(unsafe_from_address=Int(w.bytes.unsafe_ptr()) + at),
+                      src=_BytePtr(unsafe_from_address=Int(tail.bytes.unsafe_ptr())), count=len(tail.bytes))
+    _ = tail  # read by the copy above: alive past it (AGENTS.md part 6)
     return _close_file(w, total_at)
 
 
@@ -531,7 +575,89 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
     made.record.y_dtype = y_dtype
     made.record.feature_names = names^
     made.record.feature_names_mode = names_mode
+    # lane w64-r-setparams: the newest named values after the inner bytes (`meta_state_bytes`; a blob of a build before
+    # this section ends at its inner bytes: nothing to read)
+    if r.pos < r.end:
+        var values_mark = 0
+        var saved = _Settings(-1, String(""), False)
+        try:
+            values_mark = r.word("the newest values mark")
+            if values_mark != STATE_VALUES_NONE:
+                saved = _read_settings(r, 0)
+        except error:
+            _free_made(made)
+            raise error^
+        if values_mark != STATE_VALUES_NONE:
+            _saved_values_apply(made, saved, values_mark == STATE_VALUES_WAITING)
     return made^
+
+
+def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bool):
+    """THE NEWEST NAMED VALUES OF A STATE BLOB (lane w64-r-setparams; `meta_state_bytes`'s section after the inner
+    bytes) given to the loaded state: each saved value that differs from what the inner bytes gave back (the record's
+    value, else the class default) is sent to the core's set_params (core/member_host_params.mojo
+    `member_host_set_params`: the state made again from them, its fit carried, or, where the member refuses the carry,
+    the values WAIT for the next fit, as they did on the saved state), so get_params, the next fit and a clone read the
+    values the saved state held. `device` is never sent (the load's `device` argument decides it). A nested estimator
+    value is sent only for a waiting replacement (a model file's own estimator values come back from the file; their
+    handles always differ). The nested estimators' states the settings made are freed after (the remake holds clones,
+    as `_construct` frees them). A refused set_params leaves the state as the inner bytes made it (the form before this
+    section). Never raises. CARE: once per load; one compare per saved value, and a remake with one carry of the
+    fitted blocks only when a value differs (a setting the class's model file cannot hold)."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    if saved.index == made.record.index and made.record.named():
+        try:
+            ref e = schema_estimator_ref(made.record.index)[]
+            for k in range(len(saved.keys)):  # small-loop(the saved named values, once per load)
+                if saved.keys[k] == "device":
+                    continue
+                ref v = saved.values[k]
+                if (v.kind == SCHEMA_VALUE_ESTIMATOR or v.kind == SCHEMA_VALUE_ESTIMATOR_LIST) and not waiting:
+                    continue
+                if _saved_same(e, made.record, saved.keys[k], v):
+                    continue
+                keys.append(saved.keys[k].copy())
+                values.append(v.copy())
+        except:
+            keys = List[String]()
+            values = List[SchemaValue]()
+    if len(keys) > 0:
+        try:
+            member_host_set_params(made.plan, made.state, made.record, keys, values)
+        except:
+            pass  # the state as its inner bytes made it
+    _free_handles(saved.children)
+    saved.children = List[Int]()
+
+
+def _saved_same(e: SchemaEstimator, record: MemberSchemaRecord, key: String, v: SchemaValue) -> Bool:
+    """Whether the loaded `record` already holds saved value `v` for `key` (its own value, else the class default; a key
+    the record and the class both lack answers True, so it is not sent):
+    the same words (core/member_schema.mojo `_same_value`), or the same number as an int and a float (a language with
+    one number type sends an untyped float the file gives back as the int it is). Once per saved value."""
+    var have = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    var found = False
+    for j in range(len(record.keys)):  # small-loop(the loaded state's named values)
+        if record.keys[j] == key:
+            have = record.values[j].copy()
+            found = True
+            break
+    if not found:
+        for j in range(len(e.params)):  # small-loop(the class's parameters)
+            if e.params[j].name == key:
+                have = e.params[j].default_value.copy()
+                found = True
+                break
+    if not found:
+        return True  # no parameter of the class (a reserved word): never sent, so one key cannot refuse the others
+    if _same_value(have, v):
+        return True
+    if have.kind == SCHEMA_VALUE_INT and v.kind == SCHEMA_VALUE_FLOAT:
+        return Float64(have.integer) == v.number
+    if have.kind == SCHEMA_VALUE_FLOAT and v.kind == SCHEMA_VALUE_INT:
+        return have.number == Float64(v.integer)
+    return False
 
 
 def meta_model_load_as(bytes: Int, length: Int, device: Int, expected: String) raises -> MemberNamed:
@@ -2096,7 +2222,14 @@ def _construct(mut s: _Settings) raises -> MemberNamed:
         _free_handles(s.children)
         _free_made(made)
         raise error^
-    if meta_renews_callers(made.plan, made.record):
+    # lane w64-r-setparams (R adapter, box job cpc1-0006, iterimp_save.conformal_set_params_keeps_its_held_estimator
+    # call 5: set_params(confidence_level=...) of a restored SplitConformalRegressor refused "state <h> is not a live
+    # member state"): a conformal class or a cloning explainer HOLDS the caller's estimator its record names
+    # (core/member_state_ops.mojo `member_state_hold_callers`: its set_params, clone and get_params read that state), and
+    # keeps no construction copy of it; a load's caller is this load, so its estimator states are kept and held the same
+    # way (`meta_children_orphaned` / `meta_children_adopt`); was freed here, so the restored state named a freed
+    # estimator and its set_params (R copies a model by save / load before each set_params) could not make it again
+    if meta_renews_callers(made.plan, made.record) or _holds_callers(made.plan.family, made.record.kind):
         var named = member_host_caller_handles(made.record)
         var gone = List[Int]()
         for k in range(len(s.children)):  # small-loop(the nested estimators of one value list)
@@ -2194,6 +2327,13 @@ def meta_renews_callers(plan: MemberPlan, record: MemberSchemaRecord) -> Bool:
     return renews
 
 
+def _holds_callers(family: Int, kind: Int) -> Bool:
+    """A family whose state HOLDS the caller's estimator states its record names (lane w64-r-setparams): a conformal
+    class, or an explainer that clones its model (kind 0 to 2), as core/member_state_ops.mojo
+    `member_state_hold_callers` decides it. Two compares."""
+    return family == MEMBER_FAMILY_CONFORMAL or (family == MEMBER_FAMILY_EXPLAIN and kind <= 2)
+
+
 def meta_children_orphaned(record: MemberSchemaRecord) -> List[Int]:
     """The nested states `record`'s values name that a load kept for it and no state holds yet (`_construct`;
     core/member_state_table.mojo `member_state_orphaned`), in order (lane w60a-live-state). Empty at once for a state
@@ -2201,7 +2341,17 @@ def meta_children_orphaned(record: MemberSchemaRecord) -> List[Int]:
     locked read per nested handle. Once per mint or refused construction. Never raises."""
     var out = List[Int]()
     if len(record.nested_index) == 0:
-        return out^
+        # lane w64-r-setparams: a conformal class or a cloning explainer keeps no construction copy but its load keeps
+        # its estimator states too (`_construct`); one schema read for a state with no copies, which every other such
+        # state answers at once
+        if record.index < 0:
+            return out^
+        try:
+            ref e = schema_estimator_ref(record.index)[]
+            if not _holds_callers(e.family, record.kind):
+                return out^
+        except:
+            return out^
     var named = member_host_caller_handles(record)
     for k in range(len(named)):  # small-loop(the handles the record names: one to three)
         if member_state_orphaned(named[k]):
