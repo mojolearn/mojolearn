@@ -163,7 +163,7 @@ from core.member_schema_run import schema_method_find
 from core.member_schema_types import SCHEMA_INPUT_EXOG  # audit runtime-decisions: the regressors by name
 from core.member_schema_types import (
     SchemaValue, SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_X3,
-    SchemaMethod, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_OUT_STATE,
+    SCHEMA_INPUT_WEIGHTS, SchemaMethod, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_OUT_STATE,
 )
 from core.member_state_entry import MemberStatePtr, member_state_find
 # the digest of a RESULT's fields beside the verify's own (the function mojolearn_result_digest runs); the settings
@@ -2822,9 +2822,23 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
     var no_block = len(method.arrays) == 0
     var takes_x = no_block or (method.inputs & SCHEMA_INPUT_X) != 0
     var takes_y = no_block or (method.inputs & SCHEMA_INPUT_Y) != 0
-    if takes_x or takes_y:
+    # A method that declares the sample weights input (a score's sample_weight) takes a rank-1 array keyed
+    # "sample_weight" as the call's own weights words, as a caller passes them (python_capi `_w_in`: weights, rows,
+    # dtype beside X and y); the C entry refuses it in an array block of a method that declares none ("takes no array
+    # block ... pass X, y and the weights"). An array the block names stays a block entry
+    var takes_w = (method.inputs & SCHEMA_INPUT_WEIGHTS) != 0
+    var weights = 0
+    var weights_len = 0
+    var weights_dtype = MEMBER_F32
+    if takes_x or takes_y or takes_w:
         for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
-            if (((arrays[j].key == "X" and takes_x) or (arrays[j].key == "y" and takes_y)) and ptrs[j] != 0
+            if (takes_w and arrays[j].key == "sample_weight" and ptrs[j] != 0 and len(extents[j]) == 1
+                    and (no_block or not _block_names(method, arrays[j].key))):
+                weights = ptrs[j]
+                weights_len = Int(extents[j][0])
+                weights_dtype = Int(dtypes[j])
+                xy = True
+            elif (((arrays[j].key == "X" and takes_x) or (arrays[j].key == "y" and takes_y)) and ptrs[j] != 0
                     and len(extents[j]) >= 1 and len(extents[j]) <= 8
                     and (no_block or not _block_names(method, arrays[j].key))):
                 # a rank-1 X is ONE row (a text's bytes, a sequence's ids: "X:given[1,n]"); a rank-1 y is a column
@@ -2898,7 +2912,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
         # mojolearn_member_call_named, the fit entry that takes an array block: x / y as this call gave them (y as
         # given, routed by the core: MOJOLEARN_CLASSES_GIVEN), the block, the call's values as the fit keywords
         var fit_result = verify_c_call(family, target, method.op, x, x_rows, x_cols, x_dtype, y, y_rows, y_cols,
-                                       y_dtype, 0, 0, MEMBER_F32, keys, values, block.keys, block.ptrs, block.ranks,
+                                       y_dtype, weights, weights_len, weights_dtype, keys, values, block.keys, block.ptrs, block.ranks,
                                        block.shapes, block.dtypes, 0, 0, 0, 0, x_steps << VERIFY_C_X_STEPS_SHIFT)
         verify_c_result_free(fit_result)
         _ = len(extents)  # the fit read the arrays through the block's words: alive past it (AGENTS.md part 6)
@@ -2908,9 +2922,9 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
         return fitted^
     # THE CALL: no dst, a RESULT asked: every output sized and kept by the core under the method's output names (a
     # state output: the RESULT field of its name, the state the lane now owns)
-    var result = verify_c_call(family, target, method.op, x, x_rows, x_cols, x_dtype, y, y_rows, y_cols, y_dtype, 0, 0,
-                               MEMBER_F32, keys, values, block.keys, block.ptrs, block.ranks, block.shapes,
-                               block.dtypes, 0, 0, 0, 0, _method_flags(method, x_steps))
+    var result = verify_c_call(family, target, method.op, x, x_rows, x_cols, x_dtype, y, y_rows, y_cols, y_dtype,
+                               weights, weights_len, weights_dtype, keys, values, block.keys, block.ptrs, block.ranks,
+                               block.shapes, block.dtypes, 0, 0, 0, 0, _method_flags(method, x_steps))
     var kept = List[ResultArray]()
     var made = List[Int]()
     var result_digest = String("")
