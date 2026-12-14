@@ -21,7 +21,7 @@ from core.split_unit import (
 from core.split_unit_names import SPLIT_UNIT_PREP
 from core.seam_ids_prep import (
     SEAM_PREP_ENTRY, SEAM_PREP_SCALER_DIRECT,
-    SEAM_PREP_SCRUBLET_PUBLISH, SEAM_PREP_STORE_PUBLISH,
+    SEAM_PREP_SCRUBLET_PUBLISH, SEAM_PREP_STORE_PUBLISH, SEAM_PREP_METRICS_STORE_PUBLISH,
     PREP_ENTRY_XP_TRANSPORT_HOST, PREP_ENTRY_XP_TRANSPORT_DEVICE, PREP_ENTRY_METRICS_PROGRAM_HOST,
     PREP_ENTRY_METRICS_PROGRAM_DEVICE, PREP_ENTRY_METRICS_R2_HOST, PREP_ENTRY_METRICS_R2_DEVICE,
     PREP_ENTRY_METRICS_CLUSTER_HOST, PREP_ENTRY_METRICS_CLUSTER_DEVICE, PREP_ENTRY_SCORECARD_OPS_HOST,
@@ -37,6 +37,7 @@ from x_prep.prep_program_native_host import PrepProgramHostKernels
 from x_prep.prep_program_native_device import PrepProgramDeviceKernels
 from x_prep.scrublet_publish import scrublet_ops_publish_column
 from x_prep.store_transport_device import publish_store_transport_device  # lane w73-providers: SEAM_PREP_STORE_PUBLISH
+from metrics.metrics_store import metrics_store_publish_column  # lane w74-tables: SEAM_PREP_METRICS_STORE_PUBLISH
 from x_metrics.descriptor_host import metrics_program_host_v1
 from x_metrics.descriptor_device import metrics_program_device_v1
 from metrics.host.r2_entry_host import metrics_r2_host_v1
@@ -180,6 +181,13 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
             raise split_not_here("prep", "the resident device store on the CPU column")
         else:
             publish_store_transport_device()
+    elif seam == SEAM_PREP_METRICS_STORE_PUBLISH:
+        # lane w74-tables (core/seam_metrics_store.mojo's split form): this GPU column's metrics store entry, asked by
+        # the SpectralClustering / UMAP GPU route rows while the table holds none (idempotent)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise split_not_here("prep", "the metrics device store on the CPU column")
+        else:
+            metrics_store_publish_column()
     else:
         raise split_not_here("prep", "seam " + String(seam))
 
