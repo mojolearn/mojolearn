@@ -19,7 +19,11 @@ copy already did (bits do not change, the device is faster).
 
 THE PINS.
 - `dmul` is never fused into a neighbouring add: `pinned_mul_f64` (checks/numerics.mojo) on the host (through
-  `identical_mul64`'s rule: a contract-free `fast` build may fuse) and on NVIDIA / AMD, `sf64_mul` on Apple.
+  `identical_mul64`'s rule: a contract-free `fast` build may fuse) and on NVIDIA / AMD, `sf64_mul` on Apple. On
+  NVIDIA that is PTX `mul.rn.f64` as inline assembly (lane w73-signal, 2026-12-14): the earlier
+  `fma.rn.d(a, b, -0.0)` spelling was folded by LLVM to a plain multiply and fused with the next `dadd` /
+  `dsub`, so a sum of two products rounded once on the device and twice on the host. `dadd` / `dsub` stay
+  plain: with every product pinned there is no multiply left for them to fuse with.
 - `dexp` / `dlog` are `portable_exp64` / `portable_log64` on the host (through `identical_exp64` / `identical_log64`,
   the `identical` tier), `_dev_exp64` / `_dev_log64` below on NVIDIA / AMD (those functions statement for statement,
   every product pinned) and `sf64_exp` / `sf64_log` on Apple, which are those functions over the integer operations.
