@@ -7,7 +7,14 @@ the prefactor x^a e^-x / Gamma(a + 1) through the cells' logs, lgamma and exp
 on float32 words (`ew_cell`, the cell every executor applies), the series
 in float64, the 80 bisections in float64 and the result rounded once to
 float32. So the same words on every column."""
+from checks.numerics import identical_mul64
 from x_decomp.cells import F32Ptr, ew_cell
+
+# Contraction census (lane w95-census-a, 2026-12-14; job cpc1-0018: chi2_cdf 3/0 on the host library, chi2_cdf_dev
+# 3/0 on the NVIDIA and AMD libraries): every product that feeds an add or a subtract below is the pinned product, so
+# the float64 steps are a rounded product then a rounded add on every column (the Python reference's arithmetic),
+# never an fma the backend chose. chi2_dev.mojo spells its prefactor the same way. Bits change (MinCovDet's
+# consistency factor and chi2 quantile may move one float32 unit, every column together).
 
 comptime _OP_ADD = 0
 comptime _OP_SUB = 1
@@ -31,7 +38,7 @@ def chi2_series(a: Float64, x: Float64) -> Float64:
     var term = 1.0
     var tot = 1.0
     for n in range(1, CHI2_TERMS):  # small-loop(CHI2_TERMS: series terms): float64 scalar series, no data
-        term *= x / (a + Float64(n))
+        term = identical_mul64(term, x / (a + Float64(n)))
         tot += term
         if term < 1e-17 * tot:
             break
@@ -49,14 +56,14 @@ def chi2_cf(a: Float64, x: Float64) -> Float64:
         var fi = Float64(i)
         var an = -fi * (fi - a)
         b += 2.0
-        d = an * d + b
+        d = identical_mul64(an, d) + b
         if abs(d) < CHI2_CF_FPMIN:
             d = CHI2_CF_FPMIN
         c = b + an / c
         if abs(c) < CHI2_CF_FPMIN:
             c = CHI2_CF_FPMIN
         d = 1.0 / d
-        var dl = d * c
+        var dl = identical_mul64(d, c)
         h *= dl
         if abs(dl - 1.0) < 1e-15:
             break
@@ -80,11 +87,11 @@ def chi2_cdf(dof: Float64, m: Float64) -> Float64:
     var lx = Float64(ew_cell(_OP_LOGS, Float32(x), z, z, Float32(1e-30)))
     if x < a + 1.0:
         var lg = Float64(ew_cell(_OP_LGAMMA, Float32(a + 1), z, z, z))
-        var pref = Float64(ew_cell(_OP_EXP, Float32(a * lx - x - lg), z, z, z))
+        var pref = Float64(ew_cell(_OP_EXP, Float32(identical_mul64(a, lx) - x - lg), z, z, z))
         return pref * chi2_series(a, x)
     var lga = Float64(ew_cell(_OP_LGAMMA, Float32(a), z, z, z))
-    var prefq = Float64(ew_cell(_OP_EXP, Float32(a * lx - x - lga), z, z, z))
-    return 1.0 - prefq * chi2_cf(a, x)
+    var prefq = Float64(ew_cell(_OP_EXP, Float32(identical_mul64(a, lx) - x - lga), z, z, z))
+    return 1.0 - identical_mul64(prefq, chi2_cf(a, x))
 
 
 def chi2_quantile(dof: Float64, upper: Float64) -> Float64:
