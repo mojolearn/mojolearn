@@ -88,6 +88,8 @@ typedef struct {
     int64_t result;        /* MC_RESULT: the RESULT handle (0: none) */
     double value;          /* MC_RESULT: the call's *value (a SCORE / scalar) */
     int64_t function_plus1; /* MC_RESULT of a `function` call: its function id + 1 (0: no function call) */
+    const char *method_cls;  /* MC_RESULT of a method call: its class and method (the `absent` check reads the core's */
+    const char *method_name; /* mark of each output, as for a function; NULL: no method call) */
     const char *field_names[MC_FIELDS_MAX];
     mc_field fields[MC_FIELDS_MAX]; /* MC_FIELDS: an attribute (its name), a digest ("digest"), a save ("format",
                                        "length"), get_param's; MC_RESULT (version 2): a function's scalar outputs */
@@ -1086,6 +1088,8 @@ static int64_t mc_method(mc_case *c, const mc_slot *on, const char *method, int6
     }
     int64_t classes = cr_integer(r, cr_get(r, call, "classes"));
     out->kind = MC_RESULT;
+    out->method_cls = on->cls; /* (the `absent` check reads the core's mark of the method's outputs) */
+    out->method_name = method;
     /* (version 2: a keyword that needs handles, an estimator list or tensor ids, goes through member_call_named, which
        takes them; member_fit has no handles column) */
     /* (lane core-forms, B2: `named_fit` sends a plain fit through mojolearn_member_call_named with a RESULT, as every
@@ -1440,23 +1444,42 @@ static int mc_other_side(mc_case *c, int64_t x, const char *ref, const char *wha
     return 0;
 }
 
-/* `absent` of a function's visible output: the core must SAY it is absent, not only leave its field out. Byte k of the
-   RESULT's "@present" form field is 0 for visible output k (mojolearn_function_output's order). An adapter reads an
+/* `absent` of a function's visible output, or of a method's output: the core must SAY it is absent, not only leave its
+   field out. Byte k of the RESULT's "@present" form field is 0 for visible output k (mojolearn_function_output's order;
+   a method's: mojolearn_estimator_method_output's). An adapter reads an
    output's absence from that mark alone, and a field missing without it is a core omission (the Python adapter
    refuses it: cross_validate's train_score before its schema said "when"), which a read of the field alone, as above,
    never sees. An `of` that names no visible output (a field no output names, a dotted item) is not checked here. */
 static void mc_marked_absent(mc_case *c, const mc_slot *s, const char *of, const char *what) {
-    if (s->kind != MC_RESULT || s->function_plus1 == 0 || of == NULL || !*of) return;
-    int64_t function = s->function_plus1 - 1, n_outputs = 0, visible = -1;
-    if (mojolearn_function_describe(function, NULL, NULL, &n_outputs, NULL, NULL, NULL) != 0) return;
-    for (int64_t i = 0; i < n_outputs && visible < 0; i++) {  /* the function's few visible outputs */
-        char name[256];
-        int64_t length = 0, kind = -1, dtype = -1, rank = -1;
-        if (mojolearn_function_output(function, i, name, (int64_t)sizeof name, &length, &kind, &dtype, &rank) == 0 &&
-            !strcmp(name, of))
-            visible = i;
+    if (s->kind != MC_RESULT || (s->function_plus1 == 0 && s->method_name == NULL) || of == NULL || !*of) return;
+    int64_t n_outputs = 0, visible = -1;
+    if (s->function_plus1 != 0) {
+        int64_t function = s->function_plus1 - 1;
+        if (mojolearn_function_describe(function, NULL, NULL, &n_outputs, NULL, NULL, NULL) != 0) return;
+        for (int64_t i = 0; i < n_outputs && visible < 0; i++) {  /* the function's few visible outputs */
+            char name[256];
+            int64_t length = 0, kind = -1, dtype = -1, rank = -1;
+            if (mojolearn_function_output(function, i, name, (int64_t)sizeof name, &length, &kind, &dtype, &rank) == 0
+                && !strcmp(name, of))
+                visible = i;
+        }
+    } else {
+        /* a method's outputs, in mojolearn_estimator_method_output's order: "@present" byte k is output k's, as a
+           function's visible output's (the core marks an output its "when" leaves out, or an empty one it omits) */
+        const char *cls = s->method_cls ? s->method_cls : "";
+        if (mojolearn_estimator_method_output(cls, s->method_name, -1, NULL, 0, &n_outputs, NULL, NULL) != 0) return;
+        for (int64_t i = 0; i < n_outputs && visible < 0; i++) {  /* the method's few outputs */
+            char name[256];
+            int64_t dtype = -1, rank = -1;
+            if (mojolearn_estimator_method_output(cls, s->method_name, i, name, (int64_t)sizeof name, NULL, &dtype,
+                                                  &rank) == 0 && !strcmp(name, of))
+                visible = i;
+        }
     }
     if (visible < 0) return;
+    /* (a method call that kept no RESULT at all, *result 0, has answered that none of its outputs exists: session_info
+       of a block with no prefill session. A function's call always keeps one, "@present" minted for it) */
+    if (s->function_plus1 == 0 && s->result == 0) return;
     unsigned char marks[256];
     int64_t rows = 0, cols = 0, dtype = -1;
     if (s->result == 0 || n_outputs > (int64_t)sizeof marks ||
