@@ -66,8 +66,10 @@
 # tools/ops/adapter_tests_job.sh exports to its mojo unit, with -rpath to both directories (--disable-new-dtags on
 # Linux, so the loader applies them to the library's own Mojo runtime dependencies too) and LD_LIBRARY_PATH naming
 # both at run time. Such a file is never put in a group program (a group holds core-compiled checks). When the library
-# is missing, NC_LINK_BUILD_LIB=1 builds it first (tools/ops/capi_build.sh --split, the column's target; serial by
-# nature, one library; on the box under the build lock its job's scheduler holds); otherwise every linked check gets a red
+# is missing, NC_LINK_BUILD_LIB=1 builds it first (tools/ops/capi_build.sh --split, the column's target: its units side
+# by side across the allocation's cores, each `-j 1`, admitted by memory, tools/ops/capi_split.py build; built after the
+# check programs' compiles, so the two never share the memory; on the box under the build lock its job's scheduler
+# holds); otherwise every linked check gets a red
 # result naming the missing library, so a planned check that was not built still reads red. (NC_LINK_NO_LIBRARY=not-run,
 # a NOT RUN row for a runner that builds no library, existed only for .github/workflows/native-checks.yml; both were
 # deleted 2026-12-12, lane w13-ci: every runner of these checks is a box job that has or builds the library.)
@@ -118,7 +120,8 @@ lib_target() {
 # (TS_TARGET). Before, the defines and the x86-64-v3 / apple-m1 pin were copied here, and the device column named no
 # --target-accelerator (the compiler's default device, not the library's NC_LIB_TARGET). The device column adds the
 # checks' own instrumentation define MOJOLEARN_RESIDENT_UPLOAD_COUNT=1 (core/resident_upload_count.mojo: no struct
-# layout or slot word changes with it; its readers stay whole-core, native_testsuite_groups.py whole_core_reason).
+# layout or slot word changes with it; its readers stay whole-core unless they read the check form word
+# checks/native_tests/check_form.mojo CHECK_UNIT_FRONT, native_testsuite_groups.py whole_core_reason).
 column_flags() {
     local f w prev="" d="" t=""
     f=$(bash tools/ops/capi_build.sh --target "$(lib_target "$1")" --mode identical --print-flags) \

@@ -22,8 +22,11 @@
 # mojo_api are built after the group programs, each against the GPU column's C library and compiling no core:
 # MOJOLEARN_LIB_DIR (default the tree's build/capi) and MOJOLEARN_LIB_NAME (default
 # mojolearn_core_<NC_LIB_TARGET, default sm_89: the L40S>_identical), MOJOLEARN_RUNTIME_LIB_DIR (default the pixi
-# env's lib); NC_LINK_BUILD_LIB (default 1 since lane w71-devcrash; =0 turns it off) builds that library first when it
-# is missing (else each linked check is a red row naming it, and every core program falls back to whole-core). They compile side by side up to the cores and memory and run in the same xargs as every check.
+# env's lib); NC_LINK_BUILD_LIB (default 1 since lane w71-devcrash; =0 turns it off) builds that library, before the checks run, when it
+# is missing (else each linked check is a red row naming it, and every core program falls back to whole-core). They
+# compile side by side up to the cores and memory and run in the same xargs as every check. The library is built after
+# the check programs' compiles, its units side by side across the pod's cores (tools/ops/capi_split.py build: workers
+# from the allocation, each unit admitted by memory; MOJOLEARN_COMPILE_JOBS=1 is each unit's `-j`, not a unit count).
 # THE UNIT FRONT FOR CHECKS (lane w44-unit-checks, 2026-12-13; tools/ops/native_testsuite.sh unit_form): the core checks
 # compile against the check tree, one program per library unit, and a program that reaches the split runtime runs
 # beside that same library's units, so it is needed by those checks too (built by the same NC_LINK_BUILD_LIB=1); the
