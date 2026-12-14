@@ -209,7 +209,9 @@ func TestStubFormsKeywords(t *testing.T) {
 	rec = stubRecord(t, nil, With("i", Int(2)), With("f", Float(2)))
 	mustHave(t, recordLine(t, rec, "value i"), "kind=INT", "integer=2")
 	mustHave(t, recordLine(t, rec, "value f"), "kind=FLOAT", "number=2 ")
-	rec = stubRecord(t, nil, With("nan", Float(math.NaN())), With("payload", Float(math.Float64frombits(0x7ff8000000000001))),
+	// (Go's math.NaN() is the bits 0x7ff8000000000001: the canonical quiet NaN is written by its bits)
+	rec = stubRecord(t, nil, With("nan", Float(math.Float64frombits(0x7ff8000000000000))),
+		With("payload", Float(math.Float64frombits(0x7ff8000000000001))),
 		With("zero", Float(math.Copysign(0, -1))))
 	mustHave(t, recordLine(t, rec, "value nan"), "bits=7ff8000000000000")
 	mustHave(t, recordLine(t, rec, "value payload"), "bits=7ff8000000000001")

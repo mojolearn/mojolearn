@@ -267,6 +267,9 @@ type arrayView struct {
 	// matrix: a dense array of rank 2 (a Matrix not made by Vector, a Tensor of two extents): as a fit's y it carries
 	// MOJOLEARN_LAYOUT_Y_MATRIX (yFitWord)
 	matrix bool
+	// vector: an array of rank 1 (made by Vector or BoolVector): a function array of any rank ("[...]", rankAsGiven)
+	// takes it as rank 1, as Python's 1-D array, never as an (n, 1) matrix
+	vector bool
 }
 
 // yFitWord is y's dtype word for a fit (mojolearn_member_fit, a fit's call_named): MOJOLEARN_LAYOUT_Y_MATRIX or-ed in
@@ -367,7 +370,8 @@ func (m *Matrix[T]) view() (arrayView, error) {
 		return arrayView{}, newError("ValueError", fmt.Sprintf("mojolearn: a %d x %d Matrix holds %d elements",
 			m.Rows, m.Cols, len(m.Data)))
 	}
-	v := arrayView{rows: int64(m.Rows), cols: int64(m.Cols), dtype: int64(dtypeOf[T]()), matrix: !m.vector}
+	v := arrayView{rows: int64(m.Rows), cols: int64(m.Cols), dtype: int64(dtypeOf[T]()), matrix: !m.vector,
+		vector: m.vector}
 	if len(m.Data) > 0 {
 		v.ptr = unsafe.Pointer(unsafe.SliceData(m.Data))
 	}
@@ -513,7 +517,7 @@ func (b *BoolMatrix) view() (arrayView, error) {
 		extents = extents[:1]
 	}
 	d := describe(data, C.MOJOLEARN_DTYPE_BOOL, 0, extents...)
-	v := arrayView{rows: int64(b.Rows), cols: int64(b.Cols), dtype: C.MOJOLEARN_LAYOUT_STRIDED}
+	v := arrayView{rows: int64(b.Rows), cols: int64(b.Cols), dtype: C.MOJOLEARN_LAYOUT_STRIDED, vector: b.vector}
 	if data != nil {
 		v.pins = append(v.pins, data)
 	}
@@ -5944,7 +5948,9 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			switch {
 			case a.rank == 0:
 				extents = []C.int64_t{}
-			case a.rank == 1 || (a.rank == rank1or2 && v.cols == 1):
+			// a Vector / BoolVector goes as the rank-1 array it is (was: an (n, 1) matrix when the parameter takes any
+			// rank, so the core saw a shape the caller never gave)
+			case a.rank == 1 || (a.rank == rank1or2 && v.cols == 1) || v.vector:
 				extents = []C.int64_t{C.int64_t(v.rows * v.cols)}
 			default:
 				extents = []C.int64_t{C.int64_t(v.rows), C.int64_t(v.cols)}
