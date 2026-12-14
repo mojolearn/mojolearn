@@ -389,6 +389,21 @@ def test_a_refused_set_params_leaves_the_state_unchanged():
     assert live_states() == before - 1
 
 
+# ---- A METHOD OUTPUT MARKED ABSENT BY THE CORE: the stub's kneighbors leaves the distances out under
+# return_distance=False and marks them 0 in "@present"; the adapter reads the indices alone, as scikit-learn returns them
+
+def test_a_method_output_marked_absent_is_left_out():
+    nn = ml.NearestNeighbors(n_neighbors=2)
+    nn.fit(np.ones((3, 1)))
+    d, i = nn.kneighbors(np.ones((2, 1)))
+    assert d.dtype == np.float32 and d.tolist() == [[0.5, 1.5], [2.5, 3.5]]
+    assert i.tolist() == [[0, 1], [2, 3]]
+    only = nn.kneighbors(np.ones((2, 1)), return_distance=False)
+    assert "value return_distance" in last_call()
+    assert isinstance(only, np.ndarray) and only.dtype == np.int64 and only.tolist() == [[0, 1], [2, 3]], only
+    nn.close()
+
+
 # ---- THE VERIFY'S FORMS: the verify entry sends every lane and the tamper flag as given and reads every row (the
 # stub's canned two-lane report, its second lane DIFFERS under the tamper flag; nothing is verified)
 
