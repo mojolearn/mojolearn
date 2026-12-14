@@ -1,8 +1,54 @@
 # SPDX-License-Identifier: Apache-2.0
 """Typed class-weight validation and existing Float64-to-Float32 publication."""
 from std.math import isfinite
+from std.collections.string import atof
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+
+
+def class_weight_text_key(text: String, mut whole: Int64, mut is_whole: Bool, mut ok: Bool) -> Float64:
+    """The number a class_weight dict's TEXT key spells, for a fit whose classes are NUMBERS (lane w64-r-classweight,
+    wave54 C1). R's only map is a named list or vector, a MATLAB struct's field names and a Julia Dict{String} key are
+    text too, so `class_weight = list("0" = 1, "1" = 2)` reaches the core with the keys "0" and "1": the key names the
+    numeric class whose number it spells ("3" names 3 and 3.0, as the numeric key 3 does), admitted here once for every
+    language. An optional sign then decimal digits is an exact integer (`is_whole`, `whole`: an int64 class compares
+    exactly, past 2^53 too); any other spelling of a decimal or exponent number is read by the stdlib's correctly
+    rounded `atof`. `ok` is False for a text that spells no number: it names no class (scikit-learn's absent-key words
+    when a class is then left unweighted). Text classes keep exact text matching (the caller never asks then). One
+    pass over a key's few bytes; called once per (key, class) pair of a fit given a text-keyed dict only."""
+    ok = False
+    is_whole = False
+    whole = 0
+    var b = text.as_bytes()
+    var n = len(b)
+    if n == 0:
+        return 0.0
+    var negative = b[0] == 45
+    var lo = 1 if (b[0] == 43 or b[0] == 45) else 0
+    if lo == n:
+        return 0.0
+    var digits_only = True
+    for i in range(lo, n):  # small-loop(one key's bytes)
+        var c = b[i]
+        if c >= 48 and c <= 57:
+            continue
+        digits_only = False
+        if not (c == 46 or c == 101 or c == 69 or c == 43 or c == 45):  # . e E + -: atof's number spellings
+            return 0.0
+    if digits_only and n - lo <= 18:  # 18 digits: below int64's bound, no overflow
+        var v = Int64(0)
+        for i in range(lo, n):  # small-loop(one key's digits)
+            v = v * 10 + Int64(Int(b[i]) - 48)
+        whole = -v if negative else v
+        is_whole = True
+        ok = True
+        return Float64(whole)
+    try:
+        var value = atof(text)
+        ok = True
+        return value
+    except:
+        return 0.0
 
 
 def class_weight_kind(kind: Int) raises:
