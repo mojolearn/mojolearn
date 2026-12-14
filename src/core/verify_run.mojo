@@ -2701,7 +2701,13 @@ def _run_method(target: Int, method_name: String, keys: List[String], values: Li
     `_strided_value` makes), which the C layer takes as X (core/member_call_forms.mojo `member_call_exog`); every
     other array and call as before. `digested`: the lane digests this call's RESULT (`_CallDone.digest`). One method
     lookup and one key scan per verify call."""
-    var t_entry = member_state_find(target)
+    var t_entry: MemberStatePtr
+    try:
+        t_entry = member_state_find(target)
+    except error:
+        # the refusal names the call whose target is no live state (an earlier call's state output, or a make, read
+        # wrongly), so the report tells it from a refusal of the call itself. Refusal path only
+        raise Error(String(error) + " (the target of the verify call " + method_name + ")")
     var takes_exog = False
     if t_entry[].record.named():
         ref e = schema_estimator_ref(t_entry[].record.index)[]
@@ -3710,7 +3716,12 @@ def _function_state(name: String, keys: List[String], values: List[SchemaValue],
     verify_c_result_free(handle)
     if made == 0:
         raise Error("RuntimeError: " + _WORDS + lane + " make " + String(k) + ": " + name + " answered no state")
-    _ = member_state_find(made)  # a live state of this library, else refused in its words
+    try:
+        _ = member_state_find(made)  # a live state of this library, else refused in its words
+    except error:
+        # the refusal names the function and its answer, so the report tells a wrong read of the function's state
+        # output from a refusal of a later call. Refusal path only
+        raise Error(String(error) + " (the state " + name + " answered for make " + String(k) + " of " + lane + ")")
     return made
 
 
