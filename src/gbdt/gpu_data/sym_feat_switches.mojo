@@ -2,9 +2,8 @@
 feature set outside histograms and leaf estimation (quantization, index
 build, predict). Every switch but `GBDT_QUANT_DEVICE` is compiled
 ONLY under `GLOBAL_NUMERIC_MODE == NUMERIC_FAST and has_apple_gpu_accelerator()`
-and is OFF by default; `GBDT_QUANT_DEVICE` is the DEFAULT on every GPU image
-(promoted on the L40S A/B; `-D MOJOLEARN_GBDT_QUANT_DEVICE_OFF` keeps the
-staged path; its note below). One module so `train.mojo`, `gls_borders_device.mojo`,
+and is OFF by default; `GBDT_QUANT_DEVICE` is OFF by default and opts in on
+any GPU image (its note below). One module so `train.mojo`, `gls_borders_device.mojo`,
 `doc_parallel_boosting.mojo` and `resident_model.mojo`
 read the same flags without importing each other. Every other switch here is
 deleted (2026-11-15; the Apple fast prerequisites again 2026-12-03, lane purge-trees)."""
@@ -55,33 +54,7 @@ from std.sys.compile import is_defined
 # docs/apple-fast/EXPERIMENTS.md row MOJOLEARN_GBDT_QUANT_DEVICE (pending).
 # Kept by lane purge-trees (2026-12-03): re-opened 2026-11-24 for its owed L40S
 # A/B, under four weeks; GBDT_INDEX_PACK_DEVICE no longer implies it (deleted).
-# PROMOTED <DATE> on the NVIDIA L40S A/B (lane w100-gbdt-ab; job
-# tools/ops/ab_gbdt_quant_device_job.sh, tag <TAG>, jobs <JOB IDS>, host <HOST ID>,
-# source <SHA>; NVIDIA L40S alone decides while AGENTS.md part 8 stands, AMD not
-# measured): the device quantizer is the DEFAULT on every GPU image (sm_80, sm_89,
-# gfx942, Metal; identical and fast), so a model-selection fold reaches the fit
-# as the fold X word and a C-order X is transposed on the device: no host gather,
-# no host transpose and no hand-off read-back inside a GPU fit (AGENTS.md part 2,
-# "The GPU path"). The A/B, A = quantizer on, B = the staged path, timed B1, A, B2
-# in one job (ratio A / mean(B1, B2), noise floor |B2 - B1| / mean(B1, B2)):
-#   geometric mean <GEOMEAN> over <N> cases, mean noise floor <NOISE>: <VERDICT>
-#   (the lean schedule; with GBDT_AB_GRID=full, SUMMARY.md's "The record" line)
-#   taxi: plain <R>, resident <R>, cross_validate <R>, GridSearchCV (classifier) <R>
-#   taxireg: regressor cross_validate <R>
-#   taxicat (cat_features): plain <R>, cross_validate <R>, resident cv <R>
-#   istella: plain <R>, cross_validate <R>
-#   non-board: covtype2 classifier <R>; synthetic 2,500,000 x 20 <R>,
-#   600,000 x 200 <R>, 1,000,000 x 48 <R>
-#   slower cases (flagged): <NONE OR LIST>
-#   (OrderedRMSE is not timed: its fit never reads this switch)
-# Identity: the model and prediction hashes of A equal B's on every case (the same
-# border kernels, the same binarize arithmetic, the same index words): no bit
-# changes on any column. Quality equal (the same model). SUMMARY.md of the job,
-# docs/apple-fast/EXPERIMENTS.md rows MOJOLEARN_GBDT_QUANT_DEVICE and _OFF.
-# `-D MOJOLEARN_GBDT_QUANT_DEVICE_OFF` keeps the staged per-chunk path (the old
-# default) until its deletion with the four tombstone parts; the former opt-in
-# word `MOJOLEARN_GBDT_QUANT_DEVICE` is read no more.
-comptime GBDT_QUANT_DEVICE = not is_defined["MOJOLEARN_GBDT_QUANT_DEVICE_OFF"]()
+comptime GBDT_QUANT_DEVICE = is_defined["MOJOLEARN_GBDT_QUANT_DEVICE"]()
 # TOMBSTONE: MOJOLEARN_GBDT_EVAL_SKIP_EMPTY (NEUTRAL) deleted 2026-11-15 by lane/expdel-05-trees; code recoverable at
 # 8815b00d75.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_EVAL_SKIP_EMPTY.patch

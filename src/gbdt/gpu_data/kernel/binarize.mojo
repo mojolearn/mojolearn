@@ -168,9 +168,7 @@ def binarize_float_feature_kernel(
 
 # ---------------------------------------------------------------------------
 # lane/apple-fast-sym-feat (2026-10-03): the kernel referenced ONLY under
-# `GBDT_QUANT_DEVICE` (`gbdt/train.mojo`), the default of every GPU image in
-# every mode since the L40S A/B of lane w100-gbdt-ab (not instantiated by an
-# image built with -D MOJOLEARN_GBDT_QUANT_DEVICE_OFF).
+# `GBDT_QUANT_DEVICE` (`gbdt/train.mojo`). IDENTICAL never instantiates it.
 # ---------------------------------------------------------------------------
 
 # TOMBSTONE: MOJOLEARN_AFT_G06 (never-run Apple FAST programme card; restored 2026-11-15 as a paused programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
