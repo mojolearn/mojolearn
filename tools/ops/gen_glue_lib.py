@@ -255,7 +255,12 @@ ROLES = {
                        ("skip", "dst_dtype")],
         outs=[("o_i64", "rows", "rows"), ("o_i64", "cols", "cols"), ("o_i64", "dtype", "dtype"),
               ("o_dst_sized", "dst", "dst", "dst_bytes", "dst_dtype", "rows", "cols", "dtype")],
-        after=["glue_probe_attribute(estimator, state, attribute);"]),
+        # the attribute's reads an adapter asks (present, form, items, shape) are probed BEFORE the real read, as the
+        # member call's are: an `after` probe runs only on success, so a refused read (an unfitted state, an attribute
+        # this model does not have: the cases' AttributeErrors) recorded no form, and an adapter that asks the form
+        # first matched nothing (Go glue test, second execution: 16 attribute_form lines). Before the call, the probes'
+        # own refusals cannot replace the refusal text the C runner reads after it.
+        before=["glue_probe_attribute(estimator, state, attribute);"]),
     "mojolearn_estimator_method_for": dict(cls=READ, ins=[("state", "state"), ("i", "method"), named()],
                                            outs=[("o_i64", "chosen", "chosen")]),
     "mojolearn_estimator_method_output": dict(cls=PURE, ins=[("t", "estimator"), ("t", "method"), ("i", "index"),
