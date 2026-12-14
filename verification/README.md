@@ -5,7 +5,7 @@ for a reason. `bench/results/` holds boards and measurements only.
 
 | What | Where | Who reads or writes it |
 |---|---|---|
-| What `python -m mojolearn verify` ships | `bindings/mojolearn/verify_reference/` (unchanged) | the wheel packers copy it; verify opens it from the installed package |
+| What `python -m mojolearn verify` checks against: the core verify's lane references (one JSON per family) | `src/core/verify_references/` (not under verification/; `bindings/mojolearn/verify_reference/` went with the old package) | `tools/ops/gen_verify_table.py` compiles them into the core verify's tables (`src/core/verify_table*.mojo`); every adapter's verify entry hands the request to the core verify (`src/core/core_verify.mojo`) through the C library |
 | The latest evidence of each column (cpu, nvidia, amd, apple): the `verify --all` report, the record's tables and summary, the proving and GPU smoke summaries, capped logs (`*.log.txt`) and a MANIFEST; always overwritten, git history is the history | `verification/latest/<column>/` | written only by `tools/verification_evidence.py install` (`tools/box_persist.py fetch --extract --evidence`, the release's identity-admit step); staged on the box by the record, verify, proving and GPU smoke jobs |
 | The evidence tests' records (internal, run by hand; not public verify): cross-language identity, custom models, multi-GPU composed models; the index is `verification/EVIDENCE.md` | `verification/records/{cross_language_identity,custom_models,multi_gpu_composed}/latest/` | written by `tools/ops/evidence.py run` (the three tools) and their `compare`; stamp and one-copy rule in `tools/ops/evidence_record.py` |
 | Native test fixtures | `src/checks/native_tests/fixtures/` (stays; under src/ since 2026-12-09) | the native tests beside them own them |
@@ -19,7 +19,8 @@ in with its record stays.
 
 "I want the latest evidence and only the latest evidence in mojolearn." Dated or historical records that nothing
 reads were removed from the tree on 2026-12-13 (lane w61-evidence-latest). Their bytes are in git history at
-a5e8f19730 (`git show a5e8f19730:<path>`), in R2 and in `~/mojolearn-evidence/`:
+a5e8f19730 (`git show a5e8f19730:<path>`; the commit is on origin). `~/mojolearn-evidence/` holds no complete copy of
+these directories (checked 2026-12-13, lane w61a-evidence-audit): git history is where they are read from.
 
 - `verification/records/identity/` (1,241 files, the September to November identity columns and `INDEX.tsv`): its
   readers and writers (the old `_verify_reference`, `identity_columns.py`, `verify_surface_index.py`,
