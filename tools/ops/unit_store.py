@@ -744,8 +744,11 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
     out_dir.mkdir(parents=True, exist_ok=True)
     if keys is None:
         # the generated sources first (capi_build.sh writes them before it stages; the keys stage the same tree), then
-        # the build runs with --no-generate
-        if subprocess.run(["bash", "tools/ops/write_build_sources.sh", "unit_store"], cwd=repo, env=env).returncode:
+        # the build runs with --no-generate. Under the caller's `prefix`, as capi_build.sh ran them (audit
+        # w101a-unit-store: check_tiers.py lib builds under `pixi run`, so its generators ran with pixi's python3; the
+        # lane ran them with the box's, whose unicodedata can write other tables)
+        if subprocess.run([*prefix, "bash", "tools/ops/write_build_sources.sh", "unit_store"], cwd=repo,
+                          env=env).returncode:
             return 1
         try:
             keys = checkout_keys(target, mode, workers)
