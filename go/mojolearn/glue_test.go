@@ -67,6 +67,11 @@ func (n glueNode) str() string {
 	return ""
 }
 
+// glueNaN: a case's "nan" as the C runner reads it (strtod: the quiet NaN 0x7ff8000000000000, conformance_reader.h
+// cr_number). Go's math.NaN() is 0x7ff8000000000001: an array or value holding it hashed apart from the record's (w120b:
+// 9 mismatches of the first execution).
+var glueNaN = math.Float64frombits(0x7ff8000000000000)
+
 func (n glueNode) num() float64 {
 	switch n.kind {
 	case 'i':
@@ -78,7 +83,7 @@ func (n glueNode) num() float64 {
 	case 's':
 		switch n.s {
 		case "nan":
-			return math.NaN()
+			return glueNaN
 		case "inf":
 			return math.Inf(1)
 		case "-inf":
@@ -179,7 +184,7 @@ func glueValue(toks []string, at int) (glueNode, int, error) {
 	case 'd':
 		switch t[1:] {
 		case "nan":
-			return glueNode{kind: 'd', d: math.NaN()}, at + 1, nil
+			return glueNode{kind: 'd', d: glueNaN}, at + 1, nil
 		case "inf":
 			return glueNode{kind: 'd', d: math.Inf(1)}, at + 1, nil
 		case "-inf":
