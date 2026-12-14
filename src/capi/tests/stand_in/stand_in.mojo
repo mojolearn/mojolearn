@@ -2492,8 +2492,8 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
         for i in range(n_arrays):  # small-loop(the arrays of one call)
             var key = _c_text(_word(array_keys, i)) if array_keys != 0 and _word(array_keys, i) != 0 else String("")
             var rank = _word(ranks, i)
-            var shape = _word(shapes, i) if shapes != 0 else 0
-            record += _describe_array(key, _word(arrays, i), rank, _extents(shape, rank), _word(dtypes, i))
+            var shape_at = _word(shapes, i) if shapes != 0 else 0
+            record += _describe_array(key, _word(arrays, i), rank, _extents(shape_at, rank), _word(dtypes, i))
         for i in range(n):  # small-loop(the values of one call)
             record += _describe_value(i, keys, kinds, numbers, integers, texts, tuples, handles)
         if f.keep_record:
