@@ -2568,6 +2568,20 @@ static const void *ml_w_stored(const int64_t *w) { return w[12] != 0 ? (const vo
  * once by the core as int64, then an R integer vector when every element fits one (one change of type, as the BOOL
  * field's), else a double vector carrying the exact words in attr "ml_int64" (R/model.R `.ml_result_read` makes a
  * bit64::integer64 of them when bit64 is installed). A refusal frees the result first. Returned unprotected. */
+/* THE EXACT CARRIER OF AN int64 WORD in R (a state handle past 2^53 has no exact double): its decimal text, one per
+ * word, which ml_adopt_state and ml_state_word read and write (R/model.R `.ml_word`, `.ml_given`). Returned
+ * unprotected. */
+static SEXP ml_words_text(const int64_t *words, int64_t n) {
+    SEXP out = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n));
+    char buf[24];
+    for (int64_t i = 0; i < n; i++) {
+        snprintf(buf, sizeof buf, "%lld", (long long)words[i]);
+        SET_STRING_ELT(out, (R_xlen_t)i, Rf_mkChar(buf));
+    }
+    UNPROTECT(1);
+    return out;
+}
+
 static SEXP ml_result_int64(int64_t result, const char *name, int64_t rank, const int64_t *shape, int64_t n,
                             const void *stored) {
     int64_t *words = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
@@ -2654,8 +2668,12 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
         SEXP given = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
         for (int64_t i = 0; i < n; i++) REAL(given)[i] = (double)words[i];  /* (a handful of handles) */
+        /* THE EXACT WORDS (a handle past 2^53 has no exact double): each as its decimal text in attr "ml_words",
+         * which R/model.R `.ml_given` matches against ml_state_word's texts; the double is never compared */
+        SEXP exact = PROTECT(ml_words_text(words, n));
+        Rf_setAttrib(given, Rf_install("ml_words"), exact);
         Rf_setAttrib(given, R_ClassSymbol, Rf_mkString("mojolearn_given_handle"));
-        UNPROTECT(1);
+        UNPROTECT(2);
         return given;
     }
     if (dtype == MOJOLEARN_DTYPE_ESTIMATOR) return ml_result_states(result, name, rows * (cols > 0 ? cols : 1));
@@ -2802,6 +2820,31 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
         } else if (rows * width > 0) {
             rc = mojolearn_result_get(result, name, dst, rows * width * (int64_t)ml_elem(dst_dtype & 255), dst_dtype,
                                       &rows, &cols, &dtype);
+        }
+        if (rc == 0 && dtype == MOJOLEARN_DTYPE_I64 && !ints && rows * width > 0) {
+            /* AN int64 FIELD READ AS R's DOUBLE (a method's or a function's RESULT: a "state" output's (family,
+             * handle), a "state_rows" output's rows, a handle output): a word past 2^53 has no exact double, so when
+             * any is, the exact words ride along as their decimal texts in attr "ml_words" (in the double vector's own
+             * order: column-major for a matrix), which R/model.R `.ml_word` hands to ml_adopt_state. Read once more
+             * only then (a field of a few handles). */
+            int any_big = 0;
+            const double *dv = REAL(obj);
+            for (int64_t i = 0; i < rows * width && !any_big; i++) any_big = fabs(dv[i]) >= 9007199254740992.0;
+            if (any_big) {
+                int64_t n = rows * width, r2 = 0, c2 = 0, d2 = 0;
+                int64_t *wv = (int64_t *)ml_alloc(n, sizeof(int64_t));
+                if (stored != NULL && rank <= 1) {
+                    memcpy(wv, stored, (size_t)n * sizeof(int64_t));
+                } else {
+                    rc = mojolearn_result_get(result, name, wv, n * 8, MOJOLEARN_DTYPE_I64 |
+                                              (rank == 2 ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0), &r2, &c2, &d2);
+                }
+                if (rc == 0) {
+                    SEXP texts = PROTECT(ml_words_text(wv, n));
+                    Rf_setAttrib(obj, Rf_install("ml_words"), texts);
+                    UNPROTECT(1); /* texts: held by obj */
+                }
+            }
         }
     }
     UNPROTECT(1);
@@ -3648,23 +3691,38 @@ static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator) {
 
 /* lane wire-gen (ABI 13, A3.5): a NEW state a function answered as a "state" output (its family and handle: two
  * int64 words, read as doubles by R/model.R), adopted under `estimator` (its class). A handle past 2^53 comes as its
- * exact word, 8 raw bytes ("mojolearn_int64", the function call's scalar output form above). */
+ * exact word, 8 raw bytes ("mojolearn_int64", the function call's scalar output form above), or as its decimal text
+ * (ml_words_text: attr "ml_words" of an int64 field, R/model.R `.ml_word`). A double is taken only below 2^53, where
+ * it is exact; past it the handle would be another's, so it is refused in words. */
 SEXP ml_adopt_state(SEXP family, SEXP state, SEXP estimator) {
     int64_t handle = 0;
     if (TYPEOF(state) == RAWSXP && XLENGTH(state) == 8) {
         memcpy(&handle, RAW(state), 8);
+    } else if (TYPEOF(state) == STRSXP && XLENGTH(state) == 1) {
+        char *end = NULL;
+        const char *text = CHAR(STRING_ELT(state, 0));
+        long long v = strtoll(text, &end, 10);
+        if (end == text || *end != '\0') Rf_error("mojolearn: a state handle's text is no integer: '%s'", text);
+        handle = (int64_t)v;
     } else {
-        handle = (int64_t)Rf_asReal(state);
+        double d = Rf_asReal(state);
+        if (!(fabs(d) < 9007199254740992.0)) {
+            Rf_error("mojolearn: a state handle given as the double %.17g, past 2^53, is not exact (its exact word or "
+                     "text is required)", d);
+        }
+        handle = (int64_t)d;
     }
     SEXP ptr = ml_adopt((int64_t)Rf_asReal(family), handle, ml_string(estimator, "estimator"));
     UNPROTECT(1);
     return ptr;
 }
 
-/* Lane wiring-core (parity-main G18 W4): a live model's core handle as a double (handles are below 2^53), so R/model.R
- * can tell whether a function answered the very state the caller gave (check_cv's cv, get_scorer's scoring). */
+/* Lane wiring-core (parity-main G18 W4): a live model's core handle as its EXACT decimal text (ml_words_text; was a
+ * double, inexact past 2^53, where two handles could compare equal), so R/model.R `.ml_given` can tell whether a
+ * function answered the very state the caller gave (check_cv's cv, get_scorer's scoring). */
 SEXP ml_state_word(SEXP state) {
-    return Rf_ScalarReal((double)ml_live(state)->state);
+    int64_t word = ml_live(state)->state;
+    return ml_words_text(&word, 1);
 }
 
 /* The estimator name of a state adopted without one (a handle-valued attribute's: the core's RESULT gives its family,

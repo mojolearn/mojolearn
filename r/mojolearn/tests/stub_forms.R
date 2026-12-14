@@ -238,12 +238,27 @@ test_that("handles: a function's new state above 2^53 is its exact word, freed o
     c <- stub_call("stub.counts")
     c(as.numeric(c$live), as.numeric(c$double_frees))
   }
+  invisible(gc())  # (a state an earlier case left to the collector is freed before the count, not inside it)
   before <- counts()
   word <- stub_call("stub.big_state")$model
   expect_true(inherits(word, "mojolearn_int64") && length(word) == 8L, info = class(word))
   model <- mojolearn:::.ml_new_state_model(.Call(mojolearn:::C_ml_adopt_state, 0, word, ""), NULL)
   expect_equal(model$estimator, "KMeans")
   expect_equal(counts(), before + c(1, 0))
+  # the handle travels on EXACTLY: the state's word as ml_state_word answers it (the text `.ml_given` compares) is the
+  # RESULT's word, digit for digit (bit64's integer64 is a double holding the int64's bits: its text is exact)
+  text <- .Call(mojolearn:::C_ml_state_word, model$state)
+  expect_true(is.character(text) && nchar(text) >= 17L, info = text)
+  if (requireNamespace("bit64", quietly = TRUE)) {
+    exact <- as.character(structure(readBin(unclass(word), "double", n = 1L, size = 8L), class = "integer64"))
+    expect_identical(text, exact)
+  }
+  # an int64 field the glue read as doubles carries its exact words (attr "ml_words"): `.ml_word` hands those on;
+  # a double past 2^53 given as a handle is refused, never rounded to another state's handle
+  v <- structure(c(1, 2^60), ml_words = c("1", "1152921504606846977"))
+  expect_identical(mojolearn:::.ml_word(v, 2L), "1152921504606846977")
+  expect_identical(mojolearn:::.ml_word(c(0, 4294967297), 2L), "4294967297")
+  expect_error(.Call(mojolearn:::C_ml_adopt_state, 0, 2^60, ""), "past 2^53", fixed = TRUE)
   rm(model)
   invisible(gc())
   expect_equal(counts(), before)  # freed by its finalizer, exactly once
