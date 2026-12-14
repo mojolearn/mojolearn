@@ -13,7 +13,7 @@ verification/EVIDENCE.md; the shared stamp and record are tools/ops/evidence_rec
         runs each named test's tool (`<tool> run --device <device> --out <dir>/<name> ...`; the arguments after `--`
         are passed on, with one name only), its complete output in <dir>/<name>.log; prints each test's rc and its
         SUMMARY line. rc 0 when every test's tool returned 0, else the largest rc. The cross-machine `compare` of the
-        xlang, custom-models and byte-lm tests is run after the device jobs (`list` gives the command).
+        custom-models and byte-lm tests is run after the device jobs (`list` gives the command).
 
 The table TESTS below is the only place a test is named: one entry per test, one code path for all.
 
@@ -43,15 +43,7 @@ TESTS = {
         record="verification/records/byte_lm/latest",
         compare="python3 tools/ops/byte_lm_evidence.py compare <continuous and resume JSON files>",
         all_gpus=False),
-    "xlang": dict(
-        tool="tools/ops/xlang_identity.py",
-        claim="the same bytes from every language adapter (C, C++, Go, Rust, Julia, Python, R, Mojo, MATLAB) on every "
-              "device column, for eight selected estimators, in identical mode",
-        needs="the column's C library (tools/ops/capi_build.sh) and each language's toolchain (a missing one is a "
-              "recorded skip)",
-        record="verification/records/cross_language_identity/latest",
-        compare="python3 tools/ops/xlang_identity.py compare <run dir> [<run dir> ...]",
-        all_gpus=False),
+    # (the cross-language identity test, "xlang", went 2026-12-14: Andrew, there is no cross-language identity test)
     "custom-models": dict(
         tool="tools/ops/custom_model_evidence.py",
         claim="the paper's section 6.2 sentence by sentence: custom models that train and predict with the same "

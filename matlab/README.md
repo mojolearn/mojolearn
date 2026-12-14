@@ -179,8 +179,7 @@ Octave prints "function .../+mojolearn/+linalg/qr.m shadows a built-in function"
 package function is reached only by its full name (`mojolearn.linalg.qr`), in Octave as in MATLAB, so Octave's own `qr`
 is unchanged; Octave's path scan compares bare file names with its built-ins. `run_stub_forms` turns that one warning
 (`Octave:shadowed-function`) off for its run; `warning('off', 'Octave:shadowed-function')` before `addpath` does the
-same in a session. The cross-language identity runner is `tests/xlang_identity/matlab/run_cases.m`
-(`tools/ops/xlang_identity.py run --langs matlab`).
+same in a session.
 
 ## Citing
 
