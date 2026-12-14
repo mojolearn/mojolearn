@@ -10,6 +10,7 @@ expressions. The door admits each column (UNPACK), allocates each list or public
 here and names each buffer again after the call. Typed values and addresses only: no Python object, no Python
 import. Split across the host's cores as before (host_parallelize over chunks)."""
 from core.host_parallel import host_parallelize
+from checks.numerics import identical_mul64
 from pkpd.codes import PK_REC_F, PK_REC_I, PK_STAT_WORDS, PK3_PARAMS
 
 #: Records per host task of simulate's record packing (lane audit-devices): a record is nine word moves.
@@ -46,7 +47,9 @@ def pk_time_grid(t0: Float64, t1: Float64, m: Int, ep: Bool) -> List[Float32]:
     var div = Float64(m - 1) if ep else Float64(m)
     var step = (t1 - t0) / div if div > 0.0 else 0.0
     for k in range(m):  # small-loop(times: the requested grid, num points)
-        times.append(Float32(t0 + Float64(k) * step))
+        # the pinned product (contraction census, lane w95-census-a: pk_time_grid 1/0 on every library): NumPy's
+        # `start + k * step`, a rounded product then the add on every column
+        times.append(Float32(t0 + identical_mul64(Float64(k), step)))
     return times^
 
 
