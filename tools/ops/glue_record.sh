@@ -44,6 +44,9 @@ esac
 REAL="$REAL_DIR/libmojolearn_core.$EXT"
 [ -f "$REAL" ] || { say "no real library at $REAL (GLUE_REAL_DIR; tools/ops/capi_build.sh builds it)"; exit 2; }
 REAL=$(cd "$(dirname "$REAL")" && pwd)/$(basename "$REAL")
+# (audit w120a) the records of an earlier run go first: a recorder or runner that does not build leaves NO record (a
+# glue test then finds none and is red), never an older one it would replay as this source's
+rm -f "$OUT"/records/*.rec
 GLUE_DIR=$OUT bash tools/ops/glue_build.sh record || exit 2
 for prog in capi_smoke function_smoke; do
     if ! "$CC" -std=c11 -O1 -Wall -I src/capi -I src/capi/tests -o "$OUT/runners/$prog" "src/capi/tests/$prog.c" \
@@ -57,6 +60,13 @@ START=$(date +%s)
 pids=(); names=()
 sym=1
 for base in 0 1; do
+    # (audit w120a) THE CASE DIRECTORY of each base (a member case's "{case_dir}": the files and caches it writes): the
+    # two bases' runs and the plain C smoke (tools/ops/capi_smoke.sh, run beside this by tools/ops/adapter_tests_job.sh)
+    # wrote the same build/capi files at once. The text is relative to the tree and the same on every box, because it is
+    # inside the recorded arguments: tools/ops/glue_tests.sh hands the glue tests the same text
+    # (MOJOLEARN_GLUE_CASE_DIR) for their "{case_dir}"
+    case_dir="build/glue-cases/b$base"
+    mkdir -p "$case_dir"
     for prog in capi_smoke function_smoke; do
         rec="$OUT/records/$prog.b$base.rec"
         rm -f "$rec"
@@ -66,6 +76,7 @@ for base in 0 1; do
             env -i PATH=/usr/bin:/bin \
                 MOJOLEARN_GLUE_REAL="$REAL" MOJOLEARN_GLUE_RECORD_OUT="$rec" \
                 MOJOLEARN_GLUE_SYMBOL_BASE=$(( sym * 1000000000 )) MOJOLEARN_GLUE_INDEX_BASE=$base \
+                MOJOLEARN_CASE_DIR="$case_dir" \
                 MOJOLEARN_VERIFY_UNITS=none ${MOJOLEARN_CASES:+MOJOLEARN_CASES="$MOJOLEARN_CASES"} \
                 "$OUT/runners/$prog"
             echo "rc $?"
@@ -79,7 +90,10 @@ for p in "${pids[@]}"; do wait "$p"; done
 RED=0
 for n in "${names[@]}"; do
     rc=$(tail -n 1 "$OUT/logs/record-$n.log" | sed -n 's/^rc //p')
-    lines=$(grep -c '^E	' "$OUT/records/$n.rec" 2> /dev/null || echo 0)
+    # (audit w120a: `grep -c ... || echo 0` printed "0" twice for a record of no call, and the test below then failed
+    # as no number, so an EMPTY base-0 record was reported recorded)
+    lines=$(grep -c '^E	' "$OUT/records/$n.rec" 2> /dev/null)
+    lines=${lines:-0}
     case "$n" in
         *.b0)
             # a base-0 run is the reference's own: a crash (128 + signal) leaves its record cut short
