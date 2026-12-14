@@ -118,6 +118,7 @@ from core.verify_table import (
 from core.verify_lanes import verify_lanes_answer
 # lane verify-parts (2026-12-09): the lane RUN, in the front (the unit builds the lane only)
 from core.verify_run import verify_run_lane, verify_run_refused
+from core.verify_run import verify_run_roundtrip  # lane w110f: a pool lane's model round trip, after the pool
 from core.verify_types import VERIFY_FLAG_ACTIVITY  # lane verify-in-core round 3: the activity record run
 from core.verify_types import VERIFY_FLAGS_KNOWN  # audit verify-parts: the one set of known flags
 from core.launch_log import activity_begin, activity_end
@@ -456,6 +457,26 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[Ve
             except error:
                 # the lane's table could not be asked (no table holds it, or its unit could not be loaded)
                 out[i] = VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), String(""), String(error))
+        elif made[i] != 0:
+            # lane w110-verify-c-interface: a lane the pool RAN kept its fitted state for its MODEL ROUND TRIP, which
+            # loads through mojolearn_model_load_as: a load takes the process lock, which this thread holds, so it runs
+            # here, after the pool (core/verify_run.mojo `verify_run_roundtrip`: serial by nature; the state freed
+            # there on every path). A round trip that fails makes the lane REFUSED in its words; its time joins the
+            # lane's
+            if trace:
+                _trace_lane(selected[i], "round trip")
+            var name = String("?")
+            try:
+                name = verify_lane_name(selected[i])
+            except:
+                pass  # (the lane ran: its name is in the index; "?" only names a refusal's words)
+            var ns = out[i].ns
+            var words = verify_run_roundtrip(name, made[i], ns)
+            out[i].ns = ns
+            if words.byte_length() > 0:
+                var refused = VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), out[i].expected.copy(), words^)
+                refused.ns = ns
+                out[i] = refused^
     _ = len(later)  # read through later_at by the tasks
     _ = len(made)  # read through made_at by the tasks
     _ = len(pooled)  # read through pooled_at by the tasks

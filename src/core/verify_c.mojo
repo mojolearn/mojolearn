@@ -13,7 +13,8 @@ mojolearn_member_fit (a plain fit), mojolearn_member_digest, mojolearn_member_fr
 mojolearn_result_free, mojolearn_estimator_grid, mojolearn_member_call_named (a method call, a fit given handles, an
 array block or a fit output), mojolearn_estimator_set_params, mojolearn_model_save, mojolearn_model_load_as,
 mojolearn_result_digest, mojolearn_estimator_get_param / _param_names / _get_param_sizes / _get_param_items (a lane's
-get_params reads) and mojolearn_estimator_attribute (a TEXT attribute a lane's value names).
+get_params reads), mojolearn_estimator_attribute (a TEXT attribute a lane's value names) and mojolearn_state_save /
+mojolearn_state_load (the saved state's round trip of a class with no model file).
 
 WHERE THE ENTRIES COME FROM (the layering: only capi/ imports capi/, and core/verify_run.mojo is core, compiled into
 the front). The C root PUBLISHES the addresses of its own entries into THIS library's slot (capi/mojolearn_core_capi.mojo
@@ -112,7 +113,9 @@ comptime VERIFY_C_PARAM_NAMES = 14  # mojolearn_estimator_param_names (VerifyC6)
 comptime VERIFY_C_GET_PARAM_SIZES = 15  # mojolearn_estimator_get_param_sizes (VerifyC5)
 comptime VERIFY_C_GET_PARAM_ITEMS = 16  # mojolearn_estimator_get_param_items (VerifyC10)
 comptime VERIFY_C_ATTRIBUTE = 17  # mojolearn_estimator_attribute (VerifyC9)
-comptime VERIFY_C_ENTRIES = 18
+comptime VERIFY_C_STATE_SAVE = 18  # mojolearn_state_save (VerifyC5)
+comptime VERIFY_C_STATE_LOAD = 19  # mojolearn_state_load (VerifyC6)
+comptime VERIFY_C_ENTRIES = 20
 
 #: The C interface's words this module writes (capi/capi_abi.mojo and capi/mojolearn_core.h; restated so the core
 #: imports nothing of capi/: the C root asserts each equal to its own in `verify_publish_c_entries`).
@@ -753,36 +756,38 @@ def verify_c_set_params(state: Int, keys: List[String], values: List[SchemaValue
     _check(rc)
 
 
-def verify_c_model_bytes(family: Int, state: Int) raises -> List[UInt8]:
-    """The model file's bytes of fitted C state `state` through mojolearn_model_save's two calls, as a caller saves it
-    (buf NULL sizes the file and keeps it on the state; the second call copies it). Refused in the caller's words (an
-    unfitted state, a class with no model file). Once per saved state."""
+def verify_c_saved_bytes(family: Int, state: Int, blob: Bool) raises -> List[UInt8]:
+    """The saved bytes of C state `state` as a caller saves it, through the entry's two calls (buf NULL sizes the
+    bytes and keeps them on the state; the second call copies them): its MODEL FILE (mojolearn_model_save: a fitted
+    state), or with `blob` its STATE BLOB (mojolearn_state_save: every language's saved state). Refused in the caller's
+    words (an unfitted state, a class with no model file). Once per saved state."""
+    var which = VERIFY_C_STATE_SAVE if blob else VERIFY_C_MODEL_SAVE
     var length = List[Int64](length=1, fill=Int64(0))
-    _check(column_call5(_entry(VERIFY_C_MODEL_SAVE), family, state, 0, 0, Int(length.unsafe_ptr())))
+    _check(column_call5(_entry(which), family, state, 0, 0, Int(length.unsafe_ptr())))
     var n = Int(length[0])
     if n <= 0:
-        raise Error("RuntimeError: " + _WORDS + "mojolearn_model_save answered a model file of " + String(n) + " bytes")
+        raise Error("RuntimeError: " + _WORDS + "the save answered " + String(n) + " bytes")
     var bytes = List[UInt8](length=n, fill=UInt8(0))
-    _check(column_call5(_entry(VERIFY_C_MODEL_SAVE), family, state, Int(bytes.unsafe_ptr()), n,
-                        Int(length.unsafe_ptr())))
+    _check(column_call5(_entry(which), family, state, Int(bytes.unsafe_ptr()), n, Int(length.unsafe_ptr())))
     if Int(length[0]) != n:
-        raise Error("RuntimeError: " + _WORDS + "mojolearn_model_save answered " + String(Int(length[0]))
+        raise Error("RuntimeError: " + _WORDS + "the save answered " + String(Int(length[0]))
             + " bytes at its copy call, " + String(n) + " at its sizing call")
     _ = len(length)  # written through its address above
     return bytes^
 
 
-def verify_c_model_load(bytes: List[UInt8], expected: String, mut family: Int) raises -> Int:
-    """A fitted state from model file `bytes` through mojolearn_model_load_as on this library's column
-    (MOJOLEARN_DEVICE_DEFAULT), as a caller loads it: `expected` the class it must be ("": any); its handle (free it
-    with `verify_c_free`), the family the entry answered into `family`. Refused in the caller's words. Once per
-    load."""
+def verify_c_loaded(bytes: List[UInt8], expected: String, blob: Bool, mut family: Int) raises -> Int:
+    """A state from saved `bytes` as a caller loads it, on this library's column (MOJOLEARN_DEVICE_DEFAULT): a MODEL
+    FILE through mojolearn_model_load_as, or with `blob` a STATE BLOB through mojolearn_state_load; `expected` the
+    class it must be ("": any). Its handle (free it with `verify_c_free`), the family the entry answered into
+    `family`. A load takes the process lock (core/process_lock.mojo): it runs on the verify's own thread, never in a
+    pool lane. Refused in the caller's words. Once per load."""
     var text = _c_text(expected)
     var out = List[Int64](length=2, fill=Int64(0))  # *family, *state
     var at = Int(out.unsafe_ptr())
-    var rc = column_call6(_entry(VERIFY_C_MODEL_LOAD_AS), Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes),
-                          VERIFY_C_DEVICE_DEFAULT, Int(text.unsafe_ptr()) if expected.byte_length() > 0 else 0, at,
-                          at + 8)
+    var rc = column_call6(_entry(VERIFY_C_STATE_LOAD if blob else VERIFY_C_MODEL_LOAD_AS),
+                          Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes), VERIFY_C_DEVICE_DEFAULT,
+                          Int(text.unsafe_ptr()) if expected.byte_length() > 0 else 0, at, at + 8)
     _ = len(text)  # read through their addresses during the call
     _ = len(bytes)
     _check(rc)
@@ -790,7 +795,7 @@ def verify_c_model_load(bytes: List[UInt8], expected: String, mut family: Int) r
     var state = Int(out[1])
     _ = len(out)  # written through its address above
     if state == 0:
-        raise Error("RuntimeError: " + _WORDS + "mojolearn_model_load_as answered no state")
+        raise Error("RuntimeError: " + _WORDS + "the load answered no state")
     return state
 
 
