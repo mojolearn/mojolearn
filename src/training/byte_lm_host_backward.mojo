@@ -262,8 +262,10 @@ def byte_host_gradient(params: List[Float32], ids: List[Int32],
     var d_out = d_h.copy()
     placed += _place(grad, offsets, head_id, dw_lm)
     for layer in range(config.n_layers - 1, -1, -1):
+        # audit lane w80a-xfmr: `block=layer`, the GPU column's byte LM words
+        # (autograd/rules_lm.mojo: "... in d_residual2 of block K ...")
         var bwd = transformer_block_backward_oracle(
-            weights[layer], saved[layer], d_out, b, l, 0, rope
+            weights[layer], saved[layer], d_out, b, l, 0, rope, block=layer
         )
         var base = 1 + layer * 9
         placed += _place(grad, offsets, base, bwd.dw_norm1)

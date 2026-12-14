@@ -3101,30 +3101,17 @@ def bwd_rms_norm_routed[which: Int](
 
 def bwd_refuse_nonfinite_d_out(ctx: DeviceContext, mut d_out: DeviceBuffer[DType.float32]) raises:
     """The layer backward's synchronous refusal of a non-finite incoming
-    gradient (DEVIATION 1423: refused BY BITS through the device scan, then
-    the one offending word read back to name NaN or infinity). Raises
-    before any launch of the backward; returns when `d_out` is finite.
-    The autograd decoder-layer entry calls it on traced and materialized
-    calls."""
+    gradient (DEVIATION 1423: refused BY BITS through the device scan).
+    Raises before any launch of the backward; returns when `d_out` is
+    finite. The autograd decoder-layer entry calls it on traced and
+    materialized calls."""
     var bad = device_first_nonfinite(ctx, d_out, len(d_out))
     if bad >= 0:
-        var bad_view = d_out.create_sub_buffer[DType.float32](bad, 1)
-        var bad_value = _download(ctx, bad_view, 1)
-        var au = bitcast[DType.uint32](bad_value[0]) & UInt32(0x7FFFFFFF)
-        # lane w80-xfmr: the host column's words (transformer_backward_oracle.mojo `refuse_nonfinite("d_residual2")`),
-        # character for character (was the "llama backward" prefix)
-        if au > UInt32(0x7F800000):
-            raise Error(
-                String("transformer: NaN in d_residual2 at flat index ")
-                + String(bad)
-                + " REFUSED (row 39: NaN payloads are vendor-shaped; no"
-                + " stage may record one)"
-            )
-        raise Error(
-            String("transformer: infinity in d_residual2 at flat index ")
-            + String(bad)
-            + " REFUSED (row 39)"
-        )
+        # audit lane w80a-xfmr: the one text of every column and path (the host column's
+        # transformer_backward_oracle.mojo `refuse_nonfinite_d_residual2`, the untraced path's deferred scan in
+        # autograd/rules_transformer.mojo), which needs no readback of the word; was "NaN in" / "infinity in" from a
+        # one-word download (lane w80-xfmr: "llama backward" before that)
+        raise Error(String("transformer: NaN or infinity in d_residual2 at flat index ") + String(bad) + " REFUSED")
 
 
 # TOMBSTONE: llama_decoder_layer_backward_device (hand decoder-layer backward walk; superseded by the tape) deleted 2026-10-19 by 7b6862e3d; code recoverable at 7b6862e3d^.
