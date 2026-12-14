@@ -595,16 +595,20 @@ mc_function <- function(cls, method) {
   # spellings, generated for their classes only (r_template.py R_PROTOCOL, `protocol_text`): __call__ is x$call(...)
   # (R/model.R `.ml_dollar`), a TEXT-keyed __getitem__ is x[["key"]]; the case calls them through those spellings.
   # A class without the spelling keeps the skip
+  # (lane w65-r-last2, audit w64a-keys-runner doubt (b): the test is of the PUBLIC name `rname`, Python's protocol name,
+  # never the C method's: LearningRateTable / BatchFeed / LayerNorm's __call__ is the C method "call" and HFConfig's
+  # __getitem__ is "getitem" (the manifest's public map), whose `$` / `[[` route to that C method; testing `method`
+  # missed them and get0("__call__") skipped p1c_p1c_rates, p1c_p1c_feed and p3lm3_hfconfig_from_text, cpc1-0009)
   ns <- asNamespace("mojolearn")
-  if (identical(method, "__call__") && !is.null(utils::getS3method("$", spec$r_class, optional = TRUE, envir = ns))) {
+  if (identical(rname, "__call__") && !is.null(utils::getS3method("$", spec$r_class, optional = TRUE, envir = ns))) {
     return(function(model, X = NULL, ...) model$call(X, ...))
   }
-  if (identical(method, "__getitem__") && !is.null(utils::getS3method("[[", spec$r_class, optional = TRUE, envir = ns))) {
+  if (identical(rname, "__getitem__") && !is.null(utils::getS3method("[[", spec$r_class, optional = TRUE, envir = ns))) {
     return(function(model, X = NULL, ...) {
       key <- list(...)
       if (length(key) == 1L && is.character(key[[1L]]) && length(key[[1L]]) == 1L) return(model[[key[[1L]]]])
       # (any other key: the core's call by name with the case's own keyword, Python's index as given)
-      mojolearn:::.ml_apply(model, "__getitem__", X, keywords = key)
+      mojolearn:::.ml_apply(model, method, X, keywords = key)  # (the C method: HFConfig's is "getitem")
     })
   }
   get0(rname, envir = ns, mode = "function")
