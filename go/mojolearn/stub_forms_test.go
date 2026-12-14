@@ -19,12 +19,14 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+	"unsafe"
 )
 
 func stubCall(t *testing.T, path string, arrays []fnArray, opts ...Option) Outputs {
@@ -673,8 +675,15 @@ func TestStubFormsTheAdaptersOwnPacking(t *testing.T) {
 	if err != nil || v.rows != 2 || v.cols != 3 || v.dtype != 1024 || len(v.pins) != 3 || v.ptr == nil {
 		t.Errorf("a 2 x 3 CSR's view: %+v, %v; want dtype MOJOLEARN_LAYOUT_SPARSE (1024) and three pinned buffers", v, err)
 	}
-	if _, err := viewOf(&CSR{Rows: 3, Cols: 3, Indptr: []int64{0, 1}, Indices: []int64{0}}); err == nil {
-		t.Errorf("a CSR of 3 rows and 2 row pointers was admitted")
+	// lengths that disagree with the shape go over as they are, with their counts: the core refuses them
+	// (src/core/sparse_counts.mojo), Go decides nothing
+	short, err := viewOf(&CSR{Rows: 3, Cols: 3, Indptr: []int64{0, 1}, Indices: []int64{0}, Data: []float64{1, 2}})
+	if err != nil {
+		t.Errorf("a CSR of 3 rows and 2 row pointers was refused by Go: %v", err)
+	} else if words := unsafe.Slice((*int64)(short.ptr), 15); words[1] != 3 || words[3] != 1 ||
+		!reflect.DeepEqual(words[12:], []int64{2, 1, 2}) {
+		t.Errorf("a short CSR's descriptor: rows %d nnz %d counts %v; want 3, 1 and [2 1 2]", words[1], words[3],
+			words[12:])
 	}
 
 	got := appendNamed(nil, "arrays", []NamedArray{{"", Vector([]float64{1, 2})}, {"b", nil}}, rankAsGiven)

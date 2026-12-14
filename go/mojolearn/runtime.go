@@ -333,12 +333,9 @@ func (s *CSR) view() (arrayView, error) {
 		return arrayView{absent: true}, nil
 	}
 	nnz := len(s.Indices)
-	if s.Rows < 0 || s.Cols < 0 || len(s.Indptr) != s.Rows+1 || (s.Data != nil && len(s.Data) != nnz) {
-		return arrayView{}, newError("ValueError", fmt.Sprintf("mojolearn: a %d x %d CSR has %d row pointers, %d "+
-			"indices and %d values", s.Rows, s.Cols, len(s.Indptr), nnz, len(s.Data)))
-	}
 	// ABI 15 (MOJOLEARN_SPARSE_COUNTED): the slices' lengths are known, so the descriptor is fifteen words, the three
-	// counts after the twelve, and the core refuses a short part in words before reading it
+	// counts after the twelve, and the core refuses a negative shape or a part whose length disagrees with the shape
+	// and nnz in words before reading it (src/core/sparse_counts.mojo, src/core/sparse_admit.mojo): Go checks nothing
 	counted := &countedSparse{d: C.mojolearn_sparse{layout: C.MOJOLEARN_SPARSE_CSR, rows: C.int64_t(s.Rows),
 		cols: C.int64_t(s.Cols), nnz: C.int64_t(nnz), data_dtype: C.MOJOLEARN_DTYPE_F64,
 		index_dtype: C.MOJOLEARN_DTYPE_I64, pointer_dtype: C.MOJOLEARN_DTYPE_I64, flags: C.MOJOLEARN_SPARSE_COUNTED},

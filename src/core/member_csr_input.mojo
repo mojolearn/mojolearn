@@ -215,6 +215,11 @@ def member_csr_admit(view: MemberMatrix, est: String, pattern: Bool = False, rea
     if rows != view.rows or cols != view.cols:
         raise Error("ValueError: mojolearn core C API: the sparse X descriptor is " + String(rows) + " x "
             + String(cols) + " but the call says " + String(view.rows) + " x " + String(view.cols))
+    if rows < 0 or cols < 0:
+        # the words of core/sparse_admit.mojo `_desc_read` (the Go and C++ adapters refused a negative extent
+        # themselves before their sparse checks went to the core)
+        raise Error("ValueError: mojolearn: negative dimension in the sparse X's shape (" + String(rows) + ", "
+            + String(cols) + ")")
     var held = MemberCsr()
     held.rows = rows if rows > 0 else 0
     held.cols = cols if cols > 0 else 0
