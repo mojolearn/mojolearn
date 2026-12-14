@@ -25,7 +25,7 @@ tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_re
          @t_state_warnings_errors, @t_refused_set_params, @t_construction_with_a_block, @t_list_root_outputs, ...
          @t_sizing_call_dtypes, @t_keywords, @t_fit_y_vector_against_matrix, @t_model_bytes_and_path, @t_handles, ...
          @t_matlab_own_names, @t_notice_words, @t_internal_helpers, @t_wrong_abi_and_schema, @t_nested_value_whole, ...
-         @t_table_x, @t_error_fields_and_mat_file};
+         @t_table_x, @t_error_fields_and_mat_file, @t_verify_call_and_rows};
 % the generated typed entries (run_stub_forms_typed.m, tools/ops/gen_adapters.py --lang matlab)
 if exist('run_stub_forms_typed', 'file') == 2
     tests = [tests, run_stub_forms_typed()];
@@ -483,4 +483,21 @@ save(file, 'm');
 loaded = load(file);
 check(loaded.m.Handle == 0, 'a loaded model has a state handle');
 expect_refusal(@() loaded.m.predict([1 2]), 'has no native state');
+end
+
+function t_verify_call_and_rows()
+% THE VERIFY'S FORMS: the MEX's 'verify' (+mojolearn/verify.m's one call) sends every lane and the tamper flag as given
+% and reads every row of the report and of the coverage (the stub's canned two-lane report)
+for flags = [0 1]
+    [names, values] = mojolearn.internal.mojolearn_mex('verify', false, int64(flags));
+    rec = stub_call('stub.last').call;
+    check(strncmp(rec, sprintf('verify_run lane=-1 flags=%d', flags), numel(sprintf('verify_run lane=-1 flags=%d', flags))), rec);
+    lane = values{strcmp(names, 'lane')};
+    outcome = values{strcmp(names, 'outcome')};
+    check(numel(lane) == 2 && any(strcmp(cellstr(lane), 'stub.function')), 'the lanes read');
+    check(isequal(double(outcome(:))', [0 flags]), 'the outcomes read');
+end
+[names, values] = mojolearn.internal.mojolearn_mex('verify', true, int64(0));
+check(strncmp(stub_call('stub.last').call, 'verify_coverage', 15), 'the coverage call');
+check(numel(values{strcmp(names, 'name')}) == 1, 'the coverage row read');
 end
