@@ -23,7 +23,9 @@ build_mojolearn();
 rehash;
 tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_read, @t_nested_read, ...
          @t_state_warnings_errors, @t_refused_set_params, @t_construction_with_a_block, @t_list_root_outputs, ...
-         @t_sizing_call_dtypes, @t_keywords, @t_fit_y_vector_against_matrix, @t_model_bytes_and_path, @t_handles};
+         @t_sizing_call_dtypes, @t_keywords, @t_fit_y_vector_against_matrix, @t_model_bytes_and_path, @t_handles, ...
+         @t_matlab_own_names, @t_notice_words, @t_internal_helpers, @t_wrong_abi_and_schema, @t_nested_value_whole, ...
+         @t_table_x, @t_error_fields_and_mat_file};
 % the generated typed entries (run_stub_forms_typed.m, tools/ops/gen_adapters.py --lang matlab)
 if exist('run_stub_forms_typed', 'file') == 2
     tests = [tests, run_stub_forms_typed()];
@@ -337,4 +339,148 @@ check(isequal(out{1}, {1, 2}) && isequal(out{2}, {3, 4}), 'two outputs of a list
 % a root the core sent without its "@nesting" (a mapping of items "0", "1") spreads in the core's order
 out = mojolearn.Model.result_value({'0', '1'}, {5, 6}, mi, 2, struct('ml_form', [1 0]));
 check(out{1} == 5 && out{2} == 6, 'two outputs of an unnested item root');
+end
+
+% ---- the adapter's own checks, moved from the deleted run_tests.m (no core computation: names, the gateway's
+% handshake refusals, the warning identifiers, the internal data, the table X's layout, a nested value passed whole, a
+% MAT-file model refused)
+
+function err = expect_refusal(f, part)
+err = [];
+try
+    f();
+catch e
+    err = e;
+end
+check(~isempty(err), ['no refusal (want "' part '")']);
+check(isempty(part) || ~isempty(strfind(err.message, part)), ['"' err.message '" lacks "' part '"']);
+end
+
+function t_matlab_own_names()
+% the generator suffixes a core name that is one of MATLAB's own (matlab_own_names.txt); its handle section is checked
+% against the live list: a handle method the file lacks fails, naming itself (add it to the file and regenerate)
+here = fileparts(mfilename('fullpath'));
+file = fullfile(fileparts(fileparts(fileparts(here))), 'tools', 'ops', 'adapter_templates', 'matlab_own_names.txt');
+if exist(file, 'file') ~= 2
+    fprintf('  (no checkout beside the package: %s)\n', file);
+    return;
+end
+lines = regexp(fileread(file), '\r?\n', 'split');
+listed = {};
+for k = 1:numel(lines)  % (the file's few lines)
+    line = strtrim(regexprep(lines{k}, '#.*$', ''));
+    if ~isempty(line)
+        listed{end + 1} = line; %#ok<AGROW>
+    end
+end
+try
+    own = methods('handle');
+catch err
+    fprintf('  (methods(''handle'') is not answered here: %s)\n', err.message);
+    return;
+end
+own = own(~strcmp(own, 'handle'));
+missing = own(~ismember(own, listed));
+check(isempty(missing), ['handle methods missing from ' file ': ' strjoin(missing(:)', ', ')]);
+end
+
+function t_notice_words()
+% each notice category (MOJOLEARN_NOTICE_CATEGORY_* 1 .. 8) is raised with its Python warning class as the identifier
+words = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning', 'DataConversionWarning', 'DeprecationWarning', ...
+         'ComplexWarning', 'NumericProfileSpeedWarning', 'FitFailedWarning'};
+for k = 1:numel(words)
+    id = ['mojolearn:' words{k}];
+    warning('error', id);
+    got = '';
+    try
+        feval('mojolearn.internal.ml_warn', {sprintf('notice %d', k)}, k);
+    catch err
+        got = err.identifier;
+    end
+    warning('off', id);
+    check(strcmp(got, id), sprintf('category %d is %s (got %s)', k, id, got));
+end
+end
+
+function t_internal_helpers()
+% the generated data and the MEX are in +mojolearn/+internal, called by their full names
+c = mojolearn.internal.ml_generated();
+check(isfield(c, 'schema_hash') && ~isempty(c.schema_hash), 'mojolearn.internal.ml_generated() gave no schema_hash');
+mojolearn.internal.mojolearn_mex('loaded');
+s = feval('mojolearn.internal.ml_schema_data', 'KMeans');
+check(strcmp(s.name, 'KMeans'), ['feval of mojolearn.internal.ml_schema_data gave ' s.name]);
+check(isempty(mojolearn.internal.ml_schema_data('NoSuchEstimator')), 'an unknown name has a schema');
+end
+
+function t_wrong_abi_and_schema()
+% the gateway's handshake: a header version or a schema hash other than the generated one is refused in words
+c = mojolearn.internal.ml_generated();
+expect_refusal(@() mojolearn.Model.gateway('check_abi', c.abi_version - 1), ...
+               sprintf('C API version %d', c.abi_version - 1));
+mojolearn.Model.gateway('check_abi', c.abi_version);
+expect_refusal(@() mojolearn.Model.gateway('load', '1'), 'generated from estimator schema 1');
+end
+
+function t_nested_value_whole()
+% a cell of tuples is ONE nested value the gateway packs as a TREE: rich_value hands it on as it is
+t = mojolearn.Model.rich_value({{'w', 1}, {'b', 2}});
+check(isequal(t, {{'w', 1}, {'b', 2}}), 'a cell of tuples is passed on whole (one TREE value)');
+end
+
+function t_table_x()
+% THE TABLE X as the gateway lays it out, read back without a core call ('table_describe'); MATLAB's (Octave has no
+% table or categorical)
+if ~(exist('table', 'class') || exist('table', 'file')) || ~(exist('categorical', 'class') || exist('categorical', 'file'))
+    fprintf('  (this interpreter has no table or categorical: the table X is MATLAB''s)\n');
+    return;
+end
+s = string({'u'; 'v'; 'w'});
+s(2) = missing;
+T = table([1.5; 2.5; 3.5], {'red'; []; 5}, categorical({'b'; ''; 'a'}), int32([7 8; 9 10; 11 12]), ...
+          [true; false; true], s, 'VariableNames', {'x', 'colour', 'kind', 'pair', 'flag', 'name'});
+t = mojolearn.Model.table_in(T);
+check(isstruct(t) && t.mojolearn_table && t.rows == 3, 'table_in makes the gateway''s table struct');
+d = mojolearn.internal.mojolearn_mex('table_describe', t);
+check(d.rows == 3 && d.cols == 7 && numel(d.pieces) == 7, 'rows 3, cols 7 (a two-column variable is two), 7 pieces');
+NUMBERS = 1; CELLS = 2; CODES = 5;
+p = d.pieces;
+check(p{1}.kind == NUMBERS && p{1}.feature == 0 && p{1}.dtype == 1 && p{1}.extent == 3, 'a double column: F64 numbers');
+c = p{2};
+check(c.kind == CELLS && c.feature == 1 && c.rows == 3, 'a cell column: one CELLS piece');
+check(isequal(c.tags, uint8([3; 0; 2])), 'tags TEXT, NONE, REAL');
+check(isequal(c.offsets, int64([0; 3; 3; 3])) && isequal(char(c.text), 'red'), 'offsets and the UTF-8 text');
+check(typecast(c.words(3), 'double') == 5, 'a real cell''s float64 bits in its word');
+k = p{3};
+check(k.kind == CODES && k.feature == 2 && k.flags == 1 && k.count == 1 && k.dtype == 9 && k.extent == 3, ...
+      'a categorical: one CODES piece, uint32 codes, MOJOLEARN_COLUMN_ONE_BASED, one category piece');
+check(isequal(t.vars{3}, uint32([2; 0; 1])), 'MATLAB''s codes from 1, 0 for <undefined>');
+check(k.categories.kind == CELLS && k.categories.rows == 2 && isequal(k.categories.tags, uint8([3; 3])) && ...
+      isequal(char(k.categories.text), 'ab') && isequal(k.categories.offsets, int64([0; 1; 2])), ...
+      'its categories in code order as text cells');
+check(p{4}.kind == NUMBERS && p{4}.feature == 3 && p{4}.dtype == 2 && p{5}.feature == 4 && p{5}.dtype == 2, ...
+      'an int32 variable of two columns: two I32 pieces');
+check(p{6}.kind == NUMBERS && p{6}.feature == 5 && p{6}.dtype == 16, 'a logical column: BOOL numbers');
+n = p{7};
+check(n.kind == CELLS && n.feature == 6 && isequal(n.tags, uint8([3; 0; 3])) && isequal(char(n.text), 'uw'), ...
+      'a string column: text cells, <missing> NONE');
+expect_refusal(@() mojolearn.internal.mojolearn_mex('table_describe', struct('mojolearn_table', true)), 'table');
+end
+
+function t_error_fields_and_mat_file()
+% MATLAB only (Octave has no MException class to extend and saves no classdef object): a refusal's fields are a
+% mojolearn.Error's Fields; a model loaded from a MAT file has no state and is refused in words
+if exist('OCTAVE_VERSION', 'builtin') > 0
+    fprintf('  (GNU Octave: mojolearn.Error and MAT-file models are MATLAB''s)\n');
+    return;
+end
+e = mojolearn.Error('mojolearn:UnsupportedModel', 'UnsupportedModel: no reader', struct('source', '/m/a.onnx'));
+check(isa(e, 'MException') && strcmp(e.Fields.source, '/m/a.onnx'), 'mojolearn.Error does not carry its fields');
+m = mojolearn.Model.make('KMeans', {'n_clusters', 2});
+m.fit([1 2; 3 4; 5 6]);
+file = [tempname() '.mat'];
+cleanup = onCleanup(@() delete(file));
+save(file, 'm');
+loaded = load(file);
+check(loaded.m.Handle == 0, 'a loaded model has a state handle');
+expect_refusal(@() loaded.m.predict([1 2]), 'has no native state');
 end

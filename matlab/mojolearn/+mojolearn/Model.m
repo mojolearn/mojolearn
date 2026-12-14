@@ -736,7 +736,7 @@ classdef Model < handle
     methods (Static, Hidden)
         function varargout = gateway(varargin)
             % The MEX gateway itself (+mojolearn/+internal: the package's own, not a public name): the runtime tests'
-            % probes (tests/run_tests.m: a wrong ABI version, a freed handle).
+            % probes (tests/run_stub_forms.m: a wrong ABI version, a wrong schema).
             [varargout{1:nargout}] = mojolearn.internal.mojolearn_mex(varargin{:});
         end
 

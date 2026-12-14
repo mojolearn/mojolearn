@@ -81,7 +81,7 @@ RUNTIME_VERBS = {"fit", "partial_fit", "predict", "transform", "inverse_transfor
 #: would overload MATLAB's own for the class (size, end, sort, ...), so it takes the one suffix rule
 #: (names.RENAME_SUFFIX: `size` -> `size_`), its help naming the core name (`member_name`). Audit matlab-mojo: DERIVED,
 #: read from matlab_own_names.txt beside this file (its sources in its header: `methods('handle')`, which
-#: run_tests.m checks live, and MATLAB's documented default-behavior and operator functions); the hand set it replaces
+#: run_stub_forms.m checks live, and MATLAB's documented default-behavior and operator functions); the hand set it replaces
 #: missed uminus / uplus / rdivide / ldivide / mrdivide / mldivide / power / mpower, the integer and text converters
 #: and numArgumentsFromSubscript
 MATLAB_OWN_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "matlab_own_names.txt")

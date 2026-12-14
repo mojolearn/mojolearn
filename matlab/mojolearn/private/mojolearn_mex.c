@@ -4965,7 +4965,7 @@ static void cmd_loaded(ML_ARGS) {
 }
 
 /* 'check_abi', abi_version: the load refusal test's probe: refused in the load's words unless `abi_version` is this
- * header's (tests/run_tests.m feeds it a wrong one; the load compares the library's number the same way). */
+ * header's (tests/run_stub_forms.m feeds it a wrong one; the load compares the library's number the same way). */
 static void cmd_check_abi(ML_ARGS) {
     (void)nlhs; (void)plhs;
     ML_NEED(2);
@@ -5018,7 +5018,7 @@ static mxArray *ml_piece_struct(const mojolearn_column *p) {
 }
 
 /* 'table_describe', table struct -> struct {rows, cols, pieces (a cell row of ml_piece_struct)}: the table X this
- * gateway would pass, built and read back without a core call (tests/run_tests.m test_table_x). */
+ * gateway would pass, built and read back without a core call (tests/run_stub_forms.m t_table_x). */
 static void cmd_table_describe(ML_ARGS) {
     (void)nlhs;
     ML_NEED(2);
