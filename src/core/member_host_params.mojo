@@ -1053,6 +1053,16 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
     swap(record, made.record)
     # what the caller gave the old record beside its values (a search's grid and folds: audit-p3-e1c A5)
     record.carry_given(made.record)
+    if fitted or held_walk:
+        # lane w66-py99 (box job cpc1-0010, conv_c.py99_*_refused_settings_keep_the_fit): the values this set_params
+        # changed are carried with the fit but the fit's model file may not give them back (a sequential forest's file
+        # holds no numeric_mode): the record names them (`MemberSchemaRecord.set_keys`, with those an earlier set_params
+        # changed since the fit) for the state blob's OWN tail. CARE: once per set_params of a fitted state; a scan of
+        # the few given keys, no loop reaches it
+        swap(record.set_keys, made.record.set_keys)
+        for i in range(len(given_keys)):  # small-loop(the given parameters, once per call)
+            if _at(record.set_keys, given_keys[i]) < 0:
+                record.set_keys.append(given_keys[i].copy())
     if len(grid_keys) > 0:
         _swap_grid(record, made.record)  # a grid given whole replaces the kept one (carry_given swapped the old in)
     if cv_given:
