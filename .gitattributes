@@ -64,7 +64,7 @@
 /go/mojolearn/*_generated.go linguist-generated=true
 # -- gen_adapters.py: Julia (julia_template.py; samples/ are hand-written)
 /julia/Mojolearn.jl/src/*_generated.jl linguist-generated=true
-# -- gen_adapters.py: Python (python_template.py; python_capi/samples/ are hand-written)
+# -- gen_adapters.py: Python (python_template.py)
 /python_capi/mojolearn_capi/_generated_*.py linguist-generated=true
 /python_capi/mojolearn_capi/__main__.py linguist-generated=true
 # -- gen_adapters.py: R (r_template.py): the wrappers, NAMESPACE and every man page but the two hand-written ones
