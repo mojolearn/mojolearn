@@ -414,10 +414,17 @@ def untyped_resolve(p: SchemaParam, value: SchemaValue) -> SchemaValue:
     var whole = (x == x and x >= -9223372036854775808.0 and x < 9223372036854775808.0
                  and Float64(Int(x)) == x)
     if (len(p.kind_texts) > SCHEMA_VALUE_NUMBERS and p.kind_texts[SCHEMA_VALUE_NUMBERS].byte_length() == 0
-            and p.kind_texts[SCHEMA_VALUE_INT].byte_length() > 0 and p.kind_texts[SCHEMA_VALUE_FLOAT].byte_length() > 0):
+            and p.kind_texts[SCHEMA_VALUE_INT].byte_length() > 0 and p.kind_texts[SCHEMA_VALUE_FLOAT].byte_length() > 0
+            and p.length <= 1):
         # lane core10 (item 2, J2: R's / MATLAB's scalar is a vector of length one): a parameter that takes only a LIST
         # of numbers (no scalar) reads the untyped double as the list of it, its exact int too when whole (an INT_LIST);
-        # Python never sends an untyped value, so its own refusal of a scalar there is unchanged
+        # Python never sends an untyped value, so its own refusal of a scalar there is unchanged.
+        # (wave 64, box job cpc1-0006 member case proof.minmax_range_scalar: R's feature_range = 0.5 was refused "must
+        # contain two numeric endpoints", Python's 0.5 "must be a reusable tuple, list or 1D array"): only where a list
+        # of ONE may be given (`length` -1 any, 1, or 0 for a parameter that states none) is the scalar that list; a
+        # parameter of a fixed length of two or more (feature_range, quantile_range: `length` 2) can never take a list
+        # of one, so the double stays the scalar it is and is refused in the parameter's own scalar words, as Python's.
+        # Only refusals change (a list of one was refused there by its length). One compare more, for a marked value
         var one: List[Float64] = [x]
         var listed = SchemaValue(one^)
         if whole:

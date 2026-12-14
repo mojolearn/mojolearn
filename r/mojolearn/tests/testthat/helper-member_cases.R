@@ -581,7 +581,24 @@ mc_function <- function(cls, method) {
   # BASE R's function of that name (base::sample, base::eval) through the namespace's parents and called it
   renamed <- mojolearn:::.ml_generic_names
   if (rname %in% names(renamed)) rname <- renamed[[rname]]
-  get0(rname, envir = asNamespace("mojolearn"), mode = "function")
+  # (wave 64, box job cpc1-0006: 7 SHT cases SKIPPED "RealSHT.__call__ / InverseRealSHT.__call__ / RealVectorSHT.__call__:
+  # R offers no function of that name", 2 WaveletPacket cases ".__getitem__"): Python's protocol methods have R's
+  # spellings, generated for their classes only (r_template.py R_PROTOCOL, `protocol_text`): __call__ is x$call(...)
+  # (R/model.R `.ml_dollar`), a TEXT-keyed __getitem__ is x[["key"]]; the case calls them through those spellings.
+  # A class without the spelling keeps the skip
+  ns <- asNamespace("mojolearn")
+  if (identical(method, "__call__") && !is.null(utils::getS3method("$", spec$r_class, optional = TRUE, envir = ns))) {
+    return(function(model, X = NULL, ...) model$call(X, ...))
+  }
+  if (identical(method, "__getitem__") && !is.null(utils::getS3method("[[", spec$r_class, optional = TRUE, envir = ns))) {
+    return(function(model, X = NULL, ...) {
+      key <- list(...)
+      if (length(key) == 1L && is.character(key[[1L]]) && length(key[[1L]]) == 1L) return(model[[key[[1L]]]])
+      # (any other key: the core's call by name with the case's own keyword, Python's index as given)
+      mojolearn:::.ml_apply(model, "__getitem__", X, keywords = key)
+    })
+  }
+  get0(rname, envir = ns, mode = "function")
 }
 
 # [mc_method] a method call through its R function: a rich method takes every input by name; any other takes X

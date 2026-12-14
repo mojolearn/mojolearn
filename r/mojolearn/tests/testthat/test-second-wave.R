@@ -28,5 +28,8 @@ test_that("an optimizer keeps its arrays and steps them; a class constant and a 
   step_model(opt, list(c(0.25, 0.5, -0.5)))
   expect_equal(held_params(opt)[[1L]], c(0.375, -1.25, 0.5))
   expect_equal(attribute(opt, "momentum"), 0)
-  expect_identical(attribute(constant_lr(), "kind"), "constant")
+  # (wave 64, box job cpc1-0006 test-second-wave.R:31: "argument "peak_lr" is missing": ConstantLR's peak_lr is
+  # required, as Python's ConstantLR(peak_lr, ...) and the core's schema (src/core/schema/nn_schedule.json, "required"
+  # since 06700fd27b) have it; the MATLAB and Julia tests pass peak_lr = 0.1 too. Was constant_lr() with no rate)
+  expect_identical(attribute(constant_lr(peak_lr = 0.1), "kind"), "constant")
 })

@@ -35,8 +35,8 @@ case_params <- function(case, extra = list()) {
 
 # The case's fit data as its fit takes it (ABI 10, W1C-GEN section 3 (6); capi/tests/capi_smoke.c case_fit_of):
 # y = the labels (a classifier's, a label transformer's), the targets, or none; X = the fixture's matrix, NULL for a
-# fit without X ("y_only": the labels or the series alone), a column of ones for "label_counts" (each row's label
-# count), or the fixture as rows x steps x 1 for a fit of rank-3 X (MOJOLEARN_INPUT_X3: one feature a step).
+# fit without X ("y_only": the labels or the series alone; "label_counts": y the list of each sample's label set), or
+# the fixture as rows x steps x 1 for a fit of rank-3 X (MOJOLEARN_INPUT_X3: one feature a step).
 case_xy <- function(case, fx) {
   inputs <- .Call(mojolearn:::C_ml_method, case$estimator, "fit")[[3L]]
   bit <- function(name) mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[[name]])
@@ -53,7 +53,17 @@ case_xy <- function(case, fx) {
   # (w12-audit: a forecaster's series y ("y:F32[s,o]") goes as the fixture's vector, as a user passes it: the core
   # takes a rank-1 y as ONE series, 1 x n (core/member_state_ops.mojo `member_state_y_series`); wave 10's reshape
   # here is reverted)
-  if (identical(case$fit_form, "label_counts")) X <- matrix(1, nrow = fx$rows, ncol = 1L)
+  # (wave 64, box job cpc1-0006, test-conformance.R:168 / :204 / :283 MultiLabelBinarizer: "y is given as its samples'
+  # label sets (an array list): give no X and no y beside it"): the C form of "label_counts" (X each row's label count,
+  # ones; y the labels back to back) is R's label sets, ONE list of each sample's labels and no X, as Python's
+  # MultiLabelBinarizer.fit(y) takes them (python_capi/tests/test_conformance.py `python_inputs`), the MATLAB runner
+  # (run_tests.m, num2cell) and the Julia runner (testsets.jl `label_sets`) cut them, and the member cases
+  # p3prep_multilabel / lack_b2_mlb pass them (each set a block entry keyed y, R/model.R `.ml_call_rich`). Was: a
+  # column of ones as X beside the labels as y, which the core refuses
+  if (identical(case$fit_form, "label_counts")) {
+    X <- NULL
+    y <- as.list(y)  # one label a sample (the fixture's codes): each sample's set is its one label
+  }
   # (wave 2, as capi_smoke.c case_fit_of's FIT_EPOCHS: an epochs x channels x times fit that takes each epoch's
   # covariance (SPoC) reads the fixture as n epochs of ONE channel x cols samples; the generic n x cols x 1 gave every
   # epoch one sample and the core refused B as not positive definite, 2 R failures)

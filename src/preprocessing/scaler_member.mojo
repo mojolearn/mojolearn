@@ -931,7 +931,12 @@ def _scaler_member(operation: Int, address: Int) raises -> Int:
             return 0
         var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         if not held[].fitted:
-            raise Error("NotFittedError: this " + _name(held) + " member's output width is known after its fit")
+            # (wave 64, box job cpc1-0006 test-standard_scaler.R:58: transform(standard_scaler(), x) is SIZED before it
+            # is called, so this ask is the refusal a transform before any fit meets first; it says what `_transform`
+            # says, scikit-learn's check_is_fitted (was "... output width is known after its fit": a scaler's width is
+            # X's, never a fit's). A fit ask still re-asks before any state on the NotFittedError prefix
+            # (core/member_host_door.mojo `_fit_outputs_before_state`). Once per sizing ask)
+            raise Error("NotFittedError: this " + _name(held) + " member is not fitted yet")
         call[].out_cols = held[].features
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
