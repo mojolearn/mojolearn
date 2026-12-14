@@ -376,8 +376,10 @@ def _base_copy(handle: Int, settings_only: Bool = False) -> Int:
                 or fam == MEMBER_FAMILY_EXPLAIN):
             return 0
         if src[].record.fitted and not settings_only:
+            # (lane w62a-audit: the source's fitted shape, kept by a META copy: it answers n_features_in_)
             return seam_meta_fitted_clone(src[].record.index, src[].record.keys, src[].record.values, src[].plan,
-                                          src[].state, src[].record.labels, src[].record.y_dtype)
+                                          src[].state, src[].record.labels, src[].record.fitted_shape,
+                                          src[].record.y_dtype)
         var made = meta_clone(src[].plan, src[].record, src[].state)
         return member_state_mint_made(made^)
     except:

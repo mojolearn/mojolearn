@@ -668,7 +668,8 @@ def _unit_shape(record: MemberSchemaRecord, view: MetaStateView, u: Int) -> List
     a MultiOutput unit (one output; its own class count), a TransformedTargetRegressor's regressor_, and a Bagging's
     member over its `max_features` columns (scikit-learn's `_BaggingBase` count, as ensemble/ensemble_member.mojo
     `_bag_count` resolves it: an int as it is, a fraction of the features truncated); a unit holding some classes
-    answers their count. Empty for every unit whose input the META transformed (a Pipeline's later steps, a
+    answers their count; lane w62a-audit: a FeatureUnion's entries and a Pipeline's first fitted step (X as given), an
+    OvR unit with one output. Empty for every unit whose input the META transformed (a Pipeline's later steps, a
     ColumnTransformer's entries, an RFE's estimator_, the stack's final, the TTR's transformer_): not known here.
     Only a nested META clone keeps it (`meta_fitted_clone_shaped`). A few compares and one small list, once per
     handle read."""
@@ -681,7 +682,15 @@ def _unit_shape(record: MemberSchemaRecord, view: MetaStateView, u: Int) -> List
     var held_count = len(view.held[u]) if u < len(view.held) else 0
     var kind = view.kind
     if kind == META_OVR:
+        # lane w62a-audit: scikit-learn fits each binary unit on ONE label column (`_fit_binary` on `column`), so one
+        # output whatever the OvR's y (the OvR's own output count was kept here)
+        outputs = 1 if outputs > 0 else 0
         classes = 2
+    elif kind == META_UNION or ((kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR) and u == 0):
+        # lane w62a-audit: a FeatureUnion fits every entry on X as given (`_fit_one(transformer, X, y)`), and a
+        # Pipeline's first fitted step sees X as given (a 'passthrough' before it changes nothing; it is no unit), so a
+        # nested meta-estimator there (a Pipeline in a FeatureUnion) answers n_features_in_ as scikit-learn's does
+        pass
     elif kind == META_MULTI_CLASSIFIER or kind == META_MULTI_REGRESSOR:
         outputs = 1 if outputs > 0 else 0
         classes = view.plans[u].classes if (kind == META_MULTI_CLASSIFIER and u < len(view.plans)) else 0
