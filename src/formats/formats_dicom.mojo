@@ -48,6 +48,10 @@ few the series needs); the plane decode and the file writes split across the hos
 from std.os import listdir
 from std.os.path import isfile
 from std.builtin.sort import sort
+# contraction census (lane w95-census-d, 2026-12-14; cpc1-0018: _normal 3/0): the geometry's products that feed an add
+# or a subtract (the slice normal, the slice order key, the orthogonality check, allclose's tolerance) are pinned
+# (two roundings, numpy's); bits change on every column together (host code, once per file)
+from checks.numerics import pinned_mul_f64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.tensor_view import shape_text
@@ -564,7 +568,7 @@ def _allclose(a: List[Float64], b: List[Float64]) -> Bool:
     if len(a) != len(b):
         return False
     for k in range(len(a)):  # small-loop(a few geometry values)
-        if not (abs(a[k] - b[k]) <= 1e-8 + 1e-5 * abs(b[k])):
+        if not (abs(a[k] - b[k]) <= 1e-8 + pinned_mul_f64(1e-5, abs(b[k]))):
             return False
     return True
 
@@ -605,8 +609,9 @@ def _same_series(a: DcmFile, b: DcmFile) -> Bool:
 
 def _normal(iop: List[Float64]) -> List[Float64]:
     """nibabel's slice_normal: cross(column cosines (IOP[3:6]), row cosines (IOP[0:3]))."""
-    var out: List[Float64] = [iop[4] * iop[2] - iop[5] * iop[1], iop[5] * iop[0] - iop[3] * iop[2],
-                              iop[3] * iop[1] - iop[4] * iop[0]]
+    var out: List[Float64] = [pinned_mul_f64(iop[4], iop[2]) - pinned_mul_f64(iop[5], iop[1]),
+                              pinned_mul_f64(iop[5], iop[0]) - pinned_mul_f64(iop[3], iop[2]),
+                              pinned_mul_f64(iop[3], iop[1]) - pinned_mul_f64(iop[4], iop[0])]
     return out^
 
 
@@ -617,7 +622,7 @@ def _slice_indicator(f: DcmFile, mut ok: Bool) -> Float64:
         ok = False
         return 0.0
     var n = _normal(iop)
-    return ipp[0] * n[0] + ipp[1] * n[1] + ipp[2] * n[2]
+    return pinned_mul_f64(ipp[0], n[0]) + pinned_mul_f64(ipp[1], n[1]) + pinned_mul_f64(ipp[2], n[2])
 
 
 def dicom_files(source: List[String], directory: Bool) raises -> List[String]:
@@ -792,9 +797,10 @@ def dicom_volume(series: DicomSeries, image: Bool) raises -> MiVolume:
         r[3 * i + 2] = normal[i]
     for i in range(3):  # small-loop(R R^T against the identity)
         for j in range(3):  # small-loop(R R^T against the identity)
-            var acc = r[3 * i] * r[3 * j] + r[3 * i + 1] * r[3 * j + 1] + r[3 * i + 2] * r[3 * j + 2]
+            var acc = (pinned_mul_f64(r[3 * i], r[3 * j]) + pinned_mul_f64(r[3 * i + 1], r[3 * j + 1])
+                       + pinned_mul_f64(r[3 * i + 2], r[3 * j + 2]))
             var eye = 1.0 if i == j else 0.0
-            if not (abs(acc - eye) <= 5e-5 + 1e-5 * eye):
+            if not (abs(acc - eye) <= 5e-5 + pinned_mul_f64(1e-5, eye)):
                 raise Error("ValueError: nibabel.nicom.dicomwrappers.WrapperPrecisionError: Rotation matrix not "
                     + "nearly orthogonal")
     for i in range(3):  # small-loop(the affine's rows)

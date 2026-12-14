@@ -34,6 +34,7 @@ CARE: once per call: one layout, one plan (one parallel range pass only when the
 writing every voxel straight into the file's bytes, one deflate per gzipped file. State: none."""
 from std.math import isfinite
 from std.memory import bitcast
+from checks.numerics import pinned_mul_f64
 from core.member_schema_text import schema_repr_text
 from formats.formats_io import (
     mi_write_file, mi_gzip, mi_ends_with, mi_ascii, mi_i32, mi_i16, mi_f32, mi_put_u16, mi_put_u32, mi_put_u64,
@@ -92,7 +93,9 @@ def mi_header_class(h: List[UInt8]) -> Int:
 
 def _allclose16(a: List[Float64], b: List[Float64]) -> Bool:
     for k in range(16):  # small-loop(numpy.allclose of two 4 x 4 affines)
-        if not (abs(a[k] - b[k]) <= 1e-8 + 1e-5 * abs(b[k])):
+        # contraction census (lane w95-census-d, 2026-12-14; cpc1-0018: _nifti1_from 7/0 with mi_qform_words): numpy's
+        # tolerance rounds the product, then adds: the pinned product (bits of the written header change together)
+        if not (abs(a[k] - b[k]) <= 1e-8 + pinned_mul_f64(1e-5, abs(b[k]))):
             return False
     return True
 

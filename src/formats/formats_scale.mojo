@@ -34,6 +34,7 @@ writing the voxels straight into the file's bytes (no intermediate copy). Every 
 the voxel loop; the loop reads the plan's words only. State: none."""
 from std.math import isnan, isfinite, floor, ceil
 from std.memory import bitcast
+from checks.numerics import pinned_mul_f64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.tensor_view import shape_text
@@ -392,11 +393,13 @@ def _range_scale_si(mut p: MiStore, in_min: Float64, in_max: Float64, code: Int,
     var out_range = out_max - out_min
     var slope = in_range / out_range
     var inter = 0.0
+    # contraction census (lane w95-census-d, 2026-12-14): numpy rounds out_min * slope, then adds: the pinned product
+    # (a bare product into the add is the compiler's to fuse; bits of the written intercept, once per write)
     if out_min == 0.0 and abs(in_max) < abs(in_min):
-        inter = in_max + out_min * slope
+        inter = in_max + pinned_mul_f64(out_min, slope)
         slope = -slope
     else:
-        inter = in_min - out_min * slope
+        inter = in_min - pinned_mul_f64(out_min, slope)
     p.inter = _f32(inter)
     p.slope = _f32(slope)
     if not (isfinite(p.slope) and isfinite(p.inter)):

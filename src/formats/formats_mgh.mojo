@@ -22,6 +22,10 @@ WRITE (`mgh_header`): MGHImage(volume, affine, header) then set_data_dtype: dims
 CARE: once per file: one read, one inflate, one 90-byte header parse; the voxels are read where they lie in the file's
 bytes (nifti_fill's body: no copy). State: none."""
 from std.os.path import isfile
+# contraction census (lane w95-census-d, 2026-12-14; cpc1-0018: mgh_affine 1/0, mgh_header 2/0): the products that feed
+# an add or a subtract are pinned (two roundings, numpy's), and a halving that feeds one is the pinned product by 0.5
+# (x / 2 and x * 0.5 are the same correctly rounded word); bits change on every column together (host, once per file)
+from checks.numerics import pinned_mul_f64
 from formats.formats_io import (
     mi_file_unzipped, mi_i16, mi_i32, mi_f32, mi_put_u16, mi_put_u32, mi_put_f32, mi_ends_with,
 )
@@ -93,8 +97,8 @@ def mgh_affine(h: List[UInt8]) -> List[Float64]:
     for i in range(3):  # small-loop(the translation)
         var centre = 0.0
         for j in range(3):  # small-loop(MdcD . dims)
-            centre += a[4 * i + j] * dims[j]
-        a[4 * i + 3] = mi_f32(h, 78 + 4 * i, True) - centre / 2.0
+            centre += pinned_mul_f64(a[4 * i + j], dims[j])
+        a[4 * i + 3] = mi_f32(h, 78 + 4 * i, True) - pinned_mul_f64(centre, 0.5)
     return a^
 
 
@@ -171,7 +175,7 @@ def mgh_header(source: List[UInt8], from_mgh: Bool, affine: List[Float64], zooms
     var fresh = mgh_affine(h)
     var same = True
     for k in range(16):  # small-loop(numpy.allclose of two 4 x 4 affines)
-        if not (abs(affine[k] - fresh[k]) <= 1e-8 + 1e-5 * abs(fresh[k])):
+        if not (abs(affine[k] - fresh[k]) <= 1e-8 + pinned_mul_f64(1e-5, abs(fresh[k]))):
             same = False
     if same:
         return h^
@@ -186,6 +190,6 @@ def mgh_header(source: List[UInt8], from_mgh: Bool, affine: List[Float64], zooms
     for i in range(3):  # small-loop(c_ras = affine . (shape / 2, 1))
         var c = affine[4 * i + 3]
         for j in range(3):  # small-loop(one row)
-            c += affine[4 * i + j] * shape[j] / 2.0
+            c += pinned_mul_f64(pinned_mul_f64(affine[4 * i + j], shape[j]), 0.5)
         mi_put_f32(h, 78 + 4 * i, c, True)
     return h^

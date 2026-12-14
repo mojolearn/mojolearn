@@ -32,6 +32,7 @@ from std.os.path import isfile
 # pinned products), not the host libm, whose sin/cos (and the glibc `sincos` the compiler fused them into) differ in the
 # last bits between machines (audit of lane host-math, 2026-12-09: the formats unit imported `sincos`)
 from signal.sig_math import sinpi64, cospi64
+from checks.numerics import pinned_mul_f64
 from std.builtin.sort import sort
 from core.member_schema_text import schema_parse_float
 from formats.formats_io import mi_file_bytes, mi_ends_with, mi_ascii
@@ -185,7 +186,10 @@ def _mat4(a: List[Float64], b: List[Float64]) -> List[Float64]:
         for j in range(4):  # small-loop(4 x 4 product)
             var acc = 0.0
             for k in range(4):  # small-loop(4 x 4 product)
-                acc += a[4 * i + k] * b[4 * k + j]
+                # contraction census (lane w95-census-d, 2026-12-14; cpc1-0018: _mat4 1/0, parrec_affine 3/0 which
+                # inlines it): the pinned product, then the add (numpy's dot of two roundings); bits change on every
+                # column together (host code, once per file)
+                acc += pinned_mul_f64(a[4 * i + k], b[4 * k + j])
             out[4 * i + j] = acc
     return out^
 

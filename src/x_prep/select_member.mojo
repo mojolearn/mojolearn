@@ -84,6 +84,7 @@ mint, free and the handle lookup. Serial by nature here: the store's
 bookkeeping; the programs are the family's.
 """
 from std.memory import unsafe_memcpy, bitcast
+from checks.numerics import pinned_mul_f64
 from x_prep.x_prep_native_owner_run import XprepRunInput
 from x_prep.prep_stateless_native_run import PrepLayout, OP_GATHER_COLS, _variance_program, _place_scratch
 from x_prep.preprocessing_program import prep_program_stage as _stage
@@ -499,7 +500,9 @@ def _fixed5(value: Float64) -> String:
     if value != value or value > 1.0e15 or value < -1.0e15:
         return String(value)
     var negative = value < 0.0
-    var scaled = Int((-value if negative else value) * 100000.0 + 0.5)
+    # contraction census (lane w95-census-d, 2026-12-14; cpc1-0018, 1/0): the product pinned before the + 0.5, so
+    # the refusal's digits are the same on every column whatever the compiler fuses (text only, once per refusal).
+    var scaled = Int(pinned_mul_f64(-value if negative else value, 100000.0) + 0.5)
     var whole = scaled // 100000
     var fraction = String(scaled % 100000)
     while fraction.byte_length() < 5:  # small-loop(params: at most five pad digits)
