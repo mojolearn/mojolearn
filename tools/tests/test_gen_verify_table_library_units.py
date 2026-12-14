@@ -61,3 +61,16 @@ def test_a_table_of_no_library_unit_is_refused():
     table = _load("gen_verify_table")
     with pytest.raises(table.TableError, match="of no unit of tools/ops/capi_units.json"):
         table.index_text(None, [], None, None, ["nosuchunit"], None)
+
+
+def test_an_own_verify_lane_of_a_case_the_c_path_replays_is_refused():
+    """lane w101-verify-c-path: the C runner replays every estimator case without a whole skip through the C functions
+    and requires the verify lane of that name to give the same digest (src/capi/tests/smoke_verify.h THE C PATH), so an
+    estimator's own verify lane must sit on a case with a whole skip (spec, nested, own_smoke, c_pending, unrouted)."""
+    table = _load("gen_verify_table")
+    doc = {"estimators": [{"name": "A", "digest": True, "verify": {"fixture": "shared", "estimator": "A"}}]}
+    with pytest.raises(table.TableError, match="estimator A: its own verify lane needs one of the skip kinds"):
+        table.estimator_lanes(doc, {"shared": 0}, {"xy": 0}, {})
+    doc["estimators"][0]["skip"] = "no_refusal"
+    with pytest.raises(table.TableError, match="it has 'no_refusal'"):
+        table.estimator_lanes(doc, {"shared": 0}, {"xy": 0}, {})
