@@ -11,8 +11,9 @@
 // conformance cases (src/capi/tests/conformance.cases: the function cases X, the member cases M, the estimator
 // constructions E) through the package's own API (the generated function wrappers by path, NewModel, CallMethod,
 // Attribute, SetParams, MarshalBinary / Load, CloneEstimator, the digests, Present, GetParams), checks what comes back
-// in Go's types against the case (refusal texts, values, texts, dtypes, shapes), releases every model it made, and
-// ends with the stand-in's report (glue.report: every mismatching call, every state or RESULT not freed).
+// in Go's types against the case (refusal texts, values, texts, dtypes, shapes), releases every model it made, checks
+// the package's own surface (a nil model, a text holding NUL, models on several goroutines), and ends with the
+// stand-in's report (glue.report: every mismatching call, every state or RESULT not freed).
 //
 //	tools/ops/glue_tests.sh go      (go test -tags mojolearn_glue -run TestGlue ./...)
 //
@@ -29,6 +30,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"unsafe"
@@ -143,6 +145,20 @@ func glueUntext(s string) string {
 	return b.String()
 }
 
+// glueCaseDir: a text with every "{case_dir}" replaced, as src/capi/tests/member_cases_run.h mc_text replaces it, by
+// the directory the record was made with ($MOJOLEARN_GLUE_CASE_DIR, tools/ops/glue_tests.sh; the C runner's own default
+// build/capi): the text is one of the recorded arguments, so it is sent as the C runner sent it
+func glueCaseDir(s string) string {
+	if !strings.Contains(s, "{case_dir}") {
+		return s
+	}
+	dir := os.Getenv("MOJOLEARN_GLUE_CASE_DIR")
+	if dir == "" {
+		dir = "build/capi"
+	}
+	return strings.ReplaceAll(s, "{case_dir}", dir)
+}
+
 func glueValue(toks []string, at int) (glueNode, int, error) {
 	if at >= len(toks) || toks[at] == "" {
 		return glueNode{}, at, fmt.Errorf("a record ends early")
@@ -172,7 +188,7 @@ func glueValue(toks []string, at int) (glueNode, int, error) {
 		v, err := strconv.ParseFloat(t[1:], 64)
 		return glueNode{kind: 'd', d: v}, at + 1, err
 	case 's':
-		return glueNode{kind: 's', s: glueUntext(t[1:])}, at + 1, nil
+		return glueNode{kind: 's', s: glueCaseDir(glueUntext(t[1:]))}, at + 1, nil
 	case 'a', 'o':
 		count, err := strconv.Atoi(t[1:])
 		if err != nil {
@@ -1062,6 +1078,94 @@ func glueEstimator(t *testing.T, e glueNode) {
 	glueCheck(t, name+" construct refusal", nil, err, glueNode{kind: 's', s: r.get("text").str()}, glueNode{})
 }
 
+// ---- the adapter's own surface (audit w120a; was go/mojolearn/runtime_test.go, recoverable at 145f8439d1) ----------
+//
+// What this package refuses before the core (the stand-in sees no call: a call it does see has no recorded twin and
+// fails the report), and models used on several goroutines at once. No fit, no real library; the old fixtures and case
+// loader are not restored.
+
+func glueOwnRefusal(t *testing.T, what string, err error, kind, part string) {
+	t.Helper()
+	e, ok := err.(*Error)
+	if !ok {
+		t.Errorf("%s: want a %s holding %q, got %T: %v", what, kind, part, err, err)
+		return
+	}
+	if e.Kind != kind || !strings.Contains(e.Text, part) {
+		t.Errorf("%s: want a %s holding %q, got Kind %q: %q", what, kind, part, e.Kind, e.Text)
+	}
+}
+
+// a nil model is refused in this package's words at every entry, before any C call (was TestNilModel)
+func glueNilModel(t *testing.T) {
+	x := NewMatrix[float64](2, 1)
+	var m *Model
+	_, _, err := m.CallMethod("fit", x, nil)
+	glueOwnRefusal(t, "a nil model's CallMethod", err, "ValueError", "a nil model")
+	_, err = m.Attribute("coef_")
+	glueOwnRefusal(t, "a nil model's Attribute", err, "ValueError", "a nil model")
+	_, err = m.Present("coef_")
+	glueOwnRefusal(t, "a nil model's Present", err, "ValueError", "a nil model")
+	if err := m.Release(); err != nil {
+		t.Errorf("a nil model's Release: %v (want nil: nothing to free)", err)
+	}
+	var s *StandardScaler
+	glueOwnRefusal(t, "a nil StandardScaler's Fit", s.Fit(x), "ValueError", "a nil model")
+}
+
+// a text holding a NUL byte cannot travel NUL-ended (capi/mojolearn_core.h "THE LABELS RULE"): refused before the core,
+// naming it (was TestALabelHoldingANULByteIsRefusedBeforeTheCore and the TEXT parameter of
+// TestIntegersAndTextsArePackedAsTheHeaderSays)
+func glueNULTexts(t *testing.T) {
+	_, err := Labels{"a", "b\x00c"}.view()
+	glueOwnRefusal(t, "a label holding NUL", err, "ValueError", "label 1 holds a NUL byte")
+	m, err := NewModel("StandardScaler", With("glue_text", Str("a\x00b")))
+	if m != nil {
+		_ = m.Release()
+	}
+	glueOwnRefusal(t, "a text value holding NUL", err, "ValueError", "a text value holds a NUL byte")
+}
+
+// models on several goroutines at once (was TestModelsOnSeveralGoroutines): the first 16 estimator records this runner
+// sends, replayed by 8 goroutines at once, 10 rounds each. Each construction refusal must come back in its own words on
+// its own goroutine (the core's refusal text is per thread: read on the thread that made the call) and every model made
+// is released once (the stand-in counts the frees: a leak or a double free fails the report). A record made more often
+// than the C runner made it is answered by its last recorded answer.
+func glueGoroutines(t *testing.T, es []glueNode) {
+	var sent []glueNode
+	for _, e := range es {
+		if len(sent) == 16 {
+			break
+		}
+		if _, err := glueOptions(e.get("construct"), true, nil); err != nil {
+			continue
+		}
+		r := e.get("refusal")
+		refused := r.kind == 'o' && r.get("stage").str() == "construct"
+		if refused {
+			if _, err := glueOptions(glueNode{kind: 'a', items: []glueNode{r}}, true, nil); err != nil {
+				continue
+			}
+		}
+		if refused || e.get("construct_defaults").truthy() {
+			sent = append(sent, e)
+		}
+	}
+	var wg sync.WaitGroup
+	for g := 0; g < 8; g++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for round := 0; round < 10; round++ {
+				for _, e := range sent {
+					glueEstimator(t, e)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+}
+
 // ---- the test ---------------------------------------------------------------------------------------------------
 
 func TestGlue(t *testing.T) {
@@ -1092,6 +1196,12 @@ func TestGlue(t *testing.T) {
 				glueEstimator(t, e)
 			})
 		}
+	})
+	// the adapter's own surface: after the replays, so its constructions bind no twin a case still needs
+	t.Run("surface", func(t *testing.T) {
+		glueNilModel(t)
+		glueNULTexts(t)
+		glueGoroutines(t, recs['E'])
 	})
 	// THE REPORT: every call the stand-in could not match, every state and RESULT this package left unfreed
 	out, err := (&function{path: "glue.report"}).call(nil, nil)
