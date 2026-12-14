@@ -2183,7 +2183,13 @@ def _peer_run(lane: VerifyLane, held: List[Int], port: Int, mut leftover: Int) r
     try:
         var none = True  # the peer is never tampered with: the lane's call's inputs are
         var done = _run_method(made, lane.peer_method, List[String](), List[SchemaValue](), List[VerifyArray](), none)
-        _free_held(done.made)
+        for s in range(len(done.made)):  # small-loop(the states the peer's run made: none for a Worker)
+            # a state of a kind whose free takes a lock is handed back to the starter (one word: the first such)
+            var its_mask = member_state_find(done.made[s])[].record.mask
+            if (its_mask & MEMBER_GIL_FREE) != 0 and (its_mask & MEMBER_STATE_LOCKED) == 0:
+                _free_handle(done.made[s])
+            elif leftover == 0:
+                leftover = done.made[s]
     except error:
         _free_handle(made)
         raise error^
@@ -2237,10 +2243,10 @@ def _peer_side(job: _PeerJob):
         _peer_run(the_lane, the_held, port, leftover)
     except error:
         said[1] = String(error)
-        # a peer this thread may not free (`_peer_run`): the stop list's second word, freed by the starter after the join
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=job.stop_at)[1] = Int64(leftover)
         if port > 0:
             _peer_knock(port)
+    # a state this thread may not free (`_peer_run`): the stop list's second word, freed by the starter after the join
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=job.stop_at)[1] = Int64(leftover)
 
 
 def _peer_thread_main(arg: Int) abi("C") -> Int:
@@ -4164,6 +4170,14 @@ def _pool_outcome(lane: VerifyLane, which: Int, tamper: Bool, mut deferred: Bool
         if index < 0 or schema_estimator_ref(index)[].family == MEMBER_FAMILY_ENSEMBLE:
             return VerifyOutcome()
         var family = schema_estimator_ref(index)[].family
+        if lane.call_method.byte_length() > 0:
+            # lane w110-verify-c-interface: a call that MAKES A STATE (BpeVocabularyTrainer.train) is digested and
+            # freed through that state's own entries, whose kind (and so its lock) is known only once it exists: such a
+            # lane runs in the serial pass. One method lookup per lane with a call
+            ref called = schema_estimator_ref(index)[]
+            var cm = schema_method_find(called, lane.call_method)
+            if cm >= 0 and called.methods[cm].has_state_output():
+                return VerifyOutcome()
         # lane leftovers-a (rt2 hypothesis (a), the verify run's segmentation fault): CHECK FIRST, CONSTRUCT AFTER. A
         # family whose union capability mask has no MEMBER_GIL_FREE has no kind that may run on a pool thread, so its
         # lane is left to the serial pass before anything is made here (was: every such lane's NEW ran on a pool

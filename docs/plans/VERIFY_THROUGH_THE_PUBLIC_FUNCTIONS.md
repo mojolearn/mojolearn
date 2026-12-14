@@ -1,32 +1,25 @@
-# Verify through the public functions (done for most lanes, 2026-12-14; what remains is listed at the end)
+# Verify through the public functions (every lane; written 2026-12-14, not yet compiled or run)
 
-Decided with Andrew on 2026-12-14 ("do it now"). Built by lane w110-verify-c-interface, not yet compiled or run:
-see "Done" at the end. The sections before it are the record as it was decided.
+Decided with Andrew on 2026-12-14 ("do it now"; AGENTS.md "All testing is in verify, at the C interface"). Built by
+lane w110-verify-c-interface and finished by lane w110f-verify-c-interface. Neither lane compiled or ran anything:
+"Done" below says what the code does, "To run first" what shows it works, "Expected values" what is designed and not
+built.
 
-## What verify proves today
+## What verify proved before
 
 For each lane (one per estimator, one per public function with a conformance case; a tiny fixed input), on the
-device the library was built for, verify constructs the estimator, fits it and reads its digest, all inside the
-core, and compares the digest with the lane's one recorded reference. The same reference on every device means the
-same bits on the CPU, NVIDIA, AMD and Apple columns.
-
-Verify builds each lane's input in the core's own form and calls the core's fit directly
-(`src/core/verify_run.mojo`). It does not pass through the library's public functions.
-
-## What it does not prove
+device the library was built for, verify constructed the estimator, fitted it and read its digest, all inside the
+core, and compared the digest with the lane's one recorded reference. It built each lane's input in the core's own
+form and called the core's fit directly (`src/core/verify_run.mojo`). It did not pass through the library's public
+functions.
 
 Every caller in every language reaches the core through the library's public functions
 (`src/capi/mojolearn_core_capi.mojo`), which unpack the caller's arguments: the X, y and weight views, strided
-arrays, class labels, feature names, the keyword values, state handles. Verify skips that step. A defect in it on
-one device would leave verify matching while callers get other bits.
+arrays, class labels, feature names, the keyword values, state handles. A defect in that step on one device would
+have left verify matching while callers got other bits. The conformance cases (`src/capi/tests/conformance.cases`)
+cover that step for values and refusals, and compare no digest with anything (found by lane w101-verify-c-path).
 
-That step is covered today by the conformance cases (`src/capi/tests/conformance.cases`), which the C runner and
-every adapter replay through the public functions. They compare values and refusals. Nothing compares a digest
-obtained through the public functions with anything, on any device: the runners check only that a digest is 64 hex
-digits and that two fits agree (found by lane w101-verify-c-path, 2026-12-14).
-
-Verify also feeds y to a classifier and a two-column target differently from the conformance replay
-(`_fixture_y_codes`, `verify_run.mojo`), although the module note says the two are the same.
+Verify also fed y to a classifier and a two-column target differently from the conformance replay.
 
 ## Not taken: a second pass
 
@@ -34,37 +27,147 @@ Fitting every lane a second time through the public functions and comparing the 
 runs every lane twice. Andrew, 2026-12-14: no redundant verification. The code for it is on
 `lane/w101-verify-c-path` (c646d9e608), not merged.
 
-## The plan
+## Done
 
-Each lane packages its input as a caller does and calls the public functions (make by name, fit, digest; the
-function call for function lanes). One fit per lane, as today; the same fit then covers the unpacking step and the
-core together, and a matching digest across devices proves what a caller gets.
+Every step of every lane goes through the library's public functions, as a caller makes it. There is one path: the
+core-side lane driver is removed.
 
-- Changes: the part of `verify_run.mojo` that prepares a lane's input and makes its calls.
-- To settle in the work: the lanes with their own setup (about 170) and the function lanes: each expressed through
-  the public functions, or listed with the reason it cannot be.
-- References are recorded again at the release that carries the change. A digest that differs from the one the
-  core path gave is a defect of the unpacking step, or the y difference above: each is read before any reference is
-  recorded.
-- Does not change: the library, the kernels, the digest, the lane table, the public functions, the adapters.
-- Verify stays protected: the change lands with the verify smoke and the tamper check passing on every column, and
-  not in the days before a release.
+- Where the calls come from: the C root publishes the addresses of twenty of its own exported functions into a
+  per-library slot (`verify_publish_c_entries` in `src/capi/mojolearn_core_capi.mojo`, run by every way into the
+  verify), and the lane run calls them through `src/core/verify_c.mojo`, which also writes a lane's values in the C
+  named-value form. The core imports nothing of the C layer; in the split library the calls are the front's, as a
+  caller's are. A program without the C root gets every lane refused in words.
+- What goes through which function (the table is in the module note of `src/core/verify_run.mojo`):
 
-## Done (lane w110-verify-c-interface, 2026-12-14; not yet compiled or run)
+  | Step of a lane | Public function |
+  | --- | --- |
+  | construction, earlier states handed over as handles | `mojolearn_estimator_new_named`, `_new_with_handles` |
+  | a search's grid | `mojolearn_estimator_grid` |
+  | fit, partial fit, the fit before the fit | `mojolearn_member_fit` |
+  | a fit with keyword arrays, a fit output into the caller's buffer, a fit from a BatchSource | `mojolearn_member_call_named` (operation FIT) |
+  | a method call, a fill, a call that makes a state, several calls | `mojolearn_member_call_named` (no output buffer, a RESULT) |
+  | `set_params` | `mojolearn_estimator_set_params` |
+  | a state's digest and free | `mojolearn_member_digest`, `mojolearn_member_free` |
+  | a call's RESULT digested whole, and its free | `mojolearn_result_digest`, `mojolearn_result_free` |
+  | a function call | `mojolearn_function_call` |
+  | a saved make, a load call, the model round trip | `mojolearn_model_save`, `mojolearn_model_load_as` |
+  | the saved state of a class with no model file | `mojolearn_state_save`, `mojolearn_state_load` |
+  | a lane's `get_params` reads | `mojolearn_estimator_get_param`, `_get_param_sizes`, `_get_param_items`, `_param_names` |
+  | a text attribute a lane's value names | `mojolearn_estimator_attribute` |
 
-- Where the calls come from: the C root publishes the addresses of its own exported functions into a per-library
-  slot (`verify_publish_c_entries` in `src/capi/mojolearn_core_capi.mojo`, run by every way into the verify), and the
-  lane run calls them through `src/core/verify_c.mojo`, which also writes a lane's settings in the C named-value form.
-  The core imports nothing of the C layer; in the split library the calls are the front's, as a caller's are.
-- Through the public functions, one fit per lane: every construction (the lane's and its earlier states, handed over
-  as handles), a search's grid, the fixture fit and the fitted makes' fits, the fitted state's digest and free, and
-  every function call (`_core_why` in `src/core/verify_run.mojo` is the one rule).
-- The y difference: a lane that is its conformance case's own fit hands y as the case does (codes only where the fit
-  says codes, an unmarked two-column y). The lanes with their own setup keep the old rule; no case gives their y.
-- Remaining on the core's own steps, each saying why in its report row's text: one method call's outputs or several
-  calls (needs `mojolearn_member_call_named` with a RESULT), a loopback peer (the peer's thread may call no public
-  function), a fit from a BatchSource, a fill by a method call, `set_params`, a fit on the lane's own arrays with a
-  fit output, a fit's keyword array block, a make that is a call's or a function's state output, a make saved to a
-  model file, a state output digested through later calls, a value with no C form.
-- References: nothing recorded. The generic lanes whose y rule changed, and any lane whose C decoding differs from the
-  core path, read DIFFERS or OWED until the release records every unit.
+- A refusal is the text a caller reads (`mojolearn_core_last_error`).
+- The y difference is gone for the generic lanes: a lane that is its conformance case's own fit hands y as the case
+  does (codes only where the fit says codes, an unmarked two-column y). The lanes with their own setup keep their
+  rule; no case gives their y.
+- What stays inside the core, because no public function answers it and none is a step of the product:
+  - the measure of the model round trip (the digest of what a model file must carry of a fitted state); the save,
+    the load and the second save are public functions;
+  - the settings digest of an unfitted state that a function answers (the public digest refuses an unfitted state);
+  - the loopback lane's wait for the port its Coordinator bound (the lane takes any free port so two runs never
+    collide; a caller gives both sides a port);
+  - reads of data that shape a call: the schema's description of a method, the state table's record of a handle, a
+    RESULT's stored fields, a function's output list, a family's capability mask.
+
+### Threads and locks
+
+The verify's own thread holds the process lock for the whole run. A lane's public functions take the lock their
+kind needs, so:
+
+- A pool lane is of a kind that takes no lock (`MOJOLEARN_GIL_FREE`, not state-locked, makes no other state). A
+  lane of a state-locked kind and a resident-scope lane now run in the serial pass.
+- A load always takes the process lock, so a pool lane's model round trip runs on the verify's own thread after the
+  pool, one lane after another, on the fitted state the lane kept (`verify_run_roundtrip`). This is serial by
+  nature: one load at a time per process. The fits still run on the pool.
+- The loopback peer runs on its own thread through the public functions. Before the thread starts, verify checks
+  that those calls take no lock; a peer of another kind is refused in words.
+- The in-process joined form of the multi-GPU evidence (two or more workers as host tasks) is now skipped with its
+  reason: each worker's session call holds the process lock while it waits on the other workers. The OS-process
+  form covers the claim on every column. Deleting the in-process form and the tool's `processes` unit is owed, with
+  a run that shows the OS-process form green.
+
+### Which references change
+
+Nothing is recorded by these lanes. Bits change on every column together (each rule reads the lane and the schema
+only), and the affected lanes read DIFFERS or OWED until the release records every unit:
+
+- generic lanes of a classifier whose fit's schema y is not codes (y is now the float column), of a non-classifier
+  meta-estimator whose fit says codes (now codes), and of the two-column y form (now unmarked);
+- a lane's fit with keyword arrays whose y has no class count (y is routed by the core);
+- a `get_params` read lane (the text hashed is the caller's read of each value);
+- any lane whose C decoding gives the core other values than the core path did. Each such difference is a defect of
+  the unpacking step and is read before a reference is recorded.
+
+A function lane with an absent scalar output, a score call and an admit method are expected to keep their digests;
+the first run says.
+
+## To run first
+
+1. `python3 tools/ops/check_hand_numbers.py --record-slots <commit>`: the slot row of `VerifyCEntries`
+   (`src/core/verify_c.mojo`) in `tools/ops/hand_numbers_slots.tsv`. The row's layout hash is a SHA-256 the tool
+   computes; the lanes ran nothing, so the row is not written.
+2. The compile of the C library (the front and one unit), then on the CPU: `mojolearn_verify_run` over the lanes of
+   one small unit with no flag (every lane MATCHED, DIFFERS for a reason listed above, or OWED; none REFUSED with
+   "the C root published" or "has no form the C entry takes"), then the same lanes with the tamper flag.
+3. The whole verify on the CPU, read by refusal text: a refusal that names a C entry is a lane whose values or
+   arrays this change hands over wrongly.
+
+## Expected values in the same fit (designed, not built)
+
+The goal (Andrew, 2026-12-14): a verify lane also asserts its conformance case's expected values and refusal texts
+in the same single fit, so the C runner's value checks and verify's digest are one run.
+
+What exists: `VerifyLane.expect_values` / `expect_atol` and `_expect_check` (`src/core/verify_run.mojo`) compare the
+first numeric field of a lane's digested call with stated values, for the hand-written lanes that state them.
+
+Why it is not built here: the lane tables are generated (`tools/ops/gen_verify_table.py`), and their rows carry a
+layout stamp. New lane fields need the generator run and every table written again, which these lanes could not do.
+
+### Function lanes (the `X` records, 563 functions)
+
+A function lane already calls its function with the values and arrays of one conformance case (the first case of
+its column that is no refusal). The case's `expect` list is `{name, values, tolerance}` per output.
+
+- Table: three parallel lane fields, written by the generator from the chosen case: `expect_names: List[String]`,
+  `expect_counts: List[Int]`, `expect_tolerances: List[Float64]`, and the values appended to one
+  `expect_values: List[Float64]` in order (the existing field; the existing single-field form becomes one entry with
+  name `""`, meaning the first numeric field, and `expect_atol` becomes its tolerance).
+- Check: in `_function_digest_with`, after the fields are gathered and before the digest, for each entry find the
+  field of that name among the visible scalars and the RESULT's fields, read it as float64 in row-major order, and
+  compare by the C runner's rule (`src/capi/tests/function_smoke.c`): the count must be equal; a NaN expectation
+  matches any NaN; tolerance 0 means the same float64 bits; an infinite expectation must be equal; otherwise
+  `|got - want| <= tolerance`. A text expectation (`contains`) searches the field's text with its NULs read as
+  newlines. A failure refuses the lane in words naming the output, the index, both values and the tolerance.
+- Tamper runs skip the check, as `_expect_check` does today.
+- Cost: one pass over a few values per lane; no second call.
+
+### Refusals (the `refusal`, `unknown_keyword` and `device` entries of `E` and `X` records)
+
+A refusal is a second call by nature (the fit must not be refused). It is still one fit: the refusal call is a
+construction or a call that is refused before any work.
+
+- Table: `refusals: List[VerifyRefusal]`, each `{stage, key, value, text}` with `stage` one of construct, fit, call.
+- Check: after the lane's digest is taken and before its state is freed, for each entry make the refused call
+  through the same public function with the one value replaced (or the unknown keyword added), require a refusal,
+  and require `mojolearn_core_last_error` to equal `text` (the C runner compares the whole text). A call that is
+  not refused, or is refused in other words, refuses the lane.
+- The `device` entries are column-dependent (`on_cpu` text): the generator writes the entry for the column's kind
+  and the lane reads the one for its column.
+
+### Member cases (the `M` records, 1,249 cases)
+
+These are not one fit each: a member case is a short program (make, call, read, compare) with its own interpreter
+in every language's runner (`src/capi/tests/member_cases_run.h`: values with tolerance and rtol, sign-free
+compares, stored bits, shapes, absent outputs, relations between outputs, row sums, column filters). Carrying them
+into verify means a Mojo interpreter of that record form in the core, reading `conformance.cases` rows compiled into
+the lane tables.
+
+- Order of work: (1) function lanes' `expect`; (2) refusals; (3) the member-case interpreter, one expectation kind
+  at a time, starting with `values` with tolerance and rtol (`mc_close`), which covers most records; each kind lands
+  with the count of records it covers and the count left to the C runner.
+- Until (3) is complete the C runner keeps the member cases; a record verify covers is removed from the C runner's
+  list in the same change, so nothing is checked twice.
+
+### What decides completion
+
+`mojolearn_verify_run` on the CPU with one function lane's expected value changed in the table by one unit in its
+last place: that lane REFUSED in the words above, every other lane as before.

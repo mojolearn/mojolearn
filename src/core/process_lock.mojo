@@ -39,7 +39,10 @@ lane fix-locks, ~/mojolearn-evidence/briefs-20261210/fix-locks-RESULT.md):
   R1 Levels 1 and 2 are taken ONLY at public entries (capi/mojolearn_core_capi.mojo, core/function_route.mojo
      `function_run`, the verify): never in member code, never in a host split's TASK, never in a verify pool lane,
      never on the verify's loopback peer thread (core/verify_run.mojo `_run_with_peer`: its caller holds level 1 and
-     waits in pthread_join; the peer calls core bodies, no C root entry). A
+     waits in pthread_join). Lane w110-verify-c-interface: a verify pool lane and the peer DO call C root entries, as
+     a caller's threads do, and only entries that take neither level: of a MEMBER_GIL_FREE kind that is not
+     MEMBER_STATE_LOCKED, no META construction, no load (`_pool_outcome`, `_peer_lock_free`, `verify_run_roundtrip`:
+     a pool lane's load runs on the verify's own thread after the pool). A
      task runs on another thread than its split's caller; the caller waits in the join (level 4) for the task, so a
      task waiting for the caller's level-1 / level-2 lock would never return. (`function_run` is called by the C root
      and the verify's function lanes on the verify's own thread only.)
