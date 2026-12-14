@@ -632,7 +632,8 @@ def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bo
 
 
 def _saved_same(e: SchemaEstimator, record: MemberSchemaRecord, key: String, v: SchemaValue) -> Bool:
-    """Whether the loaded `record` already holds saved value `v` for `key` (its own value, else the class default):
+    """Whether the loaded `record` already holds saved value `v` for `key` (its own value, else the class default; a key
+    the record and the class both lack answers True, so it is not sent):
     the same words (core/member_schema.mojo `_same_value`), or the same number as an int and a float (a language with
     one number type sends an untyped float the file gives back as the int it is). Once per saved value."""
     var have = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -649,7 +650,7 @@ def _saved_same(e: SchemaEstimator, record: MemberSchemaRecord, key: String, v: 
                 found = True
                 break
     if not found:
-        return False
+        return True  # no parameter of the class (a reserved word): never sent, so one key cannot refuse the others
     if _same_value(have, v):
         return True
     if have.kind == SCHEMA_VALUE_INT and v.kind == SCHEMA_VALUE_FLOAT:
