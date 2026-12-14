@@ -261,3 +261,121 @@ end
         @test live_states() == before
     end
 end
+
+# ---- THE ADAPTER'S OWN PACKING, moved from the deleted test/testsets.jl (no core call, no library: what Julia builds
+# before the call, read back from the built values and descriptors)
+
+@testset "explicit folds: (train, test) pairs travel as ONE TREE, rows as given, unmarked" begin
+    # lane adapters-thin K7 rows 7, 8: the core recognises explicit folds in a TREE (no folds detection or words here)
+    # and shifts their rows once by the call's base (lane core12; lane del-g2 deleted the MOJOLEARN_VALUE_BASE1 mark
+    # and `_VALUE_BASE1` itself, as R's test-folds.R: audit r8-jrlo, this testset never ran and named the deleted const)
+    v = Mojolearn._Named()
+    folds = [([1, 2, 3], [4]), ([2, 3, 4], [1])]
+    Mojolearn._pack!(v, "cv", folds)
+    @test v.kinds[end] == Mojolearn._VALUE_TREE
+    words = v.handles[end]
+    # LIST of 2, a TUPLE of 2, a LIST of 3 INT nodes, a LIST of 1, ...: rows as given (no shift here: the core's)
+    @test words[1] == Mojolearn._TREE_LIST | (2 << 8) && words[3] == Mojolearn._TREE_TUPLE | (2 << 8)
+    @test words[5] == Mojolearn._TREE_LIST | (3 << 8) && words[8] == 1 && words[12] == 3
+    @test v.integers[end] == 15
+end
+
+@testset "a described float32 array of a construction is lent and pinned with its descriptor" begin
+    v = Mojolearn._Named()
+    x = rand(Float32, 8)
+    Mojolearn._push_described!(v, "state", Mojolearn._VALUE.array, x)
+    held = Mojolearn._lend!(v)
+    if Mojolearn._VALUE_LENT != 0
+        @test (v.kinds[end] & Mojolearn._VALUE_LENT) != 0
+        @test held["state"] isa Mojolearn._Desc
+        @test held["state"].keep === x                           # the caller's own array, pinned (no copy)
+    end
+end
+
+# lane forms-c (ABI 15, capi/mojolearn_core.h "A TABLE X"): a table X is laid out as the header says. Read back from
+# the built descriptor in Julia (no core call, no library): the table words, each piece's 12 words, the CELLS tags,
+# words, offsets and bytes, and a CODES piece's flags and category piece. A stand-in categorical column (its own type
+# answering `_codes_of`, as the CategoricalArrays extension does) gives refs from 1 with 0 missing.
+struct _TableTestCat <: AbstractVector{String}
+    refs::Vector{UInt32}
+    levels::Vector{String}
+end
+Base.size(c::_TableTestCat) = size(c.refs)
+Base.getindex(c::_TableTestCat, i::Int) = c.levels[c.refs[i]]
+Mojolearn._codes_of(c::_TableTestCat) = (c.refs, c.levels)
+
+@testset "the table X: numbers by descriptor, text as CELLS, categoricals as CODES from 1 (lane forms-c)" begin
+    # (an address as the descriptor holds it: an Int64 word, or the runtime's Ptr)
+    addr(p) = p isa Ptr ? UInt(p) : reinterpret(UInt64, Int64(p))
+    words(p, n::Integer) = unsafe_wrap(Array, Ptr{Int64}(addr(p)), n)
+    bytes(p, n::Integer) = unsafe_wrap(Array, Ptr{UInt8}(addr(p)), n)
+    age = [31.0, 45.0, 27.0]
+    city = Union{Missing,String}["Oslo", missing, "Kraków"]
+    cat = _TableTestCat(UInt32[2, 0, 1], ["blue", "red"])
+    X = (age = age, city = city, color = cat)
+    s = Mojolearn._Method("Probe", "fit", :none)
+    a = Mojolearn._x_arg(X, s)
+    @test a.dtype == Mojolearn._X_TABLE && a.rows == 3 && a.cols == 3 && !a.copied
+    h = a.data
+    @test h isa Mojolearn._TableHold
+    GC.@preserve h begin
+        t = words(Mojolearn._ptr(a), Mojolearn._TABLE_WORDS)
+        @test t[1] == 3 && t[2] == 3 && t[3] == 3 && t[5] == 0 && t[6] == 0
+        pieces = words(t[4], 3 * Mojolearn._COLUMN_WORDS)
+        piece(j) = pieces[(j - 1) * Mojolearn._COLUMN_WORDS + 1:j * Mojolearn._COLUMN_WORDS]
+        # column 1: NUMBERS, its rank-1 strided descriptor pointing at the caller's own vector (no copy)
+        p1 = piece(1)
+        @test p1[1] == Mojolearn._COLUMN_NUMBERS && p1[2] == 0 && p1[3] == 3 && p1[4] == 0 && p1[11] == 0
+        d1 = words(p1[5], Mojolearn._STRIDED_WORDS)
+        @test d1[1] == Int64(UInt(pointer(age))) && d1[2] == Mojolearn._DTYPE_F64 && d1[3] == 1 && d1[7] == 3 &&
+              d1[15] == 8
+        # column 2: CELLS, a tag and a word per row, the UTF-8 bytes back to back, rows + 1 offsets; missing is NA
+        p2 = piece(2)
+        @test p2[1] == Mojolearn._COLUMN_CELLS && p2[2] == 1 && p2[3] == 3 && p2[4] == 0
+        @test bytes(p2[5], 3) == UInt8[Mojolearn._CELL_TEXT, Mojolearn._CELL_NA, Mojolearn._CELL_TEXT]
+        @test words(p2[6], 3) == Int64[0, 0, 0]
+        offs = words(p2[8], 4)
+        @test offs == Int64[0, 4, 4, 4 + ncodeunits("Kraków")]
+        @test String(copy(bytes(p2[7], offs[4]))) == "OsloKraków"
+        # column 3: CODES, the refs by their descriptor (UInt32, from 1: MOJOLEARN_COLUMN_ONE_BASED, 0 missing, not
+        # shifted), its one category piece (CELLS of the levels) at aux
+        p3 = piece(3)
+        @test p3[1] == Mojolearn._COLUMN_CODES && p3[2] == 2 && p3[3] == 3 &&
+              p3[4] == Mojolearn._COLUMN_ONE_BASED && p3[11] == 1
+        d3 = words(p3[5], Mojolearn._STRIDED_WORDS)
+        @test d3[1] == Int64(UInt(pointer(cat.refs))) && d3[2] == Mojolearn._DTYPE_U32 && d3[3] == 1 && d3[7] == 3
+        c = words(p3[6], Mojolearn._COLUMN_WORDS)
+        @test c[1] == Mojolearn._COLUMN_CELLS && c[2] == 2 && c[3] == 2
+        @test bytes(c[5], 2) == UInt8[Mojolearn._CELL_TEXT, Mojolearn._CELL_TEXT]
+        coffs = words(c[8], 3)
+        @test coffs == Int64[0, 4, 7] && String(copy(bytes(c[7], 7))) == "bluered"
+    end
+    # cells of other kinds: an integer's value, a float's Float64 bits, nothing NONE, a wide unsigned, any other OTHER
+    mixed = Any[7, 2.5f0, nothing, typemax(UInt64), true, 1 // 2]
+    b = Mojolearn._x_arg((m = mixed,), s)
+    hb = b.data
+    GC.@preserve hb begin
+        pm = words(words(Mojolearn._ptr(b), Mojolearn._TABLE_WORDS)[4], Mojolearn._COLUMN_WORDS)
+        @test bytes(pm[5], 6) == UInt8[Mojolearn._CELL_INTEGER, Mojolearn._CELL_REAL, Mojolearn._CELL_NONE,
+                                       Mojolearn._CELL_WIDE, Mojolearn._CELL_INTEGER, Mojolearn._CELL_OTHER]
+        w = words(pm[6], 6)
+        @test w[1] == 7 && reinterpret(Float64, w[2]) == 2.5 && reinterpret(Float64, w[4]) == Float64(typemax(UInt64))
+        @test w[5] == 1 && words(pm[8], 7) == zeros(Int64, 7)
+    end
+    # a matrix X never reaches the table code (lane del-g2: a method that takes no table refuses one in the core's
+    # words, core12 `_x_table_refuse`; the adapter's refusal is deleted)
+    m =Mojolearn._x_arg(rand(Float32, 3, 2), s)
+    @test m.dtype != Mojolearn._X_TABLE
+    # a fit's eval_set X through the array block: rank 2, rows x cols, MOJOLEARN_X_TABLE
+    # (wave 17: `_rich_array(a, key)`, its dtypes argument gone from the runtime; the call kept the old three)
+    data, rank, shape, dtype = Mojolearn._rich_array(X, "eval_set")
+    @test data isa Mojolearn._TableHold && rank == 2 && shape == Int64[3, 3] && dtype == Mojolearn._X_TABLE
+end
+
+# lane forms-c item 2 (ABI 15): every notice category the header names has its Python class (1 .. 8)
+@testset "notice categories 1 .. 8 (DataConversionWarning, DeprecationWarning, ComplexWarning, NumericProfileSpeedWarning, FitFailedWarning)" begin
+    @test Mojolearn._NOTICE_CATEGORIES == (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning,
+                                           :DataConversionWarning, :DeprecationWarning, :ComplexWarning,
+                                           :NumericProfileSpeedWarning, :FitFailedWarning)
+end
+
