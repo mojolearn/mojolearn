@@ -233,11 +233,17 @@ host_beside_why() {
 # column's. The CPU build plans each unit's memory from the host target's own compile_history.tsv rows when the
 # directory has them, else from the peaks.tsv the device build left there (capi_split.py build: an estimate of
 # another target's compile of the same unit; the MemoryGate re-reads free memory at every admission either way).
+# (audit w73a-cpu-beside: the device library's <front>.unit-keys.json names units.json by its sha256, which the CPU
+# build then rewrites; the run's key guard compares unit keys only, so nothing here reads that digest. The release
+# builds into one directory the same way. A unit-front program opens the CPU library from ITS run directory, which
+# check_overlay.py run_dir links to the CPU front and its units in LNK_DIR on a device column.)
 link_prepare() {
     link_env "$1"
     if [ "${NC_LINK_BUILD_LIB:-0}" = 1 ]; then
-        [ -n "$LNK_LIB" ] || link_build "$1" "$(lib_target "$1")" "$LNK_NAME"
-        if [ "$LNK_NAME" != mojolearn_core ] && [ -z "$(host_lib_file "$LNK_DIR")" ]; then
+        [ -n "$LNK_LIB" ] || { link_build "$1" "$(lib_target "$1")" "$LNK_NAME"; link_env "$1"; }
+        # (audit w73a-cpu-beside: only beside a device library that is there: without it no check of the column runs,
+        # and the CPU build would only add its whole wall, about half an hour on a 14-core pod, to a job already red)
+        if [ -n "$LNK_LIB" ] && [ "$LNK_NAME" != mojolearn_core ] && [ -z "$(host_lib_file "$LNK_DIR")" ]; then
             # the keys record of a CPU library that is not there describes nothing (and a failed build writes none)
             rm -f "$LNK_DIR/libmojolearn_core.unit-keys.json"
             link_build "$1" host mojolearn_core
@@ -635,7 +641,9 @@ build)
     # `run`)
     if grep -q '^units ' "$gen/plan.txt"; then
         link_env "$column"
-        if [ -z "$LNK_LIB" ] && [ "${NC_LINK_BUILD_LIB:-0}" = 1 ]; then link_prepare "$column" "$bindir"; link_env "$column"; fi
+        # (audit w73a-cpu-beside: also when the column's library is there, so the CPU column's library a device
+        # column's front programs open for device='cpu' is built beside it; link_prepare builds only what is absent)
+        if [ "${NC_LINK_BUILD_LIB:-0}" = 1 ]; then link_prepare "$column" "$bindir"; link_env "$column"; fi
         [ -n "$LNK_LIB" ] || echo "testsuite: no lib$LNK_NAME in $LNK_DIR yet: the $(grep -c '^units ' "$gen/plan.txt") front programs that open the built units run once it is there"
     fi
     link_after
@@ -737,6 +745,11 @@ one)
                 echo "$name: NOT RUN: the built units in $TS_LIB_DIR are not this checkout's: ${why:-the key check failed}"
                 worst=2; continue
             fi
+            # and the CPU column's library its run directory links for device='cpu' (`run`: THE LIBRARY'S KEYS)
+            if ! why=$(host_beside_why "$column" "$wabs/tsu/.libkeys-host.json"); then
+                echo "$name: NOT RUN: the CPU column's library in $LNK_DIR (device='cpu') is not this checkout's: $why"
+                worst=2; continue
+            fi
             LD_LIBRARY_PATH="$LNK_DIR:$LNK_RT${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" pixi run "$exe" || worst=1
             continue
         fi
@@ -787,7 +800,11 @@ run)
     case "$prog" in
         */tsu/*)
             nolib=""
-            for l in "$(dirname "$prog")"/libmojolearn_unit_*; do [ -e "$l" ] || nolib="$nolib ${l##*/}"; done
+            # this front's units only (their names end in its suffix, core/split_unit.mojo `_split_locate`): on a device
+            # column the run directory also links the CPU column's front and units for device='cpu'
+            # (check_overlay.py run_dir), which may be absent; they are the guard's below (host_beside_why)
+            fsuffix=${prog##*/}; fsuffix=${fsuffix#libmojolearn_core}
+            for l in "$(dirname "$prog")"/libmojolearn_unit_*"$fsuffix"; do [ -e "$l" ] || nolib="$nolib ${l##*/}"; done
             if [ -n "$nolib" ]; then
                 echo "$name: NOT RUN: it opens the built unit libraries and these are not built in $LNK_DIR:$nolib" > "$log"
                 echo "$name not run (the built units are missing in $LNK_DIR)"
@@ -803,6 +820,13 @@ run)
                     ${NC_TS_UNIT_KEYS:+--keys "$NC_TS_UNIT_KEYS"} 2>&1); then
                 echo "$name: NOT RUN: it opens the built unit libraries and those in $LNK_DIR are not this checkout's: ${why:-the key check failed}" > "$log"
                 echo "$name not run (the built units in $LNK_DIR do not match this checkout's unit keys)"
+                exit 0
+            fi
+            # and the CPU column's library its run directory links for device='cpu' (audit w73a-cpu-beside: the same
+            # guard as a linked check's, below)
+            if ! why=$(host_beside_why "$column" "$(dirname "$prog")/../.libkeys-host.json"); then
+                echo "$name: NOT RUN: it opens the CPU column's library beside its front for device='cpu', and the one in $LNK_DIR is not this checkout's: $why" > "$log"
+                echo "$name not run (the CPU column's library in $LNK_DIR does not match this checkout's unit keys)"
                 exit 0
             fi ;;
         *)

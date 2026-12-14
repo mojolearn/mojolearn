@@ -1048,6 +1048,41 @@ def test_a_failed_cpu_library_build_is_said_once_and_leaves_no_front(tmp_path):
     assert (tmp_path / "lib/libmojolearn_core_sm_89_identical.so").is_file()
 
 
+def test_no_cpu_library_build_beside_a_device_library_that_did_not_build(tmp_path):
+    # audit w73a-cpu-beside: a device build that leaves no front fails every check of the column; the CPU build would
+    # only add its wall to a red job, so it is not started
+    body = ('bash() { echo "$3" >> "$CALLS"; return 1; }\n'
+            'link_prepare gpu "$TS_OUT/bin" || echo NOLIB\n')
+    res = subprocess.run(["bash", "-c", _link_prepare_script(tmp_path, body)], cwd=ROOT, capture_output=True, text=True)
+    assert "NOLIB" in res.stdout, res.stdout + res.stderr
+    assert (tmp_path / "calls").read_text().split() == ["sm_89"]
+    # and the build step asks link_prepare also when the device library is there (the CPU one may be absent)
+    text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    assert 'if [ "${NC_LINK_BUILD_LIB:-0}" = 1 ]; then link_prepare "$column" "$bindir"; link_env "$column"; fi' in text
+
+
+def test_a_device_front_run_directory_links_the_cpu_library_and_its_units(tmp_path):
+    # audit w73a-cpu-beside: a device front program opens libmojolearn_core for device='cpu' from its own (run)
+    # directory, and that CPU front its units from there: run_dir links both into the library directory; the runner's
+    # missing-unit check counts only the device front's own units (the CPU links may dangle)
+    sys.path.insert(0, str(ROOT / "tools/ops"))
+    import check_overlay
+    prog, lib = tmp_path / "prog", tmp_path / "lib"
+    prog.write_bytes(b"\x7fELF program")
+    lib.mkdir()
+    run = check_overlay.run_dir(prog, tmp_path / "tsu/g", lib, "libmojolearn_core_sm_89_identical.so", ["trees", "svm"])
+    d = run.parent
+    for name in ("libmojolearn_core.so", "libmojolearn_unit_trees.so", "libmojolearn_unit_svm.so",
+                 "libmojolearn_unit_trees_sm_89_identical.so", "libmojolearn_unit_svm_sm_89_identical.so"):
+        assert (d / name).is_symlink() and Path(os.readlink(d / name)) == lib.resolve() / name
+    cpu = check_overlay.run_dir(prog, tmp_path / "tsu/c", lib, "libmojolearn_core.so", ["trees"])
+    assert sorted(p.name for p in cpu.parent.iterdir() if p.name.startswith("libmojolearn_")) == [
+        "libmojolearn_core.so", "libmojolearn_unit_trees.so"]
+    text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    tsu = text[text.index("        */tsu/*)"):text.index("A LINKED CHECK (lane w50-tools")]
+    assert '"$(dirname "$prog")"/libmojolearn_unit_*"$fsuffix"' in tsu and "host_beside_why" in tsu
+
+
 def test_the_cpu_library_beside_a_device_library_is_key_checked(tmp_path):
     # a stale libmojolearn_core beside the device library would answer device='cpu' from other sources: the run's
     # linked-check guard asks check_overlay.py libkeys about it too (target host, its own answer file)
