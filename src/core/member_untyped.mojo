@@ -62,6 +62,29 @@ comptime _TREE_RECORD = 26
 comptime _NONE_NAN_BITS = UInt64(0x7FF800004E4F4E45)
 
 
+def wide_int_low_word(spelling: String, what: String) raises -> Int64:
+    """THE ONE READING OF AN INTEGER OUTSIDE int64 (capi/mojolearn_core.h MOJOLEARN_VALUE_UNTYPED | INT at the top level,
+    MOJOLEARN_TREE_BIGINT inside a TREE): every language sends only its decimal spelling (an optional '-', then the
+    digits), and the core takes the low 64 bits from it here, two's complement, the word a `low_bits` parameter
+    consumes. Was: each adapter computed the low word itself (Python), sent a TEXT (C++, Go, Rust, Julia, MATLAB),
+    saturated it (MATLAB's digest tree), wrapped it silently (Lean) or refused it (R). A spelling that is not one is
+    refused in words naming `what`. Once per such value: at most a few dozen digits."""
+    var bytes = spelling.as_bytes()
+    var start = 1 if len(bytes) > 0 and bytes[0] == 45 else 0
+    if len(bytes) <= start:
+        raise Error("TypeError: " + what + " holds an integer outside int64 given with no digits")
+    var low = UInt64(0)
+    for i in range(start, len(bytes)):  # small-loop(the digits of one integer's spelling)
+        var d = Int(bytes[i]) - 48
+        if d < 0 or d > 9:
+            raise Error("TypeError: " + what + " holds an integer outside int64 whose spelling '" + spelling
+                + "' is not decimal digits")
+        low = low * UInt64(10) + UInt64(d)  # (modulo 2^64: the low word)
+    if start == 1:
+        low = ~low + UInt64(1)
+    return Int64(low)
+
+
 @always_inline
 def untyped_marked(value: SchemaValue) -> Bool:
     """A value decoded from MOJOLEARN_VALUE_UNTYPED, not yet resolved: a FLOAT, or (lane core-forms, B5) a numeric

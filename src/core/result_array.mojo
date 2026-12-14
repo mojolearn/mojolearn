@@ -225,6 +225,10 @@ struct ResultArray(Copyable, Movable):
         return self.rows if axis == 0 else self.cols
 
 
+# (Deleted: `result_text_utf8` and its `_utf8_step`, the scan of every RESULT's TEXT fields on every call. A text is
+# checked once where it enters the core: core/text_utf8.mojo.)
+
+
 def result_shaped(var name: String, dtype: Int, shape: List[Int], var data: List[UInt8]) -> ResultArray:
     """One field of `shape` (row-major: rank 0 a scalar, rank 1 a vector, rank 2 rows x cols, rank > 2 keeping every
     extent, its flat view rows x the product of the rest) over `data`. A field of rank 2 or more whose trailing extents

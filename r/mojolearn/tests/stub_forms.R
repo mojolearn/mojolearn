@@ -266,22 +266,22 @@ test_that("a method output the core marks absent is left out: kneighbors(return_
   expect_equal(as.vector(t(only)), c(0, 1, 2, 3))
 })
 
-test_that("R's NA in X: an integer and a logical X lent as R's int32 with INT_NA, and R's words on the core's NaN refusal", {
+test_that("R's NA: integer, logical and integer64 inputs lent as R holds them with INT_NA; the core's words only", {
   # R's code: the glue lends an integer or logical X as R holds it (src/mojolearn_glue.c ml_x: I32 / BOOL32, column-major
-  # byte strides, MOJOLEARN_STRIDED_INT_NA = 4, NA as R's INT_MIN), and .ml_na_words (R/frames.R) adds R's words to the
-  # core's NaN refusal when an input holds NA. The stub refuses a fit whose X holds a missing value in the core's words
-  # after recording it
+  # byte strides, MOJOLEARN_STRIDED_INT_NA = 4, NA as R's INT_MIN), a bit64::integer64 X as I64 with the same flag, an
+  # integer y and an integer or logical block array likewise; the core reads the NA and refuses it in its words. R adds
+  # no words of its own (R/frames.R `.ml_na_words` is deleted) and copies nothing to doubles. The stub refuses a fit
+  # whose X holds a missing value in the core's words after recording it
   int_na <- "flags=4"
   xi <- matrix(c(1L, NA, 3L, 4L, 5L, 6L), nrow = 3)
   err <- tryCatch(fit(linear_regression(), xi, c(1, 2, 3)), error = conditionMessage)
   expect_true(grepl("Input X contains NaN or infinity", err, fixed = TRUE), info = err)
-  expect_true(grepl("[R: X holds NA, which reaches the core as NaN; remove or impute those rows first", err,
-                    fixed = TRUE), info = err)
+  expect_false(grepl("[R:", err, fixed = TRUE), info = err)
   l <- record_line(stub_call("stub.last")$call, "array X")
   expect_true(has(l, "dtype=I32", "layout=strided", "rank=2 shape=3x2", "strides=4,12", int_na), info = l)
   xl <- matrix(c(TRUE, FALSE, NA, TRUE), nrow = 2)
   err <- tryCatch(fit(linear_regression(), xl, c(1, 2)), error = conditionMessage)
-  expect_true(grepl("[R: X holds NA", err, fixed = TRUE), info = err)
+  expect_false(grepl("[R:", err, fixed = TRUE), info = err)
   l <- record_line(stub_call("stub.last")$call, "array X")
   expect_true(has(l, "dtype=BOOL32", "layout=strided", "rank=2 shape=2x2", "strides=4,8", int_na), info = l)
   # without NA: the same lending, no refusal; a NaN (not NA) of a double X is refused with the core's words only
@@ -290,9 +290,44 @@ test_that("R's NA in X: an integer and a logical X lent as R's int32 with INT_NA
   err <- tryCatch(fit(linear_regression(), matrix(c(1, NaN, 3, 4), nrow = 2), c(1, 2)), error = conditionMessage)
   expect_true(grepl("Input X contains NaN or infinity", err, fixed = TRUE), info = err)
   expect_false(grepl("[R:", err, fixed = TRUE), info = err)
-  # two inputs with NA are named together
-  err <- tryCatch(fit(linear_regression(), xi, c(1, NA, 3)), error = conditionMessage)
-  expect_true(grepl("[R: X and y hold NA", err, fixed = TRUE), info = err)
+  # an integer y holding NA goes as R's int32 with the flag (was copied to doubles)
+  tryCatch(fit(linear_regression(), matrix(c(1, 2, 3, 4, 5, 6), nrow = 3), c(1L, NA, 3L)), error = function(e) NULL)
+  expect_true(has(record_line(stub_call("stub.last")$call, "array y"), "dtype=I32", int_na))
+  # a bit64::integer64 X is lent as int64 with the flag (was refused by R only)
+  if (need("bit64")) {
+    x64 <- bit64::as.integer64(matrix(c(1, 2, 3, 4), nrow = 2))
+    dim(x64) <- c(2L, 2L)
+    tryCatch(fit(linear_regression(), x64, c(1, 2)), error = function(e) NULL)
+    expect_true(has(record_line(stub_call("stub.last")$call, "array X"), "dtype=I64", int_na))
+  }
+})
+
+test_that("an integer or logical block array goes as R holds it, its NA flagged; no copy, no R refusal", {
+  # (was: an integer array where the method takes float32 copied to doubles by R/model.R `.ml_rich_array`; a logical
+  # "bool" array copied to one byte each by the glue, its NA refused in R's words)
+  rec <- echo(list(a = c(1L, NA, 3L), b = c(TRUE, NA)))
+  expect_true(has(record_line(rec, "array a"), "dtype=I32", "flags=4"))
+  expect_true(has(record_line(rec, "array b"), "dtype=BOOL32", "flags=4"))
+})
+
+test_that("an INOUT array goes as R holds it, by pointer; R converts, narrows and writes back nothing", {
+  # (the glue's "inout" form: R's doubles as F64, a float32 value's bytes as F32; the core converts a float64 gradient
+  # once where the step writes nothing into it and refuses an array it would write in float64. Was: R's doubles rounded
+  # to float32, by as_float32 and before that by the glue, and written back after the call)
+  g <- c(1, 2, 3)
+  v <- mojolearn:::.ml_own_inout(g)
+  expect_identical(v, g)   # (no rounding, no conversion)
+  h <- mojolearn:::.ml_held_array(v)
+  expect_identical(h[[4L]], "inout")
+  expect_true(is.double(h[[1L]]))
+  expect_false(isTRUE(h[[3L]]))
+  rec <- echo(list(grads = h[[1L]]))
+  expect_true(has(record_line(rec, "array grads"), "dtype=F64"))
+  # a float32 value is copied as its bytes (the core writes the copy in place, never the caller's value)
+  f <- as_float32(c(1, 2, 3))
+  w <- mojolearn:::.ml_own_inout(f)
+  expect_true(inherits(w, "mojolearn_float32") && is.raw(unclass(w)))
+  expect_identical(mojolearn:::.ml_held_array(w)[[4L]], "inout")
 })
 
 test_that("a classifier as R presents it: predictions a factor of classes_, predict_proba's columns named by classes_", {
@@ -371,6 +406,16 @@ test_that("a construction with an array block and x is one call", {
                                  x = matrix(c(1, 2, 3), nrow = 1))
   expect_false(is.null(m$state))
   expect_equal(as.numeric(get_params(m)$n_clusters), 4)
+  # an integer answer has the type its schema range states, whatever its value (core/schema/int_ranges/int_ranges.json):
+  # n_clusters is 32-bit by definition, an R integer; a 64-bit one is exact (a bit64::integer64, else its decimal
+  # text), never a double; never a type chosen because the values fit
+  k <- get_params(m)$n_clusters
+  expect_true(is.integer(k), info = class(k))
+  x64 <- structure(c(2, 9007199254740993), ml_int64 = c(0, 0), ml_words = c("2", "9007199254740993"))
+  e <- mojolearn:::.ml_int_answer(x64, "random_state")
+  expect_true(inherits(e, "integer64") || identical(e, c("2", "9007199254740993")), info = class(e))
+  expect_error(mojolearn:::.ml_int_answer(structure(3e9, ml_int64 = 0, ml_words = "3000000000"), "n_iter_"),
+               "outside the 32-bit range")
   u <- mojolearn:::.ml_construct("KMeans", list(n_clusters = 2L), input = list(w), input_name = "")
   expect_false(is.null(u$state))
   expect_error(mojolearn:::.ml_construct("KMeans", list(n_clusters = "refuse"), arrays = list(weights = w)),
@@ -592,11 +637,25 @@ test_that("a fit keeps a frame's column names, and newdata's names reach the cor
 })
 
 # (was tests/testthat/test-standard_scaler.R and test-random_forest.R) R's own argument checks
-test_that("R's own argument checks: an NA setting is refused before any call", {
-  expect_error(standard_scaler(with_mean = NA), "with_mean is NA")
+test_that("an NA setting goes to the core as its OBJECT \"NA\" (a nested one as an OTHER node); R refuses nothing", {
+  # the core refuses it at the parameter's stage in its words, as any value a parameter does not take; NaN stays a
+  # double. (Was: R's own refusal "with_mean is NA" before any call.)
+  rec <- echo(values = list(a = NA, b = NA_integer_, c = NA_character_, d = NaN, nested = list(1L, NA)))
+  for (k in c("a", "b", "c")) expect_true(has(record_line(rec, paste("value", k)), "kind=OBJECT", "text=NA"), info = k)
+  expect_true(has(record_line(rec, "value d"), "kind=FLOAT"))
+  expect_true(has(record_line(rec, "value nested"), "nodes=L2,i1,?27"))
   if (need("bit64")) {
-    expect_error(random_forest("classifier", random_state = bit64::NA_integer64_), "random_state is NA", fixed = TRUE)
+    rec <- echo(values = list(seed = bit64::NA_integer64_))
+    expect_true(has(record_line(rec, "value seed"), "kind=OBJECT", "text=NA"))
   }
+})
+
+test_that("an integer outside int64 is never refused by R: a double goes UNTYPED, the core decides", {
+  # (the glue's "is not a whole number an int64 holds" refusal is deleted: R's double is UNTYPED, read by the
+  # parameter's type in the core; R has no integer wider than int64)
+  rec <- echo(values = list(big = 2^70, frac = 2.5))
+  expect_true(has(record_line(rec, "value big"), "kind=FLOAT", "flags=1024"))
+  expect_true(has(record_line(rec, "value frac"), "kind=FLOAT", "flags=1024"))
 })
 
 # (was tests/testthat/test-lifetime.R) states freed by their finalizers, an explicitly freed state refused, a model

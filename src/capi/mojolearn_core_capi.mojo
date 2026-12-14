@@ -304,7 +304,8 @@ from core.answer_fields import (
 )
 from core.member_schema_types import SCHEMA_ATTR_PENDING  # lane core-forms (B1): a meta-estimator's RESULT attribute
 from core.member_schema_types import SCHEMA_INPUT_ROWS_INDEPENDENT  # lane core-forms (T1)
-from core.member_untyped import UNTYPED_MARK, UNTYPED_WIDE_INT_NUMBER
+from core.member_untyped import UNTYPED_MARK, UNTYPED_WIDE_INT_NUMBER, wide_int_low_word
+from core.text_utf8 import text_admitted  # the core's one text rule, where a caller's text enters (`_c_text`)
 from core.member_untyped import UNTYPED_BOOLS_MARK  # lane core-forms (B5): an untyped bool array
 # lane core-asks (items 2, 4): a function's / a type's name, and a function's untyped values resolved at decode
 from core.member_untyped import UNTYPED_BYTEARRAY_MARK, UNTYPED_FUNCTION_MARK, UNTYPED_TYPE_MARK, untyped_resolve_given
@@ -4305,18 +4306,24 @@ def _member_shape_locked(family: Int, state: Int, features: Int, outputs: Int, c
 
 
 def _c_text(address: Int) -> String:
-    """The NUL-terminated UTF-8 text at `address` (a caller's const char*), copied once."""
+    """The NUL-terminated UTF-8 text at `address` (a caller's const char*), copied once and made valid UTF-8 where it
+    enters the core (core/text_utf8.mojo `text_admitted`: each invalid subpart U+FFFD), so no answer that carries it is
+    scanned again."""
+    return text_admitted(_c_bytes(address))
+
+
+def _c_bytes(address: Int) -> List[UInt8]:
+    """The bytes of the NUL-terminated text at `address` (a caller's const char*; none for NULL), as given: where texts
+    are packed back to back the next one starts len + 1 bytes on (a repaired text's length would not say that)."""
     var bytes = List[UInt8]()
     if address == 0:
-        return String("")
+        return bytes^
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
     var i = 0
     while src[i] != 0:  # small-loop(the bytes of one parameter name or value, once per construction)
         bytes.append(src[i])
         i += 1
-    var result = String(StringSlice(unsafe_from_utf8=Span(bytes)))
-    _ = len(bytes)
-    return result
+    return bytes^
 
 
 def _copy_text(text: String, buf: Int, cap: Int):
@@ -4807,12 +4814,19 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     base1_at.append(i)
                 continue
             if kind == SCHEMA_VALUE_INT:
-                # An integer wider than int64. The schema decides whether this parameter takes its low bits.
+                # An integer outside int64, given as its decimal spelling (texts[i]); integers[i] is not read: the
+                # core takes the low word from the spelling itself (core/member_untyped.mojo `wide_int_low_word`), so
+                # every language sends the same form. The schema decides whether this parameter takes its low bits
+                # (`untyped_resolve`); every other parameter reads the spelling or refuses it in its own words.
                 var spelling = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] if texts != 0 else 0
-                if integers == 0 or spelling == 0 or untyped_base1:
-                    return _Named.refused(what + ": a wide integer needs its low word and decimal spelling")
+                if spelling == 0 or untyped_base1:
+                    return _Named.refused(what + ": " + named[i] + " is an integer outside int64 with no decimal "
+                        + "spelling (texts[" + String(i) + "] is NULL)")
                 var wide = SchemaValue(SCHEMA_VALUE_TEXT, UNTYPED_WIDE_INT_NUMBER, UNTYPED_MARK, _c_text(spelling))
-                wide.cols = Int(integer_words[i])
+                try:
+                    wide.cols = Int(wide_int_low_word(wide.text, named[i]))
+                except error:
+                    return _Named.refused_whole(String(error))
                 values.append(wide^)
                 continue
             if kind == SCHEMA_VALUE_TEXT:
@@ -4977,13 +4991,22 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     var t_src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=t_texts + t_offset)
                     for b in range(stated - 1):  # small-loop(the bytes of one text node)
                         raw.append(t_src[b])
-                    node_texts.append(String(StringSlice(unsafe_from_utf8=Span(raw))))
-                    _ = len(raw)
+                    if node_kind == TREE_BYTES:
+                        node_texts.append(String(StringSlice(unsafe_from_utf8=Span(raw))))  # (bytes, never text)
+                        _ = len(raw)
+                    else:
+                        var admitted = text_admitted(raw^)  # (a TEXT node, made valid UTF-8 where it enters)
+                        node_words[2 * k + 1] = Int64(admitted.byte_length() + 1)  # (its length as now kept)
+                        node_texts.append(admitted^)
                     t_offset += stated
                     continue
-                var item = _c_text(t_texts + t_offset)
-                t_offset += item.byte_length() + 1
-                node_texts.append(item^)
+                var given = _c_bytes(t_texts + t_offset)
+                t_offset += len(given) + 1  # (the bytes as given: the next node's text starts there)
+                if node_kind == TREE_BYTES:
+                    node_texts.append(String(StringSlice(unsafe_from_utf8=Span(given))))  # (bytes, never text)
+                    _ = len(given)
+                else:
+                    node_texts.append(text_admitted(given^))
             var tree = SchemaValue(CAPI_VALUE_TREE, Float64(t_n), Int64(t_n), String(""))
             tree.exact = node_words^
             tree.numbers = node_doubles^
@@ -5268,8 +5291,9 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 var joined = String("")
                 var offset = 0
                 for k in range(count):  # small-loop(the items of one text list value, once per call)
-                    var item = _c_text(at + offset)
-                    offset += item.byte_length() + 1
+                    var given = _c_bytes(at + offset)
+                    offset += len(given) + 1  # (the bytes as given: the next item starts there)
+                    var item = text_admitted(given^)
                     if k > 0:
                         joined += chr(31)
                     joined += item
@@ -9382,6 +9406,8 @@ def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words
                     + "'] is not a nested value (kind " + String(_wire_kind(value))
                     + "): read it with mojolearn_estimator_get_param")
             var n = len(value.numbers)
+            # (every node text but a BYTES node's raw bytes was made valid UTF-8 when the TREE entered the core:
+            # core/text_utf8.mojo; nothing is scanned here)
             var bytes = 0
             for k in range(len(value.texts)):  # small-loop(the value's nodes, once per read)
                 bytes += value.texts[k].byte_length() + 1

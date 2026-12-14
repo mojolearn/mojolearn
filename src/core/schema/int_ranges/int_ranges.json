@@ -1,0 +1,28 @@
+{
+  "about": [
+    "THE INTENDED RANGE OF EVERY INTEGER ATTRIBUTE, OUTPUT AND PARAMETER (Andrew, 2026-12-14: \"Preserve exact integer",
+    "semantics. Put the intended attribute type and range in the schema. Avoid data-dependent public type changes where",
+    "possible. Never silently lose integer precision in R.\"). One definition per NAME across the library: a name has the",
+    "same meaning wherever an estimator uses it (n_features_in_ is always a column count), so its range is stated once.",
+    "  int32  the names listed below: their definition bounds them to 32 bits (a count of columns, classes, layers,",
+    "         heads, trees or splits; an iteration number; a dimension; an index into such a count). An adapter whose",
+    "         language has a 32-bit integer returns it (R's integer); a value outside int32 is the core's defect, refused.",
+    "  int64  every other integer (the default): a row count or row index, a seed, a step or token counter, a handle, a",
+    "         byte count, a label, an offset. Returned exactly: R a bit64::integer64 (else its decimal text), never a",
+    "         double. Every other language returns its int64 carrier for both (the same mathematical value).",
+    "tools/ops/gen_member_schema.py writes each integer attribute's and output's range into capi/mojolearn_api.json",
+    "(\"int_range\") and the list below as its top-level \"int32_names\"; R/estimators_generated.R carries it as",
+    "`.ml_int32_names` (R/model.R `.ml_int_answer`). A name added here changes its R type on every estimator at once."
+  ],
+  "int32": [
+    "best_index_", "d_model", "degree", "epochs", "extra_tree_depth_", "fit_status_", "head_dim", "in_channels",
+    "max_depth", "max_iter", "max_position_embeddings", "max_positions", "n_bins_", "n_candidates_", "n_classes",
+    "n_classes_", "n_classes_per_output_", "n_clusters", "n_components", "n_epochs", "n_epochs_", "n_estimators",
+    "n_features", "n_features_in", "n_features_in_", "n_groups_", "n_heads", "n_init", "n_iter_", "n_iter_no_change",
+    "n_iterations_", "n_jobs", "n_kv_heads", "n_labels", "n_labels_", "n_layers", "n_layers_", "n_leaves_",
+    "n_neighbors", "n_neighbors_", "n_outputs_", "n_possible_iterations_", "n_ranks", "n_remaining_candidates_",
+    "n_required_iterations_", "n_splits", "n_splits_", "n_targets_", "n_trees", "n_vocab", "neqs", "num_classes",
+    "num_features", "num_groups", "num_heads", "num_layers", "opset", "order", "order_", "out_channels", "top_k",
+    "tree_depth", "verbose", "vocab_size", "world_size"
+  ]
+}

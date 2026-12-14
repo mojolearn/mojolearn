@@ -228,6 +228,17 @@ p = m.get_params();
 check(double(p.n_clusters) == 3, 'n_clusters after the refusal');
 m.set_params('n_clusters', 5);
 check(double(m.get_params('n_clusters')) == 5, 'n_clusters');
+% an int answer has the type its schema range states, whatever its value (core/schema/int_ranges/int_ranges.json):
+% n_clusters is 32-bit by definition, an int32; any other integer the int64 the core stores (was a double within 2^53)
+check(isa(p.n_clusters, 'int32') && isa(m.get_params('n_clusters'), 'int32'), class(p.n_clusters));
+check(isa(mojolearn.Model.int_answer(int64(2)^40, 'random_state'), 'int64'), 'a 64-bit parameter stays int64');
+threw = false;
+try
+    mojolearn.Model.int_answer(int64(2)^40, 'n_iter_');
+catch
+    threw = true;
+end
+check(threw, 'a 32-bit name outside int32 is refused, never saturated');
 end
 
 function t_construction_with_a_block()
@@ -275,6 +286,11 @@ rec = echo('items', zeros(1, 0), 'i', int64(2), 'f', 2);
 check(isempty(strfind(rline(rec, 'value items'), 'kind=NONE')), 'an empty list was sent as None');
 must(rline(rec, 'value i'), 'kind=INT', 'integer=2');
 must(rline(rec, 'value f'), 'kind=FLOAT', 'number=2 ');
+% the header's one form of an integer outside int64: UNTYPED | INT with its decimal spelling, a BIGINT node inside a
+% nested value; the gateway computes, saturates or refuses nothing (was a TEXT value, and saturated inside a tree)
+rec = echo('big', intmax('uint64'), 'nested', {intmax('uint64')});
+must(rline(rec, 'value big'), 'kind=INT', 'flags=1024', 'text=18446744073709551615');
+must(rline(rec, 'value nested'), 'B18446744073709551615');
 payload = typecast(bitor(bitshift(uint64(hex2dec('7FF80000')), 32), uint64(1)), 'double');  % 0x7FF8000000000001
 rec = echo('nan', NaN, 'payload', payload, 'zero', -0);
 check(~isempty(strfind(rline(rec, 'value nan'), 'bits=7ff8000000000000')) || ...

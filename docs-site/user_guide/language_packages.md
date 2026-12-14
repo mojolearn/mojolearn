@@ -167,6 +167,20 @@ m.fitted_digest()
 - **Arrays.** Each package passes arrays as the language holds them: float32, float64, int32 or int64, row-major
   or column-major. The core reads a float32 row-major array where it is and converts anything else once. Sparse
   matrices are passed as CSR, CSC or COO (see [Sparse input](sparse_input.md)).
+- **Integers.** An integer setting or answer keeps its exact value, and each integer attribute or parameter has
+  one type on every dataset. A count bounded by its definition (`n_features_in_`, `n_iter_`, `n_clusters`) is
+  R's integer; any other integer (a row count, a seed, a step counter) is the language's 64-bit integer (MATLAB
+  `int64`; R a `bit64::integer64` where bit64 is installed, else its exact decimal text, never a rounded
+  double). An integer outside the 64-bit range is passed as it is: a seed takes its low 64 bits, and any other
+  parameter refuses it with the same message in every language.
+- **Optimizers.** Computation is float32: parameters are float32 arrays updated in place; a float64 gradient is
+  converted once by the library, except where the step clips the gradients in place (`max_norm`), which takes
+  float32 gradients.
+- **Missing values.** R's `NA` in an integer, logical or `bit64::integer64` input is a missing value: NaN where the
+  argument takes real numbers, refused where it takes whole numbers. An `NA` setting is refused with the same
+  message as any other value the parameter does not take.
+- **Text.** Text answers are valid UTF-8 in every language; bytes that are not (a byte-string label, a name read
+  from a file) come back with each invalid sequence replaced by U+FFFD.
 - **Labels.** A classifier takes numeric or text labels; the core encodes them, keeps `classes_` and predicts
   the labels back.
 - **Model files.** For an estimator the core saves a model file for, a model saved from one language loads in any

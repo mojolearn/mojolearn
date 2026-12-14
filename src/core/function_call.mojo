@@ -89,6 +89,7 @@ from std.math import nan
 from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
 from core.entry_table import entry_ref_call, entry_ref_op, entry_ref_vendor
+from core.text_utf8 import text_utf8_first_invalid  # the text rule at admission: a function's TEXT arrays
 # lane w55-fn-verify-tables: the route's type in its own small module (the rows files import it from there)
 from core.function_route_type import FunctionRoute
 from core.device_work_lock import DeviceWorkHold, device_work_at
@@ -1443,6 +1444,34 @@ def _text_only_dtypes(plan: FunctionPlan, view_of: List[Int], arrays: List[Funct
             var why = spec.dtype_text.copy() if spec.dtype_text.byte_length() > 0 else String(_TEXT_ONLY_TEXT)
             raise Error(_fill(why, lay.name, spec.name).replace("{dtype}", String(dt))
                 .replace("{dtype_name}", _dtype_name(dt)))
+
+
+def _text_arrays_valid(plan: FunctionPlan, view_of: List[Int], arrays: List[FunctionView]) raises:
+    """THE TEXT RULE AT ADMISSION (core/text_utf8.mojo): every given TEXT array of a function call (labels, names, a
+    text input: `count` NUL-ended values back to back) is checked as UTF-8 once, here, where it enters the core, so
+    every text answer the call makes from it is valid and no answer is scanned again. Refused in words naming the
+    array and the value, never repaired (a repair could merge two labels). One compare per array; one read of a TEXT
+    array's bytes."""
+    ref lay = plan.layout
+    for i in range(len(lay.arrays)):  # small-loop(the function's arrays, once per call)
+        if view_of[i] < 0 or lay.arrays[i].list:
+            continue
+        var v = arrays[view_of[i]]
+        if (v.dtype & _FUNCTION_LAYOUT_SPARSE) != 0 or v.data == 0:
+            continue
+        if (v.dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) != _FUNCTION_DTYPE_TEXT:
+            continue
+        var count = v.rows * max(v.cols, 1) if v.rank != 0 else 1
+        var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=v.data)
+        var off = 0
+        for k in range(count):  # small-loop(the array's values: one read of their bytes)
+            var start = off
+            while p[off] != 0:  # small-loop(one value's bytes)
+                off += 1
+            if text_utf8_first_invalid(v.data + start, off - start) >= 0:
+                raise Error("ValueError: " + lay.name + "(): " + lay.arrays[i].name + " value " + String(k)
+                    + " is not valid UTF-8 text")
+            off += 1
 
 
 def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[FunctionView], typed: Bool) raises \
@@ -2857,6 +2886,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     function_check_head(plan, keys, values, given_at, read, read_done, at)
     # 3. the shapes, then the params read on them (`function_check_shaped`); a TEXT-only array's dtype before its rank
     _text_only_dtypes(plan, view_of, arrays)
+    _text_arrays_valid(plan, view_of, arrays)  # (the text rule: a TEXT array checked once where it enters)
     var dims = function_bind_dims(plan, view_of, arrays, True)
     function_bind_lists(plan, items, arrays, dims)
     function_check_shaped(plan, keys, values, view_of, arrays, read, read_done, at)

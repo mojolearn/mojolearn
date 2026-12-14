@@ -9,4 +9,4 @@ get_params(model)
 \arguments{
 \item{model}{a model.}
 }
-\value{a named list.}
+\value{a named list; an integer parameter whose definition bounds it to 32 bits (a count: n_clusters, max_iter) is an R integer, any other its exact value, a bit64::integer64 where bit64 is installed, else its decimal text.}

@@ -1095,6 +1095,9 @@ func (t *treeData) node(v Value) error {
 	switch v.kind {
 	case C.MOJOLEARN_VALUE_INT:
 		exact, number = C.int64_t(v.integer), C.double(v.integer)
+	case C.MOJOLEARN_VALUE_INT | C.MOJOLEARN_VALUE_UNTYPED:
+		// an integer outside int64 (Uint64 from 2**63): a BIGINT node of its spelling, the header's one form
+		kind, text = C.MOJOLEARN_TREE_BIGINT, v.text
 	case C.MOJOLEARN_VALUE_FLOAT, C.MOJOLEARN_VALUE_BOOL:
 		number = C.double(v.number)
 	case C.MOJOLEARN_VALUE_TEXT:
@@ -1222,13 +1225,14 @@ func Int(v int64) Value {
 	return Value{kind: C.MOJOLEARN_VALUE_INT, number: float64(v), integer: v}
 }
 
-// Uint64 is an unsigned 64-bit integer (a seed): below 2**63 an Int; from 2**63 on its decimal text, which the core's
-// unsigned seed readers parse exactly and every other reader refuses in its own words (W-LO3, genfix round 8).
+// Uint64 is an unsigned 64-bit integer (a seed): below 2**63 an Int; from 2**63 on the header's one form of an integer
+// outside int64 (MOJOLEARN_VALUE_UNTYPED | INT, its decimal spelling; a MOJOLEARN_TREE_BIGINT node inside a nested
+// value): the core takes it or refuses it in its own words. (Was a TEXT value.)
 func Uint64(v uint64) Value {
 	if v < 1<<63 {
 		return Int(int64(v))
 	}
-	return Value{kind: C.MOJOLEARN_VALUE_TEXT, text: strconv.FormatUint(v, 10), hasText: true}
+	return Value{kind: C.MOJOLEARN_VALUE_INT | C.MOJOLEARN_VALUE_UNTYPED, text: strconv.FormatUint(v, 10), hasText: true}
 }
 
 // Float is a floating-point value.

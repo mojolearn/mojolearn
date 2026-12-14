@@ -654,8 +654,9 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
     manifest's "fields_by_key", read_h5ad's "elements"; "" none) is ONE RESULT FIELD PER KEY: that output is present
     with no values of its own, and every RESULT field no visible output names follows the visible outputs, named by
     its key and read in its own form (`get(key)` / `text(key)`). The visible scalars come back in one buffer (an output
-    absent for these values keeps its place as NaN, and is read as absent where the RESULT's "@present" form field says
-    so: mojo-audit's FOR capi-root2 item 2; until the entry keeps it, an absent scalar reads as present NaN);
+    absent for these values keeps its place as NaN there, and is ABSENT here, `present[k]` False, by the RESULT's
+    "@present" byte, which the core keeps whenever an output is absent and a RESULT is asked: capi/mojolearn_core.h
+    mojolearn_function_call; read as every other adapter reads it, never as a present NaN);
     every array output is kept in the RESULT and copied out once; the RESULT is freed before this returns.
     `every_field` (lane mojo-runner-fix): every public RESULT field no visible output names follows the visible
     outputs under its own name, as with a by-key output (a nested output's "<name>.<i>" items, a per-key output's

@@ -258,9 +258,10 @@ fields); a `list` or `tuple` of nested values, and every `map`, given as a param
 core reads a flat map of numbers or booleans as a dict). `tensor` is a
 tensor of a neural session (the session model and the core's id: the session's operations take and return them; a
 list of tensors goes as the core's tensor list); `record` is an object for the digest functions (its class name and
-every field); `folds` is scikit-learn's explicit cross-validation folds, a `cv` given as (train, test) row-index pairs
-counted from 0 (`Value.ofFolds`), sent as one nested value (a list of (train, test) pairs) the core recognises. The C
-file reads this layout: do not reorder the constructors. -/
+every field); `bigint` is an integer outside Int64 as its decimal digits (`Value.ofNatural` of a Nat past 2^63 - 1):
+the header's one form of such an integer (MOJOLEARN_VALUE_UNTYPED | INT, a MOJOLEARN_TREE_BIGINT node inside a nested
+value), which the core takes or refuses in its own words (was wrapped by Int64.ofNat, in silence). The C file reads
+this layout: do not reorder the constructors. -/
 inductive Value where
   | none
   | int (v : Int64)
@@ -281,18 +282,28 @@ inductive Value where
   | fields (v : Array (String × Value))
   | tensor (session : Estimator) (id : Int64)
   | record (cls : String) (fields : Array (String × Value))
-  | folds (pairs : Array (Array Int64 × Array Int64))
+  | bigint (digits : String)
 
 instance : Inhabited Value := ⟨.none⟩
+
+/-- A natural number as a value: an int inside Int64, else its digits (`bigint`, the header's one form of an integer
+outside int64; the core decides). Never wrapped. -/
+def Value.ofNatural (n : Nat) : Value :=
+  if n < 9223372036854775808 then .int (Int64.ofNat n) else .bigint (toString n)
 
 /-- Keywords given by name: `#[("tol", 1e-4), ("solver", "eig")]`. -/
 abbrev Kwargs := Array (String × Value)
 
-instance {n : Nat} : OfNat Value n := ⟨.int (OfNat.ofNat n)⟩
+instance {n : Nat} : OfNat Value n := ⟨Value.ofNatural n⟩
 instance : OfScientific Value := ⟨fun m s e => .float (OfScientific.ofScientific m s e)⟩
 instance : Neg Value := ⟨fun
   | .int i => .int (-i)
   | .float f => .float (-f)
+  -- an integer outside Int64 negated as its digits (was left positive: `-18446744073709551621` kept its sign); 2^63
+  -- negated is -2^63, an Int64 (Int64.ofNat 2^63 is that word)
+  | .bigint d =>
+    if d == "9223372036854775808" then .int (Int64.ofNat 9223372036854775808)
+    else if d.startsWith "-" then .bigint (d.replace "-" "") else .bigint ("-" ++ d)
   | v => v⟩
 instance : Coe Float Value := ⟨.float⟩
 instance : Coe Bool Value := ⟨.bool⟩
@@ -359,14 +370,17 @@ partial def render : Value → String
   | .fields fs => "{" ++ ", ".intercalate (fs.toList.map fun (k, v) => k ++ " = " ++ render v) ++ "}"
   | .tensor _ id => s!"tensor({id})"
   | .record c fs => c ++ "{" ++ ", ".intercalate (fs.toList.map fun (k, v) => k ++ " = " ++ render v) ++ "}"
-  | .folds ps => s!"<{ps.size} folds>"
+  | .bigint d => d
 
 instance : ToString Value := ⟨render⟩
 
 /-- Explicit cross-validation folds (scikit-learn's `cv` as (train, test) index pairs, rows counted from 0), sent as one
-nested value: `cv := Value.ofFolds #[(#[0, 1, 2], #[3, 4]), (#[3, 4], #[0, 1, 2])]`. -/
+nested value, a list of (train, test) tuples of row lists, which the core recognises as folds:
+`cv := Value.ofFolds #[(#[0, 1, 2], #[3, 4]), (#[3, 4], #[0, 1, 2])]`. A row past Int64 goes as its digits (never
+wrapped); the core refuses it in its words. -/
 def ofFolds (pairs : Array (Array Nat × Array Nat)) : Value :=
-  .folds (pairs.map fun (train, test) => (train.map Int64.ofNat, test.map Int64.ofNat))
+  .list (pairs.map fun (train, test) =>
+    .tuple #[.list (train.map Value.ofNatural), .list (test.map Value.ofNatural)])
 
 /-- The tensor of an answer. -/
 def tensor? : Value → Option (Estimator × Int64)
@@ -406,7 +420,7 @@ instance : Inhabited Arg := ⟨.unset⟩
 def Arg.none : Arg := .given .none
 
 instance : Coe Value Arg := ⟨.given⟩
-instance {n : Nat} : OfNat Arg n := ⟨.given (.int (OfNat.ofNat n))⟩
+instance {n : Nat} : OfNat Arg n := ⟨.given (Value.ofNatural n)⟩
 instance : OfScientific Arg := ⟨fun m s e => .given (.float (OfScientific.ofScientific m s e))⟩
 instance : Neg Arg := ⟨fun
   | .given v => .given (-v)
@@ -665,7 +679,7 @@ def delivered (key : String) (a : Arg) : Arg × Array (String × NDArray) :=
   | other => (other, #[])
 
 /-- The integer `i` as an argument (an index). -/
-def intArg (i : Nat) : Arg := .given (.int (Int64.ofNat i))
+def intArg (i : Nat) : Arg := .given (Value.ofNatural i)
 
 /-- The value of an argument (`unset`: none). -/
 def argValue : Arg → Value
@@ -768,16 +782,19 @@ instance : ForIn IO Windows (Value × Value) where
           throw (IO.userError s!"mojolearn (Lean adapter): a window split is not a (train, test) pair: {other.render}")
     return acc
 
-/-- The count a count method answers (an int, a whole float, or an array of one element), as a `Nat`. -/
+/-- The count a count method answers: the core answers it as an int64 (an int, or an integer array of one element),
+read exactly. (Was: a negative count read as 0 and a float count truncated, in silence: a rule of this adapter's own.
+A value a `Nat` cannot hold exactly is no count, and is said so.) -/
 def countOf (v : Value) : IO Nat :=
+  let exact (i : Int) : IO Nat :=
+    if i < 0 then throw (IO.userError s!"mojolearn (Lean adapter): the core answered the count {i}") else pure i.toNat
   match v with
-  | .int i => pure i.toInt.toNat
-  | .float f => pure f.toUInt64.toNat
+  | .int i => exact i.toInt
   | .array a =>
-    if a.size != 1 then throw (IO.userError s!"mojolearn (Lean adapter): expected one count, got {v.render}")
-    else match a.dtype with
-      | .f32 | .f64 => pure (a.getFloat 0).toUInt64.toNat
-      | _ => pure (a.getInt 0).toInt.toNat
+    match a.dtype with
+      | .f32 | .f64 => throw (IO.userError s!"mojolearn (Lean adapter): expected one int64 count, got {v.render}")
+      | _ => if a.size != 1 then throw (IO.userError s!"mojolearn (Lean adapter): expected one count, got {v.render}")
+             else exact (a.getInt 0).toInt
   | other => throw (IO.userError s!"mojolearn (Lean adapter): expected a count, got {other.render}")
 
 -- (Deleted, lane runtime-decisions: seriesOfNd, seriesOf, exogRows and exogFrom, the regressors' layout by the series
@@ -941,7 +958,7 @@ passed as mojolearn_member_call_named's reserved keyword "__classes__" (lane del
 def callArrays (e : Estimator) (method : String) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none)
     (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) (block : Array (String × NDArray) := #[])
     (classes : Nat := 0) : IO Value :=
-  let kw := if classes > 0 then kwargs.push ("__classes__", .int (Int64.ofNat classes)) else kwargs
+  let kw := if classes > 0 then kwargs.push ("__classes__", Value.ofNatural classes) else kwargs
   Runtime.callRich e Runtime.noSlot method X y sampleWeight 0 #[] kw block #[]
 
 end Estimator

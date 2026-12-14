@@ -2,11 +2,11 @@
 \name{held_params}
 \alias{held_params}
 \title{The arrays an optimizer keeps}
-\description{An optimizer (SGD, Adam, ...) keeps its own copies of the arrays it was made with and steps them in place: this reads them as its steps left them.}
+\description{An optimizer (SGD, Adam, ...) keeps its own float32 copies of the arrays it was made with and steps them in place: this reads them as its steps left them.}
 \usage{
 held_params(model)
 }
 \arguments{
 \item{model}{a model made with held arrays.}
 }
-\value{a list of numeric vectors (or matrices), one per array given at construction; NULL for any other model.}
+\value{a list of numeric vectors (or matrices), one per array given at construction, each value the float32 the optimizer keeps (the given doubles are rounded to float32 when the model is made); NULL for any other model.}

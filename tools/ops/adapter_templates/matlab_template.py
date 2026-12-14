@@ -1037,6 +1037,9 @@ def generated_file(words, left):
               "c.roles = %s;" % word_struct(words["roles"]),
               "c.list_words = %s;" % word_struct(words["estimator_list_words"]),
               "c.classes_labels = %d;" % int(words["classes_labels"]),
+              "% the integer attributes and parameters whose definition bounds them to 32 bits (the manifest's "
+              "int32_names): an int32; every other integer an int64 (Model.m attribute_plain)",
+              "c.int32_names = {%s};" % ", ".join(m_str(n) for n in words["int32_names"]),
               "end"]
     return "\n".join(lines) + "\n"
 

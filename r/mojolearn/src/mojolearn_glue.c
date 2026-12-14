@@ -13,15 +13,14 @@
  * when the core takes it): the kept-form cache and its staleness counts (ml_kept_form, ml_formed, ml_plain_call's list
  * of ops that change no state, g_ml_form_gen); the presentation rules ml_x_terms_dst and ml_form_dst (rank 1 or 2,
  * vector or matrix); the function outputs added for unnamed RESULT fields and the "@given." slots
- * (ml_function_call_body); the int64 range and NA refusals of named values and the logical NA refusal of a "bool" array
- * (ml_named_of, ml_arrays_of); (the sparse slot length refusals went, 2026-12-14: the core makes them from
- * MOJOLEARN_SPARSE_COUNTED); the row-major to column-major copies of a BOOL / U8 attribute (ml_bytes_logical, ml_raw_attribute); a
- * list item's rank 2 (ml_attribute_value); nanoseconds to POSIXct seconds (ml_result_field_w); the "f32io"
- * narrowing and write-back (ml_arrays_of, ml_call_rich). Added by audit w14xa: the vendor words, a fixed table
- * (ml_column, ml_used); (the 128-byte name limit and the 64-output limit went, 2026-12-14: names are held whole,
- * answers asked at the core's length, a method's output count taken as the core answers it); the verify's
- * choice of every lane (ml_verify); an int64 field as an R integer when every value fits (ml_result_int64); the
- * float32 / float16 byte count against the extents (ml_arrays_of).
+ * (ml_function_call_body); the row-major to column-major copies of a BOOL / U8 attribute (ml_bytes_logical,
+ * ml_raw_attribute); a list item's rank 2 (ml_attribute_value); nanoseconds to POSIXct seconds (ml_result_field_w).
+ * Added by audit w14xa: the vendor words, a fixed table (ml_column, ml_used); the verify's choice of every lane
+ * (ml_verify); the float32 / float16 byte count against the extents (ml_arrays_of). (Gone to the core, 2026-12-14:
+ * the sparse slot length refusals (MOJOLEARN_SPARSE_COUNTED); the 128-byte name limit and the 64-output limit (names
+ * are held whole, answers asked at the core's length, a method's output count taken as the core answers it); the int64
+ * range and NA refusals of named values; the logical NA refusal of a "bool" array; the "f32io" narrowing and
+ * write-back; an int64 field as an R integer when every value fits.)
  *
  * mojolearn_glue.c: THE R ADAPTER'S GENERIC .Call GLUE over the core's flat C API (mojolearn_core.h ABI 10, lane A3-R:
  * the training digest, what a state runs on, model files as bytes, clone, set_params on a fitted state, get_param's
@@ -627,9 +626,13 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
      * MOJOLEARN_STRIDED_INT_NA, so the core can tell R's bools from R's integers: one-byte bools where the method takes
      * bool words (the fingerprint metrics), else converted as any caller's bool array (audit w64a-admission), NA as NaN
      * where it casts to float (core/admission_array.mojo); an integer X stays I32 */
+    /* a bit64::integer64 X: its doubles ARE the int64 words, MOJOLEARN_DTYPE_I64 with MOJOLEARN_STRIDED_INT_NA (the core
+     * reads its NA, INT64_MIN), lent like any int64 X (was refused by R/model.R `.check_x`) */
+    int i64 = TYPEOF(X) == REALSXP && Rf_inherits(X, "integer64");
     int64_t xcode = ints ? (TYPEOF(X) == LGLSXP ? MOJOLEARN_DTYPE_BOOL32 : MOJOLEARN_DTYPE_I32)
-                         : cplx ? MOJOLEARN_DTYPE_C128 : bytes ? MOJOLEARN_DTYPE_U8 : MOJOLEARN_DTYPE_F64;
-    int64_t xflags = ints ? MOJOLEARN_STRIDED_INT_NA : 0;
+                         : cplx ? MOJOLEARN_DTYPE_C128 : bytes ? MOJOLEARN_DTYPE_U8
+                         : i64 ? MOJOLEARN_DTYPE_I64 : MOJOLEARN_DTYPE_F64;
+    int64_t xflags = (ints || i64) ? MOJOLEARN_STRIDED_INT_NA : 0;
     int64_t xitem = ints ? (int64_t)sizeof(int) : cplx ? (int64_t)sizeof(Rcomplex) : bytes ? 1 : (int64_t)sizeof(double);
     if (TYPEOF(dim) == INTSXP && XLENGTH(dim) >= 3) {
         /* AN ARRAY X OF RANK 3 .. 8 (R's column-major array; rank 3 a sequence model's rows x steps x features): ONE
@@ -803,14 +806,19 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
          * column of class codes"): R's integer AS R HOLDS IT, its int32 storage by pointer (no copy), as Python and
          * Julia send an integer y: class codes given with a class count reach the member as int32, labels keep their
          * integer type (classes_ answers integers, refusals print 5 and not 5.0), targets are cast once by the core.
-         * Was: R/model.R `.ml_y` copied it to doubles, which a class-code member refuses. An integer y holding NA goes
-         * as doubles (`.ml_y`), so the core refuses its NaN in its words; INT_MIN never reaches here as a label */
+         * Was: R/model.R `.ml_y` copied it to doubles, which a class-code member refuses. Described with
+         * MOJOLEARN_STRIDED_INT_NA (rank 1, or the matrix's rank 2, column-major), so the CORE reads an NA (NaN where
+         * it takes floats, refused in its words where it takes whole numbers); was: an integer y holding NA copied to
+         * doubles by R/model.R `.ml_y` */
         *dtype = ML_R_INTEGERS;
         if (*n == 0) {
             static const int ml_no_codes = 0;
             return (const void *)&ml_no_codes;
         }
-        return (const void *)INTEGER(y);
+        int64_t yext[2] = {*n, *cols};
+        *dtype = MOJOLEARN_LAYOUT_STRIDED;
+        return (const void *)ml_strided((const void *)INTEGER(y), MOJOLEARN_DTYPE_I32, MOJOLEARN_STRIDED_INT_NA,
+                                        TYPEOF(dim) == INTSXP && XLENGTH(dim) == 2 ? 2 : 1, yext, (int64_t)sizeof(int), 1);
     }
     *dtype = ML_R_MATRIX; /* a vector's layout is the same either way */
     /* A GIVEN EMPTY y (numeric(0): Python's y=[]) is passed as a non-NULL pointer with 0 rows, so the core can tell it
@@ -1089,7 +1097,9 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
                                                * word) is flagged as an integer's is, so the core refuses it where
                                                * whole numbers are read and reads NaN where floats are; unflagged it
                                                * was the integer -2^31 (nonzero: TRUE in a bools mask) */
-                                              (ints || bools) ? MOJOLEARN_STRIDED_INT_NA : 0, rank, ext,
+                                              /* (a bit64::integer64's NA, INT64_MIN, flagged too: the core reads it) */
+                                              (ints || bools || LOGICAL(bits)[i] == TRUE) ? MOJOLEARN_STRIDED_INT_NA : 0,
+                                              rank, ext,
                                               (ints || bools) ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
             out->tuples[i] = (const double *)(const void *)d;
             out->integers[i] = (int64_t)XLENGTH(tv);
@@ -1105,44 +1115,9 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
             if (lent) SET_VECTOR_ELT(out->keep, i, tv);  /* the core may point into it for the state's life */
             continue;
         }
-        if (kind == MOJOLEARN_VALUE_INTEGERS || kind == MOJOLEARN_VALUE_DATETIMES) {
-            /* (ABI 11: DATETIMES, int64 nanoseconds, travels in the INTEGERS layout) */
-            /* ABI 10 (decision (c)): an EXACT int64 array (R/model.R: an R integer vector or matrix, or a
-             * bit64::integer64 one, bits[i] TRUE: its doubles ARE the int64 words, passed as they are, no copy); its
-             * columns in numbers[i] (0 a vector), its element count in integers[i]. An R integer one is widened once
-             * into an R_alloc'd int64 array (a parameter's list, never data); an integer64 NA is refused. */
-            SEXP tv = VECTOR_ELT(tuples, i);
-            R_xlen_t m = XLENGTH(tv);
-            if (TYPEOF(tv) == REALSXP && LOGICAL(bits)[i] == TRUE) {
-                const int64_t *words = (const int64_t *)(const void *)REAL(tv);
-                for (R_xlen_t k = 0; k < m; k++) {  /* the NA test of each element of the parameter's list */
-                    if (words[k] == INT64_MIN) Rf_error("%s holds NA: give whole numbers", out->keys[i]);
-                }
-                out->tuples[i] = (const double *)(const void *)words;
-                if (lent) SET_VECTOR_ELT(out->keep, i, tv);
-            } else if (TYPEOF(tv) == INTSXP) {
-                /* a LENT one is widened into an R vector the state keeps (an R_alloc'd buffer goes when the .Call
-                 * returns); any other into R_alloc'd words, as before */
-                int64_t *words;
-                if (lent) {
-                    SEXP wide = Rf_allocVector(REALSXP, m);  /* 8-byte words holding the int64 values */
-                    SET_VECTOR_ELT(out->keep, i, wide);      /* protected through `keep` from here */
-                    words = (int64_t *)(void *)REAL(wide);
-                } else {
-                    words = (int64_t *)ml_alloc((int64_t)m, sizeof(int64_t));
-                }
-                const int *tvi = INTEGER(tv);  /* taken once (INTEGER() is a call into R per use: two per element) */
-                for (R_xlen_t k = 0; k < m; k++) {  /* one widening of the parameter's list */
-                    if (tvi[k] == NA_INTEGER) Rf_error("%s holds NA: give whole numbers", out->keys[i]);
-                    words[k] = (int64_t)tvi[k];
-                }
-                out->tuples[i] = (const double *)(const void *)words;
-            } else {
-                Rf_error("mojolearn: %s: an integers value is an integer or bit64::integer64 vector", out->keys[i]);
-            }
-            out->integers[i] = (int64_t)m;
-            continue;
-        }
+        /* (Deleted: the INTEGERS / DATETIMES branch, its widening copy of an R integer list and its NA refusals: no R
+         * value is sent with those kinds (R/model.R sends every numeric or logical vector as the described NUMBERS
+         * above, an R integer's and a bit64::integer64's NA flagged for the core, MOJOLEARN_STRIDED_INT_NA)) */
         if (kind == MOJOLEARN_VALUE_TEXTS) {
             /* ABI 10 (decision (c)): a LIST OF TEXTS (a character vector of other than one element): its values packed
              * once, NUL-ended, back to back (ml_text, the labels' form; R's NA refused there), their count in
@@ -1187,9 +1162,8 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
                     if (TYPEOF(r) == RAWSXP) {
                         bytes += (size_t)XLENGTH(r) + 1;
                     } else {
-                        SEXP s = STRING_ELT(txt, k);
-                        if (s == NA_STRING) Rf_error("mojolearn: %s holds NA: give a value (NULL for None)", out->keys[i]);
-                        bytes += strlen(translateCharUTF8(s)) + 1;
+                        /* (an NA is an OTHER node of R/model.R `.ml_tree`, refused by the core: no NA text here) */
+                        bytes += strlen(translateCharUTF8(STRING_ELT(txt, k))) + 1;
                     }
                 }
                 char *buf = (char *)ml_alloc(bytes > 0 ? (int64_t)bytes : 1, 1);
@@ -1232,17 +1206,14 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
          * TREE (`.ml_tree`) since lane core12 / del-g2, and the core decodes a flat one as the DICT; no R value has kind
          * MOJOLEARN_VALUE_DICT) */
         if (kind != MOJOLEARN_VALUE_INT) continue;
+        /* an R integer's value (whole, inside int32), or with bits[i] TRUE a bit64::integer64's own bits (its NA goes
+         * as the core's OBJECT "NA", R/model.R); a double is UNTYPED (the core decides int or float, and refuses a
+         * fraction or a value outside int64 in its words). (Deleted: this glue's NA and whole-number refusals.) */
         double whole = REAL(integers)[i];
         if (LOGICAL(bits)[i] == TRUE) {
-            int64_t raw;
-            memcpy(&raw, &whole, sizeof raw);
-            if (raw == INT64_MIN) Rf_error("%s is NA: give a value (NULL for None)", out->keys[i]);
-            out->integers[i] = raw;
-        } else if (whole == floor(whole) && whole >= -9223372036854775808.0 && whole < 9223372036854775808.0) {
-            out->integers[i] = (int64_t)whole;
+            memcpy(&out->integers[i], &whole, sizeof whole);
         } else {
-            Rf_error("%s = %.17g is not a whole number an int64 holds (give a bit64::integer64 for an exact large "
-                     "integer)", out->keys[i], whole);
+            out->integers[i] = (int64_t)whole;
         }
     }
 }
@@ -1528,11 +1499,8 @@ typedef struct {
     int64_t *ranks;
     const int64_t **shapes;
     int64_t *dtypes;
-    /* lane adapt2 (an INOUT float32 array the model holds, R/model.R form "f32io": an optimizer's params): the R double
-     * vectors and their float32 copies, written back once after a successful call (R has no float32 vector) */
-    int64_t n_back;
-    SEXP *back_data;
-    float **back_vals;
+    /* (Deleted: n_back, back_data, back_vals, the "f32io" doubles' float32 copies written back after a call: an INOUT
+     * array is the model's own float32 value now, written in place by the core) */
     /* lane w22-r: 1 when an array went as R's float32 / float16 value (form "f32" / "f16"): a float32 / float16 output
      * of the call comes back in that value too (ml_float_value) */
     int floats;
@@ -1586,8 +1554,8 @@ SEXP ml_new_block(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP inte
     return ptr;
 }
 
-/* The arrays of a call (one conversion each, in the form R/model.R tagged; lane adapt2: the form "f32io", a held INOUT
- * double vector narrowed once to float32 and written back; a float32-only array of any other kind goes as R holds it
+/* The arrays of a call (one conversion each, in the form R/model.R tagged; the form "inout", an INOUT
+ * array as R holds it (a float32 value the core writes in place), by pointer; a float32-only array of any other kind goes as R holds it
  * and the core casts it once). */
 static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
     if (!Rf_isString(array_keys) || TYPEOF(arrays) != VECSXP || XLENGTH(array_keys) != XLENGTH(arrays)) {
@@ -1599,10 +1567,7 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
     int64_t *aranks = (int64_t *)ml_alloc(na, sizeof(int64_t));
     const int64_t **ashapes = (const int64_t **)ml_alloc(na, sizeof(int64_t *));
     int64_t *adtypes = (int64_t *)ml_alloc(na, sizeof(int64_t));
-    ab->n_back = 0;
     ab->floats = 0;
-    ab->back_data = (SEXP *)ml_alloc(na > 0 ? na : 1, sizeof(SEXP));
-    ab->back_vals = (float **)ml_alloc(na > 0 ? na : 1, sizeof(float *));
     for (int64_t i = 0; i < na; i++) {
         SEXP a = VECTOR_ELT(arrays, (R_xlen_t)i);
         if (TYPEOF(a) != VECSXP || (XLENGTH(a) != 3 && XLENGTH(a) != 4)) {
@@ -1643,7 +1608,8 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
         } else if (!strcmp(form, "int64")) {
             if (TYPEOF(data) != REALSXP) Rf_error("mojolearn: %s: an int64 array is a bit64::integer64 vector", akeys[i]);
             /* (described as R holds it, column-major: lane last-g2, the dense pointer deleted) */
-            adata[i] = (const void *)ml_strided((const void *)REAL(data), MOJOLEARN_DTYPE_I64, 0, aranks[i], extents,
+            adata[i] = (const void *)ml_strided((const void *)REAL(data), MOJOLEARN_DTYPE_I64, MOJOLEARN_STRIDED_INT_NA,
+                                                aranks[i], extents,
                                                 (int64_t)sizeof(double), 1);
             adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
         } else if (form[0] != '\0') {
@@ -1659,25 +1625,17 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                  * (Deleted: the adapter's float32 narrowing and its range check.) */
                 adata[i] = (const void *)COMPLEX(data);
                 adtypes[i] = MOJOLEARN_DTYPE_C128 | layout;
-            } else if (!strcmp(form, "f32io") && (TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP)) {
-                /* lane adapt2: a held INOUT array the core writes in place as float32 row-major (R has no float32
-                 * vector): one narrowing, written back below. (thin6-g2b: the "f32" form of any other float32 array is
-                 * gone: R sends its doubles and the core casts once.) */
-                float *vals = (float *)ml_alloc((int64_t)(m > 0 ? m : 1), sizeof(float));
-                const double *rv = TYPEOF(data) == REALSXP ? REAL(data) : NULL;
-                const int *iv = rv == NULL ? INTEGER(data) : NULL;  /* taken once */
-                for (R_xlen_t k = 0; k < m; k++) {  /* one narrowing of the array's elements */
-                    vals[k] = rv != NULL ? (float)rv[k] : (iv[k] == NA_INTEGER ? NAN : (float)iv[k]);
-                }
-                adata[i] = vals;
-                adtypes[i] = MOJOLEARN_DTYPE_F32 | layout;
-                if (!strcmp(form, "f32io") && rv != NULL) {
-                    /* lane adapt2: a held INOUT array (a double vector the model's environment holds, never the
-                     * caller's): written back after the call */
-                    ab->back_data[ab->n_back] = data;
-                    ab->back_vals[ab->n_back] = vals;
-                    ab->n_back++;
-                }
+            } else if (!strcmp(form, "inout") &&
+                       (TYPEOF(data) == RAWSXP || TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP)) {
+                /* an INOUT array (R/model.R `.ml_held_array`, row-major extents): the call's own value AS R HOLDS IT,
+                 * by pointer, no copy and no conversion: a mojolearn_float32's bytes (F32, which the core writes in
+                 * place), R's doubles (F64) or R's integers (I32), which the CORE converts once where the method writes
+                 * nothing into them or refuses in its words where it would. (Deleted: this glue's narrowing of R's
+                 * doubles and the write-back after the call; the form was "f32io".) */
+                adata[i] = TYPEOF(data) == RAWSXP ? (const void *)RAW(data)
+                         : TYPEOF(data) == REALSXP ? (const void *)REAL(data) : (const void *)INTEGER(data);
+                adtypes[i] = (TYPEOF(data) == RAWSXP ? MOJOLEARN_DTYPE_F32
+                              : TYPEOF(data) == REALSXP ? MOJOLEARN_DTYPE_F64 : MOJOLEARN_DTYPE_I32) | layout;
             } else if ((!strcmp(form, "f32") || !strcmp(form, "f16")) && TYPEOF(data) == RAWSXP) {
                 /* lane w22-r: R's float32 / float16 value (R/model.R `as_float32`, `as_float16`): its IEEE bytes in R's
                  * column-major order, by pointer, no cast (a float32-only function refuses float64 by design) */
@@ -1694,15 +1652,11 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                 adata[i] = (const void *)RAW(data);    /* R's raw bytes are uint8: no copy */
                 adtypes[i] = MOJOLEARN_DTYPE_U8 | layout;
             } else if (!strcmp(form, "bool") && TYPEOF(data) == LGLSXP) {
-                /* ABI 14 (lane adapters2, row 11): R's logicals (int32 each) as MOJOLEARN_DTYPE_BOOL, one byte each */
-                unsigned char *flags = (unsigned char *)ml_alloc((int64_t)(m > 0 ? m : 1), 1);
-                const int *lv = LOGICAL(data);  /* taken once */
-                for (R_xlen_t k = 0; k < m; k++) {  /* one narrowing, NA refused */
-                    if (lv[k] == NA_LOGICAL) Rf_error("mojolearn: %s holds NA: a logical array is TRUE / FALSE", akeys[i]);
-                    flags[k] = lv[k] != 0;
-                }
-                adata[i] = flags;
-                adtypes[i] = MOJOLEARN_DTYPE_BOOL | layout;
+                /* R's logicals AS R HOLDS THEM, MOJOLEARN_DTYPE_BOOL32 with MOJOLEARN_STRIDED_INT_NA (described below):
+                 * the core takes one-byte bools where the array takes them and refuses an NA in its words where it
+                 * reads TRUE / FALSE. (Deleted: this glue's one-byte copy and its NA refusal.) */
+                adata[i] = (const void *)LOGICAL(data);
+                adtypes[i] = MOJOLEARN_DTYPE_BOOL32 | layout;
             } else if ((!strcmp(form, "i8") || !strcmp(form, "u32")) &&
                        (TYPEOF(data) == INTSXP || TYPEOF(data) == REALSXP)) {
                 /* adapters3 (design-choices W5): an int8 / uint32 array goes in the dtype R holds it in (int32, or
@@ -1732,15 +1686,17 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
             } else {
                 Rf_error("mojolearn: %s: an array of form '%s' does not hold that R type", akeys[i], form);
             }
-            if (strcmp(form, "datetime") != 0 && strcmp(form, "f32io") != 0) {
+            if (strcmp(form, "datetime") != 0 && strcmp(form, "inout") != 0) {
                 /* lane thin8-g2 (mrun-g2's R gap): a complex / raw / logical / int8 / uint32 array AS R HOLDS IT,
                  * column-major: its element pointer above, described once (`ml_strided`); R/model.R's row-major aperm
                  * copy is deleted. Lane last-g2 (core11 py-thin R3: a block entry is admitted from its descriptor):
-                 * every rank, the dense pointer of rank 1 and 2 beside it deleted. ("f32io" stays a dense float32
+                 * every rank, the dense pointer of rank 1 and 2 beside it deleted. ("inout" stays a dense
                  * buffer: the core writes it in place.) Lane w22-r: the element's bytes from the header's one width table
                  * (ml_elem; a float16 value is 2), not a table of its own. */
                 int64_t code = adtypes[i] & 255;
-                adata[i] = (const void *)ml_strided(adata[i], code, 0, aranks[i], extents, (int64_t)ml_elem(code), 1);
+                /* (R's int32 and logical words carry their NA: MOJOLEARN_STRIDED_INT_NA, the core reads it) */
+                int64_t naflag = (code == MOJOLEARN_DTYPE_BOOL32 || code == MOJOLEARN_DTYPE_I32) ? MOJOLEARN_STRIDED_INT_NA : 0;
+                adata[i] = (const void *)ml_strided(adata[i], code, naflag, aranks[i], extents, (int64_t)ml_elem(code), 1);
                 adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
             }
         } else if (TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP) {
@@ -1750,7 +1706,8 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
              * dense pointer of rank 1 and 2 beside the describer.) */
             int ints = TYPEOF(data) == INTSXP;
             adata[i] = (const void *)ml_strided(ints ? (const void *)INTEGER(data) : (const void *)REAL(data),
-                                                ints ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64, 0, aranks[i], extents,
+                                                ints ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64,
+                                                ints ? MOJOLEARN_STRIDED_INT_NA : 0, aranks[i], extents,
                                                 ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
             adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
         } else {
@@ -2568,9 +2525,9 @@ static const void *ml_w_stored(const int64_t *w) { return w[12] != 0 ? (const vo
 
 /* An int64 field (`n` elements of rank 0 .. 2) of an attribute's or a parameter's answer (lane adopt-r-matlab, B1 /
  * B4: get_params' ints were an R integer, or a bit64::integer64 beyond R's integers, `.ml_param_value`'s rule): copied
- * once by the core as int64, then an R integer vector when every element fits one (one change of type, as the BOOL
- * field's), else a double vector carrying the exact words in attr "ml_int64" (R/model.R `.ml_result_read` makes a
- * bit64::integer64 of them when bit64 is installed). A refusal frees the result first. Returned unprotected. */
+ * once by the core as int64, then a double vector carrying the exact words in attr "ml_int64", whatever the values
+ * (R/model.R `.ml_result_read` makes a bit64::integer64 of them when bit64 is installed). A refusal frees the result
+ * first. Returned unprotected. */
 /* THE EXACT CARRIER OF AN int64 WORD in R (a state handle past 2^53 has no exact double): its decimal text, one per
  * word, which ml_adopt_state and ml_state_word read and write (R/model.R `.ml_word`, `.ml_given`). Returned
  * unprotected. */
@@ -2585,6 +2542,34 @@ static SEXP ml_words_text(const int64_t *words, int64_t n) {
     return out;
 }
 
+/* THE EXACT CARRIER OF AN int64 ANSWER (Andrew, 2026-12-14: "Preserve exact integer semantics ... Never silently lose
+ * integer precision in R"), every time and whatever the values: R's doubles, with the exact words in attr "ml_int64"
+ * and their decimal texts in attr "ml_words"; R/model.R `.ml_int_answer` answers it by the schema's range of the
+ * attribute or parameter (capi/mojolearn_api.json "int32_names": an R integer, its range checked, for a name whose
+ * definition bounds it to 32 bits; else a bit64::integer64 of the words where bit64 is installed, else the decimal
+ * texts), the same type on every dataset. `rows` >= 0: a column-major rows x cols matrix. Returned unprotected. */
+static SEXP ml_int64_carrier(const int64_t *words, int64_t n, int64_t rows, int64_t cols) {
+    SEXP obj = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
+    double *dst = REAL(obj);
+    for (int64_t i = 0; i < n; i++) dst[i] = (double)words[i];
+    SEXP bits = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
+    if (n > 0) memcpy(REAL(bits), words, (size_t)n * sizeof(int64_t));
+    Rf_setAttrib(obj, Rf_install("ml_int64"), bits);
+    UNPROTECT(1); /* bits: held by obj */
+    SEXP texts = PROTECT(ml_words_text(words, n));
+    Rf_setAttrib(obj, Rf_install("ml_words"), texts);
+    UNPROTECT(1); /* texts: held by obj */
+    if (rows >= 0) {
+        SEXP dims = PROTECT(Rf_allocVector(INTSXP, 2));
+        INTEGER(dims)[0] = (int)rows;
+        INTEGER(dims)[1] = (int)cols;
+        Rf_setAttrib(obj, R_DimSymbol, dims);
+        UNPROTECT(1); /* dims: held by obj */
+    }
+    UNPROTECT(1);
+    return obj;
+}
+
 static SEXP ml_result_int64(int64_t result, const char *name, int64_t rank, const int64_t *shape, int64_t n,
                             const void *stored) {
     int64_t *words = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
@@ -2596,35 +2581,12 @@ static SEXP ml_result_int64(int64_t result, const char *name, int64_t rank, cons
                                           (rank == 2 ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0), &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
     }
-    int fits = 1;
-    for (int64_t i = 0; i < n && fits; i++) fits = words[i] > INT_MIN && words[i] <= INT_MAX;  /* (INT_MIN is R's NA) */
-    SEXP obj = PROTECT(Rf_allocVector(fits ? INTSXP : REALSXP, (R_xlen_t)n));
-    if (fits) {
-        int *dst = INTEGER(obj);  /* taken once */
-        for (int64_t i = 0; i < n; i++) dst[i] = (int)words[i];
-    } else {
-        double *dst = REAL(obj);
-        for (int64_t i = 0; i < n; i++) dst[i] = (double)words[i];
-        SEXP bits = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
-        if (n > 0) memcpy(REAL(bits), words, (size_t)n * sizeof(int64_t));
-        Rf_setAttrib(obj, Rf_install("ml_int64"), bits);
-        UNPROTECT(1); /* bits: held by obj */
-    }
-    if (rank == 2) {
-        SEXP dims = PROTECT(Rf_allocVector(INTSXP, 2));
-        INTEGER(dims)[0] = (int)shape[0];
-        INTEGER(dims)[1] = (int)shape[1];
-        Rf_setAttrib(obj, R_DimSymbol, dims);
-        UNPROTECT(1); /* dims: held by obj */
-    }
-    UNPROTECT(1);
-    return obj;
+    return ml_int64_carrier(words, n, rank == 2 ? shape[0] : -1, rank == 2 ? shape[1] : -1);
 }
 
 /* `how` (ml_result_list's words): ML_LIST_INTS (a container attribute's items, thin-g2 audit; lane adopt-r-matlab: every
- * answer of mojolearn_estimator_present / _get_params): an int64 field of rank 0 .. 2 is an R integer, as every plain
- * attribute read of an int64 is (ml_attribute_value) and as R's `.ml_contain` made a container's "int" items before
- * (as.integer), a bit64 one where it does not fit (ml_result_int64); without it (a method's or a function's RESULT) an
+ * answer of mojolearn_estimator_present / _get_params): an int64 field of rank 0 .. 2 is its exact carrier
+ * (ml_result_int64); without it (a method's or a function's RESULT) an
  * int64 field is a double, as before. ML_LIST_GIVEN (lane adopt-r-matlab, core-forms B1 / B3 / B4 and the AUDIT ADDENDA:
  * a MOJOLEARN_DTYPE_ESTIMATOR field of present, get_params or a grid candidate is the handle the caller GAVE, never a
  * new state): its handle words as doubles of class "mojolearn_given_handle", which R/model.R `.ml_given` answers as the
@@ -3224,13 +3186,6 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
                    &value, want ? &result : NULL);
     /* (lane adopt-r-matlab, audit r8-jrlo: the result held by its guard while R allocates the answer) */
     SEXP held = result != 0 ? ml_result_hold(result) : PROTECT(R_NilValue);
-    /* lane adapt2: the held INOUT arrays the core wrote, back into their double vectors (one widening each) */
-    for (int64_t b = 0; b < ab.n_back; b++) {  /* driver-loop: over the held arrays (a model's params) */
-        double *dst = REAL(ab.back_data[b]);
-        const float *src = ab.back_vals[b];
-        R_xlen_t m = XLENGTH(ab.back_data[b]);
-        for (R_xlen_t k = 0; k < m; k++) dst[k] = (double)src[k];
-    }
     static const char *names[] = {"dsts", "value", "fields", "present"};
     SEXP out = PROTECT(ml_named_list(4, names));
     SEXP outs = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)n_dst));
@@ -3407,6 +3362,19 @@ static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item
     if (dtype == MOJOLEARN_DTYPE_BOOL) return ml_byte_attribute(h, attribute, item, rank, rows, cols);
     if (dtype == MOJOLEARN_DTYPE_U8) return ml_raw_attribute(h, attribute, item, rank, rows, cols);
     if (item >= 0 && rows > 1 && cols > 1) rank = 2;  /* a list item of rows x cols (an MLP layer's weights) */
+    if (dtype == MOJOLEARN_DTYPE_I64 && rank <= 2) {
+        /* AN int64 ATTRIBUTE: its exact words, read once by the core (column-major for a matrix), in the exact carrier
+         * (`ml_int64_carrier`), which R/model.R answers by the schema's range of the attribute. (Was: an R integer
+         * through the core's int32 conversion, or a double matrix that rounded past 2^53.) */
+        int64_t n = rows * cols;
+        int64_t *words = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
+        if (n > 0) {
+            ML_CHECK("attribute", ml_attr_read(h, attribute, item, words, n * 8,
+                                               MOJOLEARN_DTYPE_I64 | (rank == 2 ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0),
+                                               &rows, &cols, &dtype));
+        }
+        return ml_int64_carrier(words, n, rank == 2 ? rows : -1, cols);
+    }
     int whole = dtype == MOJOLEARN_DTYPE_I64 || dtype == MOJOLEARN_DTYPE_I32;
     SEXP out;
     void *dst;

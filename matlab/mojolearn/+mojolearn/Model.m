@@ -299,10 +299,12 @@ classdef Model < handle
 
         function v = get_params(obj, key)
             % m.get_params(): every parameter as the core holds it (as given, else the core's default), a struct;
-            % m.get_params(name): one of them.
+            % m.get_params(name): one of them. An integer parameter whose definition bounds it to 32 bits (a count:
+            % n_clusters, max_iter) is an int32, any other its exact value, an int64.
             h = obj.live();
             if nargin >= 2
-                v = obj.param_value(mojolearn.internal.mojolearn_mex('get_param', h, mojolearn.Model.text_of(key, 'key')));
+                key = mojolearn.Model.text_of(key, 'key');
+                v = mojolearn.Model.int_answer(obj.param_value(mojolearn.internal.mojolearn_mex('get_param', h, key)), key);
                 return;
             end
             % lane adopt-r-matlab (core-forms B4): every parameter WHOLE, ONE core call (the gateway's 'get_params',
@@ -317,7 +319,7 @@ classdef Model < handle
             end
             f = fieldnames(v);
             for k = 1:numel(f)  % driver-loop: over the parameters (once per get_params)
-                v.(f{k}) = obj.answer_value(v.(f{k}));
+                v.(f{k}) = mojolearn.Model.int_answer(obj.answer_value(v.(f{k})), f{k});
             end
         end
 
@@ -782,6 +784,20 @@ classdef Model < handle
                 cache = mojolearn.internal.ml_generated();
             end
             c = cache;
+        end
+
+        function v = int_answer(v, name)
+            % An int64 answer of a parameter whose definition bounds it to 32 bits (the generated int32_names,
+            % core/schema/int_ranges/int_ranges.json) as an int32, the same type on every dataset; a value outside int32
+            % is the core's defect, refused (int32() would saturate it in silence). Every other value as it is.
+            if isa(v, 'int64') && ~isempty(v) && any(strcmp(mojolearn.Model.consts().int32_names, name))
+                w = int32(v);
+                if any(int64(w(:)) ~= v(:))
+                    error('mojolearn:range', 'mojolearn core: %s holds %d, outside the 32-bit range its schema states', ...
+                          name, v(find(int64(w(:)) ~= v(:), 1)));
+                end
+                v = w;
+            end
         end
 
         function s = schema_of(estimator)
@@ -1819,6 +1835,11 @@ classdef Model < handle
             k = find(strcmp(s.as_names, name), 1);
             if ~isempty(k)
                 want = s.as_dtypes(k);
+            elseif any(strcmp(mojolearn.Model.consts().int32_names, name))
+                % an integer attribute whose definition bounds it to 32 bits (core/schema/int_ranges/int_ranges.json):
+                % an int32 on every dataset, the core's one conversion (a value outside int32 refused in its words);
+                % every other integer is the int64 the core stores
+                want = 2;  % MOJOLEARN_DTYPE_I32
             end
             % (the manifest's "as": the Python type where the stored dtype differs; -2 BOOL: read as stored, a logical)
             v = mojolearn.internal.mojolearn_mex('attribute', h, obj.Estimator, name, 0, max(want, -1));

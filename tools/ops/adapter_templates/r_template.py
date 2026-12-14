@@ -572,7 +572,7 @@ def rich_data(m):
         parts.append("held = c(%s)" % ", ".join(json.dumps(n) for n in held))
     # lane w56-r (run 2, test-second-wave.R:28 SGD step "grads is written in place, so it must be float32 in C order"):
     # the arrays the core writes in place that are not the model's held ones (step's grads): R/model.R `.ml_call_rich`
-    # sends each as a held array goes, the glue's "f32io" form, on the call's own copy (the caller's vector unwritten)
+    # sends each as a held array goes, the glue's "inout" form, as the call's own value (the caller's vector unwritten)
     inout = [a["name"] for a in m["arrays"] if a.get("role") == "inout" and a["name"] not in set(held or ())]
     if inout:
         parts.append("inout = c(%s)" % ", ".join(json.dumps(n) for n in inout))
@@ -664,8 +664,8 @@ def r_method_reason(m):
         # lane wire-gen (ABI 13): R/model.R `.ml_call_rich`; an array the core writes in place is not an R form (R
         # values are copy-on-modify, as Python's out= of a function)
         # lane w51-adapters (job 0105 test-second-wave.R:25, "step_model ... got list": SGD / Adam step not offered since
-        # f9fdd1a795): a HELD array is the model's own (R/model.R `.ml_call_rich` passes model$held$params "f32io" and
-        # the glue writes them back), never the caller's; a method that updates held arrays takes its other in-place
+        # f9fdd1a795): a HELD array is the model's own (R/model.R `.ml_call_rich` passes model$held$params "inout" and
+        # the core writes them in place), never the caller's; a method that updates held arrays takes its other in-place
         # arrays (step's grads, clipped in place by max_norm) as R values, copies the core may write (the total norm
         # it answers says the clip). A method whose only effect is on the caller's arrays (zero_grad) stays out
         held = set(m.get("held_names") or ())
@@ -1362,6 +1362,10 @@ def generated_r(plans):
            "# package version.",
            ".ml_value_flags <- c(lent = %dL)" % int(words["value_lent"]),
            ".ml_package_version <- %s" % json.dumps(str(words["package_version"])), "",
+           "# The integer attributes, outputs and parameters whose definition bounds them to 32 bits (the manifest's",
+           "# \"int32_names\", core/schema/int_ranges/int_ranges.json): an R integer; every other integer answer is",
+           "# exact (a bit64::integer64, else its decimal text). R/model.R .ml_int_answer.",
+           ".ml_int32_names <- c(%s)" % ", ".join(json.dumps(n) for n in words["int32_names"]), "",
            "# Per estimator: its R class, role, each parameter's value type (R/model.R .ml_values), its methods'",
            "# output form and shape rule, its attributes.",
            ".ml_estimators <- list(",
@@ -1602,7 +1606,10 @@ RUNTIME_DOCS = [
      "classes_, ...); the core says where it is stored and refuses an unknown name. A list attribute (an MLP's "
      "coefs_) is an R list; an attribute shaped by a setting has the model's own rank (an R array for rank 3); an "
      "attribute holding fitted estimators (best_estimator_, estimators_) is a fitted model, or a list of them, each "
-     "on its own copy of the fitted state: fitting or changing it leaves the model it was read from unchanged.",
+     "on its own copy of the fitted state: fitting or changing it leaves the model it was read from unchanged. An "
+     "integer attribute has one type on every dataset: a count bounded by its definition (n_features_in_, n_iter_) "
+     "an R integer, any other integer its exact value, a bit64::integer64 where bit64 is installed, else its decimal "
+     "text.",
      [("attribute", None, "model, name")],
      [("model", "a fitted model."), ("name", "the attribute's name, one string.")],
      "a number, a vector, a matrix, an array, a list or a model."),
@@ -1633,7 +1640,9 @@ RUNTIME_DOCS = [
      [("vendor_used", None, "model")], [("model", "a model.")], "\"cpu\", \"metal\", \"cuda\" or \"hip\"."),
     ("get_params", "The model's parameters as the core holds them",
      "scikit-learn's get_params(): every parameter, as the model was made or the core's default.",
-     [("get_params", None, "model")], [("model", "a model.")], "a named list."),
+     [("get_params", None, "model")], [("model", "a model.")],
+     "a named list; an integer parameter whose definition bounds it to 32 bits (a count: n_clusters, max_iter) is an "
+     "R integer, any other its exact value, a bit64::integer64 where bit64 is installed, else its decimal text."),
     ("set_params", "A model with some parameters changed",
      "scikit-learn's set_params(): a new model; a fitted model's copy keeps its fit where the new values allow it "
      "(else the core refuses in words).",
@@ -1714,10 +1723,11 @@ RUNTIME_DOCS = [
      "transform: a matrix; coef: a named vector or a matrix; print: the model, invisibly."),
     # lane adapt2: the held arrays of an optimizer, a list of tuples' texts (R/model.R)
     ("held_params", "The arrays an optimizer keeps",
-     "An optimizer (SGD, Adam, ...) keeps its own copies of the arrays it was made with and steps them in place: "
-     "this reads them as its steps left them.",
+     "An optimizer (SGD, Adam, ...) keeps its own float32 copies of the arrays it was made with and steps them in "
+     "place: this reads them as its steps left them.",
      [("held_params", None, "model")], [("model", "a model made with held arrays.")],
-     "a list of numeric vectors (or matrices), one per array given at construction; NULL for any other model."),
+     "a list of numeric vectors (or matrices), one per array given at construction, each value the float32 the "
+     "optimizer keeps (the given doubles are rounded to float32 when the model is made); NULL for any other model."),
     # lane adapters2 (genfix3 G3-3): check() of a result object (R/model.R)
     ("check_result_object", "check() of a result object",
      "Python's check(result): the report for a result object of this package (its class is read), or for a class "

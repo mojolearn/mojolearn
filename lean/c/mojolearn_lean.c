@@ -1000,8 +1000,8 @@ static int ml_block_seal(ml_block *b) {
 enum {
     V_NONE = 0, V_INT, V_FLOAT, V_BOOL, V_TEXT, V_NUMBERS, V_INTEGERS, V_TEXTS, V_ARRAY, V_MAP, V_ESTIMATOR,
     V_ESTIMATORS, V_TREE, V_BYTES, V_LIST, V_TUPLE, V_FIELDS, V_TENSOR, V_RECORD,
-    /* lane forms-b (ABI 15): Value.folds, explicit cross-validation folds (lane adapters-thin: sent as a TREE) */
-    V_FOLDS
+    /* Value.bigint: an integer outside Int64, its digits (the header's one form; was Value.folds, now a list of tuples) */
+    V_BIGINT
 };
 
 /* Value.tensor (session : Estimator) (id : Int64): one object field, then the id at byte offset sizeof(void *) */
@@ -1387,26 +1387,10 @@ static const char *ml_tree_walk(ml_tree *t, b_lean_obj_arg v, const char *key) {
             }
             return ml_tree_node(t, MOJOLEARN_VALUE_INT, 0, ml_tensor_id(v), (double)ml_tensor_id(v), NULL, 0)
                        ? NULL : ml_fail("out of memory");
-        case V_FOLDS: {
-            /* lane adapters-thin (rows 7, 8): EXPLICIT FOLDS laid out as any nested value: a LIST of (train, test)
-             * TUPLEs, each side a LIST of INT nodes; the core recognises the folds (no folds words here) */
-            lean_object *pairs = lean_ctor_get(v, 0);
-            size_t m = lean_array_size(pairs);
-            if (!ml_tree_node(t, MOJOLEARN_TREE_LIST, (int64_t)m, 0, 0.0, NULL, 0)) return ml_fail("out of memory");
-            for (size_t j = 0; j < m; j++) {  /* driver-loop: over the folds (a handful) */
-                lean_object *p = lean_array_get_core(pairs, j);
-                if (!ml_tree_node(t, MOJOLEARN_TREE_TUPLE, 2, 0, 0.0, NULL, 0)) return ml_fail("out of memory");
-                for (unsigned side = 0; side < 2; side++) {
-                    lean_object *rows = lean_ctor_get(p, side);
-                    size_t r = lean_array_size(rows);
-                    if (!ml_tree_node(t, MOJOLEARN_TREE_LIST, (int64_t)r, 0, 0.0, NULL, 0)) return ml_fail("out of memory");
-                    for (size_t q = 0; q < r; q++) {  /* the side's row indices, one node each (as before: one word) */
-                        int64_t x = (int64_t)lean_unbox_uint64(lean_array_get_core(rows, q));
-                        if (!ml_tree_node(t, MOJOLEARN_VALUE_INT, 0, x, (double)x, NULL, 0)) return ml_fail("out of memory");
-                    }
-                }
-            }
-            return NULL;
+        case V_BIGINT: {  /* an integer outside Int64: a BIGINT node of its digits (explicit folds are a LIST now) */
+            lean_object *s = lean_ctor_get(v, 0);
+            return ml_tree_node(t, MOJOLEARN_TREE_BIGINT, 0, 0, 0.0, lean_string_cstr(s), lean_string_size(s) - 1)
+                       ? NULL : ml_fail("out of memory");
         }
         case V_BYTES: {
             /* lane adapters-thin (K5): bytes as MOJOLEARN_TREE_BYTES; several a LIST. Lane thin4-g3 (thin3-core NEEDS 1,
@@ -1583,10 +1567,11 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                 pk->kinds[i] = MOJOLEARN_VALUE_BOOL;
                 pk->numbers[i] = lean_ctor_get_uint8(v, 0) ? 1.0 : 0.0;
                 break;
-            case V_TEXT: {
+            case V_TEXT:
+            case V_BIGINT: {  /* (a bigint: the header's one form, UNTYPED | INT with its digits as texts[i]) */
                 lean_object *s = lean_ctor_get(v, 0);
                 if (!ml_text_ok(s)) return ml_fail("%s: a text holding a NUL byte cannot be passed", key);
-                pk->kinds[i] = MOJOLEARN_VALUE_TEXT;
+                pk->kinds[i] = tag == V_BIGINT ? MOJOLEARN_VALUE_INT | MOJOLEARN_VALUE_UNTYPED : MOJOLEARN_VALUE_TEXT;
                 pk->texts[i] = lean_string_cstr(s);
                 break;
             }
@@ -1696,7 +1681,7 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
              * core-audit3 C3; deleted, lane del2: this file's ml_pack_dict, the DICT-or-TREE choice) */
             case V_MAP:
             case V_TREE:
-            case V_FOLDS:  /* (lane adapters-thin, rows 7, 8: explicit folds are a TREE; the core recognises them) */
+            /* (explicit folds are a LIST of tuples now, Value.folds is gone: they take the V_LIST case below) */
             /* a record (a TREE_RECORD node) and a result's fields (a DICT of its fields) go as ONE TREE too, as they do
              * inside a nested value: the core refuses a record outside digest's value in its words
              * (src/capi/mojolearn_core_capi.mojo `_c_named_into`, the TREE leaf check). (Deleted: this file's own

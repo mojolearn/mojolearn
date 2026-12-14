@@ -292,7 +292,11 @@ COLUMNS = ("any", "cpu", "gpu", "identical", "fast", "gpu_identical", "gpu_fast"
 CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "array", "integers", "texts", "dict", "tree")
 #: gen_function_schema.py CASE_KINDS (a call value's kind); version 2 adds "dict" and "array" (a float64 vector or
 #: matrix value: a classes= / exog= / W= keyword); "estimator" / "estimators" are a ref's / refs' normalized kinds
-VALUE_KINDS = ("int", "float", "bool", "str", "None", "numbers", "integers", "texts", "dict", "array", "tree")
+#: "tree": a nested value laid out as MOJOLEARN_VALUE_TREE from its "nodes" (V2 word "tree"); "object":
+#: MOJOLEARN_VALUE_OBJECT with its "text" (a value no parameter's kind takes; R's NA is the OBJECT "NA"), a call value
+#: only (member_cases_run.h `mc_values_h`)
+VALUE_KINDS = ("int", "float", "bool", "str", "None", "numbers", "integers", "texts", "dict", "array", "tree",
+               "object")
 #: version 2 (lane cases2; docs/plans/CONFORMANCE_MEMBER_CASES.md section 8): every token a runner implements beyond
 #: version 1. A record lists the ones its case uses in "words"; a runner fails a case naming a word it lacks.
 V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "from",
@@ -380,7 +384,7 @@ EXPECT_CHECKS = ("values", "text", "contains", "not_contains", "dtype", "shape",
 REFUSAL_KEYS = {"text", "prefix", "contains", "not_contains", "any", "column", "or_served"}
 REFUSAL_MATCHES = ("text", "prefix", "contains", "not_contains", "any")
 VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers", "ref",
-              "refs", "names", "dict", "numeric_keys", "cols", "from", "nodes"}
+              "refs", "names", "dict", "numeric_keys", "cols", "from", "nodes", "flags"}
 ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref", "bits", "fill", "sparse"}
 #: "dict" (with "numeric_keys"): a dict construct value's items, as a call value gives them (section 8.1:
 #: `{"key" | "param", "kind": "dict", "dict": {...}}`; lane cases-fix, 2026-12-09: the construct side lacked the word)
@@ -746,9 +750,17 @@ def _values(case, items, allowed, lenient, call=None):
             n["integer"] = int(v["integer"])
             if "number" not in v:
                 n["number"] = float(n["integer"])
-        if kind == "str":
+        if "flags" in v:
+            # the header's MOJOLEARN_VALUE_* flag bits or-ed into the kind (MOJOLEARN_VALUE_UNTYPED 1024: an int with its
+            # decimal spelling in "text", the one form of an integer outside int64), passed as given
+            if not _is_int(v["flags"]) or v["flags"] < 0:
+                case.fail("value %s's flags is a non-negative integer" % key, call)
+            n["flags"] = int(v["flags"])
+            if kind == "int" and isinstance(v.get("text"), str):
+                n["text"] = v["text"]
+        if kind == "str" or kind == "object":
             if not isinstance(v.get("text"), str):
-                case.fail("str value %s gives its text" % key, call)
+                case.fail("%s value %s gives its text" % (kind, key), call)
             n["text"] = v["text"]
         elif kind == "numbers":
             if not isinstance(v.get("tuple"), list) or not all(_is_number_word(x) for x in v["tuple"]):

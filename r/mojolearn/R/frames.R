@@ -40,26 +40,10 @@
 # missing and unseen columns are the core's: X's names travel as the reserved keyword "feature_names_by_name",
 # R/model.R `.ml_apply`; the R copy `.ml_by_name` is gone)
 
-# Runs one core call; when the core refuses a NaN and one of the named inputs holds R's NA (NA_real_, an integer or
-# logical NA: all reach the core as NaN), the refusal says so in R's words. The core's text is kept whole and first;
-# every other error is re-raised unchanged. The inputs are scanned only on that refusal, never on success.
-.ml_na_words <- function(expr, ...) {
-  tryCatch(expr, error = function(e) {
-    msg <- conditionMessage(e)
-    if (grepl("NaN", msg, fixed = TRUE)) {
-      inputs <- list(...)
-      has_na <- vapply(inputs, function(v) (is.numeric(v) || is.logical(v)) && any(is.na(v) & !is.nan(v)),
-                       logical(1))
-      if (any(has_na)) {
-        # (the note ends the message; a core refusal's field lines are the condition's fields, never in its message)
-        e$message <- paste0(msg, sprintf(" [R: %s hold%s NA, which reaches the core as NaN; remove or impute those rows first, for example with simple_imputer()]",
-                                         paste(names(inputs)[has_na], collapse = " and "),
-                                         if (sum(has_na) == 1L) "s" else ""))
-      }
-    }
-    stop(.ml_error_of(e))
-  })
-}
+# (Deleted: `.ml_na_words`, R's own note added to the core's NaN refusal when an input held R's NA, and its scan of
+# every input on that refusal. R lends an integer, logical or integer64 input with its NA flagged
+# (MOJOLEARN_STRIDED_INT_NA), so the core reads the NA itself and refuses it in its words, as for every language; the
+# calls raise through `.ml_classed`.)
 
 # THE EXCEPTION CLASS (ABI 11, decision (n)): a refusal of the core is raised by the glue (src/mojolearn_glue.c
 # `ml_raise_core_freeing`) from the core's PARTS of it (lane adopt-r-matlab, core-forms B8 / B8b:

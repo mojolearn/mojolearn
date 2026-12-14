@@ -159,6 +159,15 @@ def test_a_setting_written_2_and_one_written_2_0_keep_their_kinds():
     assert "kind=FLOAT" in line(rec, "value f") and "number=2 " in line(rec, "value f")
 
 
+def test_an_integer_outside_int64_goes_as_its_spelling():
+    # capi THE ONE FORM OF AN INTEGER OUTSIDE int64: UNTYPED | INT with its decimal spelling (the core takes the low
+    # word); a BIGINT node inside a nested value. The adapter computes, wraps or refuses nothing
+    rec = call("stub.echo", values=(("big", 2 ** 64 + 5), ("neg", -(2 ** 63) - 1), ("nested", [[2 ** 64]])))
+    assert "kind=INT flags=1024" in line(rec, "value big") and "text=18446744073709551621" in line(rec, "value big")
+    assert "kind=INT flags=1024" in line(rec, "value neg") and "text=-9223372036854775809" in line(rec, "value neg")
+    assert "B18446744073709551616" in line(rec, "value nested")
+
+
 def test_nan_and_negative_zero_keep_their_bits():
     import struct
     payload = struct.unpack("<d", struct.pack("<Q", 0x7FF8000000000001))[0]

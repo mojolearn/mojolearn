@@ -182,6 +182,12 @@ end
         rec = echo(values = (i = 2, f = 2.0))
         @test occursin("kind=INT", line(rec, "value i")) && occursin("integer=2", line(rec, "value i"))
         @test occursin("kind=FLOAT", line(rec, "value f")) && occursin("number=2 ", line(rec, "value f"))
+        # the header's one form of an integer outside int64: UNTYPED | INT with its decimal spelling, a BIGINT node
+        # inside a nested value; the adapter computes, wraps or refuses nothing (was a TEXT value)
+        rec = echo(values = (big = big(2)^64 + 5, nested = Any[Any[typemax(UInt64)]]))
+        @test occursin("kind=INT", line(rec, "value big")) && occursin("flags=1024", line(rec, "value big")) &&
+              occursin("text=18446744073709551621", line(rec, "value big"))
+        @test occursin("B18446744073709551615", line(rec, "value nested"))
         rec = echo(values = (nan = NaN, payload = reinterpret(Float64, 0x7ff8000000000001), zero = -0.0))
         @test occursin("bits=7ff8000000000000", line(rec, "value nan"))
         @test occursin("bits=7ff8000000000001", line(rec, "value payload"))
@@ -388,7 +394,8 @@ Mojolearn._codes_of(c::_TableTestCat) = (c.refs, c.levels)
         @test bytes(pm[5], 6) == UInt8[Mojolearn._CELL_INTEGER, Mojolearn._CELL_REAL, Mojolearn._CELL_NONE,
                                        Mojolearn._CELL_WIDE, Mojolearn._CELL_INTEGER, Mojolearn._CELL_OTHER]
         w = words(pm[6], 6)
-        @test w[1] == 7 && reinterpret(Float64, w[2]) == 2.5 && reinterpret(Float64, w[4]) == Float64(typemax(UInt64))
+        # (a wide unsigned cell carries its own UInt64 bits: the core rounds it, capi MOJOLEARN_CELL_WIDE)
+        @test w[1] == 7 && reinterpret(Float64, w[2]) == 2.5 && reinterpret(UInt64, w[4]) == typemax(UInt64)
         @test w[5] == 1 && words(pm[8], 7) == zeros(Int64, 7)
     end
     # a matrix X never reaches the table code (lane del-g2: a method that takes no table refuses one in the core's
@@ -399,6 +406,17 @@ Mojolearn._codes_of(c::_TableTestCat) = (c.refs, c.levels)
     # (wave 17: `_rich_array(a, key)`, its dtypes argument gone from the runtime; the call kept the old three)
     data, rank, shape, dtype = Mojolearn._rich_array(X, "eval_set")
     @test data isa Mojolearn._TableHold && rank == 2 && shape == Int64[3, 3] && dtype == Mojolearn._X_TABLE
+end
+
+# an array given for in-place use that is not Vector{Float32} goes as Julia holds it (a described Float64 array); the
+# core refuses it in its words. (The adapter's own refusal, "must provide writable row-major Float32 storage", is
+# deleted.) A Vector{Float32} is still lent by pointer with MOJOLEARN_ARRAY_INOUT
+@testset "an INOUT array of another dtype is handed over unchanged; the core decides" begin
+    data, rank, shape, dtype = Mojolearn._writable_array([1.0, 2.0, 3.0], "params")
+    @test rank == 1 && shape == Int64[3] && dtype == Mojolearn._LAYOUT_STRIDED
+    p = Float32[1, 2, 3]
+    data, rank, shape, dtype = Mojolearn._writable_array(p, "params")
+    @test data === p && dtype == (Mojolearn._DTYPE_F32 | Mojolearn._ARRAY_INOUT)
 end
 
 # lane forms-c item 2 (ABI 15): every notice category the header names has its Python class (1 .. 8)

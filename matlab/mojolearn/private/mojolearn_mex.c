@@ -921,31 +921,10 @@ static double *ml_as_double(const mxArray *a) {
         case mxUINT16_CLASS: for (size_t i = 0; i < n; i++) d[i] = ((const uint16_t *)p)[i]; break;
         case mxINT32_CLASS: for (size_t i = 0; i < n; i++) d[i] = ((const int32_t *)p)[i]; break;
         case mxUINT32_CLASS: for (size_t i = 0; i < n; i++) d[i] = ((const uint32_t *)p)[i]; break;
-        /* lane AUDIT-ADAPTERS2 (care-series doubt): a 64-bit integer beyond 2^53 has no exact double; it is refused,
-         * never rounded silently (one compare in the same pass; x >= 2^63 / 2^64 is the one rounding that cannot be
-         * cast back) */
-        case mxINT64_CLASS:
-            for (size_t i = 0; i < n; i++) {
-                int64_t v = ((const int64_t *)p)[i];
-                double x = (double)v;
-                if (x >= 9223372036854775808.0 || (int64_t)x != v) {
-                    ml_fail("an int64 element (%lld, element %llu) has no exact double: give values within 2^53",
-                            (long long)v, (unsigned long long)i + 1);
-                }
-                d[i] = x;
-            }
-            break;
-        case mxUINT64_CLASS:
-            for (size_t i = 0; i < n; i++) {
-                uint64_t v = ((const uint64_t *)p)[i];
-                double x = (double)v;
-                if (x >= 18446744073709551616.0 || (uint64_t)x != v) {
-                    ml_fail("a uint64 element (%llu, element %llu) has no exact double: give values within 2^53",
-                            (unsigned long long)v, (unsigned long long)i + 1);
-                }
-                d[i] = x;
-            }
-            break;
+        /* (a 64-bit element's double: a nested value's element is read exactly by ml_tree_scalar, not from here; the
+         * refusal past 2^53 is deleted) */
+        case mxINT64_CLASS: for (size_t i = 0; i < n; i++) d[i] = (double)((const int64_t *)p)[i]; break;
+        case mxUINT64_CLASS: for (size_t i = 0; i < n; i++) d[i] = (double)((const uint64_t *)p)[i]; break;
         default: ml_fail("an array of class %s is not numeric", mxGetClassName(a));
     }
     return d;
@@ -1105,7 +1084,7 @@ static void ml_table_numbers(mojolearn_column *p, int64_t feature, const void *d
  * the text cells' UTF-8 bytes back to back and rows + 1 offsets. A cell's EXACT kind is its tag (no conversion): a char
  * row (or '') TEXT, [] (or an unset cell) NONE, a double or single scalar REAL (its float64 bits; NaN the missing
  * category, the core's reading), a logical or integer scalar INTEGER (its value; a uint64 at or above 2^63 WIDE, its
- * value's float64 bits), anything else OTHER (refused by the core in words naming the cell). Serial by nature: MATLAB's
+ * own bits: the core rounds it), anything else OTHER (refused by the core in words naming the cell). Serial by nature: MATLAB's
  * cells are read one at a time. */
 static void ml_table_cells(mojolearn_column *p, int64_t feature, const mxArray *c, const char *what) {
     size_t n = mxGetNumberOfElements(c);
@@ -1146,14 +1125,10 @@ static void ml_table_cells(mojolearn_column *p, int64_t feature, const mxArray *
                 case mxUINT32_CLASS: words[r] = *(const uint32_t *)v; break;
                 case mxINT64_CLASS: words[r] = *(const int64_t *)v; break;
                 case mxUINT64_CLASS: {
+                    /* from 2^63 on its own bits, CELL_WIDE: the core rounds it (was double() here) */
                     uint64_t u = *(const uint64_t *)v;
-                    if (u <= (uint64_t)INT64_MAX) {
-                        words[r] = (int64_t)u;
-                    } else {
-                        d = (double)u;
-                        memcpy(&words[r], &d, sizeof(double));
-                        tag = MOJOLEARN_CELL_WIDE;
-                    }
+                    memcpy(&words[r], &u, sizeof u);
+                    if (u > (uint64_t)INT64_MAX) tag = MOJOLEARN_CELL_WIDE;
                     break;
                 }
                 default: tag = MOJOLEARN_CELL_OTHER; break;
@@ -1696,10 +1671,24 @@ static void ml_tree_scalar(ml_tree *t, int64_t j, const mxArray *x, const double
      * the caller (lane adapters-cost: each element widened the whole array again, n copies of n elements) */
     double d = values[k];
     int64_t whole = 0;
+    mxClassID c = mxGetClassID(x);
     if (mxIsLogical(x)) {
         t->words[2 * j] = MOJOLEARN_VALUE_BOOL;
         t->numbers[j] = d != 0.0;
-    } else if (ml_is_integer_class(mxGetClassID(x)) && ml_whole(d, &whole)) {
+    } else if (c == mxINT64_CLASS || c == mxUINT64_CLASS) {
+        /* a 64-bit element read exactly (its double may round): an INT, or from 2^63 on (uint64) the header's one
+         * form of an integer outside int64, a BIGINT of its spelling. (Was refused past 2^53 in ml_as_double.) */
+        uint64_t u = ((const uint64_t *)mxGetData(x))[k];
+        if (c == mxUINT64_CLASS && u > (uint64_t)INT64_MAX) {
+            char digits[24];
+            t->words[2 * j] = MOJOLEARN_TREE_BIGINT;
+            ml_tree_text(t, digits, (size_t)snprintf(digits, sizeof digits, "%llu", (unsigned long long)u));
+            return;
+        }
+        t->words[2 * j] = MOJOLEARN_VALUE_INT;
+        t->words[2 * j + 1] = (int64_t)u;
+        t->numbers[j] = d;
+    } else if (ml_is_integer_class(c) && ml_whole(d, &whole)) {
         t->words[2 * j] = MOJOLEARN_VALUE_INT;
         t->words[2 * j + 1] = whole;
         t->numbers[j] = d;
@@ -1717,7 +1706,7 @@ static void ml_tree_scalar(ml_tree *t, int64_t j, const mxArray *x, const double
 /* thin4-g2 (D3): node j of digest(value)'s ONE TREE, with the leaf kinds (capi/mojolearn_core.h "TREE LEAVES FOR ANY
  * VALUE"), in the reading order of the deleted Model.m `digest_tree` / `digest_tree_node` (last at f1322d801b), so every
  * value keeps its digest: an empty numeric array (and an unset cell element) None; a logical scalar a bool; a scalar of
- * an integer class an int (exact, saturated to int64 as int64() is); a real double / single scalar a float (a whole
+ * an integer class an int (exact; a uint64 from 2^63 on a MOJOLEARN_TREE_BIGINT of its digits); a real double / single scalar a float (a whole
  * double too: a digest reads MATLAB's double as Python's float); a char row or a string scalar a text (its UTF-8 byte
  * length + 1 in word 2, a char(0) kept); a uint8 row MOJOLEARN_TREE_BYTES, its bytes RAW (word 2 their count + 1: the
  * core writes the hex, thin3-core); any other numeric or logical array an ARRAY node, item k of `items`; a cell a list
@@ -1787,7 +1776,15 @@ static void ml_tree_leaf(ml_tree *t, int64_t j, const mxArray *x, const char *ke
             v = *(const int64_t *)mxGetData(x);
         } else if (c == mxUINT64_CLASS) {
             uint64_t u = *(const uint64_t *)mxGetData(x);
-            v = u > (uint64_t)INT64_MAX ? INT64_MAX : (int64_t)u;  /* (int64() saturates) */
+            if (u > (uint64_t)INT64_MAX) {
+                /* the header's one form of an integer outside int64: a BIGINT of its spelling, as every language's
+                 * digest sends it (was saturated to INT64_MAX here: a digest that differed from Python's) */
+                char digits[24];
+                t->words[2 * j] = MOJOLEARN_TREE_BIGINT;
+                ml_tree_text(t, digits, (size_t)snprintf(digits, sizeof digits, "%llu", (unsigned long long)u));
+                return;
+            }
+            v = (int64_t)u;
         } else {
             v = (int64_t)ml_as_double(x)[0];  /* (exact: every value of the narrower classes is a double) */
         }
@@ -2230,11 +2227,11 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
             return;
         }
         if (cls == mxUINT64_CLASS && *(const uint64_t *)mxGetData(v) > (uint64_t)INT64_MAX) {
-            /* W-LO3 (genfix round 8): a uint64 from 2^63 on is its decimal text: the core's unsigned seed readers
-             * parse it exactly, every other reader refuses it in its own words */
+            /* the header's one form of an integer outside int64: UNTYPED | INT, its decimal spelling (the core takes
+             * the low word, reads the digits or refuses it in its own words; was a TEXT value) */
             char *t = (char *)mxMalloc(24);
             snprintf(t, 24, "%llu", (unsigned long long)*(const uint64_t *)mxGetData(v));
-            out->kinds[i] = MOJOLEARN_VALUE_TEXT;
+            out->kinds[i] = MOJOLEARN_VALUE_INT | MOJOLEARN_VALUE_UNTYPED;
             out->texts[i] = t;
             return;
         }
@@ -2503,14 +2500,13 @@ static mxArray *ml_result_field_w(int64_t result, const char *name, const int64_
         return out;
     }
     if (dtype == MOJOLEARN_DTYPE_I64 && g_ml_given && rank == 0 && count == 1) {
-        /* (audit adopt-r-matlab, item 5: a parameter's int, get_params' / present's / a grid candidate's, is MATLAB's
-         * double as 'get_param' answers it, an int64 only beyond 2^53; was int64 since the lane, a public change nothing
-         * in the core's answer forces: get_params() and get_params(name) answered different classes) */
+        /* a parameter's int, get_params' / present's / a grid candidate's: MATLAB's int64, its exact carrier, as
+         * 'get_param' answers it too (was a double within 2^53 and an int64 beyond: a fits rule of this gateway's) */
         int64_t one = 0;
         if (stored != NULL) memcpy(&one, stored, sizeof one);
         else rc = ml_result_get(result, name, &one, 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
-        return (one > 9007199254740992LL || one < -9007199254740992LL) ? ml_scalar_i64(one) : ml_scalar((double)one);
+        return ml_scalar_i64(one);
     }
     if (dtype == MOJOLEARN_DTYPE_DATETIME_NS && g_ml_given && rank <= 2) {
         /* (a DATETIMES parameter's answer: {ml_datetime_ns: its int64 nanoseconds, MATLAB's layout}, which Model.m
@@ -3810,41 +3806,8 @@ static mxArray *ml_attribute_value(const char *est, int64_t state, const char *a
     return out;
 }
 
-/* A container attribute's items (ml_formed's "values") in the class the read gave them before the core wrote the
- * container (thin-g2 audit; Model.m `typed_item` at ff270fa293: an "int" item of an integer read kept the read's
- * integer class, of any other read it was a double). The core writes an int item of an int32 / uint8 read in that class
- * and of an int64 read as int64, but an int item of a FLOAT (or bool) read as int64 (Python's int), where MATLAB gave a
- * double: that int64 cell becomes a double here, MATLAB's convention for a number. Restored by the audit of lane
- * adopt-r-matlab (the lane deleted it and answered int64: a public change nothing in the core's answer forces; the
- * read's class is form[5] of the attribute_form call cmd_attribute already makes), with one guard the old one lacked: an
- * item holding a value beyond 2^53 (no exact double) stays int64. Once per container read, over its few items. */
-static void ml_items_as_read(mxArray *formed, int64_t attr_dtype) {
-    int64_t d = attr_dtype & 255;
-    if (d == MOJOLEARN_DTYPE_I64 || d == MOJOLEARN_DTYPE_I32 || d == MOJOLEARN_DTYPE_U8 || formed == NULL ||
-        !mxIsStruct(formed)) {
-        return;
-    }
-    mxArray *values = mxGetField(formed, 0, "values");
-    if (values == NULL || !mxIsCell(values)) return;
-    size_t n = mxGetNumberOfElements(values);
-    for (size_t k = 0; k < n; k++) {  /* the container's items (a handful) */
-        mxArray *v = mxGetCell(values, (mwIndex)k);
-        if (v == NULL || mxGetClassID(v) != mxINT64_CLASS || mxIsComplex(v)) continue;
-        size_t m = mxGetNumberOfElements(v);
-        const int64_t *src = (const int64_t *)mxGetData(v);
-        int exact = 1;
-        for (size_t i = 0; i < m && exact; i++) {
-            exact = src[i] <= ((int64_t)1 << 53) && src[i] >= -((int64_t)1 << 53);
-        }
-        if (!exact) continue;  /* (a value no double holds exactly: the int64 the core wrote) */
-        mxArray *w = mxCreateNumericArray(mxGetNumberOfDimensions(v), mxGetDimensions(v), mxDOUBLE_CLASS, mxREAL);
-        for (size_t i = 0; i < m; i++) {
-            mxGetPr(w)[i] = (double)src[i];
-        }
-        mxDestroyArray(v);
-        mxSetCell(values, (mwIndex)k, w);
-    }
-}
+/* (Deleted: ml_items_as_read, which turned a container's int64 items into doubles when every value fitted 2^53, a
+ * presentation rule of this gateway's own: an int item is the int64 the core wrote, MATLAB's exact carrier.) */
 
 /* 'attribute', handle, estimator, name, is_list, want -> the value; is_list (the manifest's "list": MLPClassifier's
  * coefs_) a column cell of its items. An attribute whose rank a setting decides (attribute_info's rank -2) at the
@@ -3911,7 +3874,6 @@ static void cmd_attribute(ML_ARGS) {
         g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
         plhs[0] = ml_formed(result);
         ml_result_release(result);
-        ml_items_as_read(plhs[0], form[5]);  /* (restored by the audit of lane adopt-r-matlab: MATLAB's double) */
         return;
     }
     if (kind == MOJOLEARN_PRESENT_LIST || kind == MOJOLEARN_PRESENT_OPTIONAL) {
@@ -4177,7 +4139,7 @@ static mxArray *ml_tree_out(const int64_t *w, const double *d, const char *tb, c
     if (kind == MOJOLEARN_VALUE_BOOL) return mxCreateLogicalScalar(d[k] != 0.0);
     if (kind == MOJOLEARN_VALUE_INT) {
         int64_t x = exact != 0 ? exact : (int64_t)d[k];
-        return (x > 9007199254740992LL || x < -9007199254740992LL) ? ml_scalar_i64(x) : ml_scalar((double)x);
+        return ml_scalar_i64(x);  /* (MATLAB's int64, exact; was a double within 2^53) */
     }
     if (kind == MOJOLEARN_VALUE_FLOAT) return ml_scalar(d[k]);
     if (kind == MOJOLEARN_VALUE_TEXT) {
@@ -4234,8 +4196,7 @@ static void cmd_get_param(ML_ARGS) {
     switch (kind) {
         case MOJOLEARN_VALUE_NONE: plhs[0] = mxCreateDoubleMatrix(0, 0, mxREAL); return;
         case MOJOLEARN_VALUE_INT:
-            plhs[0] = (integer > 9007199254740992LL || integer < -9007199254740992LL) ? ml_scalar_i64(integer)
-                                                                                       : ml_scalar((double)integer);
+            plhs[0] = ml_scalar_i64(integer);  /* (MATLAB's int64, exact; was a double within 2^53) */
             return;
         case MOJOLEARN_VALUE_FLOAT: plhs[0] = ml_scalar(number); return;
         case MOJOLEARN_VALUE_BOOL: plhs[0] = mxCreateLogicalScalar(number != 0.0); return;

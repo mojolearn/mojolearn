@@ -1852,7 +1852,8 @@ pub enum Value {
     /// lane adapters-thin (row 6, capi/mojolearn_core.h MOJOLEARN_TREE_BYTES): bytes inside a nested value (Python's
     /// bytes: digest(value)), sent as a TREE node whose text is the raw bytes (the core writes their hex).
     ByteString(Vec<u8>),
-    /// An int of any size inside a nested value, as its decimal text (MOJOLEARN_TREE_BIGINT).
+    /// An int of any size, as its decimal text: a named value goes as MOJOLEARN_VALUE_UNTYPED | INT, a node of a nested
+    /// value as MOJOLEARN_TREE_BIGINT (the header's one form of an integer outside int64; the core reads both).
     BigInt(String),
     /// A record inside a nested value (Python's result object, any object: MOJOLEARN_TREE_RECORD): its class name and
     /// EVERY field in order (the core keeps the public ones).
@@ -2112,13 +2113,14 @@ impl From<i64> for Value {
         Value::Int(v)
     }
 }
-/// W-LO3 (genfix round 8): a u64 below 2^63 is an int; from 2^63 on its decimal text, which the core's unsigned seed
-/// readers parse exactly and every other reader refuses in its own words.
+/// A u64 below 2^63 is an int; from 2^63 on a [`Value::BigInt`] of its digits, the header's one form of an integer
+/// outside int64 (MOJOLEARN_VALUE_UNTYPED | INT as a named value, a MOJOLEARN_TREE_BIGINT node inside a nested value),
+/// which the core takes or refuses in its own words. (Was a TEXT value.)
 impl From<u64> for Value {
     fn from(v: u64) -> Value {
         match i64::try_from(v) {
             Ok(i) => Value::Int(i),
-            Err(_) => Value::Text(v.to_string()),
+            Err(_) => Value::BigInt(v.to_string()),
         }
     }
 }
@@ -2859,6 +2861,14 @@ impl<'v> Packed<'v> {
                 self.owned_text.push(c);
                 self.row(sys::MOJOLEARN_VALUE_TEXT, 0.0, 0, text, ptr::null(), ptr::null());
             }
+            Value::BigInt(d) => {
+                // the header's one form of an integer outside int64: UNTYPED | INT, texts[i] its decimal spelling (the
+                // core takes the low word itself; integers[i] is not read)
+                let c = c_string(d, "an integer's digits")?;
+                let text = c.as_ptr();
+                self.owned_text.push(c);
+                self.row(sys::MOJOLEARN_VALUE_INT | sys::MOJOLEARN_VALUE_UNTYPED, 0.0, 0, text, ptr::null(), ptr::null());
+            }
             Value::Numbers(v) => self.row(sys::MOJOLEARN_VALUE_NUMBERS, 0.0, v.len() as i64, none, v.as_ptr(), ptr::null()),
             Value::Array { data, cols } => {
                 let kind = self.lent_kind(sys::MOJOLEARN_VALUE_ARRAY);
@@ -2981,7 +2991,7 @@ impl<'v> Packed<'v> {
                 self.owned_i64.push(lengths);
                 self.row(VALUE_BYTES, 0.0, items.len() as i64, b, ptr::null(), l);
             }
-            Value::List(_) | Value::Tuple(_) | Value::Map(_) | Value::ByteString(_) | Value::BigInt(_) | Value::Record(..)
+            Value::List(_) | Value::Tuple(_) | Value::Map(_) | Value::ByteString(_) | Value::Record(..)
             | Value::Other(_) | Value::ArrayItem(_) | Value::Tree(_) => {
                 // ABI 14 (lane adapters2; core-params W9): ONE TREE value: integers[i] the node count, handles[i] the
                 // node words, tuples[i] the node numbers, texts[i] the node texts back to back
@@ -5186,7 +5196,7 @@ impl Estimator {
         // on text, core/member_container_result.mojo), read as every TEXT attribute is, as Go's Model.attribute (was
         // copied as float64: "a TEXT attribute ... is copied as stored: pass dst_dtype -1 or MOJOLEARN_DTYPE_TEXT, not 1")
         if form[0] == sys::MOJOLEARN_PRESENT_TEXTS || form[5] == sys::MOJOLEARN_DTYPE_TEXT {
-            return Ok(Labels::Text(TextLabels { labels: texts_of(&self.attr_bytes(attribute, rows, cols)?) }));
+            return Ok(Labels::Text(TextLabels { labels: result_texts(&self.attr_bytes(attribute, rows, cols)?)? }));
         }
         match form[5] {
             sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_I32 => {
@@ -5214,7 +5224,7 @@ impl Estimator {
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn attribute_text(&self, attribute: &CStr) -> Result<Vec<String>> {
         let (rows, cols, _) = self.attr_size(attribute)?;
-        Ok(texts_of(&self.attr_bytes(attribute, rows, cols)?))
+        result_texts(&self.attr_bytes(attribute, rows, cols)?)
     }
 
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
@@ -5343,7 +5353,7 @@ impl Estimator {
         let form = self.attr_form(&key)?;
         let (rows, cols, _) = self.attr_size(&key)?;
         if form[0] == sys::MOJOLEARN_PRESENT_TEXTS {
-            return Ok(Attribute::Text(texts_of(&self.attr_bytes(&key, rows, cols)?)));
+            return Ok(Attribute::Text(result_texts(&self.attr_bytes(&key, rows, cols)?)?));
         }
         if form[0] == sys::MOJOLEARN_PRESENT_BOOL {
             return Ok(Attribute::Bytes(self.attr_bytes(&key, rows, cols)?));
@@ -5353,7 +5363,7 @@ impl Estimator {
             sys::MOJOLEARN_DTYPE_F64 => Attribute::F64(self.attribute_sized(&key, rows, cols)?),
             sys::MOJOLEARN_DTYPE_I32 => Attribute::I32(self.attribute_sized(&key, rows, cols)?),
             sys::MOJOLEARN_DTYPE_I64 => Attribute::I64(self.attribute_sized(&key, rows, cols)?),
-            sys::MOJOLEARN_DTYPE_TEXT => Attribute::Text(texts_of(&self.attr_bytes(&key, rows, cols)?)),
+            sys::MOJOLEARN_DTYPE_TEXT => Attribute::Text(result_texts(&self.attr_bytes(&key, rows, cols)?)?),
             _ => Attribute::Bytes(self.attr_bytes(&key, rows, cols)?),
         })
     }
@@ -5851,13 +5861,13 @@ impl Estimator {
             }
         });
         check("estimator_get_param_tree", rc)?;
-        let texts = texts_of(&texts);
+        let texts = node_texts(&texts);
         let mut at = 0usize;
         self.tree_value(&words, &nums, &texts, &mut at)
     }
 
     /// One node of a TREE read back (pre-order, its children after it; a DICT's entries a key node then its value).
-    fn tree_value(&self, words: &[i64], nums: &[f64], texts: &[String], at: &mut usize) -> Result<Value> {
+    fn tree_value(&self, words: &[i64], nums: &[f64], texts: &[Vec<u8>], at: &mut usize) -> Result<Value> {
         let j = *at;
         *at += 1;
         let (Some(&head), Some(&exact)) = (words.get(2 * j), words.get(2 * j + 1)) else {
@@ -5865,7 +5875,15 @@ impl Estimator {
         };
         let (kind, count) = (head & 255, usize::try_from(head >> 8).unwrap_or(0));
         let number = nums.get(j).copied().unwrap_or(0.0);
-        let text = texts.get(j).cloned().unwrap_or_default();
+        let raw = texts.get(j).cloned().unwrap_or_default();
+        if kind == sys::MOJOLEARN_TREE_BYTES {
+            return Ok(Value::ByteString(raw)); // (its bytes as the core kept them, never decoded)
+        }
+        // every other node's text is the core's valid UTF-8 (a TEXT node's by the core's rule for text answers; a class
+        // name, a type name or digits besides): decoded strictly, no replacement policy of this adapter's own
+        let text = String::from_utf8(raw).map_err(|_| {
+            Error::adapter("RuntimeError", "mojolearn core: a nested value's text is not UTF-8 (the core's rule)".to_string())
+        })?;
         let children = |n: usize, at: &mut usize| -> Result<Vec<Value>> {
             (0..n).map(|_| self.tree_value(words, nums, texts, at)).collect() // driver-loop: over the node's children
         };
@@ -5891,7 +5909,6 @@ impl Estimator {
                 }
                 if kind == sys::MOJOLEARN_TREE_RECORD { Value::Record(text, entries) } else { Value::Map(entries) }
             }
-            sys::MOJOLEARN_TREE_BYTES => Value::ByteString(text.into_bytes()),
             sys::MOJOLEARN_TREE_BIGINT => Value::BigInt(text),
             sys::MOJOLEARN_TREE_ARRAY => Value::ArrayItem(usize::try_from(exact).unwrap_or(0)),
             sys::MOJOLEARN_VALUE_NONE => Value::None,
@@ -6150,14 +6167,34 @@ fn text_until_nul(buf: &[u8], call: &str) -> Result<String> {
         .map_err(|_| Error::adapter("RuntimeError", format!("mojolearn core: {call} wrote a text with no NUL")))
 }
 
-/// The values of a TEXT attribute: "its UTF-8 values, each followed by a NUL byte" (header, MOJOLEARN_DTYPE_TEXT).
-/// No bytes is no value; one NUL is one empty value.
-fn texts_of(bytes: &[u8]) -> Vec<String> {
+/// The node texts of a nested value's answer (mojolearn_estimator_get_param_tree: each followed by a NUL byte), as the
+/// core wrote them: a TEXT node's is valid UTF-8 (the core's rule for text answers) and is decoded strictly by
+/// [`Estimator::tree_value`], a BYTES node's raw bytes are kept as they are. No bytes is no value. (Was `texts_of`, a
+/// lossy decoding of every node's text, a BYTES node's included.)
+fn node_texts(bytes: &[u8]) -> Vec<Vec<u8>> {
     if bytes.is_empty() {
         return Vec::new();
     }
     let body = bytes.strip_suffix(&[0u8]).unwrap_or(bytes);
-    body.split(|b| *b == 0).map(|s| String::from_utf8_lossy(s).into_owned()).collect()
+    body.split(|b| *b == 0).map(<[u8]>::to_vec).collect()
+}
+
+/// The values of a TEXT answer (a RESULT's TEXT field, a TEXT attribute), decoded STRICTLY, as Python decodes them: the
+/// core makes every such answer valid UTF-8 (capi/mojolearn_core.h THE CORE'S RULE FOR TEXT ANSWERS), so this adapter has
+/// no replacement policy of its own (was from_utf8_lossy); bytes that are not UTF-8 would be the core's defect, refused
+/// in words, never repaired.
+fn result_texts(bytes: &[u8]) -> Result<Vec<String>> {
+    if bytes.is_empty() {
+        return Ok(Vec::new());
+    }
+    let body = bytes.strip_suffix(&[0u8]).unwrap_or(bytes);
+    body.split(|b| *b == 0)
+        .map(|s| {
+            String::from_utf8(s.to_vec()).map_err(|_| {
+                Error::adapter("RuntimeError", "mojolearn core: a TEXT answer is not UTF-8 (the core's rule)".to_string())
+            })
+        })
+        .collect()
 }
 
 fn empty_attribute(attribute: &CStr) -> Error {
@@ -7289,7 +7326,7 @@ impl ResultRead {
         if e.dtype != sys::MOJOLEARN_DTYPE_TEXT {
             return None;
         }
-        Some(texts_of(self.bytes_in(&e)).into_iter().next())
+        Some(result_texts(self.bytes_in(&e)).ok()?.into_iter().next())
     }
 
     /// Field `name` as [`read_field`] answers it ([`ResultRead::field_at`]); a field the read does not list is read
@@ -7311,7 +7348,7 @@ impl ResultRead {
         }
         let bytes = self.bytes_in(&e);
         if e.dtype == sys::MOJOLEARN_DTYPE_TEXT {
-            let texts = texts_of(bytes);
+            let texts = result_texts(bytes)?;
             if e.rank == 0 {
                 return Ok(Some(FunctionOutput::Text(texts.into_iter().next().unwrap_or_default())));
             }
@@ -7741,7 +7778,7 @@ fn read_field(result: i64, name: &CStr) -> Result<Option<FunctionOutput>> {
         let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), dst, cap, -1, &mut rows, &mut cols, &mut dtype) };
         check("result_get", rc)?;
     }
-    let texts = texts_of(&bytes);
+    let texts = result_texts(&bytes)?;
     // adapters3 (wire6 W6-3): a TEXT field the core declares of rank 0 is ONE text
     let mut rank = 0i64;
     let mut extents = [0i64; 8];
