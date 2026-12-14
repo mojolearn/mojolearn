@@ -4604,7 +4604,7 @@ _DOC_LINES = (
     "The fitted estimator's `radius_neighbors`: the core runs it and returns its output.",
     '        radius : float or None, default=None',
     "            Search radius; None uses the constructor's `radius`. Must be positive and finite.",
-    '            Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it.',
+    '            Return the distances as well as the indices. `sort_results=True` requires it.',
     '        sort_results : bool, default=False',
     '            Sort each row by increasing distance (ties by the lower index).',
     '        tuple (indptr, indices, distances)',

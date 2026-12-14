@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 43858327954295855
+const schemaHash int64 = 553111754922663214
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -16344,7 +16344,7 @@ type NearestNeighborsKneighborsArgs struct {
 }
 type NearestNeighborsRadiusNeighborsArgs struct {
 	Radius         Opt[float64] `ml:"radius"`          // Search radius; None uses the constructor's `radius`. Must be positive and finite. Default: None.
-	ReturnDistance Opt[bool]    `ml:"return_distance"` // Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it. Default: True.
+	ReturnDistance Opt[bool]    `ml:"return_distance"` // Return the distances as well as the indices. `sort_results=True` requires it. Default: True.
 	SortResults    Opt[bool]    `ml:"sort_results"`    // Sort each row by increasing distance (ties by the lower index). Default: False.
 }
 type NearestNeighborsRadiusNeighborsGraphArgs struct {
@@ -16453,7 +16453,7 @@ type KNeighborsClassifierKneighborsArgs struct {
 }
 type KNeighborsClassifierRadiusNeighborsArgs struct {
 	Radius         Opt[float64] `ml:"radius"`          // Search radius; None uses the constructor's `radius`. Must be positive and finite. Default: None.
-	ReturnDistance Opt[bool]    `ml:"return_distance"` // Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it. Default: True.
+	ReturnDistance Opt[bool]    `ml:"return_distance"` // Return the distances as well as the indices. `sort_results=True` requires it. Default: True.
 	SortResults    Opt[bool]    `ml:"sort_results"`    // Sort each row by increasing distance (ties by the lower index). Default: False.
 }
 type KNeighborsClassifierRadiusNeighborsGraphArgs struct {
@@ -16589,7 +16589,7 @@ type KNeighborsRegressorKneighborsArgs struct {
 }
 type KNeighborsRegressorRadiusNeighborsArgs struct {
 	Radius         Opt[float64] `ml:"radius"`          // Search radius; None uses the constructor's `radius`. Must be positive and finite. Default: None.
-	ReturnDistance Opt[bool]    `ml:"return_distance"` // Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it. Default: True.
+	ReturnDistance Opt[bool]    `ml:"return_distance"` // Return the distances as well as the indices. `sort_results=True` requires it. Default: True.
 	SortResults    Opt[bool]    `ml:"sort_results"`    // Sort each row by increasing distance (ties by the lower index). Default: False.
 }
 type KNeighborsRegressorRadiusNeighborsGraphArgs struct {
@@ -16698,7 +16698,7 @@ type RadiusNeighborsParams struct {
 }
 type RadiusNeighborsRadiusNeighborsArgs struct {
 	Radius         Opt[float64] `ml:"radius"`          // Search radius for this call; None uses the constructor's `radius`. Must be positive and finite. Default: None.
-	ReturnDistance Opt[bool]    `ml:"return_distance"` // Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it. Default: True.
+	ReturnDistance Opt[bool]    `ml:"return_distance"` // Return the distances as well as the indices. `sort_results=True` requires it. Default: True.
 	SortResults    Opt[bool]    `ml:"sort_results"`    // Sort each row by increasing distance. Default: False.
 }
 
@@ -16765,7 +16765,7 @@ type RadiusNeighborsClassifierParams struct {
 }
 type RadiusNeighborsClassifierRadiusNeighborsArgs struct {
 	Radius         Opt[float64] `ml:"radius"`          // Search radius; None uses the constructor's `radius`. Default: None.
-	ReturnDistance Opt[bool]    `ml:"return_distance"` // Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it. Default: True.
+	ReturnDistance Opt[bool]    `ml:"return_distance"` // Return the distances as well as the indices. `sort_results=True` requires it. Default: True.
 	SortResults    Opt[bool]    `ml:"sort_results"`    // Sort each row by increasing distance (ties by the lower index). Default: False.
 }
 type RadiusNeighborsClassifierRadiusNeighborsGraphArgs struct {
@@ -16883,7 +16883,7 @@ type RadiusNeighborsRegressorParams struct {
 }
 type RadiusNeighborsRegressorRadiusNeighborsArgs struct {
 	Radius         Opt[float64] `ml:"radius"`          // Search radius; None uses the constructor's `radius`. Default: None.
-	ReturnDistance Opt[bool]    `ml:"return_distance"` // Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it. Default: True.
+	ReturnDistance Opt[bool]    `ml:"return_distance"` // Return the distances as well as the indices. `sort_results=True` requires it. Default: True.
 	SortResults    Opt[bool]    `ml:"sort_results"`    // Sort each row by increasing distance (ties by the lower index). Default: False.
 }
 type RadiusNeighborsRegressorRadiusNeighborsGraphArgs struct {
