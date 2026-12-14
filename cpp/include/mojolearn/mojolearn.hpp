@@ -1726,9 +1726,10 @@ public:
     Value(I i) : kind_(MOJOLEARN_VALUE_INT) {
         if constexpr (std::is_unsigned_v<I> && sizeof(I) >= sizeof(std::int64_t)) {
             if (i > static_cast<I>(std::numeric_limits<std::int64_t>::max())) {
-                // W-LO3 (genfix round 8): from 2**63 on, its decimal text: the core's unsigned seed readers parse it
-                // exactly, every other reader refuses it in its own words (was: refused here)
-                kind_ = MOJOLEARN_VALUE_TEXT;
+                // from 2**63 on, the header's one form of an integer outside int64: UNTYPED | INT with its decimal
+                // spelling (a MOJOLEARN_TREE_BIGINT node inside a nested value); the core takes or refuses it in its
+                // own words (was a TEXT value)
+                kind_ = MOJOLEARN_VALUE_INT | MOJOLEARN_VALUE_UNTYPED;
                 text_ = std::to_string(i);
                 has_text_ = true;
                 return;
@@ -2209,6 +2210,10 @@ private:
             break;
         }
         case MOJOLEARN_VALUE_INT: tree_node(MOJOLEARN_VALUE_INT, x.integer_, x.number_, std::string()); break;
+        case MOJOLEARN_VALUE_INT | MOJOLEARN_VALUE_UNTYPED:
+            // an integer outside int64 (an unsigned 64-bit from 2**63): a BIGINT node of its spelling
+            tree_node(MOJOLEARN_TREE_BIGINT, 0, 0.0, x.text_);
+            break;
         case MOJOLEARN_VALUE_FLOAT: tree_node(MOJOLEARN_VALUE_FLOAT, 0, x.number_, std::string()); break;
         case MOJOLEARN_VALUE_BOOL: tree_node(MOJOLEARN_VALUE_BOOL, 0, x.number_, std::string()); break;
         case MOJOLEARN_VALUE_TEXT:

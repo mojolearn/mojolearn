@@ -1345,7 +1345,8 @@ def _cells_piece(cells, n, feature, keep):
                     words[r] = whole
                     tag = _CELL_INTEGER
                 else:
-                    reals[r] = float(whole)
+                    # its own uint64 bits (capi MOJOLEARN_CELL_WIDE): the core rounds it to float64 (was float() here)
+                    words[r] = whole - _INT64_END * 2
                     tag = _CELL_WIDE
             elif _library_of(t) == "pandas" and _TYPE_QUALNAME(t) == "NAType":
                 # (audit owed-py: pandas' own NAType by exact type identity, read through type's slots; was its
@@ -2720,8 +2721,8 @@ def _pack(named, key, x, vtype):
         # (an exact int or NumPy integer: int() runs no Python code; a subclass is refused below, unread)
         i = int(x)
         if not _INT64_MIN <= i <= _INT64_MAX:
-            # Preserve the integer's origin. The int64 carrier retains its low word and the text its full spelling.
-            named.push(key, _VALUE["int"] | VALUE_UNTYPED, integer=i, text=str(i).encode("ascii"))
+            # capi THE ONE FORM OF AN INTEGER OUTSIDE int64: its decimal spelling only (the core takes the low word)
+            named.push(key, _VALUE["int"] | VALUE_UNTYPED, text=str(i).encode("ascii"))
         else:
             named.push(key, _VALUE["int"], number=float(i), integer=i)  # exact: the core reads `integers`
     elif tid in _REAL_IDS:
@@ -3111,8 +3112,9 @@ def _tree_layout(value, key, arrays, digest):
             if _INT64_MIN <= i <= _INT64_MAX:
                 kind, exact, numbers[j] = _VALUE["int"], i, float(i)
             else:
-                # beyond int64: digest's BIGINT; a call's text of its digits (W-LO3: a seed)
-                kind, texts[j] = (_TREE_BIGINT if digest else _STR_KIND), str(i).encode("ascii")
+                # beyond int64: a BIGINT of its digits, for a call and a digest alike (capi THE ONE FORM OF AN INTEGER
+                # OUTSIDE int64: the core reads it; was a TEXT node for a call)
+                kind, texts[j] = _TREE_BIGINT, str(i).encode("ascii")
         elif isinstance(v, float) if digest else _is_real(v):
             kind, numbers[j] = _VALUE["float"], float(v)
         elif isinstance(v, str) if digest else _is_str(v):
