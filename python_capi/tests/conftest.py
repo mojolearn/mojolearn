@@ -66,4 +66,4 @@ if _PACKAGE is not None:
 
 
 # (2026-12-14: the `CONFORMANCE replayed R failed F` terminal summary went with test_conformance.py, the cases it
-# counted; the C program's and the Mojo adapter's replays print it now)
+# counted; the C program's replay prints it now)

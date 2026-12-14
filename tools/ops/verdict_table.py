@@ -1636,7 +1636,7 @@ def cmd_gate(a) -> int:
     for line in problems:
         print(f"GATE {line}")
     print(f"verdict_table gate: {a.sha[:12]} {'PASSED' if ok else 'REFUSED (%d)' % len(problems)}: native checks, the "
-          f"C and Mojo replays, the {len(CT.FORMS_ADAPTERS)} languages' forms, verify {','.join(columns)}")
+          f"C replay, the {len(CT.FORMS_ADAPTERS)} languages' forms, verify {','.join(columns)}")
     return 0 if ok else 1
 
 

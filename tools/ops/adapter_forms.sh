@@ -204,8 +204,8 @@ unit_cmd() {
         mojo)
             # BOX FIX (lane w30-groups, 2026-12-12): a bare `mojo` was taken first, and on the box that is the pixi
             # environment's binary on the PATH without the environment's activation: "unable to locate module 'std'".
-            # The compile now goes through pixi exactly as the Mojo conformance runner's (tools/ops/adapter_tests_job.sh
-            # mojo unit: `pixi run mojo build -j 1 -I src ...`), a bare mojo only where there is no pixi. The run puts
+            # The compile now goes through pixi as src/mojo_api/LINKING.md's build (`pixi run mojo build -j 1 -I src
+            # ...`), a bare mojo only where there is no pixi. The run puts
             # the REAL Mojo runtime ($CONDA_PREFIX/lib inside pixi) before this run's stub directory on the loader path:
             # the stub directory's runtime libraries are empty stand-ins for the adapters' loaders (step 1), and a
             # Mojo-compiled program needs the real ones; the core it links is still the stub's (the only one there)
