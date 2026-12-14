@@ -4493,7 +4493,7 @@ func (m *Model) RuntimeVendor() (string, error) {
 	if word, ok := vendorWords[int64(vendor)]; ok { // (the manifest's vendor_codes; was a fixed switch here)
 		return word, nil
 	}
-	return "cpu", nil
+	return "unknown", nil // (a code the manifest does not name: "unknown", as Column and the other adapters answer)
 }
 
 func (m *Model) used() (vendor, mode C.int64_t, err error) {
