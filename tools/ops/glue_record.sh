@@ -17,6 +17,7 @@
 #       GLUE_DIR          the build directory (default <tree>/build/glue); the records go to $GLUE_DIR/records/
 #                          (capi_smoke.b0.rec, function_smoke.b0.rec, capi_smoke.b1.rec, function_smoke.b1.rec), the
 #                          runs' output to $GLUE_DIR/logs/record-<program>.b<base>.log
+#       GLUE_RUNTIME_DIR   the Mojo runtime's library directory (default AT_RUNTIME_LIB_DIR, else <tree>/.pixi/envs/default/lib)
 #       CC                 the C compiler (default cc)
 #
 # A record is a BUILD PRODUCT of the C runner's run (never committed, never evidence): it is made again whenever a glue
@@ -44,6 +45,13 @@ esac
 REAL="$REAL_DIR/libmojolearn_core.$EXT"
 [ -f "$REAL" ] || { say "no real library at $REAL (GLUE_REAL_DIR; tools/ops/capi_build.sh builds it)"; exit 2; }
 REAL=$(cd "$(dirname "$REAL")" && pwd)/$(basename "$REAL")
+# THE MOJO RUNTIME'S DIRECTORY (first recording on the box, 2026-12-14: "cannot open ... libKGENCompilerRTShared.so").
+# The plain C smoke's runner is linked against the real library, so the loader resolves the runtime from the library's
+# own directory or the tree's .pixi; here the recorder opens the real library by path from a tree that may have no
+# .pixi, so the runtime's directory is named: GLUE_RUNTIME_DIR, else AT_RUNTIME_LIB_DIR (tools/ops/adapter_tests_job.sh),
+# else this tree's .pixi. It goes into the recording runs' LD_LIBRARY_PATH and nowhere else.
+RT_DIR=${GLUE_RUNTIME_DIR:-${AT_RUNTIME_LIB_DIR:-$TREE/.pixi/envs/default/lib}}
+[ -d "$RT_DIR" ] && RT_DIR=$(cd "$RT_DIR" && pwd) || RT_DIR=
 # (audit w120a) the records of an earlier run go first: a recorder or runner that does not build leaves NO record (a
 # glue test then finds none and is red), never an older one it would replay as this source's
 rm -f "$OUT"/records/*.rec
@@ -71,9 +79,8 @@ for base in 0 1; do
         rec="$OUT/records/$prog.b$base.rec"
         rm -f "$rec"
         (
-            # no LD_LIBRARY_PATH (as tools/ops/capi_smoke.sh runs the C runner): the runner's rpath finds the recorder,
-            # the real library finds its own runtime as it does for the plain C smoke
-            env -i PATH=/usr/bin:/bin \
+            # the runner's rpath finds the recorder; LD_LIBRARY_PATH names only the Mojo runtime's directory (above)
+            env -i PATH=/usr/bin:/bin ${RT_DIR:+LD_LIBRARY_PATH="$RT_DIR"} \
                 MOJOLEARN_GLUE_REAL="$REAL" MOJOLEARN_GLUE_RECORD_OUT="$rec" \
                 MOJOLEARN_GLUE_SYMBOL_BASE=$(( sym * 1000000000 )) MOJOLEARN_GLUE_INDEX_BASE=$base \
                 MOJOLEARN_CASE_DIR="$case_dir" \
