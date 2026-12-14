@@ -749,6 +749,13 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
         if v is not None:
             # lane VERIFY-COVER: the estimator's own verify lane (a specification, a nested meta-estimator, a fit the
             # generic case cannot give)
+            if skip not in SKIP_WHY:
+                # lane w101-verify-c-path: the C runner replays every case without one of these skips through the C
+                # functions and requires the lane's digest (capi/tests/smoke_verify.h THE C PATH); an own lane under
+                # the estimator's name would be compared with the generic case's fit
+                raise TableError("estimator %s: its own verify lane needs one of the skip kinds %s (it has %r): the "
+                                 "C path replays its generic case under the lane's name" % (
+                                     name, ", ".join(sorted(SKIP_WHY)), skip))
             if v["fixture"] not in fixture_codes:
                 why[name] = "its verify fixture %r is not one of the conformance fixtures" % v["fixture"]
                 continue
