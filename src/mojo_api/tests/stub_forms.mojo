@@ -146,13 +146,13 @@ def main() raises:
     check(failures, counts1.get("live")[0] == live0 and counts1.get("double_frees")[0] == doubles0,
           "the state freed exactly once by its exact word")
     # an unknown handle (one this library never made) is refused in words by the first call that sends it
-    var refused = False
+    var unknown_refused = False
     try:
         var stranger = Member(family=0, minted=12345)
         _ = stranger.get_param("n_clusters")
     except e:
-        refused = True
-    check(failures, refused, "an unknown handle refused")
+        unknown_refused = True
+    check(failures, unknown_refused, "an unknown handle refused")
     print("mojo stub forms:", failures, "failure(s)")
     if failures > 0:
         exit(1)
