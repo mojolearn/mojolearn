@@ -336,3 +336,41 @@ fn stub_forms_a_refused_set_params_leaves_the_state() {
     assert_eq!(est.get_param("n_clusters").unwrap(), ParamValue::Int(5));
     est.release().unwrap();
 }
+
+/// The checks the adapter makes itself, before any call reaches the core: a view that does not hold its shape, a CSR
+/// whose pointer or value count is wrong, a sequence batch's extents, a NUL byte in a name, a text value or a label, a
+/// tuple of texts packed with its unit separator, bytes that are no saved state; and a CSR X reaches the core by its
+/// descriptor, never read as dense. (These were the adapter's own part of the hand tests over the real library,
+/// tests/runtime.rs and tests/abi10.rs; what the core decides there is verify's and the C program's.)
+#[test]
+fn stub_forms_the_adapters_own_checks_before_any_call() {
+    use mojolearn::{MatrixView, MatrixViewMut, Options, PackedText, SavedState, SparseMatrix, View};
+    let data = [1.0f32; 5];
+    assert_eq!(MatrixView::new(&data, 2, 3).expect_err("5 elements are not 2 x 3").kind(), &ErrorKind::ValueError);
+    let mut out = [0.0f32; 5];
+    assert!(MatrixViewMut::new(&mut out, 2, 3).is_err());
+    let (indptr, indices, values) = ([0i64, 1, 2, 3], [0i32, 1, 2], [1.0f64, 2.0, 3.0]);
+    assert!(SparseMatrix::csr(3, 3, &indptr[..3], &indices, Some(&values[..])).is_err(), "3 rows need 4 pointers");
+    assert!(SparseMatrix::csr(3, 3, &indptr, &indices, Some(&values[..2])).is_err(), "one value per stored entry");
+    let sp = SparseMatrix::csr(3, 3, &indptr, &indices, Some(&values[..])).unwrap().canonical();
+    assert_eq!((sp.rows(), sp.cols(), sp.nnz()), (3, 3, 3));
+    let seq = [0.5f32; 24];
+    let v = View::sequences(&seq, 2, 3, 4).unwrap();
+    assert_eq!((v.rows(), v.cols()), (2, 12));
+    assert!(View::sequences(&seq, 2, 3, 5).is_err(), "24 elements are not 2 x 3 x 5");
+    assert!(View::sequences(&seq, 24, 0, 1).is_err(), "a batch has at least one step");
+    let e = Estimator::new("K\0Means", &Params::new()).expect_err("a NUL byte in a name");
+    assert_eq!(e.kind(), &ErrorKind::ValueError);
+    let e = Estimator::new("KMeans", &Params::new().with("bogus", Value::texts(&["a\0b"]))).expect_err("a NUL in a text");
+    assert_eq!(e.kind(), &ErrorKind::ValueError);
+    assert_eq!(PackedText::new(&["a\0b"]).expect_err("a NUL in a label").kind(), &ErrorKind::ValueError);
+    assert_eq!(
+        Value::tuple_texts(&[&["w", "1"][..], &["b", "2"][..]]),
+        Value::Texts(vec!["w\u{1f}1".to_owned(), "b\u{1f}2".to_owned()])
+    );
+    assert!(SavedState::from_bytes(b"short").is_err(), "a foreign buffer is no saved state");
+    let mut est = Estimator::new("KMeans", &Params::new()).unwrap();
+    est.fit(View::from(&sp), None, &Options::new()).unwrap();
+    has(&line(&record_last(), "array X"), &["layout=sparse", "format=csr", "rows=3", "cols=3", "nnz=3"]);
+    est.release().unwrap();
+}
