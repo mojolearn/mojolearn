@@ -3697,19 +3697,32 @@ def _function_state(name: String, keys: List[String], values: List[SchemaValue],
     var scalar_fields = List[ResultArray]()  # (the call's visible scalars: no state among them)
     var handle = _function_c(id, keys, values, _CBlock(), scalar_fields)
     var made = 0
+    var seen = String("")  # the read field's form, named by a refusal below (refusal path only reads it)
     try:
         var fields = _result_fields(handle)
         for f in range(len(fields)):  # small-loop(the RESULT's fields: a handful)
             ref field = fields[f]
             var state_out = False
+            var o_state = False  # a STATE output: two int64 words [family, handle]
             for q in range(len(plan[].layout.outputs)):  # small-loop(the function's outputs)
                 ref o = plan[].layout.outputs[q]
                 if o.name == field.name and (o.is_state or (
                         plan[].layout.result_object and field.dtype == MEMBER_I64)):
                     state_out = True
-            if state_out and len(field.data) >= 8:
-                made = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
-                    field.data.unsafe_ptr()))[len(field.data) // 8 - 1])
+                    o_state = o.is_state
+            # the handle as a caller reads it: mojolearn_result_get copies the field's ELEMENTS from its first byte
+            # (capi/tests/smoke_p3lm1.h `lm1_function`: element 0 of a scalar handle output; `lm1_state_output`:
+            # element 1 of a [family, handle] state output; python_capi `_function_call_body`: reshape(-1)[0]). A
+            # field's `data` may hold more bytes than its elements (core/result_array.mojo ResultArray), so the
+            # element is taken by the field's element count, never by its byte length (was data[len // 8 - 1]: a
+            # word past the field's one element, an address, "state <n> is not a live member state")
+            var n = field.count() if field.rank > 0 else 1
+            if state_out and n >= 1 and len(field.data) >= 8 * n:
+                var at = 1 if (n == 2 and o_state) else 0
+                made = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))[at])
+                seen = ("field '" + field.name + "' dtype " + String(field.dtype) + " rank " + String(field.rank)
+                    + " rows " + String(field.rows) + " cols " + String(field.cols) + " bytes " + String(len(field.data))
+                    + " of " + String(len(fields)) + " fields, element " + String(at))
                 break
     except error:
         verify_c_result_free(handle)
@@ -3722,7 +3735,8 @@ def _function_state(name: String, keys: List[String], values: List[SchemaValue],
     except error:
         # the refusal names the function and its answer, so the report tells a wrong read of the function's state
         # output from a refusal of a later call. Refusal path only
-        raise Error(String(error) + " (the state " + name + " answered for make " + String(k) + " of " + lane + ")")
+        raise Error(String(error) + " (the state " + name + " answered for make " + String(k) + " of " + lane + ": "
+            + seen + ")")
     return made
 
 
