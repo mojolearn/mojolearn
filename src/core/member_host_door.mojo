@@ -1367,30 +1367,43 @@ def _cw_stream_table(e: SchemaEstimator, readv: SchemaGiven, mut options: List[F
     `_fit_c_source`): an index no key names holds NaN (a weight is never NaN: admitted here), and the all-one word holds
     the count of keys that index no class (negative, fractional, past 2^24). The member then applies scikit-learn's
     absent-key rule over the source's own classes (`class_weight_dict_refused`: refused only when a class is left
-    unweighted AND a key names no class; extra keys are ignored when every class is weighted). Nothing for a text-keyed
-    dict (a text key names a label, which a source's indices are not). Once per streamed fit; a handful of keys."""
+    unweighted AND a key names no class; extra keys are ignored when every class is weighted). A text key names the
+    index whose number it spells (lane w64-r-classweight, wave54 C1: `_cw_key_is`'s rule for numeric classes, since R,
+    MATLAB and Julia String keys carry a numeric label only as text), else no index; nothing for a dict none of whose
+    keys reaches an index, as before. Once per streamed fit; a handful of keys."""
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
         ref p = e.params[j]
         if p.pack != SCHEMA_PACK_FIT_OPTION or j >= len(readv.finals) or readv.finals[j].kind != SCHEMA_VALUE_DICT:
             continue
         ref value = readv.finals[j]
-        if len(value.keys) > 0:
-            return
-        var n = len(value.numbers) // 2
+        var texts = len(value.keys) > 0
+        var n = len(value.keys) if texts else len(value.numbers) // 2
+        var first = 0 if texts else n
+        # the keys as numbers once (a text spelling no number: -1, which indexes no class)
+        var numbers = List[Float64](capacity=n)
+        for key in range(n):  # small-loop(the dict's keys)
+            if not texts:
+                numbers.append(value.numbers[key])
+                continue
+            var spelled = Int64(0)
+            var is_whole = False
+            var ok = False
+            var number = class_weight_text_key(value.keys[key], spelled, is_whole, ok)
+            numbers.append(number if ok else -1.0)
         var reach = 0
         for key in range(n):  # small-loop(the dict's keys)
-            reach = max(reach, _cw_class_index(value.numbers[key]) + 1)
+            reach = max(reach, _cw_class_index(numbers[key]) + 1)
         if reach == 0:
             return
-        _cw_weights_admitted(value, n, n)
+        _cw_weights_admitted(value, first, n)
         var weights = List[Float64](length=reach, fill=nan[DType.float64]())
         var stray = 0
         for key in range(n):  # small-loop(the dict's keys)
-            var c = _cw_class_index(value.numbers[key])
+            var c = _cw_class_index(numbers[key])
             if c < 0:
                 stray += 1
             else:
-                weights[c] = value.numbers[n + key]
+                weights[c] = value.numbers[first + key]
         member_plan_cw_option_table(options, p.index, weights, False)
         options[p.index + 2] = Float64(stray)
         return
