@@ -135,13 +135,7 @@ if(MOJOLEARN_CPP_TESTS)
 
   # (2026-12-14: the conformance runner, tests/conformance.cpp with its registry tests/registry_generated.hpp and
   # interpreter tests/member_cases_run.hpp, is deleted: the C++ adapter's test is its forms test over the stub library,
-  # tests/stub_forms.cpp and the generated tests/stub_forms_typed.cpp, built by tools/ops/adapter_forms.sh)
-  add_executable(mojolearn_cpp_runtime tests/runtime.cpp)
-  set_target_properties(mojolearn_cpp_runtime PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
-  target_compile_options(mojolearn_cpp_runtime PRIVATE ${_mojolearn_warnings})
-  target_include_directories(mojolearn_cpp_runtime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
-  target_link_libraries(mojolearn_cpp_runtime PRIVATE mojolearn_cpp)
-  target_compile_definitions(mojolearn_cpp_runtime PRIVATE
-                             MOJOLEARN_CASES_FILE="${MOJOLEARN_CAPI_DIR}/tests/conformance.cases")
-  add_test(NAME mojolearn_cpp_runtime COMMAND mojolearn_cpp_runtime)
+  # tests/stub_forms.cpp and the generated tests/stub_forms_typed.cpp, built by tools/ops/adapter_forms.sh; the hand
+  # tests over the real library, tests/runtime.cpp, went the same day: their adapter part is stub_forms.cpp's
+  # the_adapters_own_forms)
 endif()

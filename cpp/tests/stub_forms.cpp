@@ -18,6 +18,8 @@
 #include <limits>
 #include <string>
 #include <thread>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 extern "C" std::int64_t stub_last_call(char *buf, std::int64_t cap, std::int64_t *length);
@@ -387,6 +389,93 @@ void handles_and_threads() {
     }
 }
 
+// THE ADAPTER'S OWN FORMS (moved from tests/runtime.cpp, which ran over the real library only): a model is moved,
+// never copied, and freed exactly once (its destructor, a move assignment, release twice); a moved-from model refuses
+// in the core's closed words; the Value kinds and the pack as the header states them, a nested estimator its handle;
+// an Input is the caller's pointer, a view larger than its buffer is refused, a Matrix moves its one allocation and
+// copies deep.
+void the_adapters_own_forms() {
+    using mojolearn::Estimator;
+    using mojolearn::Value;
+    static_assert(!std::is_copy_constructible_v<Estimator>, "a model is never copied");
+    static_assert(!std::is_copy_assignable_v<Estimator>, "a model is never copied");
+    static_assert(std::is_nothrow_move_constructible_v<Estimator>, "a model moves");
+    const std::int64_t live = stub_live_states(), doubles = stub_double_frees();
+    {
+        Estimator km("KMeans");
+        CHECK(km.valid() && km.handle() != 0);
+        CHECK(stub_live_states() == live + 1);
+    }
+    CHECK(stub_live_states() == live);  // the destructor freed it
+    Estimator a("KMeans");
+    const std::int64_t ha = a.handle();
+    Estimator b(std::move(a));
+    CHECK(!a.valid() && a.handle() == 0);  // NOLINT(bugprone-use-after-move): the moved-from state is the test
+    CHECK(b.handle() == ha);
+    bool refused = false;
+    try {
+        (void)a.fitted_digest();  // NOLINT(bugprone-use-after-move)
+    } catch (const mojolearn::Error &e) {
+        refused = std::string(e.what()).find("has been closed") != std::string::npos;
+    }
+    CHECK(refused);
+    Estimator c("KMeans");
+    c = std::move(b);  // frees c's old state
+    CHECK(c.handle() == ha && !b.valid());  // NOLINT(bugprone-use-after-move)
+    CHECK(stub_live_states() == live + 1);
+    c.release();
+    c.release();
+    CHECK(!c.valid() && stub_live_states() == live && stub_double_frees() == doubles);
+    CHECK(mojolearn_member_free(0, 0) == 0);  // freeing handle 0 is nothing
+
+    CHECK(Value(3).kind() == MOJOLEARN_VALUE_INT && Value(3).integer() == 3);
+    CHECK(Value(3.0).kind() == MOJOLEARN_VALUE_FLOAT);
+    CHECK(Value(true).kind() == MOJOLEARN_VALUE_BOOL);
+    CHECK(Value("auto").kind() == MOJOLEARN_VALUE_TEXT);
+    CHECK(Value(mojolearn::none).kind() == MOJOLEARN_VALUE_NONE && Value().kind() == MOJOLEARN_VALUE_NONE);
+    CHECK(Value(std::int64_t{9007199254740993}).integer() == 9007199254740993);  // above 2**53: exact
+    const Value t = Value::numbers({0.0, 1.0});
+    CHECK(t.kind() == MOJOLEARN_VALUE_NUMBERS && t.integer() == 2);
+    const Value arr = Value::array({1, 2, 3, 4, 5, 6}, 3);
+    CHECK(arr.kind() == MOJOLEARN_VALUE_ARRAY && arr.integer() == 6 && arr.number() == 3.0);
+    const mojolearn::Keywords kw{{"a", 1}, {"b", 2.5}, {"c", "x"}, {"d", mojolearn::none}, {"e", true}, {"f", t}};
+    const mojolearn::detail::Pack p = mojolearn::detail::pack(kw);
+    CHECK(p.size() == 6);
+    CHECK(p.kinds()[0] == MOJOLEARN_VALUE_INT && p.integers()[0] == 1);
+    CHECK(p.kinds()[1] == MOJOLEARN_VALUE_FLOAT && p.numbers()[1] == 2.5);
+    CHECK(p.kinds()[2] == MOJOLEARN_VALUE_TEXT && std::string(p.texts()[2]) == "x");
+    CHECK(p.kinds()[3] == MOJOLEARN_VALUE_NONE && p.kinds()[4] == MOJOLEARN_VALUE_BOOL);
+    CHECK(p.kinds()[5] == MOJOLEARN_VALUE_NUMBERS && p.tuples()[5] == kw.items()[5].second.elements().data());
+    Estimator km("KMeans");
+    const Value nested(km);
+    CHECK(nested.kind() == MOJOLEARN_VALUE_ESTIMATOR && nested.integer() == km.handle());
+    const Value list = Value::estimators({{"a", km}, {"b", mojolearn::drop_step}});
+    CHECK(list.kind() == MOJOLEARN_VALUE_ESTIMATOR_LIST && list.integer() == 2);
+    CHECK(list.handles().size() == 2 && list.handles()[0] == km.handle() && list.handles()[1] == MOJOLEARN_HANDLE_DROP);
+    CHECK(list.text() == std::string("a\x1f" "b"));
+
+    const std::vector<float> x = {1, 2, 3, 4, 5, 6};
+    const mojolearn::Input v(x);
+    CHECK(v.data() == static_cast<const void *>(x.data()) && v.rank() == 1 && v.dtype() == MOJOLEARN_DTYPE_F32);
+    const mojolearn::MatrixView<const float> view(x, 2, 3);
+    const mojolearn::Input xv(view);
+    CHECK(xv.data() == static_cast<const void *>(x.data()) && xv.rows() == 2 && xv.cols() == 3);
+    refused = false;
+    try {
+        (void)mojolearn::MatrixView<const float>(x, 5, 5);
+    } catch (const mojolearn::Error &e) {
+        refused = std::string(e.what()).find("a buffer of 6 elements viewed as 5 x 5") != std::string::npos;
+    }
+    CHECK(refused);
+    mojolearn::Matrix<float> m1(2, 3);
+    float *data = m1.data();
+    mojolearn::Matrix<float> m2(std::move(m1));
+    CHECK(m2.data() == data && m1.empty() && m1.data() == nullptr);  // NOLINT(bugprone-use-after-move)
+    m2[0] = 1.5f;
+    const mojolearn::Matrix<float> m3(m2);
+    CHECK(m3.data() != m2.data() && m3[0] == 1.5f);
+}
+
 }  // namespace
 
 int main() {
@@ -399,7 +488,7 @@ int main() {
         {"the_sizing_call_carries_each_arrays_dtype", the_sizing_call_carries_each_arrays_dtype},
         {"keywords_sent", keywords_sent}, {"a_fits_y_vector_against_a_matrix", a_fits_y_vector_against_a_matrix},
         {"a_model_from_bytes_and_from_a_path", a_model_from_bytes_and_from_a_path},
-        {"handles_and_threads", handles_and_threads}};
+        {"handles_and_threads", handles_and_threads}, {"the_adapters_own_forms", the_adapters_own_forms}};
     for (const auto &t : tests) {
         const int before = failures;
         try {
