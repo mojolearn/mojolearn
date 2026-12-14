@@ -732,6 +732,18 @@ FAST_ONLY = [
     ("mixture/checks/estep.mojo", "fast_estep_kernel", "GMM_FAST_ESTEP (NUMERIC_FAST)"),
     ("mixture/checks/mstep.mojo", "fast_resp_colsums_partial_kernel", "GMM_FAST_GRAM (NUMERIC_FAST)"),
     ("umap/optimizer_fast.mojo", "*", "optimize_layout / optimize_sparse_layout return the IDENTICAL arm first under NUMERIC_IDENTICAL"),
+    # lane w95-census-a (2026-12-14, census job cpc1-0018), each gate read by hand:
+    ("hierarchy/impl/cluster/detail/fast_mma_boruvka.mojo", "*", "SL_FAST_BORUVKA (NUMERIC_FAST and Apple): reached "
+     "only from fast_boruvka.mojo's fast_euclidean_mst"),
+    ("x_decomp/fa_fast.mojo", "*", "FA_FAST_APPLE (fa_fast.mojo:94, FAST builds only): DevDecomp.fa_flags is 0 "
+     "otherwise (decomp_owner_dev.mojo:102), so fa_owner.mojo:156 never calls fa_gram"),
+    ("glm/impl/qn/glm_base.mojo", "qn_block_eval_kernel", "QN_FAST_BLOCKS (glm_base.mojo:325, FAST builds only): "
+     "qn_blocks_applies is False otherwise"),
+    ("glm/impl/qn/glm_base.mojo", "qn_block_fold_kernel", "QN_FAST_BLOCKS (glm_base.mojo:325, FAST builds only)"),
+    ("x_linear/cls1_fast.mojo", "*", "C1_FAST_APPLE (cls1_fast.mojo:49, FAST builds only): BAYES_CLS1_PARTS gates "
+     "x_linear/device.mojo:5818 c1parts, ARD_CLS1_PARTS gates ard_grid.mojo:261 g_pp"),
+    ("x_linear/fast_gram.mojo", "*", "every caller under a FAST comptime gate (XL_RIDGE_FAST_GRAM, CF_RIDGE_GRAM, "
+     "CF_XLINEAR_GRAM_ROUTES, ARD_CLS1_STATS, x_prep's GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL)"),
 ]
 
 
@@ -745,6 +757,20 @@ FAST_ONLY_SIDECARS = [
     (r"_cholesky_checks_fast_trsm_", "FAST_CHO_SOLVE / CHOL_FAST_APPLE (NUMERIC_FAST)"),
     (r"_umap_optimizer_fast_", "optimize_layout / optimize_sparse_layout return the IDENTICAL arm first"),
     (r"_(gemv|gevm)_|_matmul_kernel_naive_", "MAX linalg gemv/matmul, reached only by FAST routes"),
+    # lane w95-census-a (2026-12-14, census job cpc1-0018), each gate read by hand:
+    (r"_x_decomp_fa_fast_", "FA_FAST_APPLE (x_decomp/fa_fast.mojo:94; fa_flags is 0 outside FAST, decomp_owner_dev.mojo:102)"),
+    (r"_glm_impl_qn_glm_base_qn_bloc", "QN_FAST_BLOCKS (glm/impl/qn/glm_base.mojo:325; qn_blocks_applies False outside FAST)"),
+    (r"_x_linear_cls1_fast_", "C1_FAST_APPLE (x_linear/cls1_fast.mojo:49; BAYES_CLS1_PARTS / ARD_CLS1_PARTS)"),
+    (r"_x_linear_fast_gram_", "x_linear/fast_gram.mojo: every caller under a FAST comptime gate"),
+    # The sidecar stem of every kernel of hierarchy/impl/cluster/detail/ truncates to the same prefix, so these are the
+    # eight fb_nearest_other_kernel[DM in 8,16,32,64; MR] instantiations of fast_boruvka.mojo by their hash (the fused
+    # counts 7/15/31/63 and 28/60 are DM - 1 and PPT-blocked DM with 0 explicit fma; no identical kernel of the
+    # directory has 0 fma off). Reached only under SL_FAST_BORUVKA (single_linkage.mojo:53, NUMERIC_FAST and Apple):
+    # hierarchy's call is a comptime if there, hdbscan's (hdbscan/impl/cluster/detail/single_linkage.mojo:197) a
+    # runtime `use_fast` that stays False outside it. A changed kernel gets a new hash and is a site again.
+    (r"_hierarchy_impl_cluster_detail6A6A6A6A6A6A_(05915fac442a4042|2d3fd220281631e9|50f0a89ce1959c8f|"
+     r"7f0b6e6191fcb1ce|c83a4a54ff0c0b52|d60db2cf45af6169|dc422796b7fcc7b4|f309d7b996ceec05)\.",
+     "SL_FAST_BORUVKA (fast_boruvka.mojo fb_nearest_other_kernel; single_linkage.mojo:53)"),
 ]
 
 
