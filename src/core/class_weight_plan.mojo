@@ -12,8 +12,8 @@ def class_weight_text_key(text: String, mut whole: Int64, mut is_whole: Bool, mu
     numeric class whose number it spells ("3", "+3", "3.0", "3e0" name 3 and 3.0, as the numeric key 3 does), admitted
     here once for every language. (Lane w80-r-adapter: asked only for a dict of R's NAMES, SCHEMA_DICT_NAMES; a str
     key of a language that has numeric keys, Python, Julia, MATLAB, names no numeric class, as scikit-learn.) Audit
-    w64a-keys-runner: the key is read EXACTLY, never rounded, so it names a class only when its decimal value IS that class's value: the grammar is [+-] digits [. digits] [(e|E) [+-] digits] (at
-    least one mantissa digit; no space, no hex, no 'nan' / 'inf', nothing else); a whole value of int64's range is
+    w64a-keys-runner: the key is read EXACTLY, never rounded, so it names a class only when its decimal value IS that
+    class's value: the grammar is [+-] digits [. digits] [(e|E) [+-] digits] (at least one mantissa digit; no space, no hex, no 'nan' / 'inf', nothing else); a whole value of int64's range is
     `whole` (`is_whole`; an int64 class compares exactly, past 2^53 too; a float class only when it is that integer
     exactly); a fractional value is returned only when it is a double exactly (its decimal mantissa divisible by 5^d, d
     its decimal places, and the quotient below 2^53), else it names no class (was: the stdlib's `atof`, whose rounded
