@@ -449,7 +449,11 @@ def _cephes_logf_core(t: Float32, e: Int) -> Float32:
     p = _fma_f32(p, t, Float32(3.3333331174e-1))
 
     var tz = t * z
-    var y = tz * p
+    # Pinned (audit w96a-numerics, 2026-12-14, contraction census): `tz * p` is the addend of the fma chain that ends
+    # in `t + y`; a backend that fuses through an fma chain (LLVM's fadd(fma(a, b, fma(c, d, x*q)), g) fold) would
+    # round it once. No census site shows it fused today, so the words do not move; the pin keeps it no compiler's
+    # choice. `tz = t * z` only feeds this product.
+    var y = pinned_mul_f32(tz, p)
     var ef = Float32(e)  # exact, |e| <= 150
     y = _fma_f32(ef, Float32(-2.12194440e-4), y)
     y = _fma_f32(Float32(-0.5), z, y)
@@ -1381,7 +1385,10 @@ def _cephes_erfcf_ge1(a: Float32) -> Float32:
         p = _fma_f32(p, y, Float32(-2.820767439740514e-1))
         p = _fma_f32(p, y, Float32(5.641895067754075e-1))
     var t = _ftz_always(z * q)
-    var r = _ftz_always(t * p)
+    # Pinned (audit w96a-numerics, 2026-12-14, contraction census): `t * p` feeds `2 - r` here and every caller's
+    # `1 - erfc` / `0.5 * erfc`; only the bit-test flush stood between them, and a backend that proves the flush a no-op
+    # could fuse across it. No census site shows it fused today (the words do not move); now no compiler's choice.
+    var r = _ftz_always(pinned_mul_f32(t, p))
     if a < Float32(0.0):
         r = Float32(2.0) - r
     return r
