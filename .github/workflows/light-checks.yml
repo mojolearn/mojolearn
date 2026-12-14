@@ -97,7 +97,10 @@ jobs:
         # the Python adapter's C declarations became generated from the header (_generated_constants.C_SIGNATURES), so
         # the step failed on a missing file and checked nothing. What it checked is now the generators' agreement: the
         # same chain as merge_checks.sh `schema` (stdlib only, no Mojo)
+        # lane w141 (2026-12-14): capi/mojolearn_core.h is generated too (tools/ops/gen_core_header.py, from
+        # capi/mojolearn_core_header.json and the library's @export functions); first, as the adapter templates read it
         run: |
+          python3 tools/ops/gen_core_header.py --check
           python3 tools/ops/gen_member_schema.py --check
           python3 tools/ops/gen_function_schema.py --check
           python3 tools/ops/gen_adapters.py --check

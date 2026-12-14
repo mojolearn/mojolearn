@@ -38,7 +38,10 @@
 #   pypi      tools/ops/check_pypi_in_adapter.py                count = offending lines (PyPI is the Python
 #             adapter's, lane RELSPLIT: no file outside python_capi/, docs/, docs-site/ names the package-index
 #             publication unless it is on the check's explicit reasoned list)
-#   schema    tools/ops/gen_member_schema.py --check            count = generated files that differ from
+#   schema    tools/ops/gen_core_header.py --check              count = generated files that differ from their
+#             sources: first capi/mojolearn_core.h against capi/mojolearn_core_header.json and the library root's
+#             @export functions (a data problem counts the header as differing; lane w141); then
+#             tools/ops/gen_member_schema.py --check against
 #             core/schema/*.json (core/member_schema_table.mojo, capi/mojolearn_estimators.h, the manifest
 #             capi/mojolearn_api.json), an invalid JSON, or a Python signature that differs from the schema's;
 #             then tools/ops/gen_function_schema.py --check (core/function_schema_table.mojo,
@@ -122,8 +125,8 @@ run_one() {
         core) bash tools/ops/core_only_build.sh --stage-only core/tests/core_member_smoke.mojo ;;
         capi) python3 tools/ops/check_capi_header.py ;;
         pypi) python3 tools/ops/check_pypi_in_adapter.py ;;
-        schema) python3 tools/ops/gen_member_schema.py --check && python3 tools/ops/gen_function_schema.py --check \
-                    && python3 tools/ops/gen_adapters.py --check ;;
+        schema) python3 tools/ops/gen_core_header.py --check && python3 tools/ops/gen_member_schema.py --check \
+                    && python3 tools/ops/gen_function_schema.py --check && python3 tools/ops/gen_adapters.py --check ;;
         formats) python3 tools/ops/gen_import_formats.py --check ;;
         layering) python3 tools/ops/check_layering.py ;;
         versions) python3 tools/ops/check_versions.py ;;
@@ -169,7 +172,8 @@ for name in "${names[@]}"; do
         names) count=$(sed -n 's/.*(not in base: \([0-9][0-9]*\)).*/\1/p' "$log" | tail -n 1) ;;
         hand) count=$(sed -n 's/^check_hand_numbers: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
         adapter) count=$(grep -c '^  ' "$log") ;;
-        schema) count=$(sed -n -e 's/^gen_member_schema: .*, \([0-9][0-9]*\) files differ.*/\1/p' \
+        schema) count=$(sed -n -e 's/^gen_core_header: .*, \([0-9][0-9]*\) files differ.*/\1/p' \
+                    -e 's/^gen_member_schema: .*, \([0-9][0-9]*\) files differ.*/\1/p' \
                     -e 's/^gen_function_schema: .*, \([0-9][0-9]*\) files differ.*/\1/p' "$log" \
                     | awk '{ s += $1; n++ } END { if (n) print s }') ;;
         formats) count=$(sed -n 's/^gen_import_formats: \([0-9][0-9]*\) files differ.*/\1/p' "$log" | tail -n 1) ;;

@@ -326,7 +326,11 @@ def main(argv=None):
     for p in problems:
         print("CORE_HEADER %s" % p)
     if problems:
-        print("gen_core_header: %d problems; %s not written" % (len(problems), HEADER))
+        # the summary line tools/ops/merge_checks.sh reads (`schema`): a header that cannot be made counts as differing
+        functions = sum(1 for item in data.get("items", []) if isinstance(item, dict) and "function" in item) \
+            if isinstance(data, dict) and isinstance(data.get("items"), list) else 0
+        print("gen_core_header: %d functions, %d problems, 1 files differ (%s not written)" % (
+            functions, len(problems), HEADER))
         return 1
     text = render(data)
     path = src / HEADER
