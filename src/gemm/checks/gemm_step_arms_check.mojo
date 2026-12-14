@@ -113,7 +113,8 @@ from std.memory import bitcast, stack_allocation
 from std.os import getenv, setenv
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
-from checks.numerics import ftz, numeric_mode_name
+from checks.kernel_matrix import COLUMN_AMD, COLUMN_APPLE, TARGET_COLUMN
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, numeric_mode_name
 from gemm.checks.gemm_identical import (
     ANY_SABOTAGE,
     GEMM_KSPLIT_BRIEF_SLACK,
@@ -152,6 +153,8 @@ from gemm.checks.gemm_identical import (
     GEMM_KSPLIT_DEFAULT_S,
     GEMM_KSPLIT_RPT,
     PLAN_FLAT,
+    PLAN_SPLIT_64_4X4,
+    PLAN_TUNED_64_4X4,
     PLAN_TUNED_128_8X8,
     TUNED_FOLD_SLOTS,
     TUNED_TC,
@@ -245,6 +248,92 @@ comptime GROUP_NC = 4
 # (no reading, ksplit_leaf, fold blocks) run on every build.
 comptime HAND_COUNT_SLACK = GEMM_KSPLIT_SLACK == GEMM_KSPLIT_BRIEF_SLACK
 comptime DEFAULT_ROW_ON = 132
+
+# THE TILE PLAN PER COLUMN, DERIVED BY HAND (lane w71-gemm-columns, 2026-12-14).
+# The group rule (brief section 4, rule 1) takes a call only where
+# `choose_gemm_plan_tiles` answers PLAN_TUNED_128_8X8, so every hand count
+# below is the brief's count where this column's chooser gives the 128x128
+# tile and 0 where it does not. Which plan each column's chooser gives is
+# written here from its rules in gemm_identical.mojo (`choose_gemm_plan_tiles`),
+# at the column defaults (no MOJOLEARN_GEMM_SPLIT_CELLS, no
+# MOJOLEARN_IDN_GEMM_SPLIT_MIN_LEAVES), for the LM calls at 2048 tokens,
+# d_model 768, d_ff 2048, vocab 50257 and leaf 128 (P = 6, 16, 393 at
+# k = 768, 2048, 50257), and never read back from the chooser, so a chooser
+# change shows as a failure here and not as a silent new expectation. The
+# BITS are not derived from this: every launch is still compared word for
+# word with the old 128x128 plan forced by name, and the host column runs
+# the same check with the brief's full counts.
+#
+#   NVIDIA, CPU (host) and every other column: the split plans need
+#     m n <= 128 K cells (GEMM_SPLIT_CELLS_DEFAULT); the smallest LM output is
+#     768 x 768 = 589,824 and the default rows' 257 x 520 = 133,640, both
+#     over it, and every one has both sides >= 256 = 2 x TUNED_BM_WIDE, so
+#     all take PLAN_TUNED_128_8X8. (The NVIDIA step-down to 64 or 32,
+#     `gemm_tile_step_down`, runs after the rule, in `choose_gemm_plan`.)
+#   AMD (COLUMN_AMD): the split cap is 1 M cells (1,048,576). With P >= 4
+#     and both sides >= 64 an output at or under it takes PLAN_SPLIT_64_4X4.
+#     LM: only proj_dB, 768 x 768 x 2048 (589,824 cells, P = 16, workspace
+#     9.4 M floats under the 64 M cap); every other LM output is at least
+#     2048 x 768 = 1,572,864 cells. Default rows: 257 x 520 and 520 x 257 at
+#     k = 1000 (P = 8, 133,640 cells, 1.07 M floats); k = 128, 129, 300 have
+#     P = 1, 2, 3 < 4 and keep the 128x128 tile.
+#   Apple, `identical` (the narrow-side band rule, model width 512..1024):
+#     m >= 1024 with min(n, k) in the band, or m in the band with n >= 512
+#     and k >= 1024, takes PLAN_TUNED_64_4X4. Every LM call qualifies: m =
+#     2048 or 50257 with min(n, k) = 768 (proj_fwd, proj_dA, gateup_*,
+#     down_fwd, down_dA, head_*), or m = 768 with n >= 768 and k = 2048
+#     (proj_dB, down_dB). The legacy d_model-768 rule
+#     (MOJOLEARN_LEGACY_SHAPE_APPLE_PLAN64) gives the same twelve. Default
+#     rows: m is 257 (not in the band) or 520 with n = 257 < 512, so both
+#     keep the 128x128 tile.
+comptime _HAND_APPLE_NARROW = (
+    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and TARGET_COLUMN == COLUMN_APPLE
+)
+comptime _HAND_AMD_SPLIT_1M = TARGET_COLUMN == COLUMN_AMD
+#: LM call index of proj_dB (`gemm_step_lm_call_name`: proj_fwd, proj_dA, proj_dB, ...).
+comptime _LM_PROJ_DB = 2
+
+
+def _lm_hand_tile_plan(i: Int) -> Int:
+    """The plan `choose_gemm_plan_tiles` gives LM call `i` on this build's
+    column, from the hand derivation above."""
+    comptime if _HAND_APPLE_NARROW:
+        return PLAN_TUNED_64_4X4
+    comptime if _HAND_AMD_SPLIT_1M:
+        if i == _LM_PROJ_DB:
+            return PLAN_SPLIT_64_4X4
+    return PLAN_TUNED_128_8X8
+
+
+def _lm_hand_count(i: Int, brief: Int) -> Int:
+    """The brief's hand count for LM call `i` where this column's chooser
+    gives the 128x128 tile, else 0 (rule 1 declines the call)."""
+    if _lm_hand_tile_plan(i) == PLAN_TUNED_128_8X8:
+        return brief
+    return 0
+
+
+def _default_hand_tile_plan(k: Int) -> Int:
+    """The plan `choose_gemm_plan_tiles` gives the default rows' 257 x 520
+    and 520 x 257 outputs at `k` on this build's column (derivation above)."""
+    comptime if _HAND_AMD_SPLIT_1M:
+        if contract_partition(k)[1] >= 4:
+            return PLAN_SPLIT_64_4X4
+    return PLAN_TUNED_128_8X8
+
+
+def _print_hand_columns():
+    """One line naming which LM calls the hand counts decline on this column."""
+    var declined = String("")
+    for i in range(GEMM_STEP_LM_CALLS):
+        if _lm_hand_tile_plan(i) != PLAN_TUNED_128_8X8:
+            declined += " " + gemm_step_lm_call_name(i) + "=" + gemm_plan_name(_lm_hand_tile_plan(i))
+    if declined.byte_length() == 0:
+        declined = String(" none")
+    print(
+        "hand counts on this column: every LM call takes the brief's count except those whose"
+        + " hand-derived tile plan is not 128x128 (count 0):" + declined
+    )
 
 
 def _trial_hint() -> String:
@@ -798,7 +887,8 @@ def check_kpack_rule_hand_counts(mut failures: List[String]) raises:
     """`gemm_step_kpack_rule` at the 128x128 tile must equal
     `gemm_step_ksplit_rule` at the twelve LM calls, at `S = 132` and at no
     reading; on the 128x256 tile at `S = 132` it must give brief section
-    4.2's hand counts. Host only."""
+    4.2's hand counts (0 where this column's chooser gives the call another
+    tile than 128x128, `_lm_hand_count`). Host only."""
     comptime TR = TUNED_TPB // TUNED_TC
     var want_wide: List[Int] = [1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 32, 0]
     # The 128x128 tile `gemm_step_ksplit_rule` counts (`_ksplit_tiles`), NOT
@@ -820,11 +910,12 @@ def check_kpack_rule_hand_counts(mut failures: List[String]) raises:
         var p0 = gemm_step_kpack_rule(m, n, k, 0, bm, bn)
         var k0 = gemm_step_ksplit_rule(m, n, k, 0, True)
         var w132 = gemm_step_kpack_rule(m, n, k, 132, GEMM_KPACKW_BM, GEMM_KPACKW_BN)
+        var ww = _lm_hand_count(i, want_wide[i])
         print(
             "RULE_KPACK " + gemm_step_lm_call_name(i) + " " + op_name(call[0]) + " " + String(m) + "x"
             + String(n) + "x" + String(k) + " kpack(S=132)=" + String(p132) + " ksplit(S=132)="
             + String(k132) + " kpack(S=0)=" + String(p0) + " ksplit(S=0)=" + String(k0)
-            + " kpack_wide(S=132)=" + String(w132) + " (brief " + String(want_wide[i]) + ")"
+            + " kpack_wide(S=132)=" + String(w132) + " (hand " + String(ww) + ")"
         )
         if p132 != k132 or p0 != k0:
             failures.append(
@@ -832,10 +923,10 @@ def check_kpack_rule_hand_counts(mut failures: List[String]) raises:
                 + " and " + String(p0) + " where gemm_step_ksplit_rule gives " + String(k132) + " and "
                 + String(k0)
             )
-        if HAND_COUNT_SLACK and w132 != want_wide[i]:
+        if HAND_COUNT_SLACK and w132 != ww:
             failures.append(
                 "RULE_KPACK " + gemm_step_lm_call_name(i) + ": kpack_wide(S=132)=" + String(w132)
-                + " (brief " + String(want_wide[i]) + ")"
+                + " (hand " + String(ww) + ")"
             )
     print("check_kpack_rule_hand_counts: " + String(len(failures) - before) + " failures (slack=" + String(GEMM_KSPLIT_SLACK) + ", wide hand counts compared: " + String(HAND_COUNT_SLACK) + ")")
 
@@ -972,6 +1063,13 @@ def check_kfold_rule_hand_counts(mut failures: List[String]) raises:
         var n = call[2]
         var k = call[3]
         var cname = gemm_step_lm_call_name(i)
+        # This column's hand counts (the derivation above `_lm_hand_tile_plan`):
+        # the brief's where the chooser gives the 128x128 tile, else 0. The
+        # fold block count reads only `m n` and stays the brief's everywhere.
+        var hv = _lm_hand_count(i, want_v[i])
+        var hleaf = _lm_hand_count(i, want_leaf[i])
+        var hgv = _lm_hand_count(i, want_groups_v[i])
+        var hgleaf = _lm_hand_count(i, want_groups_leaf[i])
         var p_count = contract_partition(k)[1]
         var gv = gemm_step_kfold_rule(GEMM_GEOM_KFOLDV, m, n, k, 132)
         var gf = gemm_step_kfold_rule(GEMM_GEOM_KFOLDV_LEAF, m, n, k, 132)
@@ -999,16 +1097,16 @@ def check_kfold_rule_hand_counts(mut failures: List[String]) raises:
                 "RULE_KFOLD " + cname + ": kfoldv=" + String(gv) + " (ksplit rule " + String(kv)
                 + "), kfoldv_leaf=" + String(gf) + " (ksplit_leaf rule " + String(kf) + ")"
             )
-        if (HAND_COUNT_SLACK and gv != want_v[i]) or gf != want_leaf[i]:
+        if (HAND_COUNT_SLACK and gv != hv) or gf != hleaf:
             failures.append(
-                "RULE_KFOLD " + cname + ": kfoldv=" + String(gv) + " (brief " + String(want_v[i])
-                + "), kfoldv_leaf=" + String(gf) + " (brief " + String(want_leaf[i]) + ")"
+                "RULE_KFOLD " + cname + ": kfoldv=" + String(gv) + " (hand " + String(hv)
+                + "), kfoldv_leaf=" + String(gf) + " (hand " + String(hleaf) + ")"
             )
-        if (HAND_COUNT_SLACK and groups_v != want_groups_v[i]) or groups_f != want_groups_leaf[i]:
+        if (HAND_COUNT_SLACK and groups_v != hgv) or groups_f != hgleaf:
             failures.append(
-                "RULE_KFOLD " + cname + ": groups kfoldv=" + String(groups_v) + " (brief "
-                + String(want_groups_v[i]) + "), kfoldv_leaf=" + String(groups_f) + " (brief "
-                + String(want_groups_leaf[i]) + ")"
+                "RULE_KFOLD " + cname + ": groups kfoldv=" + String(groups_v) + " (hand "
+                + String(hgv) + "), kfoldv_leaf=" + String(groups_f) + " (hand "
+                + String(hgleaf) + ")"
             )
         if (HAND_COUNT_SLACK and groups_v > GEMM_KFOLD_MAX_GROUPS) or groups_f > GEMM_KFOLD_MAX_GROUPS:
             failures.append(
@@ -1032,9 +1130,15 @@ def check_group_rule_hand_counts(mut failures: List[String]) raises:
     DEVIATION 2595: the shipped default's rule
     (`gemm_default_ksplit_leaves_at`) must give the `ksplit` hand counts at
     row 132 and 0 at every call at row 0; the column's own answer is
-    printed beside them."""
+    printed beside them.
+
+    The brief's counts are the 128x128 tile's; on a column whose chooser
+    gives another tile to a call (AMD's 1 M split cap, Apple's narrow-side
+    band) rule 1 declines it and the hand count there is 0
+    (`_lm_hand_count`; the derivation per column is above it)."""
     var want_ksplit: List[Int] = [1, 1, 1, 0, 2, 2, 2, 0, 2, 0, 64, 0]
     var want_leaf: List[Int] = [1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 16, 0]
+    _print_hand_columns()
     var before = len(failures)
     for i in range(GEMM_STEP_LM_CALLS):
         var call = gemm_step_lm_call(i)
@@ -1046,6 +1150,9 @@ def check_group_rule_hand_counts(mut failures: List[String]) raises:
         var gd_on = gemm_default_ksplit_leaves_at(m, n, k, DEFAULT_ROW_ON)
         var gd_off = gemm_default_ksplit_leaves_at(m, n, k, 0)
         var gd_col = gemm_default_ksplit_leaves(m, n, k)
+        # This column's hand counts (the derivation above `_lm_hand_tile_plan`).
+        var hk = _lm_hand_count(i, want_ksplit[i])
+        var hleaf = _lm_hand_count(i, want_leaf[i])
         print(
             "RULE " + gemm_step_lm_call_name(i) + " " + op_name(call[0]) + " " + String(m) + "x"
             + String(n) + "x" + String(k) + " ksplit(S=132)=" + String(gk) + " ksplit_leaf="
@@ -1053,16 +1160,16 @@ def check_group_rule_hand_counts(mut failures: List[String]) raises:
             + " default(row=0)=" + String(gd_off) + " default(column row="
             + String(GEMM_KSPLIT_DEFAULT_S) + ")=" + String(gd_col)
         )
-        if (HAND_COUNT_SLACK and gk != want_ksplit[i]) or gf != want_leaf[i]:
+        if (HAND_COUNT_SLACK and gk != hk) or gf != hleaf:
             failures.append(
-                "RULE " + gemm_step_lm_call_name(i) + ": ksplit(S=132)=" + String(gk) + " (brief "
-                + String(want_ksplit[i]) + "), ksplit_leaf=" + String(gf) + " (brief "
-                + String(want_leaf[i]) + ")"
+                "RULE " + gemm_step_lm_call_name(i) + ": ksplit(S=132)=" + String(gk) + " (hand "
+                + String(hk) + "), ksplit_leaf=" + String(gf) + " (hand "
+                + String(hleaf) + ")"
             )
-        if (HAND_COUNT_SLACK and gd_on != want_ksplit[i]) or gd_off != 0:
+        if (HAND_COUNT_SLACK and gd_on != hk) or gd_off != 0:
             failures.append(
                 "RULE " + gemm_step_lm_call_name(i) + ": default(row=" + String(DEFAULT_ROW_ON)
-                + ")=" + String(gd_on) + " (brief " + String(want_ksplit[i]) + "), default(row=0)="
+                + ")=" + String(gd_on) + " (hand " + String(hk) + "), default(row=0)="
                 + String(gd_off) + " (must be 0: the row turns the default off)"
             )
     print("check_group_rule_hand_counts: " + String(len(failures) - before) + " failures (slack=" + String(GEMM_KSPLIT_SLACK) + ", S=132 hand counts compared: " + String(HAND_COUNT_SLACK) + ")")
@@ -1289,12 +1396,13 @@ def check_default_dispatch(ctx: DeviceContext, mut failures: List[String]) raise
 
     Shapes: 257x520 and 520x257 (the ragged outputs over the tuned plans'
     128 K-cell floor, so `choose_gemm_plan_tiles`, the chooser the group
-    rule reads, answers PLAN_TUNED_128_8X8; the shipped `choose_gemm_plan`
-    may step a plain tuned tile down after the rule), all
+    rule reads, answers PLAN_TUNED_128_8X8, except on AMD at `k = 1000`,
+    where the 1 M split cap gives PLAN_SPLIT_64_4X4; the shipped
+    `choose_gemm_plan` may step a plain tuned tile down after the rule), all
     three ops, `k` in {128, 129, 300, 1000} under the flop budget (P = 1, 2,
     3, 8; the M4's 50 M budget stops before 1000). At row 132 the rule takes
-    every case with `P >= 2` (15 tiles, one leaf per group) and declines
-    `P = 1`.
+    every case with `P >= 2` on the 128x128 tile (15 tiles, one leaf per
+    group) and declines `P = 1` and, on AMD, `k = 1000`.
 
     Per case, after FLAT is held to the old plan:
 
@@ -1372,13 +1480,20 @@ def check_default_dispatch(ctx: DeviceContext, mut failures: List[String]) raise
                 )
                 # The tile chooser the group rule reads, not `choose_gemm_plan`:
                 # the shipped dispatcher steps a plain tuned tile down AFTER the
-                # rule (gemm_tile_step_down, 812b08150c: the NVIDIA column's
-                # 1024-block minimum gives 257x520 a 32x32 tile), on purpose.
+                # rule (gemm_tile_step_down, 812b08150c: below the NVIDIA
+                # column's block floor, 192 on the L40S, 257x520 at k <= 512
+                # runs a 32x32 tile), on purpose. The plan is held to the one
+                # derived by hand for this column (`_default_hand_tile_plan`:
+                # 128x128, except AMD's SPLIT_64 at k = 1000 under its 1 M
+                # split cap); the bits below are held to the old plan forced
+                # by name either way.
                 var tiles_plan = choose_gemm_plan_tiles(m, n, k)
-                if tiles_plan != PLAN_TUNED_128_8X8:
+                var want_tiles = _default_hand_tile_plan(k)
+                if tiles_plan != want_tiles:
                     failures.append(
                         tag + ": choose_gemm_plan_tiles returns " + gemm_plan_name(tiles_plan)
-                        + ", not the 128x128 plan this check is built on"
+                        + ", not " + gemm_plan_name(want_tiles)
+                        + ", the plan derived by hand for this column"
                     )
                 _run(ctx, dc, da, db, dw, hexp, op, m, n, k, RUN_PLAN, PLAN_TUNED_128_8X8, False)
                 var left = gemm_step_poison_left(hexp, mn)
@@ -1575,11 +1690,18 @@ def check_lm_calls(ctx: DeviceContext, mut failures: List[String]) raises:
         var cname = gemm_step_lm_call_name(i)
         # The tile chooser the group rule reads (see check_default_dispatch):
         # `choose_gemm_plan` steps head_dA down to 64x64 on NVIDIA on purpose.
+        # Held to the plan derived by hand for this column
+        # (`_lm_hand_tile_plan`): the brief's section 2 table names 128x128,
+        # which NVIDIA and the host column give at every call; AMD gives
+        # proj_dB SPLIT_64 (1 M split cap) and Apple gives every call 64x64
+        # (the narrow-side band). The bits are held to the old 128x128 plan
+        # forced by name on every column below.
         var plan = choose_gemm_plan_tiles(m, n, k)
-        if plan != PLAN_TUNED_128_8X8:
+        var want_plan = _lm_hand_tile_plan(i)
+        if plan != want_plan:
             failures.append(
                 "LM " + cname + ": choose_gemm_plan_tiles returns " + gemm_plan_name(plan)
-                + ", not the 128x128 plan the brief's section 2 table names"
+                + ", not " + gemm_plan_name(want_plan) + ", the plan derived by hand for this column"
             )
         var counts = gemm_step_operand_counts(m, n, k)
         var nws = identical_gemm_workspace_max_floats(m, n, k)
