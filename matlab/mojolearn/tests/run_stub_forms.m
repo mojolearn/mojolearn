@@ -7,7 +7,7 @@ function rc = run_stub_forms()
 %   directory of its own and builds the MEX with build_mojolearn, MOJOLEARN_LIB_DIR naming that directory). No
 %   estimator math, no fixture: what the adapter SENDS is checked in the stub's record of the call (stub.echo's TEXT
 %   output: the MEX reaches no symbol outside the header), what it READS in the canned answers of the stub's functions.
-%   Not part of run_tests (its run is unchanged):
+%   The MATLAB adapter's one test (tools/ops/adapter_forms.sh runs it):
 %       octave --no-gui --eval "addpath('matlab/mojolearn/tests'); exit(run_stub_forms())"
 %
 %   What it cannot catch: anything the core computes or decides (that stays with the conformance cases).

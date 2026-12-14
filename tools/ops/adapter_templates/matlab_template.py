@@ -22,10 +22,11 @@ Writes, from capi/mojolearn_api.json and the member and function conformance of 
     matlab/mojolearn/+mojolearn/[+<module>/]<function>.m      one function file per offered public function
                                                               (mojolearn.metrics.r2_score(...)); a constant is a
                                                               function of no argument (mojolearn.astro.GM_EARTH)
-    (lane adapters-thin Layer 3: no generated case file: tests/run_tests.m reads src/capi/tests/conformance.cases)
+    (no generated case file; 2026-12-14: tests/run_tests.m, which replayed src/capi/tests/conformance.cases, is
+    deleted: the adapter's test is its forms test over the stub library, tests/run_stub_forms.m)
 
 The runtime is hand-written and generic: matlab/mojolearn/+mojolearn/Model.m and the MEX gateway
-matlab/mojolearn/private/mojolearn_mex.c; tests/run_tests.m replays the generated cases. What this template knows is
+matlab/mojolearn/private/mojolearn_mex.c. What this template knows is
 MATLAB's idiom only: MATLAB's names (an identifier of at most 63 characters, not a keyword, one file per name in a
 case-insensitive file system), the runtime's own names a generated name must not take, Python's protocol methods as
 MATLAB methods (PROTOCOL_NAMES), and the literal forms of MATLAB values. Every name the rules leave out is listed with
