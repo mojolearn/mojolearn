@@ -103,7 +103,6 @@
 #define ML_EXT ".so"
 #endif
 
-#define ML_NAME_CAP 256
 #define ML_PATH_CAP 4096
 #define ML_ERR_CAP 4096
 #define ML_SEP '\x1f'
@@ -242,7 +241,8 @@ typedef struct ml_kept_form {
 typedef struct ml_est {
     int64_t family, state, mask;
     pthread_mutex_t lock;
-    char cls[ML_NAME_CAP];          /* the Python class name the core answers for the state, read once */
+    char *cls;                      /* the Python class name the core answers for the state, read once, whole
+                                       (malloc'd at the length the core answers; "" when it answers none) */
     lean_object **kept;             /* Lean arrays LENT to the core (MOJOLEARN_VALUE_LENT): alive while the state is */
     size_t nkept, capkept;
     /* lane lean4b: the named values the model was made with (and set_params gave since), an Array (String x Value):
@@ -267,6 +267,7 @@ static void ml_est_finalize(void *p) {
     if (e->given != NULL) lean_dec(e->given);
     if (e->held != NULL) lean_dec(e->held);
     pthread_mutex_destroy(&e->lock);
+    free(e->cls);
     free(e);
 }
 
@@ -323,8 +324,17 @@ static lean_object *ml_est_wrap(int64_t family, int64_t state, lean_object *cons
     e->state = state;
     pthread_mutex_init(&e->lock, NULL);
     if (ml_member_capabilities(family, state, &e->mask, NULL, NULL) != 0) e->mask = 0;
+    /* THE TEXT BUFFER PROTOCOL: the length asked first (buf NULL), the name read whole: no cap of the adapter's own */
     int64_t len = 0;
-    if (ml_estimator_class(state, e->cls, (int64_t)sizeof e->cls, &len) != 0) e->cls[0] = '\0';
+    if (ml_estimator_class(state, NULL, 0, &len) != 0 || len < 0) len = 0;
+    e->cls = (char *)malloc((size_t)len + 1);
+    if (e->cls == NULL) {
+        ml_est_finalize(e);
+        ml_fail("out of memory for an estimator's class name");
+        return NULL;
+    }
+    e->cls[0] = '\0';
+    if (len > 0 && ml_estimator_class(state, e->cls, len + 1, &len) != 0) e->cls[0] = '\0';
     for (size_t i = 0; i < nlent; i++) {
         if (!ml_keep(e, lent[i])) {
             ml_est_finalize(e);
@@ -1525,7 +1535,8 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
     memset(pk, 0, sizeof *pk);
     pk->n = (int64_t)n;
     if (n == 0) return NULL;
-    if (n > 16777216) return ml_fail("more than 16777216 named values in one call");
+    /* (no count limit of the adapter's own: the core refuses more than its 16777216 named values in its words,
+     * src/capi/mojolearn_core_capi.mojo `_NAMED_MAX`) */
     pk->keys = (const char **)ml_salloc(sc, n * sizeof(char *));
     pk->kinds = (int64_t *)ml_salloc(sc, n * sizeof(int64_t));
     pk->numbers = (double *)ml_salloc(sc, n * sizeof(double));
@@ -2450,17 +2461,28 @@ static lean_object *ml_nest_node(const ml_nest *t, const char *path) {
  * `prefix` NULL: the RESULT's own fields (MOJOLEARN_RESULT_FORM_CSR); else a function output the RESULT keeps as the
  * dotted fields "<prefix>.data" / ".indices" / ".indptr" / ".shape" (neighbors_graph's distances, spatial_neighbors'
  * connectivities: a sparse output among others, as Go reads it nested) */
+static const char *const ML_CSR_PARTS[4] = {"data", "indices", "indptr", "shape"};
+static lean_object *ml_result_csr_read(int64_t result, const char *const *full);
+
 static lean_object *ml_result_csr(int64_t result, const char *prefix) {
-    int64_t shape[2] = {0, 0}, rows = 0, cols = 0, dtype = -1, rc = 0;
-    static const char *const names[4] = {"data", "indices", "indptr", "shape"};
-    char full[4][ML_NAME_CAP];
+    /* the four field names built at their own length (no cap of the adapter's own) */
+    size_t cap = (prefix != NULL ? strlen(prefix) + 1 : 0) + sizeof "indices";
+    char *block = (char *)malloc(4 * cap);
+    if (block == NULL) return (ml_fail("out of memory for a sparse output's field names"), NULL);
+    const char *full[4];
     for (int k = 0; k < 4; k++) {
-        if (prefix == NULL) snprintf(full[k], ML_NAME_CAP, "%s", names[k]);
-        else if (snprintf(full[k], ML_NAME_CAP, "%s.%s", prefix, names[k]) >= ML_NAME_CAP) {
-            (void)ml_fail("a sparse output's name is longer than %d bytes", ML_NAME_CAP);
-            return NULL;
-        }
+        if (prefix == NULL) snprintf(block + k * cap, cap, "%s", ML_CSR_PARTS[k]);
+        else snprintf(block + k * cap, cap, "%s.%s", prefix, ML_CSR_PARTS[k]);
+        full[k] = block + k * cap;
     }
+    lean_object *out = ml_result_csr_read(result, full);
+    free(block);
+    return out;
+}
+
+static lean_object *ml_result_csr_read(int64_t result, const char *const *full) {
+    int64_t shape[2] = {0, 0}, rows = 0, cols = 0, dtype = -1, rc = 0;
+    const char *const *names = ML_CSR_PARTS;
     /* (lane fields-form: the shape's int64 words from the RESULT's one read when stored so; the three arrays by
      * ml_result_field, from the same read) */
     int64_t at = ml_dir_find(result, full[3]), ns = 0;
@@ -2524,9 +2546,13 @@ static lean_object *ml_result_output(ml_nest *t, int64_t result, const char *nam
         /* a sparse output the RESULT keeps only as its dotted parts "<name>.indptr" ... (no field of its own name):
          * the sparse array, as a CSR RESULT is read (was none: "graph.indptr: 0 elements"); one name lookup, only for
          * an output with no field of its own */
-        char parts[ML_NAME_CAP];
-        if (snprintf(parts, sizeof parts, "%s.indptr", name) < (int)sizeof parts && ml_result_has(result, parts))
-            return ml_result_csr(result, name);
+        size_t cap = strlen(name) + sizeof ".indptr";
+        char *parts = (char *)malloc(cap);
+        if (parts == NULL) return (ml_fail("out of memory for an output's field name"), NULL);
+        snprintf(parts, cap, "%s.indptr", name);
+        int dotted = ml_result_has(result, parts);
+        free(parts);
+        if (dotted) return ml_result_csr(result, name);
     }
     if (t->names == NULL && ml_nest_open(t, result, nested) != 0) return NULL;
     /* the nested value under the name: an output the core cut or listed ("@nesting"), or a mapping output the RESULT
@@ -2638,25 +2664,35 @@ static lean_object *ml_result_value(int64_t result, int method) {
     char *first = ml_result_name_dup(result, 0);
     if (first == NULL) return NULL;
     const char *attribute = first;
-    char handles[ML_NAME_CAP] = "", names[ML_NAME_CAP] = "";
-    /* (lane fields-form: "@handles" / "@names" are form fields of the one read: their TEXT bytes copied, no call; a word
-     * longer than the buffer is no word, as the refused copy made it) */
+    /* (lane fields-form: "@handles" / "@names" are form fields of the one read: their TEXT bytes copied whole, no call,
+     * no cap of the adapter's own) */
     static const char *const words[2] = {"@handles", "@names"};
-    char *into[2] = {handles, names};
+    char *into[2] = {NULL, NULL};
     for (int q = 0; q < 2; q++) {  /* small-loop(the two form words) */
         int64_t at = ml_dir_find(result, words[q]), nb = 0;
         const void *stored = at >= 0 ? ml_dir_bytes(at, &nb) : NULL;
-        if (stored != NULL && t_dir.words[MOJOLEARN_RESULT_FIELD_WORDS * at + 1] == MOJOLEARN_DTYPE_TEXT && nb > 0 &&
-            nb < ML_NAME_CAP) {
+        if (stored != NULL && t_dir.words[MOJOLEARN_RESULT_FIELD_WORDS * at + 1] == MOJOLEARN_DTYPE_TEXT && nb > 0) {
+            into[q] = (char *)malloc((size_t)nb + 1);
+            if (into[q] == NULL) {
+                free(into[0]);
+                free(first);
+                return (ml_fail("out of memory for a RESULT's form word"), NULL);
+            }
             memcpy(into[q], stored, (size_t)nb);
             into[q][nb] = '\0';
         }
     }
-    const char *hf = handles[0] ? handles : attribute;
+    char *handles = into[0], *names = into[1];
+    const char *hf = (handles != NULL && handles[0]) ? handles : attribute;
     lean_object *list = ml_wrap_states(result, hf, form != MOJOLEARN_RESULT_FORM_STATE);
     free(first);
-    if (form != MOJOLEARN_RESULT_FORM_NAMED_STATES || list == NULL || !names[0]) return list;
+    free(handles);
+    if (form != MOJOLEARN_RESULT_FORM_NAMED_STATES || list == NULL || names == NULL || !names[0]) {
+        free(names);
+        return list;
+    }
     lean_object *labels = ml_result_field(result, names);
+    free(names);
     if (labels == NULL) {
         lean_dec(list);
         return NULL;
@@ -3164,15 +3200,16 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     if (!scalar && to_result && form[7] == MOJOLEARN_CALL_FORM_LIST) {
         /* THE LIST FORM IN PLACE (lane thin3-g3; thin2-core item 3, capi/mojolearn_core.h): output j is written by the
          * core straight into its own NDArray of rows x counts[j] (one copy of the answer; the RESULT form wrote it into
-         * the RESULT's fields and this file copied each again). Two sizing asks, once per call of such a fit; a count
-         * over the dst limit keeps the RESULT form. */
+         * the RESULT's fields and this file copied each again). Two sizing asks, once per call of such a fit. Every
+         * count takes this one path: the core takes one dst per output for any count (the RESULT detour past 64
+         * outputs, which only this adapter took while the others refused, is deleted). */
         int64_t lflags = flags & ~MOJOLEARN_CALL_NOTICES, t = 0, t2 = 0;
         rc = ml_member_list_counts(e->family, e->state, s.op, lflags, NULL, 0, &t);
         if (rc != 0) {
             why = ml_core_text("mojolearn_member_list_counts", rc);
             goto done;
         }
-        if (t > 0 && t <= 64) {
+        if (t > 0) {
             int64_t *counts = (int64_t *)ml_salloc(&sc, (size_t)t * sizeof(int64_t));
             ldsts = (void **)ml_salloc(&sc, (size_t)t * sizeof(void *));
             lranks = (int64_t *)ml_salloc(&sc, (size_t)t * sizeof(int64_t));
@@ -4238,11 +4275,15 @@ LEAN_EXPORT lean_obj_res ml_lean_adopt(int64_t family, int64_t handle, lean_obj_
         /* a handle answered without its family (a function's scalar handle_of output read through the dynamic call:
            lm_corpus.prepare's corpus): the family of the class the core keeps for it (mojolearn_estimator_class, then
            mojolearn_estimator_describe), as the C runner's mc_take_states; once per adopted handle, off every loop */
-        char cls[ML_NAME_CAP];
+        /* (the class read at the length the core answers: THE TEXT BUFFER PROTOCOL, no cap of the adapter's own) */
         int64_t len = 0, kind = 0, n_params = 0;
-        if (ml_estimator_class(handle, cls, (int64_t)sizeof cls, &len) != 0 || len <= 0 ||
-            ml_estimator_describe(cls, &family, &kind, &n_params) != 0 || family < 0)
-            return ml_io_error_text(ml_fail("handle %lld is not a live state (no class)", (long long)handle));
+        char *cls = NULL;
+        int known = ml_estimator_class(handle, NULL, 0, &len) == 0 && len > 0 &&
+                    (cls = (char *)malloc((size_t)len + 1)) != NULL &&
+                    ml_estimator_class(handle, cls, len + 1, &len) == 0 &&
+                    ml_estimator_describe(cls, &family, &kind, &n_params) == 0 && family >= 0;
+        free(cls);
+        if (!known) return ml_io_error_text(ml_fail("handle %lld is not a live state (no class)", (long long)handle));
     }
     lean_object *est = ml_est_wrap(family, handle, NULL, 0);
     if (est == NULL) return ml_io_error_text(t_err);
