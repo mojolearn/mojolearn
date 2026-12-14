@@ -422,6 +422,16 @@ def test_the_verify_call_and_its_rows():
         assert [str(v) for v in cols["lane"]] == ["StubEstimator", "stub.function"], cols
         assert [int(v) for v in cols["outcome"]] == outcome, cols
         assert len(cols["digest"]) == 2 and len(cols["text"]) == 2
+    # the optional verify test (the manifest's verify_test): its name goes to mojolearn_verify_find as given, its lane
+    # to mojolearn_verify_run; no name: the manifest's verify_all
+    rows = ml.verify(test="stub.function")
+    assert last_call().startswith("verify_run lane=1 flags=0"), last_call()
+    assert [r["lane"] for r in rows] == ["StubEstimator", "stub.function"], rows
+    with pytest.raises(KeyError):
+        ml.verify(test="no_such_test")
+    assert last_call().startswith("verify_find no_such_test"), last_call()
+    ml.verify()
+    assert last_call().startswith("verify_run lane=-1 flags=0"), last_call()
     cov = rt._verify_columns(True, 0, ("name", "lane"))
     assert last_call().startswith("verify_coverage")
     assert [str(v) for v in cov["name"]] == ["StubEstimator"] and [int(v) for v in cov["lane"]] == [1]

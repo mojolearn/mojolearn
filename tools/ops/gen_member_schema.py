@@ -7846,6 +7846,9 @@ def manifest_verify():
     core/verify_types.mojo VERIFY_* (tools/ops/check_capi_header.py checks both ways); "verify_report" and
     "verify_coverage" name the RESULT fields in order, each with its kind ("text" or "int64")."""
     return {"verify_all": -1,
+            # the optional argument every adapter's verify takes: one verify test by its name (mojolearn_verify_find
+            # answers its lane; an unknown name is refused there), absent: every test (verify_all)
+            "verify_test": "test",
             "verify_flags": {"tamper": 1},
             "verify_kinds": {"estimator": 0, "function": 1},
             # lane core-verify-commands (W-VC3): UNSTABLE, two runs of a selected lane's repeats gave two digests

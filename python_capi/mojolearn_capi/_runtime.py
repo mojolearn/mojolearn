@@ -447,6 +447,7 @@ _result_shape = _C["mojolearn_result_shape"]
 _result_free = _C["mojolearn_result_free"]
 _result_notice = _C["mojolearn_result_notice"]
 _verify_run = _C["mojolearn_verify_run"]
+_verify_find = _C["mojolearn_verify_find"]  # (one verify test by name: the generated verify()'s optional argument)
 _verify_coverage = _C["mojolearn_verify_coverage"]
 _new_with_block = _C["mojolearn_estimator_new_with_block"]
 _state_save = _C["mojolearn_state_save"]
@@ -8642,14 +8643,26 @@ def _result_warnings(result):
 # (Deleted, lane fields-form: `_result_names`, called by nothing; the names are the keys of `_result_directory`.)
 
 
-def _verify_columns(coverage, flags, fields):
-    """THE CORE VERIFY (ABI 12, lane CORE-VERIFY): mojolearn_verify_run over every lane (MOJOLEARN_VERIFY_ALL, `flags`)
-    or, with `coverage`, mojolearn_verify_coverage; the RESULT's `fields` (the manifest's "verify_report" /
-    "verify_coverage" names, passed by the generated `verify()`) read once each into {name: list}, the RESULT freed.
-    The core holds its process-wide lock for the whole run (capi/mojolearn_core.h THREADS). The core compares and
-    hashes; this reads."""
+def _verify_lane(test):
+    """The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the core's
+    words). Once per verify() call that names a test."""
+    if type(test) is not str:  # (representation: the C entry takes a text; no hook of the object is called)
+        raise TypeError("test is the name of a verify test (a str), got %s" % type(test).__name__)
+    lane = c_int64(0)
+    rc = _verify_find(test.encode("utf-8"), byref(lane))
+    if rc:
+        _raise("verify_find", rc)
+    return lane.value
+
+
+def _verify_columns(coverage, flags, fields, lane=-1):
+    """THE CORE VERIFY (ABI 12, lane CORE-VERIFY): mojolearn_verify_run over lane `lane` (the generated `verify()`
+    passes the manifest's verify_all, every lane, or the lane of the test it names) with `flags`, or, with `coverage`,
+    mojolearn_verify_coverage; the RESULT's `fields` (the manifest's "verify_report" / "verify_coverage" names, passed
+    by the generated `verify()`) read once each into {name: list}, the RESULT freed. The core holds its process-wide
+    lock for the whole run (capi/mojolearn_core.h THREADS). The core compares and hashes; this reads."""
     result = c_int64(0)
-    rc = _verify_coverage(byref(result)) if coverage else _verify_run(-1, flags, byref(result))
+    rc = _verify_coverage(byref(result)) if coverage else _verify_run(lane, flags, byref(result))
     if rc:
         _raise("verify_coverage" if coverage else "verify_run", rc)
     try:

@@ -1598,7 +1598,10 @@ def build_plans(manifest, conformance=None, function_conformance=None):
     if manifest.get("verify_report"):
         verify = {"report": manifest["verify_report"], "coverage": manifest["verify_coverage"],
                   "outcomes": manifest["verify_outcomes"], "kinds": manifest["verify_kinds"],
-                  "tamper": manifest["verify_flags"]["tamper"]}
+                  "tamper": manifest["verify_flags"]["tamper"],
+                  # the optional argument naming one verify test (its lane by mojolearn_verify_find), and the lane
+                  # word of every test when it is absent
+                  "test": manifest["verify_test"], "all": manifest["verify_all"]}
     return {
         "estimators": [estimator_plan(e) for e in manifest.get("estimators") or []],
         "functions": [function_plan(f) for f in manifest.get("functions") or []],

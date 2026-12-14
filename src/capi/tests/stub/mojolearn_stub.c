@@ -2308,6 +2308,21 @@ static void verify_texts(fieldlist *L, const char *name, const char *a, const ch
     fl_texts(L, name, v, 2, 0);
 }
 
+/* The lane of a verify test by name, as the canned report names them: "StubEstimator" 0, "stub.function" 1; any other
+ * name refused in the core's KeyError form. Records "verify_find <name>" (stub_last_call), so a forms case checks that
+ * an adapter's verify passes the test's name as given. */
+int64_t mojolearn_verify_find(const char *name, int64_t *lane) {
+    if (name == NULL || lane == NULL) return stub_fail(2, "mojolearn_verify_find: name and lane must not be NULL");
+    sbuf rec = {0};
+    sb_add(&rec, "verify_find %s\n", name);
+    keep_last(&rec);
+    free(rec.p);
+    if (strcmp(name, "StubEstimator") == 0) *lane = 0;
+    else if (strcmp(name, "stub.function") == 0) *lane = 1;
+    else return stub_fail(1, "KeyError: no verify test named '%s'", name);
+    return 0;
+}
+
 int64_t mojolearn_verify_run(int64_t lane, int64_t flags, int64_t *result) {
     if (result == NULL) return stub_fail(2, "mojolearn_verify_run: result must not be NULL");
     *result = 0;
