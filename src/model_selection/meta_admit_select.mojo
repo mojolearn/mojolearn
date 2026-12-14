@@ -63,7 +63,8 @@ from core.member_families import (
 # lane layer-ens (2026-12-10): the Prep route's words through the floor's resolver (`member_route_words`, the same
 # fam2f_route_words in one build, the prepsel unit's answer in a split build), not the prepsel unit's rows file
 from core.member_route_resolve import member_route, member_route_words
-from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
+from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, member_route_device_refusal
+from core.member_schema import schema_words_staged_on  # lane w73a-devices: the construction's own device word
 from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
@@ -126,6 +127,18 @@ def meta_admit_select(e: SchemaEstimator, keys: List[String], values: List[Schem
     """The admitted plan of RFE or IterativeImputer (module note). Once per META construction. (Lane
     w42-compile-fix: the renew entry's code address argument is gone; an IterativeImputer over a search keeps the flag
     core/meta_iterimp_words.mojo II_OWNER_RENEW and its prep stack reaches the entry through II_RENEW_LATE_KEY.)"""
+    # THE ESTIMATOR'S OWN DEVICE (lane w73a-devices, the sibling of ensemble/meta_admit_boost.mojo's lane
+    # w73-parity-b-device fix): this library's column, a device of another column refused as
+    # ensemble/meta_admit_vote.mojo and meta_admit_boost refuse it, before anything is cloned or admitted. Was not asked
+    # here (`meta_admit_plan` and the imputer's Prep route take the default device): on a GPU library RFE(device='cpu')
+    # and IterativeImputer(device='cpu') were made and fitted on the GPU, so the C root never forwarded them to the CPU
+    # column (it forwards a construction, a set_params remake and a load on MEMBER_ROUTE_CPU_FORWARD_MARK). On the CPU
+    # column device='gpu' gets the DEVICE_GPU_ABSENT_TEXT core/member_host_door.mojo `member_host_new_admitted` gave it
+    # after the admission, now before it. One pack and one compare, once per construction (and once per candidate of
+    # a grid over such a base, model_selection/meta_admit_search.mojo `_meta_candidate`: metadata, never per fold)
+    var device_refusal = member_route_device_refusal(schema_words_staged_on(e, keys, values).device)
+    if device_refusal.byte_length() > 0:
+        raise Error(device_refusal)
     if e.kind == META_ITERIMP:
         return _admit_iterimp(e, keys, values, nested)
     return _admit_rfe(e, keys, values, nested)
