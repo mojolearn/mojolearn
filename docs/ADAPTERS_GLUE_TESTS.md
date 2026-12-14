@@ -46,6 +46,10 @@ UTF-8 lines, fields separated by TAB; the first line `mojolearn-glue-record 1 ab
   <zero width> <unit> <hex bytes>` per field: a RESULT as the real library answered it, read whole once when minted
   (its notices as the fields `notices` / `notice_categories`). A handle field holds symbols.
 - `X S<symbol>` / `X R<symbol>`: the C runner freed that state or RESULT.
+- `H <real handle> <symbol>`: the C runner passed back, as a state, a real handle it read out of an I64 field of an
+  earlier RESULT (a function's handle output, a state's family / handle words), and this is its symbol. The stand-in
+  answers the symbol in that word of the RESULT fields of the same record loaded before the line. Only a word the C
+  runner passed back as a state becomes one: the C interface does not say which I64 word is a handle.
 
 Classes: `0` pure (no handle: schema reads, the column), `1` read (names a state or RESULT, changes no fit), `2`
 mutation (a fit, set_params, an import: the state's epoch moves), `3` construction (answers a new state).
@@ -93,6 +97,25 @@ mutation (a fit, set_params, an import: the state's epoch moves), `3` constructi
 - **Several unbound twins in one call** (an estimator list of fresh states) are bound together, each to its own
   symbol. The words of a difference compare an unbound twin as bound to any of its candidates, so they name the
   argument that differs.
+- **A construction of unbound twins** (a VotingClassifier of two fresh states, an IterativeImputer of a fresh Ridge)
+  matches the recorded constructions of every assignment of them. The new state's candidates are the symbols of all
+  of them, and per candidate the stand-in keeps the symbols that construction gave its arguments: when the new state's
+  own next call binds it, its arguments are bound to its construction's symbols. (Was: the first matching construction
+  alone, so the state took another case's later calls.)
+- **A construction made again** after every twin of it was taken (the typed replay of a case) is an alias twin over
+  every symbol of its chain, taken or not, bound by its next call; it has a state and an epoch of its own.
+- **Value kinds within one key.** Numbers are keyed by value, so LeavePOut(p=2) and LeavePOut(p=2.0) of two cases are
+  one chain; the stand-in answers the first entry of the adapter's own kinds from the chain's position on (then from
+  its start), and reports a kind difference only when none is.
+- **A named block holding only reserved values** (`__classes__`, the record's own `__index_base__`) is no named values:
+  `keywords=none`, as the C runner's `mojolearn_member_fit` with no keywords.
+- **A member call's outputs the core never writes for its operation**, whichever entry recorded it: `*value` only for
+  SCORE ("value may be NULL for every other op"), so a C reference's NULL value of another op answers the adapter's
+  value unwritten; no RESULT for a plain or partial fit, nor for `mojolearn_member_call`'s SCORE without a dst
+  (answered 0). A SCORE whose C reference did not read its value, or any other call whose C reference passed result
+  NULL, is still a mismatch.
+- **An attribute read's probes** (present, form, items, shape) are made BEFORE the C runner's read, so a refused read
+  (an unfitted state, an attribute the model does not have) records them too.
 
 ## What every adapter must pass (lane w120b, from the Go glue test's first execution)
 
@@ -113,6 +136,30 @@ The first real execution (1,815 mismatches) found these. Each is a rule for ever
 - **A value `from` an earlier output** is read from it (an int or float its first element, integers its elements).
 - **A dict** is mixed (the `"\x1e"` text part) only when one of its values is a non-empty text; numeric keys are read
   from their texts.
+
+From the second execution (175 mismatches):
+
+- **A function's handle output** (the schema's `handle_family`: lm_corpus.prepare's corpus, compute_propensity_score's
+  p_model) is the exact int64 word of its RESULT field, as `member_cases_run.h` `mc_take_states` reads it, never the
+  float64 of the values buffer (a handle is its index plus its generation << 32; above 2^53 a double loses it).
+- **A framework make** (a make with `framework`: {framework, model, mode}, no class) goes through
+  `mojolearn_estimator_new_framework` (Go: NewFramework), never a construction of class "".
+- **A refusal is checked by its `match`** (text, prefix, contains, not_contains, any) and every `also` phrase, and
+  `or_served` lets the call be served (its expectations then checked), as `mc_check_refusal` / `mc_or_served` do; a
+  refusal given as a plain text is exact.
+
+## Typed entries
+
+An adapter whose generated API has typed entries besides its dynamic one (Go: `New<T>(<T>Params)` and the typed methods)
+replays every case a second time through them, over the stand-in, so a generated entry that sends another name, order
+or type than the C runner is a mismatch. Go: `go_template.py` writes `go/mojolearn/glue_typed_test.go`, one row per
+generated estimator type (its New, whether it takes the struct, its required parameters' core names in New's order, its
+typed methods by core name, or why a case's values cannot call its New: a constructing fit, an array map, held arrays);
+`glue_test.go` fills the struct by its fields' `ml` tags, passes the required parameters in order and the rest by name,
+and calls the typed methods by reflection (their Array parameters x, y; the keywords and weights as CallOptions). A
+value the typed entry cannot carry (an INT for a float64 field, a FLOAT for an int one, a kind its Go type does not hold),
+a method with positional parameters of other types, and a state not made by a typed constructor go through the dynamic
+API instead, each counted by reason on the `GLUE go typed:` lines.
 
 ## Probes and the prologue (the recorder's own reads)
 
