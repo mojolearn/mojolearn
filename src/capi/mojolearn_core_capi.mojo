@@ -9586,9 +9586,10 @@ def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words
                     + "'] is not a nested value (kind " + String(_wire_kind(value))
                     + "): read it with mojolearn_estimator_get_param")
             var n = len(value.numbers)
-            # each node's text as answered: a TEXT node's made valid UTF-8 (core/result_array.mojo `result_text_utf8`,
-            # the core's one rule for text answers, as a RESULT's TEXT fields; was: Rust's lossy decoding of these
-            # texts, the others' bytes as given); every other node's (a BYTES node's raw bytes) as it is. Once per read
+            # each node's text as answered: made valid UTF-8 (core/result_array.mojo `result_text_utf8`, the core's one
+            # rule for text answers, as a RESULT's TEXT fields: a TEXT node, a record's class, a type's name, digits;
+            # was: Rust's lossy decoding of these texts, the others' bytes as given), except a BYTES node's raw bytes,
+            # kept as they are. Once per read
             var shown = List[List[UInt8]](capacity=len(value.texts))
             var bytes = 0
             for k in range(len(value.texts)):  # small-loop(the value's nodes, once per read)
@@ -9596,7 +9597,7 @@ def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words
                 var one = List[UInt8](capacity=len(src))
                 for b in range(len(src)):  # small-loop(one node's text)
                     one.append(src[b])
-                if 2 * k < len(value.exact) and (Int(value.exact[2 * k]) & 255) == SCHEMA_VALUE_TEXT:
+                if not (2 * k < len(value.exact) and (Int(value.exact[2 * k]) & 255) == TREE_BYTES):
                     result_text_utf8(one)
                 bytes += len(one) + 1
                 shown.append(one^)
