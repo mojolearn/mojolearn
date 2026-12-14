@@ -1,0 +1,142 @@
+{
+ "source": "lane w130-tests-into-verify (2026-12-14): the GradientBoosting constructor rules of the native check checks/native_tests/parity_a_gbdt_check_suite.mojo (store_case, units 0-33, through gbdt/gbdt_schema.mojo gbdt_store, the constructor check the C interface runs at make) that no case of member_cases_csmoke_b.json (p3gbdt_rules_r1..r36) holds, as member cases through the C functions. Every refusal word is the suite's own `want` text, matched as it matches (`want in said`: contains); every admitted value set is the suite's own control (a make that succeeds). The suite's units already held by a p3gbdt_rules case are not repeated (4: r17, 10: r23, 15: r15, 19: r16, 26: r28, 29: r35, 31: r33, 32: r31, 33: r34).",
+ "note": "Unit 22 (class_weights [] under Logloss: 'class_weights is empty; pass None for none') is not here: an empty numbers construct value is not shown to reach the C library as an empty list rather than as no value. The suite is not deleted: its deletion waits for a green verify run of these cases.",
+ "cases": [
+  {"name": "gbdt_min_split_gain_negative",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:113-115 unit 1 (_bad(0) = -1.0)",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "min_split_gain", "kind": "float", "value": -1.0}],
+   "refusal": {"contains": "min_split_gain must be finite and nonnegative or None"}},
+
+  {"name": "gbdt_min_split_gain_inf",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:113-115 unit 2 (_bad(1) = inf)",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "min_split_gain", "kind": "float", "value": "inf"}],
+   "refusal": {"contains": "min_split_gain must be finite and nonnegative or None"}},
+
+  {"name": "gbdt_min_split_gain_nan",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:113-115 unit 3 (_bad(2) = NaN)",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "min_split_gain", "kind": "float", "value": "nan"}],
+   "refusal": {"contains": "min_split_gain must be finite and nonnegative or None"}},
+
+  {"name": "gbdt_min_split_gain_depthwise_admitted",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:119-121 unit 5: min_split_gain 0.5 under Depthwise is admitted",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "min_split_gain", "kind": "float", "value": 0.5}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}]},
+
+  {"name": "gbdt_min_child_hessian_negative",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:122-124 unit 6 (_bad(0) = -1.0)",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "min_child_hessian", "kind": "float", "value": -1.0}],
+   "refusal": {"contains": "min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"}},
+
+  {"name": "gbdt_min_child_hessian_inf",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:122-124 unit 7 (_bad(1) = inf)",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "min_child_hessian", "kind": "float", "value": "inf"}],
+   "refusal": {"contains": "min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"}},
+
+  {"name": "gbdt_min_child_hessian_nan",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:122-124 unit 8 (_bad(2) = NaN)",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "min_child_hessian", "kind": "float", "value": "nan"}],
+   "refusal": {"contains": "min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"}},
+
+  {"name": "gbdt_min_child_hessian_above_float32_max",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:122-124 unit 9 (_bad(3) = 1e39, above Float32.MAX_FINITE)",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "min_child_hessian", "kind": "float", "value": 1e39}],
+   "refusal": {"contains": "min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"}},
+
+  {"name": "gbdt_min_child_hessian_needs_newton_score",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:128-131 unit 11: min_child_hessian 1 under Depthwise with the default score_function",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "min_child_hessian", "kind": "float", "value": 1.0}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}],
+   "refusal": {"contains": "min_child_hessian requires NewtonL2 or NewtonCosine"}},
+
+  {"name": "gbdt_min_child_hessian_loss_mae",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:132-137 unit 12: min_child_hessian 1 under Depthwise, NewtonL2, loss MAE",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "min_child_hessian", "kind": "float", "value": 1.0}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"},
+                 {"param": "score_function", "kind": "str", "value": "NewtonL2"}, {"param": "loss", "kind": "str", "value": "MAE"}],
+   "refusal": {"contains": "min_child_hessian supports RMSE, Logloss, CrossEntropy, lambdarank and rank_xendcg"}},
+
+  {"name": "gbdt_min_child_hessian_depthwise_newtonl2_admitted",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:138-141 unit 13: min_child_hessian 1 under Depthwise, NewtonL2 and the default loss RMSE is admitted",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "min_child_hessian", "kind": "float", "value": 1.0}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"},
+                 {"param": "score_function", "kind": "str", "value": "NewtonL2"}]},
+
+  {"name": "gbdt_min_child_hessian_lossguide_logloss_admitted",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:142-146 unit 14: min_child_hessian 1 under Lossguide, NewtonCosine, Logloss is admitted",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "min_child_hessian", "kind": "float", "value": 1.0}, {"param": "grow_policy", "kind": "str", "value": "Lossguide"},
+                 {"param": "score_function", "kind": "str", "value": "NewtonCosine"}, {"param": "loss", "kind": "str", "value": "Logloss"}]},
+
+  {"name": "gbdt_feature_fraction_negative",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:147-149 unit 16 (_bad_fraction(1) = -0.5)",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "feature_fraction", "kind": "float", "value": -0.5}],
+   "refusal": {"contains": "feature_fraction must be finite and in (0, 1]"}},
+
+  {"name": "gbdt_feature_fraction_above_one",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:147-149 unit 17 (_bad_fraction(2) = 1.5)",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "feature_fraction", "kind": "float", "value": 1.5}],
+   "refusal": {"contains": "feature_fraction must be finite and in (0, 1]"}},
+
+  {"name": "gbdt_feature_fraction_nan",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:147-149 unit 18 (_bad_fraction(3) = NaN)",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "feature_fraction", "kind": "float", "value": "nan"}],
+   "refusal": {"contains": "feature_fraction must be finite and in (0, 1]"}},
+
+  {"name": "gbdt_default_fraction_categorical_admitted",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:154-155 unit 20: the default feature_fraction 1.0 with cat_features [0] is admitted",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "cat_features", "kind": "numbers", "value": [0.0]}]},
+
+  {"name": "gbdt_subsample_default_bayesian",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:156-158 and 218-219 unit 21: subsample 0.5 under the default bootstrap (Bayesian, defaulted) is refused in CatBoost's words and names subsample",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "subsample", "kind": "float", "value": 0.5}],
+   "refusal": {"contains": ["the default bootstrap_type='Bayesian'", "does not support subsample"]}},
+
+  {"name": "gbdt_class_weights_negative_entry",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:189-199 unit 23: class_weights [1, -1] under Logloss",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "loss", "kind": "str", "value": "Logloss"}, {"param": "class_weights", "kind": "numbers", "value": [1.0, -1.0]}],
+   "refusal": {"contains": "class_weights must have finite nonnegative entries"}},
+
+  {"name": "gbdt_class_weights_inf_entry",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:189-203 unit 24: class_weights [1, inf] under Logloss",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "loss", "kind": "str", "value": "Logloss"}, {"param": "class_weights", "kind": "numbers", "value": [1.0, "inf"]}],
+   "refusal": {"contains": "class_weights must have finite nonnegative entries"}},
+
+  {"name": "gbdt_class_weights_logloss_admitted",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:204-207 unit 25: class_weights [1, 2] under Logloss is admitted",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "loss", "kind": "str", "value": "Logloss"}, {"param": "class_weights", "kind": "numbers", "value": [1.0, 2.0]}]},
+
+  {"name": "gbdt_one_vs_all_symmetric_only",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:184-188 unit 27: loss MultiClassOneVsAll under Depthwise is refused naming the loss and the scheme",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "loss", "kind": "str", "value": "MultiClassOneVsAll"}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}],
+   "refusal": {"contains": "Loss=MultiClassOneVsAll;OptimizationScheme=Depthwise"}},
+
+  {"name": "gbdt_max_ctr_complexity_zero",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:162-164 unit 28: max_ctr_complexity 0",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "max_ctr_complexity", "kind": "int", "value": 0}],
+   "refusal": {"contains": "max_ctr_complexity must be >= 1 or None, got 0"}},
+
+  {"name": "gbdt_max_ctr_complexity_depthwise",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:168-172 unit 30: max_ctr_complexity 2 with cat_features [0] under Depthwise",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "max_ctr_complexity", "kind": "int", "value": 2}, {"param": "cat_features", "kind": "numbers", "value": [0.0]},
+                 {"param": "grow_policy", "kind": "str", "value": "Depthwise"}],
+   "refusal": {"contains": "max_ctr_complexity above 1 requires grow_policy='SymmetricTree'"}}
+ ]
+}

@@ -20,10 +20,8 @@ through all ten adapters and ran every one of the ~3,600 verify lanes twice (C s
             verify refusals and tamper check run whenever it runs: MOJOLEARN_VERIFY_UNITS, src/capi/tests/
             smoke_verify.h, lean/Tests/Main.lean). Every check
             it skips is printed with the sha it last really ran at (verdict_table.py last), so staleness is visible.
-            An adapter replaying a scope is not its suite: only its failure joins the table. FIRST, for every
-            selected adapter (every adapter when the stub or its tier changed): its FORMS test over the stub core
-            library (tools/ops/adapter_forms.sh, lane w18-stub: no library build, no Mojo toolchain), DIR/forms.txt.
-  main      THE GATE FOR MERGING TO MAIN (tools/cpu_central.sh check <sha> main, lane w26-evidence): every native check,
+            An adapter replaying a scope is not its suite: only its failure joins the table.
+  main    THE GATE FOR MERGING TO MAIN (tools/cpu_central.sh check <sha> main, lane w26-evidence): every native check,
             every adapter replaying every case and THE VERIFY SMOKE (one row, `verify-smoke cpu`: the verify lanes of
             one unit, the refusals and the tamper check; the per-unit verify rows are the release's, lane
             w99-verify-release-only) are CONSIDERED, and THE EVIDENCE TABLE
@@ -37,6 +35,10 @@ through all ten adapters and ran every one of the ~3,600 verify lanes twice (C s
             committed under docs/tests/latest/, is what the release tool's gate reads (verdict_table.py gate).
 Every tier, `affected` included, keys what it considers, carries what the table holds at the same key and updates the
 table with what it really ran (tools/ops/verdict_table.py: the one store of verdicts).
+NO TIER SELECTS TOOL TESTS OR ADAPTER FORMS (AGENTS.md part 5, Andrew 2026-12-14: "Our own tooling's tests do not run on
+a rented box. They run on the laptop before every push."; lane w131-tools-off-box): the tool tests (tools/run_tool_tests.sh)
+and the forms over the stub library (tools/ops/adapter_forms.sh: no core library, no Mojo build) are the laptop's; they
+were never rows of the evidence table. `tools` below still selects tool test files for .github/workflows/tool-tests.yml.
 
 THE CASE SCOPE (affected only; `cases`). Every record of the case file names the estimators and functions it calls;
 THE ONE MAPPING of those names to library units is tools/ops/capi_split.py's (`_class_units`: the manifest's family ->
@@ -54,13 +56,12 @@ kept in every scope where any unit changed (a miss would skip a case the change 
                 tests read: cpp/tests/runtime.cpp's KMeans refusal, python_capi/tests/test_runtime.py) are always kept
 
     select --sha S [--since S] [--tier affected|main|release] --out DIR [--column cpu]
-        DIR/native.txt (check names), DIR/adapters.txt (one comma line), DIR/forms.txt (one comma line: the forms
-        tests to run first, tools/ops/adapter_forms.sh), DIR/tools.txt (tool test files),
+        DIR/native.txt (check names), DIR/adapters.txt (one comma line),
         DIR/selection.txt (what was selected and skipped, and why, and the count of tree-hash fallbacks: checks with
         an import the walker cannot resolve, each named); the same lines on stdout
     tools --sha S [--since S] [--all] --out FILE
-        the tool test files alone, by the same selection (select_tools; .github/workflows/tool-tests.yml): FILE one a
-        line, empty when none; --all or no --since: every file
+        the tool test files a change reaches (select_tools; .github/workflows/tool-tests.yml): FILE one a line, empty
+        when none; --all or no --since: every file
     lib --store DIR --out-dir DIR [--target host] [--mode identical] [--all] [--unit-keys FILE] [--unit-reach FILE]
         the column's split library with only its changed libraries rebuilt, by their BUILD keys (plan_build; a lock
         unit's body: the caller holds the box's build lock); OUT/changed-units.txt the units rebuilt and the units
@@ -122,12 +123,8 @@ ALL_ADAPTERS = ("tools/ops/gen_adapters.py", "tools/ops/adapter_templates/", "sr
                 "src/capi/mojolearn_core.h", "src/capi/mojolearn_functions.h", "src/capi/mojolearn_estimators.h",
                 "src/core/schema/", "tools/ops/conformance_cases.py", "tools/ops/adapter_tests_job.sh",
                 "tools/ops/adapter_toolchains.sh")
-#: THE LIGHT FORMS TIER (lane w18-stub, 2026-12-12; tools/ops/adapter_forms.sh): the adapters with a forms test over
-#: the stub core library, run FIRST for every selected adapter (no library, no Mojo toolchain: seconds to minutes)
-FORMS_ADAPTERS = ("python", "cpp", "go", "rust", "julia", "r", "lean", "matlab", "mojo")
-#: the stub and its tier: a change here runs every adapter's forms test (and only those)
-FORMS_ALL = ("src/capi/tests/stub/", "tools/ops/adapter_forms.sh", "tools/ops/gen_capi_stub.py",
-             "tools/ops/adapter_toolchains.sh")
+#: (THE LIGHT FORMS TIER's FORMS_ADAPTERS and FORMS_ALL, lane w18-stub, went 2026-12-14 with the box's forms unit, lane
+#: w131-tools-off-box: the forms run on the laptop, module note)
 #: the case values the core answers: a change here is a change of the core's expectations, replayed by the C runner
 CASES = ("src/capi/tests/conformance.cases",)
 #: THE CHECK MACHINERY (lane w26-evidence, item 6: a change to any of the old list selected every check, 880 of 880).
@@ -136,9 +133,9 @@ CASES = ("src/capi/tests/conformance.cases",)
 #: MACHINERY decides which checks run, how they are grouped, compiled side by side, run, kept or read, or where a
 #: program is cached, and is in no check's key (lane w32-tools-audit, 2026-12-12: keys depend on check inputs, compiler
 #: and flags only; the build and run scripts were RUN_MACHINERY, in every verdict key, and box job cpc1-0101 compiled and
-#: ran all 884 checks for a tooling change): it selects no native check, only the tool tests that name it
-#: (select_tools). What a script changes in what a check COMPILES is keyed where it lands (the flags, the member copy,
-#: the generated sources by their inputs, native_testsuite_cache.generated_inputs). A check that failed runs again
+#: ran all 884 checks for a tooling change): it selects no native check (its own tests, the tool tests that name it,
+#: are the laptop's: module note). What a script changes in what a check COMPILES is keyed where it lands (the flags,
+#: the member copy, the generated sources by their inputs, native_testsuite_cache.generated_inputs). A check that failed runs again
 #: whatever its key (verdict_table.plan), so a machinery fix reruns the red rows.
 RUN_MACHINERY = ("pixi.toml", "pixi.lock")
 MACHINERY = ("tools/ops/native_testsuite_cache.py", "tools/ops/native_checks_report.py", "tools/ops/check_sources.py",
@@ -158,6 +155,9 @@ LIBRARY_BUILD = ("tools/ops/capi_build.sh", "tools/ops/capi_split.py", "tools/op
                  "tools/ops/host_math.py", "tools/ops/write_build_sources.sh", "pixi.toml", "pixi.lock")
 #: a tool test change of these runs every tool test file
 TOOL_TESTS_ALL = ("tools/run_tool_tests.sh", "tools/conftest.py", "pixi.toml", "pixi.lock")
+#: the selection's one line for what no tier runs on a rented box (module note; the box job's summary says the same)
+TOOLS_OFF_BOX = ("tools and forms: not run on a rented box (AGENTS.md part 5); run on the laptop before the push "
+                 "(tools/run_tool_tests.sh, tools/ops/adapter_forms.sh)")
 
 
 def _under(path: str, prefixes) -> bool:
@@ -395,28 +395,17 @@ def cmd_select(a) -> int:
         names = sorted(n for n, (_, cols) in ncr.testsuite_paths(repo).items() if cols[ncr.COLUMNS.index(a.column)])
         native = {n: "every check" for n in names}
         adapters = {x: "every adapter" for x in ADAPTERS}
-        # the merge gate runs the tool tests the change since <since> reaches (they are no row of the table); the
-        # release and a box with no record run them all
-        tools = select_tools(repo, changed_files(repo, since, a.sha) if a.tier == "main" and since
-                             else ["tools/run_tool_tests.sh"])
     else:
         lib = library_changed(changed)
         native, names, fallback = select_native(repo, a.column, changed, lib)
         adapters = select_adapters(changed, lib)
-        tools = select_tools(repo, changed)
         lines.append(f"library: {'changed (' + str(len(lib)) + ' files)' if lib else 'unchanged'}")
         # THE TREE-HASH FALLBACKS (item 6): a check with an import the walker cannot resolve is keyed by the whole
         # tree, so any .mojo change reaches it; each is named, never silent (the evidence plan prints the same count)
         lines.append(f"tree-hash fallbacks: {len(fallback)}"
                      + (f" ({'; '.join(f'{n}: {u[0]}' for n, u in sorted(fallback.items())[:5])})" if fallback else ""))
-    # THE LIGHT FORMS TIER first (FORMS_ADAPTERS): every selected adapter's forms test over the stub library, and every
-    # adapter's when the stub or its tier changed; the release runs them all
-    forms = [x for x in FORMS_ADAPTERS
-             if x in adapters or changed is None or any(_under(p, FORMS_ALL) for p in changed)]
-    (out / "forms.txt").write_text(",".join(forms) + "\n")
     (out / "native.txt").write_text("".join(n + "\n" for n in sorted(native)))
     (out / "adapters.txt").write_text(",".join(x for x in ADAPTERS if x in adapters) + "\n")
-    (out / "tools.txt").write_text("".join(t + "\n" for t in sorted(tools)))
     skipped = [n for n in names if n not in native]
     (out / "native-skipped.txt").write_text("".join(n + "\n" for n in skipped))
     lines.append(f"native: {len(native)} of {len(names)} checks selected; {len(skipped)} skipped (no changed file in "
@@ -426,9 +415,7 @@ def cmd_select(a) -> int:
                  f"{','.join(x for x in ADAPTERS if x not in adapters) or 'none'} (none of their own files, templates "
                  "or shared inputs changed)")
     lines += [f"  SELECT adapter {x}: {w}" for x, w in sorted(adapters.items())]
-    lines.append(f"forms (FIRST: tools/ops/adapter_forms.sh over the stub library, no core build): {','.join(forms) or 'none'}")
-    lines.append(f"tool tests: {len(tools)} files selected")
-    lines += [f"  SELECT {t}: {w}" for t, w in sorted(tools.items())]
+    lines.append(TOOLS_OFF_BOX)
     (out / "selection.txt").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
     return 0
@@ -436,8 +423,8 @@ def cmd_select(a) -> int:
 
 def cmd_tools(a) -> int:
     """THE TOOL TESTS of a change alone (.github/workflows/tool-tests.yml; lane w13-ci, 2026-12-12): select_tools over
-    the files changed since --since, the same selection the box's affected tier makes (no second selector, and no
-    native import graph parsed); --all, or no --since, every tool test file. One file a line in --out (empty when none
+    the files changed since --since (the one tool test selector; no tier runs tool tests on a rented box, module note;
+    no native import graph parsed); --all, or no --since, every tool test file. One file a line in --out (empty when none
     is selected); the reasons on stdout."""
     repo = Path(a.repo).resolve()
     if a.all or not a.since:
