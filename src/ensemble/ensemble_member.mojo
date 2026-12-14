@@ -8183,7 +8183,7 @@ def _outputs(call: _CallPtr) raises:
         if _refused_first(slot):
             _outputs_refused(call, slot[].kind)
         elif slot[].fitted:
-            union_outputs_fitted(slot[].plans, slot[].states, slot[].words, call[])
+            union_outputs_fitted(slot[].plans, slot[].states, slot[].words, slot[].features, call[])
         else:
             union_outputs_plan(slot[].plans, slot[].words, call[])
         return
