@@ -934,9 +934,10 @@ function _pack!(v::_Named, key::String, x)
         # and THE FOLDS WORDS; lane del-g2: the MOJOLEARN_VALUE_BASE1 mark on the TREE.)
         _pack_tree!(v, key, x)
     else
-        throw(ArgumentError("$key: a $(typeof(x)) is not a value the core takes (a number, a string or Symbol, " *
-                            "true / false, `nothing` for None, a Tuple, Vector or Dict of such values, a numeric " *
-                            "array, a model, or a Vector of models)"))
+        # any other value goes over as a TREE of one TREE_OTHER leaf (its type's name): the core refuses it in its
+        # words (src/capi/mojolearn_core_capi.mojo `_c_named_into`, the TREE_OTHER check). (Deleted: Julia's own
+        # ArgumentError for a value of a type the core does not take.)
+        _pack_tree!(v, key, x)
     end
     return v
 end
@@ -1040,10 +1041,11 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
                 node(String(f)); node(isdefined(x, f) ? getfield(x, f) : nothing)
             end
             return nothing
-        elseif leaves
-            kind, text = _TREE_OTHER, string(nameof(typeof(x)))
         else
-            throw(ArgumentError("$key: a $(typeof(x)) is not a value the core takes inside a nested value"))
+            # any other value: a TREE_OTHER leaf of its type's name, digest's or not; the core refuses it outside
+            # digest's value in its words (src/capi/mojolearn_core_capi.mojo `_c_named_into`, the TREE_OTHER check).
+            # (Deleted: Julia's own ArgumentError for such a value inside a nested one.)
+            kind, text = _TREE_OTHER, string(nameof(typeof(x)))
         end
         if kind == _VALUE.str
             # thin2-g2 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): a TEXT node's word 2 is its UTF-8 byte

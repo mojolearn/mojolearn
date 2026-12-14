@@ -297,6 +297,18 @@ end
     @test v.integers[end] == 15
 end
 
+@testset "a value of a type the core does not take goes over as a TREE_OTHER leaf, never refused here" begin
+    # the core refuses it outside digest's value (src/capi/mojolearn_core_capi.mojo `_c_named_into`); Julia only
+    # names its type
+    v = Mojolearn._Named()
+    Mojolearn._pack!(v, "alpha", 1 + 2im)
+    @test v.kinds[end] == Mojolearn._VALUE_TREE
+    @test v.integers[end] == 1 && v.handles[end][1] == Mojolearn._TREE_OTHER
+    Mojolearn._pack!(v, "grid", Dict("alpha" => [1.0, 2im]))
+    @test v.kinds[end] == Mojolearn._VALUE_TREE
+    @test Mojolearn._TREE_OTHER in v.handles[end][1:2:end]
+end
+
 @testset "a described float32 array of a construction is lent and pinned with its descriptor" begin
     v = Mojolearn._Named()
     x = rand(Float32, 8)
