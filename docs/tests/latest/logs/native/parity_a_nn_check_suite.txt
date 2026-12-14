@@ -1,7 +1,7 @@
 check: parity_a_nn_check_suite
 own_sha256: a418f93b28469c4b09024438ba38d6b2a0dce7b9c620e53af2053482aa6f9ae3
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_nn_check_suite.mojo 
-    PASS [ 48.945 ] test_embedding_and_nested_devices
+    PASS [ 20.832 ] test_embedding_and_nested_devices
 --------
-Summary [ 48.945 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 20.832 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

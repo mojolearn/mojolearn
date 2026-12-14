@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_optics_native.mojo 
-    PASS [ 10.497 ] test_optics_native
+    PASS [ 0.822 ] test_optics_native
 --------
-Summary [ 10.497 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.822 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

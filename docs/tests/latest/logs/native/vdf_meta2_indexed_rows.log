@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_vdf_meta2_indexed_rows.mojo 
-    PASS [ 29.949 ] test_vdf_meta2_indexed_rows
+    PASS [ 4.622 ] test_vdf_meta2_indexed_rows
 --------
-Summary [ 29.949 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.622 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

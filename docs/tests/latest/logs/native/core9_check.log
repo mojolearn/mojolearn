@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tslink-inc/native/core9_check.mojo 
-    PASS [ 2.628 ] test_class_word_kept
-    PASS [ 0.979 ] test_default_class_added
-    PASS [ 0.353 ] test_text_labels_encode
-    PASS [ 0.032 ] test_text_label_missing_refused
-    PASS [ 0.036 ] test_text_label_mixed_refused
-    PASS [ 0.019 ] test_text_labels_no_str_refused
+    PASS [ 2.518 ] test_class_word_kept
+    PASS [ 0.880 ] test_default_class_added
+    PASS [ 0.317 ] test_text_labels_encode
+    PASS [ 0.030 ] test_text_label_missing_refused
+    PASS [ 0.033 ] test_text_label_mixed_refused
+    PASS [ 0.014 ] test_text_labels_no_str_refused
 --------
-Summary [ 4.050 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 3.794 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

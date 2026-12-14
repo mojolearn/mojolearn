@@ -5,13 +5,13 @@ seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 29952
 --- first error ---
 
 Running 3 tests for bin/tslink-inc/native/nested_meta_exports.mojo 
-    PASS [ 87.533 ] test_exports_outlive_their_meta
-    PASS [ 63.138 ] test_fitted_copies_answer_their_shape
-    PASS [ 16.249 ] test_fingerprint_gp_copy_answers_bits
+    PASS [ 47.938 ] test_exports_outlive_their_meta
+    PASS [ 20.023 ] test_fitted_copies_answer_their_shape
+    PASS [ 13.109 ] test_fingerprint_gp_copy_answers_bits
 --------
-Summary [ 166.921 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 81.071 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

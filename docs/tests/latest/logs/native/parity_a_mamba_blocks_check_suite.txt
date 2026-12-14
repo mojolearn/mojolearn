@@ -1,7 +1,7 @@
 check: parity_a_mamba_blocks_check_suite
 own_sha256: d477a1f4af1c1cb5d6575992539308e9bef5b550260eec213c343e6993f014ff
 rc: 0
-seconds: 4
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_mamba_blocks_check_suite.mojo 
-    PASS [ 2828.360 ] test_mamba_blocks
+    PASS [ 1247.497 ] test_mamba_blocks
 --------
-Summary [ 2828.360 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1247.497 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

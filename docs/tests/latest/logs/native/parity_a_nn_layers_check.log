@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_parity_a_nn_layers_check.mojo 
-    PASS [ 4.890 ] test_parity_nn_layers
+    PASS [ 6.561 ] test_parity_nn_layers
 --------
-Summary [ 4.890 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.561 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,14 +5,14 @@ seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26180
+maxrss_kb: 29952
 --- first error ---
 PASS SAVE_RESUME checkpoint keeps the passed floats
 
 Running 3 tests for bin/tsgen/ts_training_autograd_save_resume.mojo 
-    PASS [ 1.492 ] test_checkpoint_keeps_passed_floats
-    PASS [ 17.564 ] test_sequential_save_resume
-    PASS [ 3.714 ] test_session_save_resume
+    PASS [ 6.713 ] test_checkpoint_keeps_passed_floats
+    PASS [ 19.450 ] test_sequential_save_resume
+    PASS [ 6.216 ] test_session_save_resume
 --------
-Summary [ 22.771 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 32.381 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

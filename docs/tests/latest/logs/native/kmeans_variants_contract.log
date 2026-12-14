@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_kmeans_variants_contract.mojo 
-    PASS [ 10.136 ] test_fixtures
+    PASS [ 6.573 ] test_fixtures
 --------
-Summary [ 10.136 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.573 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

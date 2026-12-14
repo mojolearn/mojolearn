@@ -1,15 +1,15 @@
 check: archive_text_cells
 own_sha256: bf6092fb21d983ae393020731056bd777f6c59b1bd1ed210f9bc93f13dccd568
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_archive_text_cells.mojo 
-    PASS [ 8.160 ] test_fixture
+    PASS [ 9.677 ] test_fixture
 --------
-Summary [ 8.160 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.677 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

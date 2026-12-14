@@ -1,18 +1,18 @@
 check: parity_b_survival_check
 own_sha256: 9d6461a8d845d64c4f83e664ab8e92811d8822ab73666291c8cfb32cab9451ff
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 30336
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/parity_b_survival_check.mojo 
-    PASS [ 5.741 ] test_km_attributes
-    PASS [ 0.203 ] test_km_reads
-    PASS [ 0.127 ] test_km_weights_timeline
-    PASS [ 0.509 ] test_km_refusals
+    PASS [ 1.742 ] test_km_attributes
+    PASS [ 0.161 ] test_km_reads
+    PASS [ 0.111 ] test_km_weights_timeline
+    PASS [ 0.139 ] test_km_refusals
 --------
-Summary [ 6.583 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 2.155 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

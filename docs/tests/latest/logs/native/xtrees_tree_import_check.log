@@ -1,23 +1,23 @@
 
 Running 18 tests for bin/tsgen/ts_xtrees_tree_import_check.mojo 
-    PASS [ 10.495 ] test_xgboost_regression
-    PASS [ 0.113 ] test_xgboost_logistic_softprob_dart
+    PASS [ 3.650 ] test_xgboost_regression
+    PASS [ 0.109 ] test_xgboost_logistic_softprob_dart
     PASS [ 0.015 ] test_xgboost_categorical
-    PASS [ 0.042 ] test_lightgbm_numerical
-    PASS [ 0.009 ] test_lightgbm_categorical
-    PASS [ 0.027 ] test_lightgbm_multiclass_average
-    PASS [ 0.117 ] test_xgboost_class_order_dart_and_parallel_trees
-    PASS [ 0.145 ] test_xgboost_log_link_and_ranking_objectives
-    PASS [ 0.040 ] test_lightgbm_linear_trees
-    PASS [ 0.032 ] test_feature_names
-    PASS [ 12.163 ] test_catboost_exported_models
-    PASS [ 0.115 ] test_catboost_integer_categories_and_invalid_rows
-    PASS [ 0.761 ] test_catboost_invalid_split_and_missing_ctr_table
-    PASS [ 0.042 ] test_catboost_invalid_tree_shape_and_values
-    PASS [ 0.049 ] test_catboost_scalar_bias
+    PASS [ 0.053 ] test_lightgbm_numerical
+    PASS [ 0.010 ] test_lightgbm_categorical
+    PASS [ 0.024 ] test_lightgbm_multiclass_average
+    PASS [ 0.119 ] test_xgboost_class_order_dart_and_parallel_trees
+    PASS [ 0.151 ] test_xgboost_log_link_and_ranking_objectives
+    PASS [ 0.045 ] test_lightgbm_linear_trees
+    PASS [ 0.038 ] test_feature_names
+    PASS [ 6.459 ] test_catboost_exported_models
+    PASS [ 0.122 ] test_catboost_integer_categories_and_invalid_rows
+    PASS [ 0.508 ] test_catboost_invalid_split_and_missing_ctr_table
+    PASS [ 0.037 ] test_catboost_invalid_tree_shape_and_values
+    PASS [ 0.045 ] test_catboost_scalar_bias
     PASS [ 0.032 ] test_catboost_numerical_tree_shap
-    PASS [ 0.031 ] test_catboost_one_hot_tree_shap
-    PASS [ 0.050 ] test_refusals
+    PASS [ 0.030 ] test_catboost_one_hot_tree_shap
+    PASS [ 0.047 ] test_refusals
 --------
-Summary [ 24.285 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
+Summary [ 11.501 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
 

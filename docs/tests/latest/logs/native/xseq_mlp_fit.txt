@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26420
+maxrss_kb: 31488
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xseq_mlp_fit.mojo 
-    PASS [ 7.027 ] test_host_against_sklearn
+    PASS [ 7.355 ] test_host_against_sklearn
 --------
-Summary [ 7.027 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.355 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

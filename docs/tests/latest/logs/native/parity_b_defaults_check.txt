@@ -1,18 +1,18 @@
 check: parity_b_defaults_check
 own_sha256: eeb408d64a6c2066f432dab2175b2a85292a54883b99ca9d630addf4a4392fce
 rc: 0
-seconds: 1
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 29952
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/parity_b_defaults_check.mojo 
-    PASS [ 4.024 ] test_survival_defaults
-    PASS [ 3.883 ] test_survx_defaults
-    PASS [ 1.573 ] test_radius_defaults
-    PASS [ 0.826 ] test_scrublet_params
+    PASS [ 8.210 ] test_survival_defaults
+    PASS [ 1.664 ] test_survx_defaults
+    PASS [ 1.676 ] test_radius_defaults
+    PASS [ 0.745 ] test_scrublet_params
 --------
-Summary [ 10.308 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 12.297 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

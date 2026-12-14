@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_rankn_math.mojo 
-    PASS [ 2.627 ] test_fixture
+    PASS [ 10.434 ] test_fixture
 --------
-Summary [ 2.627 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.434 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

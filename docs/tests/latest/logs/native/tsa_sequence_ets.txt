@@ -1,16 +1,16 @@
 check: tsa_sequence_ets
 own_sha256: bab8e3b91b2741701a043ad0c22fad54b7cfe2b1edf2457118e7756ebf9682da
 rc: 0
-seconds: 2
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 30336
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_tsa_sequence_ets.mojo 
-    PASS [ 32.123 ] test_against_statsforecast
-    PASS [ 4.093 ] test_fits_then_forecasts
+    PASS [ 9.903 ] test_against_statsforecast
+    PASS [ 5.357 ] test_fits_then_forecasts
 --------
-Summary [ 36.216 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 15.261 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 29184
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_session_admit_check.mojo 
-    PASS [ 0.460 ] test_session_admit_linear
-    PASS [ 0.025 ] test_session_admit_refusals
+    PASS [ 0.413 ] test_session_admit_linear
+    PASS [ 0.024 ] test_session_admit_refusals
 --------
-Summary [ 0.485 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.437 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

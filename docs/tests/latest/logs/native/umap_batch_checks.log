@@ -276,8 +276,8 @@ SUMMARY nsr5 control 0.0 cliff 0.0 epochs-by-name 0.34588432
 UMAP epoch cliff measurement COMPLETE
 
 Running 2 tests for bin/tsgen/ts_umap_batch_checks.mojo 
-    PASS [ 967.038 ] test_batch_determinism
-    PASS [ 76630.944 ] test_epoch_cliff
+    PASS [ 628.611 ] test_batch_determinism
+    PASS [ 50938.207 ] test_epoch_cliff
 --------
-Summary [ 77597.982 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 51566.819 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

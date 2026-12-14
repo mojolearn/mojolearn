@@ -1,18 +1,18 @@
 check: xtrees_shap_gbdt_check
 own_sha256: b08b78583abf9276190ef894c0395c5abfd3fc49f40da05932af55fb6dadb9b3
 rc: 0
-seconds: 1
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 30336
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_xtrees_shap_gbdt_check.mojo 
-    PASS [ 3.975 ] test_known_values
-    PASS [ 0.091 ] test_margin_is_predicts
-    PASS [ 0.232 ] test_additivity
-    PASS [ 0.131 ] test_refusals
+    PASS [ 15.377 ] test_known_values
+    PASS [ 0.090 ] test_margin_is_predicts
+    PASS [ 0.240 ] test_additivity
+    PASS [ 0.133 ] test_refusals
 --------
-Summary [ 4.431 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 15.841 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

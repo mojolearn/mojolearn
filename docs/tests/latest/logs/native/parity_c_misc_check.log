@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tslink-inc/native/parity_c_misc_check.mojo 
-    PASS [ 28.689 ] test_tsne
-    PASS [ 7.032 ] test_bpe_refusals
-    PASS [ 1.388 ] test_layer_norm
+    PASS [ 13.526 ] test_tsne
+    PASS [ 0.559 ] test_bpe_refusals
+    PASS [ 0.837 ] test_layer_norm
 --------
-Summary [ 37.109 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 14.923 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

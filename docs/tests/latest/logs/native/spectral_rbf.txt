@@ -1,16 +1,16 @@
 check: spectral_rbf
 own_sha256: 8eac46cec636330fd678d59aa08298f533beaf0f2624bee5153ebab33a170df7
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29184
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_spectral_rbf.mojo 
-    PASS [ 0.878 ] test_ownership
-    PASS [ 2.871 ] test_numerical
+    PASS [ 0.929 ] test_ownership
+    PASS [ 5.484 ] test_numerical
 --------
-Summary [ 3.750 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 6.413 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

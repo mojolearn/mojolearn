@@ -1,15 +1,15 @@
 check: xseq_entry_glue
 own_sha256: 417a3e13df18fc55811d861f8bf3bb090bce138d94bf1972f0b4b03cee2f3930
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xseq_entry_glue.mojo 
-    PASS [ 4.066 ] test_unpublished_then_published_cases
+    PASS [ 5.907 ] test_unpublished_then_published_cases
 --------
-Summary [ 4.066 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.907 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

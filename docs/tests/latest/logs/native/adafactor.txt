@@ -1,7 +1,7 @@
 check: adafactor
 own_sha256: fc5750d9c43c169385767b8a53d498642088d145d2cfa5d2707980a61d12018e
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_adafactor.mojo 
-    PASS [ 2.347 ] test_host_fixtures
+    PASS [ 0.944 ] test_host_fixtures
 --------
-Summary [ 2.347 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.944 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

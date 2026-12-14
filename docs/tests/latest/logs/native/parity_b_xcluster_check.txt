@@ -1,24 +1,24 @@
 check: parity_b_xcluster_check
 own_sha256: 30e46b5edb197867b81b61441f0d62c37594e6ba1b69d149a1610e5fade14899
 rc: 0
-seconds: 4
+seconds: 1
 cases: 15
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31872
+maxrss_kb: 29568
 --- first error ---
-    PASS [ 0.496 ] test_som_seed
-    PASS [ 0.293 ] test_som_refusals
-    PASS [ 4.243 ] test_flowsom_planted
-    PASS [ 0.369 ] test_flowsom_options
-    PASS [ 0.113 ] test_harmony_defaults
-    PASS [ 1007.933 ] test_harmony_attributes
-    PASS [ 442.455 ] test_harmony_correction
-    PASS [ 190.069 ] test_harmony_covariates
-    PASS [ 791.669 ] test_harmony_seed
-    PASS [ 0.560 ] test_harmony_refusals
-    PASS [ 0.259 ] test_harmony_input_refusals
-    PASS [ 488.315 ] test_harmony_reference
+    PASS [ 1.434 ] test_som_seed
+    PASS [ 0.314 ] test_som_refusals
+    PASS [ 4.836 ] test_flowsom_planted
+    PASS [ 0.404 ] test_flowsom_options
+    PASS [ 0.121 ] test_harmony_defaults
+    PASS [ 331.064 ] test_harmony_attributes
+    PASS [ 142.148 ] test_harmony_correction
+    PASS [ 60.537 ] test_harmony_covariates
+    PASS [ 210.567 ] test_harmony_seed
+    PASS [ 0.473 ] test_harmony_refusals
+    PASS [ 0.253 ] test_harmony_input_refusals
+    PASS [ 128.910 ] test_harmony_reference
 --------
-Summary [ 2934.467 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
+Summary [ 890.233 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
 

@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_xneighbors_member_label_prop.mojo 
-    PASS [ 3.438 ] test_lp_knn_member_equals_run
-    PASS [ 0.822 ] test_ls_rbf_member_equals_run
-    PASS [ 0.159 ] test_lp_member_import_round_trip
-    PASS [ 0.010 ] test_lp_member_refuses_absent_class
-    PASS [ 0.253 ] test_lp_member_unlabeled_marker
+    PASS [ 4.175 ] test_lp_knn_member_equals_run
+    PASS [ 0.823 ] test_ls_rbf_member_equals_run
+    PASS [ 0.203 ] test_lp_member_import_round_trip
+    PASS [ 0.013 ] test_lp_member_refuses_absent_class
+    PASS [ 0.269 ] test_lp_member_unlabeled_marker
 --------
-Summary [ 4.684 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 5.486 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

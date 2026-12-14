@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_xtrees_shap_interactions_check.mojo 
-    PASS [ 0.569 ] test_known_values
-    PASS [ 0.116 ] test_additivity
-    PASS [ 0.059 ] test_xgboost_float32_sequence
+    PASS [ 9.584 ] test_known_values
+    PASS [ 0.124 ] test_additivity
+    PASS [ 0.061 ] test_xgboost_float32_sequence
     PASS [ 0.015 ] test_lightgbm_double_sum
-    PASS [ 0.054 ] test_decimal_parser
-    PASS [ 0.047 ] test_own_layout
+    PASS [ 0.053 ] test_decimal_parser
+    PASS [ 0.041 ] test_own_layout
 --------
-Summary [ 0.862 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 9.880 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

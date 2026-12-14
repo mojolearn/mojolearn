@@ -5,20 +5,20 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 238016
+maxrss_kb: 245520
 --- first error ---
-RNN_PARITY gru h_0 tail (d) the run from the state at step 4 is the whole run's words
-RNN_PARITY lstm streaming, 65 inputs (h) one step at a time is the whole sequence's words
 RNN_PARITY lstm streaming, 8 inputs (h) one step at a time is the whole sequence's words
-RNN_PARITY gru clip_grad_norm (g) step norm 0.4435666102347873 <= max_norm 0.44356685876846313 (raw 1.7742674747301976 ); loose clip = no clip
+RNN_PARITY gru classification weighted steps (c) loss 1.1082256 vs loop 1.10822543827317 ; gradient within 1e-4 of the seeded loop
+RNN_PARITY lstm streaming, 65 inputs (h) one step at a time is the whole sequence's words
 RNN_PARITY lstm streaming, 64 inputs (h) one step at a time is the whole sequence's words
+RNN_PARITY gru clip_grad_norm (g) step norm 0.4435666102347873 <= max_norm 0.44356685876846313 (raw 1.7742674747301976 ); loose clip = no clip
 RNN_PARITY lstm streaming, 300 inputs (h) one step at a time is the whole sequence's words
 RNN_PARITY lstm (a) options form off, options loop and resumed epochs: the plain words
 RNN_PARITY gru (a) options form off, options loop and resumed epochs: the plain words
 PASS RNN_PARITY 16
 
 Running 1 tests for bin/tsgen/ts_rnn_parity.mojo 
-    PASS [ 243.607 ] test_rnn_parity
+    PASS [ 218.245 ] test_rnn_parity
 --------
-Summary [ 243.607 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 218.245 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

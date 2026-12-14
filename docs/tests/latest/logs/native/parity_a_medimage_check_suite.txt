@@ -1,15 +1,15 @@
 check: parity_a_medimage_check_suite
 own_sha256: bd4244c8516f561119dc720f74511c817de23e759713dc9c3bca397015419b7f
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 28800
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_medimage_check_suite.mojo 
-    PASS [ 29.114 ] test_medical_image_files
+    PASS [ 20.448 ] test_medical_image_files
 --------
-Summary [ 29.114 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 20.448 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,14 +5,14 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29184
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/parity_b_options_check.mojo 
-    PASS [ 14.552 ] test_scrublet_refusals
-    PASS [ 1.014 ] test_umap_options
-    PASS [ 17.726 ] test_svc_probability
-    PASS [ 46.787 ] test_mlp_shapes
+    PASS [ 6.984 ] test_scrublet_refusals
+    PASS [ 0.885 ] test_umap_options
+    PASS [ 6.090 ] test_svc_probability
+    PASS [ 15.635 ] test_mlp_shapes
 --------
-Summary [ 80.080 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 29.596 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

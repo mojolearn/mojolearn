@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 28800
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_spectral_prediction.mojo 
-    PASS [ 67.045 ] test_prediction
+    PASS [ 14.808 ] test_prediction
 --------
-Summary [ 67.045 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.808 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

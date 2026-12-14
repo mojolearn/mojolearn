@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_bayes_check_suite.mojo 
-    PASS [ 144.002 ] test_mcmc_samplers_and_user_models
+    PASS [ 90.607 ] test_mcmc_samplers_and_user_models
 --------
-Summary [ 144.002 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 90.607 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

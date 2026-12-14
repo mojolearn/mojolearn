@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_ops_session.mojo 
-    PASS [ 6.777 ] test_host_fixtures
+    PASS [ 8.061 ] test_host_fixtures
 --------
-Summary [ 6.777 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.061 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

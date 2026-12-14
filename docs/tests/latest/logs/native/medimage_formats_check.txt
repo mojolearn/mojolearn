@@ -5,20 +5,20 @@ seconds: 0
 cases: 17
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31872
 --- first error ---
-    PASS [ 2.686 ] test_analyze_read_mat_write
-    PASS [ 1.139 ] test_parrec_read
-    PASS [ 1.109 ] test_write_scaling
-    PASS [ 4.040 ] test_dicom_rle_deflated
-    PASS [ 0.068 ] test_jpeg_baseline_and_extended
-    PASS [ 0.009 ] test_jpeg_lossless
-    PASS [ 0.025 ] test_jpeg_ls
-    PASS [ 0.006 ] test_encapsulated_frames
-    PASS [ 2.468 ] test_dicom_jpeg_series
+    PASS [ 1.037 ] test_analyze_read_mat_write
+    PASS [ 0.600 ] test_parrec_read
+    PASS [ 0.458 ] test_write_scaling
+    PASS [ 7.376 ] test_dicom_rle_deflated
+    PASS [ 0.050 ] test_jpeg_baseline_and_extended
+    PASS [ 0.007 ] test_jpeg_lossless
+    PASS [ 0.018 ] test_jpeg_ls
+    PASS [ 0.005 ] test_encapsulated_frames
+    PASS [ 4.515 ] test_dicom_jpeg_series
     PASS [ 0.002 ] test_qform_words
-    PASS [ 0.914 ] test_afni_read
-    PASS [ 0.420 ] test_cifti_gifti_refused
+    PASS [ 0.661 ] test_afni_read
+    PASS [ 0.269 ] test_cifti_gifti_refused
 --------
-Summary [ 20.881 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
+Summary [ 33.766 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
 

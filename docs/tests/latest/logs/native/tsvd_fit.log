@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_tsvd_fit.mojo 
-    PASS [ 3.131 ] test_tsvd_fit
+    PASS [ 9.249 ] test_tsvd_fit
 --------
-Summary [ 3.131 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.249 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

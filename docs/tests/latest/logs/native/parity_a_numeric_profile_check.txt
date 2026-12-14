@@ -5,13 +5,13 @@ seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26344
+maxrss_kb: 29952
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_parity_a_numeric_profile_check.mojo 
-    PASS [ 6.502 ] test_parity_numeric_profile_registry
-    PASS [ 14.684 ] test_parity_numeric_profile_models
-    PASS [ 0.616 ] test_parity_numeric_profile_process
+    PASS [ 1.309 ] test_parity_numeric_profile_registry
+    PASS [ 2.937 ] test_parity_numeric_profile_models
+    PASS [ 0.464 ] test_parity_numeric_profile_process
 --------
-Summary [ 21.803 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 4.711 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_vdf_scope_trees4_fold.mojo 
-    PASS [ 7.162 ] test_host_fixtures
+    PASS [ 4.457 ] test_host_fixtures
 --------
-Summary [ 7.162 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.457 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

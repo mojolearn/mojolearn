@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_session_weights_check.mojo 
-    PASS [ 4.055 ] test_weights_checkpoint
-    PASS [ 0.016 ] test_weights_named_arrays
+    PASS [ 0.657 ] test_weights_checkpoint
+    PASS [ 0.013 ] test_weights_named_arrays
     PASS [ 0.013 ] test_weights_refusals
 --------
-Summary [ 4.085 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.684 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

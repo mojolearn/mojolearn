@@ -9,11 +9,11 @@ maxrss_kb: 29568
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_archive_parser.mojo 
-    PASS [ 3.186 ] test_numeric
-    PASS [ 0.945 ] test_metadata
-    PASS [ 1.073 ] test_npy_refusal
-    PASS [ 1.144 ] test_unicode
-    PASS [ 1.792 ] test_zip
+    PASS [ 2.497 ] test_numeric
+    PASS [ 4.045 ] test_metadata
+    PASS [ 2.970 ] test_npy_refusal
+    PASS [ 1.231 ] test_unicode
+    PASS [ 0.871 ] test_zip
 --------
-Summary [ 8.142 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 11.617 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

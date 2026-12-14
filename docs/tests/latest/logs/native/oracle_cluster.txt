@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 29184
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_cluster.mojo 
-    PASS [ 58.388 ] test_cluster_oracle
+    PASS [ 11.708 ] test_cluster_oracle
 --------
-Summary [ 58.388 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.708 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

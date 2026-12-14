@@ -1,23 +1,23 @@
 check: runtime_decisions_check
 own_sha256: 5fcbfef1c30f6e5a9ed3fc73ea928238d3945ffbf5043c4903524259517ab466
 rc: 0
-seconds: 1
+seconds: 0
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 30720
 --- first error ---
 
 Running 9 tests for bin/tsgen/ts_runtime_decisions_check.mojo 
-    PASS [ 3.166 ] test_staged_answer_is_rank3
-    PASS [ 0.591 ] test_single_tree_stage_count_is_one
-    PASS [ 0.010 ] test_shape_block_lays_out_the_field
+    PASS [ 4.356 ] test_staged_answer_is_rank3
+    PASS [ 0.564 ] test_single_tree_stage_count_is_one
+    PASS [ 0.012 ] test_shape_block_lays_out_the_field
     PASS [ 0.001 ] test_exog_layout_from_any_rank
-    PASS [ 0.281 ] test_exog_by_name_is_the_regressors
-    PASS [ 0.960 ] test_columns_are_stacked_by_the_core
-    PASS [ 0.010 ] test_list_of_arrays_form
+    PASS [ 0.279 ] test_exog_by_name_is_the_regressors
+    PASS [ 0.554 ] test_columns_are_stacked_by_the_core
+    PASS [ 0.009 ] test_list_of_arrays_form
     PASS [ 0.001 ] test_absent_answer_is_none
     PASS [ 0.001 ] test_negative_word_is_none
 --------
-Summary [ 5.022 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 5.779 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

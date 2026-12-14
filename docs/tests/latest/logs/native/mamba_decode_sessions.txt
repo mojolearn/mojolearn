@@ -1,15 +1,15 @@
 check: mamba_decode_sessions
 own_sha256: 624399b1823eefdd03132ded6c017fe9d97a715c07a33d254ea02983a4161604
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mamba_decode_sessions.mojo 
-    PASS [ 48.462 ] test_decode_sessions
+    PASS [ 13.309 ] test_decode_sessions
 --------
-Summary [ 48.462 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.309 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

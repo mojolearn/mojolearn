@@ -5,18 +5,18 @@ seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28032
+maxrss_kb: 31488
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_thin2_core_check.mojo 
-    PASS [ 0.271 ] test_pairs_form_cuts_the_window_into_train_test_pairs
-    PASS [ 0.005 ] test_pairs_form_refuses_ends_past_the_field
-    PASS [ 0.003 ] test_list_form_into_dsts_writes_each_output_in_place
+    PASS [ 0.280 ] test_pairs_form_cuts_the_window_into_train_test_pairs
+    PASS [ 0.006 ] test_pairs_form_refuses_ends_past_the_field
+    PASS [ 0.005 ] test_list_form_into_dsts_writes_each_output_in_place
     PASS [ 0.007 ] test_list_form_into_dsts_refuses_a_wrong_dst
-    PASS [ 0.007 ] test_rank3_field_reads_column_major
+    PASS [ 0.006 ] test_rank3_field_reads_column_major
     PASS [ 0.001 ] test_text_output_is_one_text_value
     PASS [ 0.001 ] test_state_handles_answered_as_family_handle_rows
-    PASS [ 0.002 ] test_container_int_items_in_the_read_class
+    PASS [ 0.003 ] test_container_int_items_in_the_read_class
 --------
-Summary [ 0.299 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.312 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

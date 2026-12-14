@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_members_check_suite.mojo 
-    PASS [ 5411.151 ] test_members_imputers_and_explainers
+    PASS [ 1851.430 ] test_members_imputers_and_explainers
 --------
-Summary [ 5411.151 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1851.430 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

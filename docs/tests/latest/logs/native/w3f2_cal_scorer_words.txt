@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_w3f2_cal_scorer_words.mojo 
-    PASS [ 1.136 ] test_w3f2_cal_scorer_words
+    PASS [ 3.246 ] test_w3f2_cal_scorer_words
 --------
-Summary [ 1.136 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.246 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

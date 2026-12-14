@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_meta2_check_suite.mojo 
-    PASS [ 1335.288 ] test_meta_members_and_rfe_rounds
+    PASS [ 605.541 ] test_meta_members_and_rfe_rounds
 --------
-Summary [ 1335.288 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 605.541 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

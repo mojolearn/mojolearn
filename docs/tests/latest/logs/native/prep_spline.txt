@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 30336
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_prep_spline.mojo 
-    PASS [ 12.864 ] test_spline
-    PASS [ 17.728 ] test_spline_options
+    PASS [ 9.202 ] test_spline
+    PASS [ 7.209 ] test_spline_options
 --------
-Summary [ 30.592 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 16.412 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

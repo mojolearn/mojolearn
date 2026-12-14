@@ -1,17 +1,17 @@
 check: finance_garch_t
 own_sha256: f579a38cf3b4e1c096d7884b5a3e3ac1d081d1bb57ba223e6fc52d7ac754672c
 rc: 0
-seconds: 2
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27856
+maxrss_kb: 28416
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_finance_garch_t.mojo 
-    PASS [ 0.229 ] test_term
-    PASS [ 0.010 ] test_nu_start
-    PASS [ 154.945 ] test_host_t_fit
+    PASS [ 0.136 ] test_term
+    PASS [ 0.008 ] test_nu_start
+    PASS [ 50.587 ] test_host_t_fit
 --------
-Summary [ 155.185 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 50.732 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 check: nn_attention
 own_sha256: 5796ad2e96fbe2ffb555d877a9bde639c6cb6b9dab69ebeb9fe1f488602cb410
 rc: 0
-seconds: 14
+seconds: 8
 cases: 2
 failed_cases: 0
 skipped: 0
@@ -17,8 +17,8 @@ NN_ATTENTION copy host loss 1.6571403 -> 0.00040081586 held-out token accuracy 1
 PASS NN_ATTENTION copy
 
 Running 2 tests for bin/tsgen/ts_nn_attention.mojo 
-    PASS [ 147.706 ] test_nn_attention_layers
-    PASS [ 11837.800 ] test_nn_attention_copy
+    PASS [ 53.550 ] test_nn_attention_layers
+    PASS [ 7516.564 ] test_nn_attention_copy
 --------
-Summary [ 11985.506 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 7570.115 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,13 +1,13 @@
 
 Running 8 tests for bin/tsgen/ts_parity_a_gbdt_catboost_check.mojo 
-    PASS [ 22.582 ] test_auto_rate_cpu
-    PASS [ 0.725 ] test_auto_rate_gpu
-    PASS [ 3.229 ] test_leaf_iterations
-    PASS [ 0.456 ] test_boosting_type_default
-    PASS [ 0.005 ] test_default_strength
-    PASS [ 5.728 ] test_kept_strengths
-    PASS [ 1.821 ] test_refused_strengths
-    PASS [ 0.003 ] test_pointwise_needs_the_symmetric_policy
+    PASS [ 1.248 ] test_auto_rate_cpu
+    PASS [ 0.657 ] test_auto_rate_gpu
+    PASS [ 0.477 ] test_leaf_iterations
+    PASS [ 0.668 ] test_boosting_type_default
+    PASS [ 0.003 ] test_default_strength
+    PASS [ 1.080 ] test_kept_strengths
+    PASS [ 0.848 ] test_refused_strengths
+    PASS [ 0.001 ] test_pointwise_needs_the_symmetric_policy
 --------
-Summary [ 34.552 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 4.985 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

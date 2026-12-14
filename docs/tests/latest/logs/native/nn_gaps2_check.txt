@@ -5,16 +5,16 @@ seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 29952
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_nn_gaps2_check.mojo 
-    PASS [ 8.887 ] test_state_layers_profile_and_counters
-    PASS [ 3.505 ] test_param_group_keys_in_the_old_words
-    PASS [ 0.718 ] test_optimizer_keywords_in_the_old_words
-    PASS [ 0.007 ] test_grouped_short_gradient_list
-    PASS [ 0.012 ] test_schedule_from_config_device
+    PASS [ 0.086 ] test_state_layers_profile_and_counters
+    PASS [ 0.391 ] test_param_group_keys_in_the_old_words
+    PASS [ 0.746 ] test_optimizer_keywords_in_the_old_words
+    PASS [ 0.006 ] test_grouped_short_gradient_list
+    PASS [ 0.015 ] test_schedule_from_config_device
     PASS [ 0.003 ] test_dropout_key_p_and_scale
 --------
-Summary [ 13.135 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 1.250 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

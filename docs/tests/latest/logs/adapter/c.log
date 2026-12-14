@@ -1913,11 +1913,9 @@ capi_smoke: verify coverage not executed function conformance_validate
 capi_smoke: verify coverage not executed function conformance_diff
 capi_smoke: verify coverage not executed function verify_show_paths
 capi_smoke: verify coverage 936 of 1007 rows executed by a lane
-capi_smoke: verify coverage 1007 rows: 877 with a lane (395 estimators, 482 functions), 900 with a fixture, 957 with a digest, 637 with a reference
-capi_smoke: verify units kernel: exit 1, 3 matched, 2 differ, 43 owed, 0 refused, 0 unstable
-capi_smoke: verify RECORD OWED: 2 lanes of units kernel DIFFER from a stale reference (not a pass)
-capi_smoke: verify NOT VERIFIED: 43 lanes of units kernel OWED (no reference recorded)
-capi_smoke: verify tamper MinMaxScaler outcome differs (untampered differs)
+capi_smoke: verify coverage 1007 rows: 877 with a lane (395 estimators, 482 functions), 900 with a fixture, 957 with a digest, 850 with a reference
+capi_smoke: verify units nnscvi: exit 0, 5 matched, 0 differ, 0 owed, 0 refused, 0 unstable
+capi_smoke: verify tamper MinMaxScaler digest differs from this run's untampered digest; outcome differs (untampered matched)
 capi_smoke: refused as expected (require_vocabulary({}, tokenizer)): ValueError: mojolearn: this model carries no vocabulary identity (a byte model, or trained without lm_corpus); there is nothing to check a tokenizer against
 capi_smoke: refused as expected (from_token_bytes(['a', 'b'])): TypeError: encode_bytes takes bytes; use encode for str
 capi_smoke: refused as expected (TrainedBpeVocabulary(merges=[(116, 999, 256)])): ValueError: merge 0 names an id outside [0, 258)
@@ -1972,12 +1970,12 @@ capi_smoke: index_base OPTICS.ordering_ (as stored): 12 positions plus one at ba
 capi_smoke: index_base OPTICS.predecessor_ (as stored): 12 positions plus one at base 1 (1 none kept -1)
 capi_smoke: index_base OPTICS.ordering_ (I64): 12 positions plus one at base 1 (0 none kept -1)
 capi_smoke: index_base OPTICS.predecessor_ (I64): 12 positions plus one at base 1 (1 none kept -1)
-capi_smoke: refused as expected (index base 2): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 274877906970, 2
+capi_smoke: refused as expected (index base 2): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 7803955576833, 2
 capi_smoke: refused as expected (index base of state 0): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 0, 1
 capi_smoke: refused as expected (device_array cpu library): TypeError: numeric program input: a device array cannot be read by this library, the CPU library (it reads host arrays only); copy it to the host first (a PyTorch tensor: .cpu())
 capi_smoke: refused as expected (a dst call of a two-output fit's predict_proba): ValueError: KNeighborsClassifier.predict_proba: this fit has 2 outputs, so the answer is one array per output: give 2 dsts (their columns: mojolearn_member_list_counts), or ask its form (MOJOLEARN_CALL_FORM_LIST) and read the list from the RESULT
-capi_smoke: member cases: 1223 replayed, 26 of another column skipped
-CONFORMANCE replayed 1223 failed 0
+capi_smoke: member cases: 1269 replayed, 27 of another column skipped
+CONFORMANCE replayed 1269 failed 0
 capi_smoke: PASS
 In file included from src/capi/tests/function_cases_load.h:26,
                  from src/capi/tests/function_smoke.c:229:

@@ -9,8 +9,8 @@ maxrss_kb: 29568
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_prep_simple_imputer.mojo 
-    PASS [ 12.843 ] test_simple_imputer_strategies
-    PASS [ 18.356 ] test_simple_imputer_numeric_missing
+    PASS [ 4.247 ] test_simple_imputer_strategies
+    PASS [ 4.823 ] test_simple_imputer_numeric_missing
 --------
-Summary [ 31.199 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 9.071 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

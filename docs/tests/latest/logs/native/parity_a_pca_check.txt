@@ -1,16 +1,16 @@
 check: parity_a_pca_check
 own_sha256: 6ff07b6efd148f86562f313889865bed7c35a11486e2a2e4d5e1198f2aa471f1
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 28800
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_parity_a_pca_check.mojo 
-    PASS [ 11.243 ] test_pca_shape_and_solver_refusals
-    PASS [ 0.347 ] test_pca_whitening_state_refusals
+    PASS [ 2.565 ] test_pca_shape_and_solver_refusals
+    PASS [ 0.515 ] test_pca_whitening_state_refusals
 --------
-Summary [ 11.591 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.080 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

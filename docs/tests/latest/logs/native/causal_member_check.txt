@@ -5,17 +5,17 @@ seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29952
 --- first error ---
 
 Running 7 tests for bin/tsgen/ts_causal_member_check.mojo 
-    PASS [ 2.405 ] test_propensity_intercept
-    PASS [ 0.260 ] test_ipw_horvitz_thompson
-    PASS [ 3.166 ] test_dr_intercept_without_x
-    PASS [ 0.092 ] test_match_pairs
-    PASS [ 1.850 ] test_s_learner_coef_row
-    PASS [ 0.382 ] test_t_learner_effect
-    PASS [ 1.275 ] test_x_learner_coef_rows
+    PASS [ 2.082 ] test_propensity_intercept
+    PASS [ 0.440 ] test_ipw_horvitz_thompson
+    PASS [ 2.536 ] test_dr_intercept_without_x
+    PASS [ 0.103 ] test_match_pairs
+    PASS [ 1.178 ] test_s_learner_coef_row
+    PASS [ 0.146 ] test_t_learner_effect
+    PASS [ 0.700 ] test_x_learner_coef_rows
 --------
-Summary [ 9.434 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 7.189 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

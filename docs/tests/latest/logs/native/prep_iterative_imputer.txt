@@ -5,20 +5,20 @@ seconds: 3
 cases: 12
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 29568
 --- first error ---
-    PASS [ 23.074 ] test_iterative
-    PASS [ 17.617 ] test_iterative_single_feature
-    PASS [ 17.047 ] test_iterative_empty_kept
-    PASS [ 260.716 ] test_iterative_class_labels
-    PASS [ 2.573 ] test_iterative_classifier
-    PASS [ 283.049 ] test_iterative_logistic_classifier
-    PASS [ 1042.686 ] test_iterative_indicator
-    PASS [ 97.888 ] test_iterative_random
-    PASS [ 105.274 ] test_iterative_posterior
-    PASS [ 52.129 ] test_iterative_estimator
-    PASS [ 77.188 ] test_iterative_estimator_transform
-    PASS [ 115.128 ] test_iterative_estimator_posterior
+    PASS [ 34.063 ] test_iterative
+    PASS [ 37.017 ] test_iterative_single_feature
+    PASS [ 25.480 ] test_iterative_empty_kept
+    PASS [ 300.562 ] test_iterative_class_labels
+    PASS [ 2.557 ] test_iterative_classifier
+    PASS [ 430.319 ] test_iterative_logistic_classifier
+    PASS [ 687.014 ] test_iterative_indicator
+    PASS [ 33.008 ] test_iterative_random
+    PASS [ 49.883 ] test_iterative_posterior
+    PASS [ 21.440 ] test_iterative_estimator
+    PASS [ 20.941 ] test_iterative_estimator_transform
+    PASS [ 52.023 ] test_iterative_estimator_posterior
 --------
-Summary [ 2094.374 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 1694.312 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

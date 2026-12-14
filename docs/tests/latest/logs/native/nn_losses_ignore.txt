@@ -1,18 +1,18 @@
 check: nn_losses_ignore
 own_sha256: d3deab7c34183a87f188224fd3c34026793b56ace0280bdfbbe9cb1fd770e4ff
 rc: 0
-seconds: 2
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29952
 --- first error ---
 PASS NN_LOSSES_IGNORE search and drop
 PASS NN_LOSSES_IGNORE 4 loss cases
 
 Running 2 tests for bin/tsgen/ts_nn_losses_ignore.mojo 
-    PASS [ 0.321 ] test_ignore_class_search_and_drop
-    PASS [ 0.146 ] test_masked_and_multi_margin
+    PASS [ 0.572 ] test_ignore_class_search_and_drop
+    PASS [ 0.409 ] test_masked_and_multi_margin
 --------
-Summary [ 0.468 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.982 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

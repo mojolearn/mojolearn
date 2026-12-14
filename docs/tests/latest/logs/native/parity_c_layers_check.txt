@@ -5,20 +5,20 @@ seconds: 0
 cases: 16
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32256
+maxrss_kb: 30336
 --- first error ---
-    PASS [ 0.642 ] test_extra_names_describe
-    PASS [ 9.727 ] test_extra_defaults
-    PASS [ 0.644 ] test_extra_refusals
-    PASS [ 8.492 ] test_glu_halves
-    PASS [ 11.737 ] test_extra_round_trip
-    PASS [ 3.050 ] test_conv_describe
-    PASS [ 0.295 ] test_conv_refusals_add
-    PASS [ 1.103 ] test_conv_refusals_fit
-    PASS [ 24.197 ] test_conv_round_trip
-    PASS [ 1.605 ] test_norms
-    PASS [ 0.663 ] test_log_softmax
-    PASS [ 4.469 ] test_coverage
+    PASS [ 0.489 ] test_extra_names_describe
+    PASS [ 2.402 ] test_extra_defaults
+    PASS [ 0.440 ] test_extra_refusals
+    PASS [ 0.449 ] test_glu_halves
+    PASS [ 4.712 ] test_extra_round_trip
+    PASS [ 0.413 ] test_conv_describe
+    PASS [ 0.141 ] test_conv_refusals_add
+    PASS [ 1.188 ] test_conv_refusals_fit
+    PASS [ 6.928 ] test_conv_round_trip
+    PASS [ 0.914 ] test_norms
+    PASS [ 0.599 ] test_log_softmax
+    PASS [ 0.807 ] test_coverage
 --------
-Summary [ 87.398 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
+Summary [ 27.264 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
 
