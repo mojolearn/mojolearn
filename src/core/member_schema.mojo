@@ -2804,6 +2804,42 @@ def schema_given(e: SchemaEstimator, keys: List[String], values: List[SchemaValu
     return SchemaGiven(given^, finals^)
 
 
+@always_inline
+def output_when_holds(matched: Bool, exists_on_match: Bool) -> Bool:
+    """THE ONE RULE OF AN OUTPUT'S "when", for functions and methods alike: the output exists when its condition matched
+    and the mark says it exists on a match, or did not match and the mark says it exists otherwise. A function's
+    condition is its packed int slot equal to the mark's value (core/function_call.mojo `function_output_active`); a
+    method's is its keyword's final being truthy (`schema_output_active`). Both decide through this function only."""
+    return matched if exists_on_match else not matched
+
+
+def schema_output_active(out_when: List[Int], which: Int, finals: List[SchemaValue]) -> Bool:
+    """Output `which` of a METHOD exists in this call: its "when" holds on the call's FINALS (`schema_given`'s: every
+    keyword of the method, given or defaulted, in its params order), or it has none. `out_when` is SchemaMethod.out_when
+    (the index of the keyword whose truthy final makes the output exist; -2 - index for a falsy final; -1 always; empty:
+    every output always). The method form of core/function_call.mojo `function_output_active` (a function's "when" on
+    its packed int slot); both decide through `output_when_holds`: kneighbors' and radius_neighbors' distances exist
+    only while return_distance is truthy. A few compares, once per output of a call of a method with such a mark."""
+    if which < 0 or which >= len(out_when):
+        return True
+    var w = out_when[which]
+    if w == -1:
+        return True
+    var at = w if w >= 0 else -2 - w
+    var matched = at < len(finals) and _truthy(finals[at])
+    return output_when_holds(matched, w >= 0)
+
+
+def schema_outputs_absent(out_when: List[Int], finals: List[SchemaValue]) -> Int:
+    """The outputs of a method that do NOT exist in this call (`schema_output_active` false), as a bit mask (bit k:
+    output k; a method has at most a few outputs). 0 for a method without a "when" mark (one length test)."""
+    var absent = 0
+    for k in range(min(len(out_when), 63)):  # small-loop(the method's outputs)
+        if not schema_output_active(out_when, k, finals):
+            absent |= 1 << k
+    return absent
+
+
 def schema_check_missing(e: SchemaEstimator, readv: SchemaGiven) raises:
     """C7 on values already read: a required parameter that was not given (the construct stage's first check, as
     `schema_check_at` makes it)."""

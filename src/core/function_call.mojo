@@ -110,6 +110,7 @@ from core.member_schema import (
     SchemaAt, schema_check_at, schema_words_staged_on, SchemaGiven, schema_given, schema_check_given, schema_check_missing,
     SchemaPacked, schema_check_param,
 )
+from core.member_schema import output_when_holds  # an output's "when": one rule for functions and methods
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_DEVICE, SCHEMA_ESTIMATOR,
     SCHEMA_VALUE_NONE,  # lane thin5-core (D3): a per-key call's var_names None
@@ -1662,7 +1663,7 @@ def function_output_active(plan: FunctionPlan, which: Int, words: List[Float64])
     if o.when_slot < 0:
         return True
     var matched = _get_int(words, o.when_slot) == o.when_value
-    return matched if o.when_equal else not matched
+    return output_when_holds(matched, o.when_equal)  # the one rule, shared with a method's "when"
 
 
 def function_output_shape(plan: FunctionPlan, which: Int, dims: List[Int]) -> Tuple[Int, Int]:

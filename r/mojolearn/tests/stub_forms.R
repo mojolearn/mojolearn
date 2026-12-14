@@ -253,6 +253,19 @@ test_that("a fit's y [n] against [n, 1]", {
   expect_true(has(record_line(stub_call("stub.last")$call, "array y"), "rank=2 shape=3x1"))
 })
 
+test_that("a method output the core marks absent is left out: kneighbors(return_distance = FALSE) is the indices", {
+  # the stub's kneighbors leaves the distances out under return_distance=false and marks them 0 in "@present"
+  m <- fit(nearest_neighbors(n_neighbors = 2), matrix(1, nrow = 3, ncol = 1))
+  both <- kneighbors(m, matrix(1, nrow = 2, ncol = 1))
+  expect_equal(as.vector(t(both$distances)), c(0.5, 1.5, 2.5, 3.5))
+  expect_equal(as.vector(t(both$indices)), c(0, 1, 2, 3))
+  only <- kneighbors(m, matrix(1, nrow = 2, ncol = 1), return_distance = FALSE)
+  expect_true(has(stub_call("stub.last")$call, "value return_distance"))
+  expect_true(is.matrix(only))
+  expect_equal(dim(only), c(2L, 2L))
+  expect_equal(as.vector(t(only)), c(0, 1, 2, 3))
+})
+
 test_that("R's NA in X: an integer and a logical X lent as R's int32 with INT_NA, and R's words on the core's NaN refusal", {
   # R's code: the glue lends an integer or logical X as R holds it (src/mojolearn_glue.c ml_x: I32 / BOOL32, column-major
   # byte strides, MOJOLEARN_STRIDED_INT_NA = 4, NA as R's INT_MIN), and .ml_na_words (R/frames.R) adds R's words to the

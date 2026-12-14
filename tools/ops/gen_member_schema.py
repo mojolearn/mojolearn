@@ -3460,9 +3460,21 @@ def check_method_outputs(e, m, w, params):
                                                                   " ".join(DATA_DTYPES)))
         if "text" in o and (o["text"] not in OUTPUT_TEXT_FORMS or o.get("dtype") not in ("U8", "TEXT")):
             problem(wo, "text is %s, on a U8 / TEXT output (lm1 G2)" % " / ".join(OUTPUT_TEXT_FORMS))
-        for key in ("rank_of", "when", "family", "kind_name", "holds", "per_output"):
+        for key in ("rank_of", "family", "kind_name", "holds", "per_output"):
             if key in o:
                 problem(wo, "%s is an admit method's output key (C55, C59) or a state output's" % key)
+        if "when" in o:
+            # an ordinary method's output that exists only under a keyword of the call (kneighbors' distances under
+            # return_distance): the admit methods' spelling (C55, `check_admit_outputs`), the function form's meaning
+            # (a function's "when" on its packed int). The core leaves the output out and marks it absent in the
+            # RESULT's "@present" (core/member_host_door.mojo `member_present_mark`); output k's mark is out_when[k]
+            wn = o["when"]
+            own = [q.get("name") for q in m.get("params", []) if isinstance(q, dict)]
+            if not isinstance(wn, dict) or set(wn) != {"param", "truthy"} or not isinstance(wn.get("truthy"), bool) \
+                    or wn.get("param") not in own:
+                problem(wo, "when is {\"param\": <a keyword of the method>, \"truthy\": true / false}")
+            if k >= 63:
+                problem(wo, "a \"when\" output is one of the method's first 63 (the core's absent mask)")
         if "absent_when_empty" in o and (o["absent_when_empty"] is not True or kind != "data" or "block" not in o):
             problem(wo, "absent_when_empty takes true, on a data output read from its export block (nn3b)")
         if "none_negative" in o and (o["none_negative"] is not True or kind != "data" or "block" not in o
@@ -6121,6 +6133,17 @@ def wave1_method_lines(e, m, k, texts):
             # C55's "when" names a method keyword, which no estimator cond can name; WIRE_WAVE1_CONTRACT.md B)
             # (lane wire-gen2, nn-scvi W7: a FALSY "when" is written -2 - index: the output exists when that keyword's
             # final is falsy; contract B5)
+            if "when" in o:
+                at = params.index(o["when"]["param"])
+                out.append("    m%d.out_when.append(%d)" % (k, at if o["when"].get("truthy", True) else -2 - at))
+            else:
+                out.append("    m%d.out_when.append(-1)" % k)
+    elif any(isinstance(o, dict) and "when" in o for o in outs):
+        # an ORDINARY method's output that exists only under a keyword of the call (kneighbors' distances under
+        # return_distance): the same `out_when` words, one per output (the core reads them on the call's keyword finals,
+        # core/member_schema.mojo `schema_output_active`, leaves the output out and marks it absent in "@present")
+        params = [q["name"] for q in m.get("params", [])]
+        for o in outs:
             if "when" in o:
                 at = params.index(o["when"]["param"])
                 out.append("    m%d.out_when.append(%d)" % (k, at if o["when"].get("truthy", True) else -2 - at))

@@ -199,6 +199,19 @@ end
         close(m)
     end
 
+    @testset "a method output marked absent by the core is left out" begin
+        # the stub's kneighbors leaves the distances out under return_distance=false and marks them 0 in "@present"
+        nn = ML.NearestNeighbors(n_neighbors = 2)
+        ML.fit!(nn, ones(3, 1))
+        both = ML.kneighbors(nn, ones(2, 1))
+        @test both.distances == Float32[0.5 1.5; 2.5 3.5]
+        @test both.indices == [0 1; 2 3]
+        only = ML.kneighbors(nn, ones(2, 1); return_distance = false)
+        @test occursin("value return_distance", stubcall("stub.last"))
+        @test only isa AbstractMatrix && only == [0 1; 2 3]
+        close(nn)
+    end
+
     @testset "a model from bytes and from a path" begin
         m = ML.KMeans(n_clusters = 2)
         bytes = ML.save_model(m)

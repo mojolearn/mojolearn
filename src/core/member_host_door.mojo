@@ -235,6 +235,7 @@ from core.member_schema import (
     SchemaGiven, schema_given, schema_check_given, schema_check_missing, schema_words_read,
 )
 from core.member_schema import schema_check_missing_none  # lane w6-core: a fit given no keywords
+from core.member_schema import schema_outputs_absent  # a method output's "when" on the call's finals
 from core.member_lent import lent_len, lent_f64_ptr, lent_view  # lane LENT (decision (q))
 from std.memory import ArcPointer  # lane wire-core3: a keep:false copied array, one shared copy
 from core.member_schema_types import (
@@ -2311,10 +2312,12 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
         if method.op != MEMBER_OP_FIT or method.fit_output != call.fit_output or method.output != SCHEMA_OUTPUT_RESULT:
             continue
         # the labels of THIS fit (kept, not yet in the record) when it encoded some (lane core-labels-out)
+        var left_out = 0
         if kept.labels_set:
-            _result_exports(plan, kept.labels, call.state, method, result, record)
+            left_out = _result_exports(plan, kept.labels, call.state, method, result, record)
         else:
-            _result_exports(plan, record.labels, call.state, method, result, record)
+            left_out = _result_exports(plan, record.labels, call.state, method, result, record)
+        member_present_mark(method, left_out, result)  # the outputs left out, marked absent ("@present")
         return
 
 
@@ -2767,7 +2770,7 @@ def member_host_no_method(index: Int, operation: Int, query: Int) raises -> Stri
 
 def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
                      keys: List[String], values: List[SchemaValue], second: MemberMatrix,
-                     mut result: List[ResultArray], x_inout: Bool = False) raises:
+                     mut result: List[ResultArray], x_inout: Bool = False, outputs_decided: Bool = False) raises:
     """A non-fit call of ABI 9 (C_LIBRARY_PASS3_SPEC.md 2.6: `mojolearn_member_call_named`; lane R1 READER-3):
     `member_host_apply` plus the METHOD'S KEYWORDS (`keys` / `values`: checked by the method's keyword view, Python's
     words for an unknown one, packed into its option words with the record's call words: the generator gives the two
@@ -2844,7 +2847,15 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         raise Error(member_host_no_method(record.index, operation, query))
     var options =split_grid_words(record.grid_dicts, record.grid_keys, record.grid_counts) if grid else (
         record.call_words.copy())
-    if len(keys) > 0 or defaults:
+    # a method's outputs that do not exist in this call (the schema's "when": kneighbors' and radius_neighbors'
+    # distances under return_distance=False), decided on the keywords' finals read below. A RESULT method's are not
+    # exported (no copy); a caller's dst for one is left untouched (not written, as a function's dst for an absent
+    # output is: core/function_call.mojo gives such an output no buffer). Either way the call's RESULT marks them
+    # absent ("@present", `member_present_mark`). `outputs_decided`: the caller (`member_host_call_result`) decided
+    # them already and gave the member no buffer for them. One length test for a method without the mark
+    var absent = 0
+    var marks = len(e.methods[m].out_when) > 0 and not e.methods[m].admit and not outputs_decided
+    if len(keys) > 0 or defaults or marks:
         # the method's keyword view: an unknown keyword is refused first (Python's call), then every check of its
         # keywords at this call (they are the call's own arguments), then their option words
         ref view = schema_method_view_ref(record.index, m)[]  # kept once per binary (lane LOOP-SPINE: built per call)
@@ -2857,6 +2868,8 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         schema_check_missing(view, read)
         schema_check_given(view, read, -1, True, at)
         var packed = schema_words_read(view, read, True)  # packed as checked (the C path: lane SFIX-BIO)
+        if marks:
+            absent = schema_outputs_absent(e.methods[m].out_when, read.finals)
         var words = List[Float64]()
         swap(words, packed.words)  # moved out, not copied
         while len(options) < len(words):  # small-loop(the call's option words, once per call given keywords)
@@ -2870,7 +2883,15 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
                 options[k] = words[k]
     var second_dtype = -1
     var second_in_weights = False
-    if second.given():
+    var second_used = second
+    if absent != 0 and not wants_result:
+        # the dst form: a caller's buffer for an output this call does not have is left untouched (the member then
+        # keeps that output in its own scratch, or on the device: kneighbors' distances under return_distance=False)
+        if (absent & 1) != 0:
+            call.dst = MemberMatrix()
+        if (absent & 2) != 0:
+            second_used = MemberMatrix()
+    if second_used.given():
         ref method = e.methods[m]
         if len(method.out_dtypes) < 2:
             raise Error("TypeError: mojolearn core: " + e.name + "." + method.name + " has one output")
@@ -2881,17 +2902,48 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         # MEMBER_PAIRED, so y keeps `call.y`
         second_in_weights = method.second_in_weights
         second_dtype = method.out_dtypes[1]
-    _apply(plan, record, operation, call, options, second, second_dtype, True, second_in_weights,
+    _apply(plan, record, operation, call, options, second_used, second_dtype, True, second_in_weights,
            x_inout and _copy_false(plan, record, operation, keys, values))  # P9: one Bool otherwise (audit F)
     call.result_sink = 0  # audit-misc (sparse2 D): set above for a sparse X only; never left naming `result`
     _ = len(options)  # read by the member through call.params
     if wants_result:
-        _result_exports(plan, record.labels, call.state, e.methods[m], result, record)
+        var left_out = _result_exports(plan, record.labels, call.state, e.methods[m], result, record, absent)
+        member_present_mark(e.methods[m], left_out, result)  # the outputs left out, marked absent ("@present")
+    else:
+        # the dst form: the outputs this call does not have, marked as a function's are (the C call keeps a RESULT for
+        # the mark when the caller asked one). One compare when none
+        member_present_mark(e.methods[m], absent, result)
 
 
-def _drop_absent(method: SchemaMethod, mut result: List[ResultArray]):
+#: the RESULT form field naming which outputs of the call exist: a function's (capi `_function_present`) and a
+#: method's (`member_present_mark`), the same field and bytes
+comptime MEMBER_PRESENT_FIELD = "@present"
+
+
+def member_present_mark(method: SchemaMethod, absent: Int, mut result: List[ResultArray]) raises:
+    """THE PRESENCE FIELD OF A METHOD CALL, the function's (capi `_function_present`: the uint8 rank-1 form field
+    "@present", one byte per output in mojolearn_estimator_method_output's order, 1 exists / 0 absent): appended to the
+    call's RESULT fields when `absent` (bit k: output k does not exist in this call) is not 0. Written where the core
+    leaves the output out (an output whose "when" fails, `schema_outputs_absent`; an empty absent_when_empty output, the
+    method form of a function's entry_omits), so every adapter reads the absence from the core and decides nothing.
+    Nothing for a call whose outputs all exist (one compare)."""
+    if absent == 0:
+        return
+    var n = len(method.out_names)
+    if n == 0:
+        return
+    var present = List[UInt8](length=n, fill=UInt8(1))
+    for k in range(min(n, 63)):  # small-loop(the method's outputs)
+        if ((absent >> k) & 1) != 0:
+            present[k] = UInt8(0)
+    result.append(ResultArray(String(MEMBER_PRESENT_FIELD), MEMBER_U8, 1, n, 0, present^))
+
+
+def _drop_absent(method: SchemaMethod, mut result: List[ResultArray]) -> Int:
     """Remove from `result` each EMPTY field named by an absent_when_empty output of `method` (lane nn3b W2). Once per
-    such admit call; a scan of the call's fields, nothing copied (the kept fields stay where they are)."""
+    such admit call; a scan of the call's fields, nothing copied (the kept fields stay where they are). Returns the
+    outputs left out (bit k: output k), which `member_present_mark` marks absent."""
+    var dropped = 0
     var i = len(result)
     while i > 0:  # small-loop(the fields of one call: a handful to twenty), last first so the indexes hold
         i -= 1
@@ -2900,7 +2952,10 @@ def _drop_absent(method: SchemaMethod, mut result: List[ResultArray]):
         for k in range(len(method.out_names)):  # small-loop(the method's outputs)
             if ((method.out_absent_when_empty >> k) & 1) != 0 and method.out_names[k] == result[i].name:
                 _ = result.pop(i)
+                if k < 63:
+                    dropped |= 1 << k
                 break
+    return dropped
 
 
 def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
@@ -2948,10 +3003,20 @@ def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operati
     _ = len(read.finals)  # read by the member through call.values: alive past the call
     call.values = 0
     call.result_sink = 0
+    # the outputs this call does not have, marked by the core ("@present", `member_present_mark`) as every other
+    # method's and function's are, so no adapter decides them from the manifest: an output whose "when" fails on the
+    # finals read above (C55: the session's lstm / gru / rnn state under return_state, SCVI's get_latent_representation
+    # under return_dist, get_elbo / get_marginal_ll under return_mean: one name twice, one of the two absent; the member
+    # writes only the one that exists), and an empty absent_when_empty field (left out below). One length test and one
+    # compare for every other admit method
+    var left_out = 0
+    if len(e.methods[m].out_when) > 0:
+        left_out = schema_outputs_absent(e.methods[m].out_when, read.finals)
     if e.methods[m].out_absent_when_empty != 0:
         # lane nn3b W2 (lane wire-core2): a field the member appended EMPTY for an absent_when_empty output is left
         # out (Python's state_dict omits the absent tensors). One compare for every other admit method
-        _drop_absent(e.methods[m], result)
+        left_out |= _drop_absent(e.methods[m], result)
+    member_present_mark(e.methods[m], left_out, result)  # the outputs left out, marked absent ("@present")
     _method_text_forms(e.methods[m], result)  # lane thin2-core (row 32): one compare for a method without one
     _method_container(e.methods[m], result)  # lane thin5-core (D3): one compare for a method without one
 
@@ -3045,7 +3110,7 @@ def _text_field(var name: String, text: String) -> ResultArray:
 
 
 def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, method: SchemaMethod,
-                    mut result: List[ResultArray], record: MemberSchemaRecord) raises:
+                    mut result: List[ResultArray], record: MemberSchemaRecord, absent: Int = 0) raises -> Int:
     """A RESULT method's data-sized outputs (spec 2.6): each `out_blocks[k]` export block copied ONCE into a
     `ResultArray` named `out_names[k]` (core/member_result.mojo). An output the member has not for this state (it
     answers `call.block` < 0: MCMC's sites a target lacks, lane N-MIXBAYES R1-E) is left out; a rank -2 output's rank
@@ -3065,7 +3130,12 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
                 if src[b] == 0:
                     renames.append(String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + start, length=b - start))))
                     start = b + 1
+    # the outputs left out for a reason the core knows (bit k: output k), returned for `member_present_mark`: those
+    # absent by their "when" (`absent`), and an empty absent_when_empty block below
+    var left_out = absent
     for k in range(len(method.out_blocks)):  # small-loop(the arrays of one result: a handful)
+        if k < 63 and ((absent >> k) & 1) != 0:
+            continue  # output k does not exist in this call (its "when", `schema_outputs_absent`): not exported, no copy
         if method.out_blocks[k] < 0:
             if len(method.out_given_at) > 0:
                 _given_field(record, method, k, result)  # lane thin4-core (D1 f): an output the core was GIVEN
@@ -3085,7 +3155,11 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
             continue  # the member has no such output for this state (lane N-MIXBAYES R1-E)
         if ((method.out_absent_when_empty >> k) & 1) != 0 and (export.dst.data == 0
                                                                or export.dst.rows * export.dst.cols == 0):
-            continue  # lane nn3b W2 (lane wire-core2): an empty block of an absent_when_empty output is left out
+            # lane nn3b W2 (lane wire-core2): an empty block of an absent_when_empty output is left out (and marked
+            # absent, as a function's entry_omits output is)
+            if k < 63:
+                left_out |= 1 << k
+            continue
         var name = method.out_names[k].copy() if k < len(method.out_names) else "output" + String(k)
         for r in range(0, len(renames) - 1, 2):  # small-loop(the state's renames: at most four pairs)
             if name == renames[r]:
@@ -3174,6 +3248,7 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
         # core's nesting (Generator.dropout's (y, key)). One length test for every other RESULT
         member_result_pair_dict(result, method.pair_first, method.pair_dict)
     _method_container(method, result)  # lane thin5-core (D3): one compare for a method without one
+    return left_out
 
 
 def member_host_list_attribute(record: MemberSchemaRecord, operation: Int, query: Int) -> Int:
@@ -3336,7 +3411,13 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     _pending_refuse(record, operation, query)
     # the call's option words as `member_host_call` packs them (the record's call words, the method's keywords as bits)
     var options = record.call_words.copy()
-    if len(keys) > 0 or (len(record.keyword_ops) > 0 and record.takes_keywords(operation, query)):
+    # the outputs that do not exist in this call (the schema's "when" on a method output, SchemaMethod.out_when:
+    # kneighbors' distances under return_distance=False), decided on the keywords' finals read once below; such an
+    # output gets no buffer and no RESULT field, and the RESULT marks it absent ("@present", `member_present_mark`,
+    # below). A method without the mark pays one length test
+    var absent = 0
+    var marked = len(method.out_when) > 0 and not method.admit
+    if len(keys) > 0 or marked or (len(record.keyword_ops) > 0 and record.takes_keywords(operation, query)):
         ref view = schema_method_view_ref(record.index, m)[]
         var read = schema_given(view, keys, values)
         schema_check_missing(view, read)
@@ -3346,6 +3427,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         for k in range(len(packed.words)):  # small-loop(the method's option words: their bits)
             if bitcast[DType.uint64](packed.words[k]) != 0:
                 options[k] = packed.words[k]
+        if marked:
+            absent = schema_outputs_absent(method.out_when, read.finals)
     # the member's size of output 0 for THIS call (its keywords in the option words, its rows when not X's).
     # lane AUDIT-W2-CORE: a FAMILY QUERY is never sized by the member's OUTPUTS of its own block (the members answer the
     # plain operation's width there: a KNeighborsClassifier's kneighbors would get predict's one column and the member
@@ -3489,7 +3572,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), ignored)
         _ = len(room)  # lent as call.dst above
         var name_z = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
-        kept.append(result_zero_width(name_z^, dtype, rows))
+        if (absent & 1) == 0:
+            kept.append(result_zero_width(name_z^, dtype, rows))
+        member_present_mark(method, absent, kept)  # output 0 absent by its "when": no field, marked (one compare)
         return
     if empty_x:
         # lane fix-csmoke (above): the call runs on a 0-row dst (a few bytes, written by no row); an answer is the
@@ -3501,11 +3586,17 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         _ = len(none)  # lent as call.dst above
         var name_e = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
         var vector = ask.dst.steps == -1 and ask.out_cols == 1
-        kept.append(ResultArray(name_e^, dtype, 1 if vector else 2, 0, 0 if vector else ask.out_cols, List[UInt8]()))
+        if (absent & 1) == 0:
+            kept.append(ResultArray(name_e^, dtype, 1 if vector else 2, 0, 0 if vector else ask.out_cols,
+                                    List[UInt8]()))
+        member_present_mark(method, absent, kept)  # output 0 absent by its "when": no field, marked (one compare)
         return
     var cols = ask.out_cols
-    var first = List[UInt8](length=max(rows * cols * member_dtype_bytes(dtype), 8), fill=UInt8(0))
-    call.dst = MemberMatrix(Int(first.unsafe_ptr()), rows, cols, dtype)
+    # output 0 absent in this call ("when"): no buffer; the member gets no dst (kneighbors then keeps its distances in
+    # its own scratch, or on the device, and the RESULT holds its indices only)
+    var first_on = (absent & 1) == 0
+    var first = List[UInt8](length=max(rows * cols * member_dtype_bytes(dtype), 8) if first_on else 0, fill=UInt8(0))
+    call.dst = MemberMatrix(Int(first.unsafe_ptr()), rows, cols, dtype) if first_on else MemberMatrix()
     var second_bytes = List[UInt8]()
     var second = MemberMatrix()
     var second_cols = 0
@@ -3514,7 +3605,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     # view", 7 verify lanes): a second output written under MEMBER_PAIRED (`second_in_weights`: PLS / CCA transform's
     # y_scores, inverse_transform's y_reconstructed) exists only when the call gives y, as scikit-learn returns x_scores
     # alone for transform(X); lent without y, it made the member read an absent y. One compare per call of this path
-    var has_second = len(method.out_dtypes) > 1 and (not method.second_in_weights or call.y.given())
+    var has_second = len(method.out_dtypes) > 1 and (not method.second_in_weights or call.y.given()) and (
+        (absent & 2) == 0)
     if has_second:
         second_dtype = method.out_dtypes[1] if method.out_dtypes[1] >= 0 else MEMBER_F32
         second_cols = 1 if (len(method.out_ranks) > 1 and method.out_ranks[1] == 1) else (
@@ -3522,7 +3614,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         second_bytes = List[UInt8](length=max(rows * second_cols * member_dtype_bytes(second_dtype), 8), fill=UInt8(0))
         second = MemberMatrix(Int(second_bytes.unsafe_ptr()), rows, second_cols, second_dtype)
     var unused = List[ResultArray]()
-    member_host_call(plan, record, operation, call, keys, values, second, unused)
+    # (the outputs' "when" decided above, once: `outputs_decided`, so the call does not read them again)
+    member_host_call(plan, record, operation, call, keys, values, second, unused, False, True)
     var name0 = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
     # lane w22-core (C2 of wave23-core-causes-w23-python): a keyword-sized method's one column is a vector only when the
     # member asked for it (ask.dst.steps -1: ImportedTreeModel.predict without strict_shape), else (strict_shape=True)
@@ -3530,7 +3623,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     var rank0 = method.out_ranks[0] if len(method.out_ranks) > 0 else (
         (1 if ask.dst.steps == -1 else 2) if method.keyword_sized else (1 if cols == 1 else 2))
     var first_at = len(kept)  # lane adapters-thin: output 0's field, cut below for a list-form fit
-    if text_coded and _outlier_decoded(plan, record, operation):
+    if not first_on:
+        _ = len(first)  # output 0 does not exist in this call: no field (its "when"), the C call marks it absent
+    elif text_coded and _outlier_decoded(plan, record, operation):
         # lane doors-meta D4: TEXT labels with a given outlier_label that is no class (core/outlier_label_decode.mojo)
         kept.append(member_result_text_labels(name0^, outlier_decode_labels(record), Int(first.unsafe_ptr()),
                                               MEMBER_I32, rows, cols, member_present_text_form(record)))
@@ -3545,7 +3640,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         kept.append(ResultArray(name0^, dtype, 1, rows, 0, first^))
     else:
         kept.append(ResultArray(name0^, dtype, 2, rows, cols, first^))
-    if method.field_block >= 0 and not text_coded:
+    if method.field_block >= 0 and not text_coded and first_on:
         # lane fix-convc-audit (THE FIELD FORM; core/member_result.mojo `member_result_field_rows`): each row one field
         # in its own extents (the member's block), Python's trailing output axes; one compare for every other call
         var field_ext = MemberCall(plan.route, call.state)
@@ -3558,7 +3653,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             kept.append(ResultArray(name1^, second_dtype, 1, rows, 0, second_bytes^))
         else:
             kept.append(ResultArray(name1^, second_dtype, 2, rows, second_cols, second_bytes^))
-    if method.list_attribute >= 0 and list_cut:
+    if method.list_attribute >= 0 and list_cut and first_on:
         # (lane thin2-core: `list_cut` False: the dst form, `member_host_call_list_dsts`, cuts into the caller's dsts)
         # lane adapters-thin (row 1, MOJOLEARN_CALL_FORM_LIST): a fit of SEVERAL outputs answers one array per output,
         # cut here by columns by the fitted counts (core/member_result.mojo THE LIST-OF-ARRAYS RESULT FORM: fields
@@ -3572,6 +3667,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             var declared = nesting.fields()
             for d in range(len(declared)):  # small-loop(the three nesting fields)
                 kept.append(declared[d].copy())
+    # the outputs this call does not have (their "when"), marked as a function's are: "@present" (one compare when none)
+    member_present_mark(method, absent, kept)
 
 
 def member_host_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, keys: List[String],

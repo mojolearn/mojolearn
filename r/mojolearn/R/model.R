@@ -996,7 +996,9 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
                   integer(1))
   classes <- vapply(outs, function(o) if (is.null(o$cls)) "" else o$cls, character(1))
   # (a rows / array output of a rich method is kept in the RESULT too: n_dst covers the int64 outputs only)
-  want <- any(vapply(outs, function(o) o$kind %in% c("tensors", "data", "array"), logical(1)))
+  # (an output that exists for some calls only, o$when: the RESULT is asked so the core's "@present" says whether this
+  # call has it)
+  want <- any(vapply(outs, function(o) o$kind %in% c("tensors", "data", "array") || isTRUE(o$when), logical(1)))
   raw <- unlist(lapply(outs, function(o) if (isTRUE(o$raw)) o$name))
   flags <- .ml_call_flags(m, steps)
   r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_rich, state, m[[1L]], X, y, sample_weight, kw, flags, keys, arrays,
@@ -1013,10 +1015,14 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
     if (length(form) >= 2L && form[[2L]] != 0L) fields <- .ml_result_read(fields)
   }
   values <- list()
+  # the outputs the core marked absent for this call (the RESULT's "@present", one byte per output in the method's
+  # output order; NULL: every output exists): read as absent, as the core says
+  present <- r$present
   for (i in seq_along(outs)) {
     o <- outs[[i]]
+    if (!is.null(present) && i <= length(present) && present[[i]] == 0L) next
     val <- switch(o$kind,
-      tensor = if (isTRUE(o$when) && identical(r$dsts[[i]], 0)) NULL else .ml_tensor(model, r$dsts[[i]]),
+      tensor = if (identical(r$dsts[[i]], 0)) NULL else .ml_tensor(model, r$dsts[[i]]),
       int = r$dsts[[i]],
       state = if (is.null(r$dsts[[i]])) NULL else .ml_new_state_model(r$dsts[[i]], o$cls),
       tensors = if (is.null(fields[[o$name]])) NULL

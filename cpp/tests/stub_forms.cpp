@@ -332,6 +332,25 @@ void a_fits_y_vector_against_a_matrix() {
     CHECK(has(line(last_call(), "array y"), "rank=2 shape=3x1"));
 }
 
+// a method output the core marks absent ("@present" 0: the stub's kneighbors under return_distance=false) is not an
+// entry of the answer; the indices are read as before
+void a_method_output_marked_absent_is_left_out() {
+    mojolearn::Estimator nn("NearestNeighbors", mojolearn::Keywords{{"n_neighbors", 2}});
+    const double x[] = {1, 1, 1};
+    nn.fit(mojolearn::Input(x, 3, 1), mojolearn::Input());
+    const double q[] = {1, 1};
+    mojolearn::Outputs both = nn.call_outputs("kneighbors", mojolearn::Input(q, 2, 1));
+    const mojolearn::Outputs::Entry *d = both.find("distances");
+    CHECK(d != nullptr && d->present && both.array("distances").data<float>()[3] == 3.5f);
+    mojolearn::Outputs only = nn.call_outputs("kneighbors", mojolearn::Input(q, 2, 1), mojolearn::Input(),
+                                              mojolearn::Keywords{{"return_distance", false}});
+    CHECK(has(last_call(), "value return_distance"));
+    const mojolearn::Outputs::Entry *gone = only.find("distances");
+    CHECK(gone == nullptr || !gone->present);
+    const mojolearn::Outputs::Entry *ids = only.find("indices");
+    CHECK(ids != nullptr && ids->present && only.array("indices").data<std::int64_t>()[3] == 3);
+}
+
 // a model loaded from bytes and one loaded from a path reach the core as the same bytes
 void a_model_from_bytes_and_from_a_path() {
     mojolearn::Estimator est("KMeans", mojolearn::Keywords{{"n_clusters", 2}});
@@ -505,6 +524,7 @@ int main() {
         {"the_sizing_call_carries_each_arrays_dtype", the_sizing_call_carries_each_arrays_dtype},
         {"keywords_sent", keywords_sent}, {"a_fits_y_vector_against_a_matrix", a_fits_y_vector_against_a_matrix},
         {"a_model_from_bytes_and_from_a_path", a_model_from_bytes_and_from_a_path},
+        {"a_method_output_marked_absent_is_left_out", a_method_output_marked_absent_is_left_out},
         {"handles_and_threads", handles_and_threads}, {"the_adapters_own_forms", the_adapters_own_forms},
         {"the_verify_call_and_its_rows", the_verify_call_and_its_rows}};
     for (const auto &t : tests) {

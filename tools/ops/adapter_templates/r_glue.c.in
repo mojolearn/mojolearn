@@ -3223,8 +3223,8 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
         R_xlen_t m = XLENGTH(ab.back_data[b]);
         for (R_xlen_t k = 0; k < m; k++) dst[k] = (double)src[k];
     }
-    static const char *names[] = {"dsts", "value", "fields"};
-    SEXP out = PROTECT(ml_named_list(3, names));
+    static const char *names[] = {"dsts", "value", "fields", "present"};
+    SEXP out = PROTECT(ml_named_list(4, names));
     SEXP outs = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)n_dst));
     SET_VECTOR_ELT(out, 0, outs);
     UNPROTECT(1); /* outs: held by out */
@@ -3252,6 +3252,20 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
         ml_dir d;
         ml_result_dir(result, form, &d);
         int64_t count = d.count;
+        /* the outputs the core marked absent for this call (its uint8 "@present" form field, one byte per output in the
+         * method's output order, 0 absent): the answer's "present" (R/model.R `.ml_call_rich` reads an output absent
+         * there, as the core says; never from the manifest). No field: every output exists */
+        for (int64_t i = d.count; i < d.listed; i++) {
+            if (strcmp(ml_dir_name(&d, i), "@present")) continue;
+            const int64_t *pw = d.words + ML_FW * i;
+            int64_t pn = pw[11] > 0 ? pw[11] : 0;
+            const unsigned char *pb = (const unsigned char *)(intptr_t)pw[12];
+            SEXP pv = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)pn));
+            for (int64_t j = 0; j < pn; j++) INTEGER(pv)[j] = pb != NULL ? (int)pb[j] : 1;
+            SET_VECTOR_ELT(out, 3, pv);
+            UNPROTECT(1); /* pv: held by out */
+            break;
+        }
         SEXP fields = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)count));
         SEXP fnames = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)count));
         for (int64_t k = 0; k < count; k++) {

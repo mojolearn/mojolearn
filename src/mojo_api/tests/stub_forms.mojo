@@ -32,7 +32,7 @@ from mojo_api.capi_extern import (
 )
 from mojo_api.estimators_generated import (
     StandardScaler, LinearRegression, MinMaxScaler, RandomForestClassifier, LabelEncoder, Pipeline, ColumnTransformer,
-    GridSearchCV, MOJO_API_SCHEMA_HASH,
+    GridSearchCV, MOJO_API_SCHEMA_HASH, NearestNeighbors,
 )
 
 
@@ -268,6 +268,22 @@ def adapter_own_forms(mut failures: Int) raises:
         nul_text = String(error)
     check(failures, nul_text.find("holds a NUL byte") >= 0, "a NUL in a text label refused")
     _ = len(x)
+    # a method output the core marks absent ("@present" 0: the stub's kneighbors under return_distance=False) is not in
+    # the answer; the indices are read as before
+    var nn = NearestNeighbors(n_neighbors=2)
+    var fit_x = List[Float32](length=3, fill=1.0)
+    nn.fit(fit_x, 3, 1)
+    var q = List[Float32](length=2, fill=1.0)
+    var both = nn.kneighbors(q, 2, 1)
+    var both_d = both.f64("distances")
+    check(failures, len(both_d) == 4 and both_d[3] == 3.5, "kneighbors: the distances read")
+    var only = nn.kneighbors(q, 2, 1, return_distance=Optional[Bool](False))
+    check(failures, has(last_member(), "value return_distance"), "kneighbors: return_distance sent")
+    var only_i = only.ints("indices")
+    check(failures, not only.has("distances") and len(only_i) == 4 and only_i[0] == 0 and only_i[3] == 3,
+          "kneighbors(return_distance=False): the distances absent, the indices read")
+    _ = len(fit_x)
+    _ = len(q)
 
 
 def main() raises:

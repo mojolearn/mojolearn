@@ -652,7 +652,13 @@ def _query(holder: _HolderPtr, call: _CallPtr) raises:
             values.append(_int_key(k_given))
         keys.append(String("return_distance"))
         values.append(_bool_key(return_distance))
-        var distances = MemberMatrix(holder[].distances.take(rows, k, MEMBER_F32), rows, k, MEMBER_F32)
+        # return_distance=False: no distances buffer (the answer holds none: the method's "when" output), so each
+        # block's own kneighbors keeps them off the host on a device column (cluster/neighbors_member.mojo)
+        var distances = MemberMatrix()
+        if return_distance:
+            distances = MemberMatrix(holder[].distances.take(rows, k, MEMBER_F32), rows, k, MEMBER_F32)
+        else:
+            holder[].distances = _Held()
         var indices = MemberMatrix(holder[].indices.take(rows, k, MEMBER_I64), rows, k, MEMBER_I64)
         holder[].values = _Held()
         holder[].indptr = _Held()
@@ -698,7 +704,13 @@ def _radius_query(holder: _HolderPtr, x: MemberMatrix, radius: Float64, return_d
         total += len(blocks[r][_field_at(blocks[r], "indices")].data) // 8
     var indptr = _I32P(unsafe_from_address=holder[].indptr.take(1, rows + 1, MEMBER_I32))
     var ids = _I64P(unsafe_from_address=holder[].indices.take(1, max(total, 0), MEMBER_I64))
-    var dist = _F32P(unsafe_from_address=holder[].distances.take(1, max(total, 0), MEMBER_F32))
+    # return_distance=False: the blocks' RESULTs hold no distances (the method's "when" output) and neither does this
+    # answer (ParallelQueries.query's own "when"): nothing joined, nothing held
+    var dist = _F32P(unsafe_from_address=0)
+    if return_distance:
+        dist = _F32P(unsafe_from_address=holder[].distances.take(1, max(total, 0), MEMBER_F32))
+    else:
+        holder[].distances = _Held()
     holder[].values = _Held()
     var row = 0
     var at = 0
@@ -708,12 +720,12 @@ def _radius_query(holder: _HolderPtr, x: MemberMatrix, radius: Float64, return_d
         var n_rows = len(blocks[r][_field_at(blocks[r], "indptr")].data) // 4 - 1
         var ids_from = Int(blocks[r][_field_at(blocks[r], "indices")].data.unsafe_ptr())
         var count = len(blocks[r][_field_at(blocks[r], "indices")].data) // 8
-        var which = _field_at(blocks[r], "distances")
+        var which = _field_at(blocks[r], "distances") if return_distance else -1
         par_csr_starts(Int(indptr), row, at, starts_at, n_rows)
         if count > 0:
             unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(ids) + 8 * at), src=_U8P(unsafe_from_address=ids_from),
                           count=8 * count)
-            if len(blocks[r][which].data) // 4 == count:
+            if which >= 0 and len(blocks[r][which].data) // 4 == count:
                 unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(dist) + 4 * at),
                               src=_U8P(unsafe_from_address=Int(blocks[r][which].data.unsafe_ptr())), count=4 * count)
         row += n_rows

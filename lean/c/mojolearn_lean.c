@@ -3378,6 +3378,9 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
             any_dst = 1;
         }
         if (kind == RK_DATA || kind == RK_TENSORS) want = 1;
+        /* (an output that exists for some calls only, + 16: the RESULT is asked so the core's "@present" can say whether
+         * this call has it) */
+        if ((word >> 4) & 1) want = 1;
     }
     /* (lane adapters-thin, row 22: a rank-3 X is its rank-3 strided descriptor; no MOJOLEARN_X_STEPS word) */
     int64_t flags = (s.op == MOJOLEARN_OP_FIT ? s.fit_output : (s.query >= 0 ? s.query + 1 : 0)) |
@@ -3402,6 +3405,24 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
         goto done;
     }
     if (result != 0) ml_notices(NULL, result);
+    /* the outputs the core marked absent for this call (the RESULT's "@present": one byte per output in the method's
+     * output order, 0 absent; no field: every output exists), copied once: an absent output is left out, as the core
+     * says, never decided from the manifest */
+    uint8_t *present = NULL;
+    int64_t present_count = 0;
+    if (result != 0) {
+        if (ml_dir_load(result) != 0) { why = t_err; goto done; }
+        for (int64_t i = t_dir.form[1]; i < t_dir.listed; i++) {
+            if (strcmp(ml_dir_name(i), "@present")) continue;
+            int64_t n = 0;
+            const uint8_t *bytes = (const uint8_t *)ml_dir_bytes(i, &n);
+            present = (uint8_t *)ml_salloc(&sc, (size_t)(n > 0 ? n : 1));
+            if (present == NULL) { why = ml_fail("out of memory"); goto done; }
+            present_count = bytes != NULL && n > 0 ? n : 0;
+            if (present_count > 0) memcpy(present, bytes, (size_t)present_count);
+            break;
+        }
+    }
     lean_object *fields = ml_empty_array();
     size_t visible = 0;
     int self = 0;
@@ -3409,19 +3430,20 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
         lean_object *p = lean_array_get_core(outs, k);
         const char *name = lean_string_cstr(lean_ctor_get(p, 0));
         size_t word = lean_unbox(lean_ctor_get(p, 1));
-        int kind = (int)(word & 15), when = (int)((word >> 4) & 1);
+        int kind = (int)(word & 15);
         lean_object *v = NULL;
         if (kind == RK_SELF) self = 1;
         if (kind == RK_SELF || kind == RK_NONE) continue;
         visible++;
+        if (present != NULL && (int64_t)k < present_count && present[k] == 0) continue;  /* absent (the core's mark) */
         switch (kind) {
             case RK_TENSOR:
-                v = (when && words[2 * k] == 0) ? NULL : ml_v_tensor(est, words[2 * k]);
+                v = words[2 * k] == 0 ? NULL : ml_v_tensor(est, words[2 * k]);
                 break;
             case RK_INT: v = ml_v_int(words[2 * k]); break;
             case RK_STATE:
                 if (words[2 * k + 1] == 0) {
-                    v = when ? NULL : ml_v_none();
+                    v = ml_v_none();
                 } else if ((v = ml_est_wrap(words[2 * k], words[2 * k + 1], NULL, 0)) == NULL) {
                     lean_dec(fields);
                     why = t_err;
@@ -3434,21 +3456,15 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
             case RK_TENSORS:
             case RK_DATA:
                 if (result == 0 || (!ml_result_has(result, name) && !ml_result_has(result, "@nesting"))) {
-                    v = when ? NULL : ml_v_none();
+                    v = ml_v_none();
                     break;
                 }
-                /* the field, or (lane adapters-thin) the output nested under its name */
+                /* the field, or (lane adapters-thin) the output nested under its name. (A conditional output the call
+                 * did not give is left out above, by the core's "@present": no manifest test here) */
                 if ((v = ml_result_output(&nest, result, name)) == NULL) {
                     lean_dec(fields);
                     why = t_err;
                     goto done;
-                }
-                if (when && !ml_result_has(result, name) && !ml_nest_has(&nest, name)) {
-                    /* (thin-g3 audit: a conditional output the call did not give, in a nested RESULT: left out as
-                     * before, not answered as none) */
-                    lean_dec(v);
-                    v = NULL;
-                    break;
                 }
                 if (kind == RK_TENSORS) {
                     /* the ids, as the session's tensors */

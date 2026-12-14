@@ -214,6 +214,22 @@ def main : IO UInt32 := do
     Estimator.fit est x (some (NDArray.ofFloatArray ⟨#[1, 2, 3]⟩ #[3, 1]))
     let mtx := has (lineOf (textOf (output (← stub "stub.last") "call")) "array y") ["rank=2 shape=3x1"]
     return v && mtx
+  -- a method output the core marks absent ("@present" 0: the stub's kneighbors under return_distance=false) is left
+  -- out: the call answers the indices alone, not fields holding the distances
+  case "a method output marked absent is left out" do
+    let est ← Estimator.make "NearestNeighbors" #[("n_neighbors", .int 2)]
+    Estimator.fit est (NDArray.ofFloatArray ⟨#[1, 1, 1]⟩ #[3, 1]) none
+    let q := NDArray.ofFloatArray ⟨#[1, 1]⟩ #[2, 1]
+    let both ← Runtime.call est Runtime.noSlot "kneighbors" (some q) none none #[]
+    let withDist := match output both "distances" with
+      | .array a => a.dtype == .f32
+      | _ => false
+    let only ← Runtime.call est Runtime.noSlot "kneighbors" (some q) none none #[("return_distance", .bool false)]
+    let sent := has (textOf (output (← stub "stub.last") "call")) ["value return_distance"]
+    let alone := match only with
+      | .array a => a.dtype == .i64 && ints a == [0, 1, 2, 3]
+      | _ => false
+    return withDist && sent && alone
   -- a model loaded from bytes and from a path (Lean loads a file by reading its bytes, IO.FS.readBinFile, the documented
   -- form): the same bytes reach the core
   case "a model from bytes and from a path" do

@@ -249,6 +249,38 @@ func TestStubFormsAFitsYVectorAgainstAMatrix(t *testing.T) {
 	mustHave(t, recordLine(t, stubLast(t), "array y"), "rank=2 shape=3x1")
 }
 
+// TestStubFormsAMethodOutputMarkedAbsent: the stub's kneighbors leaves the distances out under return_distance=false
+// and marks them 0 in "@present"; Go answers nil for them and the indices as before.
+func TestStubFormsAMethodOutputMarkedAbsent(t *testing.T) {
+	nn, err := NewNearestNeighbors(NearestNeighborsParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer nn.Release()
+	if err := nn.Fit(NewMatrix[float64](3, 1)); err != nil {
+		t.Fatalf("fit: %v", err)
+	}
+	q := NewMatrix[float64](2, 1)
+	d, i, err := nn.Kneighbors(q)
+	if err != nil {
+		t.Fatalf("kneighbors: %v", err)
+	}
+	if d == nil || len(d.Data) != 4 || d.Data[3] != 3.5 || i == nil || len(i.Data) != 4 || i.Data[3] != 3 {
+		t.Fatalf("kneighbors: distances %v, indices %v", d, i)
+	}
+	d, i, err = nn.Kneighbors(q, Arg("return_distance", false))
+	if err != nil {
+		t.Fatalf("kneighbors(return_distance=false): %v", err)
+	}
+	mustHave(t, stubLast(t), "value return_distance")
+	if d != nil {
+		t.Fatalf("kneighbors(return_distance=false): distances %v, want nil (the core marks them absent)", d)
+	}
+	if i == nil || len(i.Data) != 4 || i.Data[0] != 0 || i.Data[3] != 3 {
+		t.Fatalf("kneighbors(return_distance=false): indices %v", i)
+	}
+}
+
 // TestStubFormsAModelFromBytesAndFromAPath: the same bytes reach the core either way.
 func TestStubFormsAModelFromBytesAndFromAPath(t *testing.T) {
 	m, err := newModel("KMeans", []Option{With("n_clusters", Int(2))})

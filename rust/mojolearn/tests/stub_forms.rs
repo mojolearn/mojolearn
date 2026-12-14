@@ -146,6 +146,26 @@ fn stub_forms_a_fits_y_vector_against_a_matrix() {
     est.release().unwrap();
 }
 
+/// A method output the core marks absent ("@present" 0: the stub's kneighbors under return_distance=false) is not in
+/// the answer; the indices are read as before.
+#[test]
+fn stub_forms_a_method_output_marked_absent_is_left_out() {
+    use mojolearn::{MatrixView, Options};
+    let mut nn = Estimator::new("NearestNeighbors", &Params::new().with("n_neighbors", Value::Int(2))).unwrap();
+    let x = [1.0f64; 3];
+    nn.fit(MatrixView::new(&x, 3, 1).unwrap(), None, &Options::new()).unwrap();
+    let q = [1.0f64; 2];
+    let (both, _) = nn.call_member("kneighbors", Some(MatrixView::new(&q, 2, 1).unwrap().into()), None,
+                                   &Options::new()).unwrap();
+    assert_eq!(array(&both, "distances").data(), &ArrayData::F32(vec![0.5, 1.5, 2.5, 3.5]));
+    let (only, _) = nn.call_member("kneighbors", Some(MatrixView::new(&q, 2, 1).unwrap().into()), None,
+                                   &Options::new().keyword("return_distance", Value::Bool(false))).unwrap();
+    has(&record_last(), &["value return_distance"]);
+    assert!(only.get("distances").is_none(), "distances: {:?}", only.get("distances"));
+    assert_eq!(array(&only, "indices").data(), &ArrayData::I64(vec![0, 1, 2, 3]));
+    nn.release().unwrap();
+}
+
 /// A model loaded from bytes and one loaded from a path reach the core as the same bytes.
 #[test]
 fn stub_forms_a_model_from_bytes_and_from_a_path() {
