@@ -30,11 +30,14 @@ import os
 import signal
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA = os.path.join(ROOT, "tools", "ops", "stand_in_sabotage.json")
 EXPECTED = os.path.join(ROOT, "src", "capi", "tests", "stand_in", "expected_calls.json")
+sys.path.insert(0, os.path.join(ROOT, "tools", "ops"))
+import verdict_table as VT  # noqa: E402  (the deliberate-mistake rows: their key, the stored result)
 WINDOW = 8000  # the characters after an anchor (or its start marker) in which the keys are looked for
 
 
@@ -157,6 +160,13 @@ def plan(data, expected, lang):
     return out
 
 
+def split_reuse(repo, langs, blobs):
+    """({language: key now}, {language: stored row reused}): a language is reused only when its stored
+    deliberate-mistake row passed at the key its files have now (verdict_table, THE DELIBERATE-MISTAKE ROWS)."""
+    keys = {lang: VT.sabotage_key(blobs, lang) for lang in langs}
+    return keys, VT.sabotage_reusable(repo, keys)
+
+
 def run_language(lang, patches, out_dir, stand_in):
     lines, ok = [], True
     env = dict(os.environ, ADAPTER_FORMS_STAND_IN=stand_in, ADAPTER_FORMS_DIR=os.path.join(out_dir, lang))
@@ -205,10 +215,29 @@ def main(argv=None):
     ap.add_argument("--langs", default="python,go,rust,cpp,julia,r,matlab,lean,mojo")
     ap.add_argument("--out", default=os.path.join(ROOT, "build", "stand_in_sabotage"))
     ap.add_argument("--plan", action="store_true")
+    ap.add_argument("--reuse", action="store_true",
+                    help="reuse a language's stored green result when its key is unchanged (adapter_forms.sh; the "
+                         "release freeze runs without it)")
     a = ap.parse_args(argv)
     data = json.load(open(DATA, encoding="utf-8"))
     expected = json.load(open(EXPECTED, encoding="utf-8"))
     langs = [x for x in a.langs.split(",") if x]
+    keys, reused = {}, {}
+    if not a.plan:
+        # the keys over the files as they are BEFORE any mistake is made (the check edits and restores them)
+        keys, reused = split_reuse(ROOT, langs, VT.worktree_blobs(VT.Path(ROOT)))
+        if not a.reuse:
+            reused = {}
+        for lang in langs:
+            if lang in reused:
+                print("stand_in_sabotage: %s reused (key %s, green at %s)" % (lang, keys[lang][:12],
+                                                                             reused[lang]["ran_sha"][:10]))
+            else:
+                print("stand_in_sabotage: %s executed (key %s)" % (lang, keys[lang][:12]))
+        langs = [x for x in langs if x not in reused]
+        if not langs:
+            print("stand_in_sabotage: every kind of every language applied and caught (every language reused)")
+            return 0
     plans = {lang: plan(data, expected, lang) for lang in langs}
     missing = [(lang, kind, what) for lang in langs for kind, path, _n, what in plans[lang] if path is None]
     if a.plan:
@@ -228,6 +257,7 @@ def main(argv=None):
     snapshot = {p: open(p, "rb").read() for p in targets}
     stand_in = os.path.join(a.out, "stand_in")
     rc = 0
+    done = {}
     try:
         with open(os.path.join(a.out, "stand_in_build.log"), "w") as fh:
             if subprocess.call(["bash", os.path.join(ROOT, "tools", "ops", "stand_in_build.sh"), "--out-dir", stand_in],
@@ -235,13 +265,20 @@ def main(argv=None):
                 print("stand_in_sabotage: the stand-in did not build (%s)" % os.path.join(a.out, "stand_in_build.log"))
                 return 2
         print("stand_in_sabotage: PARALLEL PLAN: %d languages at once on %d cores" % (len(langs), os.cpu_count() or 1))
+        def timed(lang):
+            start = time.time()
+            lines, ok = run_language(lang, plans[lang], a.out, stand_in)
+            return lines, ok, int(time.time() - start)
+
         with ThreadPoolExecutor(max_workers=len(langs)) as pool:
-            results = list(pool.map(lambda lang: run_language(lang, plans[lang], a.out, stand_in), langs))
-        for lang, (lines, ok) in zip(langs, results):
+            results = list(pool.map(timed, langs))
+        for lang, (lines, ok, _s) in zip(langs, results):
             for line in lines:
                 print(line)
             if not ok:
                 rc = 1
+        done = {lang: (ok, keys[lang], secs, os.path.relpath(os.path.join(a.out, lang), ROOT))
+                for lang, (_l, ok, secs) in zip(langs, results)}
     finally:
         changed = []
         for p, old in snapshot.items():
@@ -254,6 +291,9 @@ def main(argv=None):
             print("stand_in_sabotage: the tree differs from its state before the check: restored %s; status before:\n%s"
                   "status after:\n%s" % (", ".join(changed) or "nothing", before, after))
             rc = 2
+    if done and rc != 2:
+        # each language just run recorded (green or red: a red row is never reused), the others kept
+        print("stand_in_sabotage: recorded in %s" % VT.write_sabotage(VT.Path(ROOT), done))
     print("stand_in_sabotage: %s" % ("every kind of every language applied and caught" if rc == 0 else
                                      "NOT PROVEN (rc %d): see the ERROR / GREEN / tree lines above" % rc))
     return rc

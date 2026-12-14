@@ -706,6 +706,36 @@ def test_the_forms_rows_are_written_all_green_kept_by_the_cpu_write_and_gated_by
     assert VT.write_forms(repo, _forms_run(tmp_path / "green"))[0] == 1
 
 
+def test_a_deliberate_mistake_result_is_reused_only_green_at_its_unchanged_key(tmp_path):
+    """THE DELIBERATE-MISTAKE ROWS: an unchanged input reuses a green row; a changed input (the language's own file,
+    the stand-in's data or the mistake list) runs it again, and only that language; a red row is never reused; the
+    forms write keeps the rows."""
+    repo = tmp_path / "repo"
+    _tree(repo, {"src/capi/tests/stand_in/canned.json": "{}\n", "tools/ops/stand_in_sabotage.json": "{}\n"})
+    langs = ("go", "julia")
+    keys = {a: VT.sabotage_key(VT.worktree_blobs(repo), a) for a in langs}
+    assert VT.sabotage_reusable(repo, keys) == {}                                   # nothing stored: executed
+    VT.write_sabotage(repo, {"go": (True, keys["go"], 30, "build/s/go"), "julia": (False, keys["julia"], 40, "x")})
+    assert set(VT.sabotage_reusable(repo, keys)) == {"go"}                          # unchanged: reused; red: never
+    (repo / "go/mojolearn/x.go").write_text("package mojolearn // edited\n")
+    now = {a: VT.sabotage_key(VT.worktree_blobs(repo), a) for a in langs}
+    assert now["go"] != keys["go"] and now["julia"] == keys["julia"]                # only go's key moves
+    assert VT.sabotage_reusable(repo, now) == {}
+    for rel in ("src/capi/tests/stand_in/canned.json", "tools/ops/stand_in_sabotage.json"):
+        (repo / "go/mojolearn/x.go").write_text("package mojolearn\n")
+        assert set(VT.sabotage_reusable(repo, keys)) == {"go"}
+        (repo / rel).write_text('{"edited": 1}\n')
+        moved = {a: VT.sabotage_key(VT.worktree_blobs(repo), a) for a in langs}
+        assert moved["go"] != keys["go"] and VT.sabotage_reusable(repo, moved) == {}, rel
+        (repo / rel).write_text("{}\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "evidence")
+    assert VT.write_forms(repo, _forms_run(tmp_path / "green"))[0] == 0              # the forms write keeps them
+    _head, rows = VT.read_table(repo / VT.LATEST, VT.FORMS_TABLE)
+    assert rows[("sabotage", "go")]["verdict"] == "passed" and rows[("sabotage", "julia")]["verdict"] == "failed"
+    assert set(VT.sabotage_reusable(repo, keys)) == {"go"}
+
+
 def test_the_gate_takes_rows_proven_at_earlier_shas_for_the_exact_commit_only(tmp_path):
     repo = _gate_repo(tmp_path)
     # every row was proven at OLD with the key it has at SHA: carried, so the gate passes for SHA

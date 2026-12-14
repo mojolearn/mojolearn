@@ -280,7 +280,13 @@ say "wall $(( $(date +%s) - START ))s; logs in $OUT/logs"
 # compared byte for byte). Not run by the check itself (it calls this script with ADAPTER_FORMS_STAND_IN set), nor for a
 # subset of languages; ADAPTER_FORMS_SABOTAGE=0 leaves it out for a quick local run (the release freeze runs it always).
 if [ "$RED" -eq 0 ] && [ -z "${ADAPTER_FORMS_STAND_IN:-}" ] && [ "$ADAPTERS" = "$ALL" ] && [ "${ADAPTER_FORMS_SABOTAGE:-1}" != 0 ]; then
-    if python3 tools/ops/stand_in_sabotage.py --out "$OUT/sabotage" > "$OUT/logs/sabotage.log" 2>&1; then
+    # --reuse: a language whose stored result (kind `sabotage` in docs/tests/latest/verdicts-forms.tsv) passed at the
+    # key its files have now is reused, every other one executed (tools/ops/verdict_table.py, THE DELIBERATE-MISTAKE
+    # ROWS); the release freeze runs them all
+    sab_rc=0
+    python3 tools/ops/stand_in_sabotage.py --reuse --out "$OUT/sabotage" > "$OUT/logs/sabotage.log" 2>&1 || sab_rc=$?
+    grep -E '^stand_in_sabotage: [a-z]+ (executed|reused)' "$OUT/logs/sabotage.log" | sed 's/^stand_in_sabotage: /[adapter-forms] deliberate mistakes: /'
+    if [ "$sab_rc" -eq 0 ]; then
         say "deliberate mistakes: every kind of every language caught (logs/sabotage.log)"
     else
         RED=$((RED + 1))
