@@ -2330,6 +2330,14 @@ static char *kinds_differ(glue_call *c, const glue_entry *e) {
     }
 }
 
+/* whether the call's value kinds differ from the entry's (kinds_differ, without its words) */
+static int kinds_differ_quiet(glue_call *c, const glue_entry *e) {
+    char *k = kinds_differ(c, e);
+    int differ = k != NULL;
+    free(k);
+    return differ;
+}
+
 static void report_line(const char *text) {
     fprintf(stderr, "glue: MISMATCH %s\n", text);
     if (g_report != NULL) {
@@ -2379,6 +2387,19 @@ int64_t glue_lookup(glue_call *c) {
         int64_t at = head->cursor < head->length ? head->cursor : head->length - 1;
         e = head;
         for (int64_t i = 0; i < at && e->next; ++i) e = e->next;
+        /* THE VALUE KINDS IN ONE CHAIN (Go glue test, second execution: 3 lines). A chain holds the calls of one key,
+         * and numbers are keyed by value, so LeavePOut(p=2) and LeavePOut(p=2.0) of two cases are one chain, told apart
+         * by their kinds alone. Served by position, an adapter that made them in another order (its cases run in
+         * parallel) was answered the other case's call and refused for its kind. The call takes the first entry from
+         * its position on (then from the chain's start) whose kinds are its own; only when none is, the positional one
+         * is answered and its kind difference reported. */
+        if (kinds_differ_quiet(c, e)) {
+            glue_entry *f = e->next;
+            while (f != NULL && kinds_differ_quiet(c, f)) f = f->next;
+            if (f == NULL)
+                for (f = head; f != NULL && f != e && kinds_differ_quiet(c, f); f = f->next) {}
+            if (f != NULL && f != e) e = f;
+        }
         head->cursor++;
     }
     UNLOCK();
