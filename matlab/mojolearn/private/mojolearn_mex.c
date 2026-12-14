@@ -92,6 +92,9 @@
 #ifdef ML_HAVE_PATHS
 #include "mojolearn_mex_paths.h"
 #endif
+/* the manifest's vendor words and state-keeping operations, ml_vendor_word / ml_op_keeps_state (generated:
+ * tools/ops/gen_adapters.py --lang matlab) */
+#include "mojolearn_mex_words.h"
 
 #ifndef ML_DEFAULT_LIB_DIR
 #define ML_DEFAULT_LIB_DIR ""
@@ -2730,10 +2733,7 @@ static void ml_result_all(int64_t result, mxArray **names, mxArray **values, mxA
         if (nrhs < (n)) ml_fail("mojolearn_mex: this command takes %d arguments", (n) - 1); \
     } while (0)
 
-static const char *ml_vendor_word(int64_t vendor) {
-    static const char *vendors[] = {"cpu", "metal", "cuda", "hip"};
-    return vendor >= 0 && vendor <= 3 ? vendors[vendor] : "unknown";
-}
+/* (ml_vendor_word is the manifest's vendor_codes, generated into mojolearn_mex_words.h; was a fixed table here) */
 
 /* 'use', name: the core library the next load opens (before the load only: a process loads one column). */
 static void cmd_use(ML_ARGS) {
@@ -3071,9 +3071,7 @@ static void ml_state_may_change(void) { g_form_gen++; }
  * the JSON files of core/schema/), so a plain call never changes its own form. Two compares. */
 static int ml_plain_call(int64_t op, int64_t flags) {
     if ((flags & (int64_t)MOJOLEARN_QUERY_MASK) != 0) return 0;
-    return op == MOJOLEARN_OP_PREDICT || op == MOJOLEARN_OP_PREDICT_PROBA || op == MOJOLEARN_OP_DECISION ||
-           op == MOJOLEARN_OP_SCORE || op == MOJOLEARN_OP_TRANSFORM || op == MOJOLEARN_OP_INVERSE_TRANSFORM ||
-           op == MOJOLEARN_OP_PREDICT_STD || op == MOJOLEARN_OP_SCORE_SAMPLES || op == MOJOLEARN_OP_NAMES;
+    return ml_op_keeps_state(op); /* (the manifest's ops_keep_state, generated; was a list of compares here) */
 }
 
 /* The ONE mojolearn_member_call_named, its answer returned (MOJOLEARN_NOTICED recorded in g_noticed and answered 0; any

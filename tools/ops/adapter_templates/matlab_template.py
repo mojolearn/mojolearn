@@ -1432,6 +1432,9 @@ def render(manifest, conformance, function_conformance=None):
         out[c["matlab_dir"] + "%s.m" % c["matlab_name"]] = constant_file(c)
     out.update(verify_files(plans["verify"], folders))  # ABI 12 (lane CORE-VERIFY)
     out[INTERNAL + "ml_generated.m"] = generated_file(plans["words"], left)
+    # the gateway's vendor words and state-keeping operations (private/mojolearn_mex.c includes it)
+    out[ROOT + "private/mojolearn_mex_words.h"] = plan.c_words_header(
+        plans["words"]["stated"], "/* " + HEAD.lstrip("% ") + " */", "MOJOLEARN_MEX_WORDS_H")
     # (lane adapters-thin Layer 3: no tests/conformance_generated.m / function_conformance_generated.m: run_tests.m
     # reads src/capi/tests/conformance.cases itself)
     return out

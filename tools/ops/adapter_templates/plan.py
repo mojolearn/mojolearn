@@ -829,6 +829,25 @@ def state_outputs(m):
     return [(k, o) for k, o in enumerate(m.get("outputs") or []) if o.get("kind") == "state"]
 
 
+def c_words_header(stated, generated_line, guard, prefix="ml"):
+    """A generated C header of the manifest's words the hand-written C files (R's glue, the MATLAB gateway, the Lean C
+    file) read instead of tables of their own: `<prefix>_vendor_word(code)` (the manifest's vendor_codes; "unknown"
+    for a code it does not name) and `<prefix>_op_keeps_state(op)` (1 for an operation of its ops_keep_state: it
+    changes no state of the model it is called on). `generated_line`: the file's GENERATED line (a C comment)."""
+    vendors = sorted(stated["vendor_codes"].items(), key=lambda kv: kv[1])
+    keep = sorted(stated["op_codes"][k] for k in stated["ops_keep_state"])
+    out = ["/* SPDX-License-Identifier: Apache-2.0 */", generated_line,
+           "/* The manifest's vendor words and the operations that change no state (tools/ops/adapter_templates/plan.py",
+           " * `c_words_header`). */", "#ifndef %s" % guard, "#define %s" % guard, "", "#include <stdint.h>", "",
+           "static const char *%s_vendor_word(int64_t code) {" % prefix, "    switch (code) {"]
+    out += ["        case %d: return \"%s\";" % (code, word) for word, code in vendors]
+    out += ["        default: return \"unknown\";", "    }", "}", "",
+            "static int %s_op_keeps_state(int64_t op) {" % prefix, "    switch (op) {"]
+    out += ["        case %d:" % c for c in keep]
+    out += ["            return 1;", "        default:", "            return 0;", "    }", "}", "", "#endif", ""]
+    return "\n".join(out)
+
+
 def header_lines(left, prefix):
     """The generated file's header list of what is not offered, one line each, behind `prefix` (the comment mark)."""
     if not left:
