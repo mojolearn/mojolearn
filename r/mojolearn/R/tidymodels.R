@@ -64,12 +64,8 @@
 # per parsnip fit. (AUDIT-RFRAMES: replaces an S3 object put in the call as a default, which relied on parsnip
 # inlining a non-scalar default.)
 mojolearn_parsnip_fit <- function(x, y, parsnip_model, parsnip_mode, ...) {
-  spec <- .ml_parsnip_models[[parsnip_model]]
-  if (is.null(spec) || !(parsnip_mode %in% names(spec$modes))) {
-    stop(sprintf("mojolearn_parsnip_fit() serves parsnip's %s; got the model '%s' in mode '%s'",
-                 paste(names(.ml_parsnip_models), collapse = ", "), format(parsnip_model), format(parsnip_mode)),
-         call. = FALSE)
-  }
+  # A model or mode outside the engine's table is refused by the core (src/core/member_parsnip.mojo `_class_of`, the
+  # same words this function used to print), so the model and mode go over as given.
   # ABI 14 (row 33; lane adapters2): the core makes the state from parsnip's description (its arguments by parsnip's
   # names and set_engine()'s by the estimator's, as given: no type sorting here) and names its class
   v <- .ml_values("", list(...), readings = NULL)

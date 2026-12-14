@@ -3043,7 +3043,11 @@
        {"make": {"framework": "parsnip", "model": "logistic_reg", "mode": "classification", "construct": [{"param": "penalty", "kind": "float", "value": 0.25}]}, "as": "$p"},
        {"get_param": "C", "on": "$p", "expect": [{"of": "number", "values": [4.0]}]},
        {"make": {"framework": "parsnip", "model": "linear_reg", "mode": "regression", "construct": [{"param": "mixture", "kind": "float", "value": 0.3}]}, "as": "$q",
-        "refusal": {"contains": "needs a penalty"}}
+        "refusal": {"contains": "needs a penalty"}},
+       {"make": {"framework": "parsnip", "model": "boost_tree", "mode": "classification", "construct": []}, "as": "$bt",
+        "refusal": {"text": "ValueError: mojolearn_parsnip_fit() serves parsnip's rand_forest, decision_tree, linear_reg, logistic_reg, nearest_neighbor, svm_rbf, svm_poly, svm_linear, mlp; got the model 'boost_tree' in mode 'classification'"}},
+       {"make": {"framework": "parsnip", "model": "linear_reg", "mode": "classification", "construct": []}, "as": "$lc",
+        "refusal": {"contains": "got the model 'linear_reg' in mode 'classification'"}}
      ]},
     {"name": "core_forms_parsnip_rules", "fixture": "core/member_parsnip.mojo parsnip_translate, every rule core_params_check.mojo does not hold (the R forms test hands parsnip's arguments over and checks nothing of the translation; the old r/mojolearn/tests/testthat/test-tidymodels.R:98-192 checked these through R): linear_reg(penalty, mixture) is an ElasticNet with alpha and l1_ratio, a penalty beside the engine's alpha refused; decision_tree(cost_complexity) 0 admitted, any other refused; mlp(dropout) 0 admitted, any other refused; mlp's activation mapped (sigmoid to logistic, linear to identity, relu as it is) and any other refused; mlp's hidden_units, penalty, epochs, learn_rate renamed (epochs a count); nearest_neighbor's neighbors (a count), weight_func (rectangular uniform, inv distance, any other refused) and dist_power (p, with metric minkowski); svm_rbf's cost, rbf_sigma and margin (epsilon, a regression's only) and its kernel",
      "calls": [

@@ -834,9 +834,11 @@ test_that("parsnip: the engine is registered for every model it serves, and its 
   expect_true(startsWith(rec, "framework parsnip model=svm_rbf mode=regression"), info = rec)
   expect_true(has(record_line(rec, "value margin"), "number=0.2") && has(record_line(rec, "value cost"), "2"),
               info = rec)
-  # R's own refusal: the engine's fit function names the models it serves
-  expect_error(mojolearn_parsnip_fit(x, y, parsnip_model = "boost_tree", parsnip_mode = "classification"),
-               "mojolearn_parsnip_fit() serves parsnip's rand_forest", fixed = TRUE)
+  # a model the engine does not serve is handed to the core unchanged: R refuses nothing itself (the core refuses it,
+  # src/core/member_parsnip.mojo `_class_of`; the stub makes a canned state)
+  invisible(mojolearn_parsnip_fit(x, y, parsnip_model = "boost_tree", parsnip_mode = "classification"))
+  rec <- made()
+  expect_true(startsWith(rec, "framework parsnip model=boost_tree mode=classification"), info = rec)
   # a formula fit encodes factor predictors as indicator columns (parsnip's traditional encoding)
   d <- mtcars
   d$cyl <- factor(d$cyl)
