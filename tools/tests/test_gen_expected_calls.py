@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+"""tools/ops/gen_expected_calls.py: the typed forms tests' expectation is the schema's alone."""
+import ast
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+
+import gen_expected_calls  # noqa: E402
+
+TOOL = ROOT / "tools" / "ops" / "gen_expected_calls.py"
+
+
+def test_it_imports_nothing_of_the_adapter_generator():
+    # the point of the file: a mistake in adapter_templates/ can never reappear in the expectation
+    tree = ast.parse(TOOL.read_text(encoding="utf-8"))
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names |= {a.name for a in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            names.add(node.module or "")
+    assert names <= {"argparse", "json", "os", "sys"}, names
+    assert "adapter_templates" not in TOOL.read_text(encoding="utf-8").split('"""', 2)[2]
+
+
+def test_the_checked_in_file_is_current():
+    assert gen_expected_calls.main(["--check"]) == 0
+
+
+def _manifest():
+    return json.loads((ROOT / "src" / "capi" / "mojolearn_api.json").read_text(encoding="utf-8"))
+
+
+def test_one_case_per_shape_and_every_value_away_from_its_default():
+    data = gen_expected_calls.build(_manifest())
+    shapes = [json.dumps(c["shape"], sort_keys=True) for c in data["functions"]]
+    assert data["functions"] and len(shapes) == len(set(shapes))
+    for c in data["functions"]:
+        heads = [h for h, _p in c["expect"]]
+        assert heads[0] == "function " + c["path"]
+        assert len({tuple(a["data"]) if a["rank"] == 1 else str(a["data"]) for a in c["arrays"]}) == len(c["arrays"])
+        for v in c["values"]:
+            assert "value " + v["name"] in heads
+    paths = {a["path"] for a in data["answers"]}
+    assert {c["path"] for c in data["functions"]} <= paths
+
+
+def test_a_number_is_written_as_the_stand_in_writes_it():
+    assert gen_expected_calls.number(6.0) == "6" and gen_expected_calls.number(-0.0) == "-0"
+    assert gen_expected_calls.number(0.25) == "0.25" and gen_expected_calls.number(1e20) == "1e+20"
+    assert gen_expected_calls.escaped("a|b\\") == "a\\x7cb\\x5c"

@@ -100,13 +100,17 @@ def _c_text(s):
 
 
 def schema_cases(manifest_path):
-    """The answerable function cases of the manifest at `manifest_path` ([] when it is absent)."""
-    if not manifest_path or not os.path.isfile(manifest_path):
+    """The schema functions the stub answers: src/capi/tests/stand_in/expected_calls.json "answers" (written from the
+    schema alone by tools/ops/gen_expected_calls.py; was the adapter plans' forms_answerable_functions, so the stub
+    answered in the plans' own forms). `manifest_path` is kept for the command line; [] when the file is absent."""
+    path = os.path.join(ROOT, "src", "capi", "tests", "stand_in", "expected_calls.json")
+    if not os.path.isfile(path):
         return []
-    from adapter_templates import plan  # noqa: E402 (the templates' one plan step; no package import)
-    with open(manifest_path, encoding="utf-8") as f:
-        manifest = json.load(f)
-    return plan.forms_answerable_functions(plan.build_plans(manifest)["functions"])
+    with open(path, encoding="utf-8") as f:
+        answers = json.load(f).get("answers") or []
+    return [{"path": a["path"],
+             "plan": {"arrays": a["arrays"], "outputs": [{"name": o["name"], "sparse": o["sparse"]} for o in a["outputs"]]},
+             "outputs": [(o["name"], o["kind"], o["dtype"], o["rank"]) for o in a["outputs"]]} for a in answers]
 
 
 def render_schema(cases):

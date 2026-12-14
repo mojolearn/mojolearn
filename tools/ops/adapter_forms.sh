@@ -4,9 +4,10 @@
 # on the adapters... not end to end just within the adapter down to c level?" Every adapter test before this one needed
 # the real built core library (a 25 to 45 minute build on a rented box). This script needs no Mojo toolchain and no core:
 #
-#   1. builds the STUB core library (src/capi/tests/stub/mojolearn_stub.c, plain C, about a second with cc) as
-#      libmojolearn_core in a directory of its own, its exports completed from the header at build time
-#      (tools/ops/gen_capi_stub.py), beside two empty stand-ins for the Mojo runtime libraries the loaders look for;
+#   1. builds the STAND-IN core library (src/capi/tests/stand_in/, written in Mojo: tools/ops/stand_in_build.sh, about
+#      10 s, one compiler thread) as libmojolearn_core in a directory of its own, its tables and the refusals of every
+#      other header function generated at build time (tools/ops/gen_stand_in.py); the loaders get the pixi
+#      environment's real Mojo runtime;
 #   2. runs each adapter's FORMS test over it, all adapters at once, one line per adapter:
 #        python  python_capi/tests/test_stub_forms.py, test_stub_forms_typed.py (pytest; MOJOLEARN_STUB_FORMS=1)
 #        go      go/mojolearn/stub_forms_test.go, stub_forms_typed_test.go (go vet, go test -tags mojolearn_stub_forms)
@@ -21,10 +22,10 @@
 #                library loaded)
 #        mojo    src/mojo_api/tests/stub_forms.mojo, stub_forms_typed.mojo (needs `mojo` or `pixi`: skipped, saying
 #                so, where absent)
-#      The *_typed files are GENERATED (tools/ops/gen_adapters.py; the template's forms_typed_* from
-#      adapter_templates/plan.py forms_cases): one generated function and one generated class per distinct signature
-#      shape of the schema, called with plain values, the stub's record of each call checked. The stub answers every
-#      schema function from a generated table (tools/ops/gen_capi_stub.py) with canned values.
+#      The *_typed files are GENERATED (tools/ops/gen_adapters.py): every case of src/capi/tests/stand_in/
+#      expected_calls.json (tools/ops/gen_expected_calls.py, from the schema alone), called with plain values, the
+#      stand-in's record of each call checked against that file's lines. The stand-in answers every schema function
+#      of that file with canned values.
 #   3. the rows: `python3 tools/ops/verdict_table.py forms --run <ADAPTER_FORMS_DIR>` writes docs/tests/latest's
 #      adapter row kind `forms`, one row per language keyed by the adapter's files, the stub, the header and the
 #      schema (it refuses a red or skipped language and a dirty checkout).
@@ -88,23 +89,40 @@ case "$(uname -s)" in
     Darwin) EXT=dylib; SHARED=(-dynamiclib -install_name "@rpath/libmojolearn_core.dylib"); RPATH="-Wl,-rpath,$STUB" ;;
     *) EXT=so; SHARED=(-shared -Wl,-soname,libmojolearn_core.so); RPATH="-Wl,-rpath,$STUB" ;;
 esac
-command -v python3 > /dev/null || { say "python3 is needed to generate the stub's exports from the header"; exit 2; }
-if ! python3 tools/ops/gen_capi_stub.py --out "$STUB/stub_exports_generated.c" > "$OUT/logs/stub.log" 2>&1 \
-    || ! "$CC" -std=c11 -O1 -Wall -fPIC -I src/capi "${SHARED[@]}" -o "$STUB/libmojolearn_core.$EXT" \
-        src/capi/tests/stub/mojolearn_stub.c "$STUB/stub_exports_generated.c" -lpthread -lm >> "$OUT/logs/stub.log" 2>&1
-then
-    say "the stub library did not build (logs/stub.log):"
-    grep -m 5 -B 2 -A 6 -i 'error' "$OUT/logs/stub.log"
-    exit 2
+command -v python3 > /dev/null || { say "python3 is needed to generate the stand-in's tables"; exit 2; }
+# THE STAND-IN LIBRARY (src/capi/tests/stand_in/: one library written in Mojo, the record engine over the core's RESULT
+# store, its answers data: canned.json and the schema's expected_calls.json), built once by tools/ops/stand_in_build.sh
+# into $STUB as libmojolearn_core. It links the REAL Mojo runtime (libKGENCompilerRTShared, libAsyncRTMojoBindings) of
+# the pixi environment: every loader is pointed at that directory (MOJOLEARN_RUNTIME_LIB_DIR, and the system loader's
+# path), so no empty runtime stand-in is built any more.
+# ADAPTER_FORMS_STUB=c builds the old C stub instead (src/capi/tests/stub/mojolearn_stub.c), kept only until the Mojo
+# stand-in's first green run on every language; then it is deleted.
+RT_DIR=""
+if [ "${ADAPTER_FORMS_STUB:-mojo}" = c ]; then
+    if ! python3 tools/ops/gen_capi_stub.py --out "$STUB/stub_exports_generated.c" > "$OUT/logs/stub.log" 2>&1 \
+        || ! "$CC" -std=c11 -O1 -Wall -fPIC -I src/capi "${SHARED[@]}" -o "$STUB/libmojolearn_core.$EXT" \
+            src/capi/tests/stub/mojolearn_stub.c "$STUB/stub_exports_generated.c" -lpthread -lm >> "$OUT/logs/stub.log" 2>&1
+    then
+        say "the C stub library did not build (logs/stub.log):"
+        grep -m 5 -B 2 -A 6 -i 'error' "$OUT/logs/stub.log"
+        exit 2
+    fi
+    echo 'int mojolearn_stub_runtime_stand_in;' > "$STUB/stand_in.c"
+    for rt in libKGENCompilerRTShared libAsyncRTMojoBindings; do
+        "$CC" -fPIC "${SHARED[@]/libmojolearn_core/$rt}" -o "$STUB/$rt.$EXT" "$STUB/stand_in.c" >> "$OUT/logs/stub.log" 2>&1 \
+            || { say "the runtime stand-in $rt did not build (logs/stub.log)"; exit 2; }
+    done
+    RT_DIR=$STUB
+else
+    if ! bash tools/ops/stand_in_build.sh --out-dir "$STUB" > "$OUT/logs/stub.log" 2>&1; then
+        say "the stand-in library did not build (logs/stub.log; the compiler's whole output: $STUB/build.log):"
+        grep -E -m 12 '^stand_in_build:|error' "$OUT/logs/stub.log"
+        exit 2
+    fi
+    RT_DIR=$(pixi run bash -c 'echo "$CONDA_PREFIX/lib"' 2> /dev/null | tail -n 1)
+    [ -d "$RT_DIR" ] || { say "the pixi environment's Mojo runtime directory was not found (got '$RT_DIR')"; exit 2; }
 fi
-# the Mojo runtime's two libraries, which the loaders open before the core (Julia requires them, Python and the C shims
-# open them when present): empty stand-ins, the stub needs neither
-echo 'int mojolearn_stub_runtime_stand_in;' > "$STUB/stand_in.c"
-for rt in libKGENCompilerRTShared libAsyncRTMojoBindings; do
-    "$CC" -fPIC "${SHARED[@]/libmojolearn_core/$rt}" -o "$STUB/$rt.$EXT" "$STUB/stand_in.c" >> "$OUT/logs/stub.log" 2>&1 \
-        || { say "the runtime stand-in $rt did not build (logs/stub.log)"; exit 2; }
-done
-say "stub: $STUB/libmojolearn_core.$EXT ($(grep -m 1 -o '[0-9]* header functions.*defaults' "$OUT/logs/stub.log"))"
+say "stand-in: $STUB/libmojolearn_core.$EXT ($(grep -m 1 -o '[0-9]* header functions.*answered' "$OUT/logs/stub.log"); runtime $RT_DIR)"
 
 # THE TOOLCHAINS a box keeps (tools/ops/adapter_toolchains.sh, the same copy tools/ops/adapter_tests_job.sh uses;
 # AGENTS.md "Keep caches"). Lane w32-tools-audit, 2026-12-12 (box job cpc1-0101: forms rc=1 on the box, green on the
@@ -129,9 +147,11 @@ if [ "${ADAPTER_FORMS_INSTALL:-0}" = 1 ] || [ -d "$TC" ]; then
     fi
 fi
 
-export MOJOLEARN_CAPI_DIR="$TREE/src/capi" MOJOLEARN_LIB_DIR="$STUB" MOJOLEARN_RUNTIME_LIB_DIR="$STUB"
+export MOJOLEARN_CAPI_DIR="$TREE/src/capi" MOJOLEARN_LIB_DIR="$STUB" MOJOLEARN_RUNTIME_LIB_DIR="$RT_DIR"
 export MOJOLEARN_LIB_NAME=mojolearn_core MOJOLEARN_STUB_FORMS=1
-if [ "$EXT" = so ]; then export LD_LIBRARY_PATH="$STUB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
+if [ "$EXT" = so ]; then export LD_LIBRARY_PATH="$STUB:$RT_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
+if [ "$EXT" = dylib ]; then export DYLD_FALLBACK_LIBRARY_PATH="$STUB:$RT_DIR${DYLD_FALLBACK_LIBRARY_PATH:+:$DYLD_FALLBACK_LIBRARY_PATH}"; fi
+RPATH="$RPATH -Wl,-rpath,$RT_DIR"
 TO=""
 if command -v timeout > /dev/null; then TO="timeout -k 30 $TIMEOUT"; elif command -v gtimeout > /dev/null; then TO="gtimeout -k 30 $TIMEOUT"; fi
 
