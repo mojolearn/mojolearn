@@ -128,6 +128,29 @@
        {"method": "conformalize", "on": "$scr", "arrays": [{"key": "X_conformalize", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0]}, {"key": "y_conformalize", "dtype": "F32", "rows": 4, "cols": 0, "data": [2, 5, 8, 11]}]},
        {"method": "predict_interval", "on": "$scr", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}],
         "expect": [{"of": "y_pred_intervals", "shape": [6, 2, 3]}]}
+     ]},
+    {"name": "conformal_prefit_set_params_state_blob_keeps_both_fitted_estimators",
+     "fixture": "lane w80-state-tail (FOLLOWUPS w64a-setparams doubt 1: a held family's nested estimator through a state save + load after a set_params, which R does before every set_params): SplitConformalRegressor(estimator = a FITTED LinearRegression $lr, prefit True), conformalized, then set_params(estimator = another FITTED LinearRegression $lr2), as conformal_prefit_set_params_keeps_its_fitted_estimator. The state blob of it (its inner bytes the 'mojolearn-meta-1' walk: the held estimator_ and the estimator value each a fitted NAMED, core/member_meta_archive.mojo `_save_held`) loads to a state whose predict_interval is the first intervals (estimator_ is still $lr's fit) and whose next conformalize takes $lr2 FITTED (prefit True refuses an unfitted estimator), answering the saved state's own intervals after its conformalize, word for word. (A conformal class never WAITS: a refused carry raises, core/member_host_params.mojo `_set_plain`; the waiting tail of a held family now writes its nested estimators fitted too, `meta_state_bytes`.)",
+     "calls": [
+       {"make": {"estimator": "LinearRegression"}, "as": "$lr"},
+       {"method": "fit", "on": "$lr", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 1, "data": [1, 3, 5, 7, 9, 11]}]},
+       {"make": {"estimator": "LinearRegression"}, "as": "$lr2"},
+       {"method": "fit", "on": "$lr2", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 10, 20, 30, 40, 50]}]},
+       {"make": {"estimator": "SplitConformalRegressor", "construct": [{"param": "estimator", "ref": "$lr"}, {"param": "confidence_level", "kind": "numbers", "value": [0.5, 0.7, 0.9]}, {"param": "prefit", "kind": "bool", "value": true}]}, "as": "$scr"},
+       {"method": "conformalize", "on": "$scr", "arrays": [{"key": "X_conformalize", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0]}, {"key": "y_conformalize", "dtype": "F32", "rows": 4, "cols": 0, "data": [2, 5, 8, 11]}]},
+       {"method": "predict_interval", "on": "$scr", "as": "$p0", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}],
+        "expect": [{"of": "y_pred_intervals", "shape": [6, 2, 3]}]},
+       {"set_params": [{"key": "estimator", "ref": "$lr2"}], "on": "$scr"},
+       {"state_save": true, "on": "$scr", "as": "$sb", "expect": [{"of": "class", "text": "SplitConformalRegressor"}]},
+       {"state_load": "$sb", "as": "$back"},
+       {"method": "predict_interval", "on": "$back", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}],
+        "expect": [{"of": "y_pred_intervals", "same_as": "$p0.y_pred_intervals"}]},
+       {"method": "conformalize", "on": "$scr", "arrays": [{"key": "X_conformalize", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0]}, {"key": "y_conformalize", "dtype": "F32", "rows": 4, "cols": 0, "data": [2, 5, 8, 11]}]},
+       {"method": "predict_interval", "on": "$scr", "as": "$p1", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}],
+        "expect": [{"of": "y_pred_intervals", "shape": [6, 2, 3]}]},
+       {"method": "conformalize", "on": "$back", "arrays": [{"key": "X_conformalize", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0]}, {"key": "y_conformalize", "dtype": "F32", "rows": 4, "cols": 0, "data": [2, 5, 8, 11]}]},
+       {"method": "predict_interval", "on": "$back", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}],
+        "expect": [{"of": "y_pred_intervals", "same_as": "$p1.y_pred_intervals"}]}
      ]}
   ]
 }

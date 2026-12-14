@@ -199,6 +199,7 @@ from core.member_schema import _same_value
 from core.member_schema_types import SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
 from core.member_schema_hash import SCHEMA_HASH  # (lane w55-schema-tables: the one-word module, not the table)
 from core.member_schema_types import SCHEMA_VALUE_TEXT
+from core.member_schema_types import SCHEMA_NAMED_ARRAYS  # lane w80-state-tail: `_blocks_param`
 from core.archive_member_common import (
     ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU, ARCHIVE_DEVICE_DEFAULT, archive_value_text, archive_named_value,
 )
@@ -421,7 +422,8 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     # numeric_mode as the mode the state RAN in, so set_params(numeric_mode='typo') of a fitted forest, carried and
     # checked at the next fit as scikit-learn checks it, came back 'identical'; STATE_VALUES_WAITING: the values of a
     # replacement waiting for the next fit, `record.pending`, which no inner form holds) | NAMED (settings mark: its
-    # class and named values, nested estimators as CHILD NAMEDs). R copies a model by save / load before each
+    # class and named values, nested estimators as CHILD NAMEDs; a held family's waiting NAMED has no settings mark,
+    # its nested estimators fitted NAMEDs: lane w80-state-tail). R copies a model by save / load before each
     # set_params (R values are not shared), so its next set_params and its refit (the core's clone) read what the load
     # gave back. `meta_state_load` sends the values that differ to the loaded state's set_params. CARE: once per save, a
     # few words per named value; a state blob whose inner bytes are "mojolearn-meta-1" and nothing waits: one word
@@ -438,7 +440,16 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     try:
         if values_mark == STATE_VALUES_WAITING:
             var waiting = member_state_find(record.pending)
-            _save_named(tail, waiting[].record, waiting[].plan, waiting[].state, False, 0, True)
+            # lane w80-state-tail (FOLLOWUPS w64a-setparams doubt 1): a HELD family's waiting values are written as its
+            # model file writes its live ones (`meta_archive_save`: no settings mark, so each nested estimator its value
+            # names is a fitted NAMED, `_save_held`, which the load makes fitted, `_load_held`): a prefit estimator of a
+            # waiting conformal class or explainer came back unfitted (the settings mark writes settings only). Every
+            # other family keeps the settings mark: its nested values are settings in its model file too (a META's
+            # construction clones them; no META parameter is prefit). Today no held state waits (a conformal set_params
+            # whose carry is refused raises, core/member_host_params.mojo `_set_plain`; an explainer has no FIT, so no
+            # fitted shape to carry): the tail now matches the file whichever path makes one. One compare per save
+            _save_named(tail, waiting[].record, waiting[].plan, waiting[].state, False, 0,
+                        not _held_family(waiting[].plan.family))
         elif values_mark == STATE_VALUES_OWN:
             _save_named(tail, record, plan, state, False, 0, True)
             # lane w66-py99 (box job cpc1-0010): after the OWN NAMED, int64 n | n TEXT: the keys a set_params changed
@@ -618,6 +629,9 @@ def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bo
     if saved.index == made.record.index and made.record.named():
         try:
             ref e = schema_estimator_ref(made.record.index)[]
+            # lane w80-state-tail (FOLLOWUPS w66-py99 doubt): whether the class's model file gives its named values back
+            # (`_file_gives_values`: a params text, as every format but a checkpoint writes), read once per load
+            var gives = not waiting and _file_gives_values(made.record)
             for k in range(len(saved.keys)):  # small-loop(the saved named values, once per load)
                 if saved.keys[k] == "device":
                     continue
@@ -632,8 +646,18 @@ def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bo
                 # refused"): a key a set_params CHANGED and carried since the fit (`set_keys`, the OWN tail's list) is
                 # compared with the class default too where the file did not give it back: a sequential forest's file
                 # holds no numeric_mode, so set_params(numeric_mode='typo') was dropped by the load. A state no
-                # set_params changed sends only what the file gave back otherwise (the audit's rule above stands)
-                var held_only = not waiting and not _has_key(set_keys, saved.keys[k])
+                # set_params changed sends only what the file gave back otherwise (the audit's rule above stands).
+                # Lane w80-state-tail (FOLLOWUPS w66-py99 doubt: RandomForestClassifier(numeric_mode='identical'),
+                # fitted, came back numeric_mode None from a state blob: its sequential file holds no numeric_mode, and
+                # a value given at CONSTRUCTION is in no set_keys; so was one a set_params gave before the last fit,
+                # whose fit cleared set_keys): where the file gives the class's named values back (`gives`), a value
+                # the saved state held (its record's values: those given at construction and by set_params) that the
+                # file left out is compared with the class default too and sent where it differs, except a parameter
+                # the file carries as its blocks (named arrays: `_blocks_param`). A class whose file gives no values
+                # back (a Sequential checkpoint, the byte-LM trainer: `gives` False) sends only its `set_keys`, as
+                # before: nothing remade, no replacement waiting from a load of an unchanged state
+                var held_only = not waiting and not _has_key(set_keys, saved.keys[k]) and not (
+                    gives and not _blocks_param(e, saved.keys[k]))
                 if _saved_same(e, made.record, saved.keys[k], v, held_only):
                     continue
                 keys.append(saved.keys[k].copy())
@@ -695,6 +719,29 @@ def _has_key(keys: List[String], key: String) -> Bool:
     for k in range(len(keys)):  # small-loop(the keys a set_params changed since the fit: none to a few)
         if keys[k] == key:
             return True
+    return False
+
+
+def _file_gives_values(record: MemberSchemaRecord) -> Bool:
+    """Whether a state's model file gave the class's named values back (lane w80-state-tail, `_saved_values_apply`): its
+    loaded `record` holds a named value other than `device` and `numeric_mode`, the two every load puts itself
+    (core/archive_load_state.mojo `archive_load_state`). A params text gives back every construct value but those two,
+    the one the format carries in its own member (a forest's inference_engine, always put) and named arrays; a
+    Sequential checkpoint (core/archive_member_entry.mojo `_archive_model_load_bytes`) and the byte-LM trainer
+    (`member_host_adopt`) give back none. A scan of the loaded state's few keys, once per load."""
+    for j in range(len(record.keys)):  # small-loop(the loaded state's named values)
+        if record.keys[j] != "device" and record.keys[j] != "numeric_mode":
+            return True
+    return False
+
+
+def _blocks_param(e: SchemaEstimator, key: String) -> Bool:
+    """Parameter `key` of `e` is read as named arrays (a block's weights: its file carries them as blocks, never as a
+    named value, core/archive_member_module.mojo `_named_arrays_param`). A scan of the class's parameters, once per
+    saved value of a load."""
+    for j in range(len(e.params)):  # small-loop(the class's parameters)
+        if e.params[j].name == key:
+            return e.params[j].reads == SCHEMA_NAMED_ARRAYS
     return False
 
 
