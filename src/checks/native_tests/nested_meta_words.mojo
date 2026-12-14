@@ -143,6 +143,12 @@ def test_cw_codes() raises:
     except error:
         said = String(error)
     require(said == "ValueError: The classes, [0, 1], are not in class_weight", "a str key names no code")
+    # lane w64-r-classweight (wave54 C1): a str key that spells a number names that code (R's named list, a MATLAB
+    # struct's fields and a Julia Dict{String} key carry a numeric label only as text). Fail-proof: count every str key
+    # as naming no code in `member_plan_cw_spec` (then the absent-key words above are said).
+    var spelled = member_plan_cw_spec(_dict([2.0, 0.5], ["0", "1.0"]))
+    var by_text = member_plan_cw_codes(spelled, 2, all_one)
+    require(len(by_text) == 2 and by_text[0] == 2.0 and by_text[1] == 0.5, "a str key spelling a code weighs it")
 
 
 def test_cw_held() raises:

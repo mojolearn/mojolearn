@@ -6,9 +6,10 @@ estimators on the label encoder's codes 0 .. k-1, and OneVsRestClassifier fits e
 labels 0 and 1 (the deleted door's `_child_labels`, e8b04101e1^ bindings/member_ensemble_boundary_door.mojo:349-371;
 its table was `member_cw_fill` over those labels, bindings/member_class_weight_unpack.mojo). A nested estimator's
 class_weight DICT is therefore read over those codes: a numeric key equal to code c weighs class c (Python's `1 ==
-1.0`; a str key names the code whose number it spells, else none: `member_plan_cw_spec`), and scikit-learn 1.9.1 `compute_class_weight` refuses the dict only when a key
-names no class AND some class is left unweighted (core/class_weight_plan.mojo `class_weight_dict_refused`, its words
-`class_weight_absent_words`, the codes listed as ints).
+1.0`; a str key names the code whose number it spells, else none: `member_plan_cw_spec`), and scikit-learn 1.9.1
+`compute_class_weight` refuses the dict only when a key names no class AND some class is left unweighted
+(core/class_weight_plan.mojo `class_weight_dict_refused`, its words `class_weight_absent_words`, the codes listed as
+ints).
 
   member_plan_cw_spec(value)       at CONSTRUCTION (ensemble/meta_admit.mojo `meta_nested_carry`), once per nested
                                    estimator with a dict: its keys and weights as plan words (`MemberPlan.cw_keys`):
