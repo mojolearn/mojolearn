@@ -104,6 +104,16 @@ def words(manifest):
     out += word_function("ml_device_name", manifest.get("device_codes", {}), "device_codes")
     out.append("")
     out += word_function("ml_mode_name", manifest.get("mode_codes", {}), "mode_codes")
+    out.append("")
+    # the vendor words (the manifest's vendor_codes) and the operations that change no state (its ops_keep_state),
+    # read by ml_column, ml_used and ml_plain_call instead of tables of the glue's own
+    out.append("/* The vendor words (\"vendor_codes\") and the operations that change no state (\"ops_keep_state\") */")
+    out += word_function("ml_vendor_name", manifest["vendor_codes"], "vendor_codes")
+    out.append("")
+    keep = sorted(manifest["op_codes"][k] for k in manifest["ops_keep_state"])
+    out += ["static int ml_op_keeps_state(int64_t op) {", "    switch (op) {"]
+    out += ["        case %d:" % c for c in keep]
+    out += ["            return 1;", "        default:", "            return 0;", "    }", "}"]
     return "\n".join(out)
 
 

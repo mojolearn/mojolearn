@@ -2176,11 +2176,10 @@ static void ml_keywords_of(SEXP keywords, R_xlen_t parts, ml_named *kw) {
  * inverse_transform, predict_std, score_samples, names) with no query word. Every method that changes its state outside
  * a fit carries a query word (a decode session's step / decode / forward / sync_state / close, a layer verb:
  * the JSON files of core/schema/), so a plain call never changes its own form. Two compares. */
+static int ml_op_keeps_state(int64_t op); /* the manifest's ops_keep_state (generated, with the words below) */
 static int ml_plain_call(int64_t op, int64_t flags) {
     if ((flags & (int64_t)MOJOLEARN_QUERY_MASK) != 0) return 0;
-    return op == MOJOLEARN_OP_PREDICT || op == MOJOLEARN_OP_PREDICT_PROBA || op == MOJOLEARN_OP_DECISION ||
-           op == MOJOLEARN_OP_SCORE || op == MOJOLEARN_OP_TRANSFORM || op == MOJOLEARN_OP_INVERSE_TRANSFORM ||
-           op == MOJOLEARN_OP_PREDICT_STD || op == MOJOLEARN_OP_SCORE_SAMPLES || op == MOJOLEARN_OP_NAMES;
+    return ml_op_keeps_state(op); /* (was a list of compares here) */
 }
 
 /* The ONE mojolearn_member_call_named, its answer returned (MOJOLEARN_NOTICED recorded in g_ml_noticed and answered 0;
@@ -3935,11 +3934,10 @@ SEXP ml_restore(SEXP estimator, SEXP blob) {
 SEXP ml_column(void) {
     int64_t device = -1, vendor = -1, mode = -1;
     ML_CHECK("core_column", mojolearn_core_column(&device, &vendor, &mode));
-    static const char *vendors[] = {"cpu", "metal", "cuda", "hip"};
     static const char *names[] = {"device", "vendor", "numeric_mode"};
     SEXP out = PROTECT(ml_named_list(3, names));
     SET_VECTOR_ELT(out, 0, Rf_mkString(ml_device_name(device)));
-    SET_VECTOR_ELT(out, 1, Rf_mkString(vendor >= 0 && vendor <= 3 ? vendors[vendor] : "unknown"));
+    SET_VECTOR_ELT(out, 1, Rf_mkString(ml_vendor_name(vendor)));
     SET_VECTOR_ELT(out, 2, Rf_mkString(ml_mode_name(mode)));
     UNPROTECT(1);
     return out;
@@ -3985,11 +3983,10 @@ SEXP ml_used(SEXP state) {
     ml_handle *h = ml_live(state);
     int64_t vendor = -1, mode = -1;
     ML_CHECK("member_used", mojolearn_member_used(h->family, h->state, NULL, &vendor, &mode));
-    static const char *vendors[] = {"cpu", "metal", "cuda", "hip"};
     static const char *names[] = {"numeric_mode", "vendor"};
     SEXP out = PROTECT(ml_named_list(2, names));
     SET_VECTOR_ELT(out, 0, Rf_mkString(ml_mode_name(mode)));
-    SET_VECTOR_ELT(out, 1, Rf_mkString(vendor >= 0 && vendor <= 3 ? vendors[vendor] : "unknown"));
+    SET_VECTOR_ELT(out, 1, Rf_mkString(ml_vendor_name(vendor)));
     UNPROTECT(1);
     return out;
 }
