@@ -1970,6 +1970,8 @@ def forms_typed_r(plans):
 
     for c in cases["functions"]:
         f = by_path[c["path"]]
+        # (R sends the arrays by name in its list's order, signature_arrays: plan.py's one rule, as Julia)
+        c = dict(c, expect=plan.forms_expect_in_send_order(c["expect"], [a["name"] for a in signature_arrays(f)]))
         name = r_function_name(f["name"], f["module"])
         where = ("mojolearn:::%s$%s" % (module_env(f["module"]), name) if f["module"]
                  else "mojolearn:::%s" % name)

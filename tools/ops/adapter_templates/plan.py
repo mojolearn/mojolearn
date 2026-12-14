@@ -1938,6 +1938,20 @@ def forms_function_case(f):
             "expect": expect}
 
 
+def forms_expect_in_send_order(expect, send_order):
+    """THE ONE RULE OF A TYPED CASE'S ARRAY ORDER: a case's expect (forms_function_case) lists its arrays in the Python
+    signature's order (positional, then keyword), which is the order the Python, Go, Rust, C++, MATLAB, Lean and Mojo
+    wrappers send them. A wrapper that sends a function's arrays by name in another order (Julia's named tuple and R's
+    list, both the plan's "signature_arrays": lu_solve's lu, piv, b) passes that order (`send_order`, the array names)
+    and gets the expect with its array lines in it; every other line keeps its place. The core reads arrays by key, so
+    the order is the wrapper's form, checked, not a meaning."""
+    order = {name: i for i, name in enumerate(send_order)}
+    arrays = sorted((e for e in expect if e[0].startswith("array ")),
+                    key=lambda e: order.get(e[0][len("array "):], len(order)))
+    it = iter(arrays)
+    return [next(it) if e[0].startswith("array ") else e for e in expect]
+
+
 def forms_answerable_functions(functions):
     """Every function a case may be made of (forms_function_case is not None), in manifest order: the stub answers all
     of them, so a language whose offer leaves the first function of a shape takes the next one of it."""

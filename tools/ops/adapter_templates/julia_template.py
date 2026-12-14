@@ -1859,19 +1859,10 @@ def forms_typed_jl(plans):
         return "[%s]" % ", ".join("(%s, String[%s])" % (jl_string(h), ", ".join(jl_string(p) for p in parts))
                                   for h, parts in expect)
 
-    def in_send_order(expect, f):
-        # Julia sends a function's arrays by name in its wrapper's named tuple's order (signature_arrays: lu_solve's
-        # (lu, piv, b)), not the Python signature's (b first, lu a keyword): the array lines are expected in
-        # that order; the other lines keep their places
-        order = {a["name"]: i for i, a in enumerate(signature_arrays(f))}
-        arrays = sorted((e for e in expect if e[0].startswith("array ")),
-                        key=lambda e: order.get(e[0][len("array "):], len(order)))
-        it = iter(arrays)
-        return [next(it) if e[0].startswith("array ") else e for e in expect]
-
     for c in cases["functions"]:
         f = by_path[c["path"]]
-        c = dict(c, expect=in_send_order(c["expect"], f))
+        # (Julia sends the arrays by name in its named tuple's order, signature_arrays: plan.py's one rule)
+        c = dict(c, expect=plan.forms_expect_in_send_order(c["expect"], [a["name"] for a in signature_arrays(f)]))
         where = "ML.%s.%s" % (f["julia_module"], f["julia_name"]) if f["julia_module"] else "ML.%s" % f["julia_name"]
         pos = ["typed_array(%d)" % r for _n, form, r in c["arrays"] if form == "positional"]
         kws = ["%s = typed_array(%d)" % (keyword(n), r) for n, form, r in c["arrays"] if form == "keyword"]

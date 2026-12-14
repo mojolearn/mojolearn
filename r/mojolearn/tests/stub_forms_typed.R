@@ -259,7 +259,7 @@ test_that("cross_vendor.trainer_state_hash", {
 
 test_that("lu_solve", {
   mojolearn:::lu_solve(b = typed_array(1), lu = typed_array(2), lu_and_piv = 2L)
-  check(last_record(), list(list("function lu_solve", character(0)), list("array b", c("rank=1", "shape=3", "sum=6")), list("array lu", c("rank=2", "shape=2x2", "sum=10")), list("value lu_and_piv", c("kind=INT", "integer=2"))))
+  check(last_record(), list(list("function lu_solve", character(0)), list("array lu", c("rank=2", "shape=2x2", "sum=10")), list("array b", c("rank=1", "shape=3", "sum=6")), list("value lu_and_piv", c("kind=INT", "integer=2"))))
 })
 
 test_that("lstsq", {
@@ -274,7 +274,7 @@ test_that("randomized_svd", {
 
 test_that("sparse_encode", {
   mojolearn:::sparse_encode(X = typed_array(2), dictionary = typed_array(2), init = typed_array(2), algorithm = "lasso_lars", n_nonzero_coefs = 2L, alpha = 0.5, copy_cov = TRUE)
-  check(last_record(), list(list("function sparse_encode", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array dictionary", c("rank=2", "shape=2x2", "sum=10")), list("array init", c("rank=2", "shape=2x2", "sum=10")), list("value algorithm", c("kind=TEXT", "text=lasso_lars")), list("value n_nonzero_coefs", c("kind=INT", "integer=2")), list("value alpha", c("kind=FLOAT", "number=0.5")), list("value copy_cov", c("kind=BOOL", "number=1"))))
+  check(last_record(), list(list("function sparse_encode", character(0)), list("array init", c("rank=2", "shape=2x2", "sum=10")), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array dictionary", c("rank=2", "shape=2x2", "sum=10")), list("value algorithm", c("kind=TEXT", "text=lasso_lars")), list("value n_nonzero_coefs", c("kind=INT", "integer=2")), list("value alpha", c("kind=FLOAT", "number=0.5")), list("value copy_cov", c("kind=BOOL", "number=1"))))
 })
 
 test_that("ensemble.catboost_auto_learning_rate", {
