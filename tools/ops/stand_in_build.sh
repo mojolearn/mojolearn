@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 #
-# stand_in_build.sh: build the Mojo prototype of the forms test's stand-in library
-# (src/capi/tests/stand_in/stand_in.mojo) ALONE, as libmojolearn_core in a directory of its own, and MEASURE it:
+# stand_in_build.sh: build the forms test's stand-in library (the engine src/capi/tests/stand_in/stand_in.mojo with
+# its generated words, tables and refusing exports: tools/ops/gen_stand_in.py) ALONE, as libmojolearn_core in a
+# directory of its own (tools/ops/adapter_forms.sh loads it for all nine languages), and MEASURE it:
 #   1. its import closure, by the same walk tools/ops/capi_build.sh stages with (packaging/native/stage.py
 #      `sources`): every Mojo file it reads, with its line count, into $out_dir/closure.txt. Only those files are
 #      staged, so a build that succeeds also proves the build read nothing else;
@@ -28,7 +29,10 @@ while [ $# -gt 0 ]; do
         *) echo "stand_in_build: unknown argument '$1' ([--out-dir DIR] [--round-trip])" >&2; exit 2 ;;
     esac
 done
-root=capi/tests/stand_in/stand_in.mojo
+engine=capi/tests/stand_in/stand_in.mojo
+# the library root: the engine with its generated words, tables and refusing exports (tools/ops/gen_stand_in.py),
+# written into the staging directory only (step 1)
+root=capi/tests/stand_in/stand_in_lib.mojo
 case "$(uname -s)" in Darwin) ext=dylib; plat=darwin ;; *) ext=so; plat=linux ;; esac
 # the host column's flags, as tools/ops/capi_build.sh --target host writes them
 flags="-D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1"
@@ -49,8 +53,12 @@ rm -f "$out" "$log"
 stage_dir=$(mktemp -d)
 trap 'rm -rf "$stage_dir"' EXIT
 
+# 0. the inputs: the expected calls current with the schema, the fixture and the engine valid against the header
+python3 tools/ops/gen_expected_calls.py --check || { echo "stand_in_build: FAIL: run python3 tools/ops/gen_expected_calls.py"; exit 1; }
+python3 tools/ops/gen_stand_in.py --check || { echo "stand_in_build: FAIL: the stand-in's inputs (above)"; exit 1; }
+
 # 1. the closure (capi/ is the root's own tree here, as in capi_build.sh: it may import capi/ and core/, no adapter)
-python3 - "$stage_dir" "$root" "$out_dir/closure.txt" <<'PY' || { echo "stand_in_build: FAIL: the import walk refused (see above)"; exit 1; }
+python3 - "$stage_dir" "$engine" "$out_dir/closure.txt" <<'PY' || { echo "stand_in_build: FAIL: the import walk refused (see above)"; exit 1; }
 import shutil
 import sys
 from pathlib import Path
@@ -74,6 +82,8 @@ with open(sys.argv[3], "w") as fh:
     fh.write("%6d total (%d files)\n" % (sum(n for n, _ in rows), len(rows)))
 print("stand_in_build: closure %d files, %d lines -> %s" % (len(rows), sum(n for n, _ in rows), sys.argv[3]))
 PY
+python3 tools/ops/gen_stand_in.py --out "$stage_dir/$root" || { echo "stand_in_build: FAIL: the generated root"; exit 1; }
+cp "$stage_dir/$root" "$out_dir/stand_in_lib.mojo"  # (kept beside the build for reading a compile error's line)
 
 # 2. the build, timed (wall seconds and peak resident memory of the compiler)
 case "$plat" in
