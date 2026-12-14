@@ -106,7 +106,10 @@
 #define ML_EXT ".so"
 #endif
 
-#define ML_NAME_CAP 128
+/* The first buffer a name the core answers is read into (ML_TEXT_READ asks again at the length the core answers), and
+ * the buffer of mojolearn_estimator_method_output's output names (that entry answers no length: a name that does not
+ * fit is refused by the core in words naming the bytes it needs). Names MATLAB passes are never capped. */
+#define ML_NAME_FIRST 128
 #define ML_PATH_CAP 4096
 #define ML_RANK_MAX MOJOLEARN_FUNCTION_RANK_MAX
 /* the unit separator joining a DICT's text keys, an ESTIMATOR_LIST's names, a TEXTS value's items (the header) */
@@ -2897,15 +2900,15 @@ static void cmd_method_outputs(ML_ARGS) {
     char *est = ml_text(prhs[1], "estimator"), *m = ml_text(prhs[2], "method");
     int64_t n = 0;
     ML_CHECK("method_output", ml_estimator_method_output(est, m, -1, NULL, 0, &n, NULL, NULL));
-    if (n < 0 || n > 64) ml_fail("mojolearn: %s.%s answered %lld outputs", est, m, (long long)n);
+    if (n < 0) ml_fail("mojolearn: %s.%s answered %lld outputs", est, m, (long long)n);
     plhs[0] = mxCreateCellMatrix(1, (mwSize)n);
     plhs[1] = mxCreateDoubleMatrix(1, (mwSize)n, mxREAL);
     plhs[2] = mxCreateDoubleMatrix(1, (mwSize)n, mxREAL);
     for (int64_t k = 0; k < n; k++) {
-        char name[ML_NAME_CAP];
+        char name[ML_NAME_FIRST];
         name[0] = '\0';
         int64_t dtype = 0, rank = 0;
-        ML_CHECK("method_output", ml_estimator_method_output(est, m, k, name, ML_NAME_CAP, NULL, &dtype, &rank));
+        ML_CHECK("method_output", ml_estimator_method_output(est, m, k, name, ML_NAME_FIRST, NULL, &dtype, &rank));
         mxSetCell(plhs[0], (mwIndex)k, ml_cstr(name));
         mxGetPr(plhs[1])[k] = (double)dtype;
         mxGetPr(plhs[2])[k] = (double)rank;
@@ -3972,19 +3975,19 @@ static void cmd_present(ML_ARGS) {
     }
     /* (lane fields-form: "@handles" / "@names", the names field and both word fields from the one read: no call; was
      * two calls each, a sizing and a get per word field) */
-    char hname[ML_NAME_CAP];
+    char *hname = NULL; /* (the field names held whole, mxArrayToString: no cap of the gateway's own) */
     mxArray *hf = ml_dir_field(result, &d, "@handles");
     /* (wave 17, matlab.log estimators_ / estimator_ x6: "@handles" / "@names" are ONE TEXT value the core writes rank 1
      * (core/member_result.mojo), which the directory read answers as a one-cell column of texts, not a char row: its
      * one text is the name, as Julia's `_one_text` reads it) */
     if (mxIsCell(hf) && mxGetNumberOfElements(hf) == 1) hf = mxGetCell(hf, 0);
-    if (hf == NULL || !mxIsChar(hf) || mxGetString(hf, hname, sizeof hname) != 0) ml_fail("mojolearn: an answer of states names no handle field");
+    if (hf == NULL || !mxIsChar(hf) || (hname = mxArrayToString(hf)) == NULL) ml_fail("mojolearn: an answer of states names no handle field");
     mxArray *names = mxCreateCellMatrix(0, 0);
     if (form[0] == MOJOLEARN_RESULT_FORM_NAMED_STATES) {
-        char nname[ML_NAME_CAP];
+        char *nname = NULL;
         mxArray *nf = ml_dir_field(result, &d, "@names");
         if (mxIsCell(nf) && mxGetNumberOfElements(nf) == 1) nf = mxGetCell(nf, 0);
-        if (nf == NULL || !mxIsChar(nf) || mxGetString(nf, nname, sizeof nname) != 0) ml_fail("mojolearn: named states name no names");
+        if (nf == NULL || !mxIsChar(nf) || (nname = mxArrayToString(nf)) == NULL) ml_fail("mojolearn: named states name no names");
         names = ml_dir_field(result, &d, nname);  /* (a TEXT field: a column cell of the keys as texts) */
         if (mxIsChar(names)) {
             mxArray *one = mxCreateCellMatrix(1, 1);
@@ -4083,7 +4086,7 @@ static void cmd_state_class(ML_ARGS) {
     if (!mxIsUint8(prhs[1])) ml_fail("a saved state's blob is a uint8 array");
     int64_t length = 0, rc = 0;
     char *cls = NULL;
-    ML_TEXT_READ(rc, cls, length, ML_NAME_CAP, ml_state_class(mxGetData(prhs[1]), (int64_t)mxGetNumberOfElements(prhs[1]),
+    ML_TEXT_READ(rc, cls, length, ML_NAME_FIRST, ml_state_class(mxGetData(prhs[1]), (int64_t)mxGetNumberOfElements(prhs[1]),
                                                               ML_TB, ML_TC, &length));
     if (rc != 0) ml_raise_core("state_class", rc);
     plhs[0] = ml_str(cls, (size_t)length);
@@ -4214,7 +4217,7 @@ static void cmd_get_param(ML_ARGS) {
     double number = 0.0;
     char *text = NULL;
     int64_t rc = 0;
-    ML_TEXT_READ(rc, text, length, ML_NAME_CAP,
+    ML_TEXT_READ(rc, text, length, ML_NAME_FIRST,
                  ml_estimator_get_param(state, key, &kind, &number, &integer, ML_TB, ML_TC, &length, &handle));
     if (rc != 0) ml_raise_core("estimator_get_param", rc);
     /* lane thin9-g2 (mrun2-g2: a whole double answers an int and a float alike in MATLAB's form): the core's kind word
@@ -4691,7 +4694,7 @@ static void cmd_function_call(ML_ARGS) {
     int64_t *sdtypes = (int64_t *)mxMalloc(sizeof(int64_t) * no);
     for (int64_t k = 0; k < n_out; k++) {
         int64_t dtype = 0, rank = 0, length = 0, rc = 0;
-        ML_TEXT_READ(rc, oname[k], length, ML_NAME_CAP,
+        ML_TEXT_READ(rc, oname[k], length, ML_NAME_FIRST,
                      ml_function_output(id, k, ML_TB, ML_TC, &length, &okind[k], &dtype, &rank));
         if (rc != 0) ml_raise_core("function_output", rc);
     }
