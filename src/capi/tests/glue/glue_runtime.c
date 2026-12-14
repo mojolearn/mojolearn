@@ -1923,7 +1923,128 @@ static char *replace_all(const char *s, const char *from, const char *to) {
  * (audit w120a: was bound to the FIRST twin holding the call: the Go adapter reads mojolearn_estimator_class after
  * every construction, so each state was bound to the first unbound twin, not its own case's, and its fit of the case's
  * own data then had no recorded twin) */
+/* SEVERAL unbound twins in one call (w120b: a VotingClassifier made of two fresh states, an estimator list of
+ * placeholders; bind_twin replaced the first alone, so no record held the call). The candidates are tried together,
+ * each state a different symbol, in record order, at most TWIN_TRIES lookups; a state keeps the candidates some
+ * matching assignment gives it and is bound when one is left; the call is answered from the first match (the caller
+ * holds the lock). */
+#define TWIN_MAX 8
+#define TWIN_TRIES 20000
+typedef struct {
+    glue_call *c;
+    int n;
+    sinst *s[TWIN_MAX];
+    int at[TWIN_MAX];
+    char *seen[TWIN_MAX];   /* per state: 1 for each candidate index some match gave it */
+    int64_t tries;
+    glue_entry *first;
+    char *first_key;
+} twin_search;
+
+static char *twin_key(twin_search *t, const char *key) {
+    char *k = strdup(key);
+    if (k == NULL) abort();
+    for (int i = 0; i < t->n; ++i) {
+        char from[48], to[48];
+        snprintf(from, sizeof from, "S#%" PRId64 "@", t->s[i]->handle);
+        snprintf(to, sizeof to, "S%" PRId64 "@", t->s[i]->cands[t->at[i]]);
+        char *next = replace_all(k, from, to);
+        free(k);
+        k = next;
+    }
+    return k;
+}
+
+static void twin_try(twin_search *t, int depth) {
+    if (t->tries >= TWIN_TRIES) return;
+    if (depth == t->n) {
+        t->tries++;
+        char *k = twin_key(t, sb_cstr(&t->c->key));
+        glue_entry *head = find_key(t->c->canon, k);
+        if (head == NULL && t->c->has_alt) {
+            char *a = twin_key(t, sb_cstr(&t->c->alt));
+            head = find_key(t->c->canon, a);
+            free(a);
+        }
+        if (head == NULL) {
+            free(k);
+            return;
+        }
+        for (int i = 0; i < t->n; ++i) t->seen[i][t->at[i]] = 1;
+        if (t->first == NULL) {
+            t->first = head;
+            t->first_key = k;
+        } else {
+            free(k);
+        }
+        return;
+    }
+    sinst *s = t->s[depth];
+    for (int j = 0; j < s->ncands && t->tries < TWIN_TRIES; ++j) {
+        int64_t sym = s->cands[j];
+        if (imap_get(&g_sym_bound, sym) != NULL) continue;
+        int taken = 0;
+        for (int i = 0; i < depth; ++i) taken |= t->s[i]->cands[t->at[i]] == sym;
+        if (taken) continue;
+        t->at[depth] = j;
+        twin_try(t, depth + 1);
+    }
+}
+
+static glue_entry *bind_twins(glue_call *c, sinst **states, int n) {
+    twin_search t;
+    memset(&t, 0, sizeof t);
+    t.c = c;
+    t.n = n;
+    for (int i = 0; i < n; ++i) {
+        t.s[i] = states[i];
+        t.seen[i] = (char *)calloc((size_t)states[i]->ncands, 1);
+        if (t.seen[i] == NULL) abort();
+    }
+    twin_try(&t, 0);
+    glue_entry *first = t.first;
+    int all_bound = first != NULL;
+    for (int i = 0; i < n; ++i) {
+        sinst *s = t.s[i];
+        if (first != NULL) {
+            int kept = 0;
+            for (int j = 0; j < s->ncands; ++j)
+                if (t.seen[i][j]) s->cands[kept++] = s->cands[j];   /* in place, record order kept */
+            s->ncands = kept;
+            s->sym = s->cands[0];
+            if (kept == 1) {
+                imap_put(&g_sym_bound, s->sym, (void *)1);
+                if (imap_get(&g_sym_first, s->sym) == NULL) imap_put(&g_sym_first, s->sym, s);
+                free(s->cands);
+                s->cands = NULL;
+                s->ncands = 0;
+            } else {
+                all_bound = 0;
+            }
+        }
+        free(t.seen[i]);
+    }
+    if (all_bound) {
+        sb_free(&c->key);
+        sb_str(&c->key, t.first_key);
+    }
+    free(t.first_key);
+    return first;
+}
+
 static glue_entry *bind_twin(glue_call *c) {
+    /* the call's unbound twins: every "S#<handle>@" placeholder in its key (one: the rule below; several: bind_twins) */
+    sinst *many[TWIN_MAX];
+    int nmany = 0;
+    for (const char *p = strstr(sb_cstr(&c->key), "S#"); p != NULL && nmany < TWIN_MAX; p = strstr(p + 2, "S#")) {
+        int64_t h = strtoll(p + 2, NULL, 10);
+        sinst *x = (sinst *)imap_get(&g_states, h);
+        if (x == NULL || x->ncands == 0) continue;
+        int dup = 0;
+        for (int i = 0; i < nmany; ++i) dup |= many[i] == x;
+        if (!dup) many[nmany++] = x;
+    }
+    if (nmany > 1) return bind_twins(c, many, nmany);
     sinst *s = (sinst *)imap_get(&g_states, c->pending);
     if (s == NULL || s->ncands == 0) return NULL;
     char from[48], to[48];
