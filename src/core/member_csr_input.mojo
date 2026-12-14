@@ -221,8 +221,8 @@ def member_csr_admit(view: MemberMatrix, est: String, pattern: Bool = False, rea
         raise Error("ValueError: mojolearn: negative dimension in the sparse X's shape (" + String(rows) + ", "
             + String(cols) + ")")
     var held = MemberCsr()
-    held.rows = rows if rows > 0 else 0
-    held.cols = cols if cols > 0 else 0
+    held.rows = rows  # (no clamp: a negative extent is refused above)
+    held.cols = cols
     var nnz = Int(w[3])
     if nnz < 0:
         raise Error("ValueError: " + est + " " + noun + " has a negative stored entry count")
