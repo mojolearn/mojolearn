@@ -17,10 +17,15 @@ from std.sys.compile import is_defined
 from core.core_verify import verify_lane_find, verify_outcomes
 from core.verify_types import VERIFY_OUTCOME_MATCHED
 from checks.native_tests.testsuite_cases import require as _require
+# lane w110-verify-c-interface: a verify lane runs through the C library's exported functions (core/verify_c.mojo), which
+# the C root publishes; this program imports the core without loading the library, so it compiles the C root and
+# publishes them itself before its first lane (the lanes then run exactly as mojolearn_verify_run runs them)
+from capi.mojolearn_core_capi import verify_publish_c_entries
 
 
 def _matched(name: String) raises:
     """Lane `name` runs once (no tamper) and matches its recorded reference."""
+    verify_publish_c_entries()  # one slot fetch and one acquire load after the first lane
     var outcomes = verify_outcomes(verify_lane_find(name), 0)
     _require(len(outcomes) >= 1, name + ": the lane gave no outcome")
     ref o = outcomes[0]
