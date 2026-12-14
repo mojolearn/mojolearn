@@ -166,7 +166,7 @@
         {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["n_neighbors", "return_distance"],
          "note": "lane M-NBR: the member form's kneighbors (cluster/neighbors_member.mojo `_member_kneighbors`, one search body with the door's: `_kneighbors_run`); k is the keyword's or the constructor's, so the output is sized by the caller (no size_as: [n,k] is n_neighbors wide)",
          "outputs": [
-           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distance to each neighbor, nearest first, in the chosen metric (may be omitted when return_distance is False)."},
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "when": {"param": "return_distance", "truthy": true}, "doc": "Distance to each neighbor, nearest first, in the chosen metric; not returned when return_distance is False."},
            {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Row indices of the neighbors into the fitted data, nearest first."}
          ],
          "params": [
@@ -178,11 +178,11 @@
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Row indices into the fitted data, row after row."},
-           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
+           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "when": {"param": "return_distance", "truthy": true}, "doc": "The distances, aligned with indices; not returned when return_distance is False."}
          ],
          "params": [
            {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`. Must be positive and finite."},
-           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices. `sort_results=True` requires it."},
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
          ]},
         {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "mode", "sort_results"],
@@ -363,7 +363,7 @@
         {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["n_neighbors", "return_distance"],
          "note": "lane M-NBR: the member form's kneighbors (cluster/neighbors_member.mojo `_member_kneighbors`, one search body with the door's: `_kneighbors_run`); k is the keyword's or the constructor's, so the output is sized by the caller (no size_as: [n,k] is n_neighbors wide)",
          "outputs": [
-           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distance to each neighbor, nearest first, in the chosen metric (may be omitted when return_distance is False)."},
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "when": {"param": "return_distance", "truthy": true}, "doc": "Distance to each neighbor, nearest first, in the chosen metric; not returned when return_distance is False."},
            {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Row indices of the neighbors into the fitted data, nearest first."}
          ],
          "params": [
@@ -375,11 +375,11 @@
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Row indices into the fitted data, row after row."},
-           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
+           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "when": {"param": "return_distance", "truthy": true}, "doc": "The distances, aligned with indices; not returned when return_distance is False."}
          ],
          "params": [
            {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`. Must be positive and finite."},
-           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices. `sort_results=True` requires it."},
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
          ]},
         {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "mode", "sort_results"],
@@ -562,7 +562,7 @@
         {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["n_neighbors", "return_distance"],
          "note": "lane M-NBR: the member form's kneighbors (cluster/neighbors_member.mojo `_member_kneighbors`, one search body with the door's: `_kneighbors_run`); k is the keyword's or the constructor's, so the output is sized by the caller (no size_as: [n,k] is n_neighbors wide)",
          "outputs": [
-           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distance to each neighbor, nearest first, in the chosen metric (may be omitted when return_distance is False)."},
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "when": {"param": "return_distance", "truthy": true}, "doc": "Distance to each neighbor, nearest first, in the chosen metric; not returned when return_distance is False."},
            {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Row indices of the neighbors into the fitted data, nearest first."}
          ],
          "params": [
@@ -574,11 +574,11 @@
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Row indices into the fitted data, row after row."},
-           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
+           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "when": {"param": "return_distance", "truthy": true}, "doc": "The distances, aligned with indices; not returned when return_distance is False."}
          ],
          "params": [
            {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`. Must be positive and finite."},
-           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices. `sort_results=True` requires it."},
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
          ]},
         {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "mode", "sort_results"],
@@ -733,11 +733,11 @@
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Row indices into the fitted data, row after row."},
-           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
+           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "when": {"param": "return_distance", "truthy": true}, "doc": "The distances, aligned with indices; not returned when return_distance is False."}
          ],
          "params": [
            {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius for this call; None uses the constructor's `radius`. Must be positive and finite."},
-           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices. `sort_results=True` requires it."},
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance."}
          ]}
       ],
@@ -924,11 +924,11 @@
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Training row indices, row after row."},
-           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
+           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "when": {"param": "return_distance", "truthy": true}, "doc": "The distances, aligned with indices; not returned when return_distance is False."}
          ],
          "params": [
            {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`."},
-           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices. `sort_results=True` requires it."},
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
          ]},
         {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "mode", "sort_results"],
@@ -1121,11 +1121,11 @@
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Training row indices, row after row."},
-           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
+           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "when": {"param": "return_distance", "truthy": true}, "doc": "The distances, aligned with indices; not returned when return_distance is False."}
          ],
          "params": [
            {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`."},
-           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices. `sort_results=True` requires it."},
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
          ]},
         {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "mode", "sort_results"],
