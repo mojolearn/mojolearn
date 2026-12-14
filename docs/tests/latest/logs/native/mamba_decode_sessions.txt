@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28032
+maxrss_kb: 29184
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mamba_decode_sessions.mojo 
-    PASS [ 50.768 ] test_decode_sessions
+    PASS [ 9.571 ] test_decode_sessions
 --------
-Summary [ 50.768 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.571 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

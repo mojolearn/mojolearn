@@ -10,7 +10,7 @@ maxrss_kb: 30720
 PASS forest ordered resident policy
 
 Running 1 tests for bin/tsgen/ts_forest_ordered_resident_policy.mojo 
-    PASS [ 0.031 ] test_forest_ordered_resident_policy
+    PASS [ 0.046 ] test_forest_ordered_resident_policy
 --------
-Summary [ 0.031 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.046 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

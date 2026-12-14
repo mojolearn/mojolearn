@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_portable_math.mojo 
-    PASS [ 0.022 ] test_erfc_matches_mpmath
+    PASS [ 0.032 ] test_erfc_matches_mpmath
     PASS [ 0.001 ] test_normal_cdf_is_half_erfc
-    PASS [ 0.004 ] test_normal_inv_cdf_inverts_the_cdf
+    PASS [ 0.006 ] test_normal_inv_cdf_inverts_the_cdf
 --------
-Summary [ 0.028 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.040 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

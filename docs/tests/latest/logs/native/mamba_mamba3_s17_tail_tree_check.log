@@ -1,0 +1,8 @@
+d_dacs_rec tree words 20 fnv1a64 1463930877843254935
+mamba3 S17 tail check: PASS
+
+Running 1 tests for bin/tsgen/ts_mamba_mamba3_s17_tail_tree_check.mojo 
+    PASS [ 4.214 ] test_mamba3_s17_tail_tree_check
+--------
+Summary [ 4.214 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

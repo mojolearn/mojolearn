@@ -1,18 +1,18 @@
 
 Running 13 tests for bin/tsgen/ts_hdf5_check.mojo 
-    PASS [ 0.733 ] test_superblock0_contiguous
-    PASS [ 0.767 ] test_chunked_deflate_shuffle
-    PASS [ 0.208 ] test_superblock2_vlen_attrs
-    PASS [ 0.290 ] test_minc2_volume
-    PASS [ 0.207 ] test_minc1_volume
-    PASS [ 0.302 ] test_h5ad_read
-    PASS [ 0.321 ] test_refusals_by_name
+    PASS [ 0.694 ] test_superblock0_contiguous
+    PASS [ 4.848 ] test_chunked_deflate_shuffle
+    PASS [ 0.799 ] test_superblock2_vlen_attrs
+    PASS [ 0.395 ] test_minc2_volume
+    PASS [ 0.269 ] test_minc1_volume
+    PASS [ 0.341 ] test_h5ad_read
+    PASS [ 1.716 ] test_refusals_by_name
     PASS [ 0.001 ] test_lookup3_known_answers
-    PASS [ 0.318 ] test_fixed_array_paged
-    PASS [ 2.884 ] test_dense_links
-    PASS [ 0.316 ] test_btree2_two_levels
-    PASS [ 0.147 ] test_group_btree_cycle
-    PASS [ 0.146 ] test_superblock2_checksum
+    PASS [ 0.647 ] test_fixed_array_paged
+    PASS [ 1.451 ] test_dense_links
+    PASS [ 0.293 ] test_btree2_two_levels
+    PASS [ 0.601 ] test_group_btree_cycle
+    PASS [ 0.147 ] test_superblock2_checksum
 --------
-Summary [ 6.645 ] 13 tests run: 13 passed , 0 failed , 0 skipped 
+Summary [ 12.209 ] 13 tests run: 13 passed , 0 failed , 0 skipped 
 

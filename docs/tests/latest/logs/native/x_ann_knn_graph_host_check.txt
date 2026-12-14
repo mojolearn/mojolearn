@@ -5,7 +5,7 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 30336
 --- first error ---
   knn_graph.clusters.recall 1.0
    OK   knn_graph.clusters.ivf_recall_at_least_0.8
@@ -18,7 +18,7 @@ maxrss_kb: 31104
 knn_graph_check (host): ALL OK
 
 Running 1 tests for bin/tsgen/ts_x_ann_knn_graph_host_check.mojo 
-    PASS [ 118.098 ] test_knn_graph_host
+    PASS [ 128.751 ] test_knn_graph_host
 --------
-Summary [ 118.098 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 128.751 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

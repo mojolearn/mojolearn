@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_logistic_label_weights.mojo 
-    PASS [ 19.285 ] test_label_weights
+    PASS [ 26.239 ] test_label_weights
 --------
-Summary [ 19.285 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 26.239 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_parity_a_resample_refusal_check.mojo 
-    PASS [ 12.505 ] test_permutation_refusals
+    PASS [ 8.044 ] test_permutation_refusals
 --------
-Summary [ 12.505 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.044 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

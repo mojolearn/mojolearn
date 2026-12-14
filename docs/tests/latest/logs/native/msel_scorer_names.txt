@@ -1,15 +1,15 @@
 check: msel_scorer_names
 own_sha256: 02d2afc0c2a1e4190c34cb612a434a34ea5742d21ea3804ba11544cf635e1d43
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 32256
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_msel_scorer_names.mojo 
-    PASS [ 0.499 ] test_scorer_names_are_scikit_learns_without_the_samples_averages
+    PASS [ 3.184 ] test_scorer_names_are_scikit_learns_without_the_samples_averages
 --------
-Summary [ 0.499 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.184 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

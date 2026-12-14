@@ -1,15 +1,15 @@
 check: nmf_native
 own_sha256: a92ba64427bd294693dc83ded91bb63697470c59883d10c530ca018ec3ac2524
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 30336
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_nmf_native.mojo 
-    PASS [ 20.577 ] test_nmf_native
+    PASS [ 10.775 ] test_nmf_native
 --------
-Summary [ 20.577 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.775 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

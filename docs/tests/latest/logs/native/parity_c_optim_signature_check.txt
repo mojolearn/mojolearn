@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 31104
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_c_optim_signature_check.mojo 
-    PASS [ 4.583 ] test_param_group_optimizer_signature
+    PASS [ 7.683 ] test_param_group_optimizer_signature
 --------
-Summary [ 4.583 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.683 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_image.mojo 
-    PASS [ 14.022 ] test_image_oracle
+    PASS [ 28.276 ] test_image_oracle
 --------
-Summary [ 14.022 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 28.276 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

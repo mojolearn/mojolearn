@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_decomp_entry_table.mojo 
-    PASS [ 7.953 ] test_unpublished_then_published_operations
+    PASS [ 10.697 ] test_unpublished_then_published_operations
 --------
-Summary [ 7.953 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.697 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

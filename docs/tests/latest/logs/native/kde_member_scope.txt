@@ -1,15 +1,15 @@
 check: kde_member_scope
 own_sha256: 27bfa0dd0797b3f0a8ca14f0c955407b744f0d7498a0f68e5dd84750fedbe36e
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_kde_member_scope.mojo 
-    PASS [ 3.714 ] test_kde_member_scope
+    PASS [ 4.151 ] test_kde_member_scope
 --------
-Summary [ 3.714 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.151 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

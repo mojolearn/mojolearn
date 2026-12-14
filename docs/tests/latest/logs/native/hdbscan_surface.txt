@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 29184
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_hdbscan_surface.mojo 
-    PASS [ 38.880 ] test_fixtures
+    PASS [ 12.262 ] test_fixtures
 --------
-Summary [ 38.880 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.262 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

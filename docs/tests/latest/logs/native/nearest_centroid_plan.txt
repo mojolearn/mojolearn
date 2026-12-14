@@ -1,18 +1,18 @@
 check: nearest_centroid_plan
 own_sha256: d9adf0dc3383bb52ce1be607a2a1b27922ff5a0d457f1761efd05a2e31fd7a8f
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 31488
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_nearest_centroid_plan.mojo 
-    PASS [ 8.179 ] test_offsets
-    PASS [ 10.007 ] test_prior
-    PASS [ 5.912 ] test_refusal
-    PASS [ 2.212 ] test_code_shape_refusal
+    PASS [ 6.255 ] test_offsets
+    PASS [ 4.739 ] test_prior
+    PASS [ 0.697 ] test_refusal
+    PASS [ 0.245 ] test_code_shape_refusal
 --------
-Summary [ 26.312 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 11.938 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

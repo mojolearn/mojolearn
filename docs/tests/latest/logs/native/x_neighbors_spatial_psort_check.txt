@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27744
+maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_x_neighbors_spatial_psort_check.mojo 
-    PASS [ 0.676 ] test_pair_sort
+    PASS [ 0.419 ] test_pair_sort
 --------
-Summary [ 0.676 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.419 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

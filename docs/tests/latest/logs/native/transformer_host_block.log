@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_transformer_host_block.mojo 
-    PASS [ 27.898 ] test_host_block
+    PASS [ 8.415 ] test_host_block
 --------
-Summary [ 27.898 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.415 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

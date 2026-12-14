@@ -5,7 +5,7 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29568
 --- first error ---
 ORDER order/5/40615 digest 1758876053679997557
 PASS order cases 15 order-sensitive columns 7 summary 3670492567485748724
@@ -18,7 +18,7 @@ PASS after_mark_mutated elements 2 digest 15737926035469547771
 PASS alias refusals=13 seed_in_place=2 shared=1
 
 Running 1 tests for bin/tsgen/ts_autograd_order_cpu.mojo 
-    PASS [ 16.030 ] test_order_cpu
+    PASS [ 0.788 ] test_order_cpu
 --------
-Summary [ 16.030 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.788 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

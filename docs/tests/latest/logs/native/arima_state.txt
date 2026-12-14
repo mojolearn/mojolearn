@@ -1,15 +1,15 @@
 check: arima_state
 own_sha256: f283f19f7eda4a3409a0b79bf1d6e189ee91aa75dc463913c6d4521a794a1df4
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 28800
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_arima_state.mojo 
-    PASS [ 6.086 ] test_arima_state
+    PASS [ 7.273 ] test_arima_state
 --------
-Summary [ 6.086 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.273 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

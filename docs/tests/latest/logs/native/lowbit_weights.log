@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_lowbit_weights.mojo 
-    PASS [ 1.821 ] test_host_fixtures
+    PASS [ 4.384 ] test_host_fixtures
 --------
-Summary [ 1.821 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.384 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

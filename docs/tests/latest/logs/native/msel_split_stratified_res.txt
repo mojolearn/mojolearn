@@ -1,7 +1,7 @@
 check: msel_split_stratified_res
-own_sha256: 550000d7038e9357118166a4b24748aef68772b63e4517fdcedc2fc69980d9d7
+own_sha256: 3fd4c7b806ef86375aa9c8e477bb7c969a148bd067026e8897d5aa8cd521566f
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 31104
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_msel_split_stratified_res.mojo 
-    PASS [ 6.563 ] test_stratified_res
+    PASS [ 0.606 ] test_stratified_res
 --------
-Summary [ 6.563 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.606 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

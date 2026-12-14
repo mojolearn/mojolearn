@@ -5,7 +5,7 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 29568
 --- first error ---
 PASS refusal grad_of_unreached
 PASS refusal inferred_root
@@ -17,8 +17,8 @@ PASS higher refusals=7
 PASS higher-order cases=50
 
 Running 2 tests for bin/tsgen/ts_autograd_gradients.mojo 
-    PASS [ 1.137 ] test_gradients_then_lifecycle
-    PASS [ 23.425 ] test_higher
+    PASS [ 1.155 ] test_gradients_then_lifecycle
+    PASS [ 12.868 ] test_higher
 --------
-Summary [ 24.562 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 14.024 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

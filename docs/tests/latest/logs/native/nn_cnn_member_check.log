@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_nn_cnn_member_check.mojo 
-    PASS [ 21.034 ] test_nn_cnn_member
+    PASS [ 2.942 ] test_nn_cnn_member
 --------
-Summary [ 21.034 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.942 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

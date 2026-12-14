@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_trees_entry_forest.mojo 
-    PASS [ 3.684 ] test_unpublished_then_published_operations
+    PASS [ 9.853 ] test_unpublished_then_published_operations
 --------
-Summary [ 3.684 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.853 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

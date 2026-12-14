@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mf_rows8c_member_score.mojo 
-    PASS [ 0.980 ] test_mixture_member_score
+    PASS [ 10.581 ] test_mixture_member_score
 --------
-Summary [ 0.980 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.581 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

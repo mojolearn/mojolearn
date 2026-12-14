@@ -1,19 +1,19 @@
 
 Running 14 tests for bin/tsgen/ts_nlme_gaps2_check.mojo 
-    PASS [ 0.047 ] test_bounds_map_transforms
-    PASS [ 0.035 ] test_unbounded_request_is_not_mapped
-    PASS [ 738.014 ] test_fixed_parameters_held
-    PASS [ 1764.022 ] test_upper_bound_holds_the_estimate
-    PASS [ 0.035 ] test_bounds_refusals
-    PASS [ 0.112 ] test_rate_forms_match_the_clearance_forms
-    PASS [ 218.761 ] test_rate_form_objective_and_gradient
-    PASS [ 3.872 ] test_lag_and_bioavailability_against_the_closed_form
-    PASS [ 868.092 ] test_lag_and_bioavailability_gradients
-    PASS [ 882.538 ] test_combined1_gradients
-    PASS [ 0.022 ] test_combined1_variance
-    PASS [ 2.022 ] test_dose_parameter_refusals
-    PASS [ 0.006 ] test_too_many_structural_parameters
-    PASS [ 2221.181 ] test_shrinkage_forms
+    PASS [ 0.046 ] test_bounds_map_transforms
+    PASS [ 0.032 ] test_unbounded_request_is_not_mapped
+    PASS [ 1692.124 ] test_fixed_parameters_held
+    PASS [ 2679.371 ] test_upper_bound_holds_the_estimate
+    PASS [ 0.046 ] test_bounds_refusals
+    PASS [ 0.121 ] test_rate_forms_match_the_clearance_forms
+    PASS [ 192.852 ] test_rate_form_objective_and_gradient
+    PASS [ 1.978 ] test_lag_and_bioavailability_against_the_closed_form
+    PASS [ 698.435 ] test_lag_and_bioavailability_gradients
+    PASS [ 765.787 ] test_combined1_gradients
+    PASS [ 0.017 ] test_combined1_variance
+    PASS [ 1.945 ] test_dose_parameter_refusals
+    PASS [ 0.004 ] test_too_many_structural_parameters
+    PASS [ 1438.379 ] test_shrinkage_forms
 --------
-Summary [ 6698.767 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 7471.142 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

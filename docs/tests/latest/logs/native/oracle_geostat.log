@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_geostat.mojo 
-    PASS [ 7.786 ] test_geostat_oracle
+    PASS [ 5.972 ] test_geostat_oracle
 --------
-Summary [ 7.786 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.972 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

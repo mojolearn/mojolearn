@@ -1,15 +1,15 @@
 check: lock_device_pls_check
 own_sha256: e3b49ad4ba7966afc22c54ee88390de418eb1166b0ff46a19c781a82ab0af146
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/lock_device_pls_check.mojo 
-    PASS [ 21.930 ] test_pls_regression_threads
+    PASS [ 13.204 ] test_pls_regression_threads
 --------
-Summary [ 21.930 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.204 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

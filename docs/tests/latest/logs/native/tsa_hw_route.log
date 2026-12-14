@@ -4,7 +4,7 @@ PASS tsa route refused before publication
 PASS tsa published route words and refusals
 
 Running 1 tests for bin/tsgen/ts_tsa_hw_route.mojo 
-    PASS [ 2.706 ] test_unpublished_then_published_route
+    PASS [ 13.160 ] test_unpublished_then_published_route
 --------
-Summary [ 2.706 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.160 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

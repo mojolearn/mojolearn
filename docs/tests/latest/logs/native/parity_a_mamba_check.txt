@@ -1,15 +1,15 @@
 check: parity_a_mamba_check
 own_sha256: c7005b8f2142ae1500c2f4efdd2eb211373657f0a851d2555f780de471dea70a
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31872
+maxrss_kb: 28692
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_mamba_check.mojo 
-    PASS [ 142.367 ] test_mamba2_host_parity
+    PASS [ 84.489 ] test_mamba2_host_parity
 --------
-Summary [ 142.367 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 84.489 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,13 +5,13 @@ seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 27344
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_x_neighbors_phenograph_check.mojo 
-    PASS [ 0.180 ] test_jaccard_graph_hand_checked
-    PASS [ 0.017 ] test_size_cut
-    PASS [ 0.430 ] test_fit_two_blobs
+    PASS [ 0.187 ] test_jaccard_graph_hand_checked
+    PASS [ 0.018 ] test_size_cut
+    PASS [ 0.423 ] test_fit_two_blobs
 --------
-Summary [ 0.628 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.629 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

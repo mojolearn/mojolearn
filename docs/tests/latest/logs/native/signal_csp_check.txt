@@ -1,24 +1,24 @@
 check: signal_csp_check
 own_sha256: ed4eb872c92555976d24b506879f6557d1eab4db3aa15dd9416b76a0a25831e0
 rc: 0
-seconds: 0
+seconds: 1
 cases: 10
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 30336
 --- first error ---
 
 Running 10 tests for bin/tsgen/ts_signal_csp_check.mojo 
-    PASS [ 0.387 ] test_two_classes
-    PASS [ 0.692 ] test_sources_span
-    PASS [ 0.471 ] test_three_classes
-    PASS [ 1.093 ] test_spoc
-    PASS [ 0.692 ] test_csp_space
-    PASS [ 0.274 ] test_rank
-    PASS [ 0.774 ] test_rank64
-    PASS [ 2.288 ] test_reduced_shrinkage
-    PASS [ 1.772 ] test_reduced_lambda
-    PASS [ 0.023 ] test_xdawn
+    PASS [ 6.909 ] test_two_classes
+    PASS [ 0.968 ] test_sources_span
+    PASS [ 0.924 ] test_three_classes
+    PASS [ 1.315 ] test_spoc
+    PASS [ 2.399 ] test_csp_space
+    PASS [ 0.492 ] test_rank
+    PASS [ 1.193 ] test_rank64
+    PASS [ 7.770 ] test_reduced_shrinkage
+    PASS [ 13.839 ] test_reduced_lambda
+    PASS [ 0.033 ] test_xdawn
 --------
-Summary [ 8.472 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 35.846 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

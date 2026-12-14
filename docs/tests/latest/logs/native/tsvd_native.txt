@@ -1,15 +1,15 @@
 check: tsvd_native
 own_sha256: 8c317bbf3602c8660556729d556f3d211819a5b891630b6bdd57c02fe78f91a6
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 28740
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_tsvd_native.mojo 
-    PASS [ 9.968 ] test_tsvd_native
+    PASS [ 4.724 ] test_tsvd_native
 --------
-Summary [ 9.968 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.724 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

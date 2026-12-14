@@ -66,7 +66,7 @@ PASS roc_auc/refuses_one_class
 PASS loss_checks cases=15
 
 Running 1 tests for bin/tsgen/ts_autograd_loss_cpu.mojo 
-    PASS [ 83.097 ] test_loss_cpu
+    PASS [ 113.733 ] test_loss_cpu
 --------
-Summary [ 83.097 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 113.733 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

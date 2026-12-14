@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_parity_a_lr_schedule_check.mojo 
-    PASS [ 113.758 ] test_block_matches_series_in_every_order
-    PASS [ 17.883 ] test_refusals_unchanged
+    PASS [ 52.119 ] test_block_matches_series_in_every_order
+    PASS [ 15.923 ] test_refusals_unchanged
 --------
-Summary [ 131.642 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 68.043 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

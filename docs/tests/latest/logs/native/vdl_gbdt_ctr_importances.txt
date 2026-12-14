@@ -5,7 +5,7 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 26588
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_vdl_gbdt_ctr_importances.mojo 

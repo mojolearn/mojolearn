@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_lr_schedule_check.mojo 
-    PASS [ 206.085 ] test_numerical
-    PASS [ 7.431 ] test_boundary
+    PASS [ 212.709 ] test_numerical
+    PASS [ 8.352 ] test_boundary
     PASS [ 0.530 ] test_literal
-    PASS [ 0.018 ] test_optimizer_rate
+    PASS [ 0.019 ] test_optimizer_rate
 --------
-Summary [ 214.065 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 221.612 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

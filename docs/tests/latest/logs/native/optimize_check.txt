@@ -5,20 +5,20 @@ seconds: 1
 cases: 14
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 27056
 --- first error ---
-    PASS [ 0.009 ] test_qp_box
-    PASS [ 0.025 ] test_qp_status_words
-    PASS [ 12.239 ] test_qp_batch_invariant
-    PASS [ 0.027 ] test_simplex_doc
+    PASS [ 0.010 ] test_qp_box
+    PASS [ 0.024 ] test_qp_status_words
+    PASS [ 19.486 ] test_qp_batch_invariant
+    PASS [ 0.029 ] test_simplex_doc
     PASS [ 0.008 ] test_simplex_beale
-    PASS [ 0.005 ] test_simplex_status_words
+    PASS [ 0.004 ] test_simplex_status_words
     PASS [ 0.001 ] test_bland_leaving_tie
-    PASS [ 0.047 ] test_pdlp_doc
-    PASS [ 0.073 ] test_minimize_rosenbrock
-    PASS [ 0.009 ] test_minimize_quadratic
-    PASS [ 0.035 ] test_minimize_slsqp
+    PASS [ 0.045 ] test_pdlp_doc
+    PASS [ 0.060 ] test_minimize_rosenbrock
+    PASS [ 0.007 ] test_minimize_quadratic
+    PASS [ 0.029 ] test_minimize_slsqp
     PASS [ 0.001 ] test_nelder_mead_stable_order
 --------
-Summary [ 12.580 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 19.802 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

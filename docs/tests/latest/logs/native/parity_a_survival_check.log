@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_parity_a_survival_check.mojo 
-    PASS [ 1.127 ] test_parity_survival_cox_relations
+    PASS [ 17.006 ] test_parity_survival_cox_relations
 --------
-Summary [ 1.127 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 17.006 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

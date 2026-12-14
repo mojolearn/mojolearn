@@ -5,13 +5,13 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32256
+maxrss_kb: 29568
 --- first error ---
 MCRISK_COPULA digest 2544191488926437622
 PASS mcrisk copula_check
 
 Running 1 tests for bin/tsgen/ts_mcrisk_copula.mojo 
-    PASS [ 238.872 ] test_mcrisk_copula
+    PASS [ 186.123 ] test_mcrisk_copula
 --------
-Summary [ 238.872 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 186.123 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

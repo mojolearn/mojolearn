@@ -1,7 +1,7 @@
 check: core_ragged_lengths
 own_sha256: b49217d5b78dae54bc73158bee8814329fcacc23e9d200b1670eb374f4b0e858
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_core_ragged_lengths.mojo 
-    PASS [ 1.302 ] test_ragged
+    PASS [ 2.078 ] test_ragged
 --------
-Summary [ 1.302 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.078 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

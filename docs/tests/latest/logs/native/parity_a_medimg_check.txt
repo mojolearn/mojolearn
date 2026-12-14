@@ -1,7 +1,7 @@
 check: parity_a_medimg_check
 own_sha256: 0feb82c80ddf8f77699c05e59f7acd3cf6397746f2182de11d8532d65c34f584
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
@@ -9,8 +9,8 @@ maxrss_kb: 29568
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_parity_a_medimg_check.mojo 
-    PASS [ 1.661 ] test_confusion_rates
-    PASS [ 0.019 ] test_metric_names
+    PASS [ 19.864 ] test_confusion_rates
+    PASS [ 0.021 ] test_metric_names
 --------
-Summary [ 1.680 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 19.886 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -2,12 +2,12 @@ sparse_admit_suite: PASS
 labels_out_suite: PASS
 
 Running 6 tests for bin/tsgen/ts_core_member_smoke_cases.mojo 
-    PASS [ 9.117 ] test_scaler_member
-    PASS [ 0.258 ] test_kmeans_member
-    PASS [ 8.327 ] test_schema_reader
-    PASS [ 0.158 ] test_schema_reader_abi9
-    PASS [ 0.153 ] test_sparse_admission
-    PASS [ 0.059 ] test_labels_out
+    PASS [ 0.994 ] test_scaler_member
+    PASS [ 0.292 ] test_kmeans_member
+    PASS [ 3.810 ] test_schema_reader
+    PASS [ 0.157 ] test_schema_reader_abi9
+    PASS [ 0.145 ] test_sparse_admission
+    PASS [ 0.062 ] test_labels_out
 --------
-Summary [ 18.075 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 5.462 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

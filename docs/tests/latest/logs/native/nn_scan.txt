@@ -1,15 +1,15 @@
 check: nn_scan
 own_sha256: 28319182ee169ae93bd97250cb27deddc1de8fc368ad869df59006024c509689
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26684
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_nn_scan.mojo 
-    PASS [ 25.424 ] test_nn_scan
+    PASS [ 3.079 ] test_nn_scan
 --------
-Summary [ 25.424 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.079 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

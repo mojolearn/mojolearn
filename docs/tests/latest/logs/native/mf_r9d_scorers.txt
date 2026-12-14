@@ -1,15 +1,15 @@
 check: mf_r9d_scorers
 own_sha256: a33d5dd7ece9c21b5f708e0ffc11d83ae108d1156822094fe8af27db1e546484
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 31104
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_r9d_scorers.mojo 
-    PASS [ 8.617 ] test_mf_r9d_scorers
+    PASS [ 5.451 ] test_mf_r9d_scorers
 --------
-Summary [ 8.617 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.451 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

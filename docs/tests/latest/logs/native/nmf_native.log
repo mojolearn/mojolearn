@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_nmf_native.mojo 
-    PASS [ 20.577 ] test_nmf_native
+    PASS [ 10.775 ] test_nmf_native
 --------
-Summary [ 20.577 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.775 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

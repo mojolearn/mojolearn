@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mixture_member_scope.mojo 
-    PASS [ 2.351 ] test_mixture_member_scope
+    PASS [ 1.060 ] test_mixture_member_scope
 --------
-Summary [ 2.351 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.060 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

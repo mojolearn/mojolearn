@@ -1,22 +1,22 @@
 check: signal_cross_check
 own_sha256: df4202ad4b96b97b41c9ab12fc91afe754a17883b0e6f7ec10af76997a00922a
 rc: 0
-seconds: 0
+seconds: 2
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 30336
 --- first error ---
 
-Running 8 tests for bin/tsstage/checks/native_tests/signal_cross_check.mojo 
-    PASS [ 11.385 ] test_coherence_of_a_signal_with_itself
-    PASS [ 5.783 ] test_csd_hermitian
-    PASS [ 29.935 ] test_tfr_tone_peaks_at_its_frequency
-    PASS [ 4.947 ] test_jackknife_interval
-    PASS [ 0.017 ] test_covariances
-    PASS [ 17.139 ] test_tfr_complex_output_and_decimation
-    PASS [ 8.093 ] test_tfr_wavelet_length
-    PASS [ 16.501 ] test_csd_adaptive_nfft
+Running 8 tests for bin/tsgen/ts_signal_cross_check.mojo 
+    PASS [ 13.144 ] test_coherence_of_a_signal_with_itself
+    PASS [ 10.416 ] test_csd_hermitian
+    PASS [ 75.802 ] test_tfr_tone_peaks_at_its_frequency
+    PASS [ 8.717 ] test_jackknife_interval
+    PASS [ 0.026 ] test_covariances
+    PASS [ 231.739 ] test_tfr_complex_output_and_decimation
+    PASS [ 71.712 ] test_tfr_wavelet_length
+    PASS [ 120.953 ] test_csd_adaptive_nfft
 --------
-Summary [ 93.804 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 532.512 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

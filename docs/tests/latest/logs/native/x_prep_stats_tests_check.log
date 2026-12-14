@@ -1,23 +1,23 @@
 
 Running 18 tests for bin/tsgen/ts_x_prep_stats_tests_check.mojo 
-    PASS [ 7.744 ] test_mannwhitneyu_asymptotic
-    PASS [ 1.083 ] test_mannwhitneyu_exact
-    PASS [ 0.445 ] test_ranksums
-    PASS [ 0.659 ] test_rank_sum_nan_policy
-    PASS [ 0.036 ] test_wilcoxon_exact_and_asymptotic
+    PASS [ 1.775 ] test_mannwhitneyu_asymptotic
+    PASS [ 3.330 ] test_mannwhitneyu_exact
+    PASS [ 0.036 ] test_ranksums
+    PASS [ 0.027 ] test_rank_sum_nan_policy
+    PASS [ 0.033 ] test_wilcoxon_exact_and_asymptotic
     PASS [ 0.020 ] test_wilcoxon_zero_methods
-    PASS [ 0.666 ] test_ttest_ind
-    PASS [ 0.021 ] test_ttest_one_and_paired
-    PASS [ 97.707 ] test_sample_route_known_values
-    PASS [ 0.018 ] test_student_quantile
-    PASS [ 0.038 ] test_word_bodies_match_the_host_set
-    PASS [ 941.883 ] test_multitest_stages_match_the_serial_rules
-    PASS [ 0.032 ] test_corrections
-    PASS [ 575.206 ] test_corrections_wide_equal_serial
-    PASS [ 36.547 ] test_permutation_mannwhitneyu_exact
-    PASS [ 34.824 ] test_permutation_wilcoxon_exact
-    PASS [ 38.600 ] test_permutation_ttest_exact
-    PASS [ 42.929 ] test_resampled_counts_and_seed
+    PASS [ 0.044 ] test_ttest_ind
+    PASS [ 0.020 ] test_ttest_one_and_paired
+    PASS [ 111.786 ] test_sample_route_known_values
+    PASS [ 0.013 ] test_student_quantile
+    PASS [ 0.042 ] test_word_bodies_match_the_host_set
+    PASS [ 1133.413 ] test_multitest_stages_match_the_serial_rules
+    PASS [ 0.033 ] test_corrections
+    PASS [ 744.083 ] test_corrections_wide_equal_serial
+    PASS [ 38.053 ] test_permutation_mannwhitneyu_exact
+    PASS [ 38.927 ] test_permutation_wilcoxon_exact
+    PASS [ 15.209 ] test_permutation_ttest_exact
+    PASS [ 44.995 ] test_resampled_counts_and_seed
 --------
-Summary [ 1778.465 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
+Summary [ 2131.848 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
 

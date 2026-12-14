@@ -5,7 +5,7 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29568
 --- first error ---
     refused: depth=0
   every unimplemented option refuses by name
@@ -18,7 +18,7 @@ maxrss_kb: 30720
   Newton availability matches their Validate (DEVIATION 257)
 
 Running 1 tests for bin/tsgen/ts_options_check.mojo 
-    PASS [ 0.272 ] test_options
+    PASS [ 0.271 ] test_options
 --------
-Summary [ 0.272 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.271 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

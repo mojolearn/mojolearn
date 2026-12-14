@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_oracle_kernel_methods.mojo 
-    PASS [ 6.557 ] test_kernel_methods_oracle
-    PASS [ 73.253 ] test_rbf_sampler_invariants
+    PASS [ 17.572 ] test_kernel_methods_oracle
+    PASS [ 449.054 ] test_rbf_sampler_invariants
 --------
-Summary [ 79.811 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 466.626 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

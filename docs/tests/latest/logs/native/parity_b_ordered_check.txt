@@ -5,16 +5,16 @@ seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29952
 --- first error ---
 
 Running 6 tests for bin/tslink-inc/native/parity_b_ordered_check.mojo 
-    PASS [ 11.158 ] test_ordered_fit
-    PASS [ 0.514 ] test_ordered_permutations
-    PASS [ 0.087 ] test_ordered_options
-    PASS [ 0.019 ] test_ordered_unsupported
-    PASS [ 0.112 ] test_ordered_weights
-    PASS [ 17.073 ] test_saved_scaler_default
+    PASS [ 2.826 ] test_ordered_fit
+    PASS [ 0.121 ] test_ordered_permutations
+    PASS [ 0.053 ] test_ordered_options
+    PASS [ 0.012 ] test_ordered_unsupported
+    PASS [ 0.057 ] test_ordered_weights
+    PASS [ 5.871 ] test_saved_scaler_default
 --------
-Summary [ 28.967 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 8.943 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

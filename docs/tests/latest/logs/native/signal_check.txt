@@ -1,24 +1,24 @@
 check: signal_check
 own_sha256: a064265029511ad913c07243fd1d95ca328a4e4bdba0d337f5c54539583cf1dc
 rc: 0
-seconds: 0
+seconds: 1
 cases: 15
 failed_cases: 0
 skipped: 0
 maxrss_kb: 29568
 --- first error ---
-    PASS [ 0.846 ] test_windows
-    PASS [ 0.031 ] test_firwin
-    PASS [ 0.118 ] test_butter
-    PASS [ 0.016 ] test_cheby
-    PASS [ 0.440 ] test_lfilter
-    PASS [ 0.125 ] test_filtfilt
-    PASS [ 0.053 ] test_upfirdn
-    PASS [ 0.039 ] test_resample_poly_dc
-    PASS [ 0.157 ] test_welch
-    PASS [ 0.272 ] test_stft_istft
-    PASS [ 3.537 ] test_wavelets
-    PASS [ 0.100 ] test_changepoints
+    PASS [ 0.897 ] test_windows
+    PASS [ 0.047 ] test_firwin
+    PASS [ 0.162 ] test_butter
+    PASS [ 0.022 ] test_cheby
+    PASS [ 12.890 ] test_lfilter
+    PASS [ 0.110 ] test_filtfilt
+    PASS [ 3.768 ] test_upfirdn
+    PASS [ 0.052 ] test_resample_poly_dc
+    PASS [ 0.218 ] test_welch
+    PASS [ 4.580 ] test_stft_istft
+    PASS [ 4.782 ] test_wavelets
+    PASS [ 4.858 ] test_changepoints
 --------
-Summary [ 6.594 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
+Summary [ 37.549 ] 15 tests run: 15 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: transformer_host_block
 own_sha256: eea84500b74b47c0e9b32ed7a0add8f8442b679b923a9112ce3dc6162eb88700
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_transformer_host_block.mojo 
-    PASS [ 27.898 ] test_host_block
+    PASS [ 8.415 ] test_host_block
 --------
-Summary [ 27.898 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.415 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

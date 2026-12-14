@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_import_formats_drift.mojo 
-    PASS [ 14.640 ] test_onnx_rows_and_the_gate
-    PASS [ 2.869 ] test_tokenizer_rows_and_the_core_codes
-    PASS [ 12.565 ] test_lookups_invert_the_rows
+    PASS [ 1.535 ] test_onnx_rows_and_the_gate
+    PASS [ 0.037 ] test_tokenizer_rows_and_the_core_codes
+    PASS [ 0.602 ] test_lookups_invert_the_rows
 --------
-Summary [ 30.075 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 2.175 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

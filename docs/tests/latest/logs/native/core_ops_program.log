@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_core_ops_program.mojo 
-    PASS [ 3.882 ] test_ops_program
+    PASS [ 1.382 ] test_ops_program
 --------
-Summary [ 3.882 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.382 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

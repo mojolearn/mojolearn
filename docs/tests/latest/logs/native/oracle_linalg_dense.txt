@@ -1,16 +1,16 @@
 check: oracle_linalg_dense
 own_sha256: 29b97cbeaa7ff9ac7f8dfc6ea40c920f26ccd363c6e1617b78cbe30a07a0169b
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 30720
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_oracle_linalg_dense.mojo 
-    PASS [ 21.327 ] test_linalg_dense_oracle
-    PASS [ 1.914 ] test_qr_r_householder_sign
+    PASS [ 23.532 ] test_linalg_dense_oracle
+    PASS [ 11.369 ] test_qr_r_householder_sign
 --------
-Summary [ 23.242 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 34.901 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

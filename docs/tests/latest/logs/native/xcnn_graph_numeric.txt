@@ -1,18 +1,18 @@
 check: xcnn_graph_numeric
 own_sha256: fe99c5b65ca3e5e03a385d86fb778d9aa6250158f16fc80354374102eab1fd20
 rc: 0
-seconds: 1
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31104
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_xcnn_graph_numeric.mojo 
-    PASS [ 15.755 ] test_gcn
-    PASS [ 8.673 ] test_sage
-    PASS [ 1.577 ] test_sage_max_normalize
-    PASS [ 1.821 ] test_sage_project
+    PASS [ 2.254 ] test_gcn
+    PASS [ 2.372 ] test_sage
+    PASS [ 1.581 ] test_sage_max_normalize
+    PASS [ 1.644 ] test_sage_project
 --------
-Summary [ 27.828 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 7.853 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

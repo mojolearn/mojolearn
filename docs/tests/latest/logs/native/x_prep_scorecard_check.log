@@ -1,16 +1,16 @@
 
 Running 11 tests for bin/tsgen/ts_x_prep_scorecard_check.mojo 
-    PASS [ 0.009 ] test_round_and_keys
+    PASS [ 0.006 ] test_round_and_keys
     PASS [ 0.001 ] test_row_stats
-    PASS [ 4.233 ] test_binning_by_hand
-    PASS [ 0.015 ] test_ks_by_hand
-    PASS [ 1.540 ] test_ks_exact_tiles_are_the_serial_walk
+    PASS [ 7.187 ] test_binning_by_hand
+    PASS [ 0.018 ] test_ks_by_hand
+    PASS [ 5.629 ] test_ks_exact_tiles_are_the_serial_walk
     PASS [ 0.007 ] test_psi_by_hand
-    PASS [ 3.265 ] test_intercept_only_logit
-    PASS [ 0.216 ] test_scales_and_tails
+    PASS [ 12.748 ] test_intercept_only_logit
+    PASS [ 0.211 ] test_scales_and_tails
     PASS [ 0.001 ] test_logit_conf_int_level
-    PASS [ 0.003 ] test_table_spans
-    PASS [ 0.001 ] test_iv_select_order
+    PASS [ 0.005 ] test_table_spans
+    PASS [ 0.002 ] test_iv_select_order
 --------
-Summary [ 9.295 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
+Summary [ 25.821 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
 

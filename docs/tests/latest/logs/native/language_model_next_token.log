@@ -1,7 +1,7 @@
 PASS LM_NEXT_TOKEN 3
 
 Running 1 tests for bin/tsgen/ts_language_model_next_token.mojo 
-    PASS [ 0.288 ] test_next_token_columns
+    PASS [ 3.289 ] test_next_token_columns
 --------
-Summary [ 0.288 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.289 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

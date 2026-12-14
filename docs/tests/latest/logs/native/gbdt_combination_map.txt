@@ -1,11 +1,11 @@
 check: gbdt_combination_map
 own_sha256: caf99a807a79ff68733f2e81cec0527a6930ac5922dd7ad7f7baab2d298e85ea
 rc: 0
-seconds: 1
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31872
+maxrss_kb: 31488
 --- first error ---
   combination codes reproduce the fit's group ids
   unseen tuples take the unseen code; a non-code is refused
@@ -13,10 +13,10 @@ maxrss_kb: 31872
   combination map text round trip
 
 Running 4 tests for bin/tsgen/ts_gbdt_combination_map.mojo 
-    PASS [ 0.697 ] test_codes_reproduce_groups
-    PASS [ 0.179 ] test_unseen_and_refusals
-    PASS [ 0.333 ] test_columns_equal_table_values
-    PASS [ 0.165 ] test_text_round_trip
+    PASS [ 0.703 ] test_codes_reproduce_groups
+    PASS [ 0.165 ] test_unseen_and_refusals
+    PASS [ 0.294 ] test_columns_equal_table_values
+    PASS [ 0.167 ] test_text_round_trip
 --------
-Summary [ 1.376 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 1.329 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

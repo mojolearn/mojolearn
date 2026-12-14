@@ -13,14 +13,14 @@ In file included from /usr/include/stdio.h:894,
       |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
    73 |                                    __va_arg_pack ());
       |                                    ~~~~~~~~~~~~~~~~~
-✔ [53/55] Built Tests.Main (15s)
-✔ [54/55] Built Tests.Main:c.o (21s)
-✔ [55/55] Built tests:exe (685ms)
+✔ [53/55] Built Tests.Main (16s)
+✔ [54/55] Built Tests.Main:c.o (22s)
+✔ [55/55] Built tests:exe (487ms)
 mojolearn: UserWarning: n_components > n_samples. This is not possible.
 n_components was set to n_samples, which results in inefficient evaluation of the full kernel.
 mojolearn: UserWarning: n_components > n_samples. This is not possible.
 n_components was set to n_samples, which results in inefficient evaluation of the full kernel.
-verify RECORD OWED: 152 lanes of units cluster,decomposition,kernel,meta,nnsession,series,stats,trees differ from a stale reference (not a pass)
+verify RECORD OWED: 43 lanes of units decomposition,meta,nnsession differ from a stale reference (not a pass)
 SKIP MCMC: nested
 SKIP MultivariateNormalModel: own_smoke
 SKIP LinearRegressionModel: own_smoke
@@ -2969,9 +2969,9 @@ function conformance: adapters.medimage.write_dicom owes a case (no inline case 
 function conformance: adapters.medimage.write_mask takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
 function conformance: adapters.medimage.write_mask owes a case (no inline case in the schema)
 function conformance: medimg.register_rigid takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
-fmojolearn: UndefinedMetricWarning: D^2 score is not well-defined with less than two samples.
+function conformance: medimg.registemojolearn: UndefinedMetricWarning: D^2 score is not well-defined with less than two samples.
 mojolearn: UndefinedMetricWarning: D^2 score is not well-defined with less than two samples.
-unction conformance: medimg.register_affine takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
+r_affine takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
 function conformance: medimg.demons_registration takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
 function conformance: metrics.regression_report takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
 function conformance: metrics.regression_report owes a case (no inline case in the schema)
@@ -3052,7 +3052,7 @@ function conformance: adapters.single_cell.name_positions owes a case (no inline
 function conformance: adapters.single_cell.intersect_names takes 1 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
 function conformance: adapters.single_cell.intersect_names owes a case (no inline case in the schema)
 function conformance: ttest_confidence_interval takes 3 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
-function conformance: ttest_confidenmojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
+function conformance: ttest_confidence_interval owes a case (no inline mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
 mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
 mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
 mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
@@ -3104,7 +3104,7 @@ mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array w
 mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
 mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
 mojolearn: DataConversionWarning: A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel().
-ce_interval owes a case (no inline case in the schema)
+case in the schema)
 function conformance: verify_tamper_test owes a case (no inline case in the schema)
 LEFT: verify_compare: its stated refusal needs values no succeeding case gives (TypeError: verify_compare() missing 1 required positional argument: 'b')
 function conformance: verify_compare owes a case (no inline case in the schema)

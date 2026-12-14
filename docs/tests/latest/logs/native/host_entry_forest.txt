@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27980
+maxrss_kb: 28800
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_host_entry_forest.mojo 
-    PASS [ 15.283 ] test_unpublished_then_published_operations
+    PASS [ 16.832 ] test_unpublished_then_published_operations
 --------
-Summary [ 15.283 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.832 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

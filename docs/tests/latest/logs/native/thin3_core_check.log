@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_thin3_core_check.mojo 
-    PASS [ 0.027 ] test_ragged_items_are_joined_with_their_lengths
-    PASS [ 0.019 ] test_ragged_item_of_another_dtype_is_refused
-    PASS [ 0.007 ] test_list_dsts_checked_before_the_call
-    PASS [ 0.212 ] test_rank3_column_major_read_converts_in_one_pass
+    PASS [ 0.026 ] test_ragged_items_are_joined_with_their_lengths
+    PASS [ 0.016 ] test_ragged_item_of_another_dtype_is_refused
+    PASS [ 0.009 ] test_list_dsts_checked_before_the_call
+    PASS [ 0.204 ] test_rank3_column_major_read_converts_in_one_pass
     PASS [ 0.001 ] test_rank3_uint8_first_extent_one_reads_column_major
-    PASS [ 1.351 ] test_pairs_across_tasks_match_the_flat_rows
+    PASS [ 1.347 ] test_pairs_across_tasks_match_the_flat_rows
 --------
-Summary [ 1.620 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 1.604 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

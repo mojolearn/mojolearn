@@ -1,15 +1,15 @@
 check: mamba_decode_n_tokens
 own_sha256: d20ff523c620723934fb5e4e3344890748822280f70a5b759f908afdfb54f26c
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 30336
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mamba_decode_n_tokens.mojo 
-    PASS [ 25.521 ] test_decode_n_tokens
+    PASS [ 10.146 ] test_decode_n_tokens
 --------
-Summary [ 25.521 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.146 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

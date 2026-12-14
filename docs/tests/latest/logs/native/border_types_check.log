@@ -8,7 +8,7 @@
   all 294 cases match CatBoost exactly
 
 Running 1 tests for bin/tsgen/ts_border_types_check.mojo 
-    PASS [ 1437.216 ] test_border_types
+    PASS [ 655.117 ] test_border_types
 --------
-Summary [ 1437.216 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 655.117 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

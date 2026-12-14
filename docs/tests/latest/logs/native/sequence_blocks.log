@@ -1,12 +1,12 @@
-SEQ_BLOCKS conv1d s2 p0 digest 12445097743499989819
-SEQ_BLOCKS conv1d groups3 bias digest 17785534109695124731
-SEQ_BLOCKS conv1d s1 p1 bias digest 2057127570562799947
-SEQ_BLOCKS conv1d k1 bottleneck digest 2058911224857519027
-SEQ_BLOCKS max_pool1d k3 s1 p1 digest 1097126419311650899
-SEQ_BLOCKS max_pool1d k2 s2 digest 4326590121161758779
 SEQ_BLOCKS avg_pool1d k3 s2 p1 digest 11283327063318381493
+SEQ_BLOCKS max_pool1d k2 s2 digest 4326590121161758779
 SEQ_BLOCKS mean over length digest 17933151756018034068
+SEQ_BLOCKS max_pool1d k3 s1 p1 digest 1097126419311650899
 SEQ_BLOCKS concat channels digest 17971988409203424563
+SEQ_BLOCKS conv1d k1 bottleneck digest 2058911224857519027
+SEQ_BLOCKS conv1d groups3 bias digest 17785534109695124731
+SEQ_BLOCKS conv1d s2 p0 digest 12445097743499989819
+SEQ_BLOCKS conv1d s1 p1 bias digest 2057127570562799947
 PASS SEQ_BLOCKS blocks 9
 SEQ_BLOCKS baseline cnn1d loss 0.8063886 -> 0.48969626 held-out accuracy 1.0
 SEQ_BLOCKS baseline cnn1d digest 9575014333557894715
@@ -19,17 +19,17 @@ SEQ_BLOCKS baseline resnet1d digest 4750182045641785613
 SEQ_BLOCKS baseline resnet1d-bn loss 0.6633631 -> 0.024448533 held-out accuracy 1.0
 SEQ_BLOCKS baseline resnet1d-bn digest 197923263886231640
 PASS SEQ_BLOCKS baselines 5
-SEQ_BLOCKS batch_norm1d train digest 10347775092219191595
-SEQ_BLOCKS batch_norm2d train digest 16106471892570844223
 SEQ_BLOCKS batch_norm1d eval digest 16551766422186235175
 SEQ_BLOCKS batch_norm1d (N, C) train digest 11518039701544384063
+SEQ_BLOCKS batch_norm1d train digest 10347775092219191595
 SEQ_BLOCKS batch-norm state: running statistics restored around every optimizer step, eval predictions
+SEQ_BLOCKS batch_norm2d train digest 16106471892570844223
 PASS SEQ_BLOCKS batch norm 5
 
 Running 3 tests for bin/tsgen/ts_sequence_blocks.mojo 
-    PASS [ 34.027 ] test_sequence_blocks
-    PASS [ 627.554 ] test_sequence_baselines
-    PASS [ 8.615 ] test_sequence_batch_norm
+    PASS [ 3.809 ] test_sequence_blocks
+    PASS [ 117.651 ] test_sequence_baselines
+    PASS [ 0.251 ] test_sequence_batch_norm
 --------
-Summary [ 670.197 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 121.712 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

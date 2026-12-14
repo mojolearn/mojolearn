@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 30336
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_nn_graph_layer_check.mojo 
-    PASS [ 0.073 ] test_nn_graph_layers
-    PASS [ 23.078 ] test_moe_model_file_keeps_numeric_mode_none
+    PASS [ 0.077 ] test_nn_graph_layers
+    PASS [ 4.380 ] test_moe_model_file_keeps_numeric_mode_none
 --------
-Summary [ 23.151 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 4.458 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 31872
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_pca_owned_ops.mojo 
-    PASS [ 6.458 ] test_pca_owned_ops
+    PASS [ 4.216 ] test_pca_owned_ops
 --------
-Summary [ 6.458 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.216 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

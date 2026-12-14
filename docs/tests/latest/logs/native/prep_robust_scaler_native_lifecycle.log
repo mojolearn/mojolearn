@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_prep_robust_scaler_native_lifecycle.mojo 
-    PASS [ 36.177 ] test_fixtures
+    PASS [ 51.189 ] test_fixtures
 --------
-Summary [ 36.177 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 51.189 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

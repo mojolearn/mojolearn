@@ -1,22 +1,25 @@
 
-Running 17 tests for bin/tslink-inc/native/parity_b_devices2_check.mojo 
-    PASS [ 168.602 ] test_ensemble_default_device
-    PASS [ 184.003 ] test_ensemble_cpu_device
-    PASS [ 47.414 ] test_member_follows_ensemble
-    PASS [ 64.118 ] test_gbdt_cpu_device
-    PASS [ 55.535 ] test_later_cpu_device
-    PASS [ 0.046 ] test_two_devices_same_bits
-    PASS [ 0.014 ] test_set_params_moves_fit
-    PASS [ 5.712 ] test_explainer_cpu_model
-    PASS [ 496.769 ] test_arima_cpu
-    PASS [ 1191.157 ] test_autoarima_cpu
-    PASS [ 0.067 ] test_fitted_on_other_device
-    PASS [ 1.879 ] test_hw_cpu_device
-    PASS [ 0.954 ] test_hw_default_device
-    PASS [ 0.027 ] test_hw_explicit_gpu
-    PASS [ 3.305 ] test_hw_interleave
-    PASS [ 1.752 ] test_hw_construct_again
-    PASS [ 9.025 ] test_hw_saved_model
+Running 20 tests for bin/tslink-inc/native/parity_b_devices2_check.mojo 
+    PASS [ 45.757 ] test_ensemble_default_device
+    PASS [ 46.315 ] test_ensemble_cpu_device
+    PASS [ 14.056 ] test_member_follows_ensemble
+    PASS [ 20.338 ] test_gbdt_cpu_device
+    PASS [ 19.102 ] test_later_cpu_device
+    PASS [ 0.037 ] test_two_devices_same_bits
+    PASS [ 0.013 ] test_set_params_moves_fit
+    PASS [ 3.911 ] test_explainer_cpu_model
+    PASS [ 107.563 ] test_arima_cpu
+    PASS [ 288.282 ] test_autoarima_cpu
+    PASS [ 0.044 ] test_fitted_on_other_device
+    PASS [ 2.300 ] test_hw_cpu_device
+    PASS [ 0.460 ] test_hw_default_device
+    PASS [ 0.017 ] test_hw_explicit_gpu
+    PASS [ 1.019 ] test_hw_interleave
+    PASS [ 1.939 ] test_hw_construct_again
+    PASS [ 9.278 ] test_hw_saved_model
+    PASS [ 0.028 ] test_column_cpu_words
+    PASS [ 0.014 ] test_scaler_cpu_bytes
+    PASS [ 0.009 ] test_select_cpu_device
 --------
-Summary [ 2230.386 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
+Summary [ 560.492 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
 

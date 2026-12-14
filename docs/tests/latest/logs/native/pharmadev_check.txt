@@ -1,19 +1,19 @@
 check: pharmadev_check
 own_sha256: b18c2acf1aa10b6cb994b85f3a107da1fdad5264f38a6cc12565cfb647ecb61b
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 30336
 --- first error ---
 pharmadev bioequivalence: all checks passed
 
 Running 4 tests for bin/tsgen/ts_pharmadev_check.mojo 
-    PASS [ 0.131 ] test_nca_and_bioequivalence
-    PASS [ 0.524 ] test_dose_response
-    PASS [ 9.875 ] test_pbpk
-    PASS [ 0.032 ] test_bioequivalence_columns
+    PASS [ 0.135 ] test_nca_and_bioequivalence
+    PASS [ 0.546 ] test_dose_response
+    PASS [ 10.216 ] test_pbpk
+    PASS [ 0.041 ] test_bioequivalence_columns
 --------
-Summary [ 10.563 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 10.939 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

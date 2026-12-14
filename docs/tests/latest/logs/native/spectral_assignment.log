@@ -1,8 +1,8 @@
-assignment method 0: fit labels 0 2 1 | column 0 block means 0.0 0.0 0.04303314896921317 | column 1 block means 0.0 0.04303314859668414 0.0 | column 2 block means 0.04303314865877231 0.0 0.0
 assignment method 1: fit labels 0 2 1 | column 0 block means 0.0 0.0 0.04303314896921317 | column 1 block means 0.0 0.04303314859668414 0.0 | column 2 block means 0.04303314865877231 0.0 0.0
+assignment method 0: fit labels 0 2 1 | column 0 block means 0.0 0.0 0.04303314896921317 | column 1 block means 0.0 0.04303314859668414 0.0 | column 2 block means 0.04303314865877231 0.0 0.0
 
 Running 1 tests for bin/tsgen/ts_spectral_assignment.mojo 
-    PASS [ 14.944 ] test_assignment
+    PASS [ 3.916 ] test_assignment
 --------
-Summary [ 14.944 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.916 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

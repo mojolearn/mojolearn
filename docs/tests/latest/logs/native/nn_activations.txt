@@ -1,24 +1,24 @@
 check: nn_activations
 own_sha256: 006621d71f6932371569a2c67427114c339c7f47a88b2a53acf4c25f24d2f056
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 28416
 --- first error ---
 NN_ACTIVATIONS fit identity loss 0.54643834 -> 0.022959392 held-out accuracy 0.94140625
-NN_ACTIVATIONS fit hardswish loss 0.56390774 -> 0.020500781 held-out accuracy 0.98046875
 NN_ACTIVATIONS fit leaky_relu loss 0.52199245 -> 0.13444005 held-out accuracy 0.953125
-NN_ACTIVATIONS fit elu loss 0.67625695 -> 0.033044968 held-out accuracy 0.9609375
 NN_ACTIVATIONS fit hardsigmoid loss 0.79416287 -> 0.06380092 held-out accuracy 0.92578125
+NN_ACTIVATIONS fit elu loss 0.67625695 -> 0.033044968 held-out accuracy 0.9609375
+NN_ACTIVATIONS fit hardswish loss 0.56390774 -> 0.020500781 held-out accuracy 0.98046875
 NN_ACTIVATIONS fit mish loss 0.485728 -> 0.054319203 held-out accuracy 0.953125
 NN_ACTIVATIONS fit prelu_channels loss 0.59475 -> 0.06564875 held-out accuracy 0.9296875
 PASS NN_ACTIVATIONS fits 7
 
 Running 2 tests for bin/tsgen/ts_nn_activations.mojo 
-    PASS [ 11.652 ] test_nn_activations
-    PASS [ 356.678 ] test_nn_activation_fits
+    PASS [ 4.179 ] test_nn_activations
+    PASS [ 126.485 ] test_nn_activation_fits
 --------
-Summary [ 368.331 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 130.664 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

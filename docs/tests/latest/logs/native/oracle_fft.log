@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_fft.mojo 
-    PASS [ 3.716 ] test_fft_oracle
+    PASS [ 21.778 ] test_fft_oracle
 --------
-Summary [ 3.716 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 21.778 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

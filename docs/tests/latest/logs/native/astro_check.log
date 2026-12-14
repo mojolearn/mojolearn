@@ -3,9 +3,9 @@ PASS astro geodesy: atan2, asin, geodetic <-> ECEF, local frames, haversine, Vin
 PASS astro orbits: elements, the circular closed form (Kepler, RK45, RK4, leapfrog, Yoshida 4), J2 node regression, drag decay, the parabola, ensemble independence
 
 Running 3 tests for bin/tsgen/ts_astro_check.mojo 
-    PASS [ 0.493 ] test_attitude
-    PASS [ 0.313 ] test_geodesy
-    PASS [ 3.386 ] test_orbits
+    PASS [ 0.527 ] test_attitude
+    PASS [ 0.323 ] test_geodesy
+    PASS [ 10.665 ] test_orbits
 --------
-Summary [ 4.194 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 11.515 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

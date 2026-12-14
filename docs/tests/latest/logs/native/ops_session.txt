@@ -9,7 +9,7 @@ maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_ops_session.mojo 
-    PASS [ 4.315 ] test_host_fixtures
+    PASS [ 1.279 ] test_host_fixtures
 --------
-Summary [ 4.315 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.279 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

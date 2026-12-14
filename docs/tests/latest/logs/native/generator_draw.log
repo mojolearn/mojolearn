@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_generator_draw.mojo 
-    PASS [ 27.595 ] test_generator_draw
+    PASS [ 11.822 ] test_generator_draw
 --------
-Summary [ 27.595 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.822 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

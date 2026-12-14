@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_driver_gaps_check.mojo 
-    PASS [ 4.751 ] test_driver_gaps
+    PASS [ 0.806 ] test_driver_gaps
 --------
-Summary [ 4.751 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.806 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

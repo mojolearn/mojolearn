@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_resample_cross_vendor_fold.mojo 
-    PASS [ 13.270 ] test_cross_vendor_fold
+    PASS [ 2.672 ] test_cross_vendor_fold
 --------
-Summary [ 13.270 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.672 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,16 +5,16 @@ seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 31872
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_archive_cholesky.mojo 
-    PASS [ 1.960 ] test_valid
-    PASS [ 4.053 ] test_refusal
-    PASS [ 0.846 ] test_save_check
-    PASS [ 0.502 ] test_writer
-    PASS [ 1.516 ] test_copy
-    PASS [ 2.102 ] test_large_copy_case
+    PASS [ 17.289 ] test_valid
+    PASS [ 6.956 ] test_refusal
+    PASS [ 4.152 ] test_save_check
+    PASS [ 4.004 ] test_writer
+    PASS [ 3.999 ] test_copy
+    PASS [ 2.162 ] test_large_copy_case
 --------
-Summary [ 10.982 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 38.564 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

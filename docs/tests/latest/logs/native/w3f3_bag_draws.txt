@@ -5,17 +5,17 @@ seconds: 1
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 26852
 --- first error ---
 
 Running 7 tests for bin/tsgen/ts_w3f3_bag_draws.mojo 
-    PASS [ 0.003 ] test_counts
+    PASS [ 0.005 ] test_counts
     PASS [ 0.001 ] test_counts_times_class_rows
-    PASS [ 0.031 ] test_draws_skip_zero_weights
-    PASS [ 0.011 ] test_fewer_positive_than_draw
+    PASS [ 0.033 ] test_draws_skip_zero_weights
+    PASS [ 0.012 ] test_fewer_positive_than_draw
     PASS [ 0.014 ] test_rows_count
-    PASS [ 1.749 ] test_units_equal_one_by_one
+    PASS [ 17.634 ] test_units_equal_one_by_one
     PASS [ 0.003 ] test_weight_refusals
 --------
-Summary [ 1.815 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 17.703 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

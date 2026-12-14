@@ -1,15 +1,15 @@
 check: parity_a_decomposition_check
 own_sha256: bed3cf742c7bac2e5e428aacaef4292e87e436e06a324dcb6573872a0c04b1b6
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_decomposition_check.mojo 
-    PASS [ 0.833 ] test_pca_host_component_bound
+    PASS [ 0.322 ] test_pca_host_component_bound
 --------
-Summary [ 0.833 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.322 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

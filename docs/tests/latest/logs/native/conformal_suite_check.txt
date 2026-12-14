@@ -9,7 +9,7 @@ maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_conformal_suite_check.mojo 
-    PASS [ 2.471 ] test_conformal
+    PASS [ 7.432 ] test_conformal
 --------
-Summary [ 2.471 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.432 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

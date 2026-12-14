@@ -1,15 +1,15 @@
 check: gp_native
 own_sha256: 6e365e1ca61bbf32b073374f9e37efab5efddf08e3e7603a172b94d2a60f1bc9
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 28800
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_gp_native.mojo 
-    PASS [ 82.493 ] test_gp_native
+    PASS [ 82.757 ] test_gp_native
 --------
-Summary [ 82.493 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 82.757 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

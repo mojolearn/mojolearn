@@ -1,16 +1,16 @@
 check: tokenizer_generation_policy_check
 own_sha256: f47c4659ce72754893d31f594cadad1e32da0728b03b62328518467fde521e48
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 29568
 --- first error ---
 generation-policy: 74 assertions passed
 
 Running 1 tests for bin/tsgen/ts_tokenizer_generation_policy_check.mojo 
-    PASS [ 0.057 ] test_generation_policy
+    PASS [ 0.064 ] test_generation_policy
 --------
-Summary [ 0.057 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.064 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

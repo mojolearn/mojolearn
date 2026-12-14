@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_samba_entry_table.mojo 
-    PASS [ 16.413 ] test_run_case
+    PASS [ 10.915 ] test_run_case
 --------
-Summary [ 16.413 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.915 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 30336
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_x_linear_ops.mojo 
-    PASS [ 9.896 ] test_host_fixtures
+    PASS [ 14.568 ] test_host_fixtures
 --------
-Summary [ 9.896 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.568 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

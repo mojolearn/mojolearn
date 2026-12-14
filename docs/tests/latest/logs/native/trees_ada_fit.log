@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_trees_ada_fit.mojo 
-    PASS [ 53.867 ] test_ada_fit_run_matches_the_door
+    PASS [ 16.688 ] test_ada_fit_run_matches_the_door
 --------
-Summary [ 53.867 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.688 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

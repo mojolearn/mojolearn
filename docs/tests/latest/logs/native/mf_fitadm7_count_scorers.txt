@@ -9,7 +9,7 @@ maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_fitadm7_count_scorers.mojo 
-    PASS [ 18.726 ] test_mf_fitadm7_count_scorers
+    PASS [ 1.190 ] test_mf_fitadm7_count_scorers
 --------
-Summary [ 18.726 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.190 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

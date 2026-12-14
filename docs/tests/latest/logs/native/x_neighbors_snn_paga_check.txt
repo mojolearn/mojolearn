@@ -1,18 +1,18 @@
 check: x_neighbors_snn_paga_check
 own_sha256: f05da01381e66c1333d64f3c68f9f87961945a4645716746ff6c924c599dceac
 rc: 0
-seconds: 2
+seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 30720
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_x_neighbors_snn_paga_check.mojo 
-    PASS [ 0.155 ] test_snn_hand_checked
-    PASS [ 331.459 ] test_snn_against_brute_force
-    PASS [ 0.059 ] test_paga_hand_checked
-    PASS [ 0.009 ] test_labels_by_size
+    PASS [ 12.348 ] test_snn_hand_checked
+    PASS [ 15.626 ] test_snn_against_brute_force
+    PASS [ 0.055 ] test_paga_hand_checked
+    PASS [ 0.010 ] test_labels_by_size
 --------
-Summary [ 331.683 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 28.040 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

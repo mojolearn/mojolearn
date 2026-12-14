@@ -26,7 +26,7 @@
 PASS x_cluster spectral_assign_check
 
 Running 1 tests for bin/tsgen/ts_x_cluster_spectral_assign_check.mojo 
-    PASS [ 22.476 ] test_spectral_assign
+    PASS [ 86.720 ] test_spectral_assign
 --------
-Summary [ 22.476 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 86.720 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

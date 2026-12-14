@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_gpc_score.mojo 
-    PASS [ 7.074 ] test_gpc_score
+    PASS [ 11.105 ] test_gpc_score
 --------
-Summary [ 7.074 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.105 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_mf_nbr6_decomp_manifold.mojo 
-    PASS [ 0.106 ] test_ica_w_init_shape_refused
-    PASS [ 0.016 ] test_isomap_radius_text_words
-    PASS [ 0.025 ] test_lle_helper_needs_second_entry
-    PASS [ 1.254 ] test_umap_array_init_shape_refused
-    PASS [ 0.005 ] test_umap_random_needs_images
-    PASS [ 0.003 ] test_umap_takes_thirty_three_words
+    PASS [ 0.123 ] test_ica_w_init_shape_refused
+    PASS [ 0.020 ] test_isomap_radius_text_words
+    PASS [ 0.028 ] test_lle_helper_needs_second_entry
+    PASS [ 0.072 ] test_umap_array_init_shape_refused
+    PASS [ 0.003 ] test_umap_random_needs_images
+    PASS [ 0.004 ] test_umap_takes_thirty_three_words
 --------
-Summary [ 1.411 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.253 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

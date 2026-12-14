@@ -1,24 +1,24 @@
 check: xtrees_tree_import_check
 own_sha256: ef157b2a25cfe77c3b4d740f1edb6c5d5394fe0e375a1acf809b964e59500813
 rc: 0
-seconds: 0
+seconds: 1
 cases: 18
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29952
 --- first error ---
-    PASS [ 0.112 ] test_xgboost_class_order_dart_and_parallel_trees
-    PASS [ 0.135 ] test_xgboost_log_link_and_ranking_objectives
+    PASS [ 0.114 ] test_xgboost_class_order_dart_and_parallel_trees
+    PASS [ 0.134 ] test_xgboost_log_link_and_ranking_objectives
     PASS [ 0.043 ] test_lightgbm_linear_trees
-    PASS [ 0.034 ] test_feature_names
-    PASS [ 6.410 ] test_catboost_exported_models
-    PASS [ 0.121 ] test_catboost_integer_categories_and_invalid_rows
-    PASS [ 3.371 ] test_catboost_invalid_split_and_missing_ctr_table
-    PASS [ 0.045 ] test_catboost_invalid_tree_shape_and_values
-    PASS [ 0.052 ] test_catboost_scalar_bias
-    PASS [ 0.079 ] test_catboost_numerical_tree_shap
-    PASS [ 0.040 ] test_catboost_one_hot_tree_shap
-    PASS [ 0.055 ] test_refusals
+    PASS [ 0.030 ] test_feature_names
+    PASS [ 10.106 ] test_catboost_exported_models
+    PASS [ 0.122 ] test_catboost_integer_categories_and_invalid_rows
+    PASS [ 0.465 ] test_catboost_invalid_split_and_missing_ctr_table
+    PASS [ 0.035 ] test_catboost_invalid_tree_shape_and_values
+    PASS [ 0.045 ] test_catboost_scalar_bias
+    PASS [ 0.031 ] test_catboost_numerical_tree_shap
+    PASS [ 0.030 ] test_catboost_one_hot_tree_shap
+    PASS [ 0.057 ] test_refusals
 --------
-Summary [ 11.075 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
+Summary [ 15.879 ] 18 tests run: 18 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_batch_source.mojo 
-    PASS [ 43.449 ] test_batch_source
+    PASS [ 7.745 ] test_batch_source
 --------
-Summary [ 43.449 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.745 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

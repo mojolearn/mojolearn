@@ -5,14 +5,14 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 30720
 --- first error ---
 PASS arima ops span rules
 PASS arima route refused before publication
 PASS arima published route words and refusals
 
 Running 1 tests for bin/tsgen/ts_tsa_arima_route.mojo 
-    PASS [ 54.579 ] test_unpublished_then_published_route
+    PASS [ 46.974 ] test_unpublished_then_published_route
 --------
-Summary [ 54.579 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 46.974 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

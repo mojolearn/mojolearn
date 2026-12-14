@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/lock_device_neighbors_check.mojo 
-    PASS [ 62.659 ] test_kneighbors_regressor_threads
+    PASS [ 11.666 ] test_kneighbors_regressor_threads
 --------
-Summary [ 62.659 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.666 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

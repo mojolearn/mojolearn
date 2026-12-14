@@ -399,8 +399,8 @@ UMAP sparse graph PASS
 UMAP SELF NEIGHBORS PASS: four cases, idempotence, uncorrected refusal
 
 Running 2 tests for bin/tsgen/ts_umap_graph_checks.mojo 
-    PASS [ 134.774 ] test_sparse_graph
-    PASS [ 0.021 ] test_self_neighbors
+    PASS [ 130.492 ] test_sparse_graph
+    PASS [ 0.018 ] test_self_neighbors
 --------
-Summary [ 134.796 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 130.511 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

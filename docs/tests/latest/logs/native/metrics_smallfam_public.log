@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_metrics_smallfam_public.mojo 
-    PASS [ 11.596 ] test_cases
+    PASS [ 2.027 ] test_cases
 --------
-Summary [ 11.596 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.027 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

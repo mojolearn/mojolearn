@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_fit_loop_decomp.mojo 
-    PASS [ 61.636 ] test_fit_loop_decomp
+    PASS [ 61.162 ] test_fit_loop_decomp
 --------
-Summary [ 61.636 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 61.162 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

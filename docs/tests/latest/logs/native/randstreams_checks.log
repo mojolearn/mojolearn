@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_randstreams_checks.mojo 
-    PASS [ 162.354 ] test_randstreams
+    PASS [ 103.213 ] test_randstreams
 --------
-Summary [ 162.354 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 103.213 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

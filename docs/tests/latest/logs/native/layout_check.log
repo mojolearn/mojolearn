@@ -21,9 +21,9 @@ compressed index layout (host):
   every feature boundary and policy crossing resolves correctly
 
 Running 3 tests for bin/tsgen/ts_layout_check.mojo 
-    PASS [ 0.133 ] test_layout
-    PASS [ 0.066 ] test_feature_blocks
-    PASS [ 0.024 ] test_split_resolution
+    PASS [ 0.141 ] test_layout
+    PASS [ 0.065 ] test_feature_blocks
+    PASS [ 0.025 ] test_split_resolution
 --------
-Summary [ 0.224 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.232 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

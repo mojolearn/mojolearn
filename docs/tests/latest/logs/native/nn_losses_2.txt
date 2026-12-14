@@ -1,24 +1,24 @@
 check: nn_losses_2
 own_sha256: dc0f0aa19d69aa8198ad1006b49ed2eb8cdce122fd946de40db794c5c24980de
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 46464
+maxrss_kb: 45312
 --- first error ---
-NN_LOSSES_2 unit 4 seconds 0.049768185000000006
-NN_LOSSES_2 ctc_blank0/mean value 2.1373177 digest 8586220040371983542
-NN_LOSSES_2 unit 3 seconds 0.061549860000000005
+NN_LOSSES_2 unit 3 seconds 0.011207869
 NN_LOSSES_2 ctc_blank2/mean value 1.9620378 digest 14915804909883559250
-NN_LOSSES_2 unit 5 seconds 0.08198864800000001
+NN_LOSSES_2 unit 5 seconds 0.013471186000000001
+NN_LOSSES_2 ctc_blank0/sum value 13.80276 digest 17622665503136537058
+NN_LOSSES_2 unit 4 seconds 0.014930456000000002
 NN_LOSSES_2 ctc fit label accuracy 1.0 loss 1.9081916 -> 0.00074775517
 NN_LOSSES_2 ctc_fit digest 8225682339147901451
-NN_LOSSES_2 unit 9 seconds 1.067056113
+NN_LOSSES_2 unit 9 seconds 0.16893391800000002
 PASS NN_LOSSES_2 units 12
 
 Running 1 tests for bin/tsgen/ts_nn_losses_2.mojo 
-    PASS [ 1085.621 ] test_nn_losses_2
+    PASS [ 169.357 ] test_nn_losses_2
 --------
-Summary [ 1085.621 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 169.357 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

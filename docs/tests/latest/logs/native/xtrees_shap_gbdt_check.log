@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_xtrees_shap_gbdt_check.mojo 
-    PASS [ 2.975 ] test_known_values
-    PASS [ 0.201 ] test_margin_is_predicts
+    PASS [ 15.518 ] test_known_values
+    PASS [ 0.104 ] test_margin_is_predicts
     PASS [ 0.239 ] test_additivity
-    PASS [ 0.141 ] test_refusals
+    PASS [ 0.144 ] test_refusals
 --------
-Summary [ 3.558 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 16.005 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

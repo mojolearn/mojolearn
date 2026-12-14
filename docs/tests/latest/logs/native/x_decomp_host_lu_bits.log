@@ -12,7 +12,7 @@
   host LU pivots n 100: == oracle, bit for bit
 
 Running 1 tests for bin/tsgen/ts_x_decomp_host_lu_bits.mojo 
-    PASS [ 19.323 ] test_host_lu_bits
+    PASS [ 9.242 ] test_host_lu_bits
 --------
-Summary [ 19.323 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.242 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

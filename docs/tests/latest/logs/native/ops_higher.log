@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_ops_higher.mojo 
-    PASS [ 12.505 ] test_ops_higher
+    PASS [ 1.066 ] test_ops_higher
 --------
-Summary [ 12.505 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.066 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

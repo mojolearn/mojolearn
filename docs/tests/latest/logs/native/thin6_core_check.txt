@@ -5,18 +5,18 @@ seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 28800
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_thin6_core_check.mojo 
-    PASS [ 0.466 ] test_fold_sizes_rows
-    PASS [ 0.028 ] test_fold_sizes_not_whole_rows_refused
-    PASS [ 0.202 ] test_band_tuple_leaf
-    PASS [ 0.034 ] test_butina_parts_are_tuples
-    PASS [ 0.105 ] test_npde_tests_named
-    PASS [ 1.606 ] test_scalar_flag_is_bool
-    PASS [ 0.127 ] test_empty_and_one_containers
-    PASS [ 0.003 ] test_index_base_none_stays
+    PASS [ 0.352 ] test_fold_sizes_rows
+    PASS [ 0.020 ] test_fold_sizes_not_whole_rows_refused
+    PASS [ 0.188 ] test_band_tuple_leaf
+    PASS [ 0.028 ] test_butina_parts_are_tuples
+    PASS [ 0.071 ] test_npde_tests_named
+    PASS [ 0.202 ] test_scalar_flag_is_bool
+    PASS [ 0.082 ] test_empty_and_one_containers
+    PASS [ 0.001 ] test_index_base_none_stays
 --------
-Summary [ 2.575 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.948 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

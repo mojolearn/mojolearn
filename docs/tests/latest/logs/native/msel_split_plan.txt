@@ -5,19 +5,19 @@ seconds: 1
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28088
+maxrss_kb: 29184
 --- first error ---
 
 Running 9 tests for bin/tsgen/ts_msel_split_plan.mojo 
-    PASS [ 0.052 ] test_default_folds
+    PASS [ 0.063 ] test_default_folds
     PASS [ 0.027 ] test_time_series
     PASS [ 0.005 ] test_indexed
-    PASS [ 0.007 ] test_select_counted
-    PASS [ 0.008 ] test_select_sized
-    PASS [ 0.004 ] test_group_set
-    PASS [ 0.008 ] test_group_kfold
-    PASS [ 0.008 ] test_first_seen_and_seed
-    PASS [ 0.405 ] test_train_test_split_stratify
+    PASS [ 0.010 ] test_select_counted
+    PASS [ 0.016 ] test_select_sized
+    PASS [ 0.005 ] test_group_set
+    PASS [ 0.014 ] test_group_kfold
+    PASS [ 0.010 ] test_first_seen_and_seed
+    PASS [ 0.473 ] test_train_test_split_stratify
 --------
-Summary [ 0.527 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 0.626 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

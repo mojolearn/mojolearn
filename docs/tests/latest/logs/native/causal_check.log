@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_causal_check.mojo 
-    PASS [ 0.410 ] test_ipw
-    PASS [ 6.007 ] test_dr
-    PASS [ 0.034 ] test_match
-    PASS [ 0.349 ] test_uplift
+    PASS [ 0.401 ] test_ipw
+    PASS [ 10.840 ] test_dr
+    PASS [ 0.032 ] test_match
+    PASS [ 0.057 ] test_uplift
 --------
-Summary [ 6.801 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 11.332 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

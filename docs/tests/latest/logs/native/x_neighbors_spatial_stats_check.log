@@ -1,19 +1,19 @@
 
 Running 14 tests for bin/tsgen/ts_x_neighbors_spatial_stats_check.mojo 
-    PASS [ 0.152 ] test_moran_geary_hand_checked
-    PASS [ 0.004 ] test_row_normalisation
-    PASS [ 0.028 ] test_order_and_correction
-    PASS [ 0.114 ] test_permutations
-    PASS [ 0.017 ] test_refusals
-    PASS [ 0.082 ] test_ripley_k_corrections_hand_checked
-    PASS [ 8.834 ] test_ripley_g_and_f
-    PASS [ 0.061 ] test_nhood_enrichment
-    PASS [ 0.029 ] test_co_occurrence_hand_checked
-    PASS [ 13.763 ] test_ripley_edge_weights
-    PASS [ 9.477 ] test_ripley_grid_pairs
-    PASS [ 6.249 ] test_co_occurrence_grid
-    PASS [ 5.253 ] test_ripley_fg_grid
-    PASS [ 14.084 ] test_ripley_hull_blocks
+    PASS [ 0.154 ] test_moran_geary_hand_checked
+    PASS [ 0.006 ] test_row_normalisation
+    PASS [ 0.027 ] test_order_and_correction
+    PASS [ 0.108 ] test_permutations
+    PASS [ 0.016 ] test_refusals
+    PASS [ 0.087 ] test_ripley_k_corrections_hand_checked
+    PASS [ 10.304 ] test_ripley_g_and_f
+    PASS [ 0.067 ] test_nhood_enrichment
+    PASS [ 0.028 ] test_co_occurrence_hand_checked
+    PASS [ 12.104 ] test_ripley_edge_weights
+    PASS [ 4.166 ] test_ripley_grid_pairs
+    PASS [ 4.745 ] test_co_occurrence_grid
+    PASS [ 7.611 ] test_ripley_fg_grid
+    PASS [ 9.548 ] test_ripley_hull_blocks
 --------
-Summary [ 58.155 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 48.977 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

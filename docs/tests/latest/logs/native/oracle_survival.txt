@@ -1,11 +1,11 @@
 check: oracle_survival
 own_sha256: 40d77db599e16ad861be75e930a8cec1efce65e919322fe4fee6e52ef8c0a0f0
 rc: 0
-seconds: 1
+seconds: 2
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 25372
+maxrss_kb: 30336
 --- first error ---
 PROBE cox_ll_null sweep 1 case cluster ll -726.8905448708281 ll_null -733.8220041506622
 PROBE cox_ll_null sweep 1 case strata ll -614.0787596001387 ll_null -620.7049587156511
@@ -16,9 +16,9 @@ PROBE cox_ll_null sweep 1 case ridge ll -727.6984879232712 ll_null -733.82200415
 PROBE cox_ll_null sweep 1 case efron_ties ll -726.8905448708281 ll_null -733.8220041506622
 
 Running 3 tests for bin/tsgen/ts_oracle_survival.mojo 
-    PASS [ 24.602 ] test_cox_ll_null_probe
-    PASS [ 89.504 ] test_survival_oracle_serial_probe
-    PASS [ 16.945 ] test_survival_oracle
+    PASS [ 54.956 ] test_cox_ll_null_probe
+    PASS [ 168.928 ] test_survival_oracle_serial_probe
+    PASS [ 23.198 ] test_survival_oracle
 --------
-Summary [ 131.053 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 247.083 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: ann_ops
 own_sha256: 95b9e636f07757b4860e0bb3cfbfac7510b2dcc1911c5bd34cd129f516bc8909
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29184
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_ann_ops.mojo 
-    PASS [ 11.779 ] test_ann_ops
+    PASS [ 4.654 ] test_ann_ops
 --------
-Summary [ 11.779 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.654 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

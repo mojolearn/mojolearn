@@ -1,6 +1,6 @@
 
-Running 1 tests for bin/tsstage/checks/native_tests/oracle_signal_spectral.mojo 
-    PASS [ 28.645 ] test_signal_spectral_oracle
+Running 1 tests for bin/tsgen/ts_oracle_signal_spectral.mojo 
+    PASS [ 104.524 ] test_signal_spectral_oracle
 --------
-Summary [ 28.645 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 104.524 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

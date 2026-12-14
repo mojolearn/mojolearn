@@ -1,7 +1,7 @@
 PARTITION ROUTES GREEN; opt_in False disabled False
 
 Running 1 tests for bin/tsgen/ts_gbdt_partition_route_check.mojo 
-    PASS [ 0.039 ] test_gbdt_partition_route
+    PASS [ 0.033 ] test_gbdt_partition_route
 --------
-Summary [ 0.039 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.033 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

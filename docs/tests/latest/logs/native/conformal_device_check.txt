@@ -1,15 +1,15 @@
 check: conformal_device_check
 own_sha256: 14c84e0664b7419472d901304524c095306964a0098e45df072adb7d0c0fe527
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 29184
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_conformal_device_check.mojo 
-    PASS [ 8.165 ] test_conformal_device_column
+    PASS [ 2.329 ] test_conformal_device_column
 --------
-Summary [ 8.165 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.329 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 check: cluster_host_gemm_check
 own_sha256: 83fa60316bd58aabf25367dd9cf7e0b9e7139f9b40fe3b2d1fee7db40598f26b
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -18,7 +18,7 @@ maxrss_kb: 29184
 PASS cluster host_gemm_check
 
 Running 1 tests for bin/tsgen/ts_cluster_host_gemm_check.mojo 
-    PASS [ 996.199 ] test_host_gemm
+    PASS [ 570.855 ] test_host_gemm
 --------
-Summary [ 996.199 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 570.855 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

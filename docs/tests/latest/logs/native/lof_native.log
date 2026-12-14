@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_lof_native.mojo 
-    PASS [ 24.024 ] test_lof_native
+    PASS [ 11.043 ] test_lof_native
 --------
-Summary [ 24.024 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.043 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

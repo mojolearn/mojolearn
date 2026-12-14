@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 31488
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_x_linear_bayes_std.mojo 
-    PASS [ 2.292 ] test_bayes_predict_std
+    PASS [ 1.644 ] test_bayes_predict_std
 --------
-Summary [ 2.292 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.644 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

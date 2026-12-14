@@ -5,17 +5,17 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31488
 --- first error ---
-NN3D unit 0 digest 11936465899250676963 seconds 0.00011905900000000001
-NN3D unit 1 digest 1023087491693826531 seconds 6.911e-06
-NN3D unit 2 digest 7702773339363519225 seconds 1.2479e-05
-NN3D unit 3 digest 6171782340427023659 seconds 8.4226e-05
-NN3D unit 4 digest 9155055965454677283 seconds 3.7746e-05
+NN3D unit 0 digest 11936465899250676963 seconds 0.000114692
+NN3D unit 1 digest 1023087491693826531 seconds 5.349e-06
+NN3D unit 2 digest 7702773339363519225 seconds 1.0736e-05
+NN3D unit 3 digest 6171782340427023659 seconds 9.2298e-05
+NN3D unit 4 digest 9155055965454677283 seconds 4.2684e-05
 PASS NN3D units 5
 
 Running 1 tests for bin/tsgen/ts_nn_3d_infer.mojo 
-    PASS [ 2.595 ] test_nn_3d_infer
+    PASS [ 2.038 ] test_nn_3d_infer
 --------
-Summary [ 2.595 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.038 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_trees_meta_vote.mojo 
-    PASS [ 4.229 ] test_vote_run
+    PASS [ 17.280 ] test_vote_run
 --------
-Summary [ 4.229 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 17.280 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,14 +5,14 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 31872
 --- first error ---
 PASS NN_LOSSES_IGNORE search and drop
 PASS NN_LOSSES_IGNORE 4 loss cases
 
 Running 2 tests for bin/tsgen/ts_nn_losses_ignore.mojo 
-    PASS [ 0.319 ] test_ignore_class_search_and_drop
-    PASS [ 0.186 ] test_masked_and_multi_margin
+    PASS [ 0.349 ] test_ignore_class_search_and_drop
+    PASS [ 0.206 ] test_masked_and_multi_margin
 --------
-Summary [ 0.505 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.555 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

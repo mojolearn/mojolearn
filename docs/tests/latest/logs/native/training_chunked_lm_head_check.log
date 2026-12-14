@@ -1,7 +1,7 @@
 CHUNKED_LM_HEAD_V2_OK
 
 Running 1 tests for bin/tsgen/ts_training_chunked_lm_head_check.mojo 
-    PASS [ 0.760 ] test_run_checks
+    PASS [ 9.767 ] test_run_checks
 --------
-Summary [ 0.760 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.767 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

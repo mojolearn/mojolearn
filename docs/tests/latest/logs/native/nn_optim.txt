@@ -1,24 +1,24 @@
 check: nn_optim
 own_sha256: 87451f4ea60a17df66cda5137d0b27a86f48993407bb62c9ddd9901d1a3bcbbb
 rc: 0
-seconds: 2
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26416
+maxrss_kb: 29952
 --- first error ---
-NN_OPTIM fit one_cycle loss 1.7789562 -> 0.15986887
-NN_OPTIM fit rmsprop centered loss 1.0615982 -> 0.0856485
+NN_OPTIM fit rmsprop centered momentum loss 1.2047608 -> 0.085132375
+NN_OPTIM fit lamb loss 1.5626886 -> 0.04101443
 NN_OPTIM fit reduce_on_plateau loss 1.5097411 -> 0.16063349
 NN_OPTIM fit warm_restarts loss 1.5097411 -> 0.14926349
 PASS NN_OPTIM fits 12
 PASS NN_OPTIM batch-norm state untouched by lamb, rmsprop, adagrad
 
 Running 4 tests for bin/tsgen/ts_nn_optim.mojo 
-    PASS [ 6.147 ] test_nn_optim_steps
-    PASS [ 290.905 ] test_nn_optim_schedules
-    PASS [ 97.645 ] test_nn_optim_fits
-    PASS [ 10.425 ] test_nn_optim_batch_norm_state
+    PASS [ 0.713 ] test_nn_optim_steps
+    PASS [ 59.345 ] test_nn_optim_schedules
+    PASS [ 12.210 ] test_nn_optim_fits
+    PASS [ 0.450 ] test_nn_optim_batch_norm_state
 --------
-Summary [ 405.123 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 72.720 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

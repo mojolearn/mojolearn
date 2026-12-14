@@ -1,24 +1,24 @@
 check: scatter_nd_nms
 own_sha256: 9974e14621b055daeb56fcc7bafdf8c123881130f629fe7f3b4e78fa79644589
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 31104
 --- first error ---
+SCATTER_ND_NMS unit 2 seconds 4.049e-05
+SCATTER_ND_NMS unit 3 seconds 3.8979e-05
 SCATTER_ND_NMS nan digest 13430748789709677259
-SCATTER_ND_NMS unit 5 seconds 1.5062e-05
+SCATTER_ND_NMS unit 5 seconds 7.5423e-05
 SCATTER_ND_NMS ties digest 8353262553370483457
-SCATTER_ND_NMS unit 6 seconds 8.904e-06
-SCATTER_ND_NMS none digest 4026744663028208291
-SCATTER_ND_NMS unit 0 seconds 2.4507e-05
-SCATTER_ND_NMS add digest 18043973804428409083
-SCATTER_ND_NMS unit 1 seconds 0.000928993
+SCATTER_ND_NMS unit 6 seconds 0.00027482200000000003
+SCATTER_ND_NMS onnx digest 2266514228234221561
+SCATTER_ND_NMS unit 4 seconds 0.000430625
 PASS SCATTER_ND_NMS units 7
 
 Running 1 tests for bin/tsgen/ts_scatter_nd_nms.mojo 
-    PASS [ 3.500 ] test_scatter_nd_nms
+    PASS [ 1.092 ] test_scatter_nd_nms
 --------
-Summary [ 3.500 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.092 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

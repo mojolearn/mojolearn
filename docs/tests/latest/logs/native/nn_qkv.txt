@@ -1,16 +1,16 @@
 check: nn_qkv
 own_sha256: ef54216d989d9d40c7b34b99b19e13f4d4a753ee28ac8e1d20113d5f20010764
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 29568
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_nn_qkv.mojo 
-    PASS [ 37.102 ] test_nn_qkv_cases
-    PASS [ 0.042 ] test_nn_qkv_refusals
+    PASS [ 11.493 ] test_nn_qkv_cases
+    PASS [ 0.023 ] test_nn_qkv_refusals
 --------
-Summary [ 37.144 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 11.516 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

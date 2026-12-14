@@ -1,20 +1,20 @@
 NN_SCATTER segment_max digest 17682317422351519561
-NN_SCATTER segment_sum digest 6214621912365905328
-NN_SCATTER unit 2 seconds 0.00011994000000000001
-NN_SCATTER unit 0 seconds 0.000257606
+NN_SCATTER unit 2 seconds 0.00022063100000000002
 NN_SCATTER scatter_add dim -1 (3, 4) digest 6147382722415264576
-NN_SCATTER unit 4 seconds 5.0265e-05
-NN_SCATTER unit 5 seconds 2.6961e-05
-NN_SCATTER long digest 3733890250886865620
-NN_SCATTER unit 6 seconds 0.00030690000000000003
+NN_SCATTER unit 4 seconds 4.5288000000000004e-05
+NN_SCATTER unit 5 seconds 2.8773e-05
 NN_SCATTER segment_mean digest 1890354381670549901
-NN_SCATTER unit 1 seconds 0.000964036
 NN_SCATTER scatter_add dim 1 (2, 5, 3) digest 5939028388180650092
-NN_SCATTER unit 3 seconds 0.003688081
+NN_SCATTER unit 1 seconds 0.00045827700000000004
+NN_SCATTER unit 3 seconds 0.00037139700000000004
+NN_SCATTER segment_sum digest 6214621912365905328
+NN_SCATTER unit 0 seconds 0.000838457
+NN_SCATTER long digest 3733890250886865620
+NN_SCATTER unit 6 seconds 0.005046167000000001
 PASS NN_SCATTER units 7
 
 Running 1 tests for bin/tsgen/ts_nn_scatter.mojo 
-    PASS [ 11.792 ] test_nn_scatter
+    PASS [ 7.431 ] test_nn_scatter
 --------
-Summary [ 11.792 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.431 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

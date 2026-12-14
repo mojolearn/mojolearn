@@ -1,14 +1,14 @@
 
 Running 9 tests for bin/tslink-inc/native/parity_c_blocks_check.mojo 
-    PASS [ 9.004 ] test_one_d_and_containers
-    PASS [ 1.611 ] test_batch_norm_lengths
-    PASS [ 0.188 ] test_selective_scan
-    PASS [ 3.036 ] test_attention_describe
-    PASS [ 1.357 ] test_attention_refusals
-    PASS [ 9.580 ] test_attention_state
-    PASS [ 672.287 ] test_block_kinds
-    PASS [ 101.572 ] test_moe
-    PASS [ 244.662 ] test_recurrent
+    PASS [ 5.603 ] test_one_d_and_containers
+    PASS [ 1.522 ] test_batch_norm_lengths
+    PASS [ 0.144 ] test_selective_scan
+    PASS [ 2.902 ] test_attention_describe
+    PASS [ 0.918 ] test_attention_refusals
+    PASS [ 9.041 ] test_attention_state
+    PASS [ 260.484 ] test_block_kinds
+    PASS [ 51.348 ] test_moe
+    PASS [ 124.555 ] test_recurrent
 --------
-Summary [ 1043.301 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 456.520 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

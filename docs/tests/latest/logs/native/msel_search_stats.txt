@@ -1,19 +1,19 @@
 check: msel_search_stats
 own_sha256: 8e545648b12a96d37b89e759b1718459ecbe9c37ec10f3d093b93c5eaa5dc287
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29952
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_msel_search_stats.mojo 
-    PASS [ 0.018 ] test_means_and_deviations
+    PASS [ 0.024 ] test_means_and_deviations
     PASS [ 0.001 ] test_column
-    PASS [ 0.002 ] test_ranks
-    PASS [ 0.008 ] test_nan_ranks
+    PASS [ 0.001 ] test_ranks
+    PASS [ 0.011 ] test_nan_ranks
     PASS [ 0.001 ] test_pvalue
 --------
-Summary [ 0.030 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.038 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: oracle_linear
 own_sha256: 2b83dc8f710e481421ecbe518e3dfa04bb16ec2c3b66ad9e38af1fd878dabba1
 rc: 0
-seconds: 2
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 32256
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_linear.mojo 
-    PASS [ 1140.088 ] test_linear_oracle
+    PASS [ 562.040 ] test_linear_oracle
 --------
-Summary [ 1140.088 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 562.040 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,19 +1,19 @@
 check: finance_cvar
 own_sha256: 1704192d013702ef77005c459f4bd38e67ca1c657729f691c5799b5b9174b307
 rc: 0
-seconds: 1
+seconds: 2
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 27708
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_finance_cvar.mojo 
-    PASS [ 0.715 ] test_closed_forms
-    PASS [ 195.460 ] test_definition_oracle
-    PASS [ 6.657 ] test_frontier_batch
-    PASS [ 0.179 ] test_constraints
-    PASS [ 131.536 ] test_unreachable_target_not_solved
+    PASS [ 0.696 ] test_closed_forms
+    PASS [ 309.814 ] test_definition_oracle
+    PASS [ 19.816 ] test_frontier_batch
+    PASS [ 0.177 ] test_constraints
+    PASS [ 198.769 ] test_unreachable_target_not_solved
 --------
-Summary [ 334.550 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 529.274 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

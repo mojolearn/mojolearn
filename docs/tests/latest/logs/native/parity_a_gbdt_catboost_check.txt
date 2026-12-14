@@ -1,22 +1,22 @@
 check: parity_a_gbdt_catboost_check
 own_sha256: d3d65a8a0bc849a92ef4a838db72007d49c79aa2d4d86d479e8c702909053f26
 rc: 0
-seconds: 1
+seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 31104
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_parity_a_gbdt_catboost_check.mojo 
-    PASS [ 5.543 ] test_auto_rate_cpu
-    PASS [ 3.988 ] test_auto_rate_gpu
-    PASS [ 0.700 ] test_leaf_iterations
-    PASS [ 0.449 ] test_boosting_type_default
-    PASS [ 0.003 ] test_default_strength
-    PASS [ 9.985 ] test_kept_strengths
-    PASS [ 0.708 ] test_refused_strengths
+    PASS [ 3.629 ] test_auto_rate_cpu
+    PASS [ 0.914 ] test_auto_rate_gpu
+    PASS [ 8.659 ] test_leaf_iterations
+    PASS [ 0.686 ] test_boosting_type_default
+    PASS [ 0.007 ] test_default_strength
+    PASS [ 5.521 ] test_kept_strengths
+    PASS [ 0.894 ] test_refused_strengths
     PASS [ 0.002 ] test_pointwise_needs_the_symmetric_policy
 --------
-Summary [ 21.381 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 20.315 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

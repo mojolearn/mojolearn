@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_tsa_training_arima.mojo 
-    PASS [ 222.670 ] test_fits_then_refits
+    PASS [ 140.181 ] test_fits_then_refits
 --------
-Summary [ 222.670 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 140.181 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

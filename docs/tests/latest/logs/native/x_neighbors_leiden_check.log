@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_x_neighbors_leiden_check.mojo 
-    PASS [ 0.171 ] test_leiden_two_triangles
-    PASS [ 70.370 ] test_leiden_modularity_against_louvain
-    PASS [ 14.417 ] test_leiden_cpm_and_csr
-    PASS [ 2.628 ] test_leiden_rber_is_density_scaled_cpm
-    PASS [ 0.794 ] test_leiden_kl_two_triangles
-    PASS [ 31.870 ] test_leiden_kl_quality_of_labels
+    PASS [ 0.185 ] test_leiden_two_triangles
+    PASS [ 29.864 ] test_leiden_modularity_against_louvain
+    PASS [ 10.263 ] test_leiden_cpm_and_csr
+    PASS [ 3.017 ] test_leiden_rber_is_density_scaled_cpm
+    PASS [ 0.089 ] test_leiden_kl_two_triangles
+    PASS [ 20.757 ] test_leiden_kl_quality_of_labels
 --------
-Summary [ 120.252 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 64.178 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

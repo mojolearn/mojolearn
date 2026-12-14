@@ -1,24 +1,24 @@
 check: parity_b_devices2_check
-own_sha256: a9922dbf28ccc9b412164298b0562841fa3f28fa8380b9d17316e4e8e3a5ee60
+own_sha256: 592d6424d3db8948641a8e47669107a12ae10ee1589b05d815c460f30095f8cb
 rc: 0
-seconds: 3
-cases: 17
+seconds: 1
+cases: 20
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 30720
 --- first error ---
-    PASS [ 0.046 ] test_two_devices_same_bits
-    PASS [ 0.014 ] test_set_params_moves_fit
-    PASS [ 5.712 ] test_explainer_cpu_model
-    PASS [ 496.769 ] test_arima_cpu
-    PASS [ 1191.157 ] test_autoarima_cpu
-    PASS [ 0.067 ] test_fitted_on_other_device
-    PASS [ 1.879 ] test_hw_cpu_device
-    PASS [ 0.954 ] test_hw_default_device
-    PASS [ 0.027 ] test_hw_explicit_gpu
-    PASS [ 3.305 ] test_hw_interleave
-    PASS [ 1.752 ] test_hw_construct_again
-    PASS [ 9.025 ] test_hw_saved_model
+    PASS [ 107.563 ] test_arima_cpu
+    PASS [ 288.282 ] test_autoarima_cpu
+    PASS [ 0.044 ] test_fitted_on_other_device
+    PASS [ 2.300 ] test_hw_cpu_device
+    PASS [ 0.460 ] test_hw_default_device
+    PASS [ 0.017 ] test_hw_explicit_gpu
+    PASS [ 1.019 ] test_hw_interleave
+    PASS [ 1.939 ] test_hw_construct_again
+    PASS [ 9.278 ] test_hw_saved_model
+    PASS [ 0.028 ] test_column_cpu_words
+    PASS [ 0.014 ] test_scaler_cpu_bytes
+    PASS [ 0.009 ] test_select_cpu_device
 --------
-Summary [ 2230.386 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
+Summary [ 560.492 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
 

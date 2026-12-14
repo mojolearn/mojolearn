@@ -11,7 +11,7 @@ SAMPLE INDICES (their sample.h:20-43), DEVIATION 135:
   all gates pass
 
 Running 1 tests for bin/tsgen/ts_sample_indices_check.mojo 
-    PASS [ 76.083 ] test_sample_indices
+    PASS [ 74.478 ] test_sample_indices
 --------
-Summary [ 76.083 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 74.478 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

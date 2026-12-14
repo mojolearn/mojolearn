@@ -1,15 +1,15 @@
 check: parity_a_pde_check
 own_sha256: e498e9da9336662873a32d90789826ab89b81583c9877be8c045a4bf20f4c4f2
 rc: 0
-seconds: 0
+seconds: 2
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_pde_check.mojo 
-    PASS [ 2.090 ] test_pde_parity_cases
+    PASS [ 11.298 ] test_pde_parity_cases
 --------
-Summary [ 2.090 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.298 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

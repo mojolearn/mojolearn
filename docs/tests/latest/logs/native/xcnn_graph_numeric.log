@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_xcnn_graph_numeric.mojo 
-    PASS [ 15.755 ] test_gcn
-    PASS [ 8.673 ] test_sage
-    PASS [ 1.577 ] test_sage_max_normalize
-    PASS [ 1.821 ] test_sage_project
+    PASS [ 2.254 ] test_gcn
+    PASS [ 2.372 ] test_sage
+    PASS [ 1.581 ] test_sage_max_normalize
+    PASS [ 1.644 ] test_sage_project
 --------
-Summary [ 27.828 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 7.853 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

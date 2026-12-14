@@ -1,15 +1,15 @@
 check: parallel_plans_run
 own_sha256: 4aefa2c1be0fb58116284f9395900444c43e22d901c822e875096d82a0fc58e4
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parallel_plans_run.mojo 
-    PASS [ 3.119 ] test_fixtures
+    PASS [ 3.252 ] test_fixtures
 --------
-Summary [ 3.119 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.252 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

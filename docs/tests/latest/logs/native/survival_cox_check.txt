@@ -9,12 +9,12 @@ maxrss_kb: 29952
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_survival_cox_check.mojo 
-    PASS [ 0.036 ] test_tails
-    PASS [ 0.988 ] test_cox_step_at_zero
-    PASS [ 0.006 ] test_cox_ties
-    PASS [ 1.051 ] test_cox_large_tie_group
+    PASS [ 0.023 ] test_tails
+    PASS [ 0.233 ] test_cox_step_at_zero
+    PASS [ 0.005 ] test_cox_ties
+    PASS [ 0.481 ] test_cox_large_tie_group
     PASS [ 0.016 ] test_pairs
-    PASS [ 0.005 ] test_censoring_estimate
+    PASS [ 0.004 ] test_censoring_estimate
 --------
-Summary [ 2.105 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.765 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

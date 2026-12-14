@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsstage/checks/native_tests/training_small_mlp_relations.mojo 
-    PASS [ 0.550 ] test_predict
-    PASS [ 0.174 ] test_apply
-    PASS [ 0.137 ] test_steps
+    PASS [ 3.107 ] test_predict
+    PASS [ 0.221 ] test_apply
+    PASS [ 0.194 ] test_steps
 --------
-Summary [ 0.863 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 3.523 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

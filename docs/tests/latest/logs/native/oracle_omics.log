@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_omics.mojo 
-    PASS [ 15.124 ] test_omics_oracle
+    PASS [ 1.089 ] test_omics_oracle
 --------
-Summary [ 15.124 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.089 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

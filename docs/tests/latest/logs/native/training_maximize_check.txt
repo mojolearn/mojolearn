@@ -5,7 +5,7 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 30720
 --- first error ---
 maximize_check: fixture separates -g from 0.0 - g (param first diff at 0 )
 OK   sgd_nesterov_decay_clip0 : production flip == -g restatement, bitwise
@@ -17,7 +17,7 @@ OK   adamw_clip1 : production flip == -g restatement, bitwise
 maximize_check: PASS
 
 Running 1 tests for bin/tsgen/ts_training_maximize_check.mojo 
-    PASS [ 0.224 ] test_run_checks
+    PASS [ 0.234 ] test_run_checks
 --------
-Summary [ 0.224 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.234 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

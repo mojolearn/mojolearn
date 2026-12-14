@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_cross_vendor_loopback.mojo 
-    PASS [ 7.026 ] test_loopback
+    PASS [ 3.704 ] test_loopback
 --------
-Summary [ 7.026 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.704 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

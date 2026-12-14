@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_solver_qn_objectives.mojo 
-    PASS [ 54.932 ] test_cases
+    PASS [ 28.316 ] test_cases
 --------
-Summary [ 54.932 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 28.316 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_oracle_linalg_dense.mojo 
-    PASS [ 21.327 ] test_linalg_dense_oracle
-    PASS [ 1.914 ] test_qr_r_householder_sign
+    PASS [ 23.532 ] test_linalg_dense_oracle
+    PASS [ 11.369 ] test_qr_r_householder_sign
 --------
-Summary [ 23.242 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 34.901 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,18 +1,18 @@
 check: portable_log64_check
 own_sha256: 520eb744dac048a5fb2d7549b534113292720e053745c43e70f6abf85f959353
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29952
 --- first error ---
 portable_log64: 262144 hashed doubles; worst 1 ulp from this host's libm at x = 2.608929202292873 ; 0 beyond 2 ulp; edges exact
 portable_log64 device-independent hash: 10715400535331654200
 portable log64 check OK
 
 Running 1 tests for bin/tsgen/ts_portable_log64_check.mojo 
-    PASS [ 26.778 ] test_portable_log64
+    PASS [ 14.497 ] test_portable_log64
 --------
-Summary [ 26.778 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 14.497 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

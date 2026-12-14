@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_core_ragged_lengths.mojo 
-    PASS [ 1.302 ] test_ragged
+    PASS [ 2.078 ] test_ragged
 --------
-Summary [ 1.302 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.078 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,11 +1,11 @@
 check: ensemble_predict_check
 own_sha256: 146fc3897f7f790b4e1c88d630535a9295fc5866c278d056783738bf304626f7
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 31872
 --- first error ---
   arm predict_proba OK: exact averaged vectors, and argmax agrees with predict on every row
 
@@ -18,7 +18,7 @@ ARM label maps -- first appearance, not sorted order
 predict_check: PASS
 
 Running 1 tests for bin/tsgen/ts_ensemble_predict_check.mojo 
-    PASS [ 0.649 ] test_predict_check
+    PASS [ 3.287 ] test_predict_check
 --------
-Summary [ 0.649 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.287 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

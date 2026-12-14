@@ -1,14 +1,14 @@
 
 Running 9 tests for bin/tsgen/ts_oracle_chem.mojo 
-    PASS [ 1.404 ] test_chem_oracle
-    PASS [ 23.662 ] test_chem_atom_order_and_kekule
-    PASS [ 0.090 ] test_chem_aromaticity_perception
-    PASS [ 0.040 ] test_chem_azulene_aromatic_spelling
-    PASS [ 0.102 ] test_chem_relevant_cycles
-    PASS [ 61.027 ] test_chem_fingerprint_invariants
-    PASS [ 0.157 ] test_chem_butina_brute
-    PASS [ 0.085 ] test_chem_maxmin_brute
+    PASS [ 0.989 ] test_chem_oracle
+    PASS [ 9.578 ] test_chem_atom_order_and_kekule
+    PASS [ 0.086 ] test_chem_aromaticity_perception
+    PASS [ 0.038 ] test_chem_azulene_aromatic_spelling
+    PASS [ 0.097 ] test_chem_relevant_cycles
+    PASS [ 33.825 ] test_chem_fingerprint_invariants
+    PASS [ 0.152 ] test_chem_butina_brute
+    PASS [ 0.079 ] test_chem_maxmin_brute
     PASS [ 0.002 ] test_chem_descriptor_names
 --------
-Summary [ 86.573 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 44.851 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

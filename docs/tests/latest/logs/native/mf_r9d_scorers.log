@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mf_r9d_scorers.mojo 
-    PASS [ 8.617 ] test_mf_r9d_scorers
+    PASS [ 5.451 ] test_mf_r9d_scorers
 --------
-Summary [ 8.617 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.451 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

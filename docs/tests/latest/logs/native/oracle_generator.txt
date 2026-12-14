@@ -1,15 +1,15 @@
 check: oracle_generator
 own_sha256: ba51974524162dca4b8dabb46146080095a8cc57fac2a66a28118bbaef4fca1b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 29184
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_generator.mojo 
-    PASS [ 13.669 ] test_generator_oracle
+    PASS [ 11.897 ] test_generator_oracle
 --------
-Summary [ 13.669 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.897 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

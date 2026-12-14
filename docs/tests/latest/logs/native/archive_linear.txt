@@ -5,14 +5,14 @@ seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 31488
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_archive_linear.mojo 
-    PASS [ 0.853 ] test_plan
-    PASS [ 1.781 ] test_refusal
-    PASS [ 1.972 ] test_scalar
-    PASS [ 0.061 ] test_bytes_repr
+    PASS [ 1.520 ] test_plan
+    PASS [ 0.556 ] test_refusal
+    PASS [ 2.245 ] test_scalar
+    PASS [ 0.232 ] test_bytes_repr
 --------
-Summary [ 4.669 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 4.554 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

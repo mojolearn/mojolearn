@@ -5,12 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 29952
 --- first error ---
 PASS zero-cover TreeSHAP 0 1073741824
 
 Running 1 tests for bin/tsgen/ts_xtrees_zero_cover_check.mojo 
-    PASS [ 0.312 ] test_zero_cover_check
+    PASS [ 0.328 ] test_zero_cover_check
 --------
-Summary [ 0.312 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.328 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

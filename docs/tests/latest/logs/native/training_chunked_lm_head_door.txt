@@ -1,7 +1,7 @@
 check: training_chunked_lm_head_door
 own_sha256: dbf7284313d05cfbca180602a53a86837f8e6827a88332bb881a1912aa413961
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
@@ -9,8 +9,8 @@ maxrss_kb: 30336
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_training_chunked_lm_head_door.mojo 
-    PASS [ 13.180 ] test_against_reference
-    PASS [ 9.173 ] test_two_calls
+    PASS [ 20.431 ] test_against_reference
+    PASS [ 3.860 ] test_two_calls
 --------
-Summary [ 22.353 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 24.291 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,24 +1,24 @@
 check: sequence_blocks
 own_sha256: ccc3c335fec2059620c5146deae3332768c36d51a765e70541ef0ff4c8a24a82
 rc: 0
-seconds: 2
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 31104
 --- first error ---
 PASS SEQ_BLOCKS baselines 5
-SEQ_BLOCKS batch_norm1d train digest 10347775092219191595
-SEQ_BLOCKS batch_norm2d train digest 16106471892570844223
 SEQ_BLOCKS batch_norm1d eval digest 16551766422186235175
 SEQ_BLOCKS batch_norm1d (N, C) train digest 11518039701544384063
+SEQ_BLOCKS batch_norm1d train digest 10347775092219191595
 SEQ_BLOCKS batch-norm state: running statistics restored around every optimizer step, eval predictions
+SEQ_BLOCKS batch_norm2d train digest 16106471892570844223
 PASS SEQ_BLOCKS batch norm 5
 
 Running 3 tests for bin/tsgen/ts_sequence_blocks.mojo 
-    PASS [ 34.027 ] test_sequence_blocks
-    PASS [ 627.554 ] test_sequence_baselines
-    PASS [ 8.615 ] test_sequence_batch_norm
+    PASS [ 3.809 ] test_sequence_blocks
+    PASS [ 117.651 ] test_sequence_baselines
+    PASS [ 0.251 ] test_sequence_batch_norm
 --------
-Summary [ 670.197 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 121.712 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

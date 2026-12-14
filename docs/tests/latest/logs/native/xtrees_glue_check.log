@@ -7,7 +7,7 @@ PASS zero rows: uniform, never 0/0
 PASS xtrees glue: 6 seams, card /tmp/xtrees_glue.card
 
 Running 1 tests for bin/tsgen/ts_xtrees_glue_check.mojo 
-    PASS [ 0.745 ] test_glue_check
+    PASS [ 0.690 ] test_glue_check
 --------
-Summary [ 0.745 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.690 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 
