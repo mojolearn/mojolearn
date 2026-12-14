@@ -24,15 +24,17 @@
 #                                                          release run (or --since) reaches: the checks whose closure or
 #                                                          data changed less the rows carried, the changed library
 #                                                          units only, the changed adapters (a core change: the C
-#                                                          runner alone), the changed units' verify lanes and the
-#                                                          tamper check; every check not run is listed with the sha it
-#                                                          last really ran at
+#                                                          runner alone), the verify smoke when its key moved; every
+#                                                          check not run is listed with the sha it last really ran at
 #                                                main      THE GATE FOR MERGING TO MAIN: exactly the rows (native
-#                                                          checks, adapter suites, verify units) whose key is stale or
-#                                                          missing for <sha>; then `evidence <id>`
-#                                                release   ORCHESTRATOR ONLY, once on the frozen source: `main`
-#                                                          strictly (MOJOLEARN_VERIFY_STRICT=1); recorded as the next
-#                                                          <since>; --all carries nothing and rebuilds every unit
+#                                                          checks, adapter suites, the verify smoke: one unit's verify
+#                                                          lanes, the refusals and the tamper check) whose key is stale
+#                                                          or missing for <sha>; then `evidence <id>`
+#                                                release   ORCHESTRATOR ONLY, once on the frozen source: `main` with
+#                                                          every unit's verify lanes in place of the smoke, strictly
+#                                                          (MOJOLEARN_VERIFY_STRICT=1); recorded as the next <since>;
+#                                                          --all carries nothing and rebuilds every unit (verification
+#                                                          is recorded once, at the release: tools/ops/verdict_table.py)
 #                                                native|tools|all  one suite exactly as before (no selection, no reuse)
 #   tools/cpu_central.sh evidence <id> [--dest DIR]
 #                                              after a green `main` or `release` job: fetches its results (R2) and
