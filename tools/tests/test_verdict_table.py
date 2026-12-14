@@ -747,6 +747,125 @@ def test_device_columns_join_the_table_admitted_at_the_commit(tmp_path):
     assert VT.add_columns(repo, reports, "e" * 40)[0] == 1             # never onto another commit's table
 
 
+def _edit_rows(repo: Path, table: str, edit, **head) -> None:
+    """The repository copy's TABLE with EDIT(rows) applied (a row removed or its verdict changed), as a tampered or
+    partial table would hold it."""
+    dest = repo / VT.LATEST
+    old_head, rows = VT.read_table(dest, table)
+    edit(rows)
+    VT.write_table(dest, rows, table, **(head or {k: v for k, v in old_head.items() if k != "format"}))
+
+
+def test_the_gate_refuses_a_missing_failed_skipped_stale_or_regenerated_forms_row_by_name(tmp_path):
+    """2026-12-14 (Andrew): the release gate refuses, naming the language, (1) a missing forms row, (2) a failed one,
+    (3) a skipped one (a skip is red: the writer refuses it, test_the_forms_rows_are_written_all_green_kept_by_the_cpu_
+    write_and_gated_by_their_keys, and a skipped row in the table is not passed), (4) a row whose adapter's files
+    changed since it ran, (5) a row of other generated files: the header, the manifest (the schema) or the stub library
+    changed, which are in every language's key."""
+    repo = _gate_repo(tmp_path)
+    assert VT.release_gate(repo, SHA, ("cpu",)) == (True, [])
+
+    def gate():
+        return VT.release_gate(repo, SHA, ("cpu",))[1]
+
+    keep = VT.read_table(repo / VT.LATEST, VT.FORMS_TABLE)[1]
+    _edit_rows(repo, VT.FORMS_TABLE, lambda rows: rows.pop(("forms", "julia")))                          # (1)
+    assert gate() == ["forms julia: no verdict in the forms table"]
+    for word, lang in (("failed", "rust"), ("skipped", "cpp")):                                       # (2), (3)
+        def red(rows, word=word, lang=lang):
+            rows[("forms", lang)] = dict(keep[("forms", lang)], verdict=word)
+        _edit_rows(repo, VT.FORMS_TABLE, red)
+        assert f"forms {lang}: {word}" in gate()
+    _edit_rows(repo, VT.FORMS_TABLE, lambda rows: rows.update(keep))
+    assert VT.release_gate(repo, SHA, ("cpu",)) == (True, [])
+    table_file = repo / VT.LATEST / VT.FORMS_TABLE
+    saved = table_file.read_text()
+    table_file.unlink()                                                                                    # (1), all
+    assert gate() == ["forms: no forms table (docs/tests/latest/verdicts-forms.tsv): bash tools/ops/adapter_forms.sh, "
+                      "then python3 tools/ops/verdict_table.py forms --run build/adapter_forms"]
+    table_file.write_text(saved)
+    _tree(repo, {"r/mojolearn/R/model.R": "# edited\n"})                                                   # (4)
+    assert gate() == ["forms r: stale (proven at %s; its inputs changed since)" % VT.read_table(
+        repo / VT.LATEST, VT.FORMS_TABLE)[1][("forms", "r")]["ran_sha"][:10]]
+    for rel in ("src/capi/mojolearn_core.h", "src/capi/mojolearn_api.json",                               # (5)
+                "src/capi/tests/stub/mojolearn_stub.c"):
+        assert VT.write_forms(repo, _forms_run(tmp_path / "again"))[0] == 0
+        assert VT.release_gate(repo, SHA, ("cpu",)) == (True, [])
+        _tree(repo, {rel: "/* %s regenerated */\n" % rel})
+        stale = sorted(p.split(":")[0] for p in gate())
+        assert stale == sorted(f"forms {a}" for a in CT.FORMS_ADAPTERS), rel
+        assert all("stale" in p for p in gate()), rel
+
+
+def test_the_publish_gate_needs_every_languages_install_check_executed_at_the_release(tmp_path):
+    """AGENTS.md part 2 "One install check per language at the release" (2026-12-14): the publish gate (install=True)
+    refuses (6) a missing install row of any language, a red, skipped or not-run one (never written), a row executed at
+    another commit (an install check is of the release's packages, never carried), and a stale or regenerated one. The
+    freeze's gate (install=False) does not ask for them: the packages are built after the freeze."""
+    repo = _gate_repo(tmp_path)
+    head = _git(repo, "rev-parse", "HEAD")
+    assert VT.release_gate(repo, SHA, ("cpu",)) == (True, [])
+    problems = VT.release_gate(repo, SHA, ("cpu",), install=True)[1]
+    assert len(problems) == 1 and problems[0].startswith("install: no install table (docs/tests/latest/verdicts-install")
+    assert VT.main(["--repo", str(repo), "gate", "--sha", SHA, "--install"]) == 1
+    # the writer: nothing written unless every language passed (a skip and a language not run are red)
+    red = _forms_run(tmp_path / "ired", {"go": "1", "lean": "skip"})
+    (red / "rc" / "r").unlink()
+    rc, line = VT.write_install(repo, red)
+    assert rc == 1 and "install go: rc 1" in line and "install lean: skipped" in line and "install r: not run" in line
+    assert not (repo / VT.LATEST / VT.INSTALL_TABLE).exists()
+    assert VT.main(["--repo", str(repo), "install", "--run", str(_forms_run(tmp_path / "igreen"))]) == 0
+    assert VT.install_gate(repo, head) == []
+    # executed at the checkout's commit, not at the release's SHA: every language named
+    problems = VT.release_gate(repo, SHA, ("cpu",), install=True)[1]
+    assert sorted(p.split(":")[0] for p in problems) == sorted(f"install {a}" for a in CT.FORMS_ADAPTERS)
+    assert all(f"not the release's {SHA[:10]}" in p for p in problems)
+    # kept by the CPU column's write
+    assert VT.write_latest(repo, _job(tmp_path, tier="release", name="g2"))[0] == 0
+    assert (repo / VT.LATEST / VT.INSTALL_TABLE).is_file() and (repo / VT.LATEST / "logs/install/go.log").is_file()
+    keep = VT.read_table(repo / VT.LATEST, VT.INSTALL_TABLE)[1]
+    _edit_rows(repo, VT.INSTALL_TABLE, lambda rows: rows.pop(("install", "matlab")))
+    assert VT.install_gate(repo, head) == ["install matlab: no verdict in the install table"]
+    for word in ("failed", "skipped"):
+        def red(rows, word=word):
+            rows.update(keep)
+            rows[("install", "mojo")] = dict(keep[("install", "mojo")], verdict=word)
+        _edit_rows(repo, VT.INSTALL_TABLE, red)
+        assert VT.install_gate(repo, head) == [f"install mojo: {word}"]
+    _edit_rows(repo, VT.INSTALL_TABLE, lambda rows: rows.update(keep))
+    assert VT.install_gate(repo, head) == []
+    _tree(repo, {"go/mojolearn/x.go": "package mojolearn // edited\n"})          # stale: the adapter's files changed
+    assert VT.install_gate(repo, head) == ["install go: stale (its inputs changed since it was executed)"]
+    _tree(repo, {"src/capi/mojolearn_core.h": "/* regenerated */\n"})             # the header: every language stale
+    assert sorted(VT.install_gate(repo, head)) == sorted(f"install {a}: stale (its inputs changed since it was "
+                                                         "executed)" for a in CT.FORMS_ADAPTERS)
+
+
+def test_the_gate_refuses_a_missing_failed_skipped_or_partial_c_replay_row_by_name(tmp_path):
+    """The C program's replay row (`adapter c`): the gate names (1) a missing row, (2) a failed one, (3) a skipped one
+    and one that passed without every conformance case; (4, 5) a stale key never reaches the table (the writer refuses
+    it: test_the_repository_copy_is_written_only_all_green_and_names_every_row_that_is_not names `adapter c: missing`,
+    and here `adapter c: stale`; the C runner's files and the shared adapter inputs, the header and the manifest, move
+    its key: test_every_row_has_a_key_that_moves_only_with_its_own_inputs)."""
+    repo = _gate_repo(tmp_path)
+    keep = VT.read_table(repo / VT.LATEST)[1][("adapter", "c")]
+
+    def gate():
+        return VT.release_gate(repo, SHA, ("cpu",))[1]
+    _edit_rows(repo, VT.TABLE, lambda rows: rows.pop(("adapter", "c")))
+    assert gate() == ["adapter c: no verdict in the evidence table"]
+    for word in ("failed", "skipped"):
+        _edit_rows(repo, VT.TABLE, lambda rows: rows.update({("adapter", "c"): dict(keep, verdict=word)}))
+        assert len(gate()) == 1 and gate()[0].startswith(f"adapter c: {word} (")
+    _edit_rows(repo, VT.TABLE, lambda rows: rows.update({("adapter", "c"): dict(keep, detail="(3s; cases 5 of 90)")}))
+    assert gate() == ["adapter c: passed without every conformance case replayed ((3s; cases 5 of 90))"]
+    keys = _keyset()
+    rows = {r: _row(r[0], r[1], key, detail="(3s; cases all)") for r, key in keys.items()}
+    rows[("adapter", "c")]["key"] = "K-older"
+    rc, line = VT.write_latest(repo, _job(tmp_path, tier="release", rows=rows, name="stale-c"))
+    assert rc == 1 and "adapter c: stale" in line
+
+
 # ---- 4. tools/cpu_central.sh check <sha> main: the merge gate's pieces ------------------------------------------------
 
 def test_the_merge_gate_is_main_plus_the_evidence_write():

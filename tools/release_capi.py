@@ -853,8 +853,9 @@ class Release:
         # THE RELEASE GATE over every device column (tools/ops/verdict_table.py release_gate): the evidence table of
         # exactly the frozen commit, with every native check, the C program's replay of every case, the nine
         # languages' forms rows, every unit's verify on the CPU and the admitted columns cpu, metal, cuda, ptx and hip
-        # passed. No waiver.
-        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS))
+        # passed, and each language's install check of this release's package executed at the frozen commit
+        # (verdict_table.install_gate; AGENTS.md part 2 "One install check per language at the release"). No waiver.
+        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS), install=True)
         if not ok:
             raise Failed("the release gate blocks publication (%s/verdicts.tsv; %d items): %s" % (
                 LATEST_DIR, len(problems), "; ".join(problems[:15])

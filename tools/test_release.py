@@ -304,7 +304,7 @@ def _publish_ready(tmp_path, monkeypatch, publish):
     for step in ("audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
         r.state["steps"][step] = dict(status="done", line="fixture")
     r.ledger = lambda: (True, [])
-    monkeypatch.setattr(RC.VT, "release_gate", lambda repo, sha, columns: (True, []))
+    monkeypatch.setattr(RC.VT, "release_gate", lambda repo, sha, columns, install=False: (True, []))
     # (lane w22-tools: the verdict table's upload to the candidate, a gh call, recorded instead of run)
     r.byte_lm_receipt = lambda: tmp_path / "byte-lm.json"
     r.uploads = []
@@ -360,11 +360,13 @@ def test_publish_refuses_on_a_failing_release_gate_over_every_column(tmp_path, m
     r = _publish_ready(tmp_path, monkeypatch, "pypi")
     seen, calls = [], []
     monkeypatch.setattr(RC.VT, "release_gate",
-                        lambda repo, sha, columns: seen.append((sha, columns)) or (False, ["adapter go: failed (x)"]))
+                        lambda repo, sha, columns, install=False: seen.append((sha, columns, install))
+                        or (False, ["install go: no verdict in the install table"]))
     r.gh_run = lambda *a, **kw: calls.append(a)
-    with pytest.raises(RC.Failed, match="release gate blocks publication .*adapter go: failed"):
+    with pytest.raises(RC.Failed, match="release gate blocks publication .*install go: no verdict"):
         r.step_publish()
-    assert seen == [(COMMIT, tuple(RC.COLUMNS))] and calls == []   # every device column; nothing dispatched
+    # every device column and the install rows; nothing dispatched
+    assert seen == [(COMMIT, tuple(RC.COLUMNS), True)] and calls == []
 
 
 def _tier_repo(root):
