@@ -2186,7 +2186,10 @@ def function_reason(f):
     """Why C++ does not offer function `f` in this pass, or None."""
     if f.get("c_pending"):
         return "C path: %s" % f["c_pending"]
-    inplace = [a["name"] for a in f.get("arrays", []) if a.get("inplace")]
+    # (2026-12-14: only a REQUIRED in-place array leaves the function out; an optional one (fft.fft's / fft.fftn's out=)
+    # is not taken by the C++ wrapper, which gets the answer back instead: function_lines drops it from the arrays.
+    # Before, the whole function was missing in C++ while every other language offered it)
+    inplace = [a["name"] for a in f.get("arrays", []) if a.get("inplace") and not a.get("optional")]
     if inplace:
         return "writes %s in place: the C++ runtime passes arrays read-only in this pass" % ", ".join(inplace)
     return None
@@ -2267,6 +2270,8 @@ def function_lines(f, scope_names, scope, mode=None):
     arrays = {a["name"]: a for a in f["arrays"]}
     in_signature = [s["name"] for s in f["signature"] if s["array"]]
     order = in_signature + [a["name"] for a in f["arrays"] if a["name"] not in in_signature]
+    # an optional in-place array (an out= the caller may give) is not taken here: the answer comes back (function_reason)
+    order = [a for a in order if not (arrays[a].get("inplace") and arrays[a].get("optional"))]
     if filled:
         # the array form sends the source array alone; the tree form sends the items list (the value's arrays) alone
         order = [a for a in order if a == (filled[0] if mode == "array" else filled[2])]

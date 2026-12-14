@@ -1690,8 +1690,10 @@ def forms_typed_lean(plans, estimators, functions):
         if f is None:
             return False
         given = {n for n, _form, _r in c["arrays"]}
+        # (a list argument the case does not send is given as the empty list #[], which sends no array: the call the
+        # expected calls describe, e.g. cross_vendor.ordered_fold without `gradients`)
         return all(pname in given for what, pname, kind, _spec in f["lean_signature"]
-                   if what == "array" and kind in ("list", "named", "required"))
+                   if what == "array" and kind in ("named", "required"))
 
     cases = plan.forms_cases(plans, callable_here, lambda c: c["name"] in plain, language=LANG)
     out = ["/-", "SPDX-License-Identifier: Apache-2.0", "",
@@ -1748,6 +1750,10 @@ def forms_typed_lean(plans, estimators, functions):
             arr = "typedArray %d %d" % (rank, c["offsets"][n])
             args.append("(%s := %s)" % (ident(camel(n)), "(Option.some (%s))" % arr if kinds.get(n) == "optional"
                                         else "(%s)" % arr))
+        given = {n for n, _form, _r in c["arrays"]}
+        for what, pname, kind, _s in f["lean_signature"]:
+            if what == "array" and kind == "list" and pname not in given:
+                args.append("(%s := #[])" % ident(camel(pname)))
         for n, kind, v, _req in c["values"]:
             args.append("(%s := %s)" % (ident(camel(n)), _lean_value(kind, v)))
         out += ["  case %s do" % lean_string(c["path"]),

@@ -2253,9 +2253,20 @@ def forms_typed_mojo(plans):
         for n, kind, _v, _r in c["values"]:
             ty = args.get(n, "")
             inner = ty[len("Optional["):-1] if ty.startswith("Optional[") else ty
-            if _MOJO_PLAIN.get(inner) != kind:
+            # (a setting the struct takes as a `Value` (a wider schema type: "float|int", "int|str"): the expected
+            # value is passed as one, Value.number / .integer / .boolean / .text; was refused here, so those classes
+            # were never a Mojo case)
+            if inner != "Value" and _MOJO_PLAIN.get(inner) != kind:
                 return False
         return True
+
+    def ctor_arg(name, n, kind, v):
+        ty = FORMS["estimators"][name].get(n, "")
+        inner = ty[len("Optional["):-1] if ty.startswith("Optional[") else ty
+        if inner == "Value":
+            return "Value.%s(%s)" % ({"int": "integer", "float": "number", "bool": "boolean", "str": "text"}[kind],
+                                     _mojo_literal(kind, v))
+        return _mojo_literal(kind, v)
 
     # (a function taking an estimator setting: forms_exclusions.json "mojo" value_kinds, with its reason; a case
     # this filter refuses is a gap gen_adapters.py names)
@@ -2272,7 +2283,7 @@ def forms_typed_mojo(plans):
            'ranks, shapes and sums, and each value\'s kind and value."""',
            "from std.sys import exit",
            "from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call",
-           "from mojo_api.member import named_float, named_int, named_text, named_bool",
+           "from mojo_api.member import named_float, named_int, named_text, named_bool, Value",
            "from mojo_api.values import SchemaValue"]
     if consts:
         out.append("from mojo_api.functions_generated import %s" % ", ".join(sorted(set(consts))))
@@ -2330,7 +2341,7 @@ def forms_typed_mojo(plans):
                 "        print(\"FAIL\", %s, String(e))" % json.dumps(c["path"])]
     for k, c in enumerate(cases["estimators"]):
         heads, parts = expect_mojo(c["expect"])
-        args = ", ".join("%s=%s" % (n, _mojo_literal(kind, v)) for n, kind, v, _r in c["values"])
+        args = ", ".join("%s=%s" % (n, ctor_arg(c["name"], n, kind, v)) for n, kind, v, _r in c["values"])
         out += ["    # %s" % c["name"],
                 "    var eheads%d: List[String] = %s" % (k, heads), "    var eparts%d: List[String] = %s" % (k, parts),
                 "    try:", "        var made%d = %s(%s)" % (k, mojo_name(c["name"], "estimator"), args),
