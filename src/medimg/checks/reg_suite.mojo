@@ -154,7 +154,9 @@ def test_self_registration_is_identity() raises:
         require(y_out[4] == Float32(0) and y_out[5] == Float32(0), "self registration: a zero offset")
         require(values[1] == Float32(0), "self registration: the last level's metric is 0")
         comptime if not CPU_COLUMN_BUILD:
-            var dout = List[Float32](length=12, fill=Float32(-9))
+            # The same fill as the host column's y_out: operation 9 writes rank^2 + rank result words (6 here) and
+            # leaves the rest of the 12-word buffer untouched on both columns, so the tail compares fill with fill.
+            var dout = List[Float32](length=12, fill=Float32(-7))
             var dvalues = List[Float32](length=MI_MAX_LEVELS, fill=Float32(-1))
             var da = inputs.copy()
             da.append(Int(dout.unsafe_ptr()))
@@ -343,7 +345,10 @@ def _register(transform: Int, metric: Int, levels: Int, iterations: Int, lr: Flo
     a.append(Int(values.unsafe_ptr()))
     _ = host_operation(MI_OP_REGISTER, a, ints, floats)
     comptime if not CPU_COLUMN_BUILD:
-        var dout = List[Float32](length=len(y_out), fill=Float32(-9))
+        # Operation 9 writes rank^2 + rank result words and leaves the rest of the buffer untouched on both columns:
+        # start the device buffer from the host buffer's own fill (its words before the host run are the caller's
+        # fill, which every caller sets to -7), so the untouched tail compares fill with fill.
+        var dout = List[Float32](length=len(y_out), fill=Float32(-7))
         var dvalues = List[Float32](length=len(values), fill=Float32(-1))
         var da = inputs.copy()
         da.append(Int(dout.unsafe_ptr()))
