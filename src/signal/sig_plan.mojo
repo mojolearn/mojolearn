@@ -49,6 +49,7 @@ A job may hold several programs back to back (wavedec, waverec, wavelet packets,
 in order (`sig_run_host_words` / `sig_run_device_words`), a driver loop over the transform's levels or scales.
 """
 from std.memory import bitcast
+from checks.numerics import identical_mul64
 from signal.sig_body import PAD_NONE, PAD_CONSTANT, SIG_DETREND_NONE, SIG_DETREND_LINEAR
 
 comptime SIG_OP_FIR = 1
@@ -245,7 +246,10 @@ def welch_sxx(nperseg: Int) -> Float32:
     """sum_i (i - (nperseg - 1) / 2)^2 = nperseg (nperseg^2 - 1) / 12, formed in float64 (IEEE operations only, the
     same word on every host) and rounded once: the linear detrend's denominator, made on the host for both columns."""
     var m = Float64(nperseg)
-    return Float32(m * (m * m - 1.0) / 12.0)
+    # w95-census-c (2026-12-14): m m pinned (the default build fused it into the - 1 on its own; exact only while
+    # nperseg < 2^26, so the pin, not a bound, makes it the same word on every column: census sites mt_run_host,
+    # mt_run_device_kept, sig_run_device 1/0)
+    return Float32(m * (identical_mul64(m, m) - 1.0) / 12.0)
 
 
 def sig_program_count(length: Int) raises -> Int:
