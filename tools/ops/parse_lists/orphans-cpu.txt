@@ -30,3 +30,4 @@ autograd/checks/fused_cpu.mojo
 autograd/checks/fold_cpu.mojo
 autograd/checks/embedding_cpu.mojo
 autograd/checks/data_cpu.mojo
+mamba/checks/mamba3_s17_tail_tree_check.mojo
