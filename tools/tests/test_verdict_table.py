@@ -279,7 +279,8 @@ def test_the_plan_carries_unchanged_keys_and_runs_only_stale_or_missing_rows(tmp
     # go is missing and verify linear stale: the C runner runs for the unit (its log is the verify's)
     assert (out / "run-adapters.txt").read_text().strip() == "c,go"
     assert (out / "run-units.txt").read_text().strip() == "linear"
-    assert (out / "run-forms.txt").read_text().strip() == "go"
+    # (no run-forms.txt: the forms run on the laptop, never on a rented box; lane w131-tools-off-box)
+    assert not (out / "run-forms.txt").exists()
     assert ("EVIDENCE PLAN: 5 rows really run (2 stale, 1 missing, 1 failed before, 1 for the verify lanes), "
             "10 carried;") in printed
     assert "estimated wall time about" in printed and "EVIDENCE tree-hash fallbacks: 1 (native tb: core/x.mojo" in printed

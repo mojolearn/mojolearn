@@ -6,6 +6,13 @@
 #   suite native  the CPU column's native checks: one build of the column's TestSuite group programs, then every check
 #         tools   tools/run_tool_tests.sh, every tool test file
 #         all     the two
+# OUR OWN TOOLING'S TESTS DO NOT RUN ON A RENTED BOX (AGENTS.md part 5, "Runs: bundle first", Andrew 2026-12-14; lane
+# w131-tools-off-box): the tiers (affected, main, release) run neither the tool tests (tools/run_tool_tests.sh) nor the
+# adapter FORMS tests (tools/ops/adapter_forms.sh: every adapter over the plain-C STUB library, no core library and no
+# Mojo build, so it is tooling of the same kind); the orchestrator runs both on the laptop before every push. Neither
+# was ever a row of the evidence table (docs/tests/latest/verdicts.tsv: native, adapter and verify-smoke rows only), so
+# the table, the job's exit status and `evidence <id>` do not depend on them. The suite `tools` (check <sha> tools) and
+# `all` still run the tool tests on a box when the orchestrator asks for it by name.
 # (suite parse, every release host and `identical` device group of the old Python package's merged bindings parsed and
 # elaborated, went with those bindings, old-python-core r3, held at 59f6732427.)
 #
@@ -16,8 +23,8 @@
 #             key unchanged: tools/ops/verdict_table.py plan); the library with only its changed units rebuilt
 #             (unit lib-cpu: check_tiers.py lib, the box's store $CPU_CHECKS_HOME/lib/<column>); the linked checks
 #             against it; the changed adapters (unit adapters: tools/ops/adapter_tests_job.sh), the C runner replaying
-#             the rebuilt units' cases; THE VERIFY SMOKE when its key moved (below); the tool test files that name a
-#             changed tool. Every check not run is listed with the sha it last really ran at (tiers/last.txt).
+#             the rebuilt units' cases; THE VERIFY SMOKE when its key moved (below). Every check not run is listed
+#             with the sha it last really ran at (tiers/last.txt). No tool tests and no forms (above).
 #   main      THE GATE FOR MERGING TO MAIN (lane w26-evidence): every native check, adapter and the verify smoke is
 #             considered and exactly the rows whose key is stale or missing in the evidence table really run (the
 #             adapters replaying every case); the rest is carried. Green, tools/cpu_central.sh evidence <id> writes
@@ -84,7 +91,8 @@
 #
 # Results ($MOJOLEARN_RESULTS_DIR, persisted to R2 by tools/box_persist_run.sh): SUMMARY.md (line 3: checks: N passed: N
 # failed: N not run: N; line 4: result: green | red: ...; lines 5-9: verdict compile|native|tools|adapters|forms: green (N) | red: ...
-# | not in this suite, so a compile result reads apart from red tool tests; then each part, the first error per failed
+# | not in this suite | (tools in a tier, forms always) not run on a rented box, so a compile result reads apart from
+# red tool tests; then each part, the first error per failed
 # group and the reason per unit not run), native/ (results, logs, SUMMARY.md,
 # REPORT.txt), tools/ (run_tool_tests.sh's logs and SUMMARY.txt), logs/<unit>.log, time/<unit>.txt, busy_cores.txt,
 # compile-board/ (compile_board.tsv and .md: what each library of this job's library build cost; tools/ops/compile_board.py).
@@ -133,7 +141,7 @@ CORES=$(alloc_cores)
 # are persisted: a job is finished and persisted when tools/box_persist_run.sh no longer holds its
 # <persist root>/active/<tag>.env (it is removed only after the job's final upload landed; a failed final keeps it,
 # and so keeps the job's trees). Pruned: their worktrees $BASE/wt/<tag> (the check programs, the pixi environments,
-# build/capi) and forms trees $BASE/forms/<tag>; of the library stores $BASE/lib/<store>, every one but the newest
+# build/capi) and forms trees $BASE/forms/<tag> (left by jobs before the forms left the box, 2026-12-14); of the library stores $BASE/lib/<store>, every one but the newest
 # host-* and the newest sm_89-* store, and only while no job holds the box's build lock (a store is written under it).
 # Never pruned: the caches (AGENTS.md "Keep caches": $BASE/ts-cache, the toolchains, the rust target), the results
 # directories (tools/cpu_central.sh summary reads them), a running job's trees. Under DISK_FLOOR_GIB after pruning:
@@ -232,19 +240,17 @@ pixi install --locked -e default > "$RES/logs/pixi-install.log" 2>&1 \
 
 # ---- the tier's selection (THE TIERS above; tools/ops/check_tiers.py select) ----
 TIERS=$BASE/tiers; TSC=${NC_TS_CACHE-$BASE/ts-cache}
-SEL_FILE=""; ADAPTERS_SEL=""; TOOLS_LIST=""; FORMS_SEL=""
+SEL_FILE=""; ADAPTERS_SEL=""
 mkdir -p "$TIERS" "$RES/tiers" "$RES/plan"
 if [ "$TIER" != suite ]; then
     [ -n "$SINCE" ] || [ "$TIER" = release ] || SINCE=$(python3 tools/ops/check_tiers.py since --store "$TIERS" 2> /dev/null)
     python3 tools/ops/check_tiers.py select --sha "$SHA" ${SINCE:+--since "$SINCE"} --tier "$TIER" --column cpu \
         --out "$RES/tiers" > "$RES/logs/select.log" 2>&1 || { say "selection failed: $(tail -n 5 "$RES/logs/select.log")"; exit 2; }
     grep -v '^  SELECT ' "$RES/logs/select.log" | while IFS= read -r l; do say "$l"; done
-    SEL_FILE="$RES/tiers/native.txt"; ADAPTERS_SEL=$(tr -d ' \n' < "$RES/tiers/adapters.txt"); TOOLS_LIST="$RES/tiers/tools.txt"
-    # THE LIGHT FORMS TIER (lane w18-stub, 2026-12-12; tools/ops/adapter_forms.sh): the selected adapters' forms tests
-    # over the stub core library (no build lock, no core). Lane w22-tools: a scheduler UNIT (`forms`, queued below)
-    # beside the others, admitted by its memory, and COUNTED in the verdict; it ran first and alone (the whole box at a
-    # few busy cores, up to 1800 s an adapter, before any unit started) and a red forms test was only reported
-    FORMS_SEL=$(tr -d ' \n' < "$RES/tiers/forms.txt" 2> /dev/null)
+    SEL_FILE="$RES/tiers/native.txt"; ADAPTERS_SEL=$(tr -d ' \n' < "$RES/tiers/adapters.txt")
+    # (Removed 2026-12-14, lane w131-tools-off-box: the tiers' tool test files (tiers/tools.txt) and THE LIGHT FORMS
+    # TIER's unit `forms` (tiers/forms.txt, verdict-table/run-forms.txt; lanes w18-stub and w22-tools). Both are our
+    # own tooling's tests and run on the laptop before every push (header).)
 fi
 
 # ---- plan (the steps script's plan step: planned.txt) ----
@@ -256,8 +262,9 @@ if [ "$SUITE" != tools ]; then
 fi
 DO_NATIVE=0; DO_TOOLS=0
 case "$SUITE" in native) DO_NATIVE=1 ;; tools) DO_TOOLS=1 ;; all) DO_NATIVE=1; DO_TOOLS=1 ;; esac
-# a tier runs the tool tests only when it selected some (check_tiers.py select_tools)
-[ "$TIER" = suite ] || [ -s "$TOOLS_LIST" ] || { DO_TOOLS=0; say "tool tests: none selected (no changed tool is named by a test file)"; }
+# A TIER RUNS NO TOOL TESTS (header; AGENTS.md part 5): only the suites tools and all, asked for by name, run them here
+TOOLS_OFF_BOX="not run on a rented box (AGENTS.md part 5); run on the laptop before the push"
+[ "$TIER" = suite ] || { DO_TOOLS=0; say "tools: $TOOLS_OFF_BOX"; }
 
 # ---- THE EVIDENCE TABLE (tools/ops/verdict_table.py): run.txt is what this job compiles and runs ----
 # Every tier keys the rows it considers (the planned native checks; the selected adapters, every adapter for main and
@@ -309,9 +316,6 @@ if [ "$TIER" != suite ]; then
             # the verify units that really run: the release's stale or missing units, or the verify smoke's unit
             # (affected and main) when its row's key moved; none
             PLAN_UNITS=$(tr -d ' \n' < "$EV/run-units.txt")
-            if [ "$TIER" != affected ]; then
-                FORMS_SEL=$(tr -d ' \n' < "$EV/run-forms.txt")   # the forms of the adapters that really run
-            fi
         else
             say "the evidence plan failed (logs/evidence-plan.log): every considered row runs"
         fi
@@ -346,10 +350,10 @@ fi
 # installed here, once, when any unit needs it, and every unit uses that interpreter (MOJOLEARN_TEST_PY); a failed
 # install ends those units NOT RUN with the install's last lines, never a silent skip.
 TEST_ENV_RED=""
-if [ "$DO_TOOLS" = 1 ] || [ -n "$FORMS_SEL" ] || [ -n "$ADAPTERS_SEL" ]; then
+if [ "$DO_TOOLS" = 1 ] || [ -n "$ADAPTERS_SEL" ]; then
     if pixi install --locked -e test > "$RES/logs/pixi-install-test.log" 2>&1 && [ -x "$WT/.pixi/envs/test/bin/python" ]; then
         export MOJOLEARN_TEST_PY="$WT/.pixi/envs/test/bin/python"
-        say "test environment installed once ($MOJOLEARN_TEST_PY): tools, forms and adapters use it"
+        say "test environment installed once ($MOJOLEARN_TEST_PY): the tools (suite) and adapters units use it"
     else
         TEST_ENV_RED="the test environment did not install (logs/pixi-install-test.log): $(tail -n 2 "$RES/logs/pixi-install-test.log" | tr '\n' ' ' | cut -c1-200)"
         say "$TEST_ENV_RED"
@@ -419,12 +423,6 @@ if [ "$DO_TOOLS" = 1 ]; then
     if [ -z "$TEST_ENV_RED" ]; then QUEUE+=("tools	tool-test-file	$(( TT_PEAK * CORES ))")
     else echo "$TEST_ENV_RED" > "$RES/notrun/tools"; fi
 fi
-# THE LIGHT FORMS TIER's unit (FORMS_SEL above): every selected adapter's forms test at once over the stub library; no
-# build lock (it compiles no core); its estimate the measured peak, else 8 GiB (cargo, lake and go builds side by side)
-if [ -n "$FORMS_SEL" ]; then
-    if [ -z "$TEST_ENV_RED" ]; then QUEUE+=("forms	forms	$(peak_of forms $(( 8 * GIB )))")
-    else echo "$TEST_ENV_RED" > "$RES/notrun/forms"; fi
-fi
 
 # run_unit <name>: starts the unit in the background FROM THIS SHELL (UNIT_PID), so this shell reaps it (a container's
 # pid 1 may not reap an orphan, and kill -0 answers for a zombie); the unit is over when $RES/rc/<name> exists
@@ -484,14 +482,6 @@ run_unit() {
                      MOJOLEARN_VERIFY_UNITS="$4" MOJOLEARN_VERIFY_STRICT="$8" bash tools/ops/adapter_tests_job.sh' \
                  "$SHA" "$SINCE" "$TIER" "$ADAPTERS_SEL" "$VERIFY_UNITS" "$RES/tiers/cases" "$RES/adapters" "$LINK_LIB_DIR" \
                  "$VERIFY_STRICT" "$CASE_UNITS") ;;
-        forms)
-            # the light forms tier (QUEUE note): this job's own stub, logs and work trees ($BASE/forms/$TAG: jobs side by
-            # side shared one directory, its rc files, its R library and its stub), the box's one cargo target kept
-            # (lane w32-tools-audit: the job's one test environment, the selected adapters' toolchains installed first,
-            # and a skipped adapter is red: on the box every toolchain is installable)
-            cmd=(env ADAPTER_FORMS_DIR="$BASE/forms/$TAG" ADAPTER_FORMS_RUST_TARGET="$BASE/forms/rust-target"
-                 ADAPTER_FORMS_INSTALL=1 ADAPTER_FORMS_SKIP_RED=1 MOJOLEARN_TEST_PY="${MOJOLEARN_TEST_PY:-}"
-                 bash tools/ops/adapter_forms.sh "$FORMS_SEL") ;;
         libcore-cpu)
             # the CPU column's library first (native_testsuite.sh link_prepare; a `lock` unit, so this job holds the build
             # lock for it), then the linked checks within this unit's reservation
@@ -511,11 +501,9 @@ run_unit() {
                 # (the test environment was installed once by the job before any unit: THE TEST ENVIRONMENT, ONCE)
                 # --filter (NC_FILTER, comma globs) selects tool test files by basename; it was not passed
                 # here, so a filtered tools check ran every file (fx-tooltests, 2026-11-21).
+                # (only the suites tools and all run this unit: a tier runs no tool tests, header)
                 files=()
-                if [ -n "$5" ]; then
-                    # a tier: the tool test files tools/ops/check_tiers.py selected
-                    mapfile -t files < "$5"
-                elif [ "$4" != "*" ]; then
+                if [ "$4" != "*" ]; then
                     IFS=, read -ra globs <<< "$4"
                     for p in tools/test_*.py tools/tests/test_*.py; do
                         for g in "${globs[@]}"; do
@@ -525,7 +513,7 @@ run_unit() {
                     [ "${#files[@]}" -gt 0 ] || { echo "TOOLS: --filter $4 matches no tool test file" >&2; exit 2; }
                 fi
                 MOJOLEARN_TOOL_TESTS_OUT="$2/tools" MOJOLEARN_TEST_PY="${MOJOLEARN_TEST_PY:-$PWD/.pixi/envs/test/bin/python}" MOJOLEARN_TEST_WORKERS="$3" \
-                    bash tools/run_tool_tests.sh "${files[@]}"' "$SRC" "$BASE" "$RES" "$CORES" "$FILTER" "$TOOLS_LIST") ;;
+                    bash tools/run_tool_tests.sh "${files[@]}"' "$SRC" "$BASE" "$RES" "$CORES" "$FILTER") ;;
         *) echo "unknown unit $name" >&2; UNIT_PID=''; return 2 ;;
     esac
     rm -f "$RES/rc/$name"
@@ -694,11 +682,6 @@ say "PARALLEL PLAN: ${#QUEUE[@]} units now$([ "$DO_NATIVE" = 1 ] && echo " + che
     "memory budget $(sched_gib "$BUDGET_KB") GiB of $(sched_gib "$TOTAL_KB") shared by every job on the box; $CORES cores." \
     "Units start as memory frees (waiting, never skipped); busy cores of total every minute with the reason when below 80%"
 sched_loop
-if [ -n "$FORMS_SEL" ]; then
-    # the forms unit's per-adapter logs join the results; its own tree goes (the cargo target directory stays)
-    mkdir -p "$RES/forms" && cp "$BASE/forms/$TAG/logs/"*.log "$RES/forms/" 2> /dev/null
-    rm -rf "$BASE/forms/$TAG"
-fi
 kill "$SAMPLER" 2> /dev/null
 WALL=$(( $(date +%s) - START ))
 BUSY=$(busy_of "$RES/busy_cores.txt")
@@ -857,36 +840,15 @@ if [ -n "$ADAPTERS_SEL" ]; then
         NOTRUN_WHY+=("- adapters: $(why_not_run adapters)")
     fi
 fi
-FT=""; FF=0; FN=0
-if [ -n "$FORMS_SEL" ]; then
-    # the forms unit: one row per selected adapter (adapter_forms.sh's "<adapter>: green | red ... | skipped: ..."
-    # lines); green passed, red failed, a skipped adapter (its toolchain absent on this box) listed, not counted; no rows
-    # at all (the stub did not build, or the unit never ran) = every selected adapter failed or not run
-    fg=$(grep -c -E '^[a-z]+: green' "$RES/logs/forms.log" 2> /dev/null); fr=$(grep -c -E '^[a-z]+: red' "$RES/logs/forms.log" 2> /dev/null)
-    fg=${fg:-0}; fr=${fr:-0}
-    fn=$(tr ',' '\n' <<< "$FORMS_SEL" | grep -c .)
-    if [ $(( fg + fr )) -gt 0 ] || grep -q -E '^[a-z]+: skipped' "$RES/logs/forms.log" 2> /dev/null; then
-        TOTAL=$(( TOTAL + fg + fr )); PASSED=$(( PASSED + fg )); FAILED=$(( FAILED + fr )); FT=$(( fg + fr )); FF=$fr
-        [ "$FT" -gt 0 ] || FT=""   # (every selected adapter skipped: listed, no verdict)
-        PARTS+=("forms over the stub library ($FORMS_SEL): $fg green, $fr red, $(grep -c -E '^[a-z]+: skipped' "$RES/logs/forms.log") skipped")
-        while IFS= read -r l; do FIRST+=("- forms $l"); done < <(grep -E '^[a-z]+: red' "$RES/logs/forms.log" | cut -c1-240)
-    elif [ -f "$RES/rc/forms" ]; then
-        TOTAL=$(( TOTAL + fn )); FAILED=$(( FAILED + fn )); FT=$fn; FF=$fn
-        PARTS+=("forms ($FORMS_SEL): ran (rc $(cat "$RES/rc/forms")) with no adapter row: counted failed")
-        FIRST+=("- forms (rc $(cat "$RES/rc/forms")): $(first_error "$RES/logs/forms.log")")
-    else
-        TOTAL=$(( TOTAL + fn )); NOTRUN=$(( NOTRUN + fn )); FT=$fn; FN=$fn
-        PARTS+=("forms ($FORMS_SEL): not run")
-        NOTRUN_WHY+=("- forms: $(why_not_run forms)")
-    fi
-fi
+# (the forms unit's verdict went with the unit, lane w131-tools-off-box: the forms run on the laptop, header)
 grep -h '^TOOLS: ' "$RES/logs/tools.log" 2> /dev/null | head -n 1 | sed 's/^/- /' > "$RES/tool-notes.txt"
 # (Removed 2026-12-12, lane w32-tools-audit: the carried red rows, counted failed and never rerun. A failed row is never
 # carried now: it runs again in every job until it passes, tools/ops/verdict_table.py plan.)
 # the free disk fell under the floor between stages (FREE DISK above): one red row, its units' reasons under "not run"
 if [ -n "$DISK_RED" ]; then TOTAL=$(( TOTAL + 1 )); FAILED=$(( FAILED + 1 )); FIRST+=("- $DISK_RED"); fi
 if [ "$TIER" = affected ] && [ "$TOTAL" -eq 0 ]; then
-    # the change reaches no check, no library unit, no adapter and no tool test (tiers/selection.txt says why)
+    # the change reaches no check, no library unit and no adapter (tiers/selection.txt says why; a tooling-only change
+    # lands here: its tests are the laptop's)
     RESULT="green"; EXIT=0; PARTS+=("affected: the change reaches nothing this tier runs (tiers/selection.txt)")
 elif [ "$FAILED" -eq 0 ] && [ "$NOTRUN" -eq 0 ] && [ "$TOTAL" -gt 0 ]; then RESULT="green"; EXIT=0
 elif [ "$FAILED" -gt 0 ]; then RESULT="red: $FAILED failed, $NOTRUN not run"; EXIT=1
@@ -906,9 +868,10 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
     echo "result: $RESULT"
     echo "verdict compile: $(part_verdict "$CT" "$CF" "$CN")"
     echo "verdict native: $(part_verdict "$NT" "$NF" "$NN")"
-    echo "verdict tools: $(part_verdict "$TT" "$TF" "$TN")"
+    if [ "$TIER" = suite ]; then echo "verdict tools: $(part_verdict "$TT" "$TF" "$TN")"
+    else echo "verdict tools: $TOOLS_OFF_BOX"; fi
     echo "verdict adapters: $(part_verdict "$AT" "$AF" "$AN")"
-    echo "verdict forms: $(part_verdict "$FT" "$FF" "$FN")"
+    echo "verdict forms: $TOOLS_OFF_BOX (tools/ops/adapter_forms.sh)"
     echo
     for l in "${PARTS[@]}"; do echo "- $l"; done
     if [ "$TIER" != suite ]; then
