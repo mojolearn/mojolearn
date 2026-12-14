@@ -1274,8 +1274,8 @@ def test_the_adapters_toolchains_are_one_copy_and_the_forms_tier_has_the_pinned_
         assert "rustup.rs" not in text and "go.dev/dl" not in text and "apt-get install" not in text, rel
     forms = (ROOT / "tools/ops/adapter_forms.sh").read_text()
     assert 'at_toolchains_install "$ADAPTERS"' in forms
-    wf = (ROOT / ".github/workflows/adapter-tests.yml").read_text()
-    assert "'tools/ops/adapter_toolchains.sh') }}" in wf   # the pinned versions stay in the runners' cache key
+    # (adapter-tests.yml, the runners' end-to-end suites, went 2026-12-14: the forms test is each adapter's test)
+    assert not (ROOT / ".github/workflows/adapter-tests.yml").exists()
 
 
 def test_a_skipped_forms_adapter_is_red_on_a_box(tmp_path):
