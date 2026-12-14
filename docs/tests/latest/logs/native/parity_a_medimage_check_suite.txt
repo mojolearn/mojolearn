@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_medimage_check_suite.mojo 
-    PASS [ 39.661 ] test_medical_image_files
+    PASS [ 77.572 ] test_medical_image_files
 --------
-Summary [ 39.661 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 77.572 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

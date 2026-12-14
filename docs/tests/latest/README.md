@@ -1,17 +1,24 @@
 # Test evidence
 
-This directory shows that commit `6fad60973f70ec4c7e45b1fc8aefe41a9ca592f2` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
+This directory shows that commit `8d7f272a496c4d778b0eb47a024fd96a307f2aaf` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
 the exact code of that commit; the table is written only when every row passes, and it replaces this directory
 whole (older tables are not kept here).
 
-- 911 native checks, 10 language adapters replaying every conformance case, 25 verify rows (25 with a reference not yet recorded)
-- written for: the merge to main of `6fad60973f70ec4c7e45b1fc8aefe41a9ca592f2`
-- the rows were proven at 4 commits
+- 911 native checks, 10 language adapters replaying every conformance case
+- verification is recorded once, at the release: the release's table holds one verify row per library
+  unit, each passed against its recorded reference. Between releases this table holds the verify smoke
+  (`verify-smoke cpu`): the verify lanes of one unit (`kernel`: the smallest unit with a recorded reference, or with a lane when none has one), the verify command's
+  refusals and
+  the tamper check (a lane with one input value moved must differ), so the verify command is shown to
+  work and to be able to fail (unit kernel: 48 lanes: 3 matched, 2 differ (RECORD OWED), 43 owed, 0 refused, 0 unstable; tamper differs (untampered differs))
+- written for: the merge to main of `8d7f272a496c4d778b0eb47a024fd96a307f2aaf`
+- the rows were proven at 5 commits
 
 ## How to read a row
 
-`kind` and `name` say what ran: a native check, an adapter suite, or the verify lanes of one library unit
-(`cpu/<unit>`; at a release also each device column). `verdict` is its result. `key` is a fingerprint of
+`kind` and `name` say what ran: a native check, an adapter suite, the verify smoke (`verify-smoke cpu`), or
+at a release the verify lanes of one library unit (`cpu/<unit>`) and each device column. `verdict` is its
+result. `key` is a fingerprint of
 everything that decides the answer: the check's sources and data, the compiler and its flags, the library
 units it calls. A row's sha is the commit at which that exact code last ran. When a later commit leaves a
 row's inputs unchanged, its key is unchanged and the earlier run still holds, so it is not run again.

@@ -5,7 +5,7 @@ mojolearn configure: header from src/capi, library libmojolearn_core from build/
 gcc -I"/usr/share/R/include" -DNDEBUG -I"src/capi"     -fpic  -g -O2 -ffile-prefix-map=/build/r-base-4A2Reg/r-base-4.1.2=. -fstack-protector-strong -Wformat -Werror=format-security -Wdate-time -D_FORTIFY_SOURCE=2 -g  -c init.c -o init.o
 gcc -I"/usr/share/R/include" -DNDEBUG -I"src/capi"     -fpic  -g -O2 -ffile-prefix-map=/build/r-base-4A2Reg/r-base-4.1.2=. -fstack-protector-strong -Wformat -Werror=format-security -Wdate-time -D_FORTIFY_SOURCE=2 -g  -c mojolearn_glue.c -o mojolearn_glue.o
 gcc -shared -L/usr/lib/R/lib -Wl,-Bsymbolic-functions -flto=auto -ffat-lto-objects -flto=auto -Wl,-z,relro -o mojolearn.so init.o mojolearn_glue.o -Lbuild/capi -Wl,--disable-new-dtags -Wl,-rpath,build/capi -Wl,-rpath,.pixi/envs/default/lib -lmojolearn_core -L/usr/lib/R/lib -lR
-installing to /root/mojolearn/box-out/nvc-cpuchk-20261214T123247Z-7efce3/adapters.work/rlib/00LOCK-mojolearn/00new/mojolearn/libs
+installing to /root/mojolearn/box-out/nvc-cpuchk-20261214T143959Z-0730d5/adapters.work/rlib/00LOCK-mojolearn/00new/mojolearn/libs
 ** R
 ** inst
 ** byte-compile and prepare package for lazy loading
@@ -20,15 +20,16 @@ installing to /root/mojolearn/box-out/nvc-cpuchk-20261214T123247Z-7efce3/adapter
 ✔ | F W S  OK | Context
 
 ⠏ |         0 | abi10                                                           
+⠙ |         2 | abi10                                                           
 ⠹ |         3 | abi10                                                           
-⠇ |         9 | abi10                                                           
+⠏ |        10 | abi10                                                           
 ⠸ |        14 | abi10                                                           
 ⠧ |        18 | abi10                                                           
 ⠹ |        23 | abi10                                                           
-⠼ |        35 | abi10                                                           
+⠸ |        34 | abi10                                                           
 ⠴ |        46 | abi10                                                           
 ⠧ |        48 | abi10                                                           
-⠹ |        63 | abi10                                                           
+⠙ |        62 | abi10                                                           
 ⠧ |        68 | abi10                                                           
 ⠇ |        69 | abi10                                                           
 ⠼ |        75 | abi10                                                           
@@ -43,243 +44,242 @@ cases X 563
 cases M 1249
 skipped 233
 
-⠇ |         9 | conformance                                                     
-⠇ |        19 | conformance                                                     
+⠧ |        18 | conformance                                                     
 ⠦ |        37 | conformance                                                     
-⠹ |        63 | conformance                                                     
+⠋ |        61 | conformance                                                     
 ⠇ |        89 | conformance                                                     
-⠋ |       121 | conformance                                                     
-⠹ |       143 | conformance                                                     
+⠇ |       119 | conformance                                                     
+⠼ |       145 | conformance                                                     
 ⠋ |       161 | conformance                                                     
-⠼ |       175 | conformance                                                     
-⠧ |       198 | conformance                                                     
-⠋ |       221 | conformance                                                     
-⠹ |       243 | conformance                                                     
-⠹ |       273 | conformance                                                     
-⠼ |       295 | conformance                                                     
-⠋ |       311 | conformance                                                     
-⠦ |       337 | conformance                                                     
-⠋ |       361 | conformance                                                     
-⠸ |       384 | conformance                                                     
-⠼ |       405 | conformance                                                     
-⠹ |       423 | conformance                                                     
-⠦ |       437 | conformance                                                     
-⠹ |       453 | conformance                                                     
-⠋ |     1 460 | conformance                                                     
+⠹ |       183 | conformance                                                     
+⠹ |       193 | conformance                                                     
+⠧ |       218 | conformance                                                     
+⠦ |       237 | conformance                                                     
+⠹ |       263 | conformance                                                     
+⠹ |       283 | conformance                                                     
+⠇ |       299 | conformance                                                     
+⠇ |       319 | conformance                                                     
+⠼ |       345 | conformance                                                     
+⠼ |       365 | conformance                                                     
+⠼ |       385 | conformance                                                     
+⠋ |       411 | conformance                                                     
+⠇ |       429 | conformance                                                     
+⠦ |       447 | conformance                                                     
+⠧ |     1 457 | conformance                                                     
 ⠙ |     1 461 | conformance                                                     
 ⠦ |     1 476 | conformance                                                     
-⠹ |     1 492 | conformance                                                     
-⠼ |     2 503 | conformance                                                     
-⠏ |     2 508 | conformance                                                     
-⠼ |     2 513 | conformance                                                     
-⠧ |     2 526 | conformance                                                     
+⠇ |     1 488 | conformance                                                     
+⠸ |     2 502 | conformance                                                     
+⠹ |     2 511 | conformance                                                     
+⠼ |     2 523 | conformance                                                     
+⠋ |     2 529 | conformance                                                     
 ⠙ |     2 540 | conformance                                                     
 ⠦ |     2 545 | conformance                                                     
-⠴ |     2 554 | conformance                                                     
-⠏ |     2 558 | conformance                                                     
+⠇ |     2 547 | conformance                                                     
+⠦ |     2 555 | conformance                                                     
+⠙ |     2 560 | conformance                                                     
+⠦ |     2 565 | conformance                                                     
 ⠋ |     2 569 | conformance                                                     
+⠸ |     2 572 | conformance                                                     
 ⠦ |     2 575 | conformance                                                     
+⠼ |     2 583 | conformance                                                     
 ⠴ |     2 584 | conformance                                                     
-⠸ |     2 592 | conformance                                                     
-⠇ |     2 597 | conformance                                                     
-⠴ |     2 604 | conformance                                                     
-⠙ |     2 610 | conformance                                                     
-⠙ |     2 620 | conformance                                                     
+⠼ |     2 593 | conformance                                                     
+⠸ |     2 602 | conformance                                                     
+⠇ |     2 607 | conformance                                                     
+⠸ |     2 612 | conformance                                                     
 ⠇ |     2 627 | conformance                                                     
-⠇ |     2 637 | conformance                                                     
-⠼ |     2 643 | conformance                                                     
-⠏ |     2 648 | conformance                                                     
+⠏ |     2 638 | conformance                                                     
 ⠴ |     2 654 | conformance                                                     
-⠇ |     2 657 | conformance                                                     
-⠹ |     2 661 | conformance                                                     
-⠴ |     2 664 | conformance                                                     
+⠏ |     2 658 | conformance                                                     
+⠸ |     2 662 | conformance                                                     
+⠦ |     2 665 | conformance                                                     
 ⠋ |     2 669 | conformance                                                     
 ⠴ |     2 674 | conformance                                                     
 ⠏ |     2 678 | conformance                                                     
-⠋ |     2 689 | conformance                                                     
-⠙ |     2 700 | conformance                                                     
-⠦ |     2 705 | conformance                                                     
-⠏ |     2 708 | conformance                                                     
-⠙ |     2 720 | conformance                                                     
-⠼ |     2 733 | conformance                                                     
-⠋ |     2 749 | conformance                                                     
-⠙ |     2 770 | conformance                                                     
-⠇ |     2 777 | conformance                                                     
-⠏ |     2 788 | conformance                                                     
-⠼ |     2 793 | conformance                                                     
-⠙ |     2 800 | conformance                                                     
-⠧ |     2 806 | conformance                                                     
-⠇ |     2 817 | conformance                                                     
-⠼ |     2 833 | conformance                                                     
-⠸ |     2 852 | conformance                                                     
-⠴ |     2 864 | conformance                                                     
-⠧ |     2 876 | conformance                                                     
-⠋ |     2 889 | conformance                                                     
-⠹ |     2 901 | conformance                                                     
-⠧ |     2 916 | conformance                                                     
-⠇ |     2 927 | conformance                                                     
+⠇ |     2 697 | conformance                                                     
+⠸ |     2 702 | conformance                                                     
+⠧ |     2 706 | conformance                                                     
+⠧ |     2 716 | conformance                                                     
+⠇ |     2 727 | conformance                                                     
+⠋ |     2 739 | conformance                                                     
+⠙ |     2 760 | conformance                                                     
+⠹ |     2 771 | conformance                                                     
+⠇ |     2 787 | conformance                                                     
+⠋ |     2 799 | conformance                                                     
+⠸ |     2 812 | conformance                                                     
+⠼ |     2 823 | conformance                                                     
+⠴ |     2 844 | conformance                                                     
+⠹ |     2 861 | conformance                                                     
+⠦ |     2 875 | conformance                                                     
+⠙ |     2 890 | conformance                                                     
+⠼ |     2 903 | conformance                                                     
+⠦ |     2 915 | conformance                                                     
+⠴ |     2 924 | conformance                                                     
 ⠙ |     2 930 | conformance                                                     
 ⠇ |     2 937 | conformance                                                     
 ⠧ |     2 946 | conformance                                                     
-⠼ |     2 953 | conformance                                                     
-⠙ |     2 970 | conformance                                                     
-⠋ |     2 979 | conformance                                                     
+⠇ |     2 957 | conformance                                                     
+⠸ |     2 972 | conformance                                                     
 ⠧ |     2 986 | conformance                                                     
-⠼ |     2 993 | conformance                                                     
 ⠴ |     2 994 | conformance                                                     
 ⠹ |     2 1001 | conformance                                                    
 ⠸ |     2 1002 | conformance                                                    
-⠋ |     2 1009 | conformance                                                    
 ⠙ |     2 1010 | conformance                                                    
 ⠇ |     2 1017 | conformance                                                    
-⠧ |     2 1026 | conformance                                                    
-⠧ |     2 1036 | conformance                                                    
-⠏ |     2 1048 | conformance                                                    
-⠧ |     2 1056 | conformance                                                    
-⠇ |     2 1067 | conformance                                                    
-⠸ |     2 1082 | conformance                                                    
+⠇ |     2 1027 | conformance                                                    
+⠧ |     2 1046 | conformance                                                    
+⠏ |     2 1058 | conformance                                                    
+⠦ |     2 1075 | conformance                                                    
+⠴ |     2 1084 | conformance                                                    
 ⠙ |     2 1090 | conformance                                                    
 ⠇ |     2 1097 | conformance                                                    
-⠧ |     2 1106 | conformance                                                    
-⠏ |     2 1118 | conformance                                                    
+⠸ |     2 1112 | conformance                                                    
 ⠙ |     2 1120 | conformance                                                    
 ⠇ |     2 1127 | conformance                                                    
-⠦ |     2 1145 | conformance                                                    
-⠴ |     2 1174 | conformance                                                    
-⠴ |     2 1204 | conformance                                                    
-⠇ |     2 1227 | conformance                                                    
+⠼ |     2 1153 | conformance                                                    
+⠴ |     2 1184 | conformance                                                    
+⠸ |     2 1212 | conformance                                                    
 ⠼ |     2 1233 | conformance                                                    
-⠴ |     2 1244 | conformance                                                    
-⠦ |     2 1255 | conformance                                                    
-⠼ |     2 1263 | conformance                                                    
+⠹ |     2 1241 | conformance                                                    
+⠋ |     2 1249 | conformance                                                    
+⠇ |     2 1257 | conformance                                                    
 ⠴ |     2 1264 | conformance                                                    
 ⠹ |     2 1271 | conformance                                                    
 ⠸ |     2 1272 | conformance                                                    
 ⠋ |     2 1279 | conformance                                                    
 ⠙ |     2 1280 | conformance                                                    
-⠴ |     2 1284 | conformance                                                    
+⠼ |     2 1283 | conformance                                                    
 ⠇ |     2 1287 | conformance                                                    
 ⠋ |     2 1289 | conformance                                                    
 ⠧ |     2 1296 | conformance                                                    
 ⠼ |     2 1303 | conformance                                                    
-⠸ |     2 1312 | conformance                                                    
-⠹ |     2 1321 | conformance                                                    
-⠋ |     2 1329 | conformance                                                    
-⠦ |     2 1335 | conformance                                                    
-⠙ |     2 1340 | conformance                                                    
-⠇ |     2 1347 | conformance                                                    
-⠦ |     2 1355 | conformance                                                    
-⠼ |     2 1363 | conformance                                                    
+⠹ |     2 1311 | conformance                                                    
+⠋ |     2 1319 | conformance                                                    
+⠏ |     2 1328 | conformance                                                    
+⠧ |     2 1336 | conformance                                                    
+⠼ |     2 1343 | conformance                                                    
+⠋ |     2 1349 | conformance                                                    
+⠇ |     2 1357 | conformance                                                    
 ⠸ |     2 1372 | conformance                                                    
-⠹ |     2 1381 | conformance                                                    
-⠋ |     2 1389 | conformance                                                    
-⠧ |     2 1396 | conformance                                                    
+⠏ |     2 1388 | conformance                                                    
+⠦ |     2 1395 | conformance                                                    
+⠹ |     2 1401 | conformance                                                    
 ⠴ |     2 1404 | conformance                                                    
 ⠏ |     2 1408 | conformance                                                    
 ⠦ |     2 1415 | conformance                                                    
 ⠼ |     2 1423 | conformance                                                    
-⠙ |     2 1430 | conformance                                                    
-⠦ |     2 1435 | conformance                                                    
-⠏ |     2 1448 | conformance                                                    
+⠹ |     2 1431 | conformance                                                    
+⠇ |     2 1437 | conformance                                                    
+⠸ |     2 1442 | conformance                                                    
+⠋ |     2 1449 | conformance                                                    
+⠦ |     2 1455 | conformance                                                    
 ⠹ |     2 1461 | conformance                                                    
+⠧ |     2 1466 | conformance                                                    
 ⠏ |     2 1468 | conformance                                                    
 ⠙ |     2 1470 | conformance                                                    
+⠧ |     2 1476 | conformance                                                    
 ⠇ |     2 1477 | conformance                                                    
-⠸ |     2 1482 | conformance                                                    
-⠇ |     2 1487 | conformance                                                    
+⠙ |     2 1480 | conformance                                                    
+⠼ |     2 1483 | conformance                                                    
+⠧ |     2 1486 | conformance                                                    
+⠋ |     2 1489 | conformance                                                    
 ⠼ |     2 1493 | conformance                                                    
-⠹ |     2 1501 | conformance                                                    
-⠧ |     2 1506 | conformance                                                    
-⠋ |     2 1519 | conformance                                                    
+⠙ |     2 1500 | conformance                                                    
+⠼ |     2 1503 | conformance                                                    
+⠦ |     2 1505 | conformance                                                    
+⠋ |     2 1509 | conformance                                                    
+⠦ |     2 1515 | conformance                                                    
+⠸ |     2 1522 | conformance                                                    
 ⠏ |     2 1528 | conformance                                                    
-⠙ |     2 1540 | conformance                                                    
-⠋ |     2 1549 | conformance                                                    
+⠇ |     2 1537 | conformance                                                    
+⠼ |     2 1543 | conformance                                                    
+⠙ |     2 1550 | conformance                                                    
+⠴ |     2 1554 | conformance                                                    
 ⠏ |     2 1558 | conformance                                                    
 ⠦ |     2 1565 | conformance                                                    
 ⠧ |     2 1566 | conformance                                                    
 ⠼ |     2 1573 | conformance                                                    
 ⠙ |     2 1580 | conformance                                                    
 ⠇ |     2 1587 | conformance                                                    
-⠏ |     2 1598 | conformance                                                    
+⠧ |     2 1596 | conformance                                                    
 ⠋ |     2 1609 | conformance                                                    
-⠸ |     2 1622 | conformance                                                    
-⠙ |     2 1630 | conformance                                                    
+⠋ |     2 1619 | conformance                                                    
+⠇ |     2 1627 | conformance                                                    
+⠇ |     2 1637 | conformance                                                    
 ⠴ |     2 1644 | conformance                                                    
-⠏ |     2 1648 | conformance                                                    
-⠸ |     2 1652 | conformance                                                    
-⠇ |     2 1657 | conformance                                                    
+⠙ |     2 1650 | conformance                                                    
+⠦ |     2 1655 | conformance                                                    
 ⠏ |     2 1658 | conformance                                                    
-⠸ |     2 1662 | conformance                                                    
-⠧ |     2 1666 | conformance                                                    
-⠼ |     2 1673 | conformance                                                    
+⠦ |     2 1665 | conformance                                                    
 ⠴ |     2 1674 | conformance                                                    
-⠙ |     2 1680 | conformance                                                    
+⠹ |     2 1681 | conformance                                                    
 ⠸ |     2 1682 | conformance                                                    
 ⠋ |     2 1689 | conformance                                                    
-⠧ |     2 1696 | conformance                                                    
-⠼ |     2 1703 | conformance                                                    
-⠼ |     2 1713 | conformance                                                    
+⠴ |     2 1694 | conformance                                                    
+⠧ |     2 1706 | conformance                                                    
 ⠋ |     2 1719 | conformance                                                    
 ⠧ |     2 1726 | conformance                                                    
 ⠼ |     2 1733 | conformance                                                    
 ⠙ |     2 1740 | conformance                                                    
 ⠇ |     2 1747 | conformance                                                    
-⠦ |     2 1755 | conformance                                                    
-⠼ |     2 1763 | conformance                                                    
+⠴ |     2 1754 | conformance                                                    
+⠹ |     2 1761 | conformance                                                    
 ⠏ |     2 1768 | conformance                                                    
-⠧ |     2 1776 | conformance                                                    
-⠋ |     2 1789 | conformance                                                    
-⠧ |     2 1796 | conformance                                                    
-⠴ |     2 1804 | conformance                                                    
+⠼ |     2 1783 | conformance                                                    
+⠙ |     2 1790 | conformance                                                    
+⠏ |     2 1798 | conformance                                                    
 ⠙ |     2 1810 | conformance                                                    
-⠋ |     2 1819 | conformance                                                    
-⠧ |     2 1826 | conformance                                                    
+⠸ |     2 1822 | conformance                                                    
+⠦ |     2 1835 | conformance                                                    
 ⠏ |     2 1838 | conformance                                                    
-⠹ |     2 1851 | conformance                                                    
-⠏ |     2 1858 | conformance                                                    
+⠋ |     2 1849 | conformance                                                    
+⠴ |     2 1854 | conformance                                                    
 ⠹ |     2 1861 | conformance                                                    
 ⠏ |     2 1868 | conformance                                                    
-⠧ |     2 1876 | conformance                                                    
-⠙ |     2 1890 | conformance                                                    
-⠇ |     2 1897 | conformance                                                    
-⠼ |     2 1903 | conformance                                                    
-⠼ |     2 1913 | conformance                                                    
-⠹ |     2 1921 | conformance                                                    
-⠙ |     2 1930 | conformance                                                    
-⠹ |     2 1941 | conformance                                                    
-⠴ |     2 1954 | conformance                                                    
-⠇ |     2 1967 | conformance                                                    
-⠇ |     2 1977 | conformance                                                    
-⠙ |     2 1990 | conformance                                                    
-⠏ |     2 1998 | conformance                                                    
-⠇ |     2 2007 | conformance                                                    
-⠏ |     2 2018 | conformance                                                    
-⠇ |     2 2027 | conformance                                                    
-⠴ |     2 2034 | conformance                                                    
-⠴ |     2 2044 | conformance                                                    
-⠦ |     2 2055 | conformance                                                    
-⠸ |     2 2062 | conformance                                                    
+⠸ |     2 1882 | conformance                                                    
+⠹ |     2 1891 | conformance                                                    
+⠏ |     2 1898 | conformance                                                    
+⠦ |     2 1905 | conformance                                                    
+⠸ |     2 1912 | conformance                                                    
+⠇ |     2 1917 | conformance                                                    
+⠇ |     2 1927 | conformance                                                    
+⠇ |     2 1937 | conformance                                                    
+⠧ |     2 1946 | conformance                                                    
+⠇ |     2 1957 | conformance                                                    
+⠏ |     2 1968 | conformance                                                    
+⠏ |     2 1978 | conformance                                                    
+⠹ |     2 1991 | conformance                                                    
+⠼ |     2 2003 | conformance                                                    
+⠏ |     2 2008 | conformance                                                    
+⠙ |     2 2020 | conformance                                                    
+⠸ |     2 2032 | conformance                                                    
+⠹ |     2 2041 | conformance                                                    
+⠼ |     2 2053 | conformance                                                    
+⠹ |     2 2061 | conformance                                                    
 ⠋ |     2 2069 | conformance                                                    
 ⠏ |     2 2078 | conformance                                                    
-⠼ |     2 2083 | conformance                                                    
-⠦ |     2 2095 | conformance                                                    
-⠧ |     2 2106 | conformance                                                    
-⠏ |     2 2118 | conformance                                                    
-⠇ |     2 2127 | conformance                                                    
+⠴ |     2 2084 | conformance                                                    
+⠋ |     2 2099 | conformance                                                    
+⠋ |     2 2109 | conformance                                                    
+⠇ |     2 2117 | conformance                                                    
+⠦ |     2 2125 | conformance                                                    
 ⠏ |     2 2138 | conformance                                                    
 ⠴ |     2 2154 | conformance                                                    
-⠇ |     2 2167 | conformance                                                    
-⠧ |     2 2176 | conformance                                                    
+⠧ |     2 2166 | conformance                                                    
+⠼ |     2 2173 | conformance                                                    
 ⠧ |     2 2186 | conformance                                                    
-⠴ |     2 2194 | conformance                                                    
+⠋ |     2 2199 | conformance                                                    
 ⠹ |     2 2201 | conformance                                                    
 ⠏ |     2 2208 | conformance                                                    
-⠹ |     2 2221 | conformance                                                    
-⠹ |     2 2231 | conformance                                                    
+⠇ |     2 2217 | conformance                                                    
+⠧ |     2 2226 | conformance                                                    
+⠋ |     2 2239 | conformance                                                    
 ⠹ |     2 2241 | conformance                                                    
 ⠏ |     2 2248 | conformance                                                    
 ⠋ |     2 2249 | conformance                                                    
 ⠧ |     2 2256 | conformance                                                    
+⠋ |     2 2259 | conformance                                                    
 ⠦ |     2 2265 | conformance                                                    
 ⠸ |     2 2272 | conformance                                                    
 ⠼ |     2 2273 | conformance                                                    
@@ -290,25 +290,22 @@ skipped 233
 ⠧ |     2 2296 | conformance                                                    
 ⠇ |     2 2297 | conformance                                                    
 ⠴ |     2 2304 | conformance                                                    
-⠧ |     2 2306 | conformance                                                    
-⠼ |     2 2313 | conformance                                                    
+⠋ |     2 2309 | conformance                                                    
+⠴ |     2 2314 | conformance                                                    
 ⠹ |     2 2321 | conformance                                                    
 ⠏ |     2 2328 | conformance                                                    
 ⠇ |     2 2337 | conformance                                                    
 ⠴ |     2 2344 | conformance                                                    
-⠸ |     2 2362 | conformance                                                    
-⠏ |     2 2378 | conformance                                                    
-⠋ |     2 2399 | conformance                                                    
-⠋ |     2 2419 | conformance                                                    
-⠧ |     2 2436 | conformance                                                    
-⠇ |     2 2447 | conformance                                                    
-⠋ |     2 2459 | conformance                                                    
-⠹ |     2 2471 | conformance                                                    
+⠋ |     2 2369 | conformance                                                    
+⠴ |     2 2394 | conformance                                                    
+⠧ |     2 2426 | conformance                                                    
+⠦ |     2 2445 | conformance                                                    
+⠴ |     2 2464 | conformance                                                    
 ⠧ |     2 2486 | conformance                                                    
-⠏ |     2 2508 | conformance                                                    
-⠼ |     2 2533 | conformance                                                    
-⠼ |     2 2553 | conformance                                                    
-✔ |     2 2574 | conformance [79.4s]
+⠦ |     2 2515 | conformance                                                    
+⠧ |     2 2546 | conformance                                                    
+⠧ |     2 2566 | conformance                                                    
+✔ |     2 2574 | conformance [78.4s]
 ────────────────────────────────────────────────────────────────────────────────
 Skip (test-conformance.R:157:3): ABI 10: an estimator with GPU kernels only constructs on a CPU library and its fit is refused
 Reason: no gpu_only case, or this library is a GPU column
@@ -321,164 +318,161 @@ Reason: empty test
 ✔ |         9 | folds
 
 ⠏ |         0 | frames                                                          
-⠧ |         8 | frames                                                          
-⠏ |        20 | frames                                                          
-⠙ |        22 | frames                                                          
+⠋ |        11 | frames                                                          
+⠋ |        21 | frames                                                          
 ⠇ |        29 | frames                                                          
 ⠋ |        31 | frames                                                          
 ⠋ |        41 | frames                                                          
 ⠴ |        66 | frames                                                          
-✔ |        83 | frames [1.0s]
+✔ |        83 | frames [0.9s]
 
 ⠏ |         0 | function-conformance                                            
-⠸ |        34 | function-conformance                                            
-⠴ |       106 | function-conformance                                            
-⠴ |       166 | function-conformance                                            
-⠼ |       225 | function-conformance                                            
-⠦ |       287 | function-conformance                                            
-⠧ |       348 | function-conformance                                            
-⠧ |       418 | function-conformance                                            
-⠋ |       491 | function-conformance                                            
-⠏ |       560 | function-conformance                                            
-⠦ |       637 | function-conformance                                            
-⠼ |       705 | function-conformance                                            
+⠧ |        38 | function-conformance                                            
+⠹ |       113 | function-conformance                                            
+⠴ |       176 | function-conformance                                            
+⠴ |       246 | function-conformance                                            
+⠏ |       330 | function-conformance                                            
+⠙ |       392 | function-conformance                                            
+⠹ |       463 | function-conformance                                            
+⠴ |       536 | function-conformance                                            
+⠙ |       622 | function-conformance                                            
+⠙ |       692 | function-conformance                                            
 ⠧ |       768 | function-conformance                                            
-⠼ |       845 | function-conformance                                            
-⠋ |       911 | function-conformance                                            
-⠙ |       962 | function-conformance                                            
-⠸ |       1034 | function-conformance                                           
-⠙ |       1112 | function-conformance                                           
-⠴ |       1186 | function-conformance                                           
-⠴ |     3 1263 | function-conformance                                           
-⠏ |     5 1345 | function-conformance                                           
-⠏ |     5 1415 | function-conformance                                           
-⠹ |     5 1468 | function-conformance                                           
-⠏ |     5 1495 | function-conformance                                           
-⠏ |     5 1515 | function-conformance                                           
-⠴ |     5 1551 | function-conformance                                           
-⠹ |     6 1617 | function-conformance                                           
-⠏ |     6 1674 | function-conformance                                           
-⠴ |     6 1750 | function-conformance                                           
-⠧ |     7 1841 | function-conformance                                           
-⠇ |     7 1922 | function-conformance                                           
-⠋ |     8 2003 | function-conformance                                           
-⠧ |     8 2040 | function-conformance                                           
-⠏ |     8 2122 | function-conformance                                           
-⠏ |     8 2202 | function-conformance                                           
-⠙ |     9 2283 | function-conformance                                           
-⠙ |     9 2373 | function-conformance                                           
+⠧ |       858 | function-conformance                                            
+⠏ |       930 | function-conformance                                            
+⠙ |       1002 | function-conformance                                           
+⠙ |       1082 | function-conformance                                           
+⠦ |       1157 | function-conformance                                           
+⠧ |     2 1226 | function-conformance                                           
+⠋ |     5 1306 | function-conformance                                           
+⠦ |     5 1382 | function-conformance                                           
+⠋ |     5 1446 | function-conformance                                           
+⠦ |     5 1482 | function-conformance                                           
+⠇ |     5 1504 | function-conformance                                           
+⠏ |     5 1525 | function-conformance                                           
+⠧ |     5 1563 | function-conformance                                           
+⠦ |     6 1611 | function-conformance                                           
+⠦ |     6 1661 | function-conformance                                           
+⠦ |     6 1721 | function-conformance                                           
+⠸ |     6 1808 | function-conformance                                           
+⠸ |     7 1877 | function-conformance                                           
+⠴ |     7 1959 | function-conformance                                           
+⠏ |     8 2022 | function-conformance                                           
+⠧ |     8 2100 | function-conformance                                           
+⠇ |     8 2171 | function-conformance                                           
+⠦ |     8 2249 | function-conformance                                           
+⠧ |     9 2329 | function-conformance                                           
 ⠇ |     10 2379 | function-conformance                                          
-⠸ |     13 2451 | function-conformance                                          
-⠴ |     13 2533 | function-conformance                                          
-⠏ |     13 2607 | function-conformance                                          
-⠼ |     13 2682 | function-conformance                                          
-⠧ |     15 2753 | function-conformance                                          
-⠧ |     15 2833 | function-conformance                                          
-⠸ |     16 2888 | function-conformance                                          
-⠏ |     20 2950 | function-conformance                                          
-⠋ |     23 3008 | function-conformance                                          
-⠸ |     32 3082 | function-conformance                                          
-⠋ |     32 3159 | function-conformance                                          
-⠧ |     32 3236 | function-conformance                                          
-⠸ |     34 3280 | function-conformance                                          
-⠧ |     34 3304 | function-conformance                                          
-⠏ |     35 3355 | function-conformance                                          
-⠦ |     39 3428 | function-conformance                                          
-⠴ |     40 3506 | function-conformance                                          
-⠦ |     45 3572 | function-conformance                                          
-⠹ |     45 3648 | function-conformance                                          
-⠴ |     45 3721 | function-conformance                                          
-⠧ |     46 3782 | function-conformance                                          
-⠋ |   2 46 3853 | function-conformance                                          
-⠇ |   2 47 3930 | function-conformance                                          
-⠙ |   2 48 3992 | function-conformance                                          
-⠴ |   2 48 4056 | function-conformance                                          
-⠼ |   2 49 4134 | function-conformance                                          
-⠴ |   2 49 4215 | function-conformance                                          
-⠦ |   2 49 4266 | function-conformance                                          
-⠧ |   2 49 4357 | function-conformance                                          
-⠏ |   2 49 4389 | function-conformance                                          
-⠼ |   2 49 4424 | function-conformance                                          
-⠴ |   2 49 4475 | function-conformance                                          
-⠙ |   2 50 4530 | function-conformance                                          
-⠹ |   2 51 4600 | function-conformance                                          
-⠴ |   2 59 4675 | function-conformance                                          
-⠇ |   2 62 4725 | function-conformance                                          
-⠙ |   2 69 4801 | function-conformance                                          
-⠏ |   2 71 4867 | function-conformance                                          
-⠹ |   2 71 4940 | function-conformance                                          
-⠼ |   2 73 5020 | function-conformance                                          
-⠏ |   2 73 5085 | function-conformance                                          
+⠧ |     11 2447 | function-conformance                                          
+⠼ |     13 2522 | function-conformance                                          
+⠹ |     13 2590 | function-conformance                                          
+⠇ |     13 2666 | function-conformance                                          
+⠹ |     14 2739 | function-conformance                                          
+⠦ |     15 2812 | function-conformance                                          
+⠦ |     15 2862 | function-conformance                                          
+⠼ |     19 2926 | function-conformance                                          
+⠏ |     23 2977 | function-conformance                                          
+⠦ |     26 3041 | function-conformance                                          
+⠹ |     32 3121 | function-conformance                                          
+⠦ |     32 3195 | function-conformance                                          
+⠹ |     34 3259 | function-conformance                                          
+⠹ |     34 3299 | function-conformance                                          
+⠼ |     35 3330 | function-conformance                                          
+⠏ |     39 3401 | function-conformance                                          
+⠧ |     39 3479 | function-conformance                                          
+⠋ |     41 3550 | function-conformance                                          
+⠙ |     45 3617 | function-conformance                                          
+⠦ |     45 3692 | function-conformance                                          
+⠦ |     46 3761 | function-conformance                                          
+⠙ |   2 46 3834 | function-conformance                                          
+⠇ |   2 46 3911 | function-conformance                                          
+⠏ |   2 48 3990 | function-conformance                                          
+⠼ |   2 48 4055 | function-conformance                                          
+⠦ |   2 49 4136 | function-conformance                                          
+⠼ |   2 49 4214 | function-conformance                                          
+⠹ |   2 49 4262 | function-conformance                                          
+⠸ |   2 49 4353 | function-conformance                                          
+⠴ |   2 49 4385 | function-conformance                                          
+⠸ |   2 49 4423 | function-conformance                                          
+⠧ |   2 49 4467 | function-conformance                                          
+⠏ |   2 50 4528 | function-conformance                                          
+⠦ |   2 52 4603 | function-conformance                                          
+⠹ |   2 59 4672 | function-conformance                                          
+⠼ |   2 65 4738 | function-conformance                                          
+⠸ |   2 69 4803 | function-conformance                                          
+⠸ |   2 71 4871 | function-conformance                                          
+⠴ |   2 71 4953 | function-conformance                                          
+⠏ |   2 73 5035 | function-conformance                                          
+⠹ |   2 73 5058 | function-conformance                                          
+⠇ |   2 73 5074 | function-conformance                                          
+⠏ |   2 73 5095 | function-conformance                                          
 ⠴ |   2 73 5131 | function-conformance                                          
-⠇ |   2 73 5174 | function-conformance                                          
+⠙ |   2 73 5147 | function-conformance                                          
+⠴ |   2 73 5171 | function-conformance                                          
+⠦ |   2 73 5192 | function-conformance                                          
+⠦ |   2 73 5202 | function-conformance                                          
 ⠋ |   2 73 5216 | function-conformance                                          
-⠼ |   2 73 5270 | function-conformance                                          
-⠹ |   2 74 5337 | function-conformance                                          
-⠏ |   2 74 5424 | function-conformance                                          
-⠸ |   2 74 5448 | function-conformance                                          
-⠇ |   2 74 5463 | function-conformance                                          
-⠏ |   2 74 5484 | function-conformance                                          
-⠸ |   2 74 5498 | function-conformance                                          
+⠏ |   2 73 5235 | function-conformance                                          
+⠸ |   2 73 5249 | function-conformance                                          
+⠙ |   2 73 5277 | function-conformance                                          
+⠴ |   2 73 5311 | function-conformance                                          
+⠴ |   2 74 5390 | function-conformance                                          
+⠴ |   2 74 5470 | function-conformance                                          
 ⠧ |   2 74 5532 | function-conformance                                          
-⠹ |   2 74 5567 | function-conformance                                          
-⠦ |   2 74 5601 | function-conformance                                          
-⠦ |   2 74 5631 | function-conformance                                          
-⠦ |   2 74 5651 | function-conformance                                          
+⠏ |   2 74 5614 | function-conformance                                          
 ⠦ |   2 74 5681 | function-conformance                                          
-⠹ |   2 74 5707 | function-conformance                                          
-⠴ |   2 74 5740 | function-conformance                                          
-⠧ |   2 74 5782 | function-conformance                                          
-⠴ |   2 86 5838 | function-conformance                                          
-⠼ |   2 98 5895 | function-conformance                                          
-⠇ |   2 109 5968 | function-conformance                                         
-⠴ |   2 109 6055 | function-conformance                                         
-⠸ |   2 109 6153 | function-conformance                                         
-⠹ |   2 109 6252 | function-conformance                                         
+⠹ |   2 74 5757 | function-conformance                                          
+⠋ |   2 79 5810 | function-conformance                                          
+⠧ |   2 86 5870 | function-conformance                                          
+⠇ |   2 109 5928 | function-conformance                                         
+⠧ |   2 109 6017 | function-conformance                                         
+⠇ |   2 109 6118 | function-conformance                                         
+⠴ |   2 109 6205 | function-conformance                                         
 ⠋ |   2 109 6300 | function-conformance                                         
 ⠦ |   2 109 6336 | function-conformance                                         
 ⠴ |   2 109 6355 | function-conformance                                         
 ⠹ |   2 109 6392 | function-conformance                                         
-⠸ |   2 109 6453 | function-conformance                                         
-⠇ |   2 109 6548 | function-conformance                                         
+⠋ |   2 109 6460 | function-conformance                                         
+⠹ |   2 109 6552 | function-conformance                                         
 ⠸ |   2 109 6663 | function-conformance                                         
-⠧ |   2 109 6737 | function-conformance                                         
-⠦ |   2 109 6836 | function-conformance                                         
-⠹ |   2 109 6932 | function-conformance                                         
-⠴ |   2 109 7035 | function-conformance                                         
-⠧ |   2 109 7127 | function-conformance                                         
-⠙ |   2 109 7221 | function-conformance                                         
-⠧ |   2 109 7297 | function-conformance                                         
-⠏ |   2 111 7347 | function-conformance                                         
-⠦ |   2 111 7374 | function-conformance                                         
+⠇ |   2 109 6748 | function-conformance                                         
+⠇ |   2 109 6848 | function-conformance                                         
+⠏ |   2 109 6949 | function-conformance                                         
+⠋ |   2 109 7050 | function-conformance                                         
+⠼ |   2 109 7144 | function-conformance                                         
+⠴ |   2 109 7235 | function-conformance                                         
+⠏ |   2 109 7309 | function-conformance                                         
+⠙ |   2 111 7349 | function-conformance                                         
+⠙ |   2 111 7379 | function-conformance                                         
 ⠇ |   2 111 7426 | function-conformance                                         
-⠼ |   2 111 7452 | function-conformance                                         
-⠇ |   2 112 7515 | function-conformance                                         
-⠼ |   2 112 7591 | function-conformance                                         
-⠸ |   2 113 7659 | function-conformance                                         
-⠴ |   2 123 7731 | function-conformance                                         
-⠸ |   2 123 7819 | function-conformance                                         
-⠙ |   2 123 7887 | function-conformance                                         
-⠹ |   2 123 7978 | function-conformance                                         
-⠴ |   2 123 8051 | function-conformance                                         
-⠦ |   2 124 8141 | function-conformance                                         
+⠏ |   2 111 7467 | function-conformance                                         
+⠧ |   2 112 7514 | function-conformance                                         
+⠋ |   2 112 7587 | function-conformance                                         
+⠹ |   2 113 7658 | function-conformance                                         
+⠹ |   2 123 7718 | function-conformance                                         
+⠦ |   2 123 7812 | function-conformance                                         
+⠴ |   2 123 7881 | function-conformance                                         
+⠼ |   2 123 7960 | function-conformance                                         
+⠹ |   2 123 8038 | function-conformance                                         
+⠸ |   2 124 8138 | function-conformance                                         
 ⠇ |   2 124 8223 | function-conformance                                         
-⠴ |   2 124 8310 | function-conformance                                         
-⠙ |   2 126 8384 | function-conformance                                         
-⠦ |   2 126 8469 | function-conformance                                         
-⠇ |   2 128 8559 | function-conformance                                         
-⠸ |   2 130 8642 | function-conformance                                         
-⠇ |   2 131 8676 | function-conformance                                         
-⠼ |   2 131 8762 | function-conformance                                         
-⠇ |   2 134 8803 | function-conformance                                         
-⠙ |   2 134 8856 | function-conformance                                         
-⠏ |   2 134 8944 | function-conformance                                         
-⠦ |   2 135 9010 | function-conformance                                         
-⠹ |   2 135 9056 | function-conformance                                         
-⠴ |   2 135 9099 | function-conformance                                         
-⠴ |   2 135 9149 | function-conformance                                         
-⠇ |   2 135 9242 | function-conformance                                         
-⠧ |   2 139 9317 | function-conformance                                         
-✔ |   2 142 9360 | function-conformance [15.1s]
+⠇ |   2 124 8313 | function-conformance                                         
+⠼ |   2 126 8397 | function-conformance                                         
+⠦ |   2 127 8488 | function-conformance                                         
+⠏ |   2 129 8579 | function-conformance                                         
+⠏ |   2 130 8648 | function-conformance                                         
+⠏ |   2 131 8687 | function-conformance                                         
+⠇ |   2 131 8776 | function-conformance                                         
+⠇ |   2 134 8813 | function-conformance                                         
+⠴ |   2 134 8870 | function-conformance                                         
+⠏ |   2 134 8964 | function-conformance                                         
+⠋ |   2 135 9034 | function-conformance                                         
+⠹ |   2 135 9076 | function-conformance                                         
+⠦ |   2 135 9130 | function-conformance                                         
+⠼ |   2 135 9228 | function-conformance                                         
+⠦ |   2 135 9310 | function-conformance                                         
+⠹ |   2 141 9350 | function-conformance                                         
+✔ |   2 142 9360 | function-conformance [15.0s]
 ────────────────────────────────────────────────────────────────────────────────
 Skip (test-function-conformance.R:246:5): function check replays its conformance cases
 Reason: check takes 2 arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not replayed
@@ -946,7 +940,8 @@ Reason: verify_show_paths owes a case (no inline case in the schema)
 ⠏ |         0 | member-cases                                                    
 ⠙ |         2 | member-cases                                                    
 ⠸ |         4 | member-cases                                                    
-⠸ |        24 | member-cases                                                    
+⠏ |        20 | member-cases                                                    
+⠼ |        25 | member-cases                                                    
 ⠧ |        48 | member-cases                                                    
 ⠴ |        66 | member-cases                                                    
 ⠧ |        68 | member-cases                                                    
@@ -956,15 +951,14 @@ Reason: verify_show_paths owes a case (no inline case in the schema)
 ⠧ |        88 | member-cases                                                    
 ⠙ |        92 | member-cases                                                    
 ⠸ |        94 | member-cases                                                    
-⠹ |       113 | member-cases                                                    
+⠙ |       112 | member-cases                                                    
 ⠸ |       114 | member-cases                                                    
-⠹ |       143 | member-cases                                                    
+⠸ |       144 | member-cases                                                    
 ⠧ |       158 | member-cases                                                    
 ⠙ |       162 | member-cases                                                    
 ⠴ |       166 | member-cases                                                    
 ⠧ |     1 177 | member-cases                                                    
 ⠏ |     1 199 | member-cases                                                    
-⠙ |     1 221 | member-cases                                                    
 ⠸ |     1 223 | member-cases                                                    
 ⠙ |     3 239 | member-cases                                                    
 ⠸ |     3 241 | member-cases                                                    
@@ -979,91 +973,93 @@ Reason: verify_show_paths owes a case (no inline case in the schema)
 ⠴ |     4 302 | member-cases                                                    
 ⠏ |     4 306 | member-cases                                                    
 ⠴ |     4 322 | member-cases                                                    
-⠼ |     4 371 | member-cases                                                    
-⠴ |     4 452 | member-cases                                                    
-⠹ |     7 526 | member-cases                                                    
-⠏ |     9 601 | member-cases                                                    
-⠙ |     11 651 | member-cases                                                   
-⠴ |     11 665 | member-cases                                                   
-⠙ |     11 671 | member-cases                                                   
+⠇ |     4 375 | member-cases                                                    
+⠦ |     4 453 | member-cases                                                    
+⠇ |     7 522 | member-cases                                                    
+⠇ |     9 590 | member-cases                                                    
+⠴ |     11 645 | member-cases                                                   
+⠸ |     11 663 | member-cases                                                   
+⠏ |     11 669 | member-cases                                                   
 ⠙ |     11 681 | member-cases                                                   
 ⠴ |     11 685 | member-cases                                                   
 ⠹ |     13 710 | member-cases                                                   
-⠇ |     13 716 | member-cases                                                   
-⠴ |     13 733 | member-cases                                                   
+⠦ |     13 714 | member-cases                                                   
+⠼ |     13 732 | member-cases                                                   
 ⠼ |     13 742 | member-cases                                                   
 ⠏ |     14 746 | member-cases                                                   
-⠹ |     14 759 | member-cases                                                   
+⠏ |     14 756 | member-cases                                                   
 ⠸ |     14 770 | member-cases                                                   
 ⠹ |     14 779 | member-cases                                                   
 ⠧ |     14 784 | member-cases                                                   
 ⠙ |     14 788 | member-cases                                                   
-⠦ |     14 793 | member-cases                                                   
+⠴ |     14 792 | member-cases                                                   
 ⠙ |     17 815 | member-cases                                                   
 ⠧ |     17 821 | member-cases                                                   
 ⠏ |     17 833 | member-cases                                                   
-⠹ |     17 846 | member-cases                                                   
-⠴ |     17 869 | member-cases                                                   
+⠙ |     17 845 | member-cases                                                   
+⠹ |     17 866 | member-cases                                                   
 ⠸ |     17 887 | member-cases                                                   
 ⠙ |     17 895 | member-cases                                                   
-⠏ |     17 913 | member-cases                                                   
+⠧ |     17 911 | member-cases                                                   
 ⠧ |     17 921 | member-cases                                                   
 ⠧ |     17 941 | member-cases                                                   
 ⠙ |     17 945 | member-cases                                                   
-⠇ |     17 972 | member-cases                                                   
-⠴ |     17 1009 | member-cases                                                  
-⠴ |     17 1069 | member-cases                                                  
-⠙ |     17 1095 | member-cases                                                  
-⠋ |     17 1114 | member-cases                                                  
+⠧ |     17 971 | member-cases                                                   
+⠇ |     17 1002 | member-cases                                                  
+⠙ |     17 1065 | member-cases                                                  
+⠴ |     17 1089 | member-cases                                                  
+⠧ |     17 1111 | member-cases                                                  
 ⠧ |     17 1121 | member-cases                                                  
-⠧ |     17 1131 | member-cases                                                  
+⠴ |     17 1129 | member-cases                                                  
 ⠧ |     17 1141 | member-cases                                                  
-⠙ |     17 1175 | member-cases                                                  
+⠏ |     17 1173 | member-cases                                                  
 ⠙ |     17 1195 | member-cases                                                  
-⠧ |     17 1231 | member-cases                                                  
-⠏ |     17 1273 | member-cases                                                  
-⠴ |     17 1299 | member-cases                                                  
-⠸ |     17 1327 | member-cases                                                  
+⠸ |     17 1227 | member-cases                                                  
+⠙ |     17 1265 | member-cases                                                  
+⠹ |     17 1296 | member-cases                                                  
+⠴ |     17 1319 | member-cases                                                  
+⠹ |     17 1336 | member-cases                                                  
 ⠏ |     17 1343 | member-cases                                                  
 ⠏ |     17 1363 | member-cases                                                  
-⠙ |     17 1375 | member-cases                                                  
+⠇ |     17 1372 | member-cases                                                  
 ⠴ |     17 1379 | member-cases                                                  
 ⠏ |     17 1383 | member-cases                                                  
-⠹ |     17 1396 | member-cases                                                  
+⠸ |     17 1397 | member-cases                                                  
 ⠴ |     17 1399 | member-cases                                                  
 ⠙ |     17 1415 | member-cases                                                  
 ⠴ |     17 1449 | member-cases                                                  
 ⠙ |     17 1465 | member-cases                                                  
 ⠸ |     17 1477 | member-cases                                                  
 ⠏ |     17 1493 | member-cases                                                  
-⠧ |     17 1511 | member-cases                                                  
-⠙ |     17 1525 | member-cases                                                  
-⠙ |     17 1565 | member-cases                                                  
-⠏ |     17 1573 | member-cases                                                  
-⠙ |     17 1585 | member-cases                                                  
-⠴ |     24 1612 | member-cases                                                  
-⠹ |     25 1648 | member-cases                                                  
-⠋ |     25 1656 | member-cases                                                  
-⠇ |     28 1671 | member-cases                                                  
-⠇ |     28 1691 | member-cases                                                  
-⠋ |     29 1732 | member-cases                                                  
+⠴ |     17 1509 | member-cases                                                  
+⠙ |     17 1515 | member-cases                                                  
+⠙ |     17 1545 | member-cases                                                  
+⠧ |     17 1571 | member-cases                                                  
+⠸ |     17 1577 | member-cases                                                  
+⠦ |     24 1603 | member-cases                                                  
+⠏ |     24 1616 | member-cases                                                  
+⠇ |     25 1654 | member-cases                                                  
+⠦ |     28 1669 | member-cases                                                  
+⠦ |     28 1679 | member-cases                                                  
+⠴ |     28 1708 | member-cases                                                  
+⠸ |     29 1755 | member-cases                                                  
 ⠋ |     29 1762 | member-cases                                                  
 ⠹ |     29 1764 | member-cases                                                  
-⠧ |     29 1819 | member-cases                                                  
-⠙ |     30 1862 | member-cases                                                  
-⠼ |     30 1905 | member-cases                                                  
-⠏ |     31 1959 | member-cases                                                  
-⠧ |     31 1997 | member-cases                                                  
-⠧ |     31 2047 | member-cases                                                  
-⠏ |     33 2087 | member-cases                                                  
+⠦ |     29 1818 | member-cases                                                  
+⠼ |     30 1865 | member-cases                                                  
+⠼ |     30 1915 | member-cases                                                  
+⠴ |     31 1965 | member-cases                                                  
+⠹ |     31 2002 | member-cases                                                  
+⠼ |     31 2054 | member-cases                                                  
+⠸ |     33 2091 | member-cases                                                  
 ⠏ |     33 2117 | member-cases                                                  
 ⠴ |     33 2153 | member-cases                                                  
-⠦ |     34 2183 | member-cases                                                  
+⠋ |     34 2187 | member-cases                                                  
 ⠋ |     34 2197 | member-cases                                                  
-⠋ |     34 2247 | member-cases                                                  
-⠇ |     36 2313 | member-cases                                                  
-⠧ |     38 2350 | member-cases                                                  
-⠹ |     38 2385 | member-cases                                                  
+⠴ |     34 2242 | member-cases                                                  
+⠹ |     36 2307 | member-cases                                                  
+⠴ |     36 2330 | member-cases                                                  
+⠼ |     38 2377 | member-cases                                                  
 ⠹ |     40 2403 | member-cases                                                  
 ⠦ |     40 2407 | member-cases                                                  
 ⠇ |     40 2409 | member-cases                                                  
@@ -1071,7 +1067,7 @@ Reason: verify_show_paths owes a case (no inline case in the schema)
 ⠹ |     40 2413 | member-cases                                                  
 ⠼ |     40 2445 | member-cases                                                  member cases: 1218 replayed, 26 of another column, 5 skipped; 169 dtype expectations checked by R type family
 
-✔ |     40 2468 | member-cases [21.4s]
+✔ |     40 2468 | member-cases [21.6s]
 ────────────────────────────────────────────────────────────────────────────────
 Skip (test-member-cases.R:31:9): member case conv_a.p3nb_large_classes
 Reason: SKIPPED member case conv_a.p3nb_large_classes: array y: a I64 word R's double cannot hold exactly (past 2^53)
@@ -1225,8 +1221,7 @@ Reason: SingleCellExperiment cannot be loaded
 ────────────────────────────────────────────────────────────────────────────────
 
 ⠏ |         0 | sizing                                                          
-⠋ |        11 | sizing                                                          
-✔ |        16 | sizing [0.1s]
+✔ |        16 | sizing
 
 ⠏ |         0 | standard_scaler                                                 
 ✔ |        21 | standard_scaler
@@ -1286,7 +1281,7 @@ CONFORMANCE replayed 2010 failed 0
 ✔ |         1 | zz-conformance
 
 ══ Results ═════════════════════════════════════════════════════════════════════
-Duration: 122.3 s
+Duration: 121.2 s
 
 ── Skipped tests  ──────────────────────────────────────────────────────────────
 • activity_begin owes a case (no inline case in the schema) (1)

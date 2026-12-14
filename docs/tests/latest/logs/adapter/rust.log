@@ -1,54 +1,54 @@
    Compiling mojolearn-sys v0.9.1 (rust/mojolearn-sys)
    Compiling mojolearn v0.9.1 (rust/mojolearn)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 41.83s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 32.55s
    Compiling mojolearn v0.9.1 (rust/mojolearn)
    Compiling mojolearn-sys v0.9.1 (rust/mojolearn-sys)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 31.05s
-     Running unittests src/lib.rs (/root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T123247Z-7efce3/adapters.work/rust/debug/deps/mojolearn-cda3e3ea3654ef28)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 30.11s
+     Running unittests src/lib.rs (box-out/nvc-cpuchk-20261214T143959Z-0730d5/adapters.work/rust/debug/deps/mojolearn-cda3e3ea3654ef28)
 
 running 17 tests
-test runtime::forms_tests::an_adapter_error_keeps_its_class_word ... ok
-test runtime::forms_tests::key_segments_and_an_empty_mapping ... ok
-test runtime::table_tests::a_table_is_its_descriptor_words ... ok
-test runtime::table_tests::a_table_of_mismatched_columns_is_refused ... ok
-test runtime::table_tests::notice_categories_are_named ... ok
+test runtime::table_tests::a_sparse_matrix_carries_its_counts ... ok
 test runtime::forms_tests::fold_pairs_are_one_tree ... ok
+test runtime::forms_tests::a_functions_output_forms ... ok
+test runtime::table_tests::a_table_of_mismatched_columns_is_refused ... ok
+test runtime::forms_tests::an_adapter_error_keeps_its_class_word ... ok
+test runtime::table_tests::notice_categories_are_named ... ok
 test runtime::forms_tests::a_text_leaf_holding_nul_packs_whole ... ok
 test runtime::forms_tests::digest_leaves_are_tree_nodes ... ok
-test runtime::forms_tests::a_functions_output_forms ... ok
-test runtime::forms_tests::a_float32_value_is_described_and_lent_at_every_size ... ok
+test runtime::forms_tests::key_segments_and_an_empty_mapping ... ok
+test runtime::table_tests::a_table_is_its_descriptor_words ... ok
 test runtime::forms_tests::keyed_table_borrows_one_array_and_supports_taking_a_key ... ok
-test runtime::table_tests::a_sparse_matrix_carries_its_counts ... ok
-test runtime::forms_tests::the_round_two_output_forms ... ok
-test runtime::forms_tests::the_nested_reader_builds_lists_tuples_and_maps ... ok
-test runtime::forms_tests::the_record_sent_as_its_parts ... ok
-test runtime::table_tests::one_based_and_unsigned_codes ... ok
 test runtime::table_tests::y_matrix_marks_a_matrix_y_only ... ok
+test runtime::table_tests::one_based_and_unsigned_codes ... ok
+test runtime::forms_tests::the_record_sent_as_its_parts ... ok
+test runtime::forms_tests::the_nested_reader_builds_lists_tuples_and_maps ... ok
+test runtime::forms_tests::the_round_two_output_forms ... ok
+test runtime::forms_tests::a_float32_value_is_described_and_lent_at_every_size ... ok
 
-test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/abi10.rs (/root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T123247Z-7efce3/adapters.work/rust/debug/deps/abi10-9f1fde2fd03c0104)
+     Running tests/abi10.rs (box-out/nvc-cpuchk-20261214T143959Z-0730d5/adapters.work/rust/debug/deps/abi10-9f1fde2fd03c0104)
 
 running 15 tests
 test a_sparse_matrix_is_checked_here_and_reaches_the_core_by_its_descriptor ... ok
-test a_sequence_batch_is_rows_by_steps_times_features ... ok
 test integers_and_texts_values_pack_and_a_nul_is_refused ... ok
-test a_handle_valued_read_of_another_attribute_is_refused_in_words ... ok
-test a_splitter_gives_its_folds_as_pairs ... ok
 test the_library_answers_its_version ... ok
-test an_attribute_a_setting_shapes_answers_the_states_rank ... ok
-test a_method_without_x_is_called_with_x_null ... ok
-test a_model_file_round_trips_through_bytes_and_a_path ... ok
-test the_training_digest_and_the_column_used ... ok
-test a_refit_output_is_sized_by_its_own_x ... ok
 test get_param_answers_the_elements_of_a_tuple_and_a_dict ... ok
+test a_refit_output_is_sized_by_its_own_x ... ok
+test the_training_digest_and_the_column_used ... ok
+test a_sequence_batch_is_rows_by_steps_times_features ... ok
+test a_clone_is_unfitted_with_the_same_parameters ... ok
+test a_method_without_x_is_called_with_x_null ... ok
+test an_attribute_a_setting_shapes_answers_the_states_rank ... ok
+test a_model_file_round_trips_through_bytes_and_a_path ... ok
+test a_handle_valued_read_of_another_attribute_is_refused_in_words ... ok
 test a_loaded_text_classifier_predicts_its_strings ... ok
 test the_one_process_lock_lets_every_family_run_from_many_threads ... ok
-test a_clone_is_unfitted_with_the_same_parameters ... ok
+test a_splitter_gives_its_folds_as_pairs ... ok
 
-test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
-     Running tests/conformance.rs (/root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T123247Z-7efce3/adapters.work/rust/debug/deps/conformance-431d3189feb2538c)
+     Running tests/conformance.rs (box-out/nvc-cpuchk-20261214T143959Z-0730d5/adapters.work/rust/debug/deps/conformance-431d3189feb2538c)
 
 running 9 tests
 test the_case_file_is_whole_and_of_the_crates_schema ... ok
@@ -56,56 +56,56 @@ test an_estimator_the_c_path_does_not_serve_is_refused_by_name ... ok
 test every_specification_constructs_with_its_defaults ... ok
 CONFORMANCE replayed 6 failed 0
 test a_split_method_answers_one_view_per_output ... ok
-CONFORMANCE replayed 201 failed 0
+CONFORMANCE replayed 207 failed 0
 test every_estimator_constructs_and_refuses_as_the_core_does ... ok
-CONFORMANCE replayed 9 failed 0
+CONFORMANCE replayed 10 failed 0
 test the_abi_6_cases_unknown_fit_keyword_numeric_labels_target_axis ... ok
-CONFORMANCE replayed 12 failed 0
+CONFORMANCE replayed 5 failed 0
 test the_abi_7_cases_column_device_mode_digest ... ok
 CONFORMANCE replayed 563 failed 0
 test every_served_function_replays_its_cases_refusals_and_unknown_keyword ... ok
 CONFORMANCE replayed 1223 failed 0
 test member_cases::the_member_cases ... ok
 
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.12s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.25s
 
-     Running tests/runtime.rs (/root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T123247Z-7efce3/adapters.work/rust/debug/deps/runtime-e35da0a02c90a663)
+     Running tests/runtime.rs (box-out/nvc-cpuchk-20261214T143959Z-0730d5/adapters.work/rust/debug/deps/runtime-e35da0a02c90a663)
 
 running 17 tests
-test a_refusal_is_the_cores_text_and_class_word ... ok
 test a_view_that_does_not_hold_its_shape_is_refused ... ok
+test a_refusal_is_the_cores_text_and_class_word ... ok
 test get_param_reads_a_text_of_any_length ... ok
-test a_nested_estimator_where_the_parameter_takes_none_is_refused ... ok
 test a_query_method_is_sized_by_the_core ... ok
-test an_attribute_by_name_and_an_unknown_one ... ok
-test a_view_is_read_where_it_lies_and_another_layout_is_cast_once_by_the_core ... ok
-test typed_fit_predict_attribute ... ok
 test the_digest_is_a_function_of_the_fit ... ok
-test the_second_wave_forms ... ok
-test release_is_once_and_a_freed_handle_is_refused_in_words ... ok
+test typed_fit_predict_attribute ... ok
+test a_view_is_read_where_it_lies_and_another_layout_is_cast_once_by_the_core ... ok
+test an_attribute_by_name_and_an_unknown_one ... ok
+test an_output_into_the_callers_buffer_and_in_place ... ok
+test a_nested_estimator_where_the_parameter_takes_none_is_refused ... ok
 test an_estimator_moves_between_threads ... ok
-test save_and_restore_keep_the_fit ... ok
-test text_labels_fit_predict_score_and_save_restore ... ok
+test release_is_once_and_a_freed_handle_is_refused_in_words ... ok
 test integer_labels_and_float64_weights ... ok
 test a_nested_estimator_is_locked_while_another_thread_uses_it ... ok
-test an_output_into_the_callers_buffer_and_in_place ... ok
+test the_second_wave_forms ... ok
+test text_labels_fit_predict_score_and_save_restore ... ok
+test save_and_restore_keep_the_fit ... ok
 
-test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
 
-     Running tests/stub_forms.rs (/root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T123247Z-7efce3/adapters.work/rust/debug/deps/stub_forms-887c71f2415d4f25)
+     Running tests/stub_forms.rs (box-out/nvc-cpuchk-20261214T143959Z-0730d5/adapters.work/rust/debug/deps/stub_forms-887c71f2415d4f25)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/text_buffer.rs (/root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T123247Z-7efce3/adapters.work/rust/debug/deps/text_buffer-b109cb4f443d1e48)
+     Running tests/text_buffer.rs (box-out/nvc-cpuchk-20261214T143959Z-0730d5/adapters.work/rust/debug/deps/text_buffer-b109cb4f443d1e48)
 
 running 1 test
 test a_short_buffer_is_refused_with_the_length_then_the_length_reads_the_text ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (/root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T123247Z-7efce3/adapters.work/rust/debug/deps/mojolearn_sys-82f2effb757a44d8)
+     Running unittests src/lib.rs (box-out/nvc-cpuchk-20261214T143959Z-0730d5/adapters.work/rust/debug/deps/mojolearn_sys-82f2effb757a44d8)
 
 running 0 tests
 
@@ -114,12 +114,12 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
    Doc-tests mojolearn
 
 running 4 tests
+test mojolearn/src/../README.md - (line 7) - compile ... ok
 test mojolearn/src/../README.md - (line 121) - compile ... ok
 test mojolearn/src/../README.md - (line 98) - compile ... ok
 test mojolearn/src/../README.md - (line 44) - compile ... ok
-test mojolearn/src/../README.md - (line 7) - compile ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
    Doc-tests mojolearn_sys
 
@@ -129,7 +129,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
    Compiling mojolearn-sys v0.9.1 (rust/mojolearn-sys)
    Compiling mojolearn v0.9.1 (rust/mojolearn)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 37.49s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 39.77s
    Compiling autocfg v1.5.2
    Compiling rawpointer v0.2.1
    Compiling mojolearn v0.9.1 (rust/mojolearn)
@@ -138,52 +138,52 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
    Compiling num-complex v0.4.6
    Compiling num-integer v0.1.47
    Compiling ndarray v0.16.1
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 22.13s
-     Running unittests src/lib.rs (/root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T123247Z-7efce3/adapters.work/rust/debug/deps/mojolearn-abd2b08368baa721)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 23.23s
+     Running unittests src/lib.rs (box-out/nvc-cpuchk-20261214T143959Z-0730d5/adapters.work/rust/debug/deps/mojolearn-abd2b08368baa721)
 
 running 17 tests
 test runtime::forms_tests::a_functions_output_forms ... ok
 test runtime::forms_tests::a_float32_value_is_described_and_lent_at_every_size ... ok
 test runtime::forms_tests::a_text_leaf_holding_nul_packs_whole ... ok
-test runtime::forms_tests::an_adapter_error_keeps_its_class_word ... ok
 test runtime::forms_tests::digest_leaves_are_tree_nodes ... ok
+test runtime::forms_tests::an_adapter_error_keeps_its_class_word ... ok
 test runtime::forms_tests::fold_pairs_are_one_tree ... ok
 test runtime::forms_tests::key_segments_and_an_empty_mapping ... ok
 test runtime::forms_tests::keyed_table_borrows_one_array_and_supports_taking_a_key ... ok
+test runtime::forms_tests::the_nested_reader_builds_lists_tuples_and_maps ... ok
+test runtime::forms_tests::the_record_sent_as_its_parts ... ok
 test runtime::forms_tests::the_round_two_output_forms ... ok
 test runtime::table_tests::a_sparse_matrix_carries_its_counts ... ok
-test runtime::forms_tests::the_nested_reader_builds_lists_tuples_and_maps ... ok
-test runtime::table_tests::a_table_of_mismatched_columns_is_refused ... ok
 test runtime::table_tests::a_table_is_its_descriptor_words ... ok
+test runtime::table_tests::a_table_of_mismatched_columns_is_refused ... ok
 test runtime::table_tests::notice_categories_are_named ... ok
-test runtime::forms_tests::the_record_sent_as_its_parts ... ok
 test runtime::table_tests::one_based_and_unsigned_codes ... ok
 test runtime::table_tests::y_matrix_marks_a_matrix_y_only ... ok
 
 test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/abi10.rs (/root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T123247Z-7efce3/adapters.work/rust/debug/deps/abi10-117e193197e70e59)
+     Running tests/abi10.rs (box-out/nvc-cpuchk-20261214T143959Z-0730d5/adapters.work/rust/debug/deps/abi10-117e193197e70e59)
 
 running 15 tests
 test a_sequence_batch_is_rows_by_steps_times_features ... ok
-test a_sparse_matrix_is_checked_here_and_reaches_the_core_by_its_descriptor ... ok
 test the_library_answers_its_version ... ok
 test integers_and_texts_values_pack_and_a_nul_is_refused ... ok
+test a_sparse_matrix_is_checked_here_and_reaches_the_core_by_its_descriptor ... ok
 test get_param_answers_the_elements_of_a_tuple_and_a_dict ... ok
-test a_refit_output_is_sized_by_its_own_x ... ok
 test a_method_without_x_is_called_with_x_null ... ok
 test a_handle_valued_read_of_another_attribute_is_refused_in_words ... ok
+test a_refit_output_is_sized_by_its_own_x ... ok
 test the_training_digest_and_the_column_used ... ok
-test an_attribute_a_setting_shapes_answers_the_states_rank ... ok
 test a_clone_is_unfitted_with_the_same_parameters ... ok
+test an_attribute_a_setting_shapes_answers_the_states_rank ... ok
 test a_loaded_text_classifier_predicts_its_strings ... ok
-test the_one_process_lock_lets_every_family_run_from_many_threads ... ok
 test a_model_file_round_trips_through_bytes_and_a_path ... ok
+test the_one_process_lock_lets_every_family_run_from_many_threads ... ok
 test a_splitter_gives_its_folds_as_pairs ... ok
 
 test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/runtime.rs (/root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T123247Z-7efce3/adapters.work/rust/debug/deps/runtime-4cbc7b240b56d257)
+     Running tests/runtime.rs (box-out/nvc-cpuchk-20261214T143959Z-0730d5/adapters.work/rust/debug/deps/runtime-4cbc7b240b56d257)
 
 running 17 tests
 test a_view_that_does_not_hold_its_shape_is_refused ... ok
@@ -191,35 +191,35 @@ test a_refusal_is_the_cores_text_and_class_word ... ok
 test get_param_reads_a_text_of_any_length ... ok
 test a_nested_estimator_where_the_parameter_takes_none_is_refused ... ok
 test an_output_into_the_callers_buffer_and_in_place ... ok
-test typed_fit_predict_attribute ... ok
 test an_attribute_by_name_and_an_unknown_one ... ok
 test an_estimator_moves_between_threads ... ok
+test release_is_once_and_a_freed_handle_is_refused_in_words ... ok
+test typed_fit_predict_attribute ... ok
 test the_digest_is_a_function_of_the_fit ... ok
 test a_view_is_read_where_it_lies_and_another_layout_is_cast_once_by_the_core ... ok
-test release_is_once_and_a_freed_handle_is_refused_in_words ... ok
 test text_labels_fit_predict_score_and_save_restore ... ok
 test the_second_wave_forms ... ok
-test a_nested_estimator_is_locked_while_another_thread_uses_it ... ok
 test save_and_restore_keep_the_fit ... ok
+test a_nested_estimator_is_locked_while_another_thread_uses_it ... ok
 test integer_labels_and_float64_weights ... ok
 test a_query_method_is_sized_by_the_core ... ok
 
-test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
-     Running tests/stub_forms.rs (/root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T123247Z-7efce3/adapters.work/rust/debug/deps/stub_forms-5f7aa460c890f393)
+     Running tests/stub_forms.rs (box-out/nvc-cpuchk-20261214T143959Z-0730d5/adapters.work/rust/debug/deps/stub_forms-5f7aa460c890f393)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/text_buffer.rs (/root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T123247Z-7efce3/adapters.work/rust/debug/deps/text_buffer-054d78dc0be127fd)
+     Running tests/text_buffer.rs (box-out/nvc-cpuchk-20261214T143959Z-0730d5/adapters.work/rust/debug/deps/text_buffer-054d78dc0be127fd)
 
 running 1 test
 test a_short_buffer_is_refused_with_the_length_then_the_length_reads_the_text ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (/root/mojolearn-cpuchk/box-out/nvc-cpuchk-20261214T123247Z-7efce3/adapters.work/rust/debug/deps/mojolearn_sys-82f2effb757a44d8)
+     Running unittests src/lib.rs (box-out/nvc-cpuchk-20261214T143959Z-0730d5/adapters.work/rust/debug/deps/mojolearn_sys-82f2effb757a44d8)
 
 running 0 tests
 
@@ -228,12 +228,12 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
    Doc-tests mojolearn
 
 running 4 tests
-test mojolearn/src/../README.md - (line 121) - compile ... ok
 test mojolearn/src/../README.md - (line 44) - compile ... ok
 test mojolearn/src/../README.md - (line 98) - compile ... ok
 test mojolearn/src/../README.md - (line 7) - compile ... ok
+test mojolearn/src/../README.md - (line 121) - compile ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
    Doc-tests mojolearn_sys
 

@@ -1,15 +1,15 @@
 check: parity_a_members_check_suite
 own_sha256: ba263bfdf1867e759c9b8b3ff132a8b2b16e6afca9019d577ad29871a915b06a
 rc: 0
-seconds: 7
+seconds: 6
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 49536
+maxrss_kb: 48384
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_members_check_suite.mojo 
-    PASS [ 5275.977 ] test_members_imputers_and_explainers
+    PASS [ 5142.270 ] test_members_imputers_and_explainers
 --------
-Summary [ 5275.977 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5142.270 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

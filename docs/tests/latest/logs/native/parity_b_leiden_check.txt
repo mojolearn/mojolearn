@@ -1,19 +1,19 @@
 check: parity_b_leiden_check
 own_sha256: 93fb6e812eb3dc29a1aafce5769280c013e57df9693f99bf424a748130a8bd5d
 rc: 0
-seconds: 0
+seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 29568
 --- first error ---
 
 Running 5 tests for bin/tslink-inc/native/parity_b_leiden_check.mojo 
-    PASS [ 4.423 ] test_defaults
-    PASS [ 0.666 ] test_two_triangles
-    PASS [ 0.245 ] test_kl_partition_types
-    PASS [ 0.189 ] test_refusals
-    PASS [ 0.715 ] test_names_and_resolution
+    PASS [ 4.680 ] test_defaults
+    PASS [ 0.732 ] test_two_triangles
+    PASS [ 0.374 ] test_kl_partition_types
+    PASS [ 0.227 ] test_refusals
+    PASS [ 0.908 ] test_names_and_resolution
 --------
-Summary [ 6.240 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 6.922 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

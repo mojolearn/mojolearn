@@ -5,13 +5,13 @@ seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 29184
 --- first error ---
 
 Running 3 tests for bin/tslink-inc/native/parity_c_transformer_check.mojo 
-    PASS [ 4.545 ] test_surface_refusals
-    PASS [ 1.780 ] test_state_and_session
-    PASS [ 1.254 ] test_state_refusals
+    PASS [ 5.527 ] test_surface_refusals
+    PASS [ 1.524 ] test_state_and_session
+    PASS [ 0.757 ] test_state_refusals
 --------
-Summary [ 7.579 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 7.809 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -1,22 +1,22 @@
 
 Running 17 tests for bin/tslink-inc/native/parity_b_prep_check.mojo 
-    PASS [ 4.470 ] test_minmax_inverse_round_trip
-    PASS [ 1.153 ] test_maxabs_values_and_nan
-    PASS [ 0.156 ] test_binarizer_threshold
-    PASS [ 0.883 ] test_normalizer_l2
-    PASS [ 4.703 ] test_polynomial_values
-    PASS [ 10.486 ] test_variance_threshold
-    PASS [ 8.447 ] test_select_k_best
-    PASS [ 1.402 ] test_spline_partition_of_unity
-    PASS [ 444.988 ] test_power_round_trip
-    PASS [ 9.311 ] test_quantile_unit_interval
-    PASS [ 5.561 ] test_kbins_uniform_ordinal
-    PASS [ 8.643 ] test_simple_imputer_mean
-    PASS [ 240.560 ] test_iterative_imputer
-    PASS [ 15.972 ] test_gaussian_nb
-    PASS [ 34.637 ] test_categorical_nb_partial
-    PASS [ 89.869 ] test_scores_are_accuracy
-    PASS [ 71.973 ] test_lda_fit_transform
+    PASS [ 4.915 ] test_minmax_inverse_round_trip
+    PASS [ 2.627 ] test_maxabs_values_and_nan
+    PASS [ 0.147 ] test_binarizer_threshold
+    PASS [ 0.568 ] test_normalizer_l2
+    PASS [ 4.350 ] test_polynomial_values
+    PASS [ 8.218 ] test_variance_threshold
+    PASS [ 9.489 ] test_select_k_best
+    PASS [ 4.146 ] test_spline_partition_of_unity
+    PASS [ 498.457 ] test_power_round_trip
+    PASS [ 14.223 ] test_quantile_unit_interval
+    PASS [ 2.282 ] test_kbins_uniform_ordinal
+    PASS [ 11.571 ] test_simple_imputer_mean
+    PASS [ 439.356 ] test_iterative_imputer
+    PASS [ 30.506 ] test_gaussian_nb
+    PASS [ 62.075 ] test_categorical_nb_partial
+    PASS [ 115.367 ] test_scores_are_accuracy
+    PASS [ 92.664 ] test_lda_fit_transform
 --------
-Summary [ 953.220 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
+Summary [ 1300.969 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
 

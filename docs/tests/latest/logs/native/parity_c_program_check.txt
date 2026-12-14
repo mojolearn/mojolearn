@@ -5,19 +5,19 @@ seconds: 1
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 30720
 --- first error ---
 
 Running 9 tests for bin/tslink-inc/native/parity_c_program_check.mojo 
-    PASS [ 28.957 ] test_round_trips
-    PASS [ 0.801 ] test_pool_scan_custom
-    PASS [ 0.107 ] test_create_graph
-    PASS [ 3.041 ] test_custom_op
-    PASS [ 1.137 ] test_checkpoint
-    PASS [ 0.606 ] test_scan
-    PASS [ 2.995 ] test_projected_lstm
+    PASS [ 27.427 ] test_round_trips
+    PASS [ 5.954 ] test_pool_scan_custom
+    PASS [ 0.235 ] test_create_graph
+    PASS [ 3.529 ] test_custom_op
+    PASS [ 2.830 ] test_checkpoint
+    PASS [ 0.710 ] test_scan
+    PASS [ 7.819 ] test_projected_lstm
     PASS [ 0.152 ] test_mask_kinds
-    PASS [ 2.580 ] test_onnx_import
+    PASS [ 5.974 ] test_onnx_import
 --------
-Summary [ 40.381 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 54.634 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

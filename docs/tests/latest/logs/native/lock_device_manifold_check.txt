@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 28100
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/lock_device_manifold_check.mojo 
-    PASS [ 209.525 ] test_umap_threads
+    PASS [ 233.278 ] test_umap_threads
 --------
-Summary [ 209.525 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 233.278 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_program_check_suite.mojo 
-    PASS [ 150.426 ] test_programs_sessions_and_streamed_training
+    PASS [ 122.750 ] test_programs_sessions_and_streamed_training
 --------
-Summary [ 150.426 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 122.750 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31488
 --- first error ---
 
 Running 2 tests for bin/tslink-inc/native/core10_lock_kinds_check.mojo 
-    PASS [ 8.427 ] test_freed_kinds_carry_the_bits
-    PASS [ 6.233 ] test_item6_traced_kinds_off_the_process_lock
+    PASS [ 8.914 ] test_freed_kinds_carry_the_bits
+    PASS [ 5.568 ] test_item6_traced_kinds_off_the_process_lock
 --------
-Summary [ 14.660 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 14.483 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

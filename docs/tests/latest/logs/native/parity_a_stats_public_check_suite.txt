@@ -9,7 +9,7 @@ maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_stats_public_check_suite.mojo 
-    PASS [ 25.286 ] test_stats_public
+    PASS [ 10.163 ] test_stats_public
 --------
-Summary [ 25.286 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.163 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

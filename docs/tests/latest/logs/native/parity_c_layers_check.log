@@ -1,21 +1,21 @@
 
 Running 16 tests for bin/tslink-inc/native/parity_c_layers_check.mojo 
-    PASS [ 14.850 ] test_activation_describe
-    PASS [ 0.131 ] test_activation_defaults
-    PASS [ 0.130 ] test_activation_refusals
-    PASS [ 19.222 ] test_prelu_fit
-    PASS [ 0.526 ] test_extra_names_describe
-    PASS [ 8.455 ] test_extra_defaults
-    PASS [ 0.478 ] test_extra_refusals
-    PASS [ 0.291 ] test_glu_halves
-    PASS [ 11.516 ] test_extra_round_trip
-    PASS [ 0.563 ] test_conv_describe
-    PASS [ 0.200 ] test_conv_refusals_add
-    PASS [ 10.123 ] test_conv_refusals_fit
-    PASS [ 14.005 ] test_conv_round_trip
-    PASS [ 1.075 ] test_norms
-    PASS [ 0.519 ] test_log_softmax
-    PASS [ 3.298 ] test_coverage
+    PASS [ 9.559 ] test_activation_describe
+    PASS [ 0.123 ] test_activation_defaults
+    PASS [ 0.136 ] test_activation_refusals
+    PASS [ 6.973 ] test_prelu_fit
+    PASS [ 0.470 ] test_extra_names_describe
+    PASS [ 1.937 ] test_extra_defaults
+    PASS [ 0.489 ] test_extra_refusals
+    PASS [ 0.377 ] test_glu_halves
+    PASS [ 8.099 ] test_extra_round_trip
+    PASS [ 0.601 ] test_conv_describe
+    PASS [ 0.462 ] test_conv_refusals_add
+    PASS [ 4.111 ] test_conv_refusals_fit
+    PASS [ 9.765 ] test_conv_round_trip
+    PASS [ 1.034 ] test_norms
+    PASS [ 0.422 ] test_log_softmax
+    PASS [ 5.819 ] test_coverage
 --------
-Summary [ 85.388 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
+Summary [ 50.384 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
 

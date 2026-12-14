@@ -1,23 +1,23 @@
 check: parity_c_layers3d_check
 own_sha256: 814460f2ea79c25ca4ed07e91bd7f2bb93e8ba49e2cf20aaba72a79b6bac52d3
 rc: 0
-seconds: 0
+seconds: 1
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 30336
 --- first error ---
 
 Running 9 tests for bin/tslink-inc/native/parity_c_layers3d_check.mojo 
-    PASS [ 8.101 ] test_conv3d_describe
-    PASS [ 6.332 ] test_conv3d_refusals
-    PASS [ 36.043 ] test_conv3d_fit
-    PASS [ 5.275 ] test_3d_norms_flip
-    PASS [ 2.087 ] test_layer_objects
-    PASS [ 3.171 ] test_layers3d_fit
-    PASS [ 2.220 ] test_unet3d
-    PASS [ 0.778 ] test_afno2d
-    PASS [ 1.207 ] test_sliding_window
+    PASS [ 11.310 ] test_conv3d_describe
+    PASS [ 7.387 ] test_conv3d_refusals
+    PASS [ 32.592 ] test_conv3d_fit
+    PASS [ 7.441 ] test_3d_norms_flip
+    PASS [ 5.366 ] test_layer_objects
+    PASS [ 2.939 ] test_layers3d_fit
+    PASS [ 2.779 ] test_unet3d
+    PASS [ 0.800 ] test_afno2d
+    PASS [ 0.980 ] test_sliding_window
 --------
-Summary [ 65.219 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 71.597 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

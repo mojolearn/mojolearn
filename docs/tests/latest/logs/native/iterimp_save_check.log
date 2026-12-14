@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/iterimp_save_check.mojo 
-    PASS [ 625.515 ] test_iterimp_save_round_trips
+    PASS [ 668.821 ] test_iterimp_save_round_trips
 --------
-Summary [ 625.515 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 668.821 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 
