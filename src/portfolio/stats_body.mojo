@@ -14,8 +14,17 @@ on the host task alike, so every column writes the same words.
 
 Every product is the pinned `_nd_mul` (never fused into the following add), every sum an ascending fold from +0.0
 (optimize/linalg_body.mojo "THE FOLDS"). Float32 only.
+
+ONE NaN WORD (lane w70-portfolio, 2026-12-14; GPU job nvc1-0001, portfolio_check "risk shares: device vs host
+column: 2 of 2 words differ (got nan, want nan)"): a NaN weight (P1's refusal, P3's degenerate Sharpe, R5) makes
+every figure here a COMPUTED NaN, and a computed NaN carries the vendor's payload (NVIDIA 0x7fffffff, an x86 host
+0xffc00000 or the input's payload, Apple 0x7fc00000; core/canonical_nan.mojo). Every word `pf_stats` writes (the
+weights it is given, the shares, return, variance, volatility and Sharpe ratio) passes `canonicalize_nan`, so a NaN
+is the one word 0x7fc00000 on every column. A compare per output word, once per portfolio after its solve: no bit
+of a finite or infinite value moves.
 """
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan
+from core.canonical_nan import canonicalize_nan
 from optimize.linalg_body import PF, opt_sqrt, opt_dot
 from portfolio.words import PI_RETURN, PI_VARIANCE, PI_VOLATILITY, PI_SHARPE
 
@@ -29,7 +38,10 @@ def pf_cov_at(c: PF, n: Int, j: Int, k: Int) -> Float32:
 @always_inline
 def pf_stats(n: Int, cov: PF, mu: PF, has_mu: Bool, rf: Float32, w: PF, rc: PF, ib: PF, sw: PF):
     """The portfolio's risk shares into `rc` (n words) and its return, variance, volatility and Sharpe ratio into
-    the info row `ib`; `sw` is n words of scratch (Cov w). A NaN weight makes every figure NaN."""
+    the info row `ib`; `sw` is n words of scratch (Cov w). A NaN weight makes every figure NaN, each the one
+    canonical NaN word (module note)."""
+    for j in range(n):  # small-loop(over the assets): a solver's or a division's NaN weight is the one NaN word
+        w[j] = canonicalize_nan(w[j])
     for j in range(n):  # small-loop(over the assets): row j of Cov against w, ascending
         var acc = Float32(0)
         for k in range(n):  # small-loop(over row j of the covariance)
@@ -38,13 +50,13 @@ def pf_stats(n: Int, cov: PF, mu: PF, has_mu: Bool, rf: Float32, w: PF, rc: PF, 
     var variance = opt_dot(w, sw, n)
     var vol = opt_sqrt(variance)
     for j in range(n):  # small-loop(over the assets): each asset's share of the variance
-        rc[j] = _nd_div(_nd_mul(w[j], sw[j]), variance)
+        rc[j] = canonicalize_nan(_nd_div(_nd_mul(w[j], sw[j]), variance))
     var ret = _nd_nan()
     var sharpe = _nd_nan()
     if has_mu:
         ret = opt_dot(mu, w, n)
         sharpe = _nd_div(_nd_sub(ret, rf), vol)
-    ib[PI_RETURN] = ret
-    ib[PI_VARIANCE] = variance
-    ib[PI_VOLATILITY] = vol
-    ib[PI_SHARPE] = sharpe
+    ib[PI_RETURN] = canonicalize_nan(ret)
+    ib[PI_VARIANCE] = canonicalize_nan(variance)
+    ib[PI_VOLATILITY] = canonicalize_nan(vol)
+    ib[PI_SHARPE] = canonicalize_nan(sharpe)

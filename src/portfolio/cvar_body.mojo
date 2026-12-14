@@ -43,6 +43,7 @@ is PROPOSED NEXT in the lane's RESULT.
 from std.memory import bitcast
 from core.d64_words import dfrom_f32, dfrom_int, dmul, dsub, dceil_int
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan
+from core.canonical_nan import canonicalize_nan
 from optimize.linalg_body import PF, PI, opt_abs, opt_max, opt_dot
 from optimize.lp_body import opt_pdlp_problem, opt_pdlp_scratch, LP_INF
 from optimize.words import (
@@ -339,8 +340,8 @@ def pf_cvar_problem(bidx: Int, R: PF, mu: PF, lo: PF, hi: PF, tgt: PF, A: PF, bv
                      ws + lay.lp)
     var x = ws + lay.x
     var lpinfo = ws + lay.info
-    for j in range(n):  # small-loop(over the assets)
-        wob[j] = x[j]
+    for j in range(n):  # small-loop(over the assets): a solver's NaN is the one NaN word (portfolio/stats_body.mojo)
+        wob[j] = canonicalize_nan(x[j])
     var code = Int(lpinfo[LI_STATUS])
     ib[CI_STATUS] = Float32(PS_SOLVED) if code == LP_SUCCESS else (
         Float32(PS_MAX_ITER) if code == LP_ITERATION_LIMIT else Float32(PS_INVALID))
@@ -376,3 +377,7 @@ def pf_cvar_problem(bidx: Int, R: PF, mu: PF, lo: PF, hi: PF, tgt: PF, A: PF, bv
     for i in range(k):  # small-loop(over the caller's linear rows)
         linear = opt_max(linear, _nd_sub(opt_dot(Ab + i * n, wob, n), bb[i]))
     ib[CI_LINEAR_RES] = linear
+    # a computed NaN carries the vendor's payload: the info row's figures are the one NaN word on every column
+    # (lane w70-portfolio, 2026-12-14; portfolio/stats_body.mojo "ONE NaN WORD")
+    for i in range(CI_RETURN, CI_LEN):  # small-loop(over the info row's values)
+        ib[i] = canonicalize_nan(ib[i])
