@@ -858,6 +858,14 @@ def constants_jl(plans):
             # and 223 refusal mismatches). Read from the manifest's flags; a manifest without it fails generation
             "const _VALUE_STRIDED = Int64(%d)" % int(words["stated"]["value_flags"]["strided"]),
             "const _PACKAGE_VERSION = %s" % jl_string(str(words["package_version"])),
+            "# the vendor word of each vendor code (the manifest's vendor_codes) and the operations that change no state",
+            "# of the model they are called on (its ops_keep_state): the runtime's tables are these",
+            "const _VENDOR_WORDS = Dict{Int64,Symbol}(%s)" % ", ".join(
+                "%d => :%s" % (code, word) for word, code in sorted(words["stated"]["vendor_codes"].items(),
+                                                                     key=lambda kv: kv[1])),
+            "const _PLAIN_OPS = (%s)" % ", ".join(
+                "Int64(%d)" % c for c in sorted(words["stated"]["op_codes"][k]
+                                                 for k in words["stated"]["ops_keep_state"])),
             ""]
     for c in constants:
         if not c["julia_module"]:

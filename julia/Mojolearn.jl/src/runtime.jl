@@ -117,7 +117,7 @@ const _CALL_CHECK_DST = Int64(1) << 60
 const _CALL_KEEP_FORM = Int64(1) << 59
 struct _StaleForm <: Exception end
 const _QUERY_MASK = Int64(65535)
-const _PLAIN_OPS = (Int64(4), Int64(5), Int64(6), Int64(7), Int64(9), Int64(10), Int64(12), Int64(13), Int64(64))
+# (_PLAIN_OPS is the manifest's ops_keep_state, generated into constants_generated.jl; was a fixed list here)
 @inline _plain_call(op::Int64, flags::Int64) = (flags & _QUERY_MASK) == 0 && op in _PLAIN_OPS
 # AUDIT predict-cache, THE RULE: a kept form is valid while BOTH counts are the ones it was asked at: the model's OWN
 # count (`form_own`, bumped under its state lock by its own fit, partial step, other op, query call, set_params! and
@@ -176,7 +176,8 @@ const _SPARSE_COUNTED = Int64(8)
 # lane core12 (MOJOLEARN_SPARSE_STRIDED_PARTS): the three parts given as rank-1 strided descriptors (any dtype or
 # layout; the core admits each once). Used by the SparseArrays extension for parts of another eltype (lane del-g2)
 const _SPARSE_STRIDED_PARTS = Int64(16)
-const _VENDORS = (:cpu, :metal, :cuda, :hip)
+# (the vendor words are the manifest's vendor_codes, generated into constants_generated.jl `_VENDOR_WORDS`; was a fixed
+# tuple `_VENDORS` here)
 # the Python warning class of each MOJOLEARN_NOTICE_CATEGORY_* word (capi/mojolearn_estimators.h, 1 .. 8)
 const _NOTICE_CATEGORIES = (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning, :DataConversionWarning,
                             :DeprecationWarning, :ComplexWarning, :NumericProfileSpeedWarning, :FitFailedWarning)
@@ -3382,7 +3383,7 @@ The vendor whose kernels the model runs: `:cpu`, `:metal`, `:cuda` or `:hip` (Py
 """
 function vendor_used(@nospecialize(m::Estimator))
     v = _used(m).vendor
-    return 0 <= v < length(_VENDORS) ? _VENDORS[v + 1] : :unknown
+    return get(_VENDOR_WORDS, Int64(v), :unknown)
 end
 
 # mojolearn_member_used (ABI 10): the column the state runs on, from its route record. One call.
@@ -3523,7 +3524,7 @@ mojolearn_column() = _COLUMN[]
 function _read_column()
     d, v, mo = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
     _check("core_column", ccall(_fp_core_column[], Int64, (Ptr{Int64}, Ptr{Int64}, Ptr{Int64}), d, v, mo))
-    vendor = 0 <= v[] < length(_VENDORS) ? _VENDORS[v[] + 1] : :unknown
+    vendor = get(_VENDOR_WORDS, v[], :unknown)
     return (device = d[] == _DEVICE_GPU ? :gpu : :cpu, vendor = vendor,
             numeric_mode = mo[] == _MODE_FAST ? :fast : :identical)
 end

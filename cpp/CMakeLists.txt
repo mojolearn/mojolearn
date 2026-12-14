@@ -78,7 +78,7 @@ foreach(_rt libKGENCompilerRTShared libAsyncRTMojoBindings)
     _mojolearn_fail("no ${_rt}.dylib or .so in ${MOJOLEARN_RUNTIME_LIB_DIR}")
   endif()
 endforeach()
-foreach(_generated estimators.hpp functions.hpp constants.hpp)
+foreach(_generated estimators.hpp functions.hpp constants.hpp words.hpp)
   if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/include/mojolearn/${_generated}")
     message(FATAL_ERROR "mojolearn C++: include/mojolearn/${_generated} is not generated yet: run "
                         "python3 tools/ops/gen_adapters.py --lang cpp from the repository")
