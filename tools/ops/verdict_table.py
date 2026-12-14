@@ -116,8 +116,10 @@ architecture and ptxas), the BUILT LIBRARIES it can run in (device_library_keys:
 and every unit, AND the CPU column's, which a device library opens for device='cpu'; a linked check holds the whole
 pair, a unit-front check the units' pair: every unit, since the units a front program opens are chosen at run time,
 native_testsuite_cache._check_rows, so a changed unit makes stale every check that can run in it, the seam reach of
-check_tiers.unit_reach included), and the GPU model (gpu_word). Without the library keys (a staging that failed) a linked
-or unit-front check has no key and always runs. The device job (tools/ops/native_checks_gpu_job.sh, the same script on
+check_tiers.unit_reach included), the GPU model and the DRIVER (gpu_word; the driver compiles what a check loads, so a
+driver change can change bits: audit w100a-gpu-evidence). Without the library keys (a staging that failed) a linked
+or unit-front check has no key and always runs; a device whose model or driver the probe could not name gets no key at
+all (two such devices would be keyed alike). The device job (tools/ops/native_checks_gpu_job.sh, the same script on
 NVIDIA, AMD and Apple) keys, PLANS (the same `plan`: a passed row of the same key is carried) and builds and runs only
 the rest, then UPDATES (the same `update`, --native-dir: its results/ and logs/ sit at the top of its results). Its
 table lives on the machine ($NC_TABLE_HOME/<column>/table), starts from the merge (`merge`) of the committed repository
@@ -125,12 +127,20 @@ copy and of the Mac's copy that tools/nvidia_central.sh submit stages with the j
 stamp), and goes to R2 with every job's results (verdict-table/). `write` of a device job's results writes
 docs/tests/latest/verdicts-<column>.tsv and logs/<column>/ only (refused, every row named, unless every planned row is
 present, of its key and passed, and the job was not filtered); the CPU write keeps every device column's files and the
-device write the CPU's; README.md states each column's sha, GPU model, driver and counts. `import` takes a finished
-device job's results into a table as the rows it really ran at its sha, keyed by a keys file of that sha (the seed).
+device write the CPU's; README.md states each column's sha, GPU model, driver and counts. The write also refuses a check
+the job planned without a key row and, when the checkout is that commit, a check of the column the job did not plan.
+`import` takes a finished device job's results into a table as the rows it really ran at its sha, keyed by a keys file of
+that sha (the seed). THE SEED'S KEYS (audit w100a-gpu-evidence): a commit older than this tooling has no keys-only mode
+(its job would build and run every check), so its keys come from a tree of that commit with this tooling's SEED_OVERLAY
+checked out over it, synced dirty, submitted with NC_KEYS_ONLY=1 (which records the tree, TREE_BLOBS, before anything
+writes); `import` refuses unless that tree is the commit byte for byte but SEED_OVERLAY, the compiler line, GPU model and
+driver are the run's, and the run was a clean sync.
 
-    keys --column C --gpu MODEL [--filter F] ...   a device column's keys (native rows only)
+    keys --column C --gpu MODEL --driver D [--filter F] ...   a device column's keys (native rows only)
+    blobs --out FILE                                  the checkout's files as git blob ids (the seed's TREE_BLOBS)
     merge --table DIR (--from DIR | --from-repo) [--column C]   rows of the other table newer than this one's
     import --keys FILE --run DIR --table DIR --job TAG [--date D]   a finished device job's rows at the keys' sha
+    write --run DIR --device [--table-copy DIR]       a device job's column (tools/nvidia_central.sh evidence)
 
 Parallel: the native keys are one parse of the import graph across the cores (check_sources.SourceGraph), the unit
 keys' closure walks run on a thread pool (capi_split.verify_keys), the adapter keys read one `git ls-tree`; the rest
@@ -204,8 +214,10 @@ _SECRET = re.compile(
     r"|(?i:authorization:\s|bearer\s+[A-Za-z0-9._~+/-]{12,}|x-amz-(credential|signature|security-token)"
     r"|[?&](signature|x-amz-signature|sig)=|\"(access_key_id|secret_access_key|session_token|token)\"\s*:)"
     r"|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY")
-#: a box's worktree path of a run (`/root/cpu-checks/wt/<tag>/`): made repository-relative
-_BOX_PATH = re.compile(r"/root/cpu-checks/wt/[^/\s'\"]+/")
+#: a box's worktree path of a run (`/root/cpu-checks/wt/<tag>/`; a device pod's lane tree `/root/mojolearn-<lane>/`,
+#: tools/nvidia_central.sh submit, whose check logs name `/root/mojolearn-measure/box-out/<tag>.work/...`: audit
+#: w100a-gpu-evidence): made repository-relative
+_BOX_PATH = re.compile(r"/root/cpu-checks/wt/[^/\s'\"]+/|/root/mojolearn-[^/\s'\"]+/")
 #: a DEVICE COLUMN's name (module note THE DEVICE COLUMNS): its library target (NVIDIA sm_NN, AMD gfxNNN, Apple metal).
 #: Never a word the CPU column's logs use (native, adapter, verify)
 DEVICE_COLUMN = re.compile(r"^(sm_[0-9]+[a-z]?|gfx[0-9a-z]+|metal)$")
@@ -213,6 +225,15 @@ DEVICE_COLUMN = re.compile(r"^(sm_[0-9]+[a-z]?|gfx[0-9a-z]+|metal)$")
 _STAMP = re.compile(r"\d{8}T\d{6}Z")
 #: the device job's host line (tools/ops/native_checks_gpu_job.sh notes.txt): `host: <hostname> <GPU model>, <driver>`
 _HOST_LINE = re.compile(r"^(?:- )?host: \S+ (.+), (\S+)\s*$", re.M)
+#: THE SEED's tooling overlay (import_run; audit w100a-gpu-evidence): the evidence tooling a keys-only job of a PAST
+#: commit runs in place of that commit's own (a commit older than the device table has no NC_KEYS_ONLY and no
+#: `keys --column`: synced alone, its job would build and run every check, a full paid run). These files compute keys,
+#: plans and tables; none decides what a check compiles or runs (the build steps are capi_split.KEY_BUILD, keyed
+#: through the library build keys, and the compile flags are native_testsuite.sh's, both the commit's own). Every
+#: other file of the keys job's tree must be the commit's, byte for byte (TREE_BLOBS)
+SEED_OVERLAY = ("tools/ops/verdict_table.py", "tools/ops/check_tiers.py", "tools/ops/native_checks_gpu_job.sh")
+#: the keys-only job's record of its tree as synced, beside keys.tsv: `<git blob id>\t<path>` a line (worktree_blobs)
+TREE_BLOBS = "tree-blobs.tsv"
 
 
 def gpu_word(text) -> str:
@@ -467,12 +488,15 @@ def device_library_keys(device_build: dict | None, host_build: dict | None) -> t
 
 def compute_device_keys(repo: Path, column: str, gpu: str, names: list[str], flags: list[str], timeout: str = "900",
                         library: str | None = None, units: str | None = None, environ=None,
-                        check_tree: Path | None = None) -> list[tuple[str, str, str, str]]:
+                        check_tree: Path | None = None, driver: str = "") -> list[tuple[str, str, str, str]]:
     """[(kind, name, key, note)] of the device COLUMN's rows: one `native <check>` per name (module note THE DEVICE
     COLUMNS). The key is over the check's verdict key on the device column (native_testsuite_cache.check_fields, column
-    gpu, with LIBRARY and UNITS from device_library_keys), the column and the GPU model (gpu_word). NO_KEY when the check
-    cannot be keyed (no compiler, a fault in the environment, a linked or unit-front check without the library keys, a
-    name that is no check): it always runs, and `write` refuses it."""
+    gpu, with LIBRARY and UNITS from device_library_keys), the column, the GPU model and the DRIVER (gpu_word). NO_KEY
+    when the check cannot be keyed (no compiler, a fault in the environment, a linked or unit-front check without the
+    library keys, a name that is no check): it always runs, and `write` refuses it.
+    THE DRIVER IS AN INPUT (audit w100a-gpu-evidence): the device driver compiles what the check loads (NVIDIA's JIT of
+    PTX, Metal's compiler in macOS, ROCm's runtime), so a driver change can change a check's bits; a pass on one driver
+    is never carried onto another (a pod of another driver reruns the column)."""
     import native_testsuite_cache as ntc
     model = gpu_word(gpu)
     keyed = {n: f for n, f in ntc.check_fields(repo, "gpu", names, flags, timeout, environ, library=library,
@@ -486,7 +510,8 @@ def compute_device_keys(repo: Path, column: str, gpu: str, names: list[str], fla
         unresolved = keyed[n].get("unresolved") or []
         note = ("tree-hash fallback: " + "; ".join(unresolved[:3])) if unresolved else ""
         out.append(("native", n, key_of({"schema": KEY_SCHEMA, "kind": "native-device", "column": column,
-                                         "gpu": model, "check": ntc.key_of(keyed[n])}), note))
+                                         "gpu": model, "driver": gpu_word(driver), "check": ntc.key_of(keyed[n])}),
+                    note))
     return out
 
 
@@ -873,17 +898,21 @@ def stamp(row: dict) -> str:
     return day + "T000000Z" if re.fullmatch(r"\d{8}", day) else ""
 
 
-def merge(table: Path, src: Path, src_name: str = TABLE, src_prefix: str = "logs/") -> tuple[int, int, str]:
+def merge(table: Path, src: Path, src_name: str = TABLE, src_prefix: str = "logs/",
+          column: str | None = None) -> tuple[int, int, str]:
     """Take into TABLE every row of SRC/SRC_NAME (a table whose logs are under SRC_PREFIX: `logs/` on a box or the Mac,
     `logs/<column>/` in the repository copy) that TABLE lacks or holds from an EARLIER run (stamp; the same time keeps
     TABLE's), with its log and stored result. Carrying stays decided by `plan` (the key and the verdict), so taking a
     row of either copy is safe; the newer one is the later run of that check. (rows taken, rows in TABLE, "" or why
-    nothing was taken). A table of another column is refused."""
+    nothing was taken). A table of another column is refused; COLUMN, when given, is the column both must be (a new
+    TABLE takes only a table of that column: audit w100a-gpu-evidence)."""
     table, src = Path(table), Path(src)
     head_t, rows_t = read_table(table)
     head_s, rows_s = read_table(src, src_name)
     if head_s.get("format") != FORMAT:
         return 0, len(rows_t), f"{src / src_name}: no table of {FORMAT}"
+    if column is not None and head_s.get("column", "cpu") != column:
+        return 0, len(rows_t), f"{src / src_name} is of column {head_s.get('column', 'cpu')}, not {column}"
     if head_t and head_t.get("column", "cpu") != head_s.get("column", "cpu"):
         return 0, len(rows_t), (f"{src / src_name} is of column {head_s.get('column', 'cpu')}, {table / TABLE} of "
                                 f"{head_t.get('column', 'cpu')}")
@@ -920,7 +949,7 @@ def cmd_merge(a) -> int:
     if not (src / name).is_file():
         print(f"verdict_table merge: no {src / name}: nothing taken")
         return 0
-    n, total, why = merge(Path(a.table), src, name, prefix)
+    n, total, why = merge(Path(a.table), src, name, prefix, a.column or None)
     print(f"verdict_table merge: {n} rows taken from {src / name}; {total} rows in {a.table}" + (f" ({why})" if why else ""))
     return 1 if why else 0
 
@@ -937,27 +966,122 @@ def run_host(run: Path) -> tuple[str, str]:
     return "", ""
 
 
+def worktree_blobs(repo: Path) -> dict[str, str]:
+    """{path: the git blob id of its bytes on disk} of every regular file of the checkout REPO that git tracks or would
+    track (`git ls-files --cached --others --exclude-standard`; one `git hash-object --stdin-paths`, the attributes'
+    filters applied as a commit's blobs have them): THE SEED's record of the keys job's tree (TREE_BLOBS)."""
+    repo = Path(repo)
+    r = subprocess.run(["git", "-C", str(repo), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                       check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    paths = sorted({p for p in r.stdout.decode(errors="replace").split("\0")
+                    if p and "\n" not in p and (repo / p).is_file() and not (repo / p).is_symlink()})
+    if not paths:
+        return {}
+    h = subprocess.run(["git", "-C", str(repo), "hash-object", "--stdin-paths"], check=True, text=True,
+                       input="\n".join(paths) + "\n", stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    ids = h.stdout.split()
+    if len(ids) != len(paths):
+        raise ValueError(f"git hash-object gave {len(ids)} ids for {len(paths)} files")
+    return dict(zip(paths, ids))
+
+
+def write_blobs(path: Path, blobs: dict) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(f"{b}\t{p}\n" for p, b in sorted(blobs.items())))
+
+
+def read_blobs(path: Path) -> dict[str, str]:
+    out = {}
+    for line in Path(path).read_text(errors="replace").splitlines():
+        blob, _, p = line.partition("\t")
+        if p:
+            out[p] = blob
+    return out
+
+
+def seed_tree_problems(repo: Path, sha: str, blobs: dict) -> list[str]:
+    """[one line per file of commit SHA (in REPO's git) whose bytes in the keys job's tree (BLOBS, TREE_BLOBS) are not
+    the commit's], SEED_OVERLAY excepted, symlinks and submodules left out (hash-object reads a link's target). An empty
+    list: the keys were computed over exactly that commit's inputs."""
+    out = subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", "-z", sha], check=True, stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE).stdout.decode(errors="replace")
+    problems = []
+    for entry in out.split("\0"):
+        meta, _, path = entry.partition("\t")
+        parts = meta.split()
+        if not path or len(parts) != 3 or parts[1] != "blob" or parts[0] == "120000" or path in SEED_OVERLAY:
+            continue
+        got = blobs.get(path)
+        if got != parts[2]:
+            problems.append(f"{path}: {'absent from' if got is None else 'other bytes in'} the keys job's tree")
+    return problems
+
+
+def compiler_line(res: Path) -> str:
+    """The compiler's version line of a job's results (compiler-version.log: its `Mojo ` line, else its first), "" when
+    absent (the log's first line can be an allocator warning: job nvc1c-0001)."""
+    try:
+        lines = (Path(res) / "compiler-version.log").read_text(errors="replace").splitlines()
+    except OSError:
+        return ""
+    return next((ln.strip() for ln in lines if ln.startswith("Mojo ")), lines[0].strip() if lines else "")
+
+
 def import_run(repo: Path, keys_path: Path, run: Path, table: Path, job: str, date: str = "") -> tuple[int, str]:
     """THE SEED (module note THE DEVICE COLUMNS): a FINISHED device job's results directory RUN into TABLE as the rows
     it really ran, at its sha, with the keys of KEYS_PATH, a keys file computed AT THAT SHA (a job of the same column
-    with NC_KEYS_ONLY=1 on a tree of that commit: keys hold the toolchain, the device and the GPU model, so they are
-    computed on that machine). Refused when the keys are of another sha than RUN's source-commit.txt, or of another GPU
-    model than RUN's host line. Each row's ran_date is the run's (DATE, else its source-commit.txt's day); its own-file
-    sha (CASE COUNTS) is read at that sha in REPO's git. (0, what was taken) or (1, why nothing was)."""
-    head, keys, _ = read_keys(Path(keys_path))
+    with NC_KEYS_ONLY=1 on a tree of that commit with this tooling's SEED_OVERLAY: keys hold the toolchain, the device,
+    the GPU model and the driver, so they are computed on such a machine). Refused (audit w100a-gpu-evidence: an
+    imported row is carried by every later job whose key equals it, so its key must be of exactly what the run ran)
+    unless: the keys are of a device column and of RUN's source-commit.txt; RUN's host line names a GPU model and a
+    driver and they are the keys'; the compiler's version line of the keys job (KEYS_PATH/../../compiler-version.log)
+    is RUN's; and the keys job's tree (TREE_BLOBS beside KEYS_PATH) is that commit byte for byte but SEED_OVERLAY. Each
+    row's ran_date is the run's (DATE, else its source-commit.txt's day); its own-file sha (CASE COUNTS) is read at that
+    sha in REPO's git. (0, what was taken) or (1, why nothing was)."""
+    keys_path = Path(keys_path)
+    head, keys, _ = read_keys(keys_path)
     sha = head.get("sha", "")
     if not re.fullmatch(r"[0-9a-f]{40}", sha) or not keys:
         return 1, f"REFUSED: {keys_path} names no full sha or no row"
+    column = head.get("column", "cpu")
+    if not DEVICE_COLUMN.fullmatch(column):
+        return 1, f"REFUSED: {keys_path} is no device column's keys ({column}): `import` takes a device job"
     run = Path(run)
     rec = run / "source-commit.txt"
     ran = rec.read_text(errors="replace").strip() if rec.is_file() else ""
     if ran != sha:
         return 1, (f"REFUSED: {run} ran {ran[:12] or 'an unrecorded commit (no source-commit.txt)'}, the keys are of "
                    f"{sha[:12]}: a keys file of the run's own commit is needed")
-    column = head.get("column", "cpu")
+    notes = "\n".join((run / n).read_text(errors="replace") for n in ("notes.txt", "SUMMARY.md") if (run / n).is_file())
+    if re.search(r"worktree_dirty=1\b", notes):
+        return 1, f"REFUSED: {run} ran a dirty sync of {sha[:12]} (worktree_dirty=1): not that commit's code"
     model, driver = run_host(run)
-    if column != "cpu" and model and gpu_word(model) != head.get("gpu", gpu_word(model)):
-        return 1, f"REFUSED: {run} ran on {gpu_word(model)}, the keys are of {head.get('gpu')}"
+    if not model or not driver:
+        return 1, f"REFUSED: {run} names no GPU model and driver (no `host:` line in notes.txt or SUMMARY.md)"
+    if gpu_word(model) != head.get("gpu"):
+        return 1, f"REFUSED: {run} ran on {gpu_word(model)}, the keys are of {head.get('gpu') or 'no GPU model'}"
+    if gpu_word(driver) != head.get("driver"):
+        return 1, (f"REFUSED: {run} ran on driver {gpu_word(driver)}, the keys are of driver "
+                   f"{head.get('driver') or 'none'}: compute the keys on a machine of the run's driver")
+    mine, theirs = compiler_line(run), compiler_line(keys_path.parent.parent)
+    if not mine or mine != theirs:
+        return 1, (f"REFUSED: the run's compiler is `{mine or 'unrecorded'}`, the keys job's `{theirs or 'unrecorded'}` "
+                   f"({keys_path.parent.parent / 'compiler-version.log'})")
+    blobs_path = keys_path.parent / TREE_BLOBS
+    if not blobs_path.is_file():
+        return 1, (f"REFUSED: no {blobs_path}: the keys job recorded no tree (NC_KEYS_ONLY=1 records it), so the keys "
+                   "cannot be shown to be of that commit's inputs")
+    try:
+        problems = seed_tree_problems(Path(repo), sha, read_blobs(blobs_path))
+    except (OSError, subprocess.CalledProcessError) as exc:
+        return 1, f"REFUSED: the tree of {sha[:12]} could not be read in {repo} ({exc}): fetch that commit first"
+    if problems:
+        return 1, (f"REFUSED: the keys job's tree is not {sha[:12]} (only {', '.join(SEED_OVERLAY)} may differ): "
+                   + "; ".join(problems[:10]) + (f"; and {len(problems) - 10} more" if len(problems) > 10 else ""))
+    t_head, _ = read_table(Path(table))
+    if t_head and t_head.get("column", "cpu") != column:
+        return 1, f"REFUSED: {table} is a table of column {t_head.get('column', 'cpu')}, the keys are of {column}"
     native = run / "native" if (run / "native" / "results").is_dir() else run
     if not date:
         date = time.strftime("%Y-%m-%d", time.gmtime(rec.stat().st_mtime))
@@ -1167,6 +1291,23 @@ def write_device(repo: Path, ev: Path, head: dict, keys: dict) -> tuple[int, str
                    "the repository copy holds every planned check of the column (submit it with no NC_FILTER)")
     thead, rows = read_table(ev / "table")
     out, problems = complete(keys, rows)
+    # EVERY CHECK OF THE COLUMN, NOT ONLY EVERY KEYED ONE (audit w100a-gpu-evidence): `complete` reads the keys, which
+    # the job computed for its planned.txt; a check the job planned but keyed no row for, and, when this checkout is
+    # that commit, a check of the column the job did not plan at all, would otherwise vanish from a green table
+    keyed = {n for k, n in keys if k == "native"}
+    planned_file = ev.parent / "planned.txt"
+    planned = ({ln.strip() for ln in planned_file.read_text(errors="replace").splitlines() if ln.strip()}
+               if planned_file.is_file() else None)
+    if planned is None:
+        problems.append(f"no {planned_file}: the job's planned checks are not known")
+    else:
+        problems += [f"native {n}: planned by the job, no key row" for n in sorted(planned - keyed)]
+    here = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, text=True).stdout.strip()
+    if here == sha:
+        import native_checks_report as ncr
+        problems += [f"native {n}: a check of the device column at this commit, not planned by the job"
+                     for n in ncr.column_names(ncr.load_checks(Path(repo)), "gpu") if n not in keyed]
     if problems:
         return 1, (f"REFUSED: {len(problems)} rows of {sha[:12]} on {column} are not green (nothing written): "
                    + "; ".join(problems[:30]) + (f"; and {len(problems) - 30} more" if len(problems) > 30 else ""))
@@ -1194,7 +1335,8 @@ def write_device(repo: Path, ev: Path, head: dict, keys: dict) -> tuple[int, str
                 new["log"] = to
         written[key] = new
     write_table(dest, written, table_name=column_table(column), sha=sha, tier=tier, column=column,
-                gpu=gpu_word(head.get("gpu") or thead.get("gpu")), driver=gpu_word(thead.get("driver")))
+                gpu=gpu_word(head.get("gpu") or thead.get("gpu")),
+                driver=gpu_word(head.get("driver") or thead.get("driver")))
     (dest / "README.md").write_text(cpu_readme(Path(repo), dest))
     return 0, (f"{LATEST / column_table(column)} rewritten for {sha[:12]} ({column}, {gpu_word(head.get('gpu'))}): "
                f"{len(written)} rows, all green, proven at {len({r['ran_sha'] for r in written.values()})} commits; "
@@ -1202,11 +1344,13 @@ def write_device(repo: Path, ev: Path, head: dict, keys: dict) -> tuple[int, str
 
 
 def write_latest(repo: Path, run: Path, column_reports: dict | None = None,
-                 table_copy: Path | None = None) -> tuple[int, str]:
+                 table_copy: Path | None = None, device_only: bool = False) -> tuple[int, str]:
     """docs/tests/latest/ from a fetched job (module note THE REPOSITORY COPY): (0, what was written) or (1, why
     nothing was written). A device job's results write only its column (write_device). TABLE_COPY: a device job's table
     is first merged into TABLE_COPY/<column>/table (the Mac's copy, which tools/nvidia_central.sh submit stages with the
-    next job), red rows included, whether or not the repository copy is written."""
+    next job), red rows included, whether or not the repository copy is written. DEVICE_ONLY (`write --device`,
+    tools/nvidia_central.sh evidence): a CPU job's results are refused (the CPU column's write is tools/cpu_central.sh
+    evidence, which first requires the job's summary green)."""
     repo = Path(repo).resolve()
     ev = find_evidence(Path(run))
     if ev is None:
@@ -1215,10 +1359,12 @@ def write_latest(repo: Path, run: Path, column_reports: dict | None = None,
     sha, tier = head.get("sha", ""), head.get("tier", "")
     if not re.fullmatch(r"[0-9a-f]{40}", sha) or not keys:
         return 1, f"REFUSED: {ev / 'keys.tsv'} names no full sha or no row"
+    if device_only and head.get("column", "cpu") == "cpu":
+        return 1, f"REFUSED: {ev / 'keys.tsv'} is a CPU column job's: its write is tools/cpu_central.sh evidence"
     if head.get("column", "cpu") != "cpu":
         copied = ""
         if table_copy is not None and DEVICE_COLUMN.fullmatch(head["column"]):
-            n, total, why = merge(Path(table_copy) / head["column"] / "table", ev / "table")
+            n, total, why = merge(Path(table_copy) / head["column"] / "table", ev / "table", column=head["column"])
             copied = f"; the Mac's copy {Path(table_copy) / head['column'] / 'table'}: " + (
                 why or f"{n} rows taken, {total} rows")
         rc, line = write_device(repo, ev, head, keys)
@@ -1291,9 +1437,18 @@ def add_columns(repo: Path, reports: dict, sha: str) -> tuple[int, str]:
 
 
 def cmd_write(a) -> int:
-    rc, line = write_latest(Path(a.repo), Path(a.run), table_copy=Path(a.table_copy) if a.table_copy else None)
+    rc, line = write_latest(Path(a.repo), Path(a.run), table_copy=Path(a.table_copy) if a.table_copy else None,
+                            device_only=a.device)
     print(f"verdict_table write: {line}")
     return rc
+
+
+def cmd_blobs(a) -> int:
+    """`blobs --out FILE` (THE SEED, TREE_BLOBS): the checkout's files as their git blob ids, before anything writes."""
+    blobs = worktree_blobs(Path(a.repo).resolve())
+    write_blobs(Path(a.out), blobs)
+    print(f"verdict_table blobs: {len(blobs)} files of {Path(a.repo).resolve()} in {a.out}")
+    return 0
 
 
 def cmd_add_columns(a) -> int:
@@ -1371,9 +1526,16 @@ def cmd_gate(a) -> int:
 
 def cmd_device_keys(a, repo: Path, names: list[str]) -> int:
     """`keys --column <device column>` (THE DEVICE COLUMNS): the native rows only, keyed with the device library's and
-    the CPU library's build keys (device_library_keys) and the GPU model; the header names the column, the GPU model
-    and the job's filter. The two library stagings run one after the other: each spreads its own walk over every core
+    the CPU library's build keys (device_library_keys), the GPU model and the driver; the header names the column, the
+    GPU model, the driver and the job's filter. The two library stagings run one after the other: each spreads its own walk over every core
     (core_reach workers = the allocation's cores), so running them side by side would only oversubscribe the cores."""
+    # NO KEY FOR AN UNKNOWN DEVICE (audit w100a-gpu-evidence): a probe that named no GPU model or driver (`unknown`)
+    # would key two different devices alike, and a pass on one would be carried onto the other: refused, so the job
+    # runs every planned check and updates no table
+    if "unknown" in (gpu_word(a.gpu), gpu_word(a.driver)):
+        print(f"verdict_table keys: REFUSED: the device is not known (GPU model {gpu_word(a.gpu)}, driver "
+              f"{gpu_word(a.driver)}): no key without both")
+        return 2
     import capi_split
     import check_overlay
     import tempfile
@@ -1390,10 +1552,12 @@ def cmd_device_keys(a, repo: Path, names: list[str]) -> int:
     with tempfile.TemporaryDirectory(prefix="verdict_check_tree_") as tmp:
         tree = check_overlay.stage_tree(Path(tmp) / "tree")
         rows = compute_device_keys(repo, a.column, a.gpu, names, a.flags.split(), a.timeout, library, units,
-                                   check_tree=tree)
-    write_keys(Path(a.out), a.sha, a.tier, rows, column=a.column, gpu=gpu_word(a.gpu), filter=a.filter or "*")
+                                   check_tree=tree, driver=a.driver)
+    write_keys(Path(a.out), a.sha, a.tier, rows, column=a.column, gpu=gpu_word(a.gpu), driver=gpu_word(a.driver),
+               filter=a.filter or "*")
     falls = [r for r in rows if r[3].startswith("tree-hash fallback")]
-    print(f"verdict_table keys at {a.sha[:10]} on {a.column} ({gpu_word(a.gpu)}): {len(rows)} native rows, "
+    print(f"verdict_table keys at {a.sha[:10]} on {a.column} ({gpu_word(a.gpu)}, driver {gpu_word(a.driver)}): "
+          f"{len(rows)} native rows, "
           f"{sum(r[2] == NO_KEY for r in rows)} without a key; library keys "
           f"{'device and CPU' if library else 'NONE (linked and unit-front checks run)'}; tree-hash fallbacks: "
           f"{len(falls)}")
@@ -1469,8 +1633,11 @@ def main(argv=None) -> int:
                    help="write the seam reach here (check_tiers.py lib --unit-reach)")
     s.add_argument("--column", default="cpu", help="cpu, or a device column (sm_89, gfx942, metal): its native rows")
     s.add_argument("--gpu", default="", help="a device column's GPU model (in every row's key)")
+    s.add_argument("--driver", default="", help="a device column's driver (in every row's key)")
     s.add_argument("--filter", default="*", help="the job's check filter (NC_FILTER), named in the header")
     s.add_argument("--out", required=True)
+    s = sub.add_parser("blobs")
+    s.add_argument("--out", required=True, help="the checkout's files as git blob ids (THE SEED: tree-blobs.tsv)")
     s = sub.add_parser("plan")
     s.add_argument("--keys", required=True)
     s.add_argument("--table", required=True)
@@ -1510,6 +1677,7 @@ def main(argv=None) -> int:
     s = sub.add_parser("write")
     s.add_argument("--run", required=True)
     s.add_argument("--table-copy", default="", help="a device job's table merged into DIR/<column>/table first")
+    s.add_argument("--device", action="store_true", help="refuse a CPU column job (tools/nvidia_central.sh evidence)")
     s = sub.add_parser("add-columns")
     s.add_argument("--sha", required=True)
     s.add_argument("--column-report", action="append", default=[], metavar="COLUMN=FILE")
@@ -1518,7 +1686,8 @@ def main(argv=None) -> int:
     s.add_argument("--columns", default="cpu")
     a = p.parse_args(argv)
     return {"keys": cmd_keys, "plan": cmd_plan, "update": cmd_update, "last": cmd_last, "write": cmd_write,
-            "add-columns": cmd_add_columns, "gate": cmd_gate, "merge": cmd_merge, "import": cmd_import}[a.cmd](a)
+            "add-columns": cmd_add_columns, "gate": cmd_gate, "merge": cmd_merge, "import": cmd_import,
+            "blobs": cmd_blobs}[a.cmd](a)
 
 
 if __name__ == "__main__":

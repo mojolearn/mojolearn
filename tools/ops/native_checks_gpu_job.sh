@@ -27,8 +27,18 @@
 # ($NC_TABLE_HOME/<column>/table, default $HOME/gpu-checks/tables) and starts each job from the merge of the
 # committed repository copy (docs/tests/latest/verdicts-<column>.tsv) and of the Mac's copy tools/nvidia_central.sh
 # submit stages with the job (NC_TABLE_SEED); its copy goes into the results (verdict-table/: keys.tsv, the plan,
-# table/), which tools/box_persist_run.sh takes to R2. NC_KEYS_ONLY=1 stops after the keys (THE SEED: a tree synced at
-# a finished job's commit gives the keys `verdict_table.py import` takes that job's results with).
+# table/), which tools/box_persist_run.sh takes to R2. NC_KEYS_ONLY=1 stops after the keys (THE SEED: the keys
+# `verdict_table.py import` takes a finished job's results with). A row's key holds the GPU model AND the driver
+# (`nvidia-smi` / `rocm-smi` / macOS version): a probe that names neither keys nothing (every check runs, no update).
+# THE SEED'S TREE (audit w100a-gpu-evidence): a commit older than this tooling has no NC_KEYS_ONLY (its own job would
+# build and run every check: a full paid run), so the tree is that commit with this tooling's evidence files checked
+# out over it (tools/ops/verdict_table.py SEED_OVERLAY), e.g. for the seed job nvc1c-0001 at fe8703e00d:
+#   git worktree add ~/mojolearn-wt/seed-keys fe8703e00d && cd ~/mojolearn-wt/seed-keys \
+#     && git checkout <this tooling's commit> -- tools/ops/verdict_table.py tools/ops/check_tiers.py tools/ops/native_checks_gpu_job.sh
+#   tools/dev_pod.sh sync ... (that worktree, dirty), then submit with --env NC_KEYS_ONLY=1 --env BOX_EXPECT_DIRTY_SYNC=1
+#   --env NC_EXPECT_COMMIT=fe8703e00d, on a pod whose driver is the run's (595.112.07)
+# The job records the tree as synced (verdict-table/tree-blobs.tsv) before anything writes; `import` refuses keys whose
+# tree differs from that commit in any other file, or whose compiler line, GPU model or driver is not the run's.
 #
 # Parallel plan (AGENTS.md hard rules on parallelism): the build is G group compiles at once (G = min(cgroup cores,
 # memory / one group's peak), native_testsuite.sh build), timed with its peak RSS as the row build-gpu. The checks are
@@ -116,6 +126,14 @@ if [ -n "${NC_EXPECT_COMMIT:-}" ] && [ "${SOURCE#"$NC_EXPECT_COMMIT"}" = "$SOURC
 fi
 say "source $SOURCE in $TREE: $SOURCE_NOTE"
 echo "$SOURCE" > "$RES/source-commit.txt"
+if [ "${NC_KEYS_ONLY:-0}" = 1 ]; then
+    # THE SEED (header; audit w100a-gpu-evidence): the tree as synced, before any generator writes, as git blob ids
+    # (verdict_table.py blobs: verdict-table/tree-blobs.tsv), so `verdict_table.py import` can prove the keys are of
+    # that commit's files, only the evidence tooling (verdict_table.py SEED_OVERLAY) checked out over it
+    mkdir -p "$RES/verdict-table"
+    $PY tools/ops/verdict_table.py blobs --out "$RES/verdict-table/tree-blobs.tsv" > "$RES/logs/tree-blobs.log" 2>&1 \
+        || say "the tree's record failed (logs/tree-blobs.log): \`verdict_table.py import\` will refuse these keys"
+fi
 pixi install > "$RES/pixi-install.log" 2>&1 || { say "pixi install failed: $RES/pixi-install.log"; tail -n 20 "$RES/pixi-install.log"; exit 2; }
 pixi run mojo --version > "$RES/compiler-version.log" 2>&1
 
@@ -173,12 +191,15 @@ TABLE=$TABLE_HOME/$COLUMN/table; TLOCK=$TABLE_HOME/$COLUMN/table.lock
 EV=$RES/verdict-table; RUN_LIST="$RES/planned.txt"; KEYED=0; TAG=$(basename "$RES")
 mkdir -p "$EV" "$TABLE_HOME/$COLUMN"
 cores=$(alloc_cores)
+# one job at a time writes the machine's table: flock on fd 9 (util-linux; macOS has none: the laptop runs one job at a
+# time, so there the lock is skipped, never a `flock: command not found` taken for the lock: audit w100a-gpu-evidence)
+tlock() { if command -v flock > /dev/null 2>&1; then flock 9; fi; }
 # the table starts from the committed repository copy and the Mac's copy staged with the job, row by row the later run
-# (verdict_table.py merge; one job at a time writes the machine's table: the lock)
-( flock 9
+# (verdict_table.py merge; a copy of another column is refused)
+( tlock
   $PY tools/ops/verdict_table.py merge --table "$TABLE" --from-repo --column "$COLUMN"
   if [ -n "${NC_TABLE_SEED:-}" ] && [ -f "$NC_TABLE_SEED/verdicts.tsv" ]; then
-      $PY tools/ops/verdict_table.py merge --table "$TABLE" --from "$NC_TABLE_SEED"
+      $PY tools/ops/verdict_table.py merge --table "$TABLE" --from "$NC_TABLE_SEED" --column "$COLUMN"
   fi ) 9> "$TLOCK" > "$RES/logs/evidence-seed.log" 2>&1
 grep '^verdict_table merge' "$RES/logs/evidence-seed.log" | while IFS= read -r l; do say "$l"; done
 # the sources a build writes exist before the keys stage the closure (as the CPU job: tools/ops/write_build_sources.sh)
@@ -186,10 +207,13 @@ if [ -f tools/ops/write_build_sources.sh ]; then
     bash tools/ops/write_build_sources.sh native_checks_gpu_job > "$RES/logs/build-sources.log" 2>&1 \
         || say "the build-written sources failed (logs/build-sources.log)"
 fi
-ts_flags=$(bash tools/ops/native_testsuite.sh flags gpu)
-if $PY tools/ops/verdict_table.py keys --sha "$SOURCE" --tier main --column "$COLUMN" --gpu "$GPU_MODEL" \
-        --filter "$FILTER" --names "$RES/planned.txt" --flags "$ts_flags" --timeout "${NC_TIMEOUT:-900}" \
-        --out "$EV/keys.tsv" > "$RES/logs/keys.log" 2>&1; then
+# the flags exactly as the build passes them; none (the column's flags could not be read) keys nothing: a key over no
+# flags would match another run's that also read none, whatever flags its build then used (audit w100a-gpu-evidence)
+ts_flags=$(bash tools/ops/native_testsuite.sh flags gpu 2> "$RES/logs/keys-flags.log") || ts_flags=""
+[ -n "$ts_flags" ] || echo "verdict_table keys: no flags of the gpu column (logs/keys-flags.log): no key" > "$RES/logs/keys.log"
+if [ -n "$ts_flags" ] && $PY tools/ops/verdict_table.py keys --sha "$SOURCE" --tier main --column "$COLUMN" \
+        --gpu "$GPU_MODEL" --driver "$GPU_DRIVER" --filter "$FILTER" --names "$RES/planned.txt" --flags "$ts_flags" \
+        --timeout "${NC_TIMEOUT:-900}" --out "$EV/keys.tsv" > "$RES/logs/keys.log" 2>&1; then
     KEYED=1
     say "$(grep -m 1 '^verdict_table keys' "$RES/logs/keys.log")"
 else
@@ -215,7 +239,7 @@ fi
 if [ "$KEYED" = 1 ]; then
     # a passed row of the same key on the same GPU model is carried, its stored result written marked `reused:`;
     # NC_CARRY=0 carries nothing (every planned check runs; the table is still updated with what ran)
-    if ( flock 9; $PY tools/ops/verdict_table.py plan --keys "$EV/keys.tsv" --table "$TABLE" --out "$EV" \
+    if ( tlock; $PY tools/ops/verdict_table.py plan --keys "$EV/keys.tsv" --table "$TABLE" --out "$EV" \
              --native "$RES/planned.txt" --adapters "" --cores "$cores" --results "$RES/results" \
              $([ "${NC_CARRY:-1}" = 0 ] && echo --all) ) 9> "$TLOCK" > "$RES/logs/evidence-plan.log" 2>&1; then
         RUN_LIST="$EV/run-native.txt"
@@ -326,11 +350,14 @@ $PY tools/ops/native_checks_report.py summary "$RES/results" --planned "$RES/pla
     --column gpu --out "$RES/SUMMARY.md"
 rc=$?
 # THE EVIDENCE TABLE's update: the rows this job really ran, nothing else (a carried or unrun check keeps its row); the
-# job's copy (verdict-table/table/) goes to R2 with the results
+# job's copy (verdict-table/table/) goes to R2 with the results. Only an update that succeeded leaves a copy (audit
+# w100a-gpu-evidence: a failed update left the table of before, whose passed rows `write` would have read as this job's;
+# with no copy there is no verdict-table/table/ and `tools/nvidia_central.sh evidence` writes nothing)
 if [ "$KEYED" = 1 ]; then
-    ( flock 9; $PY tools/ops/verdict_table.py update --table "$TABLE" --keys "$EV/keys.tsv" --run "$RES" --native-dir "$RES" \
-          --sha "$SOURCE" --job "$TAG" --column "$COLUMN" --gpu "$GPU_MODEL" --driver "$GPU_DRIVER"
-      rm -rf "$EV/table"; cp -R "$TABLE" "$EV/table" ) 9> "$TLOCK" > "$RES/logs/evidence-update.log" 2>&1
+    rm -rf "$EV/table"
+    ( tlock; $PY tools/ops/verdict_table.py update --table "$TABLE" --keys "$EV/keys.tsv" --run "$RES" --native-dir "$RES" \
+          --sha "$SOURCE" --job "$TAG" --column "$COLUMN" --gpu "$GPU_MODEL" --driver "$GPU_DRIVER" \
+          && cp -R "$TABLE" "$EV/table" ) 9> "$TLOCK" > "$RES/logs/evidence-update.log" 2>&1
     say "$(grep -m 1 '^verdict_table update' "$RES/logs/evidence-update.log" || echo 'the evidence table was not updated (logs/evidence-update.log)')"
     echo "- $(grep -m 1 '^verdict_table update' "$RES/logs/evidence-update.log" || echo 'the evidence table was not updated')" >> "$RES/SUMMARY.md"
 fi

@@ -468,7 +468,8 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
             seedsrc=$NVC_HOME/tables/$dcol
             if [ -f "$seedsrc/table/verdicts.tsv" ]; then
                 seed=$BP_BOX_ROOT/jobs/$BP_TAG/table-seed
-                if tar -C "$seedsrc" -czf - table | BOX_TIMEOUT=300 box "mkdir -p $(sq "$seed") && tar -C $(sq "$seed") -xzf -"; then
+                # (COPYFILE_DISABLE: macOS tar adds no ._ AppleDouble file of each, which the pod would unpack as files)
+                if COPYFILE_DISABLE=1 tar -C "$seedsrc" -czf - table | BOX_TIMEOUT=300 box "mkdir -p $(sq "$seed") && tar -C $(sq "$seed") -xzf -"; then
                     jobenv="$jobenv NC_TABLE_SEED=$seed/table"
                     say "evidence table of $dcol: the Mac's copy ($(( $(grep -c . "$seedsrc/table/verdicts.tsv") - 2 )) rows, $seedsrc/table) staged with the job" >&2
                 else
@@ -724,7 +725,10 @@ evidence)
     done
     if [ -z "$src" ]; then
         [ -n "$id" ] || die "evidence <id> | --run DIR [--dest DIR]"
-        hits=$(grep -lF "$id"$'\t' "${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist}"/*/job.txt 2> /dev/null || true)
+        # the whole id at the start of a record line (`<pod>-<n><TAB>...`, bp_note_job): `0001` alone, or nvc1-0001
+        # inside xnvc1-0001, never picks another pod's job (audit w100a-gpu-evidence)
+        [[ "$id" =~ ^[A-Za-z0-9._]+-[0-9]+$ ]] || die "evidence <id>: an id is <pod>-<n> as submit printed it (e.g. nvc1c-0001), not '$id'"
+        hits=$(grep -l "^$id"$'\t' "${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist}"/*/job.txt 2> /dev/null || true)
         [ -n "$hits" ] || die "no persisted job record names $id (its R2 tag is unknown)"
         # shellcheck disable=SC2086
         tag=$(basename "$(dirname "$(ls -t $hits | sed -n 1p)")")
@@ -732,7 +736,9 @@ evidence)
         python3 "$ROOT/tools/box_persist.py" fetch --tag "$tag" --dest "$src" --extract > "$TMPD/evidence-fetch.log" 2>&1 \
             || { tail -n 5 "$TMPD/evidence-fetch.log" >&2; die "could not fetch $tag into $src"; }
     fi
-    python3 "$ROOT/tools/ops/verdict_table.py" --repo "$ROOT" write --run "$src" --table-copy "$NVC_HOME/tables"
+    # --device: a CPU column job's results are refused here (their write is tools/cpu_central.sh evidence, which
+    # first requires the job's summary green)
+    python3 "$ROOT/tools/ops/verdict_table.py" --repo "$ROOT" write --run "$src" --device --table-copy "$NVC_HOME/tables"
     ;;
 *) sed -n 2,33p "$0"; exit 2 ;;
 esac

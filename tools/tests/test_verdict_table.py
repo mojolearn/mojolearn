@@ -728,9 +728,10 @@ HOST_BUILD = {"front": "h1", "cluster": "hc1", "linear": "hl1"}
 L40S = "NVIDIA L40S"
 
 
-def _device_keys(root: Path, device=DEV_BUILD, host=HOST_BUILD, gpu=L40S, column="sm_89") -> dict:
+def _device_keys(root: Path, device=DEV_BUILD, host=HOST_BUILD, gpu=L40S, column="sm_89", driver="595.112.07") -> dict:
     library, units = VT.device_library_keys(dict(device) if device else None, dict(host) if host else None)
-    rows = VT.compute_device_keys(root.resolve(), column, gpu, ["ta", "tl", "tu"], FLAGS, "900", library, units, ENV)
+    rows = VT.compute_device_keys(root.resolve(), column, gpu, ["ta", "tl", "tu"], FLAGS, "900", library, units, ENV,
+                                  driver=driver)
     return {(k, n): key for k, n, key, _ in rows}
 
 
@@ -752,6 +753,13 @@ def test_a_device_key_moves_with_the_libraries_a_check_can_run_in_and_the_gpu_mo
     assert moved(_device_keys(root, device=dict(DEV_BUILD, front="f2"))) == ["tl"]           # the device front
     assert moved(_device_keys(root, gpu="NVIDIA RTX 4090")) == ["ta", "tl", "tu"]            # another GPU model
     assert moved(_device_keys(root, column="sm_90")) == ["ta", "tl", "tu"]
+    # another driver (audit w100a-gpu-evidence: the driver compiles what a check loads): every row is stale
+    assert moved(_device_keys(root, driver="580.65.06")) == ["ta", "tl", "tu"]
+    # a device the probe could not name is keyed not at all: the job runs every check and updates no table
+    for gpu, driver in (("unknown", "595.112.07"), (L40S, "")):
+        assert VT.main(["--repo", str(root), "keys", "--sha", SHA, "--tier", "main", "--column", "sm_89", "--gpu", gpu,
+                        "--driver", driver, "--out", str(tmp_path / "unknown-keys.tsv")]) == 2
+        assert not (tmp_path / "unknown-keys.tsv").exists()
     # one library's build keys missing: no library key at all (a key without the CPU library would carry a pass over
     # a change to it); the linked and the unit-front checks get no key, the core check keeps its own
     assert VT.device_library_keys(DEV_BUILD, None) == (None, None) == VT.device_library_keys(None, HOST_BUILD)
@@ -862,14 +870,19 @@ def test_the_merge_takes_the_later_run_of_each_row_and_refuses_another_column(tm
     assert VT.stamp({"job": "nvc1c-0001", "ran_date": "2026-12-14"}) == "20261214T000000Z"
 
 
-def _device_job(tmp_path: Path, keys: dict, rows: dict, name: str, filt="*") -> Path:
-    """A fetched device job: res/verdict-table/{keys.tsv (column sm_89), table/} as the pod leaves it."""
+def _device_job(tmp_path: Path, keys: dict, rows: dict, name: str, filt="*", planned=None) -> Path:
+    """A fetched device job: res/{planned.txt, verdict-table/{keys.tsv (column sm_89), table/}} as the pod leaves it
+    (PLANNED: the job's planned checks, default the keys' names)."""
     ev = tmp_path / name / "res" / "verdict-table"
     VT.write_keys(ev / "keys.tsv", SHA, "main", [(k, n, key, "") for (k, n), key in sorted(keys.items())],
-                  column="sm_89", gpu="NVIDIA_L40S", filter=filt)
+                  column="sm_89", gpu="NVIDIA_L40S", driver="595.112.07", filter=filt)
+    (ev.parent / "planned.txt").write_text("".join(f"{n}\n" for n in (planned if planned is not None
+                                                                      else sorted(n for _k, n in keys))))
     _device_table(ev / "table", rows, job=f"nvc-{name}-20261214T110000Z-cccccc")
     for (_k, n) in rows:
-        (ev / f"table/logs/native/{n}.log").write_text(f"/root/cpu-checks/wt/x/src/a.mojo:2: ok\nAPI_TOKEN=s\n{n} gpu\n")
+        (ev / f"table/logs/native/{n}.log").write_text(
+            f"/root/cpu-checks/wt/x/src/a.mojo:2: ok\nAPI_TOKEN=s\n{n} gpu\n"
+            f"/root/mojolearn-measure/box-out/nvc-measure-20261214T120502Z-a905ed.work/bin/tsgen/ts_{n}.mojo:3: built\n")
     return tmp_path / name
 
 
@@ -894,6 +907,12 @@ def test_the_device_write_refuses_a_failed_or_missing_row_and_keeps_the_other_co
     assert VT.read_table(copy / "sm_89/table")[1][("native", "tb")]["verdict"] == "failed"   # the Mac's copy took it
     rc, line = VT.write_latest(repo, _device_job(tmp_path, keys, rows, "filtered", filt="spectral_*"))
     assert rc == 1 and "filtered to spectral_*" in line and not (dest / "verdicts-sm_89.tsv").exists()
+    # a check the job planned but keyed no row for never vanishes from a green table (audit w100a-gpu-evidence)
+    rc, line = VT.write_latest(repo, _device_job(tmp_path, keys, rows, "unkeyed", planned=["ta", "tb", "tl", "tz"]))
+    assert rc == 1 and "native tz: planned by the job, no key row" in line and not (dest / "verdicts-sm_89.tsv").exists()
+    # `write --device` (tools/nvidia_central.sh evidence) refuses a CPU column job: its write is cpu_central's
+    rc, line = VT.write_latest(repo, _job(tmp_path, name="cpu-on-device"), device_only=True)
+    assert rc == 1 and "tools/cpu_central.sh evidence" in line
     # all green: the device column written, the CPU column's files untouched
     assert VT.write_latest(repo, _device_job(tmp_path, keys, rows, "green"))[0] == 0
     table = (dest / "verdicts-sm_89.tsv").read_text().splitlines()
@@ -902,6 +921,7 @@ def test_the_device_write_refuses_a_failed_or_missing_row_and_keeps_the_other_co
     assert written[("native", "ta")]["log"] == "logs/sm_89/native/ta.log"
     log = (dest / "logs/sm_89/native/ta.log").read_text()
     assert "API_TOKEN" not in log and "/root/cpu-checks" not in log and "ta gpu" in log
+    assert "/root/mojolearn-" not in log and "box-out/nvc-measure-20261214T120502Z-a905ed.work/bin/tsgen/ts_ta.mojo" in log
     assert (dest / "logs/sm_89/native/ta.txt").is_file()
     assert {p: p.read_bytes() for p in cpu_files} == cpu_files
     readme = (dest / "README.md").read_text()
@@ -922,15 +942,27 @@ def test_the_device_write_refuses_a_failed_or_missing_row_and_keeps_the_other_co
 
 def test_the_import_takes_a_finished_device_job_as_the_rows_it_ran_at_its_sha(tmp_path):
     """THE SEED: a finished job's results (job-nvc1c-0001 had no table) become rows at its sha with a keys file of that
-    sha; the build's result is no row; a keys file of another sha, or of another GPU model, is refused."""
+    sha; the build's result is no row; a keys file of another sha, of another GPU model or driver, of another compiler,
+    of a tree that is not that commit (but the evidence tooling, SEED_OVERLAY), with no tree record, or for a dirty run,
+    is refused (audit w100a-gpu-evidence)."""
     root = tmp_path / "r"
-    sha = _tree(root, DEVICE_TREE)
+    sha = _tree(root, dict(DEVICE_TREE, **{VT.SEED_OVERLAY[0]: "# the commit's own evidence tooling\n"}))
     run = _device_run(tmp_path / "job-nvc1c-0001/final", {"ta": 0, "tl": 1})
     (run / "source-commit.txt").write_text(sha + "\n")
-    (run / "notes.txt").write_text("host: a7c44e0533b7 NVIDIA L40S, 595.112.07\nsource: x\n")
-    keys = tmp_path / "keys.tsv"
+    notes = ("host: a7c44e0533b7 NVIDIA L40S, 595.112.07\n"
+             f"source: {sha} (synced commit (box HEAD x is its merge base; worktree_dirty=0, patch sha256 y))\n")
+    (run / "notes.txt").write_text(notes)
+    (run / "compiler-version.log").write_text("1700 tcmalloc warning\nMojo 1.2.0 (2016d0cd)\n")
+    # the keys job's results: verdict-table/{keys.tsv, tree-blobs.tsv} and its compiler line; its tree is the commit
+    # with the evidence tooling checked out over it (SEED_OVERLAY may differ, nothing else)
+    kjob = tmp_path / "keys-job"
+    keys = kjob / "verdict-table" / "keys.tsv"
     rows = [("native", "ta", "K-ta", ""), ("native", "tl", "K-tl", ""), ("native", "tu", "K-tu", "")]
-    VT.write_keys(keys, sha, "main", rows, column="sm_89", gpu="NVIDIA_L40S", filter="*")
+    VT.write_keys(keys, sha, "main", rows, column="sm_89", gpu="NVIDIA_L40S", driver="595.112.07", filter="*")
+    (kjob / "compiler-version.log").write_text("Mojo 1.2.0 (2016d0cd)\n")
+    blobs = VT.worktree_blobs(root)
+    assert blobs and VT.seed_tree_problems(root, sha, blobs) == []
+    VT.write_blobs(keys.parent / VT.TREE_BLOBS, dict(blobs, **{VT.SEED_OVERLAY[0]: "f" * 40}))
     table = tmp_path / "mac/sm_89/table"
     assert VT.main(["--repo", str(root), "import", "--keys", str(keys), "--run", str(run), "--table", str(table),
                     "--job", "nvc1c-0001", "--date", "2026-12-14"]) == 0
@@ -941,24 +973,51 @@ def test_the_import_takes_a_finished_device_job_as_the_rows_it_ran_at_its_sha(tm
     assert (head["column"], head["gpu"], head["driver"]) == ("sm_89", "NVIDIA_L40S", "595.112.07")
     # the case-count reference names the check's own file AT THE RUN'S SHA
     assert VT.own_sha((table / "logs/native/ta.txt").read_text()) == VT.bincache_sha(root / "src/checks/native_tests/ta.mojo")
-    VT.write_keys(keys, OLD, "main", rows, column="sm_89", gpu="NVIDIA_L40S", filter="*")
-    rc, line = VT.import_run(root, keys, run, tmp_path / "t2", "nvc1c-0001")
-    assert rc == 1 and "a keys file of the run's own commit is needed" in line
-    VT.write_keys(keys, sha, "main", rows, column="sm_89", gpu="NVIDIA_RTX_4090", filter="*")
-    rc, line = VT.import_run(root, keys, run, tmp_path / "t3", "nvc1c-0001")
-    assert rc == 1 and "ran on NVIDIA_L40S" in line and not (tmp_path / "t3").exists()
+
+    def refused(tag, want):
+        rc, line = VT.import_run(root, keys, run, tmp_path / tag, "nvc1c-0001")
+        assert rc == 1 and want in line and not (tmp_path / tag).exists(), line
+    VT.write_keys(keys, OLD, "main", rows, column="sm_89", gpu="NVIDIA_L40S", driver="595.112.07", filter="*")
+    refused("t2", "a keys file of the run's own commit is needed")
+    VT.write_keys(keys, sha, "main", rows, column="sm_89", gpu="NVIDIA_RTX_4090", driver="595.112.07", filter="*")
+    refused("t3", "ran on NVIDIA_L40S")
+    VT.write_keys(keys, sha, "main", rows, column="sm_89", gpu="NVIDIA_L40S", driver="580.65.06", filter="*")
+    refused("t4", "ran on driver 595.112.07")
+    VT.write_keys(keys, sha, "main", rows, column="sm_89", gpu="NVIDIA_L40S", driver="595.112.07", filter="*")
+    (kjob / "compiler-version.log").write_text("Mojo 1.3.0 (aaaa)\n")
+    refused("t5", "the run's compiler is `Mojo 1.2.0 (2016d0cd)`")
+    (kjob / "compiler-version.log").write_text("Mojo 1.2.0 (2016d0cd)\n")
+    # a product file of the keys job's tree that is not the commit's: its keys are of other inputs
+    VT.write_blobs(keys.parent / VT.TREE_BLOBS, dict(blobs, **{"src/core/a.mojo": "e" * 40}))
+    refused("t6", "src/core/a.mojo: other bytes in the keys job's tree")
+    (keys.parent / VT.TREE_BLOBS).unlink()
+    refused("t7", "the keys job recorded no tree")
+    VT.write_blobs(keys.parent / VT.TREE_BLOBS, blobs)
+    (run / "notes.txt").write_text(notes.replace("worktree_dirty=0", "worktree_dirty=1"))
+    refused("t8", "a dirty sync")
+    (run / "notes.txt").write_text("source: x\n")
+    refused("t9", "names no GPU model and driver")
+    (run / "notes.txt").write_text(notes)
+    VT.write_keys(keys, sha, "main", rows)                                       # a CPU column's keys
+    refused("t10", "no device column's keys")
 
 
 def test_the_device_job_keys_and_plans_before_it_builds_and_updates_only_after_its_runs():
     job = (ROOT / "tools/ops/native_checks_gpu_job.sh").read_text()
-    at = [job.index(s) for s in ("verdict_table.py keys --sha", 'if [ "${NC_KEYS_ONLY:-0}" = 1 ]',
+    at = [job.index(s) for s in ("verdict_table.py blobs --out", "tools/generated_sources.py prepare",
+                                 "verdict_table.py keys --sha",
+                                 "NC_KEYS_ONLY=1: the keys only, no build",
                                  "verdict_table.py plan --keys", "bash tools/ops/native_testsuite.sh build gpu",
                                  'xargs -a "$RUN_LIST"', "verdict_table.py update --table")]
-    assert at == sorted(at)
+    assert at == sorted(at)                             # the seed's tree record before any generator writes
+    assert '--gpu "$GPU_MODEL" --driver "$GPU_DRIVER"' in job and '&& cp -R "$TABLE" "$EV/table"' in job
+    assert 'merge --table "$TABLE" --from "$NC_TABLE_SEED" --column "$COLUMN"' in job and "flock 9" not in job.replace(
+        "then flock 9; fi", "")                         # every lock through tlock (no flock on macOS)
     assert 'if [ "$nrun" -gt 0 ]; then' in job          # nothing stale: no build, no library
     assert 'IN_FILTER_FILE="$([ "$RUN_LIST" = "$RES/planned.txt" ] || echo "$RUN_LIST")"' in job
     assert '--native-dir "$RES"' in job and "printf '%s\\n' 'verdict-table/*' >> \"$RES/persist-keep.txt\"" in job
     assert 'merge --table "$TABLE" --from-repo --column "$COLUMN"' in job and 'merge --table "$TABLE" --from "$NC_TABLE_SEED"' in job
     assert 'read -r COLUMN LIBDIR LIBFRONT < <(bash tools/ops/native_testsuite.sh lib gpu)' in job   # column-generic
     central = (ROOT / "tools/nvidia_central.sh").read_text()
-    assert 'write --run "$src" --table-copy "$NVC_HOME/tables"' in central and 'NC_TABLE_SEED=$seed/table' in central
+    assert 'write --run "$src" --device --table-copy "$NVC_HOME/tables"' in central and 'NC_TABLE_SEED=$seed/table' in central
+    assert 'grep -l "^$id"$' in central and "COPYFILE_DISABLE=1 tar" in central   # the whole id; no ._ files
