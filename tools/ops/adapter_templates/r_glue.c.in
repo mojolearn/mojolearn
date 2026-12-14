@@ -18,7 +18,7 @@
  * the int64 range and NA refusals of named values, the logical NA refusal of a "bool" array, the "f32io" narrowing
  * and write-back, an int64 field as an R integer when every value fits.) Added by audit w14xa: the vendor words, a fixed table
  * (ml_column, ml_used); the 128-byte name limit (ML_NAME_CAP); the 64-output limit (ml_method_outputs); the verify's
- * choice of every lane (ml_verify); an int64 field as an R integer when every value fits (ml_result_int64); the
+ * choice of every lane (ml_verify); the
  * float32 / float16 byte count against the extents (ml_arrays_of).
  *
  * mojolearn_glue.c: THE R ADAPTER'S GENERIC .Call GLUE over the core's flat C API (mojolearn_core.h ABI 10, lane A3-R:
