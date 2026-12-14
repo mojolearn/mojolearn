@@ -2419,15 +2419,40 @@ static double parse_num(const char *s) {
 /* the recorded output `name` of the call's entry (a fresh copy), NULL when the C runner did not read it */
 static char *rec_out(glue_call *c, const char *name) { return c->entry ? outs_get(c->entry->outs, name) : NULL; }
 
+/* whether the entry wrote no first dst (none recorded, or the C reference's NULL "-") */
+static int rec_dst_none(glue_call *c) {
+    char *v = rec_out(c, "dsts.0");
+    int none = v == NULL || strcmp(v, "-") == 0;
+    free(v);
+    return none;
+}
+
 /* THE PLAIN FIT'S UNASKED OUTPUTS (w120b, the Go glue test's first execution: 352 + 323 mismatches). The C runner fits
  * through mojolearn_member_fit, which has no `value` and no `result` parameter; every adapter fits through
  * mojolearn_member_call_named (mojolearn_core.h, lane behind-c-a E1: "ONE CALL ENTRY: every fit, partial step and call
  * an adapter makes is this call"; a plain fit "is taken here with result NULL": it keeps no RESULT and answers no
  * number). The three entries are one call (member.op), so an entry recorded from mojolearn_member_fit answers an
- * adapter's fit: its value left as the adapter set it (nothing is written) and its RESULT 0. Only that entry: an entry
- * of mojolearn_member_call_named or _call whose C reference passed NULL is still a mismatch. */
+ * adapter's fit: its value left as the adapter set it (nothing is written) and its RESULT 0.
+ *
+ * Second execution (37 + 1 left): the first rule took only entries recorded FROM mojolearn_member_fit. The C runner
+ * also calls mojolearn_member_call (capi_smoke.c: a predict or transform, `value` NULL) and many C smoke helpers call
+ * mojolearn_member_call_named with value NULL for a PREDICT / TRANSFORM / NAMES (smoke_p3fcst.h, smoke_lent.h, ...)
+ * or with result NULL for a plain fit. The rule is the header's, by operation, whichever entry recorded it:
+ *   value: "*value receives SCORE's value (value may be NULL for every other op)" (mojolearn_member_call; call_named
+ *     "op, x, y, weights, flags and value as mojolearn_member_call"): for any op but SCORE the core writes nothing, so a
+ *     NULL in the record answers the adapter's value unwritten. A SCORE whose C reference passed NULL is still a
+ *     mismatch (its number was never read).
+ *   result: "a plain fit (query 0) ... is taken here with result NULL" and a partial fit keeps none: for those the
+ *     RESULT is 0. Any other call whose C reference passed result NULL is still a mismatch.
+ * These are outputs the core never writes for that operation, not arguments: no argument passes that would not. */
+static int value_unwritten(const glue_call *c) {
+    return c->entry != NULL && strcmp(c->canon, "member.op") == 0 && c->op != MOJOLEARN_OP_SCORE;
+}
+
 static int plain_fit_entry(const glue_call *c) {
-    return c->entry != NULL && strcmp(c->canon, "member.op") == 0 && strcmp(c->entry->fn, "mojolearn_member_fit") == 0;
+    if (c->entry == NULL || strcmp(c->canon, "member.op") != 0) return 0;
+    if (strcmp(c->entry->fn, "mojolearn_member_fit") == 0) return 1;
+    return (c->op == MOJOLEARN_OP_FIT && c->query == 0) || c->op == MOJOLEARN_OP_PARTIAL_FIT;
 }
 
 static void out_missing(glue_call *c, const char *name, const char *why) {
@@ -2470,7 +2495,9 @@ void go_f64(glue_call *c, const char *name, double *p) {
     if (p == NULL) return;
     char *v = rec_out(c, name);
     if (v != NULL && v[0] == 'f') *p = parse_num(v + 1);
-    else if (v == NULL && plain_fit_entry(c)) { /* a plain fit answers no number: nothing written */ }
+    else if ((v == NULL || strcmp(v, "-") == 0) && value_unwritten(c)) {
+        /* no SCORE: the core writes no number (value_unwritten); "-" is a C reference's NULL value (member_call) */
+    }
     else out_missing(c, name, "was not read by the C reference");
     free(v);
 #endif
@@ -3218,6 +3245,13 @@ void go_new_result(glue_call *c, const char *name, int64_t *p) {
         UNLOCK();
     } else if ((v != NULL && v[0] == 'i') || (v == NULL && plain_fit_entry(c))) {
         *p = 0;   /* (a plain fit's entry: it keeps no RESULT, plain_fit_entry) */
+    } else if (v == NULL && c->entry != NULL && strcmp(c->entry->fn, "mojolearn_member_call") == 0 &&
+               rec_dst_none(c)) {
+        /* mojolearn_member_call has no result parameter. With no dst written (a SCORE: "dst ... NULL / 0 for SCORE",
+         * its number in *value) the call keeps nothing to move into a RESULT, and member_call_named answers such a
+         * method's result 0 ("0 when the method keeps none"). A member_call whose dst holds an output is moved into
+         * the RESULT above (model_plus_dsts) or, unnamed, stays a mismatch. (Second execution: 1 line.) */
+        *p = 0;
     } else {
         out_missing(c, name, "was no RESULT of the C reference's call");
     }
