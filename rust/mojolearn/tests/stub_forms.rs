@@ -374,3 +374,16 @@ fn stub_forms_the_adapters_own_checks_before_any_call() {
     has(&line(&record_last(), "array X"), &["layout=sparse", "format=csr", "rows=3", "cols=3", "nnz=3"]);
     est.release().unwrap();
 }
+
+/// THE FORMS THIS TEST CANNOT EXPRESS, counted and named (each printed on every run): the crate has no safe public way
+/// to name a raw handle (an `Estimator` owns the state it made or adopted; only `unsafe` constructors, whose contract
+/// excludes a handle the library never made, take one), so "an unknown handle is refused" is not a Rust case.
+const OMITTED: &[&str] = &["an unknown or freed handle refused: no safe public entry names a raw handle"];
+
+#[test]
+fn stub_forms_omitted_cases_are_counted() {
+    for o in OMITTED {
+        println!("OMITTED {o}");
+    }
+    assert_eq!(OMITTED.len(), 1, "a new omission is named here and counted");
+}

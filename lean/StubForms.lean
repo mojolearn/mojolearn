@@ -235,6 +235,13 @@ def main : IO UInt32 := do
       | _ => return false : IO Bool)
     let (live2, doubles2) ← counts
     return ok && live2 == live && doubles2 == doubles
+  -- an unknown handle (one this library never made) is refused in words when it is adopted, never wrapped
+  case "an unknown handle refused" do
+    let (_, doubles) ← counts
+    let got ← refusal (Runtime.adopt (-1) 12345)
+    if got.isEmpty then IO.println "  an unknown handle was adopted"
+    let (_, doubles2) ← counts
+    return !got.isEmpty && doubles2 == doubles
   -- THE TABLE X as the C file lays it out (capi/mojolearn_core.h "A TABLE X"), read back without a core call: the
   -- table words, each column piece, the text cells' tags, offsets and bytes, a CODES column and its categories (moved
   -- from the deleted Tests/Main.lean, which ran over the real library only)

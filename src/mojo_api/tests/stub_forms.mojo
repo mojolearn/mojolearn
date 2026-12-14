@@ -14,7 +14,7 @@ where `mojo` is absent):
 What it cannot catch: anything the core computes or decides (that stays with the conformance cases)."""
 from std.sys import exit
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
-from mojo_api.member import named_float, named_int, named_text, named_bool, named_none, named_numbers
+from mojo_api.member import Member, named_float, named_int, named_text, named_bool, named_none, named_numbers
 from mojo_api.capi_extern import mojolearn_member_free
 from mojo_api.values import SchemaValue
 
@@ -145,6 +145,14 @@ def main() raises:
     var counts1 = call("stub.counts", no_keys, no_values, List[String](), no_arrays)
     check(failures, counts1.get("live")[0] == live0 and counts1.get("double_frees")[0] == doubles0,
           "the state freed exactly once by its exact word")
+    # an unknown handle (one this library never made) is refused in words by the first call that sends it
+    var refused = False
+    try:
+        var stranger = Member(family=0, minted=12345)
+        _ = stranger.get_param("n_clusters")
+    except e:
+        refused = True
+    check(failures, refused, "an unknown handle refused")
     print("mojo stub forms:", failures, "failure(s)")
     if failures > 0:
         exit(1)
