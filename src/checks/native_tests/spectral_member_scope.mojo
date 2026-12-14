@@ -35,7 +35,7 @@ from spectral.spectral_native_api import SpectralDriver, SPECTRAL_CAPABILITIES, 
 from spectral.spectral_native_provider import spectral_native_v1
 from spectral.spectral_native_host import SpectralHostKernels
 from spectral.spectral_native_device import SpectralDeviceKernels
-from metrics.metrics_store import metrics_store_v1, METRICS_STORE_API
+from metrics.metrics_store import METRICS_STORE_API
 from metrics.metrics_store_ref import metrics_store_publish, metrics_store_find
 from core.arena_cache_run import arena_scope_new, arena_scope_close, arena_cache_live
 
@@ -85,9 +85,13 @@ def _route(device: Bool) raises -> DeviceRoute:
     route.flags = SpectralDriver(entry).metadata(SPECTRAL_CAPABILITIES)
     comptime if not CPU_COLUMN_BUILD:
         if device:
-            # What bindings/_mojolearn_metrics.mojo publishes at module initialization.
-            metrics_store_publish(route.mode, route.vendor, Int(METRICS_STORE_API.get_or_create_ptr()[].entries.unsafe_ptr()),
-                                  metrics_store_v1)
+            # The words the product publishes (metrics/metrics_store.mojo `metrics_store_publish_column`, asked by the
+            # SpectralClustering GPU route row): the process-wide slot's entry, so a publication by the library first
+            # (another image's copy of the entry) is the same publication, never "endpoint differs" (audit lane
+            # w74a-tables).
+            var store_api = METRICS_STORE_API.get_or_create_ptr()
+            metrics_store_publish(route.mode, route.vendor, Int(store_api[].entries.unsafe_ptr()),
+                                  store_api[].entries[0])
     return route^
 
 

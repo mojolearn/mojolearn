@@ -35,7 +35,7 @@ from umap.manifold_member import manifold_member_v2, MANIFOLD_KIND_UMAP, MANIFOL
 from umap.neighbors_entry_table_umap import UMAP_OPERATION_COUNT
 from umap.ops_entry_host import umap_ops_host_v1
 from umap.ops_entry_device import umap_ops_device_v1
-from metrics.metrics_store import metrics_store_v1, METRICS_STORE_API
+from metrics.metrics_store import METRICS_STORE_API
 from metrics.metrics_store_ref import metrics_store_publish, metrics_store_find
 from core.arena_cache_run import arena_scope_new, arena_scope_close, arena_cache_live
 
@@ -83,9 +83,12 @@ def _route(device: Bool) raises -> DeviceRoute:
     route.entry = EntryRef(entry, entry_ref_word(route.mode, route.vendor, UMAP_OPERATION_COUNT))
     comptime if not CPU_COLUMN_BUILD:
         if device:
-            # What bindings/_mojolearn_metrics.mojo publishes at module initialization.
-            metrics_store_publish(route.mode, route.vendor, Int(METRICS_STORE_API.get_or_create_ptr()[].entries.unsafe_ptr()),
-                                  metrics_store_v1)
+            # The words the product publishes (metrics/metrics_store.mojo `metrics_store_publish_column`, asked by the
+            # UMAP GPU route row): the process-wide slot's entry, so a publication by the library first (another
+            # image's copy of the entry) is the same publication, never "endpoint differs" (audit lane w74a-tables).
+            var store_api = METRICS_STORE_API.get_or_create_ptr()
+            metrics_store_publish(route.mode, route.vendor, Int(store_api[].entries.unsafe_ptr()),
+                                  store_api[].entries[0])
     return route^
 
 
