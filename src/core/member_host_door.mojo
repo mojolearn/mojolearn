@@ -2312,11 +2312,12 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
         if method.op != MEMBER_OP_FIT or method.fit_output != call.fit_output or method.output != SCHEMA_OUTPUT_RESULT:
             continue
         # the labels of THIS fit (kept, not yet in the record) when it encoded some (lane core-labels-out)
+        var left_out = 0
         if kept.labels_set:
-            member_present_mark(method, _result_exports(plan, kept.labels, call.state, method, result, record), result)
+            left_out = _result_exports(plan, kept.labels, call.state, method, result, record)
         else:
-            member_present_mark(method, _result_exports(plan, record.labels, call.state, method, result, record),
-                                result)
+            left_out = _result_exports(plan, record.labels, call.state, method, result, record)
+        member_present_mark(method, left_out, result)  # the outputs left out, marked absent ("@present")
         return
 
 
@@ -2894,8 +2895,8 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
     call.result_sink = 0  # audit-misc (sparse2 D): set above for a sparse X only; never left naming `result`
     _ = len(options)  # read by the member through call.params
     if wants_result:
-        member_present_mark(e.methods[m], _result_exports(plan, record.labels, call.state, e.methods[m], result, record,
-                                                          absent), result)
+        var left_out = _result_exports(plan, record.labels, call.state, e.methods[m], result, record, absent)
+        member_present_mark(e.methods[m], left_out, result)  # the outputs left out, marked absent ("@present")
 
 
 #: the RESULT form field naming which outputs of the call exist: a function's (capi `_function_present`) and a
@@ -2903,7 +2904,7 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
 comptime MEMBER_PRESENT_FIELD = "@present"
 
 
-def member_present_mark(method: SchemaMethod, absent: Int, mut result: List[ResultArray]):
+def member_present_mark(method: SchemaMethod, absent: Int, mut result: List[ResultArray]) raises:
     """THE PRESENCE FIELD OF A METHOD CALL, the function's (capi `_function_present`: the uint8 rank-1 form field
     "@present", one byte per output in mojolearn_estimator_method_output's order, 1 exists / 0 absent): appended to the
     call's RESULT fields when `absent` (bit k: output k does not exist in this call) is not 0. Written where the core
@@ -2989,7 +2990,8 @@ def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operati
     if e.methods[m].out_absent_when_empty != 0:
         # lane nn3b W2 (lane wire-core2): a field the member appended EMPTY for an absent_when_empty output is left
         # out (Python's state_dict omits the absent tensors). One compare for every other admit method
-        member_present_mark(e.methods[m], _drop_absent(e.methods[m], result), result)
+        var dropped = _drop_absent(e.methods[m], result)
+        member_present_mark(e.methods[m], dropped, result)  # the outputs left out, marked absent ("@present")
     _method_text_forms(e.methods[m], result)  # lane thin2-core (row 32): one compare for a method without one
     _method_container(e.methods[m], result)  # lane thin5-core (D3): one compare for a method without one
 
