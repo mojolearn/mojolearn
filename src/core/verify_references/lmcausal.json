@@ -1,6 +1,45 @@
 {
   "unit": "lmcausal",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT lmcausal (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
-  "recorded": {},
-  "lanes": {}
+  "recorded": {
+    "date": "2026-12-14",
+    "reports": [
+      "run.log"
+    ],
+    "commit": "a8637e0268a66770fa8d637d05e07b1d2f6d51ea",
+    "library_version": "0.9.1",
+    "column": "cpu identical",
+    "schema_hash": 553111754922663214,
+    "new_version": true,
+    "explained": "explained2.txt",
+    "unit": "lmcausal",
+    "lanes": 25
+  },
+  "lanes": {
+    "estimator:HFConfig": "c254d34dde004d9e35febfabbf67dcd4fe23fb3efec5a382a5219b738eab397b",
+    "estimator:ModelPlan": "53cc69f66cf866dbb70fdd951259e1bcf436f726cb1ff97b6da823f41f54b670",
+    "estimator:Tokenizer": "f0309e0faff83ccdb41587048a3f5b5537db5019946f64a0a2b8edb0531b4898",
+    "estimator:identity.cover2.causal-lm.state-step": "0173adae25899dbb14f058228c0347f11fbe1ecaa4221a816f4add7c9d0e2960",
+    "estimator:identity.cover2.tokenizer.from-pretrained": "ed818daab60d0212910bc00496caeead0e8c3b4038cfa48f9af3b91f775ad1ff",
+    "estimator:identity.hf-causal-lm-stream.sampled": "9f7fe922924a1942018aba39b87489969e4d6981b79b471d5b761c19220e7691",
+    "estimator:identity.hf-causal-lm-text.generate-text": "7792e6ac181caa01ec1dc277849973c32338dcdea00721d8108dc4bc7434e304",
+    "estimator:identity.hf-causal-lm-text.stream-text": "53a2c5580e105cd57e066b9158aef075f04716ff2a4ef5c716278711b6e28132",
+    "estimator:identity.hf-causal-lm.forward": "d7d550e910568afd5745c08cd8f14e4217e5e790ca8771e17732bf5c56af029e",
+    "estimator:identity.hf-causal-lm.generate": "c7da85cc7ecc2150279ed046310cd8d69c84911480a49ed9bb30830ad71a4ed6",
+    "estimator:identity.hf-checkpoint.checkpoint-read": "59897fc7d62038a1f2c7759c0de346b30257bbc7b4b56ec26eb0158e04479ae1",
+    "estimator:identity.hf-checkpoint.safetensors-read": "2d4a58e1c6f13cca0044cc1fdf2caf0f2232b5f21cb8ad486b844a124812bf9a",
+    "estimator:identity.hf-model-surface.config-from-json": "314541fd7e8d48047bfe18e5fe588304a91459707d2497f3bd8957c69142cc6c",
+    "estimator:identity.hf-tokenizer.decode-bytes": "f5d23da4a8d137f10df96841332609bd3d98b6989376b8d168d57c923a4c88a8",
+    "estimator:identity.nn-pg-causal-lm.load-while-streaming-refused": "193807a9abefc77dcb89d839f6e7f3bf518c8300c2370c2a94b44326f38de8d0",
+    "estimator:identity.nn-pg-causal-lm.state-dict-round-trip": "d7d550e910568afd5745c08cd8f14e4217e5e790ca8771e17732bf5c56af029e",
+    "estimator:identity.psd-causal-lm-text.generate-text": "091afa8a4ff5bc36390a650f68cfcdb3b2a4de053c3e290ec5024814e93a4e7f",
+    "estimator:identity.psd-causal-lm.forward": "add3ba7e21a52b2c0c1608aae7aab3d67b43cbc10bcb0ee557fce0a9dd7d7603",
+    "estimator:identity.psd-causal-lm.generate": "c3c56c3af8debf17f12f0521d23b53accadbd88384473259a92dee8b32f0c3cc",
+    "function:identity.hf-tokenizer.llama3": "7de10b5b3f1a0f4d707b10a33f92045cff8d31cecb812d49c99d132603adadc2",
+    "function:identity.hf-tokenizer.qwen2": "9dbecfa7fab8125c2528ebd6e7f0b66fc8515eee44e96f55f853f85849753303",
+    "function:models.catalog": "29a7c14536d9163fd21cbe7badb616290df356e3754b05e645d0b6c2dd2b2b5f",
+    "function:models.plan_for": "66b2acfc54c3798a627102f57400298ab58d97452e368d826d7bd1755f0dd3c1",
+    "function:models.tokenizer.pattern_name": "7da7ef15dd6c9e618babd0a7cf3f9e94e0be0015c15c8ab487920a71a9fe5b42",
+    "function:models.tokenizer.pretokenize": "2d802554eb08e2d8a760354cca81c383b51b4fd116f596f1eff390ebaf7abfb2"
+  }
 }

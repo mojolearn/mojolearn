@@ -1,6 +1,32 @@
 {
   "unit": "lmtok",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT lmtok (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
-  "recorded": {},
-  "lanes": {}
+  "recorded": {
+    "date": "2026-12-14",
+    "reports": [
+      "run.log"
+    ],
+    "commit": "a8637e0268a66770fa8d637d05e07b1d2f6d51ea",
+    "library_version": "0.9.1",
+    "column": "cpu identical",
+    "schema_hash": 553111754922663214,
+    "new_version": true,
+    "explained": "explained2.txt",
+    "unit": "lmtok",
+    "lanes": 12
+  },
+  "lanes": {
+    "estimator:BpeTokenizer": "14a5fafb47d81381f7f5c7ddc169a7c33a863df7504de0f3e3cbac12a4b6c4bf",
+    "estimator:BpeVocabularyTrainer": "7ea3c1fbf3440f9f5e310e3a8547d89866703161eef860dd99206d8f8dc5b093",
+    "estimator:GPT2Tokenizer": "14a5fafb47d81381f7f5c7ddc169a7c33a863df7504de0f3e3cbac12a4b6c4bf",
+    "estimator:TokenBatches": "601bde5663f279f27ec653634ef77ef92811edc2d82f8ade2cf263fba29ba5a3",
+    "estimator:TokenizedCorpus": "51bc3594216a8794b33485bb1f1e2fd5c158018d746ede8e190683e03d94985d",
+    "estimator:TrainedBpeVocabulary": "bf40a898c69f28d6c12155df43d6744446e666c8ea3dcadd46e688ed60f28808",
+    "estimator:identity.bpe-tokenizer.from-files": "8dd389f10c1b8735339b3caa68baeb1bbf2c9b2659602786a04f574594dc5383",
+    "estimator:identity.cover2.bpe-tokenizer.from-ranks-file": "8dd389f10c1b8735339b3caa68baeb1bbf2c9b2659602786a04f574594dc5383",
+    "estimator:identity.nn-pg-bpe-decode.round-trip": "ab1018aaedf68e1848433153d56ca1893a07c433aa9a4a103ca1123467f3634a",
+    "function:identity.lm-corpus-prepare.rank-file": "882815fe70a08393250942d85283532465f66de5b8e6f297cccbe51ed7dcdec1",
+    "function:lm_corpus.require_vocabulary": "1bde3cf1b3ba66853bba908e24395ec9e36642f3fbb802462a1dd9b22160c6b1",
+    "function:lm_corpus.tokenizer_for": "1bde3cf1b3ba66853bba908e24395ec9e36642f3fbb802462a1dd9b22160c6b1"
+  }
 }
