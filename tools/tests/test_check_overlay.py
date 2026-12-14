@@ -148,6 +148,27 @@ def test_the_fault_runner_takes_the_checks_flags_and_library_names(monkeypatch):
     assert 'if rebuilt == ["front"]:' in text and "--workers {len(rebuilt)}" in text
 
 
+def test_the_check_tree_writes_the_check_form_word_true(tmp_path):
+    # lane w72-w25: checks/native_tests/check_form.mojo holds CHECK_UNIT_FRONT False in the checkout; the check tree's
+    # copy says True (a counter reader then reports NOT ASSERTED in the unit front), the rest of its text unchanged
+    word = check_overlay.CHECK_FORM_WORD
+    real = (ROOT / "src" / check_overlay.CHECK_FORM_MODULE).read_text()
+    assert real.count(word) == 1
+    src = tmp_path / "src"
+    (src / "checks/native_tests").mkdir(parents=True)
+    (src / check_overlay.CHECK_FORM_MODULE).write_text('"""note"""\n' + word + "\n")
+    tree = tmp_path / "tree"
+    check_overlay.write_check_form(tree, src)
+    assert (tree / check_overlay.CHECK_FORM_MODULE).read_text() == '"""note"""\ncomptime CHECK_UNIT_FRONT = True\n'
+    assert "write_check_form(dest)" in (ROOT / "tools/ops/check_overlay.py").read_text()
+    (src / check_overlay.CHECK_FORM_MODULE).write_text("comptime CHECK_UNIT_FRONT = True\n")
+    try:
+        check_overlay.write_check_form(tree, src)
+        raise AssertionError("a module without the word must be refused")
+    except ValueError as exc:
+        assert "exactly one line" in str(exc)
+
+
 def test_the_library_build_is_not_edited_by_the_check_tree():
     # capi_split.py is in the library's build key (capi_split.KEY_BUILD): the check tree calls its stage, it adds nothing
     text = (ROOT / "tools/ops/check_overlay.py").read_text()

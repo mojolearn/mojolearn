@@ -510,6 +510,15 @@ def test_the_unit_front_plans_one_program_per_library_unit(tmp_path):
     reader = (repo / "src/checks/native_tests/resident_one.mojo").read_text()
     g = _groups_module()
     assert g.whole_core_reason("cpu", "resident_one", reader) == "" and g.whole_core_reason("gpu", "resident_one", reader)
+    # a counter reader that reads the check form word (checks/native_tests/check_form.mojo CHECK_UNIT_FRONT: it reports
+    # its counter assertion NOT ASSERTED in the unit front) is planned in the front on the GPU column too (lane w72-w25)
+    knows = reader + "from checks.native_tests.check_form import CHECK_UNIT_FRONT\n"
+    assert g.whole_core_reason("gpu", "resident_one", knows) == ""
+    g.WHOLE_CORE["resident_one"] = "named"
+    try:   # a WHOLE_CORE name stays whole-core whatever it reads
+        assert g.whole_core_reason("gpu", "resident_one", knows) == "named"
+    finally:
+        del g.WHOLE_CORE["resident_one"]
     gpu = subprocess.run([sys.executable, str(ROOT / "tools/ops/native_testsuite_groups.py"), "plan", "--column", "gpu",
                           "--list", str(repo / "gpu.txt"), "--repo", str(repo), "--gen", str(tmp_path / "gpu"),
                           "--budget-gib", "1024", "--tree", str(tree), "--lib-peaks", str(peaks)],
