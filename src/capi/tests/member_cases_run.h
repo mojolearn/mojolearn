@@ -578,7 +578,7 @@ static int mc_values_h(mc_case *c, int64_t list, cr_values *v, const int64_t *co
             return -1;
         }
         v->keys[j] = cr_str(r, cr_get(r, e, "key"));
-        v->kinds[j] = code;
+        v->kinds[j] = code | cr_integer(r, cr_get(r, e, "flags"));  /* (a case's MOJOLEARN_VALUE_* flags, as given) */
         v->numbers[j] = cr_number(r, cr_get(r, e, "number"));
         v->integers[j] = cr_integer(r, cr_get(r, e, "integer"));
         v->texts[j] = mc_text(c, cr_str(r, cr_get(r, e, "text")));

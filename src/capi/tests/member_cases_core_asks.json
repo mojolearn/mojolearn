@@ -12,6 +12,17 @@
      "fixture": "Two preference entries supplied at construction must survive the parameter read in order.",
      "estimator": "AffinityPropagation",
      "construct": [{"param": "preference", "kind": "numbers", "value": [-2,-1]}],
-     "calls": [{"get_params": true, "expect": [{"of": "preference", "values": [-2,-1]}]}]}
+     "calls": [{"get_params": true, "expect": [{"of": "preference", "values": [-2,-1]}]}]},
+    {"name": "wide_integer_low_word",
+     "fixture": "The one form of an integer outside int64 (capi/mojolearn_core.h MOJOLEARN_VALUE_UNTYPED | INT, its decimal spelling only): 2^64 + 5 given to PolynomialCountSketch's random_state, a parameter that declares low_bits, is taken by its low word, which the core reads from the spelling (5); no adapter computes it.",
+     "estimator": "PolynomialCountSketch",
+     "calls": [{"set_params": [{"key": "random_state", "kind": "int", "flags": 1024, "text": "18446744073709551621"}]},
+               {"get_param": "random_state", "expect": [{"of": "integer", "values": [5]}]}]},
+    {"name": "wide_integer_refused",
+     "fixture": "The same form given to KMeans's n_clusters, a parameter that takes an int64 and no spelling: the core refuses it in its own words when the value meets the parameter (every language sends this one form; none refuses or wraps it itself).",
+     "estimator": "KMeans",
+     "calls": [{"set_params": [{"key": "n_clusters", "kind": "int", "flags": 1024, "text": "18446744073709551616"}]},
+               {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}],
+                "refusal": {"contains": "n_clusters"}}]}
   ]
 }
