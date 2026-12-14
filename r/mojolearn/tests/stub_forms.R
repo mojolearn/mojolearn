@@ -745,6 +745,33 @@ test_that("parsnip: the engine is registered for every model it serves, and its 
   rec <- made()
   expect_true(startsWith(rec, "framework parsnip model=rand_forest mode=regression"), info = rec)
   expect_true(has(record_line(rec, "value trees"), "7") && has(record_line(rec, "value random_state"), "9"), info = rec)
+  # R's part of the other rules: each argument registered with parsnip (R/tidymodels.R .ml_parsnip_models; an
+  # unregistered one parsnip drops silently) reaches the core by parsnip's name as given, so the core can map or refuse
+  # it (the C program's member case core_forms_parsnip_rules: cost_complexity, dropout, activation, weight_func, margin)
+  invisible(parsnip::fit_xy(spec(parsnip::decision_tree(cost_complexity = 0.01, tree_depth = 3), "regression"),
+                            x = x, y = y))
+  rec <- made()
+  expect_true(startsWith(rec, "framework parsnip model=decision_tree mode=regression"), info = rec)
+  expect_true(has(record_line(rec, "value cost_complexity"), "number=0.01") &&
+              has(record_line(rec, "value tree_depth"), "3"), info = rec)
+  invisible(parsnip::fit_xy(spec(parsnip::mlp(dropout = 0.2, activation = "sigmoid", epochs = 50), "regression"),
+                            x = x, y = y))
+  rec <- made()
+  expect_true(startsWith(rec, "framework parsnip model=mlp mode=regression"), info = rec)
+  expect_true(has(record_line(rec, "value dropout"), "number=0.2"), info = rec)
+  expect_true(has(record_line(rec, "value activation"), "text=sigmoid"), info = rec)
+  expect_true(has(record_line(rec, "value epochs"), "50"), info = rec)
+  invisible(parsnip::fit_xy(spec(parsnip::nearest_neighbor(neighbors = 3, weight_func = "inv"), "regression"),
+                            x = x, y = y))
+  rec <- made()
+  expect_true(startsWith(rec, "framework parsnip model=nearest_neighbor mode=regression"), info = rec)
+  expect_true(has(record_line(rec, "value weight_func"), "text=inv") &&
+              has(record_line(rec, "value neighbors"), "3"), info = rec)
+  invisible(parsnip::fit_xy(spec(parsnip::svm_rbf(cost = 2, margin = 0.2), "regression"), x = x, y = y))
+  rec <- made()
+  expect_true(startsWith(rec, "framework parsnip model=svm_rbf mode=regression"), info = rec)
+  expect_true(has(record_line(rec, "value margin"), "number=0.2") && has(record_line(rec, "value cost"), "2"),
+              info = rec)
   # R's own refusal: the engine's fit function names the models it serves
   expect_error(mojolearn_parsnip_fit(x, y, parsnip_model = "boost_tree", parsnip_mode = "classification"),
                "mojolearn_parsnip_fit() serves parsnip's rand_forest", fixed = TRUE)
