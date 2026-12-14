@@ -151,7 +151,10 @@ unit_cmd() {
             fi ;;
         go)
             have go || { echo "SKIP no go"; return; }
-            echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go test -count=1 -tags mojolearn_stub_forms -run TestStubForms ./..." ;;
+            # (every test of the package: the forms tests, the generated typed entries and the runtime's own tests that
+            # need no library, runtime_forms_test.go and runtime_table_test.go; the suites over the built library went
+            # 2026-12-14)
+            echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go vet -tags mojolearn_stub_forms ./... && go test -count=1 -tags mojolearn_stub_forms ./..." ;;
         rust)
             have cargo || { echo "SKIP no cargo"; return; }
             # the forms test, the typed entries (generated) and the crate's own handle case (runtime.rs
