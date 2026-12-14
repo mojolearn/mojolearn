@@ -275,8 +275,37 @@ def first_per_shape(cases):
     return out
 
 
+def answer_of(f):
+    """The form the stand-in answers schema function `f` in (every function a case could be made of, not only the
+    first of its shape: the typed cases and the hand-written forms tests' calls of the schema's own functions), or
+    None."""
+    path = f.get("path") or ""
+    if function_case(f) is None:
+        # (only a function a case could be made of: one in another form, e.g. array_reduce's JSON text answer, is
+        # left to its refusal, which a forms test reads as "the call reached the core")
+        return None
+    outputs = []
+    for o in f.get("outputs") or []:
+        kind = o.get("kind", "array")
+        if kind not in ("array", "data", "scalar"):
+            return None
+        outputs.append({"name": o.get("name", ""), "kind": kind,
+                        "dtype": o.get("dtype") if o.get("dtype") in OUTPUT_DTYPES else "F64",
+                        "rank": o.get("rank") if o.get("rank") in (1, 2) else 1, "sparse": bool(o.get("sparse"))})
+    if not outputs:
+        return None
+    return {"path": path, "arrays": [{"name": a.get("name", ""), "optional": bool(a.get("optional"))}
+                                     for a in f.get("arrays") or []], "outputs": outputs}
+
+
 def build(manifest):
     functions = first_per_shape([c for c in (function_case(f) for f in manifest.get("functions") or []) if c])
+    answers = [a for a in (answer_of(f) for f in manifest.get("functions") or []) if a]
+    seen, unique = set(), []
+    for a in answers:  # (a path the manifest lists twice is answered once)
+        if a["path"] not in seen:
+            seen.add(a["path"])
+            unique.append(a)
     estimators = first_per_shape([c for c in (estimator_case(e) for e in manifest.get("estimators") or []) if c])
     return {
         "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
@@ -295,6 +324,9 @@ def build(manifest):
         "state_class": STATE_CLASS,
         "functions": functions,
         "estimators": estimators,
+        # every schema function the stand-in answers (its path, arrays and declared outputs): the typed cases' and
+        # any other a forms test calls by its real path
+        "answers": unique,
     }
 
 
@@ -324,8 +356,8 @@ def main(argv=None):
             fh.write(text)
         os.replace(tmp, a.out)
     data = json.loads(text)
-    print("gen_expected_calls: %d function cases, %d construction cases -> %s"
-          % (len(data["functions"]), len(data["estimators"]), os.path.relpath(a.out, ROOT)))
+    print("gen_expected_calls: %d function cases, %d construction cases, %d answered functions -> %s"
+          % (len(data["functions"]), len(data["estimators"]), len(data["answers"]), os.path.relpath(a.out, ROOT)))
     return 0
 
 

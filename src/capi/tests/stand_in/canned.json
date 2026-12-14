@@ -161,6 +161,13 @@
     {"path": "stub.made", "answer": "slot:made",
      "outputs": [{"name": "call", "kind": "data", "dtype": "TEXT"}]}
   ],
+  "sized_answers": [
+    {"doc": "array_astype's one output: the array's element count times the bytes of the dtype asked (any values), so the caller views it as that dtype",
+     "path": "array_astype", "output": "value", "array": "a", "value": "dtype",
+     "bytes_per": {"<f4": 4, "<f8": 8, "<i4": 4, "<i8": 8, "|u1": 1, "<f2": 2, "<u4": 4, "|i1": 1, "<i2": 2, "<u8": 8,
+                   "float32": 4, "float64": 8, "int32": 4, "int64": 8, "uint8": 1, "float16": 2, "uint32": 4,
+                   "int8": 1, "int16": 2, "uint64": 8}}
+  ],
   "groups": {
     "kneighbors": [
       {"name": "distances", "dtype": "F32", "shape": [2, 2], "values": [0.5, 1.5, 2.5, 3.5]},

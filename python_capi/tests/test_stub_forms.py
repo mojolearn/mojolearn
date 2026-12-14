@@ -670,15 +670,14 @@ def test_array_surface():
     with pytest.raises(IndexError):
         ml.Array.from_list([1, 2, 3], "<i4")[5]
     # the reductions are the core's function array_reduce (their values: the function cases); a conversion to another
-    # dtype is the core's array_astype, whose answer the stand-in cans in a size of its own (w260-stand-in-needs.md)
+    # dtype is the core's array_astype, whose answer the stand-in sizes as the array's elements in the dtype asked
+    # (src/capi/tests/stand_in/canned.json "sized_answers"; any values)
     for reduce in (a.min, a.max, a.sum, a.argmax):
         with pytest.raises(NotImplementedError, match="array_reduce"):
             reduce()
-    try:
-        a.astype("<f8")
-    except TypeError:
-        pass  # (the stand-in's canned answer is 2 bytes, not 6 float64s: the Array cannot view it)
+    b = a.astype("<f8")
     assert last_call().startswith("function array_astype") and "shape=6" in line(last_call(), "array a")
+    assert b.dtype == "<f8" and b.size == 6 and len(b.tobytes()) == 48
     assert a.astype("int32").dtype == "<i4"  # a spelling of its own dtype: a copy, no core call
     with pytest.raises(TypeError):
         a.astype("complex64")  # refused here: no Array dtype

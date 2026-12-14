@@ -141,6 +141,18 @@ struct _Method(Copyable, Movable):
     var outputs: List[_MethodOutput]
 
 
+@fieldwise_init
+struct _Sized(Copyable, Movable):
+    """A schema output answered as bytes sized by the call: the element count of the call's array `array` times the
+    bytes canned.json gives the call's TEXT value `value` (array_astype)."""
+    var path: String
+    var output: String
+    var array: String
+    var value: String
+    var words: List[String]
+    var widths: List[Int]
+
+
 def _hex_nibble(c: Int) -> Int:
     if c >= 48 and c <= 57:
         return c - 48
@@ -159,6 +171,7 @@ struct _Table(Defaultable, Movable):
     var groups: List[List[_Canned]]
     var word_keys: List[String]
     var word_values: List[String]
+    var sized: List[_Sized]
 
     def __init__(out self):
         # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
@@ -168,6 +181,15 @@ struct _Table(Defaultable, Movable):
         self.groups = List[List[_Canned]]()
         self.word_keys = List[String]()
         self.word_values = List[String]()
+        self.sized = List[_Sized]()
+
+    def sized_answer(mut self, var path: String, var output: String, var array: String, var value: String):
+        self.sized.append(_Sized(path^, output^, array^, value^, List[String](), List[Int]()))
+
+    def sized_width(mut self, var word: String, width: Int):
+        var at = len(self.sized) - 1
+        self.sized[at].words.append(word^)
+        self.sized[at].widths.append(width)
 
     def function(mut self, var path: String, schema: Bool, var answer: String, keep_record: Bool, keep_form: Bool):
         self.functions.append(_Function(path^, schema, answer^, keep_record, keep_form, List[String](), List[Bool](),
@@ -300,7 +322,7 @@ struct _StandIn(Defaultable, Movable):
         self.states = List[_State](length=_STATES, fill=_State())
 
 
-comptime _SLOT = SharedSlot[_StandIn, "MojolearnStandInFormsV2", 2]
+comptime _SLOT = SharedSlot[_StandIn, "MojolearnStandInFormsV3", 3]
 comptime _SlotPtr = UnsafePointer[_StandIn, MutUntrackedOrigin]
 
 
@@ -1900,11 +1922,32 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
 # ---- model files and state blobs: the bytes as they arrive (the canned magic, NUL, the class name)
 
 
+def _state_blob(state: Int) raises -> String:
+    """The stand-in's model file / state blob of live state `state`: the canned magic, NUL, the class name, NUL, then
+    its stored values, each "key US kind US number bits (hex) US integer US has-text US text RS" (US 0x1F, RS 0x1E), so
+    a state loaded from it holds the values it was saved with (a pickle's get_params). Nothing else is encoded."""
+    var cls = _state_class(state)
+    var blob = _words("file_magic") + chr(0) + cls + chr(0)
+    var slot = _stand_in()
+    var word = _lock_word(slot)
+    shared_slot_lock(word)
+    var s = _state_live(slot, state)
+    if s >= 0:
+        var us = chr(0x1F)
+        for i in range(len(slot[].states[s].keys)):  # small-loop(the values one state holds)
+            blob += slot[].states[s].keys[i] + us + String(slot[].states[s].kinds[i]) + us
+            blob += _hex16(bitcast[DType.uint64](slot[].states[s].numbers[i])) + us
+            blob += String(slot[].states[s].integers[i]) + us + ("1" if slot[].states[s].has_text[i] else "0") + us
+            blob += slot[].states[s].texts[i] + chr(0x1E)
+    shared_slot_unlock(word)
+    return blob^
+
+
 def _file_out(state: Int, buf: Int, cap: Int, length: Int, what: String) -> Int:
     try:
-        var cls = _state_class(state)
-        var magic = _words("file_magic")
-        var n = magic.byte_length() + 1 + cls.byte_length()
+        var blob = _state_blob(state)
+        var b = blob.as_bytes()
+        var n = len(b)
         _put_if(length, n)
         if buf == 0:
             return CAPI_OK
@@ -1912,20 +1955,15 @@ def _file_out(state: Int, buf: Int, cap: Int, length: Int, what: String) -> Int:
             return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn core C API: " + what + ": the buffer holds "
                 + String(cap) + " bytes, the file needs " + String(n))
         var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=buf)
-        var m = magic.as_bytes()
-        for k in range(len(m)):  # small-loop(the magic's bytes)
-            dst[k] = m[k]
-        dst[len(m)] = 0
-        var c = cls.as_bytes()
-        for k in range(len(c)):  # small-loop(the class name's bytes)
-            dst[len(m) + 1 + k] = c[k]
+        for k in range(n):  # small-loop(the blob's bytes: a few dozen)
+            dst[k] = b[k]
         return CAPI_OK
     except error:
         return _fail(CAPI_REFUSED, String(error))
 
 
 def _file_class(bytes: Int, length: Int) raises -> String:
-    """The class name the model bytes carry; refused (raised) when they are not the stand-in's."""
+    """The class name the model bytes carry (up to its NUL); refused (raised) when they are not the stand-in's."""
     var magic = _words("file_magic").as_bytes()
     var head = len(magic) + 1
     var ok = bytes != 0 and length >= head
@@ -1936,9 +1974,42 @@ def _file_class(bytes: Int, length: Int) raises -> String:
         ok = ok and src[len(magic)] == 0
     if not ok:
         raise Error(_words("not_a_model").replace("{length}", String(length)))
-    if length - head <= 0 or length - head >= 96:
+    var rest = _bytes_at(bytes + head, length - head)
+    var end = 0
+    while end < len(rest) and rest[end] != 0:  # small-loop(the class name's bytes)
+        end += 1
+    if end == 0 or end >= 96:
         raise Error(_words("no_class"))
-    return _text_of(_bytes_at(bytes + head, length - head))
+    return _text_of(_bytes_at(bytes + head, end))
+
+
+def _hex_word(text: String) -> UInt64:
+    var bits = UInt64(0)
+    var b = text.as_bytes()
+    for k in range(len(b)):  # small-loop(16 nibbles)
+        bits = (bits << UInt64(4)) | UInt64(_hex_nibble(Int(b[k])))
+    return bits
+
+
+def _restore_values(handle: Int, bytes: Int, length: Int, cls: String) raises:
+    """The stored values a blob carries after its class name (`_state_blob`), kept on the loaded state `handle`."""
+    var head = _words("file_magic").byte_length() + 1 + cls.byte_length() + 1
+    if length <= head:
+        return
+    var text = _text_of(_bytes_at(bytes + head, length - head))
+    var slot = _stand_in()
+    var word = _lock_word(slot)
+    var s = _state_live(slot, handle)
+    for row in text.split(chr(0x1E)):  # small-loop(the values one blob carries)
+        var parts = String(row).split(chr(0x1F))
+        if len(parts) < 6:
+            continue
+        var number = bitcast[DType.float64](_hex_word(String(parts[2])))
+        shared_slot_lock(word)
+        if s >= 0:
+            slot[].states[s].set_value(String(parts[0]), atol(String(parts[1])), number, atol(String(parts[3])),
+                                       String(parts[5]), String(parts[4]) == "1")
+        shared_slot_unlock(word)
 
 
 def _file_load(what: String, bytes: Int, length: Int, expected: Int, family: Int, state: Int) -> Int:
@@ -1968,6 +2039,7 @@ def _file_load(what: String, bytes: Int, length: Int, expected: Int, family: Int
         var handle = _state_new(cls, False)
         if handle == 0:
             return _fail(CAPI_REFUSED, _words("state_table_full"))
+        _restore_values(handle, bytes, length, cls)
         _put(family, 0)
         _put(state, handle)
         return CAPI_OK
@@ -2358,6 +2430,27 @@ def _refusal_of(n: Int, keys: Int, numbers: Int, integers: Int, texts: Int) rais
     return _words("refuse_with_word").replace("{kind}", word) + tail + ptail
 
 
+def _sized_bytes(slot: _SlotPtr, path: String, output: String, n: Int, keys: Int, texts: Int, n_arrays: Int,
+                 array_keys: Int, ranks: Int, shapes: Int) -> Int:
+    """The bytes a sized answer of `path`'s `output` holds for this call (canned.json "sized_answers"), or -1."""
+    for s in range(len(slot[].table.sized)):  # small-loop(the sized answers: one or two)
+        ref rule = slot[].table.sized[s]
+        if rule.path != path or rule.output != output:
+            continue
+        var count = 0
+        for i in range(n_arrays):  # small-loop(the arrays of one call)
+            if array_keys != 0 and _word(array_keys, i) != 0 and _c_text(_word(array_keys, i)) == rule.array:
+                var rank = _word(ranks, i) if ranks != 0 else 0
+                count = _count(_extents(_word(shapes, i) if shapes != 0 else 0, rank), _rank8(rank))
+        var at = _find_key(n, keys, rule.value)
+        var word = _c_text(_word(texts, at)) if at >= 0 and texts != 0 and _word(texts, at) != 0 else String("")
+        for w in range(len(rule.words)):  # small-loop(the dtype words of one rule)
+            if rule.words[w] == word:
+                return count * rule.widths[w]
+        return count * 8
+    return -1
+
+
 def _scalar_of(o: _Output, mut made: Int) raises -> Float64:
     """A scalar output's value: its canned number, a counter, or a new state's handle (made: its exact word)."""
     if o.scalar_word.byte_length() == 0:
@@ -2465,6 +2558,11 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
                     for p in range(len(texts_default)):  # small-loop(one canned text field)
                         texts_default[p].name = o.name.copy()
                         fields.append(texts_default[p].copy())
+                    continue
+                var sized = _sized_bytes(slot, f.path, o.name, n, keys, texts, n_arrays, array_keys, ranks, shapes)
+                if sized >= 0:
+                    var e = List[Int](length=1, fill=sized)
+                    fields.append(result_shaped(o.name.copy(), H_DTYPE_U8, e, List[UInt8](length=sized, fill=UInt8(0))))
                     continue
                 var shape = List[Int](length=o.answer_rank if o.answer_rank == 2 else 1, fill=2)
                 fields.append(_counting_field(o.name.copy(), o.dtype, shape^))
