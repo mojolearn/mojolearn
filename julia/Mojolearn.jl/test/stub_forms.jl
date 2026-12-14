@@ -379,3 +379,19 @@ end
                                            :NumericProfileSpeedWarning, :FitFailedWarning)
 end
 
+
+# THE VERIFY'S FORMS: the verify entry sends every lane and the tamper flag as given and reads every row of the report
+# and of the coverage (the stub's canned two-lane report, its second lane DIFFERS under the tamper flag)
+@testset "the verify call and its rows" begin
+    fields = ("lane", "kind", "outcome", "digest", "expected", "text")
+    for (flags, outcome) in ((Int64(0), [0, 0]), (Int64(1), [0, 1]))
+        cols = Mojolearn._verify_columns(false, flags, fields)
+        @test startswith(last_call(), "verify_run lane=-1 flags=$flags")
+        @test collect(String, cols["lane"]) == ["StubEstimator", "stub.function"]
+        @test Int.(collect(cols["outcome"])) == outcome
+        @test length(cols["digest"]) == 2 && length(cols["text"]) == 2
+    end
+    cov = Mojolearn._verify_columns(true, Int64(0), ("name", "lane"))
+    @test startswith(last_call(), "verify_coverage")
+    @test collect(String, cov["name"]) == ["StubEstimator"] && Int.(collect(cov["lane"])) == [1]
+end
