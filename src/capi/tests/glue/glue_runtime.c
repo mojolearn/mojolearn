@@ -2575,6 +2575,10 @@ static int parse_array(const char *v, int64_t *dt, int *rank, int64_t *ext, unsi
 #ifdef GLUE_RECORDER
 /* the C-order bytes of a dense dst of `word` and extents (column-major gathered) */
 static void capture_dense(glue_sb *outs, const void *dst, int64_t word, int rank, const int64_t *ext) {
+    if (word < 0) {
+        sb_str(outs, "-");   /* a dst with no dtype word: nothing the record can read back */
+        return;
+    }
     if (word & MOJOLEARN_LAYOUT_STRIDED) {
         const mojolearn_strided *d = (const mojolearn_strided *)dst;
         int64_t n = 0, e[8];
