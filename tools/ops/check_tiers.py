@@ -37,8 +37,11 @@ Every tier, `affected` included, keys what it considers, carries what the table 
 table with what it really ran (tools/ops/verdict_table.py: the one store of verdicts).
 NO TIER SELECTS TOOL TESTS OR ADAPTER FORMS (AGENTS.md part 5, Andrew 2026-12-14: "Our own tooling's tests do not run on
 a rented box. They run on the laptop before every push."; lane w131-tools-off-box): the tool tests (tools/run_tool_tests.sh)
-and the forms over the stub library (tools/ops/adapter_forms.sh: no core library, no Mojo build) are the laptop's; they
-were never rows of the evidence table. `tools` below still selects tool test files for .github/workflows/tool-tests.yml.
+and the forms over the stub library (tools/ops/adapter_forms.sh: no core library, no Mojo build) are the laptop's; the
+forms are the `forms` rows of the evidence table, recorded from the laptop's run (tools/ops/verdict_table.py forms),
+never a box's. `tools` below still selects tool test files for .github/workflows/tool-tests.yml.
+THE ADAPTERS A BOX RUNS (2026-12-14) are the two replays of the conformance cases over the built library, the C program
+and the Mojo adapter (ADAPTERS); every language's adapter is tested by its forms test (FORMS_ADAPTERS).
 
 THE CASE SCOPE (affected only; `cases`). Every record of the case file names the estimators and functions it calls;
 THE ONE MAPPING of those names to library units is tools/ops/capi_split.py's (`_class_units`: the manifest's family ->
@@ -99,8 +102,17 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 
 TIERS = ("affected", "main", "release")
-ADAPTERS = ("c", "python", "cpp", "go", "rust", "julia", "r", "lean", "matlab", "mojo")
-#: an adapter's own files (its tree, its tests, its runner)
+#: THE REPLAYS OF THE CONFORMANCE CASES over the built library (2026-12-14, Andrew: "do what you think is best", the
+#: forms test is the adapter test): the C program (src/capi/tests/capi_smoke.c, function_smoke.c) and the Mojo adapter
+#: (src/mojo_api/tests/conformance_runner.mojo, AGENTS.md "the Mojo to C test stays while it is light"). The other
+#: eight languages' end-to-end suites are deleted: each adapter is tested by its FORMS test over the stub library
+#: (FORMS_ADAPTERS, tools/ops/adapter_forms.sh, on the laptop), recorded as the `forms` rows of the evidence table
+#: (tools/ops/verdict_table.py forms)
+ADAPTERS = ("c", "mojo")
+#: the languages whose forms test over the stub library is their adapter's test (tools/ops/adapter_forms.sh)
+FORMS_ADAPTERS = ("python", "go", "rust", "cpp", "julia", "r", "matlab", "lean", "mojo")
+#: an adapter's own files (its tree, its tests, its runner): the C runner's and the Mojo adapter's replay inputs, and
+#: every language's forms key (tools/ops/verdict_table.py forms_key)
 ADAPTER_PATHS = {
     "c": ("src/capi/tests/", "tools/ops/capi_smoke.sh"),
     "python": ("python_capi/",),
@@ -215,7 +227,8 @@ def select_adapters(changed: list[str], lib: list[str]) -> dict[str, str]:
     if lib:
         why.setdefault("c", f"a library change ({lib[0]}{' and %d more' % (len(lib) - 1) if len(lib) > 1 else ''}): "
                             "the core is replayed once, by the C runner")
-    return why
+    # (only the replays run on a box: an adapter's other files are its forms test's, on the laptop)
+    return {a: w for a, w in why.items() if a in ADAPTERS}
 
 
 def select_native(repo: Path, column: str, changed: list[str], lib: list[str]) -> tuple[dict[str, str], list[str], dict]:
