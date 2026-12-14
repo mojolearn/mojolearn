@@ -769,16 +769,19 @@ instance : ForIn IO Windows (Value × Value) where
           throw (IO.userError s!"mojolearn (Lean adapter): a window split is not a (train, test) pair: {other.render}")
     return acc
 
-/-- The count a count method answers (an int, a whole float, or an array of one element), as a `Nat`. -/
+/-- The count a count method answers: the core answers it as an int64 (an int, or an integer array of one element),
+read exactly. (Was: a negative count read as 0 and a float count truncated, in silence: a rule of this adapter's own.
+A value a `Nat` cannot hold exactly is no count, and is said so.) -/
 def countOf (v : Value) : IO Nat :=
+  let exact (i : Int) : IO Nat :=
+    if i < 0 then throw (IO.userError s!"mojolearn (Lean adapter): the core answered the count {i}") else pure i.toNat
   match v with
-  | .int i => pure i.toInt.toNat
-  | .float f => pure f.toUInt64.toNat
+  | .int i => exact i.toInt
   | .array a =>
-    if a.size != 1 then throw (IO.userError s!"mojolearn (Lean adapter): expected one count, got {v.render}")
-    else match a.dtype with
-      | .f32 | .f64 => pure (a.getFloat 0).toUInt64.toNat
-      | _ => pure (a.getInt 0).toInt.toNat
+    match a.dtype with
+      | .f32 | .f64 => throw (IO.userError s!"mojolearn (Lean adapter): expected one int64 count, got {v.render}")
+      | _ => if a.size != 1 then throw (IO.userError s!"mojolearn (Lean adapter): expected one count, got {v.render}")
+             else exact (a.getInt 0).toInt
   | other => throw (IO.userError s!"mojolearn (Lean adapter): expected a count, got {other.render}")
 
 -- (Deleted, lane runtime-decisions: seriesOfNd, seriesOf, exogRows and exogFrom, the regressors' layout by the series

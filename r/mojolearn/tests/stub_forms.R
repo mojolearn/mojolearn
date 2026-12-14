@@ -397,6 +397,10 @@ test_that("a construction with an array block and x is one call", {
                                  x = matrix(c(1, 2, 3), nrow = 1))
   expect_false(is.null(m$state))
   expect_equal(as.numeric(get_params(m)$n_clusters), 4)
+  # an int64 answer is R's exact carrier whatever its size (doubles with the exact words; bit64::integer64 where
+  # installed); never an R integer chosen because it fits (that rule of the glue's own is deleted)
+  k <- get_params(m)$n_clusters
+  expect_true(inherits(k, "integer64") || (is.double(k) && !is.integer(k)), info = class(k))
   u <- mojolearn:::.ml_construct("KMeans", list(n_clusters = 2L), input = list(w), input_name = "")
   expect_false(is.null(u$state))
   expect_error(mojolearn:::.ml_construct("KMeans", list(n_clusters = "refuse"), arrays = list(weights = w)),

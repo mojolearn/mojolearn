@@ -184,6 +184,15 @@ def main : IO UInt32 := do
                        ("nested", .list #[Value.ofNatural 9223372036854775808])]
     return has (lineOf r "value big") ["kind=INT", "flags=1024", "text=18446744073709551621"] &&
       has (lineOf r "value nested") ["B9223372036854775808"]
+  -- an int64 answer read exactly: a count is the core's int64, never truncated or made 0 (countOf's rule deleted)
+  case "a count read exactly" do
+    let n ← Runtime.countOf (.int 7)
+    let mut refused := false
+    try
+      let _ ← Runtime.countOf (.int (-1))
+    catch _ =>
+      refused := true
+    return n == 7 && refused
   -- each value written by its bits (no arithmetic of the language decides them) and checked on its own, its line
   -- printed when it fails. The bits are made AT RUN TIME (through an IO.Ref): the second run sent a payload written as
   -- the literal `Float.ofBits 0x7FF8000000000001` as the quiet NaN 0x7ff8000000000000, while the adapter's own path

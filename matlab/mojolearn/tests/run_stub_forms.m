@@ -215,6 +215,9 @@ p = m.get_params();
 check(double(p.n_clusters) == 3, 'n_clusters after the refusal');
 m.set_params('n_clusters', 5);
 check(double(m.get_params('n_clusters')) == 5, 'n_clusters');
+% an int answer is MATLAB's int64, its exact carrier, whatever its size (was a double within 2^53: a fits rule of the
+% gateway's own)
+check(isa(p.n_clusters, 'int64') && isa(m.get_params('n_clusters'), 'int64'), class(p.n_clusters));
 end
 
 function t_construction_with_a_block()
