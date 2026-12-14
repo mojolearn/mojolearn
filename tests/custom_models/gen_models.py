@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The committed inputs and the five tiny ONNX models of the custom-model evidence (tests/custom_models/cases.json;
-the record: verification/records/custom_models/latest/README.md), from INTEGER arithmetic only: the cross-language
-cases' 32-bit linear congruential sequence (tests/xlang_identity/gen_cases.py `Sequence`, imported: one generator)
-gives whole numbers, and every float is a whole number over a power of two, exact in float32. No language's random
+the record: verification/records/custom_models/latest/README.md), from INTEGER arithmetic only: a 32-bit linear
+congruential sequence (`Sequence` below) gives whole numbers, and every float is a whole number over a power of two,
+exact in float32. No language's random
 generator, no float formatting and no `onnx` or `torch` package is involved: the ONNX files are written by the import
 tests' protobuf encoder (tests/custom_models/_onnx_fixture.py, imported), so the bytes are the same wherever this
 runs.
@@ -44,12 +44,22 @@ def _load(name, path):
     return module
 
 
-# one generator and one ONNX encoder, imported (never copied)
-_cases = _load("xlang_gen_cases", ROOT / "tests/xlang_identity/gen_cases.py")
+class Sequence:
+    """Numerical Recipes' 32-bit LCG; `next_int(lo, hi)` a whole number in [lo, hi]. (Was imported from
+    tests/xlang_identity/gen_cases.py, deleted 2026-12-14 with the cross-language identity test: this file is its one
+    user now.)"""
+
+    def __init__(self, seed):
+        self.state = seed & 0xFFFFFFFF
+
+    def next_int(self, lo, hi):
+        self.state = (1664525 * self.state + 1013904223) & 0xFFFFFFFF
+        return lo + (self.state >> 8) % (hi - lo + 1)
+
+
 # The ONNX encoder is stdlib-only test tooling, beside this file (a byte copy of the old package's test tree's
 # bindings/mojolearn/tests/_onnx_fixture.py, made by lane old-python-tools; the model bytes do not change).
 _onnx = _load("onnx_fixture", HERE / "_onnx_fixture.py")
-Sequence = _cases.Sequence
 node, tensor, make_model = _onnx.node, _onnx.tensor, _onnx.make_model
 
 SEED = 20261207
@@ -88,6 +98,46 @@ def inputs():
         "image_rgb.f32": f32(scaled(seq, 3 * 32 * 32, -256, 256, 8)),
         "token_ids.i64": i64(ints(seq, 16, 0, 31)),
         **pretrained_inputs(),
+        **tabular_inputs(),
+    }
+
+
+# the tabular inputs of the trained custom models (X_train, X_test, y_reg, y_cls: cases.json "arrays"), the bytes the
+# deleted tests/xlang_identity/gen_cases.py wrote (its own seed and rules, kept so the files do not change): a feature
+# a whole number k with |k| < 2**12 over 256, a regression target a whole number below 2**17 over 256, a class a whole
+# number
+N_TRAIN, N_TEST, N_FEATURES, N_CLASSES = 256, 64, 12, 3
+TABULAR_SCALE = 256
+TABULAR_WEIGHTS = [(j % 5) - 2 for j in range(N_FEATURES)]
+
+
+def _tabular_rows(seq, n):
+    """n rows: (integer features, integer regression target, class)."""
+    out = []
+    for i in range(n):
+        c = i % N_CLASSES
+        x = [(((c * 7 + j * 3) % 5) - 2) * 512 + seq.next_int(-512, 512) for j in range(N_FEATURES)]
+        y = sum(w * v for w, v in zip(TABULAR_WEIGHTS, x)) + seq.next_int(-128, 128)
+        out.append((x, y, c))
+    return out
+
+
+def tabular_inputs():
+    """{file name: bytes} of the four tabular inputs."""
+    seq = Sequence(20261206)
+    train = _tabular_rows(seq, N_TRAIN)
+    test = _tabular_rows(seq, N_TEST)
+    for x, y, _ in train + test:
+        assert all(abs(v) < 2 ** 12 for v in x) and abs(y) < 2 ** 24
+
+    def scaled_f32(values):
+        return struct.pack("<%df" % len(values), *[v / TABULAR_SCALE for v in values])
+
+    return {
+        "X_train.f32": scaled_f32([v for x, _, _ in train for v in x]),
+        "X_test.f32": scaled_f32([v for x, _, _ in test for v in x]),
+        "y_reg.f32": scaled_f32([y for _, y, _ in train]),
+        "y_cls.i32": struct.pack("<%di" % N_TRAIN, *[c for _, _, c in train]),
     }
 
 
