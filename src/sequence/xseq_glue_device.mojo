@@ -1,26 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The device image's x_sequence glue entry and its publication (lane
-calltable-xseq, 2026-11-11). `_mojolearn_x_sequence` publishes
-`x_sequence_glue_device_v1` in the sequence table
-(`core/xseq_entry_table.mojo`) at module init; the sequence owner calls it
-with plain spans instead of the former Python entries.
+"""The device image's x_sequence glue entry (lane calltable-xseq,
+2026-11-11; its table publication is removed, see the note at the end). The
+GPU route rows reach `x_sequence_glue_device_v1` through the nnrt seam and
+call it with plain spans instead of the former Python entries.
 
 The device choices are those the Python entries made: ETS(A, A|Ad, N) on the
 team (`sequence/ets_team_impl.mojo`) when `ETS_TEAM or IDN_ETS_TEAM`, GARCH
 and the Prophet fit on their one-block-per-series teams
 (`sequence/fit_team_impl.mojo`); everything else `sequence/xseq_glue.mojo`.
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from checks.vendor import COMPILED_VENDOR
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from core.xseq_entry_table import (
-    XseqEntryKey, xseq_table_publish, xseq_vendor_word, xseq_glue_check_spans, xseq_glue_ints, xseq_glue_floats,
-    XS_ETS, XS_GARCH, XS_PROPHET_FIT,
+    xseq_glue_check_spans, xseq_glue_ints, xseq_glue_floats, XS_ETS, XS_GARCH, XS_PROPHET_FIT,
 )
 from sequence.exec_device import DeviceExec
-from sequence.seq_member_store import seq_member_store_v1
 from sequence.ets_team import ETS_TEAM, IDN_ETS_TEAM
 from sequence.ets_team_impl import ets_team_impl
 from sequence.fit_team_impl import garch_team_impl, prophet_fit_team_impl
@@ -83,26 +77,8 @@ def _x_sequence_glue_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, n
         return 1
 
 
-struct XSequenceDeviceOwner(Defaultable, Movable):
-    """The image-lifetime publisher word of the device x_sequence table."""
-
-    var word: Int
-
-    def __init__(out self):
-        self.word = 1
-
-
-comptime XSEQ_DEVICE_OWNER = SharedSlot[XSequenceDeviceOwner, "MojolearnXSequenceDeviceGlueOwnerV1"]
-
-
-def publish_x_sequence_device() raises:
-    """Publish this image's glue entry at module init. A
-    build with no GPU vendor publishes nothing; its callers refuse with the
-    table's "provider is not published"."""
-    var word = xseq_vendor_word(COMPILED_VENDOR)
-    if word < 0:
-        return
-    var owner = XSEQ_DEVICE_OWNER.get_or_create_ptr()
-    # Lane vdf-scope-neural: with the member device store (entry 1).
-    xseq_table_publish(XseqEntryKey(Int(GLOBAL_NUMERIC_MODE), word), Int(owner), x_sequence_glue_device_v1,
-                       seq_member_store_v1)
+# REMOVED (lane w80-dead-optstep, 2026-12-14): `publish_x_sequence_device` and its owner slot
+# (`XSequenceDeviceOwner`, "MojolearnXSequenceDeviceGlueOwnerV1"), the old device image's table publication of this
+# entry and the member store. Nothing called it: the GPU route rows (sequence/member_route_rows_fam2g.mojo,
+# tsa/forecast_x_rows.mojo) reach `x_sequence_glue_device_v1` and `seq_member_store_v1` through the nnrt seam
+# (autograd/seam_nnrt_entries.mojo, capi/split/unit_nnrt.mojo), not through the table. Recoverable at a115eb634e.

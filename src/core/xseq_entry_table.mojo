@@ -3,13 +3,13 @@
 (lane calltable-xseq, 2026-11-11).
 
 Modeled on `core/trees_entry_table.mojo`: the same `core/entry_table.mojo`
-publication and lookup under separate slot names. The publisher is the
-`_mojolearn_x_sequence` image (device, `sequence/xseq_glue_device.mojo`) or
-`_mojolearn_x_sequence_host` (CPU, `sequence/xseq_glue_host.mojo`), at module
-init. The caller is the sequence owner (`bindings/xseq_*_native.mojo`), which
-reads the slot of the image its estimator's mode connected (the bridge
-records that image's `(mode, vendor)` as `xseq_native_keys`) and calls the
-pointer with plain spans; no Python object crosses.
+publication and lookup under separate slot names. The publisher is
+`sequence/xseq_glue_host.mojo` `publish_x_sequence_host` (CPU; today only the
+native check xseq_entry_glue publishes and reads the table; the device
+image's publication is removed, see below). The old caller was the sequence
+owner (`bindings/xseq_*_native.mojo`, gone with bindings/), which read the
+slot of the image its estimator's mode connected and called the pointer with
+plain spans; no Python object crosses.
 
 One entry per table: `XSEQ_GLUE_ABI`, `XS_OP_COUNT` operations, the
 forecaster bodies below. (The recurrent/MLP doors still reach the image's
@@ -45,7 +45,6 @@ numerical work to split.
 """
 from core.entry_table import EntryRef, entry_ref_word, entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.transport_abi import XP_OP_COUNT
 
 comptime XSEQ_GLUE_ABI = "mojolearn.sequence.x_sequence.glue.v1"
 comptime XS_THETA = 0
@@ -67,33 +66,16 @@ comptime XS_GARCH_SIMULATE = 15
 comptime XS_OP_COUNT = 16
 
 comptime XSEQ_ENTRY_GLUE = 0
-# Lane vdf-scope-neural (2026-11-24): entry 1 of a GPU image's table is its
-# member device store (sequence/seq_member_store.mojo `seq_member_store_v1`),
-# a transport entry with the x_prep numbering (x_prep/transport_abi.mojo). A
-# host image publishes the glue entry only: `xseq_store_ref` refuses there.
-comptime XSEQ_ENTRY_STORE = 1
-comptime XSEQ_STORE_ABI = "mojolearn.sequence.x_sequence.member_store.v1"
+# REMOVED (lane w80-dead-optstep, 2026-12-14): entry 1 of a GPU image's table, the member device store
+# (`XSEQ_ENTRY_STORE`, `XSEQ_STORE_ABI`, the two-entry `xseq_table_publish` overload) and `xseq_vendor_word`: their
+# one caller, sequence/xseq_glue_device.mojo `publish_x_sequence_device`, had no caller, and the store's reader
+# `xseq_store_ref` went with lane w76-route-sweep. Recoverable at a115eb634e.
 
 
 @fieldwise_init
 struct XseqEntryKey(Copyable, Movable):
     var mode: Int
     var vendor: Int
-
-
-def xseq_vendor_word(vendor: StaticString) -> Int:
-    """The table's vendor word of an x_sequence image's `x_sequence_vendor`
-    string: 0 cpu, 1 metal, 2 cuda, 3 hip, else -1. The bridge applies the
-    same mapping (python/mojolearn/_native_xseq_bridge.py `_NATIVE_VENDORS`)."""
-    if vendor == "cpu":
-        return 0
-    if vendor == "metal":
-        return 1
-    if vendor == "cuda":
-        return 2
-    if vendor == "hip":
-        return 3
-    return -1
 
 
 def _xseq_key_check(key: XseqEntryKey) raises:
@@ -105,16 +87,6 @@ def xseq_table_publish(key: XseqEntryKey, publisher: Int, glue: NativeDescriptor
     var schemas: List[String] = [String(XSEQ_GLUE_ABI)]
     var operations: List[Int] = [XS_OP_COUNT]
     var entries: List[NativeDescriptorCall] = [glue]
-    _xseq_table_publish(key, publisher, schemas, operations, entries)
-
-
-def xseq_table_publish(key: XseqEntryKey, publisher: Int, glue: NativeDescriptorCall,
-                       store: NativeDescriptorCall) raises:
-    """The GPU image's table: the glue entry and its member device store
-    (`XSEQ_ENTRY_STORE`)."""
-    var schemas: List[String] = [String(XSEQ_GLUE_ABI), String(XSEQ_STORE_ABI)]
-    var operations: List[Int] = [XS_OP_COUNT, XP_OP_COUNT]
-    var entries: List[NativeDescriptorCall] = [glue, store]
     _xseq_table_publish(key, publisher, schemas, operations, entries)
 
 
