@@ -42,7 +42,7 @@ def verify (tamper : Bool := false) (test : Option String := none) : IO (Array V
   let which ← match test with
     | some name => Runtime.verifyLane name
     | none => pure (-1 : Int64)
-  let v ← Runtime.verify 0 (if tamper then 1 else 0) which
+  let v ← Runtime.verifyIn 0 (if tamper then 1 else 0) which
   let lane := Runtime.columnTexts v "lane"
   let kind := Runtime.columnInts v "kind"
   let outcome := Runtime.columnInts v "outcome"
@@ -53,7 +53,7 @@ def verify (tamper : Bool := false) (test : Option String := none) : IO (Array V
 
 /-- Which estimators and functions the verify covers: whether each has a lane, a fixture, a digest and a recorded reference, and why it has no lane. -/
 def verifyCoverage : IO (Array CoverageRow) := do
-  let v ← Runtime.verify 1 0 (-1 : Int64)
+  let v ← Runtime.verifyIn 1 0 (-1 : Int64)
   let name := Runtime.columnTexts v "name"
   let kind := Runtime.columnInts v "kind"
   let lane := Runtime.columnInts v "lane"

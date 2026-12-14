@@ -1561,14 +1561,14 @@ def verify_text(plans):
             "  let which ← match %s with" % verify["test"],
             "    | some name => Runtime.verifyLane name",
             "    | none => pure (%d : Int64)" % verify["all"],
-            "  let v ← Runtime.verify 0 (if tamper then %d else 0) which" % int(verify["tamper"])]
+            "  let v ← Runtime.verifyIn 0 (if tamper then %d else 0) which" % int(verify["tamper"])]
     out += reader("VerifyRow", report, False)
     out.append("")
     if coverage:
         out += [doc("Which estimators and functions the verify covers: whether each has a lane, a fixture, a digest "
                     "and a recorded reference, and why it has no lane."),
                 "def verifyCoverage : IO (Array CoverageRow) := do",
-                "  let v ← Runtime.verify 1 0 (%d : Int64)" % verify["all"]]
+                "  let v ← Runtime.verifyIn 1 0 (%d : Int64)" % verify["all"]]
         out += reader("CoverageRow", coverage, True)
         out.append("")
     out += ["end Mojolearn", ""]

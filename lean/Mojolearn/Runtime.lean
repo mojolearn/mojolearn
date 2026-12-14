@@ -679,7 +679,10 @@ def argValue : Arg → Value
 
 -- `lane`: the generated verify's (the manifest's verify_all, or what `verifyLane` answered)
 @[extern "ml_lean_verify"]
-opaque verify (coverage : UInt8) (flags : UInt32) (lane : Int64) : IO Value
+opaque verifyIn (coverage : UInt8) (flags : UInt32) (lane : Int64) : IO Value
+
+/-- The core verify over every lane (its call form before the optional verify test: unchanged for existing callers). -/
+def verify (coverage : UInt8) (flags : UInt32) : IO Value := verifyIn coverage flags (-1 : Int64)
 
 /-- The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the core's words). -/
 @[extern "ml_lean_verify_lane"]
