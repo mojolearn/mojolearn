@@ -664,9 +664,13 @@ def _cross_validate(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
                 fields.append(_f64_field("train_" + name, s.train_scores[j], 0, k))
         if return_estimator:
             var handles = _kept_estimators(handle)
+            # one family word per handle: the call pairs them into (family, handle) rows by position
+            # (core/member_result.mojo `member_result_state_rows`, which refuses two counts that differ; a rank-0 family
+            # refused every call of more than one fold)
             var family = member_state_find(r.estimator)[].family
+            var families = List[Int64](length=len(handles), fill=Int64(family))
             fields.append(_i64_field(String("estimator"), handles))
-            fields.append(field_i64(String("estimator_family"), family))
+            fields.append(_i64_field(String("estimator_family"), families))
         if return_indices:
             var tr = List[Int64]()
             var tr_ends = List[Int64]()
