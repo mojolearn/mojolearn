@@ -8,15 +8,26 @@
 #      libmojolearn_core in a directory of its own, its exports completed from the header at build time
 #      (tools/ops/gen_capi_stub.py), beside two empty stand-ins for the Mojo runtime libraries the loaders look for;
 #   2. runs each adapter's FORMS test over it, all adapters at once, one line per adapter:
-#        python  python_capi/tests/test_stub_forms.py (pytest; MOJOLEARN_STUB_FORMS=1)
-#        go      go/mojolearn/stub_forms_test.go (go test -tags mojolearn_stub_forms -run TestStubForms)
-#        rust    rust/mojolearn/tests/stub_forms.rs, stub_forms_typed.rs (generated) and src/runtime.rs stub_forms_handles
-#        cpp     cpp/tests/stub_forms.cpp (c++ against the header-only adapter)
-#        julia   julia/Mojolearn.jl/test/stub_forms.jl
-#        r       r/mojolearn/tests/stub_forms.R (the package installed against the stub into a library of this run)
-#        matlab  matlab/mojolearn/tests/run_stub_forms.m (GNU Octave; MATLAB where `matlab` is on the PATH)
-#        lean    lean/StubForms.lean (lake build Mojolearn:shared, then lean --run with that library loaded)
-#        mojo    src/mojo_api/tests/stub_forms.mojo (needs `mojo` or `pixi`: skipped, saying so, where absent)
+#        python  python_capi/tests/test_stub_forms.py, test_stub_forms_typed.py (pytest; MOJOLEARN_STUB_FORMS=1)
+#        go      go/mojolearn/stub_forms_test.go, stub_forms_typed_test.go (go vet, go test -tags mojolearn_stub_forms)
+#        rust    rust/mojolearn/tests/stub_forms.rs, stub_forms_typed.rs and src/runtime.rs stub_forms_handles
+#        cpp     cpp/tests/stub_forms.cpp, stub_forms_typed.cpp (c++ against the header-only adapter, two programs)
+#        julia   julia/Mojolearn.jl/test/stub_forms.jl, stub_forms_typed.jl
+#        r       r/mojolearn/tests/stub_forms.R, stub_forms_typed.R (the package installed against the stub into a
+#                library of this run)
+#        matlab  matlab/mojolearn/tests/run_stub_forms.m with run_stub_forms_typed.m (GNU Octave; MATLAB where
+#                `matlab` is on the PATH)
+#        lean    lean/StubForms.lean, StubFormsTyped.lean (lake build Mojolearn:shared, then lean --run with that
+#                library loaded)
+#        mojo    src/mojo_api/tests/stub_forms.mojo, stub_forms_typed.mojo (needs `mojo` or `pixi`: skipped, saying
+#                so, where absent)
+#      The *_typed files are GENERATED (tools/ops/gen_adapters.py; the template's forms_typed_* from
+#      adapter_templates/plan.py forms_cases): one generated function and one generated class per distinct signature
+#      shape of the schema, called with plain values, the stub's record of each call checked. The stub answers every
+#      schema function from a generated table (tools/ops/gen_capi_stub.py) with canned values.
+#   3. the rows: `python3 tools/ops/verdict_table.py forms --run <ADAPTER_FORMS_DIR>` writes docs/tests/latest's
+#      adapter row kind `forms`, one row per language keyed by the adapter's files, the stub, the header and the
+#      schema (it refuses a red or skipped language and a dirty checkout).
 #
 #   bash tools/ops/adapter_forms.sh [adapter,adapter,...]      (default: every one)
 #
@@ -41,8 +52,13 @@
 # views, text labels, every named value kind; read back from the stub's record of the call) and READS every form the
 # core answers (each dtype, DST / scalar / absent / zero-width outputs, CSR, nested and dotted RESULTs, byte strings,
 # label forms, state handles, warnings, every error class word and its fields, a refused set_params leaving the state).
+# Also: the sizing call's real rank, shape and element dtype per array; a keyword absent against empty; a setting
+# written 2 (INT) against 2.0 (FLOAT); NaN and -0.0 bits; numeric dict keys and all-number dict values; y [n,1]
+# against [n]; a model loaded from bytes and from a path; a function's state handle above 2^53 read exactly; a handle
+# freed exactly once; a freed or unknown handle refused; calls from threads where the language has them.
 # WHAT IT CANNOT CATCH: anything the core computes or decides (numbers, refusal words and order, admission, routes, the
-# verify, the real tables' threads): those stay with the conformance cases replayed over the real library.
+# verify, the real tables' threads): those are the core's, replayed over the real library by the C program
+# (src/capi/tests) and the Mojo adapter, and checked by verify.
 #
 # EXPECTED WALL TIME (the slowest unit decides; units run side by side): the stub ~1 s; python, go, cpp, r ~10-60 s each
 # (go and cpp compile the adapter, r installs the package without byte-compiling); rust ~1-3 min cold, seconds warm (its
