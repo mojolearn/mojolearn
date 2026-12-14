@@ -4,20 +4,6 @@
 // finds its function ONCE per process by its path (mojolearn_function_find) and calls it by id.
 //
 // NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-//   fft.fft: writes out in place: the C++ runtime passes arrays read-only in this pass
-//   fft.ifft: writes out in place: the C++ runtime passes arrays read-only in this pass
-//   fft.rfft: writes out in place: the C++ runtime passes arrays read-only in this pass
-//   fft.irfft: writes out in place: the C++ runtime passes arrays read-only in this pass
-//   fft.hfft: writes out in place: the C++ runtime passes arrays read-only in this pass
-//   fft.ihfft: writes out in place: the C++ runtime passes arrays read-only in this pass
-//   fft.fftn: writes out in place: the C++ runtime passes arrays read-only in this pass
-//   fft.ifftn: writes out in place: the C++ runtime passes arrays read-only in this pass
-//   fft.rfftn: writes out in place: the C++ runtime passes arrays read-only in this pass
-//   fft.irfftn: writes out in place: the C++ runtime passes arrays read-only in this pass
-//   fft.fft2: writes out in place: the C++ runtime passes arrays read-only in this pass
-//   fft.ifft2: writes out in place: the C++ runtime passes arrays read-only in this pass
-//   fft.rfft2: writes out in place: the C++ runtime passes arrays read-only in this pass
-//   fft.irfft2: writes out in place: the C++ runtime passes arrays read-only in this pass
 //   clip_grad_norm_: writes grads in place: the C++ runtime passes arrays read-only in this pass
 #ifndef MOJOLEARN_CPP_FUNCTIONS_HPP
 #define MOJOLEARN_CPP_FUNCTIONS_HPP
@@ -2555,6 +2541,370 @@ inline Outputs catboost_auto_learning_rate(const catboost_auto_learning_rate_par
 }
 
 } // namespace ensemble
+
+namespace fft {
+
+/// The parameters of fft (Python's names); a field left unset is not sent: the core's default applies.
+struct fft_params {
+    std::optional<Value> n;  ///< int or None, default None: Length of the transform: a is cropped or zero-padded along axis to n; None is its length.
+    std::optional<Value> axis;  ///< int, default -1: Axis to transform (negative counts from the last).
+    std::optional<Value> norm;  ///< str or None, default None: Scaling: 'backward' (None) does not scale the forward transform, 'ortho' scales by 1/sqrt(n), 'forward' by 1/n.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column; another column is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> pairs;  ///< bool, default False: True: a is complex, its last axis of 2 holding (re, im).
+    detail::Pack pack() const { return detail::pack_fields<fft_params>(*this, false, {{"n", &fft_params::n}, {"axis", &fft_params::axis}, {"norm", &fft_params::norm}, {"device", &fft_params::device}, {"pairs", &fft_params::pairs}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// One-dimensional discrete Fourier transform (numpy.fft.fft): a cropped or zero-padded to n along axis, scaled by norm. The result is complex64 (float32 (re, im) pairs, a last axis of 2, with pairs=True).
+/// Python: fft(a, n=None, axis=-1, norm=None, out=None, *, device=None, pairs=False). Returns the array result (C64 [...]).
+inline AnyArray fft(const Input &a, const fft_params &params = fft_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("fft.fft");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace fft
+
+namespace fft {
+
+/// The parameters of ifft (Python's names); a field left unset is not sent: the core's default applies.
+struct ifft_params {
+    std::optional<Value> n;  ///< int or None, default None: Length of the transform; None is a's length along axis.
+    std::optional<Value> axis;  ///< int, default -1: Axis to transform.
+    std::optional<Value> norm;  ///< str or None, default None: Scaling: 'backward' (None) scales the inverse by 1/n, 'ortho' by 1/sqrt(n), 'forward' not at all.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> pairs;  ///< bool, default False: True: a is complex, its last axis of 2 holding (re, im).
+    detail::Pack pack() const { return detail::pack_fields<ifft_params>(*this, false, {{"n", &ifft_params::n}, {"axis", &ifft_params::axis}, {"norm", &ifft_params::norm}, {"device", &ifft_params::device}, {"pairs", &ifft_params::pairs}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// One-dimensional inverse discrete Fourier transform (numpy.fft.ifft); the default norm scales by 1/n, so ifft(fft(a)) returns a to float32 rounding.
+/// Python: ifft(a, n=None, axis=-1, norm=None, out=None, *, device=None, pairs=False). Returns the array result (C64 [...]).
+inline AnyArray ifft(const Input &a, const ifft_params &params = ifft_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("fft.ifft");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace fft
+
+namespace fft {
+
+/// The parameters of rfft (Python's names); a field left unset is not sent: the core's default applies.
+struct rfft_params {
+    std::optional<Value> n;  ///< int or None, default None: Number of real points transformed; None is a's length along axis.
+    std::optional<Value> axis;  ///< int, default -1: Axis to transform.
+    std::optional<Value> norm;  ///< str or None, default None: Scaling, as for fft.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> pairs;  ///< bool, default False: True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64.
+    detail::Pack pack() const { return detail::pack_fields<rfft_params>(*this, false, {{"n", &rfft_params::n}, {"axis", &rfft_params::axis}, {"norm", &rfft_params::norm}, {"device", &rfft_params::device}, {"pairs", &rfft_params::pairs}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Discrete Fourier transform of real input (numpy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex.
+/// Python: rfft(a, n=None, axis=-1, norm=None, out=None, *, device=None, pairs=False). Returns the array result (C64 [...]).
+inline AnyArray rfft(const Input &a, const rfft_params &params = rfft_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("fft.rfft");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace fft
+
+namespace fft {
+
+/// The parameters of irfft (Python's names); a field left unset is not sent: the core's default applies.
+struct irfft_params {
+    std::optional<Value> n;  ///< int or None, default None: Length of the real output; None is 2 (m - 1).
+    std::optional<Value> axis;  ///< int, default -1: Axis to transform.
+    std::optional<Value> norm;  ///< str or None, default None: Scaling: 'backward' (None) scales by 1/n.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> pairs;  ///< bool, default False: True: a is complex, its last axis of 2 holding (re, im).
+    detail::Pack pack() const { return detail::pack_fields<irfft_params>(*this, false, {{"n", &irfft_params::n}, {"axis", &irfft_params::axis}, {"norm", &irfft_params::norm}, {"device", &irfft_params::device}, {"pairs", &irfft_params::pairs}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Inverse of rfft (numpy.fft.irfft): the real result of length n along axis (default 2 (m - 1) for m input terms).
+/// Python: irfft(a, n=None, axis=-1, norm=None, out=None, *, device=None, pairs=False). Returns the array result (F32 [...]).
+inline AnyArray irfft(const Input &a, const irfft_params &params = irfft_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("fft.irfft");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace fft
+
+namespace fft {
+
+/// The parameters of hfft (Python's names); a field left unset is not sent: the core's default applies.
+struct hfft_params {
+    std::optional<Value> n;  ///< int or None, default None: Length of the real output; None is 2 (m - 1).
+    std::optional<Value> axis;  ///< int, default -1: Axis to transform.
+    std::optional<Value> norm;  ///< str or None, default None: Scaling: the default 'backward' does not scale.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> pairs;  ///< bool, default False: True: a is complex, its last axis of 2 holding (re, im).
+    detail::Pack pack() const { return detail::pack_fields<hfft_params>(*this, false, {{"n", &hfft_params::n}, {"axis", &hfft_params::axis}, {"norm", &hfft_params::norm}, {"device", &hfft_params::device}, {"pairs", &hfft_params::pairs}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Transform of a Hermitian-symmetric signal given by its first half (numpy.fft.hfft): irfft of conj(a) with the norm's direction swapped; real result.
+/// Python: hfft(a, n=None, axis=-1, norm=None, out=None, *, device=None, pairs=False). Returns the array result (F32 [...]).
+inline AnyArray hfft(const Input &a, const hfft_params &params = hfft_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("fft.hfft");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace fft
+
+namespace fft {
+
+/// The parameters of ihfft (Python's names); a field left unset is not sent: the core's default applies.
+struct ihfft_params {
+    std::optional<Value> n;  ///< int or None, default None: Number of real points transformed; None is a's length along axis.
+    std::optional<Value> axis;  ///< int, default -1: Axis to transform.
+    std::optional<Value> norm;  ///< str or None, default None: Scaling: the default 'backward' scales by 1/n.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> pairs;  ///< bool, default False: True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64.
+    detail::Pack pack() const { return detail::pack_fields<ihfft_params>(*this, false, {{"n", &ihfft_params::n}, {"axis", &ihfft_params::axis}, {"norm", &ihfft_params::norm}, {"device", &ihfft_params::device}, {"pairs", &ihfft_params::pairs}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Inverse of hfft (numpy.fft.ihfft): conj(rfft(a, n)) with the norm's direction swapped; the n // 2 + 1 complex terms.
+/// Python: ihfft(a, n=None, axis=-1, norm=None, out=None, *, device=None, pairs=False). Returns the array result (C64 [...]).
+inline AnyArray ihfft(const Input &a, const ihfft_params &params = ihfft_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("fft.ihfft");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace fft
+
+namespace fft {
+
+/// The parameters of fftn (Python's names); a field left unset is not sent: the core's default applies.
+struct fftn_params {
+    std::optional<Value> s;  ///< tuple of numbers or list of numbers or None, default None: Lengths of the transform along axes (-1 keeps the input's); None is the input's lengths.
+    std::optional<Value> axes;  ///< tuple of numbers or list of numbers or None, default None: Axes to transform; None is the last len(s) axes, or every axis without s. An axis named twice is transformed twice.
+    std::optional<Value> norm;  ///< str or None, default None: Scaling over the product of the transformed lengths.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> pairs;  ///< bool, default False: True: a is complex, its last axis of 2 holding (re, im) (that axis is not counted by axes).
+    detail::Pack pack() const { return detail::pack_fields<fftn_params>(*this, false, {{"s", &fftn_params::s}, {"axes", &fftn_params::axes}, {"norm", &fftn_params::norm}, {"device", &fftn_params::device}, {"pairs", &fftn_params::pairs}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// N-dimensional discrete Fourier transform (numpy.fft.fftn): each of axes cropped or zero-padded to s; by default every axis.
+/// Python: fftn(a, s=None, axes=None, norm=None, out=None, *, device=None, pairs=False). Returns the array result (C64 [...]).
+inline AnyArray fftn(const Input &a, const fftn_params &params = fftn_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("fft.fftn");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace fft
+
+namespace fft {
+
+/// The parameters of ifftn (Python's names); a field left unset is not sent: the core's default applies.
+struct ifftn_params {
+    std::optional<Value> s;  ///< tuple of numbers or list of numbers or None, default None: Lengths along axes, as for fftn.
+    std::optional<Value> axes;  ///< tuple of numbers or list of numbers or None, default None: Axes to transform, as for fftn.
+    std::optional<Value> norm;  ///< str or None, default None: Scaling over the product of the transformed lengths.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> pairs;  ///< bool, default False: True: a is complex, its last axis of 2 holding (re, im).
+    detail::Pack pack() const { return detail::pack_fields<ifftn_params>(*this, false, {{"s", &ifftn_params::s}, {"axes", &ifftn_params::axes}, {"norm", &ifftn_params::norm}, {"device", &ifftn_params::device}, {"pairs", &ifftn_params::pairs}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// N-dimensional inverse discrete Fourier transform (numpy.fft.ifftn); takes the parameters of fftn.
+/// Python: ifftn(a, s=None, axes=None, norm=None, out=None, *, device=None, pairs=False). Returns the array result (C64 [...]).
+inline AnyArray ifftn(const Input &a, const ifftn_params &params = ifftn_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("fft.ifftn");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace fft
+
+namespace fft {
+
+/// The parameters of rfftn (Python's names); a field left unset is not sent: the core's default applies.
+struct rfftn_params {
+    std::optional<Value> s;  ///< tuple of numbers or list of numbers or None, default None: Lengths along axes, as for fftn.
+    std::optional<Value> axes;  ///< tuple of numbers or list of numbers or None, default None: Axes to transform, as for fftn; the last one is transformed as by rfft.
+    std::optional<Value> norm;  ///< str or None, default None: Scaling over the product of the transformed lengths.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> pairs;  ///< bool, default False: True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64.
+    detail::Pack pack() const { return detail::pack_fields<rfftn_params>(*this, false, {{"s", &rfftn_params::s}, {"axes", &rfftn_params::axes}, {"norm", &rfftn_params::norm}, {"device", &rfftn_params::device}, {"pairs", &rfftn_params::pairs}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// N-dimensional discrete Fourier transform of real input (numpy.fft.rfftn): the last of axes as rfft (s[-1] // 2 + 1 terms), the others as fft.
+/// Python: rfftn(a, s=None, axes=None, norm=None, out=None, *, device=None, pairs=False). Returns the array result (C64 [...]).
+inline AnyArray rfftn(const Input &a, const rfftn_params &params = rfftn_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("fft.rfftn");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace fft
+
+namespace fft {
+
+/// The parameters of irfftn (Python's names); a field left unset is not sent: the core's default applies.
+struct irfftn_params {
+    std::optional<Value> s;  ///< tuple of numbers or list of numbers or None, default None: Lengths of the real output along axes.
+    std::optional<Value> axes;  ///< tuple of numbers or list of numbers or None, default None: Axes to transform, as for fftn; the last one is transformed as by irfft.
+    std::optional<Value> norm;  ///< str or None, default None: Scaling over the product of the transformed lengths.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> pairs;  ///< bool, default False: True: a is complex, its last axis of 2 holding (re, im).
+    detail::Pack pack() const { return detail::pack_fields<irfftn_params>(*this, false, {{"s", &irfftn_params::s}, {"axes", &irfftn_params::axes}, {"norm", &irfftn_params::norm}, {"device", &irfftn_params::device}, {"pairs", &irfftn_params::pairs}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Inverse of rfftn (numpy.fft.irfftn): s gives the real output's lengths along axes; by default the input's, except the last, 2 (m - 1).
+/// Python: irfftn(a, s=None, axes=None, norm=None, out=None, *, device=None, pairs=False). Returns the array result (F32 [...]).
+inline AnyArray irfftn(const Input &a, const irfftn_params &params = irfftn_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("fft.irfftn");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace fft
+
+namespace fft {
+
+/// The parameters of fft2 (Python's names); a field left unset is not sent: the core's default applies.
+struct fft2_params {
+    std::optional<Value> s;  ///< tuple of numbers or list of numbers or None, default None: Lengths along axes, as for fftn.
+    std::optional<Value> axes;  ///< tuple of numbers or list of numbers or None, default (-2, -1): Axes to transform; (-2, -1) by default, None every axis.
+    std::optional<Value> norm;  ///< str or None, default None: Scaling over the product of the transformed lengths.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> pairs;  ///< bool, default False: True: a is complex, its last axis of 2 holding (re, im).
+    detail::Pack pack() const { return detail::pack_fields<fft2_params>(*this, false, {{"s", &fft2_params::s}, {"axes", &fft2_params::axes}, {"norm", &fft2_params::norm}, {"device", &fft2_params::device}, {"pairs", &fft2_params::pairs}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Two-dimensional discrete Fourier transform (numpy.fft.fft2): fftn over the last two axes by default.
+/// Python: fft2(a, s=None, axes=(-2, -1), norm=None, out=None, *, device=None, pairs=False). Returns the array result (C64 [...]).
+inline AnyArray fft2(const Input &a, const fft2_params &params = fft2_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("fft.fft2");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace fft
+
+namespace fft {
+
+/// The parameters of ifft2 (Python's names); a field left unset is not sent: the core's default applies.
+struct ifft2_params {
+    std::optional<Value> s;  ///< tuple of numbers or list of numbers or None, default None: Lengths along axes.
+    std::optional<Value> axes;  ///< tuple of numbers or list of numbers or None, default (-2, -1): Axes to transform; (-2, -1) by default.
+    std::optional<Value> norm;  ///< str or None, default None: Scaling over the product of the transformed lengths.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> pairs;  ///< bool, default False: True: a is complex, its last axis of 2 holding (re, im).
+    detail::Pack pack() const { return detail::pack_fields<ifft2_params>(*this, false, {{"s", &ifft2_params::s}, {"axes", &ifft2_params::axes}, {"norm", &ifft2_params::norm}, {"device", &ifft2_params::device}, {"pairs", &ifft2_params::pairs}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Two-dimensional inverse discrete Fourier transform (numpy.fft.ifft2): ifftn over the last two axes by default.
+/// Python: ifft2(a, s=None, axes=(-2, -1), norm=None, out=None, *, device=None, pairs=False). Returns the array result (C64 [...]).
+inline AnyArray ifft2(const Input &a, const ifft2_params &params = ifft2_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("fft.ifft2");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace fft
+
+namespace fft {
+
+/// The parameters of rfft2 (Python's names); a field left unset is not sent: the core's default applies.
+struct rfft2_params {
+    std::optional<Value> s;  ///< tuple of numbers or list of numbers or None, default None: Lengths along axes.
+    std::optional<Value> axes;  ///< tuple of numbers or list of numbers or None, default (-2, -1): Axes to transform; (-2, -1) by default.
+    std::optional<Value> norm;  ///< str or None, default None: Scaling over the product of the transformed lengths.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> pairs;  ///< bool, default False: True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64.
+    detail::Pack pack() const { return detail::pack_fields<rfft2_params>(*this, false, {{"s", &rfft2_params::s}, {"axes", &rfft2_params::axes}, {"norm", &rfft2_params::norm}, {"device", &rfft2_params::device}, {"pairs", &rfft2_params::pairs}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Two-dimensional discrete Fourier transform of real input (numpy.fft.rfft2): rfftn over the last two axes by default.
+/// Python: rfft2(a, s=None, axes=(-2, -1), norm=None, out=None, *, device=None, pairs=False). Returns the array result (C64 [...]).
+inline AnyArray rfft2(const Input &a, const rfft2_params &params = rfft2_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("fft.rfft2");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace fft
+
+namespace fft {
+
+/// The parameters of irfft2 (Python's names); a field left unset is not sent: the core's default applies.
+struct irfft2_params {
+    std::optional<Value> s;  ///< tuple of numbers or list of numbers or None, default None: Lengths of the real output along axes.
+    std::optional<Value> axes;  ///< tuple of numbers or list of numbers or None, default (-2, -1): Axes to transform; (-2, -1) by default.
+    std::optional<Value> norm;  ///< str or None, default None: Scaling over the product of the transformed lengths.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> pairs;  ///< bool, default False: True: a is complex, its last axis of 2 holding (re, im).
+    detail::Pack pack() const { return detail::pack_fields<irfft2_params>(*this, false, {{"s", &irfft2_params::s}, {"axes", &irfft2_params::axes}, {"norm", &irfft2_params::norm}, {"device", &irfft2_params::device}, {"pairs", &irfft2_params::pairs}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Inverse of rfft2 (numpy.fft.irfft2): irfftn over the last two axes by default.
+/// Python: irfft2(a, s=None, axes=(-2, -1), norm=None, out=None, *, device=None, pairs=False). Returns the array result (F32 [...]).
+inline AnyArray irfft2(const Input &a, const irfft2_params &params = irfft2_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("fft.irfft2");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace fft
 
 namespace fft {
 

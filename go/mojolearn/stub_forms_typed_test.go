@@ -21,19 +21,20 @@ type typedLine struct {
 	parts []string
 }
 
-func typedArray(rank int) Array {
+// (expected_calls.json "array_data": array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)
+func typedArray(rank int, offset float64) Array {
 	if rank == 2 {
 		m := NewMatrix[float64](2, 2)
-		copy(m.Data, []float64{1, 2, 3, 4})
+		copy(m.Data, []float64{1 + offset, 2 + offset, 3 + offset, 4 + offset})
 		return m
 	}
-	return Vector([]float64{1, 2, 3})
+	return Vector([]float64{1 + offset, 2 + offset, 3 + offset})
 }
 
+// every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)
 func typedCheck(t *testing.T, record string, expect []typedLine) {
 	t.Helper()
 	lines := strings.Split(record, "\n")
-	last := -1
 	for _, e := range expect {
 		at := -1
 		for k, l := range lines {
@@ -51,12 +52,6 @@ func typedCheck(t *testing.T, record string, expect []typedLine) {
 				t.Errorf("%q lacks %q", lines[at], p)
 			}
 		}
-		if strings.HasPrefix(e.head, "array ") {
-			if at < last {
-				t.Errorf("the arrays arrived out of order:\n%s", record)
-			}
-			last = at
-		}
 	}
 }
 
@@ -67,147 +62,151 @@ func TestStubFormsTypedEntries(t *testing.T) {
 		expect []typedLine
 	}{
 		{"refine", func() error {
-			_, err := Refine(typedArray(2), typedArray(2), typedArray(2), RefineK(2), RefineMetric("sqeuclidean"))
+			_, err := Refine(typedArray(2, 0), typedArray(2, 10), typedArray(2, 20), RefineK(2), RefineMetric("euclidean"))
 			return err
-		}, []typedLine{{"function refine", nil}, {"array dataset", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array queries", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array candidates", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value k", []string{"kind=INT", "integer=2"}}, {"value metric", []string{"kind=TEXT", "text=sqeuclidean"}}}},
+		}, []typedLine{{"function refine", nil}, {"array dataset", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array queries", []string{"rank=2", "shape=2x2", "sum=50"}}, {"array candidates", []string{"rank=2", "shape=2x2", "sum=90"}}, {"value k", []string{"kind=INT", "integer=2"}}, {"value metric", []string{"kind=TEXT", "text=euclidean"}}}},
 		{"neighbors_graph", func() error {
-			_, err := NeighborsGraph(typedArray(2), NeighborsGraphNNeighbors(2), NeighborsGraphMethod("exact"), NeighborsGraphSetOpMixRatio(Float(0.5)))
+			_, err := NeighborsGraph(typedArray(2, 0), NeighborsGraphNNeighbors(2), NeighborsGraphMethod("ivf"), NeighborsGraphSetOpMixRatio(Float(0.5)))
 			return err
-		}, []typedLine{{"function neighbors_graph", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_neighbors", []string{"kind=INT", "integer=2"}}, {"value method", []string{"kind=TEXT", "text=exact"}}, {"value set_op_mix_ratio", []string{"kind=FLOAT", "number=0.5"}}}},
+		}, []typedLine{{"function neighbors_graph", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_neighbors", []string{"kind=INT", "integer=2"}}, {"value method", []string{"kind=TEXT", "text=ivf"}}, {"value set_op_mix_ratio", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"astro.quaternion_multiply", func() error {
-			_, err := AstroQuaternionMultiply(typedArray(1), typedArray(1), AstroQuaternionMultiplyScalarFirst(true))
+			_, err := AstroQuaternionMultiply(typedArray(1, 0), typedArray(1, 10), AstroQuaternionMultiplyScalarFirst(true))
 			return err
-		}, []typedLine{{"function astro.quaternion_multiply", nil}, {"array p", []string{"rank=1", "shape=3", "sum=6"}}, {"array q", []string{"rank=1", "shape=3", "sum=6"}}, {"value scalar_first", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function astro.quaternion_multiply", nil}, {"array p", []string{"rank=1", "shape=3", "sum=6"}}, {"array q", []string{"rank=1", "shape=3", "sum=36"}}, {"value scalar_first", []string{"kind=BOOL", "number=1"}}}},
 		{"astro.quaternion_slerp", func() error {
-			_, err := AstroQuaternionSlerp(typedArray(1), typedArray(1), typedArray(1), AstroQuaternionSlerpScalarFirst(true))
+			_, err := AstroQuaternionSlerp(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), AstroQuaternionSlerpScalarFirst(true))
 			return err
-		}, []typedLine{{"function astro.quaternion_slerp", nil}, {"array q0", []string{"rank=1", "shape=3", "sum=6"}}, {"array q1", []string{"rank=1", "shape=3", "sum=6"}}, {"array t", []string{"rank=1", "shape=3", "sum=6"}}, {"value scalar_first", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function astro.quaternion_slerp", nil}, {"array q0", []string{"rank=1", "shape=3", "sum=6"}}, {"array q1", []string{"rank=1", "shape=3", "sum=36"}}, {"array t", []string{"rank=1", "shape=3", "sum=66"}}, {"value scalar_first", []string{"kind=BOOL", "number=1"}}}},
 		{"astro.quaternion_to_matrix", func() error {
-			_, err := AstroQuaternionToMatrix(typedArray(1), AstroQuaternionToMatrixScalarFirst(true))
+			_, err := AstroQuaternionToMatrix(typedArray(1, 0), AstroQuaternionToMatrixScalarFirst(true))
 			return err
 		}, []typedLine{{"function astro.quaternion_to_matrix", nil}, {"array q", []string{"rank=1", "shape=3", "sum=6"}}, {"value scalar_first", []string{"kind=BOOL", "number=1"}}}},
 		{"astro.quaternion_to_euler", func() error {
-			_, err := AstroQuaternionToEuler(typedArray(1), AstroQuaternionToEulerSeq("a"), AstroQuaternionToEulerDegrees(true))
+			_, err := AstroQuaternionToEuler(typedArray(1, 0), AstroQuaternionToEulerSeq("a"), AstroQuaternionToEulerDegrees(true))
 			return err
 		}, []typedLine{{"function astro.quaternion_to_euler", nil}, {"array q", []string{"rank=1", "shape=3", "sum=6"}}, {"value seq", []string{"kind=TEXT", "text=a"}}, {"value degrees", []string{"kind=BOOL", "number=1"}}}},
 		{"astro.geodetic2ecef", func() error {
-			_, err := AstroGeodetic2ecef(typedArray(1), typedArray(1), typedArray(1), AstroGeodetic2ecefDeg(true))
+			_, err := AstroGeodetic2ecef(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), AstroGeodetic2ecefDeg(false))
 			return err
-		}, []typedLine{{"function astro.geodetic2ecef", nil}, {"array lat", []string{"rank=1", "shape=3", "sum=6"}}, {"array lon", []string{"rank=1", "shape=3", "sum=6"}}, {"array alt", []string{"rank=1", "shape=3", "sum=6"}}, {"value deg", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function astro.geodetic2ecef", nil}, {"array lat", []string{"rank=1", "shape=3", "sum=6"}}, {"array lon", []string{"rank=1", "shape=3", "sum=36"}}, {"array alt", []string{"rank=1", "shape=3", "sum=66"}}, {"value deg", []string{"kind=BOOL", "number=0"}}}},
 		{"astro.eci_to_ecef", func() error {
-			_, err := AstroEciToEcef(typedArray(1), typedArray(1), typedArray(1), typedArray(1))
+			_, err := AstroEciToEcef(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30))
 			return err
-		}, []typedLine{{"function astro.eci_to_ecef", nil}, {"array x", []string{"rank=1", "shape=3", "sum=6"}}, {"array y", []string{"rank=1", "shape=3", "sum=6"}}, {"array z", []string{"rank=1", "shape=3", "sum=6"}}, {"array era", []string{"rank=1", "shape=3", "sum=6"}}}},
+		}, []typedLine{{"function astro.eci_to_ecef", nil}, {"array x", []string{"rank=1", "shape=3", "sum=6"}}, {"array y", []string{"rank=1", "shape=3", "sum=36"}}, {"array z", []string{"rank=1", "shape=3", "sum=66"}}, {"array era", []string{"rank=1", "shape=3", "sum=96"}}}},
 		{"astro.earth_rotation_angle", func() error {
-			_, err := AstroEarthRotationAngle(typedArray(1), typedArray(1))
+			_, err := AstroEarthRotationAngle(typedArray(1, 0), typedArray(1, 10))
 			return err
-		}, []typedLine{{"function astro.earth_rotation_angle", nil}, {"array jd_day", []string{"rank=1", "shape=3", "sum=6"}}, {"array jd_fraction", []string{"rank=1", "shape=3", "sum=6"}}}},
+		}, []typedLine{{"function astro.earth_rotation_angle", nil}, {"array jd_day", []string{"rank=1", "shape=3", "sum=6"}}, {"array jd_fraction", []string{"rank=1", "shape=3", "sum=36"}}}},
 		{"astro.haversine_distance", func() error {
-			_, err := AstroHaversineDistance(typedArray(1), typedArray(1), typedArray(1), typedArray(1), AstroHaversineDistanceRadius(0.5), AstroHaversineDistanceDeg(true))
+			_, err := AstroHaversineDistance(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), AstroHaversineDistanceRadius(0.5), AstroHaversineDistanceDeg(false))
 			return err
-		}, []typedLine{{"function astro.haversine_distance", nil}, {"array lat1", []string{"rank=1", "shape=3", "sum=6"}}, {"array lon1", []string{"rank=1", "shape=3", "sum=6"}}, {"array lat2", []string{"rank=1", "shape=3", "sum=6"}}, {"array lon2", []string{"rank=1", "shape=3", "sum=6"}}, {"value radius", []string{"kind=FLOAT", "number=0.5"}}, {"value deg", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function astro.haversine_distance", nil}, {"array lat1", []string{"rank=1", "shape=3", "sum=6"}}, {"array lon1", []string{"rank=1", "shape=3", "sum=36"}}, {"array lat2", []string{"rank=1", "shape=3", "sum=66"}}, {"array lon2", []string{"rank=1", "shape=3", "sum=96"}}, {"value radius", []string{"kind=FLOAT", "number=0.5"}}, {"value deg", []string{"kind=BOOL", "number=0"}}}},
 		{"astro.vincenty_inverse", func() error {
-			_, err := AstroVincentyInverse(typedArray(1), typedArray(1), typedArray(1), typedArray(1), AstroVincentyInverseDeg(true), AstroVincentyInverseTol(0.5), AstroVincentyInverseMaxIter(2))
+			_, err := AstroVincentyInverse(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), AstroVincentyInverseDeg(false), AstroVincentyInverseTol(0.5), AstroVincentyInverseMaxIter(2))
 			return err
-		}, []typedLine{{"function astro.vincenty_inverse", nil}, {"array lat1", []string{"rank=1", "shape=3", "sum=6"}}, {"array lon1", []string{"rank=1", "shape=3", "sum=6"}}, {"array lat2", []string{"rank=1", "shape=3", "sum=6"}}, {"array lon2", []string{"rank=1", "shape=3", "sum=6"}}, {"value deg", []string{"kind=BOOL", "number=1"}}, {"value tol", []string{"kind=FLOAT", "number=0.5"}}, {"value max_iter", []string{"kind=INT", "integer=2"}}}},
+		}, []typedLine{{"function astro.vincenty_inverse", nil}, {"array lat1", []string{"rank=1", "shape=3", "sum=6"}}, {"array lon1", []string{"rank=1", "shape=3", "sum=36"}}, {"array lat2", []string{"rank=1", "shape=3", "sum=66"}}, {"array lon2", []string{"rank=1", "shape=3", "sum=96"}}, {"value deg", []string{"kind=BOOL", "number=0"}}, {"value tol", []string{"kind=FLOAT", "number=0.5"}}, {"value max_iter", []string{"kind=INT", "integer=2"}}}},
 		{"astro.kepler_to_state", func() error {
-			_, err := AstroKeplerToState(typedArray(1), typedArray(1), typedArray(1), typedArray(1), typedArray(1), typedArray(1), AstroKeplerToStateMu(0.5), AstroKeplerToStateDeg(true))
+			_, err := AstroKeplerToState(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), typedArray(1, 40), typedArray(1, 50), AstroKeplerToStateMu(0.5), AstroKeplerToStateDeg(true))
 			return err
-		}, []typedLine{{"function astro.kepler_to_state", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array ecc", []string{"rank=1", "shape=3", "sum=6"}}, {"array inc", []string{"rank=1", "shape=3", "sum=6"}}, {"array raan", []string{"rank=1", "shape=3", "sum=6"}}, {"array argp", []string{"rank=1", "shape=3", "sum=6"}}, {"array nu", []string{"rank=1", "shape=3", "sum=6"}}, {"value mu", []string{"kind=FLOAT", "number=0.5"}}, {"value deg", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function astro.kepler_to_state", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array ecc", []string{"rank=1", "shape=3", "sum=36"}}, {"array inc", []string{"rank=1", "shape=3", "sum=66"}}, {"array raan", []string{"rank=1", "shape=3", "sum=96"}}, {"array argp", []string{"rank=1", "shape=3", "sum=126"}}, {"array nu", []string{"rank=1", "shape=3", "sum=156"}}, {"value mu", []string{"kind=FLOAT", "number=0.5"}}, {"value deg", []string{"kind=BOOL", "number=1"}}}},
 		{"astro.state_to_kepler", func() error {
-			_, err := AstroStateToKepler(typedArray(1), typedArray(1), AstroStateToKeplerMu(0.5), AstroStateToKeplerDeg(true))
+			_, err := AstroStateToKepler(typedArray(1, 0), typedArray(1, 10), AstroStateToKeplerMu(0.5), AstroStateToKeplerDeg(true))
 			return err
-		}, []typedLine{{"function astro.state_to_kepler", nil}, {"array r", []string{"rank=1", "shape=3", "sum=6"}}, {"array v", []string{"rank=1", "shape=3", "sum=6"}}, {"value mu", []string{"kind=FLOAT", "number=0.5"}}, {"value deg", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function astro.state_to_kepler", nil}, {"array r", []string{"rank=1", "shape=3", "sum=6"}}, {"array v", []string{"rank=1", "shape=3", "sum=36"}}, {"value mu", []string{"kind=FLOAT", "number=0.5"}}, {"value deg", []string{"kind=BOOL", "number=1"}}}},
 		{"astro.kepler_propagate", func() error {
-			_, err := AstroKeplerPropagate(typedArray(1), typedArray(1), typedArray(1), AstroKeplerPropagateMu(0.5), AstroKeplerPropagateNewtonIterations(2))
+			_, err := AstroKeplerPropagate(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), AstroKeplerPropagateMu(0.5), AstroKeplerPropagateNewtonIterations(2))
 			return err
-		}, []typedLine{{"function astro.kepler_propagate", nil}, {"array r0", []string{"rank=1", "shape=3", "sum=6"}}, {"array v0", []string{"rank=1", "shape=3", "sum=6"}}, {"array t", []string{"rank=1", "shape=3", "sum=6"}}, {"value mu", []string{"kind=FLOAT", "number=0.5"}}, {"value newton_iterations", []string{"kind=INT", "integer=2"}}}},
+		}, []typedLine{{"function astro.kepler_propagate", nil}, {"array r0", []string{"rank=1", "shape=3", "sum=6"}}, {"array v0", []string{"rank=1", "shape=3", "sum=36"}}, {"array t", []string{"rank=1", "shape=3", "sum=66"}}, {"value mu", []string{"kind=FLOAT", "number=0.5"}}, {"value newton_iterations", []string{"kind=INT", "integer=2"}}}},
 		{"astro.propagate_orbits", func() error {
-			_, err := AstroPropagateOrbits(typedArray(1), typedArray(1), typedArray(1), AstroPropagateOrbitsMethod("a"), AstroPropagateOrbitsT0(0.5), AstroPropagateOrbitsMaxSteps(2))
+			_, err := AstroPropagateOrbits(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), AstroPropagateOrbitsMethod("a"), AstroPropagateOrbitsT0(0.5), AstroPropagateOrbitsMaxSteps(2))
 			return err
-		}, []typedLine{{"function astro.propagate_orbits", nil}, {"array r0", []string{"rank=1", "shape=3", "sum=6"}}, {"array v0", []string{"rank=1", "shape=3", "sum=6"}}, {"array t_eval", []string{"rank=1", "shape=3", "sum=6"}}, {"value method", []string{"kind=TEXT", "text=a"}}, {"value t0", []string{"kind=FLOAT", "number=0.5"}}, {"value max_steps", []string{"kind=INT", "integer=2"}}}},
+		}, []typedLine{{"function astro.propagate_orbits", nil}, {"array r0", []string{"rank=1", "shape=3", "sum=6"}}, {"array v0", []string{"rank=1", "shape=3", "sum=36"}}, {"array t_eval", []string{"rank=1", "shape=3", "sum=66"}}, {"value method", []string{"kind=TEXT", "text=a"}}, {"value t0", []string{"kind=FLOAT", "number=0.5"}}, {"value max_steps", []string{"kind=INT", "integer=2"}}}},
 		{"bayes.rhat", func() error {
-			_, err := BayesRhat(typedArray(1), BayesRhatMethod("rank"))
+			_, err := BayesRhat(typedArray(1, 0), BayesRhatMethod("split"))
 			return err
-		}, []typedLine{{"function bayes.rhat", nil}, {"array data", []string{"rank=1", "shape=3", "sum=6"}}, {"value method", []string{"kind=TEXT", "text=rank"}}}},
+		}, []typedLine{{"function bayes.rhat", nil}, {"array data", []string{"rank=1", "shape=3", "sum=6"}}, {"value method", []string{"kind=TEXT", "text=split"}}}},
 		{"bayes.summary", func() error {
-			_, err := BayesSummary(typedArray(1))
+			_, err := BayesSummary(typedArray(1, 0))
 			return err
 		}, []typedLine{{"function bayes.summary", nil}, {"array data", []string{"rank=1", "shape=3", "sum=6"}}}},
 		{"ecg.pan_tompkins_detect", func() error {
-			_, err := EcgPanTompkinsDetect(typedArray(2), EcgPanTompkinsDetectFs(Float(0.5)), EcgPanTompkinsDetectLowcut(Float(0.5)), EcgPanTompkinsDetectOrder(2))
+			_, err := EcgPanTompkinsDetect(typedArray(2, 0), EcgPanTompkinsDetectFs(Float(0.5)), EcgPanTompkinsDetectLowcut(Float(0.5)), EcgPanTompkinsDetectOrder(2))
 			return err
 		}, []typedLine{{"function ecg.pan_tompkins_detect", nil}, {"array sig", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value fs", []string{"kind=FLOAT", "number=0.5"}}, {"value lowcut", []string{"kind=FLOAT", "number=0.5"}}, {"value order", []string{"kind=INT", "integer=2"}}}},
 		{"ecg.correct_peaks", func() error {
-			_, err := EcgCorrectPeaks(typedArray(2), typedArray(2), EcgCorrectPeaksSearchRadius(2), EcgCorrectPeaksSmoothWindowSize(2), EcgCorrectPeaksPeakDir("up"))
+			_, err := EcgCorrectPeaks(typedArray(2, 0), typedArray(2, 10), EcgCorrectPeaksSearchRadius(2), EcgCorrectPeaksSmoothWindowSize(2), EcgCorrectPeaksPeakDir("up"))
 			return err
-		}, []typedLine{{"function ecg.correct_peaks", nil}, {"array sig", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array peak_inds", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value search_radius", []string{"kind=INT", "integer=2"}}, {"value smooth_window_size", []string{"kind=INT", "integer=2"}}, {"value peak_dir", []string{"kind=TEXT", "text=up"}}}},
+		}, []typedLine{{"function ecg.correct_peaks", nil}, {"array sig", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array peak_inds", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value search_radius", []string{"kind=INT", "integer=2"}}, {"value smooth_window_size", []string{"kind=INT", "integer=2"}}, {"value peak_dir", []string{"kind=TEXT", "text=up"}}}},
 		{"ecg.compare_annotations", func() error {
-			_, err := EcgCompareAnnotations(typedArray(2), typedArray(2), EcgCompareAnnotationsWindowWidth(2))
+			_, err := EcgCompareAnnotations(typedArray(2, 0), typedArray(2, 10), EcgCompareAnnotationsWindowWidth(2))
 			return err
-		}, []typedLine{{"function ecg.compare_annotations", nil}, {"array ref_sample", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array test_sample", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value window_width", []string{"kind=INT", "integer=2"}}}},
+		}, []typedLine{{"function ecg.compare_annotations", nil}, {"array ref_sample", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array test_sample", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value window_width", []string{"kind=INT", "integer=2"}}}},
 		{"ecg.calc_rr", func() error {
-			_, err := EcgCalcRr(typedArray(2), EcgCalcRrFs(Float(0.5)), EcgCalcRrQrsUnits("samples"))
+			_, err := EcgCalcRr(typedArray(2, 0), EcgCalcRrFs(Float(0.5)), EcgCalcRrQrsUnits("seconds"))
 			return err
-		}, []typedLine{{"function ecg.calc_rr", nil}, {"array qrs_locs", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value fs", []string{"kind=FLOAT", "number=0.5"}}, {"value qrs_units", []string{"kind=TEXT", "text=samples"}}}},
+		}, []typedLine{{"function ecg.calc_rr", nil}, {"array qrs_locs", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value fs", []string{"kind=FLOAT", "number=0.5"}}, {"value qrs_units", []string{"kind=TEXT", "text=seconds"}}}},
 		{"ecg.calc_mean_hr", func() error {
-			_, err := EcgCalcMeanHr(typedArray(2), EcgCalcMeanHrFs(Float(0.5)), EcgCalcMeanHrRrUnits("samples"))
+			_, err := EcgCalcMeanHr(typedArray(2, 0), EcgCalcMeanHrFs(Float(0.5)), EcgCalcMeanHrRrUnits("seconds"))
 			return err
-		}, []typedLine{{"function ecg.calc_mean_hr", nil}, {"array rr", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value fs", []string{"kind=FLOAT", "number=0.5"}}, {"value rr_units", []string{"kind=TEXT", "text=samples"}}}},
+		}, []typedLine{{"function ecg.calc_mean_hr", nil}, {"array rr", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value fs", []string{"kind=FLOAT", "number=0.5"}}, {"value rr_units", []string{"kind=TEXT", "text=seconds"}}}},
 		{"ecg.hrv_time_domain", func() error {
-			_, err := EcgHrvTimeDomain(typedArray(2), EcgHrvTimeDomainFs(Float(0.5)))
+			_, err := EcgHrvTimeDomain(typedArray(2, 0), EcgHrvTimeDomainFs(Float(0.5)))
 			return err
 		}, []typedLine{{"function ecg.hrv_time_domain", nil}, {"array qrs_locs", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value fs", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"survival.add_covariate_to_timeline", func() error {
-			_, err := SurvivalAddCovariateToTimeline(typedArray(2), typedArray(1), typedArray(1), typedArray(2), SurvivalAddCovariateToTimelineIdCol(2), SurvivalAddCovariateToTimelineEventCol(2), SurvivalAddCovariateToTimelineStartCol(2), SurvivalAddCovariateToTimelineStopCol(2), SurvivalAddCovariateToTimelineAddEnum(true), SurvivalAddCovariateToTimelineCumulativeSumPrefix("a"), SurvivalAddCovariateToTimelineDelay(0.5))
+			_, err := SurvivalAddCovariateToTimeline(typedArray(2, 0), typedArray(1, 10), typedArray(1, 20), typedArray(2, 30), SurvivalAddCovariateToTimelineIdCol(2), SurvivalAddCovariateToTimelineEventCol(2), SurvivalAddCovariateToTimelineStartCol(2), SurvivalAddCovariateToTimelineStopCol(2), SurvivalAddCovariateToTimelineAddEnum(true), SurvivalAddCovariateToTimelineCumulativeSumPrefix("a"), SurvivalAddCovariateToTimelineDelay(0.5))
 			return err
-		}, []typedLine{{"function survival.add_covariate_to_timeline", nil}, {"array long_form", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array cv_id", []string{"rank=1", "shape=3", "sum=6"}}, {"array cv_time", []string{"rank=1", "shape=3", "sum=6"}}, {"array cv_values", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value id_col", []string{"kind=INT", "integer=2"}}, {"value event_col", []string{"kind=INT", "integer=2"}}, {"value start_col", []string{"kind=INT", "integer=2"}}, {"value stop_col", []string{"kind=INT", "integer=2"}}, {"value add_enum", []string{"kind=BOOL", "number=1"}}, {"value cumulative_sum_prefix", []string{"kind=TEXT", "text=a"}}, {"value delay", []string{"kind=FLOAT", "number=0.5"}}}},
+		}, []typedLine{{"function survival.add_covariate_to_timeline", nil}, {"array long_form", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array cv_id", []string{"rank=1", "shape=3", "sum=36"}}, {"array cv_time", []string{"rank=1", "shape=3", "sum=66"}}, {"array cv_values", []string{"rank=2", "shape=2x2", "sum=130"}}, {"value id_col", []string{"kind=INT", "integer=2"}}, {"value event_col", []string{"kind=INT", "integer=2"}}, {"value start_col", []string{"kind=INT", "integer=2"}}, {"value stop_col", []string{"kind=INT", "integer=2"}}, {"value add_enum", []string{"kind=BOOL", "number=1"}}, {"value cumulative_sum_prefix", []string{"kind=TEXT", "text=a"}}, {"value delay", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"survival.schoenfeld_residuals", func() error {
-			_, err := SurvivalSchoenfeldResiduals(typedArray(2), typedArray(1), typedArray(1), typedArray(1), typedArray(1), typedArray(2), typedArray(1), typedArray(1), typedArray(1), nil, SurvivalSchoenfeldResidualsTies("efron"))
+			_, err := SurvivalSchoenfeldResiduals(typedArray(2, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), typedArray(1, 40), typedArray(2, 50), typedArray(1, 60), typedArray(1, 70), typedArray(1, 80), nil, SurvivalSchoenfeldResidualsTies("breslow"))
 			return err
-		}, []typedLine{{"function survival.schoenfeld_residuals", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array start", []string{"rank=1", "shape=3", "sum=6"}}, {"array stop", []string{"rank=1", "shape=3", "sum=6"}}, {"array event", []string{"rank=1", "shape=3", "sum=6"}}, {"array params", []string{"rank=1", "shape=3", "sum=6"}}, {"array variance_matrix", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array norm_mean", []string{"rank=1", "shape=3", "sum=6"}}, {"array norm_std", []string{"rank=1", "shape=3", "sum=6"}}, {"array weights", []string{"rank=1", "shape=3", "sum=6"}}, {"value ties", []string{"kind=TEXT", "text=efron"}}}},
+		}, []typedLine{{"function survival.schoenfeld_residuals", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array start", []string{"rank=1", "shape=3", "sum=36"}}, {"array stop", []string{"rank=1", "shape=3", "sum=66"}}, {"array event", []string{"rank=1", "shape=3", "sum=96"}}, {"array params", []string{"rank=1", "shape=3", "sum=126"}}, {"array variance_matrix", []string{"rank=2", "shape=2x2", "sum=210"}}, {"array norm_mean", []string{"rank=1", "shape=3", "sum=186"}}, {"array norm_std", []string{"rank=1", "shape=3", "sum=216"}}, {"array weights", []string{"rank=1", "shape=3", "sum=246"}}, {"value ties", []string{"kind=TEXT", "text=breslow"}}}},
 		{"survival.survival_along_path", func() error {
-			_, err := SurvivalSurvivalAlongPath(typedArray(1), typedArray(1), typedArray(1), typedArray(2), typedArray(1), typedArray(1), typedArray(1), typedArray(2), typedArray(1), typedArray(1))
+			_, err := SurvivalSurvivalAlongPath(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(2, 30), typedArray(1, 40), typedArray(1, 50), typedArray(1, 60), typedArray(2, 70), typedArray(1, 80), typedArray(1, 90))
 			return err
-		}, []typedLine{{"function survival.survival_along_path", nil}, {"array path_id", []string{"rank=1", "shape=3", "sum=6"}}, {"array start", []string{"rank=1", "shape=3", "sum=6"}}, {"array stop", []string{"rank=1", "shape=3", "sum=6"}}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array norm_mean", []string{"rank=1", "shape=3", "sum=6"}}, {"array params", []string{"rank=1", "shape=3", "sum=6"}}, {"array baseline_timeline", []string{"rank=1", "shape=3", "sum=6"}}, {"array baseline_cumulative_hazard", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array times", []string{"rank=1", "shape=3", "sum=6"}}, {"array strata", []string{"rank=1", "shape=3", "sum=6"}}}},
+		}, []typedLine{{"function survival.survival_along_path", nil}, {"array path_id", []string{"rank=1", "shape=3", "sum=6"}}, {"array start", []string{"rank=1", "shape=3", "sum=36"}}, {"array stop", []string{"rank=1", "shape=3", "sum=66"}}, {"array X", []string{"rank=2", "shape=2x2", "sum=130"}}, {"array norm_mean", []string{"rank=1", "shape=3", "sum=126"}}, {"array params", []string{"rank=1", "shape=3", "sum=156"}}, {"array baseline_timeline", []string{"rank=1", "shape=3", "sum=186"}}, {"array baseline_cumulative_hazard", []string{"rank=2", "shape=2x2", "sum=290"}}, {"array times", []string{"rank=1", "shape=3", "sum=246"}}, {"array strata", []string{"rank=1", "shape=3", "sum=276"}}}},
 		{"survival.concordance_index_time_varying", func() error {
-			_, err := SurvivalConcordanceIndexTimeVarying(typedArray(1), typedArray(1), typedArray(1), typedArray(1), typedArray(1))
+			_, err := SurvivalConcordanceIndexTimeVarying(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), typedArray(1, 40))
 			return err
-		}, []typedLine{{"function survival.concordance_index_time_varying", nil}, {"array start", []string{"rank=1", "shape=3", "sum=6"}}, {"array stop", []string{"rank=1", "shape=3", "sum=6"}}, {"array event", []string{"rank=1", "shape=3", "sum=6"}}, {"array predicted_scores", []string{"rank=1", "shape=3", "sum=6"}}, {"array strata", []string{"rank=1", "shape=3", "sum=6"}}}},
+		}, []typedLine{{"function survival.concordance_index_time_varying", nil}, {"array start", []string{"rank=1", "shape=3", "sum=6"}}, {"array stop", []string{"rank=1", "shape=3", "sum=36"}}, {"array event", []string{"rank=1", "shape=3", "sum=66"}}, {"array predicted_scores", []string{"rank=1", "shape=3", "sum=96"}}, {"array strata", []string{"rank=1", "shape=3", "sum=126"}}}},
 		{"survival.cox_elastic_net_path", func() error {
-			_, err := SurvivalCoxElasticNetPath(typedArray(2), typedArray(1), typedArray(1), nil, nil, nil, nil, nil, SurvivalCoxElasticNetPathNAlphas(2), SurvivalCoxElasticNetPathAlphaMinRatio(Float(0.5)), SurvivalCoxElasticNetPathNormalize(true), SurvivalCoxElasticNetPathTies("efron"))
+			_, err := SurvivalCoxElasticNetPath(typedArray(2, 0), typedArray(1, 10), typedArray(1, 20), nil, nil, nil, nil, nil, SurvivalCoxElasticNetPathNAlphas(2), SurvivalCoxElasticNetPathAlphaMinRatio(Float(0.5)), SurvivalCoxElasticNetPathNormalize(true), SurvivalCoxElasticNetPathTies("efron"))
 			return err
-		}, []typedLine{{"function survival.cox_elastic_net_path", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array durations", []string{"rank=1", "shape=3", "sum=6"}}, {"array event_observed", []string{"rank=1", "shape=3", "sum=6"}}, {"value n_alphas", []string{"kind=INT", "integer=2"}}, {"value alpha_min_ratio", []string{"kind=FLOAT", "number=0.5"}}, {"value normalize", []string{"kind=BOOL", "number=1"}}, {"value ties", []string{"kind=TEXT", "text=efron"}}}},
+		}, []typedLine{{"function survival.cox_elastic_net_path", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array durations", []string{"rank=1", "shape=3", "sum=36"}}, {"array event_observed", []string{"rank=1", "shape=3", "sum=66"}}, {"value n_alphas", []string{"kind=INT", "integer=2"}}, {"value alpha_min_ratio", []string{"kind=FLOAT", "number=0.5"}}, {"value normalize", []string{"kind=BOOL", "number=1"}}, {"value ties", []string{"kind=TEXT", "text=efron"}}}},
+		{"causal.trim_propensity", func() error {
+			_, err := CausalTrimPropensity(typedArray(1, 0), CausalTrimPropensityMethod("bounds"))
+			return err
+		}, []typedLine{{"function causal.trim_propensity", nil}, {"array propensity", []string{"rank=1", "shape=3", "sum=6"}}, {"value method", []string{"kind=TEXT", "text=bounds"}}}},
 		{"causal.perfect_uplift_curve", func() error {
-			_, err := CausalPerfectUpliftCurve(typedArray(1), typedArray(1))
+			_, err := CausalPerfectUpliftCurve(typedArray(1, 0), typedArray(1, 10))
 			return err
-		}, []typedLine{{"function causal.perfect_uplift_curve", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array treatment", []string{"rank=1", "shape=3", "sum=6"}}}},
+		}, []typedLine{{"function causal.perfect_uplift_curve", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array treatment", []string{"rank=1", "shape=3", "sum=36"}}}},
 		{"causal.perfect_qini_curve", func() error {
-			_, err := CausalPerfectQiniCurve(typedArray(1), typedArray(1), CausalPerfectQiniCurveNegativeEffect(true))
+			_, err := CausalPerfectQiniCurve(typedArray(1, 0), typedArray(1, 10), CausalPerfectQiniCurveNegativeEffect(false))
 			return err
-		}, []typedLine{{"function causal.perfect_qini_curve", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array treatment", []string{"rank=1", "shape=3", "sum=6"}}, {"value negative_effect", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function causal.perfect_qini_curve", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array treatment", []string{"rank=1", "shape=3", "sum=36"}}, {"value negative_effect", []string{"kind=BOOL", "number=0"}}}},
 		{"causal.uplift_auc_score", func() error {
-			_, err := CausalUpliftAucScore(typedArray(1), typedArray(1), typedArray(1))
+			_, err := CausalUpliftAucScore(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20))
 			return err
-		}, []typedLine{{"function causal.uplift_auc_score", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array uplift", []string{"rank=1", "shape=3", "sum=6"}}, {"array treatment", []string{"rank=1", "shape=3", "sum=6"}}}},
+		}, []typedLine{{"function causal.uplift_auc_score", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array uplift", []string{"rank=1", "shape=3", "sum=36"}}, {"array treatment", []string{"rank=1", "shape=3", "sum=66"}}}},
 		{"causal.qini_auc_score", func() error {
-			_, err := CausalQiniAucScore(typedArray(1), typedArray(1), typedArray(1), CausalQiniAucScoreNegativeEffect(true))
+			_, err := CausalQiniAucScore(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), CausalQiniAucScoreNegativeEffect(false))
 			return err
-		}, []typedLine{{"function causal.qini_auc_score", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array uplift", []string{"rank=1", "shape=3", "sum=6"}}, {"array treatment", []string{"rank=1", "shape=3", "sum=6"}}, {"value negative_effect", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function causal.qini_auc_score", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array uplift", []string{"rank=1", "shape=3", "sum=36"}}, {"array treatment", []string{"rank=1", "shape=3", "sum=66"}}, {"value negative_effect", []string{"kind=BOOL", "number=0"}}}},
 		{"chem.read_smiles", func() error {
-			_, err := ChemReadSmiles(typedArray(2))
+			_, err := ChemReadSmiles(typedArray(2, 0))
 			return err
 		}, []typedLine{{"function chem.read_smiles", nil}, {"array smiles", []string{"rank=2", "shape=2x2", "sum=10"}}}},
 		{"conformal.split_conformal_interval", func() error {
-			_, err := ConformalSplitConformalInterval(typedArray(1), typedArray(1), typedArray(1), typedArray(1), nil, ConformalSplitConformalIntervalConformityScore("absolute"), ConformalSplitConformalIntervalAllowInfiniteBounds(true))
+			_, err := ConformalSplitConformalInterval(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), nil, ConformalSplitConformalIntervalConformityScore("residual_normalized"), ConformalSplitConformalIntervalAllowInfiniteBounds(true))
 			return err
-		}, []typedLine{{"function conformal.split_conformal_interval", nil}, {"array y_pred", []string{"rank=1", "shape=3", "sum=6"}}, {"array y_conformalize", []string{"rank=1", "shape=3", "sum=6"}}, {"array y_pred_conformalize", []string{"rank=1", "shape=3", "sum=6"}}, {"array sigma", []string{"rank=1", "shape=3", "sum=6"}}, {"value conformity_score", []string{"kind=TEXT", "text=absolute"}}, {"value allow_infinite_bounds", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function conformal.split_conformal_interval", nil}, {"array y_pred", []string{"rank=1", "shape=3", "sum=6"}}, {"array y_conformalize", []string{"rank=1", "shape=3", "sum=36"}}, {"array y_pred_conformalize", []string{"rank=1", "shape=3", "sum=66"}}, {"array sigma", []string{"rank=1", "shape=3", "sum=96"}}, {"value conformity_score", []string{"kind=TEXT", "text=residual_normalized"}}, {"value allow_infinite_bounds", []string{"kind=BOOL", "number=1"}}}},
 		{"conformal.split_conformal_set", func() error {
-			_, err := ConformalSplitConformalSet(typedArray(2), typedArray(1), typedArray(2), ConformalSplitConformalSetConformityScore("lac"), ConformalSplitConformalSetKReg(2), ConformalSplitConformalSetLambdaReg(Float(0.5)))
+			_, err := ConformalSplitConformalSet(typedArray(2, 0), typedArray(1, 10), typedArray(2, 20), ConformalSplitConformalSetConformityScore("aps"), ConformalSplitConformalSetKReg(2), ConformalSplitConformalSetLambdaReg(Float(0.5)))
 			return err
-		}, []typedLine{{"function conformal.split_conformal_set", nil}, {"array y_pred_proba", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array y_conformalize", []string{"rank=1", "shape=3", "sum=6"}}, {"array y_pred_proba_conformalize", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value conformity_score", []string{"kind=TEXT", "text=lac"}}, {"value k_reg", []string{"kind=INT", "integer=2"}}, {"value lambda_reg", []string{"kind=FLOAT", "number=0.5"}}}},
+		}, []typedLine{{"function conformal.split_conformal_set", nil}, {"array y_pred_proba", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array y_conformalize", []string{"rank=1", "shape=3", "sum=36"}}, {"array y_pred_proba_conformalize", []string{"rank=2", "shape=2x2", "sum=90"}}, {"value conformity_score", []string{"kind=TEXT", "text=aps"}}, {"value k_reg", []string{"kind=INT", "integer=2"}}, {"value lambda_reg", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"conformal.regression_mean_width_score", func() error {
-			_, err := ConformalRegressionMeanWidthScore(typedArray(2))
+			_, err := ConformalRegressionMeanWidthScore(typedArray(2, 0))
 			return err
 		}, []typedLine{{"function conformal.regression_mean_width_score", nil}, {"array y_intervals", []string{"rank=2", "shape=2x2", "sum=10"}}}},
 		{"conformal.conformal_folds", func() error {
@@ -215,31 +214,31 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return err
 		}, []typedLine{{"function conformal.conformal_folds", nil}, {"value n_samples", []string{"kind=INT", "integer=2"}}, {"value n_splits", []string{"kind=INT", "integer=2"}}}},
 		{"conformal.adaptive_conformal_interval", func() error {
-			_, err := ConformalAdaptiveConformalInterval(typedArray(1), typedArray(1), ConformalAdaptiveConformalIntervalGamma(Float(0.5)), ConformalAdaptiveConformalIntervalWindow(2))
+			_, err := ConformalAdaptiveConformalInterval(typedArray(1, 0), typedArray(1, 10), ConformalAdaptiveConformalIntervalGamma(Float(0.5)), ConformalAdaptiveConformalIntervalWindow(2))
 			return err
-		}, []typedLine{{"function conformal.adaptive_conformal_interval", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array y_pred", []string{"rank=1", "shape=3", "sum=6"}}, {"value gamma", []string{"kind=FLOAT", "number=0.5"}}, {"value window", []string{"kind=INT", "integer=2"}}}},
+		}, []typedLine{{"function conformal.adaptive_conformal_interval", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array y_pred", []string{"rank=1", "shape=3", "sum=36"}}, {"value gamma", []string{"kind=FLOAT", "number=0.5"}}, {"value window", []string{"kind=INT", "integer=2"}}}},
 		{"covariance.shrunk_covariance", func() error {
-			_, err := CovarianceShrunkCovariance(typedArray(2), CovarianceShrunkCovarianceShrinkage(0.5))
+			_, err := CovarianceShrunkCovariance(typedArray(2, 0), CovarianceShrunkCovarianceShrinkage(0.5))
 			return err
 		}, []typedLine{{"function covariance.shrunk_covariance", nil}, {"array emp_cov", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value shrinkage", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"covariance.ledoit_wolf", func() error {
-			_, err := CovarianceLedoitWolf(typedArray(2), CovarianceLedoitWolfAssumeCentered(true), CovarianceLedoitWolfBlockSize(2))
+			_, err := CovarianceLedoitWolf(typedArray(2, 0), CovarianceLedoitWolfAssumeCentered(true), CovarianceLedoitWolfBlockSize(2))
 			return err
 		}, []typedLine{{"function covariance.ledoit_wolf", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value assume_centered", []string{"kind=BOOL", "number=1"}}, {"value block_size", []string{"kind=INT", "integer=2"}}}},
 		{"covariance.ledoit_wolf_shrinkage", func() error {
-			_, err := CovarianceLedoitWolfShrinkage(typedArray(2), CovarianceLedoitWolfShrinkageAssumeCentered(true), CovarianceLedoitWolfShrinkageBlockSize(2))
+			_, err := CovarianceLedoitWolfShrinkage(typedArray(2, 0), CovarianceLedoitWolfShrinkageAssumeCentered(true), CovarianceLedoitWolfShrinkageBlockSize(2))
 			return err
 		}, []typedLine{{"function covariance.ledoit_wolf_shrinkage", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value assume_centered", []string{"kind=BOOL", "number=1"}}, {"value block_size", []string{"kind=INT", "integer=2"}}}},
 		{"covariance.oas", func() error {
-			_, err := CovarianceOas(typedArray(2), CovarianceOasAssumeCentered(true))
+			_, err := CovarianceOas(typedArray(2, 0), CovarianceOasAssumeCentered(true))
 			return err
 		}, []typedLine{{"function covariance.oas", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value assume_centered", []string{"kind=BOOL", "number=1"}}}},
 		{"covariance.log_likelihood", func() error {
-			_, err := CovarianceLogLikelihood(typedArray(2), typedArray(2))
+			_, err := CovarianceLogLikelihood(typedArray(2, 0), typedArray(2, 10))
 			return err
-		}, []typedLine{{"function covariance.log_likelihood", nil}, {"array emp_cov", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array precision", []string{"rank=2", "shape=2x2", "sum=10"}}}},
+		}, []typedLine{{"function covariance.log_likelihood", nil}, {"array emp_cov", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array precision", []string{"rank=2", "shape=2x2", "sum=50"}}}},
 		{"cross_vendor.ordered_fold", func() error {
-			_, err := CrossVendorOrderedFold(nil, typedArray(1))
+			_, err := CrossVendorOrderedFold(nil, typedArray(1, 0))
 			return err
 		}, []typedLine{{"function cross_vendor.ordered_fold", nil}, {"array prefix", []string{"rank=1", "shape=3", "sum=6"}}}},
 		{"cross_vendor.trainer_state_hash", func() error {
@@ -251,82 +250,78 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err = CrossVendorTrainerStateHash(CrossVendorTrainerStateHashTrainer(state_))
 			return err
 		}, []typedLine{{"function cross_vendor.trainer_state_hash", nil}, {"value trainer", []string{"kind=ESTIMATOR"}}}},
-		{"lu_solve", func() error {
-			_, err := LuSolve(typedArray(1), typedArray(2), nil, LuSolveLuAndPiv(2))
-			return err
-		}, []typedLine{{"function lu_solve", nil}, {"array b", []string{"rank=1", "shape=3", "sum=6"}}, {"array lu", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value lu_and_piv", []string{"kind=INT", "integer=2"}}}},
 		{"lstsq", func() error {
-			_, err := Lstsq(typedArray(2), typedArray(1), LstsqRcond(0.5))
+			_, err := Lstsq(typedArray(2, 0), typedArray(1, 10), LstsqRcond(0.5))
 			return err
-		}, []typedLine{{"function lstsq", nil}, {"array a", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array b", []string{"rank=1", "shape=3", "sum=6"}}, {"value rcond", []string{"kind=FLOAT", "number=0.5"}}}},
+		}, []typedLine{{"function lstsq", nil}, {"array a", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array b", []string{"rank=1", "shape=3", "sum=36"}}, {"value rcond", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"randomized_svd", func() error {
-			_, err := RandomizedSvd(typedArray(2), RandomizedSvdNComponents(2), RandomizedSvdNOversamples(2), RandomizedSvdPowerIterationNormalizer("auto"), RandomizedSvdFlipSign(true))
+			_, err := RandomizedSvd(typedArray(2, 0), RandomizedSvdNComponents(2), RandomizedSvdNOversamples(2), RandomizedSvdPowerIterationNormalizer("QR"), RandomizedSvdFlipSign(false))
 			return err
-		}, []typedLine{{"function randomized_svd", nil}, {"array M", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_components", []string{"kind=INT", "integer=2"}}, {"value n_oversamples", []string{"kind=INT", "integer=2"}}, {"value power_iteration_normalizer", []string{"kind=TEXT", "text=auto"}}, {"value flip_sign", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function randomized_svd", nil}, {"array M", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_components", []string{"kind=INT", "integer=2"}}, {"value n_oversamples", []string{"kind=INT", "integer=2"}}, {"value power_iteration_normalizer", []string{"kind=TEXT", "text=QR"}}, {"value flip_sign", []string{"kind=BOOL", "number=0"}}}},
 		{"sparse_encode", func() error {
-			_, err := SparseEncode(typedArray(2), typedArray(2), typedArray(2), SparseEncodeAlgorithm("lasso_lars"), SparseEncodeNNonzeroCoefs(2), SparseEncodeAlpha(0.5), SparseEncodeCopyCov(true))
+			_, err := SparseEncode(typedArray(2, 0), typedArray(2, 10), typedArray(2, 20), SparseEncodeAlgorithm("lasso_cd"), SparseEncodeNNonzeroCoefs(2), SparseEncodeAlpha(0.5), SparseEncodeCopyCov(false))
 			return err
-		}, []typedLine{{"function sparse_encode", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array dictionary", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array init", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value algorithm", []string{"kind=TEXT", "text=lasso_lars"}}, {"value n_nonzero_coefs", []string{"kind=INT", "integer=2"}}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value copy_cov", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function sparse_encode", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array dictionary", []string{"rank=2", "shape=2x2", "sum=50"}}, {"array init", []string{"rank=2", "shape=2x2", "sum=90"}}, {"value algorithm", []string{"kind=TEXT", "text=lasso_cd"}}, {"value n_nonzero_coefs", []string{"kind=INT", "integer=2"}}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value copy_cov", []string{"kind=BOOL", "number=0"}}}},
 		{"ensemble.catboost_auto_learning_rate", func() error {
 			_, err := EnsembleCatboostAutoLearningRate(EnsembleCatboostAutoLearningRateLoss("a"), EnsembleCatboostAutoLearningRateNRows(Float(0.5)), EnsembleCatboostAutoLearningRateIterations(Float(0.5)), EnsembleCatboostAutoLearningRateUseBestModel(true), EnsembleCatboostAutoLearningRateBoostFromAverage(true))
 			return err
 		}, []typedLine{{"function ensemble.catboost_auto_learning_rate", nil}, {"value loss", []string{"kind=TEXT", "text=a"}}, {"value n_rows", []string{"kind=FLOAT", "number=0.5"}}, {"value iterations", []string{"kind=FLOAT", "number=0.5"}}, {"value use_best_model", []string{"kind=BOOL", "number=1"}}, {"value boost_from_average", []string{"kind=BOOL", "number=1"}}}},
 		{"fft.fft", func() error {
-			_, err := FftFft(typedArray(1), typedArray(1), FftFftN(2), FftFftNorm("backward"), FftFftPairs(true))
+			_, err := FftFft(typedArray(1, 0), typedArray(1, 10), FftFftN(2), FftFftNorm("backward"), FftFftPairs(true))
 			return err
-		}, []typedLine{{"function fft.fft", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array out", []string{"rank=1", "shape=3", "sum=6"}}, {"value n", []string{"kind=INT", "integer=2"}}, {"value norm", []string{"kind=TEXT", "text=backward"}}, {"value pairs", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function fft.fft", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array out", []string{"rank=1", "shape=3", "sum=36"}}, {"value n", []string{"kind=INT", "integer=2"}}, {"value norm", []string{"kind=TEXT", "text=backward"}}, {"value pairs", []string{"kind=BOOL", "number=1"}}}},
 		{"fft.fftn", func() error {
-			_, err := FftFftn(typedArray(1), typedArray(1), FftFftnNorm("backward"), FftFftnPairs(true))
+			_, err := FftFftn(typedArray(1, 0), typedArray(1, 10), FftFftnNorm("backward"), FftFftnPairs(true))
 			return err
-		}, []typedLine{{"function fft.fftn", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array out", []string{"rank=1", "shape=3", "sum=6"}}, {"value norm", []string{"kind=TEXT", "text=backward"}}, {"value pairs", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function fft.fftn", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array out", []string{"rank=1", "shape=3", "sum=36"}}, {"value norm", []string{"kind=TEXT", "text=backward"}}, {"value pairs", []string{"kind=BOOL", "number=1"}}}},
 		{"fft.fftfreq", func() error {
 			_, err := FftFftfreq(FftFftfreqN(2), FftFftfreqD(0.5))
 			return err
 		}, []typedLine{{"function fft.fftfreq", nil}, {"value n", []string{"kind=INT", "integer=2"}}, {"value d", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"standard_bins", func() error {
-			_, err := StandardBins(typedArray(2), StandardBinsDim(2), StandardBinsLatlon(true), StandardBinsMeshType("a"), StandardBinsMaxDist(Float(0.5)))
+			_, err := StandardBins(typedArray(2, 0), StandardBinsDim(3), StandardBinsLatlon(true), StandardBinsMeshType("a"), StandardBinsMaxDist(Float(0.5)))
 			return err
-		}, []typedLine{{"function standard_bins", nil}, {"array pos", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value dim", []string{"kind=INT", "integer=2"}}, {"value latlon", []string{"kind=BOOL", "number=1"}}, {"value mesh_type", []string{"kind=TEXT", "text=a"}}, {"value max_dist", []string{"kind=FLOAT", "number=0.5"}}}},
+		}, []typedLine{{"function standard_bins", nil}, {"array pos", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value dim", []string{"kind=INT", "integer=3"}}, {"value latlon", []string{"kind=BOOL", "number=1"}}, {"value mesh_type", []string{"kind=TEXT", "text=a"}}, {"value max_dist", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"connected_components", func() error {
-			_, err := ConnectedComponents(typedArray(2), ConnectedComponentsConnection("weak"))
+			_, err := ConnectedComponents(typedArray(2, 0), ConnectedComponentsConnection("strong"))
 			return err
-		}, []typedLine{{"function connected_components", nil}, {"array A", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value connection", []string{"kind=TEXT", "text=weak"}}}},
+		}, []typedLine{{"function connected_components", nil}, {"array A", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value connection", []string{"kind=TEXT", "text=strong"}}}},
 		{"tanimoto_similarity", func() error {
-			_, err := TanimotoSimilarity(typedArray(2), typedArray(2))
+			_, err := TanimotoSimilarity(typedArray(2, 0), typedArray(2, 10))
 			return err
-		}, []typedLine{{"function tanimoto_similarity", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array Y", []string{"rank=2", "shape=2x2", "sum=10"}}}},
+		}, []typedLine{{"function tanimoto_similarity", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array Y", []string{"rank=2", "shape=2x2", "sum=50"}}}},
 		{"fingerprint_distances", func() error {
-			_, err := FingerprintDistances(typedArray(2), typedArray(2), FingerprintDistancesMetric("tanimoto"))
+			_, err := FingerprintDistances(typedArray(2, 0), typedArray(2, 10), FingerprintDistancesMetric("jaccard"))
 			return err
-		}, []typedLine{{"function fingerprint_distances", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array Y", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value metric", []string{"kind=TEXT", "text=tanimoto"}}}},
+		}, []typedLine{{"function fingerprint_distances", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array Y", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value metric", []string{"kind=TEXT", "text=jaccard"}}}},
 		{"spatial_neighbors", func() error {
-			_, err := SpatialNeighbors(typedArray(2), SpatialNeighborsCoordType("generic"), SpatialNeighborsNNeighs(2), SpatialNeighborsDelaunay(true), SpatialNeighborsPercentile(Float(0.5)))
+			_, err := SpatialNeighbors(typedArray(2, 0), SpatialNeighborsCoordType("generic"), SpatialNeighborsNNeighs(2), SpatialNeighborsDelaunay(true), SpatialNeighborsPercentile(Float(0.5)))
 			return err
 		}, []typedLine{{"function spatial_neighbors", nil}, {"array coords", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value coord_type", []string{"kind=TEXT", "text=generic"}}, {"value n_neighs", []string{"kind=INT", "integer=2"}}, {"value delaunay", []string{"kind=BOOL", "number=1"}}, {"value percentile", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"spatial_autocorr", func() error {
-			_, err := SpatialAutocorr(typedArray(2), typedArray(2), typedArray(1), SpatialAutocorrTransformation(true), SpatialAutocorrNPerms(2), SpatialAutocorrCorrMethod("fdr_bh"))
+			_, err := SpatialAutocorr(typedArray(2, 0), typedArray(2, 10), typedArray(1, 20), SpatialAutocorrTransformation(false), SpatialAutocorrNPerms(2), SpatialAutocorrCorrMethod("bonferroni"))
 			return err
-		}, []typedLine{{"function spatial_autocorr", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array connectivities", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array genes", []string{"rank=1", "shape=3", "sum=6"}}, {"value transformation", []string{"kind=BOOL", "number=1"}}, {"value n_perms", []string{"kind=INT", "integer=2"}}, {"value corr_method", []string{"kind=TEXT", "text=fdr_bh"}}}},
+		}, []typedLine{{"function spatial_autocorr", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array connectivities", []string{"rank=2", "shape=2x2", "sum=50"}}, {"array genes", []string{"rank=1", "shape=3", "sum=66"}}, {"value transformation", []string{"kind=BOOL", "number=0"}}, {"value n_perms", []string{"kind=INT", "integer=2"}}, {"value corr_method", []string{"kind=TEXT", "text=bonferroni"}}}},
 		{"ripley", func() error {
-			_, err := Ripley(typedArray(2), typedArray(1), typedArray(1), RipleyMetric("euclidean"), RipleyNNeigh(2), RipleyMaxDist(Float(0.5)))
+			_, err := Ripley(typedArray(2, 0), typedArray(1, 10), typedArray(1, 20), RipleyNNeigh(3), RipleyMaxDist(Float(0.5)), RipleyEdgeCorrection("none"))
 			return err
-		}, []typedLine{{"function ripley", nil}, {"array coords", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array clusters", []string{"rank=1", "shape=3", "sum=6"}}, {"array support", []string{"rank=1", "shape=3", "sum=6"}}, {"value metric", []string{"kind=TEXT", "text=euclidean"}}, {"value n_neigh", []string{"kind=INT", "integer=2"}}, {"value max_dist", []string{"kind=FLOAT", "number=0.5"}}}},
+		}, []typedLine{{"function ripley", nil}, {"array coords", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array clusters", []string{"rank=1", "shape=3", "sum=36"}}, {"array support", []string{"rank=1", "shape=3", "sum=66"}}, {"value n_neigh", []string{"kind=INT", "integer=3"}}, {"value max_dist", []string{"kind=FLOAT", "number=0.5"}}, {"value edge_correction", []string{"kind=TEXT", "text=none"}}}},
 		{"co_occurrence", func() error {
-			_, err := CoOccurrence(typedArray(2), typedArray(1), CoOccurrenceNSplits(2), CoOccurrenceBackend("a"), CoOccurrenceShowProgressBar(true))
+			_, err := CoOccurrence(typedArray(2, 0), typedArray(1, 10), CoOccurrenceNSplits(2), CoOccurrenceBackend("a"), CoOccurrenceShowProgressBar(false))
 			return err
-		}, []typedLine{{"function co_occurrence", nil}, {"array coords", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array clusters", []string{"rank=1", "shape=3", "sum=6"}}, {"value n_splits", []string{"kind=INT", "integer=2"}}, {"value backend", []string{"kind=TEXT", "text=a"}}, {"value show_progress_bar", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function co_occurrence", nil}, {"array coords", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array clusters", []string{"rank=1", "shape=3", "sum=36"}}, {"value n_splits", []string{"kind=INT", "integer=2"}}, {"value backend", []string{"kind=TEXT", "text=a"}}, {"value show_progress_bar", []string{"kind=BOOL", "number=0"}}}},
 		{"host_model", func() error {
 			_, err := HostModel(HostModelPath("a"))
 			return err
 		}, []typedLine{{"function host_model", nil}, {"value path", []string{"kind=TEXT", "text=a"}}}},
 		{"host_predict", func() error {
-			_, err := HostPredict(typedArray(2), HostPredictPath("a"))
+			_, err := HostPredict(typedArray(2, 0), HostPredictPath("a"))
 			return err
 		}, []typedLine{{"function host_predict", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value path", []string{"kind=TEXT", "text=a"}}}},
 		{"image.map_coordinates", func() error {
-			_, err := ImageMapCoordinates(typedArray(1), typedArray(1), ImageMapCoordinatesOrder(2), ImageMapCoordinatesCval(Float(0.5)), ImageMapCoordinatesPrefilter(true))
+			_, err := ImageMapCoordinates(typedArray(1, 0), typedArray(1, 10), ImageMapCoordinatesOrder(2), ImageMapCoordinatesCval(Float(0.5)), ImageMapCoordinatesPrefilter(false))
 			return err
-		}, []typedLine{{"function image.map_coordinates", nil}, {"array input", []string{"rank=1", "shape=3", "sum=6"}}, {"array coordinates", []string{"rank=1", "shape=3", "sum=6"}}, {"value order", []string{"kind=INT", "integer=2"}}, {"value cval", []string{"kind=FLOAT", "number=0.5"}}, {"value prefilter", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function image.map_coordinates", nil}, {"array input", []string{"rank=1", "shape=3", "sum=6"}}, {"array coordinates", []string{"rank=1", "shape=3", "sum=36"}}, {"value order", []string{"kind=INT", "integer=2"}}, {"value cval", []string{"kind=FLOAT", "number=0.5"}}, {"value prefilter", []string{"kind=BOOL", "number=0"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {
@@ -342,26 +337,26 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return m.Release()
 		}, []typedLine{{"construct CagraIndex", nil}, {"value graph_degree", []string{"kind=INT", "integer=2"}}}},
 		{"CoxTimeVaryingFitter", func() error {
-			m, err := NewCoxTimeVaryingFitter(CoxTimeVaryingFitterParams{Alpha: Some(0.5), Strata: Some(2), Ties: Some("efron")})
+			m, err := NewCoxTimeVaryingFitter(CoxTimeVaryingFitterParams{Alpha: Some(0.5), Strata: Some(2), Ties: Some("breslow")})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct CoxTimeVaryingFitter", nil}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value strata", []string{"kind=INT", "integer=2"}}, {"value ties", []string{"kind=TEXT", "text=efron"}}}},
+		}, []typedLine{{"construct CoxTimeVaryingFitter", nil}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value strata", []string{"kind=INT", "integer=2"}}, {"value ties", []string{"kind=TEXT", "text=breslow"}}}},
 		{"ComBat", func() error {
-			m, err := NewComBat(2, ComBatParams{Eb: Some(true), RefBatch: Some(Float(0.5))})
+			m, err := NewComBat(2, ComBatParams{Eb: Some(false), RefBatch: Some(Float(0.5))})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct ComBat", nil}, {"value batch_col", []string{"kind=INT", "integer=2"}}, {"value eb", []string{"kind=BOOL", "number=1"}}, {"value ref_batch", []string{"kind=FLOAT", "number=0.5"}}}},
+		}, []typedLine{{"construct ComBat", nil}, {"value batch_col", []string{"kind=INT", "integer=2"}}, {"value eb", []string{"kind=BOOL", "number=0"}}, {"value ref_batch", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"LogisticRegressionPropensityModel", func() error {
-			m, err := NewLogisticRegressionPropensityModel(LogisticRegressionPropensityModelParams{C: Some(0.5), Penalty: Some("a"), MaxIter: Some(2), FitIntercept: Some(true)})
+			m, err := NewLogisticRegressionPropensityModel(LogisticRegressionPropensityModelParams{C: Some(0.5), Penalty: Some("a"), MaxIter: Some(2), FitIntercept: Some(false)})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct LogisticRegressionPropensityModel", nil}, {"value C", []string{"kind=FLOAT", "number=0.5"}}, {"value penalty", []string{"kind=TEXT", "text=a"}}, {"value max_iter", []string{"kind=INT", "integer=2"}}, {"value fit_intercept", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"construct LogisticRegressionPropensityModel", nil}, {"value C", []string{"kind=FLOAT", "number=0.5"}}, {"value penalty", []string{"kind=TEXT", "text=a"}}, {"value max_iter", []string{"kind=INT", "integer=2"}}, {"value fit_intercept", []string{"kind=BOOL", "number=0"}}}},
 		{"IPWEstimator", func() error {
 			m, err := NewIPWEstimator(IPWEstimatorParams{Estimand: Some("a"), Alpha: Some(0.5)})
 			if err != nil {
@@ -391,26 +386,26 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return m.Release()
 		}, []typedLine{{"construct Cholesky", nil}, {"value jitter", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"TransformedTargetRegressor", func() error {
-			m, err := NewTransformedTargetRegressor(TransformedTargetRegressorParams{CheckInverse: Some(true)})
+			m, err := NewTransformedTargetRegressor(TransformedTargetRegressorParams{CheckInverse: Some(false)})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct TransformedTargetRegressor", nil}, {"value check_inverse", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"construct TransformedTargetRegressor", nil}, {"value check_inverse", []string{"kind=BOOL", "number=0"}}}},
 		{"SplitConformalRegressor", func() error {
-			m, err := NewSplitConformalRegressor(SplitConformalRegressorParams{ConformityScore: Some("absolute"), Prefit: Some(true), NJobs: Some(2)})
+			m, err := NewSplitConformalRegressor(SplitConformalRegressorParams{ConformityScore: Some("residual_normalized"), Prefit: Some(false), NJobs: Some(2)})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct SplitConformalRegressor", nil}, {"value conformity_score", []string{"kind=TEXT", "text=absolute"}}, {"value prefit", []string{"kind=BOOL", "number=1"}}, {"value n_jobs", []string{"kind=INT", "integer=2"}}}},
+		}, []typedLine{{"construct SplitConformalRegressor", nil}, {"value conformity_score", []string{"kind=TEXT", "text=residual_normalized"}}, {"value prefit", []string{"kind=BOOL", "number=0"}}, {"value n_jobs", []string{"kind=INT", "integer=2"}}}},
 		{"CrossConformalRegressor", func() error {
-			m, err := NewCrossConformalRegressor(CrossConformalRegressorParams{ConformityScore: Some("absolute"), Cv: Some(2)})
+			m, err := NewCrossConformalRegressor(CrossConformalRegressorParams{ConformityScore: Some("residual_normalized"), Cv: Some(2)})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct CrossConformalRegressor", nil}, {"value conformity_score", []string{"kind=TEXT", "text=absolute"}}, {"value cv", []string{"kind=INT", "integer=2"}}}},
+		}, []typedLine{{"construct CrossConformalRegressor", nil}, {"value conformity_score", []string{"kind=TEXT", "text=residual_normalized"}}, {"value cv", []string{"kind=INT", "integer=2"}}}},
 		{"ConformalizedQuantileRegressor", func() error {
 			m, err := NewConformalizedQuantileRegressor(ConformalizedQuantileRegressorParams{ConfidenceLevel: Some(0.5), Prefit: Some(true)})
 			if err != nil {
@@ -419,19 +414,19 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return m.Release()
 		}, []typedLine{{"construct ConformalizedQuantileRegressor", nil}, {"value confidence_level", []string{"kind=FLOAT", "number=0.5"}}, {"value prefit", []string{"kind=BOOL", "number=1"}}}},
 		{"StudentTCopula", func() error {
-			m, err := NewStudentTCopula(StudentTCopulaParams{Df: Some(0.5), KDim: Some(2)})
+			m, err := NewStudentTCopula(StudentTCopulaParams{Df: Some(0.5), KDim: Some(3)})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct StudentTCopula", nil}, {"value df", []string{"kind=FLOAT", "number=0.5"}}, {"value k_dim", []string{"kind=INT", "integer=2"}}}},
+		}, []typedLine{{"construct StudentTCopula", nil}, {"value df", []string{"kind=FLOAT", "number=0.5"}}, {"value k_dim", []string{"kind=INT", "integer=3"}}}},
 		{"LedoitWolf", func() error {
-			m, err := NewLedoitWolf(LedoitWolfParams{StorePrecision: Some(true), BlockSize: Some(2)})
+			m, err := NewLedoitWolf(LedoitWolfParams{StorePrecision: Some(false), BlockSize: Some(2)})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct LedoitWolf", nil}, {"value store_precision", []string{"kind=BOOL", "number=1"}}, {"value block_size", []string{"kind=INT", "integer=2"}}}},
+		}, []typedLine{{"construct LedoitWolf", nil}, {"value store_precision", []string{"kind=BOOL", "number=0"}}, {"value block_size", []string{"kind=INT", "integer=2"}}}},
 		{"Coordinator", func() error {
 			m, err := NewCoordinator(2, 2, 2, 2, CoordinatorParams{Host: Some("a"), Timeout: Some(Float(0.5)), MaxGradientBytes: Some(2), Chained: Some(true)})
 			if err != nil {
@@ -440,12 +435,12 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return m.Release()
 		}, []typedLine{{"construct Coordinator", nil}, {"value port", []string{"kind=INT", "integer=2"}}, {"value workers", []string{"kind=INT", "integer=2"}}, {"value logical_shards", []string{"kind=INT", "integer=2"}}, {"value steps", []string{"kind=INT", "integer=2"}}, {"value host", []string{"kind=TEXT", "text=a"}}, {"value timeout", []string{"kind=FLOAT", "number=0.5"}}, {"value max_gradient_bytes", []string{"kind=INT", "integer=2"}}, {"value chained", []string{"kind=BOOL", "number=1"}}}},
 		{"QuadraticDiscriminantAnalysis", func() error {
-			m, err := NewQuadraticDiscriminantAnalysis(QuadraticDiscriminantAnalysisParams{Solver: Some("svd"), RegParam: Some(0.5), StoreCovariance: Some(true)})
+			m, err := NewQuadraticDiscriminantAnalysis(QuadraticDiscriminantAnalysisParams{Solver: Some("eigen"), RegParam: Some(0.5), StoreCovariance: Some(true)})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct QuadraticDiscriminantAnalysis", nil}, {"value solver", []string{"kind=TEXT", "text=svd"}}, {"value reg_param", []string{"kind=FLOAT", "number=0.5"}}, {"value store_covariance", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"construct QuadraticDiscriminantAnalysis", nil}, {"value solver", []string{"kind=TEXT", "text=eigen"}}, {"value reg_param", []string{"kind=FLOAT", "number=0.5"}}, {"value store_covariance", []string{"kind=BOOL", "number=1"}}}},
 		{"ImportedTreeModel", func() error {
 			m, err := NewImportedTreeModel(ImportedTreeModelParams{ModelFile: Some("a")})
 			if err != nil {
@@ -454,12 +449,12 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return m.Release()
 		}, []typedLine{{"construct ImportedTreeModel", nil}, {"value model_file", []string{"kind=TEXT", "text=a"}}}},
 		{"RealSHT", func() error {
-			m, err := NewRealSHT(2, 2, RealSHTParams{Lmax: Some(2), Grid: Some("equiangular"), Csphase: Some(true)})
+			m, err := NewRealSHT(2, 2, RealSHTParams{Lmax: Some(2), Grid: Some("legendre-gauss"), Csphase: Some(false)})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct RealSHT", nil}, {"value nlat", []string{"kind=INT", "integer=2"}}, {"value nlon", []string{"kind=INT", "integer=2"}}, {"value lmax", []string{"kind=INT", "integer=2"}}, {"value grid", []string{"kind=TEXT", "text=equiangular"}}, {"value csphase", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"construct RealSHT", nil}, {"value nlat", []string{"kind=INT", "integer=2"}}, {"value nlon", []string{"kind=INT", "integer=2"}}, {"value lmax", []string{"kind=INT", "integer=2"}}, {"value grid", []string{"kind=TEXT", "text=legendre-gauss"}}, {"value csphase", []string{"kind=BOOL", "number=0"}}}},
 		{"HostGBDT", func() error {
 			m, err := NewHostGBDT("a", "a", 2, 2, HostGBDTParams{NClasses: Some(2), Bias: Some(0.5), Estimator: Some("a")})
 			if err != nil {
@@ -531,12 +526,12 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return m.Release()
 		}, []typedLine{{"construct ExponentialLR", nil}, {"value base_lr", []string{"kind=FLOAT", "number=0.5"}}, {"value gamma", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"OneCycleLR", func() error {
-			m, err := NewOneCycleLR(0.5, 2, OneCycleLRParams{PctStart: Some(0.5), AnnealStrategy: Some("cos"), ThreePhase: Some(true)})
+			m, err := NewOneCycleLR(0.5, 2, OneCycleLRParams{PctStart: Some(0.5), AnnealStrategy: Some("linear"), ThreePhase: Some(true)})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct OneCycleLR", nil}, {"value max_lr", []string{"kind=FLOAT", "number=0.5"}}, {"value total_steps", []string{"kind=INT", "integer=2"}}, {"value pct_start", []string{"kind=FLOAT", "number=0.5"}}, {"value anneal_strategy", []string{"kind=TEXT", "text=cos"}}, {"value three_phase", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"construct OneCycleLR", nil}, {"value max_lr", []string{"kind=FLOAT", "number=0.5"}}, {"value total_steps", []string{"kind=INT", "integer=2"}}, {"value pct_start", []string{"kind=FLOAT", "number=0.5"}}, {"value anneal_strategy", []string{"kind=TEXT", "text=linear"}}, {"value three_phase", []string{"kind=BOOL", "number=1"}}}},
 		{"ConstantLR", func() error {
 			m, err := NewConstantLR(0.5, ConstantLRParams{WarmupSteps: Some(2)})
 			if err != nil {
@@ -552,26 +547,26 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return m.Release()
 		}, []typedLine{{"construct WarmupLinearLR", nil}, {"value peak_lr", []string{"kind=FLOAT", "number=0.5"}}, {"value warmup_steps", []string{"kind=INT", "integer=2"}}, {"value min_lr", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"BatchSource", func() error {
-			m, err := NewBatchSource("a", 2, BatchSourceParams{Target: Some("a"), Shuffle: Some(true), Seed: Some(2)})
+			m, err := NewBatchSource("a", 2, BatchSourceParams{Target: Some("a"), Shuffle: Some(false), Seed: Some(2)})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct BatchSource", nil}, {"value path", []string{"kind=TEXT", "text=a"}}, {"value batch_size", []string{"kind=INT", "integer=2"}}, {"value target", []string{"kind=TEXT", "text=a"}}, {"value shuffle", []string{"kind=BOOL", "number=1"}}, {"value seed", []string{"kind=INT", "integer=2"}}}},
+		}, []typedLine{{"construct BatchSource", nil}, {"value path", []string{"kind=TEXT", "text=a"}}, {"value batch_size", []string{"kind=INT", "integer=2"}}, {"value target", []string{"kind=TEXT", "text=a"}}, {"value shuffle", []string{"kind=BOOL", "number=0"}}, {"value seed", []string{"kind=INT", "integer=2"}}}},
 		{"Sobol", func() error {
-			m, err := NewSobol(2, SobolParams{Scramble: Some(true), Bits: Some(2), Optimization: Some("a")})
+			m, err := NewSobol(2, SobolParams{Scramble: Some(false), Bits: Some(2), Optimization: Some("a")})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct Sobol", nil}, {"value d", []string{"kind=INT", "integer=2"}}, {"value scramble", []string{"kind=BOOL", "number=1"}}, {"value bits", []string{"kind=INT", "integer=2"}}, {"value optimization", []string{"kind=TEXT", "text=a"}}}},
+		}, []typedLine{{"construct Sobol", nil}, {"value d", []string{"kind=INT", "integer=2"}}, {"value scramble", []string{"kind=BOOL", "number=0"}}, {"value bits", []string{"kind=INT", "integer=2"}}, {"value optimization", []string{"kind=TEXT", "text=a"}}}},
 		{"Halton", func() error {
-			m, err := NewHalton(2, HaltonParams{Scramble: Some(true), Optimization: Some("a")})
+			m, err := NewHalton(2, HaltonParams{Scramble: Some(false), Optimization: Some("a")})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct Halton", nil}, {"value d", []string{"kind=INT", "integer=2"}}, {"value scramble", []string{"kind=BOOL", "number=1"}}, {"value optimization", []string{"kind=TEXT", "text=a"}}}},
+		}, []typedLine{{"construct Halton", nil}, {"value d", []string{"kind=INT", "integer=2"}}, {"value scramble", []string{"kind=BOOL", "number=0"}}, {"value optimization", []string{"kind=TEXT", "text=a"}}}},
 		{"LeavePOut", func() error {
 			m, err := NewLeavePOut(2, LeavePOutParams{})
 			if err != nil {
