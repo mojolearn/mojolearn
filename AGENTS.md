@@ -190,8 +190,9 @@ that is already queued or running is left to finish: never cancel a job without 
   tables, raw failures and provenance" (2026-10-29; text in docs/rules/RULES_HISTORY.md) for what the repository
   keeps. Evidence in the repository is the newest run's, written in place by its tool and overwritten by the next
   run: never a dated or sha-named directory, no pile-up, and nothing that says failed (the writers refuse a red,
-  missing or stale row, as `docs/tests/latest/` does). Older runs, raw failures and provenance are kept OUTSIDE the
-  repository (git history at the commit that removed them, R2, `~/mojolearn-evidence/`). Fixtures and references
+  missing or stale row, as `docs/tests/latest/` does). What was removed on 2026-12-13 (1,827
+  files) is kept in git history only, at a5e8f19730 (R2 and `~/mojolearn-evidence/` hold partial copies at most);
+  from now on a run's full logs go to R2 and `~/mojolearn-evidence/`, never to a dated directory in the repository. Fixtures and references
   that a check, a test or verify reads as input are not evidence and stay; `experiments/removed/`,
   `docs/TOMBSTONES.md` and `docs/apple-fast/EXPERIMENTS.md` stay (PERMANENT RECORD). Fresh reference hashes are not
   independent correctness evidence and not a speed claim (2026-10-29).
