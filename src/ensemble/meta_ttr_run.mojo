@@ -31,6 +31,7 @@ from core.member_abi import (
     MEMBER_GIL_DOOR,
 )
 from core.member_convert import member_convert
+from checks.numerics import identical_mul64
 from core.member_notices import member_notices_take
 from core.member_notices import member_notice_add, MEMBER_NOTICE_TTR_INVERSE  # lane w28-compose: check_inverse
 from core.seam_metrics import seam_score_r2, seam_score_r2_weighted
@@ -141,7 +142,9 @@ def _not_inverse(plan: MemberPlan, state: Int, y_at: Int, n: Int, cols: Int) rai
             continue
         var diff = a - b if a >= b else b - a
         var size = b if b >= 0.0 else -b
-        if not (diff <= 1e-8 + 1e-5 * size):
+        # the pinned product (contraction census, lane w95-census-a): np.allclose's `atol + rtol * |b|`, a rounded
+        # product then the add on every column, never an fma the backend chose
+        if not (diff <= 1e-8 + identical_mul64(1e-5, size)):
             return True
     return False
 
