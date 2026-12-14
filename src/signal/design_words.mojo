@@ -811,6 +811,14 @@ def iir_unit(order: Int, wn0: D64, wn1: D64, nwn: Int, rp: D64, rs: D64, btype: 
     critical frequencies, already divided by fs / 2, and the ripples): the zeros, poles and gain, then the `form`
     into dst (`iir_out_words`; dst[0] the status). ws: `iir_ws_words(order)` words. One unit per design."""
     var r = iir_roots(order)
+    # Every word of the output is defined, on every column (lane w70-signal, 2026-12-14). A form writes fewer words
+    # than `iir_out_words` reserves (sos: 2 + 6 nsec of 2 + 6 r; ba: 3 + 2 (n + 1); zpk: 4 + 2 (nz + np); an error
+    # status leaves its form unwritten), and the rest used to be whatever the destination held: the caller's fill
+    # on the host column, an uninitialized device buffer on a GPU column, so the columns' words differed past the
+    # form (nvc1-0001 signal_check, design kind 3). One pass of at most 4 + 4 r words, once per design; no loop
+    # over designs reaches it.
+    for i in range(iir_out_words(order, form)):  # the output words, once per design
+        dst[i] = D64_ZERO
     var z = ws
     var p = ws + 2 * r
     var scratch = ws + 4 * r
