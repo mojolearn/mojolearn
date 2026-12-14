@@ -2240,21 +2240,27 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
                     dranks[i] = kind === :state ? 1 : 0
                     any_dst = true
                 end
-                want |= kind in (:tensors, :data, :array)
+                # (an output that exists for some calls only, o[4]: the RESULT is asked so the core's "@present" can
+                # say whether this call has it)
+                want |= kind in (:tensors, :data, :array) || o[4]
             end
             shapes = Ptr{Int64}[kind === :state ? pointer(two) : Ptr{Int64}(C_NULL) for (_, kind) in r.outputs]
             _member_call(m, h, s.op, flags, xa, ya, wa, kw, (akeys, adata, aranks, ashapes, adtypes),
-                         any_dst ? Int64(nout) : Int64(0), dsts, dranks, shapes, dtypes, value, want, _result_by_name)
+                         any_dst ? Int64(nout) : Int64(0), dsts, dranks, shapes, dtypes, value, want, _rich_read)
         end
     end
-    fields = got === nothing ? Dict{String,Any}() : got
+    fields = got === nothing ? Dict{String,Any}() : got[1]
+    # the outputs the core marked absent for this call (the RESULT's "@present", one byte per output in the method's
+    # output order; nothing: every output exists): read as absent, decided by the core, never by the manifest
+    present = got === nothing ? nothing : got[2]
     notes === nothing || isempty(notes) || _emit_notices(notes)
     noticed && _warn_notices(m)
     names, vals = Symbol[], Any[]
-    for (i, (name, kind, cls, when)) in enumerate(r.outputs)
+    for (i, (name, kind, cls, _)) in enumerate(r.outputs)
         kind in (:self, :none) && continue
+        present !== nothing && i <= length(present) && present[i] == 0 && continue  # absent in this call (the core's)
         val = if kind === :tensor
-            when && words[2i-1] == 0 ? nothing : MojolearnTensor(m, words[2i-1])
+            words[2i-1] == 0 ? nothing : MojolearnTensor(m, words[2i-1])
         elseif kind === :int
             words[2i-1]
         elseif kind === :state
@@ -2275,7 +2281,6 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
             v = get(fields, name, nothing)
             v === nothing && length(fields) == 1 && length(r.outputs) == 1 ? first(values(fields)) : v
         end
-        val === nothing && when && continue
         push!(names, Symbol(name))
         push!(vals, val)
     end
@@ -4171,6 +4176,14 @@ end
 # handle is read once first: `_member_call` hands its reader the handle (`_call_rich`'s reader; wave 2: the missing
 # Int64 method was a MethodError on every rich call that kept a RESULT, 15 Julia member cases)
 _result_by_name(r::Int64) = _result_by_name(_result_read(r))
+
+# A rich call's RESULT (`_call_rich`'s reader): its outputs by name and the core's "@present" bytes (one per output in
+# the method's output order, 0: absent in this call; nothing when the core marked none). One read of the RESULT
+function _rich_read(r::Int64)
+    rd = _result_read(r)
+    present = haskey(rd.index, "@present") ? _items_of(_read_field(rd, "@present")) : nothing
+    return (_result_by_name(rd), present)
+end
 
 function _result_by_name(rd::_ResultRead, names::Vector{String} = _public_names(rd))
     value = _result_tree(rd, names)
