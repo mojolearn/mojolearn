@@ -27034,3 +27034,21 @@ each marker now live. Nothing here was deleted or rewritten.
 - Patches: `bindings/sabotage/coverage_array_setstate_reverse.patch` and `bindings/sabotage/arms_e_array_real_order.patch`,
   recoverable at `216b2387dc` (`git show 216b2387dc:<path>`). No inline marker (no code site is left) and no
   experiments/removed patch (fault patches, never product code). Bits: none (fault arms never ship).
+
+### mojolearn_idn_nv_mul_rn_asm_old: the deleted asm products are the default again (2026-12-14, added note)
+
+- This note ADDS to the entry `mojolearn_idn_nv_mul_rn_asm_old (ab-outcome-1)` above, which stays as written. That
+  entry's "same bits by construction" was an argument, not a measurement, and it is wrong: the kept default spelled
+  the NVIDIA pinned product as `llvm.nvvm.fma.rn.f/.d(a, b, -0.0)`, which LLVM maps to the generic `llvm.fma` (f64
+  under any ftz setting, f32 in an IEEE-denormal kernel, which ours are), folds to a plain `fmul`, and the NVPTX
+  backend fuses into the add the product feeds. Evidence: GPU job nvc1-0003 (L40S, sm_89 identical), signal_check,
+  cheby1 bandpass digital zpk words 22 and 26 device 0x3fc373cea01365f8 vs host 0x3fc373cea01365f9, sos word 12 the
+  same value times -2 (the bilinear step's `cw_div`, a sum of two `dmul`s).
+- Restored as the DEFAULT, with no define (the refusal of `MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD` in
+  `core/six_lane_experiment_guards.mojo` stays: there is no switch): the patch's `nv_mul_rn_f64` asm
+  (`mul.rn.f64 $0, $1, $2;`, `=d,d,d`) by lane/w73-signal@89a405273f and `nv_mul_rn_f32` (`mul.rn.f32`, `=f,f,f`)
+  by lane/w73a-signal, as the bodies of `nv_mul_rn_kernel_f64` / `_f32` in `checks/numerics.mojo`. The flush by one
+  (`nv_flush_by_one_kernel`) keeps `fma.rn.ftz.f(x, 1.0, -0.0)`: that intrinsic is mapped to the generic fma only in
+  an ftz kernel, and `x * 1` is exact. The patch file is not changed.
+- Cost: this asm form is the arm the A/B above timed (NOISE, median 1.01 over 30 cells). Bits change on the NVIDIA
+  column only, onto the host column's words. Proof owed: signal_check on the L40S, device words equal to the host's.
