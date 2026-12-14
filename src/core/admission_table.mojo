@@ -41,6 +41,7 @@ from core.admission_array import (
 )
 from core.admission_array import ADMIT_RANK_2  # lane interchange: a one-buffer Arrow X (`table_call_in`)
 from core.arrow_table_plan import arrow_fixed_list_strided, arrow_column_strided  # lane interchange
+from core.text_utf8 import text_utf8_first_invalid  # the text rule at admission: a text cell checked where it enters
 from core.cast_in import cast_f32_bits, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED  # lane interchange: `_arrow_numbers`
 from core.classical_cast import classical_f32_bits  # audit interchange: a signed column as a strided int64 X is cast
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_I8, MEMBER_U8, MEMBER_U32
@@ -322,6 +323,11 @@ def _cells(tags: Int, values: Int, text: Int, offsets: Int, n: Int, dst: Int, st
                 var hi = Int(op[r + 1])
                 if lo < 0 or hi < lo:
                     fp[base + 4] = 1
+                elif text_utf8_first_invalid(text + lo, hi - lo) >= 0:
+                    # THE TEXT RULE AT ADMISSION (core/text_utf8.mojo): a cell's text is checked as UTF-8 once, here,
+                    # where it enters; one that is not is refused as TABLE_CELL_BAD_TEXT is (Python's str that cannot
+                    # be encoded), so the categories the core keeps and answers are valid text and never rescanned
+                    key_why = TABLE_WHY_KEY_TEXT
                 else:
                     key = category_key_text(text + lo, hi - lo)
                 num_why = TABLE_WHY_NOT_NUMBER

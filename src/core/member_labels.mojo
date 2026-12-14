@@ -77,6 +77,7 @@ from core.member_labels_types import (
     MemberLabels, MEMBER_CLASSES_LABELS, MEMBER_CLASSES_GIVEN, MEMBER_LABELS_TEXT, MEMBER_LABELS_TEXT_NA,
     MEMBER_LABELS_TEXT_MIXED, _text_scan,
 )
+from core.text_utf8 import text_utf8_first_invalid  # the text rule at admission: labels checked once where they enter
 
 comptime _LAYOUT_MASK = 255  # the dtype part of a view's dtype word (an adapter may or a layout flag above it)
 
@@ -96,6 +97,17 @@ def _text_table(address: Int, n: Int, mut table: StrTable, mut total: Int) raise
     refused fit reads the flagged value's bytes again."""
     var flagged = _text_scan(address, n, table, total)
     if flagged < 0:
+        # THE TEXT RULE AT ADMISSION (core/text_utf8.mojo): the labels are checked as UTF-8 once, here, where they enter
+        # (fit, score, a restore): one read of the packed bytes (their NULs are valid), so `classes_` and every predict
+        # answer carry valid text and are never scanned again. Refused, never repaired: a repair could merge two labels
+        var bad = text_utf8_first_invalid(address, total)
+        if bad >= 0:
+            var label = 0
+            for i in range(n):  # small-loop(the labels, once on the refusal path)
+                if table.starts[i] + i <= bad:
+                    label = i
+            raise Error("ValueError: text label " + String(label) + " is not valid UTF-8 (its byte "
+                + String(bad - table.starts[label] - label) + "): labels are text, or numbers given as a numeric array")
         return
     # THE REFUSAL PATH ONLY (core-owed-d): the values read back from the scan's table (each value's bytes within its own
     # length: no read past a value's NUL), so the words name the types actually seen. A str beside the flagged value:

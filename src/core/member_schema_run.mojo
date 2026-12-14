@@ -33,7 +33,6 @@ from core.member_abi import (
     MEMBER_F64, MEMBER_U8, MEMBER_BLOCK_SCALARS, MEMBER_NONE,
 )
 from core.member_abi import MEMBER_ESTIMATOR  # w5-python: an ESTIMATOR attribute's int64 handle storage
-from core.result_array import result_text_utf8  # the core's one rule for text answers (a TEXT attribute read)
 from core.member_abi import MEMBER_OP_IMPORT  # lane thin7-core (item 2): `schema_attribute_assign`
 from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: the assignment's live set
 from core.member_host_surface import member_host_shape
@@ -923,9 +922,7 @@ def schema_text_read(var shown: List[UInt8]) -> SchemaAttributeRead:
 def _text_read(var shown: List[UInt8]) -> SchemaAttributeRead:
     """A TEXT attribute (or item) the read owns: its NUL-ended UTF-8 values `shown`, as rows 1 x cols = their byte
     count (every NUL counted) of MEMBER_U8 with `text` set (the C library answers MOJOLEARN_DTYPE_TEXT). The one form
-    of every TEXT read (lane P3-W1B: was inline in `_text_codes`). Once per read. The values are made valid UTF-8 first
-    (core/result_array.mojo `result_text_utf8`, the core's one rule for text answers, as a RESULT's TEXT fields)."""
-    result_text_utf8(shown)
+    of every TEXT read (lane P3-W1B: was inline in `_text_codes`). Once per read."""
     var words = List[UInt64](length=(len(shown) + 7) // 8 + 1, fill=UInt64(0))
     var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
     for b in range(len(shown)):  # small-loop(the bytes of one text attribute)

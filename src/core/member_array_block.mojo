@@ -22,6 +22,7 @@ through with no list built (lane care-spine). No state; Python-free. The block's
 block (the caller keeps it alive past the member call, `_ = len(block.ptrs)`).
 """
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32
+from core.text_utf8 import text_admitted  # the text rule at admission: a block array's name
 from core.member_schema_types import SchemaMethod, SchemaArray, SCHEMA_ARRAY_INOUT, SCHEMA_ARRAY_SPARSE_BIT
 from core.member_host_door import member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR, MEMBER_LAYOUT_DEVICE
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -82,9 +83,7 @@ def _key_text(address: Int) -> String:
     while src[i] != 0:  # small-loop(the bytes of one array name)
         bytes.append(src[i])
         i += 1
-    var result = String(StringSlice(unsafe_from_utf8=Span(bytes)))  # (lane core-audit2: as capi `_c_text`, the bytes
-    _ = len(bytes)  # named again after the copy: AGENTS.md part 6)
-    return result^
+    return text_admitted(bytes^)  # (as capi `_c_text`: made valid UTF-8 where it enters, core/text_utf8.mojo)
 
 
 def _what(est: String, method: String) -> String:

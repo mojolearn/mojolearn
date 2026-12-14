@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE CORE'S ONE RULE FOR TEXT (Andrew, 2026-12-14: "validate once at admission"): a text is checked as valid UTF-8
+(Unicode table 3-7: no overlong form, no surrogate, nothing past U+10FFFF) ONCE, where it first enters the core, so
+every text the core keeps, and therefore every text it answers, is valid and no answer is scanned again:
+
+  a caller's name or setting text (capi `_c_text`, a TREE's TEXT node with its length, a block array's name)
+        each maximal invalid subpart replaced by U+FFFD (`text_admitted`): a name or a setting the parameter reads
+        as text, which no comparison of classes depends on
+  a caller's TEXT labels (core/member_labels.mojo `_text_table`: fit, score, restore)
+        refused in words naming the label (`text_utf8_first_invalid`): replacing would merge distinct labels
+  a table's text cell (core/admission_table.mojo `_cells`)
+        read as TABLE_CELL_BAD_TEXT, refused in that cell's words, as Python's str that cannot be encoded
+  a model file's names (sequence/model_file_dispatch.mojo `_file_text`, core/packed_rows.mojo `_text_here`)
+        refused in words: the file is not one the core wrote
+
+A text the core creates (its words, a number's spelling, a name of its own) is valid by construction. A byte string
+(MOJOLEARN_TREE_BYTES, a BYTES value) is bytes, never checked as text. Was: every TEXT field of every RESULT scanned at
+`result_mint` on every call (predict with text labels rescanned them each time), every TEXT attribute read and every
+get_param_tree text."""
+
+
+@always_inline
+def _utf8_step(src: Int, i: Int, n: Int) -> Int:
+    """The byte length of the valid UTF-8 sequence starting at byte `i` of the `n` bytes at `src`, else minus the
+    length of its maximal invalid subpart (at least 1)."""
+    var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)
+    var b0 = Int(p[i])
+    if b0 < 0x80:
+        return 1
+    var need = 0
+    var lo = 0x80
+    var hi = 0xBF
+    if b0 >= 0xC2 and b0 <= 0xDF:
+        need = 1
+    elif b0 == 0xE0:
+        need = 2
+        lo = 0xA0
+    elif (b0 >= 0xE1 and b0 <= 0xEC) or b0 == 0xEE or b0 == 0xEF:
+        need = 2
+    elif b0 == 0xED:
+        need = 2
+        hi = 0x9F
+    elif b0 == 0xF0:
+        need = 3
+        lo = 0x90
+    elif b0 >= 0xF1 and b0 <= 0xF3:
+        need = 3
+    elif b0 == 0xF4:
+        need = 3
+        hi = 0x8F
+    else:
+        return -1
+    for k in range(1, need + 1):  # small-loop(the continuation bytes of one sequence: at most 3)
+        if i + k >= n:
+            return -k
+        var b = Int(p[i + k])
+        if b < (lo if k == 1 else 0x80) or b > (hi if k == 1 else 0xBF):
+            return -k
+    return need + 1
+
+
+def text_utf8_first_invalid(src: Int, n: Int) -> Int:
+    """The byte offset of the first byte of the `n` bytes at `src` that does not begin a valid UTF-8 sequence, -1 when
+    they are all valid. One read of the bytes, nothing written. Once per text, where it enters the core."""
+    var i = 0
+    while i < n:  # small-loop(one text's bytes)
+        var step = _utf8_step(src, i, n)
+        if step < 0:
+            return i
+        i += step
+    return -1
+
+
+def text_utf8_valid(mut data: List[UInt8]):
+    """`data` made valid UTF-8: each maximal invalid subpart replaced by U+FFFD (EF BF BD), the replacement Python's
+    errors="replace" and Rust's from_utf8_lossy make; a NUL is valid and kept. One read; a copy only when a byte is
+    invalid."""
+    var n = len(data)
+    var src = Int(data.unsafe_ptr())
+    var i = text_utf8_first_invalid(src, n)
+    if i < 0:
+        return
+    var fixed = List[UInt8](capacity=n + 8)
+    for k in range(i):  # small-loop(the valid prefix, copied once)
+        fixed.append(data[k])
+    while i < n:  # small-loop(the rest of the text's bytes)
+        var step = _utf8_step(src, i, n)
+        if step > 0:
+            for k in range(step):  # small-loop(one sequence: at most 4 bytes)
+                fixed.append(data[i + k])
+            i += step
+        else:
+            fixed.append(UInt8(0xEF))
+            fixed.append(UInt8(0xBF))
+            fixed.append(UInt8(0xBD))
+            i -= step
+    _ = len(data)  # read through `src` above
+    data = fixed^
+
+
+def text_admitted(var bytes: List[UInt8]) -> String:
+    """A caller's name or setting text as the core keeps it: `bytes` made valid UTF-8 (`text_utf8_valid`), then the
+    String. Once per text, where it enters the core."""
+    text_utf8_valid(bytes)
+    var result = String(StringSlice(unsafe_from_utf8=Span(bytes)))
+    _ = len(bytes)  # named again after the copy (AGENTS.md part 6)
+    return result^
