@@ -3003,11 +3003,20 @@ def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operati
     _ = len(read.finals)  # read by the member through call.values: alive past the call
     call.values = 0
     call.result_sink = 0
+    # the outputs this call does not have, marked by the core ("@present", `member_present_mark`) as every other
+    # method's and function's are, so no adapter decides them from the manifest: an output whose "when" fails on the
+    # finals read above (C55: the session's lstm / gru / rnn state under return_state, SCVI's get_latent_representation
+    # under return_dist, get_elbo / get_marginal_ll under return_mean: one name twice, one of the two absent; the member
+    # writes only the one that exists), and an empty absent_when_empty field (left out below). One length test and one
+    # compare for every other admit method
+    var left_out = 0
+    if len(e.methods[m].out_when) > 0:
+        left_out = schema_outputs_absent(e.methods[m].out_when, read.finals)
     if e.methods[m].out_absent_when_empty != 0:
         # lane nn3b W2 (lane wire-core2): a field the member appended EMPTY for an absent_when_empty output is left
         # out (Python's state_dict omits the absent tensors). One compare for every other admit method
-        var dropped = _drop_absent(e.methods[m], result)
-        member_present_mark(e.methods[m], dropped, result)  # the outputs left out, marked absent ("@present")
+        left_out |= _drop_absent(e.methods[m], result)
+    member_present_mark(e.methods[m], left_out, result)  # the outputs left out, marked absent ("@present")
     _method_text_forms(e.methods[m], result)  # lane thin2-core (row 32): one compare for a method without one
     _method_container(e.methods[m], result)  # lane thin5-core (D3): one compare for a method without one
 
