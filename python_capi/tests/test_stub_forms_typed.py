@@ -7,6 +7,7 @@ called with plain values over the stub library (src/capi/tests/stub/mojolearn_st
 by their real paths and computes nothing); the stub's record of the call shows the name, the arrays in order
 with their ranks, shapes and sums, and each value's kind and value. Runs only with MOJOLEARN_STUB_FORMS=1."""
 import ctypes
+import inspect
 import os
 
 import pytest
@@ -145,11 +146,20 @@ def _array(rank):
     return np.array([[1.0, 2.0], [3.0, 4.0]]) if rank == 2 else np.array([1.0, 2.0, 3.0])
 
 
-def _check(record, expect):
+def _unsent(given, params):
+    # a value given as its parameter's default OBJECT is not sent (the adapter's rule, _runtime._given: identity;
+    # the core takes its own default), so its record line must be absent
+    return {"value " + k for k, v in given.items() if k in params and v is params[k].default}
+
+
+def _check(record, expect, unsent=frozenset()):
     lines = record.splitlines()
     at = []
     for head, parts in expect:
         found = [k for k, text in enumerate(lines) if text == head or text.startswith(head + " ")]
+        if head in unsent:
+            assert not found, "%r was sent, though given as its default object:\n%s" % (head, record)
+            continue
         assert found, "no line %r in the record:\n%s" % (head, record)
         for p in parts:
             assert p in lines[found[0]], "%r lacks %r" % (lines[found[0]], p)
@@ -172,13 +182,17 @@ def test_a_typed_function_entry_sends_its_forms(module, name, path, arrays, keyw
     # (every argument by its name: a positional array after a required value keeps its place)
     kw.update({k: _array(r) for k, r in arrays})
     fn(**kw)
-    _check(_last_call(), expect)
+    _check(_last_call(), expect, _unsent(kw, inspect.signature(fn).parameters))
     for m in made:
-        m.close()
+        rt._Estimator.close(m)
 
 
 @pytest.mark.parametrize("name, values, expect", ESTIMATOR_CASES, ids=[c[0] for c in ESTIMATOR_CASES])
 def test_a_typed_construction_sends_its_settings(name, values, expect):
-    est = getattr(ml, name)(**{k: v for k, _kind, v in values})
-    _check(_last_call(), expect)
-    est.close()
+    cls = getattr(ml, name)
+    given = {k: v for k, _kind, v in values}
+    est = cls(**given)
+    _check(_last_call(), expect, _unsent(given, inspect.signature(cls).parameters))
+    # (the adapter's own free: a class whose schema has a method named close, SafetensorsFile, answers that method
+    # by its name)
+    rt._Estimator.close(est)

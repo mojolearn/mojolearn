@@ -219,6 +219,7 @@ def test_a_handle_above_2_53_survives_a_functions_output():
 
 def test_a_state_is_freed_exactly_once_and_a_freed_or_unknown_handle_is_refused():
     import gc
+    gc.collect()  # (a state an earlier test left to the collector is freed before the count, not inside it)
     live, doubles = counts()
     est = ml.KMeans(n_clusters=2)
     assert est.__dict__["_handle"] > 2 ** 32  # (every handle is above 2^32: index + generation << 32)
