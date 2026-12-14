@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(498897036265936618LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(341267995339510994LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -6232,7 +6232,7 @@ struct roc_curve_params {
 };
 
 /// Receiver operating characteristic curve of a binary target (scikit-learn's roc_curve): fpr, tpr, thresholds (the first +inf).
-/// Python: roc_curve(y_true, y_score, *, pos_label=None, sample_weight=None, drop_intermediate=True, numeric_mode=None, device=None). Returns the outputs by name: fpr (data), tpr (data), thresholds (data).
+/// Python: roc_curve(y_true, y_score, *, pos_label=None, sample_weight=None, drop_intermediate=True, numeric_mode=None, device=None). Returns the outputs by name: fpr (data, when given), tpr (data, when given), thresholds (data, when given).
 inline Outputs roc_curve(const Input &y_true, const Input &y_score, const Input &sample_weight = Input(), const roc_curve_params &params = roc_curve_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.roc_curve");  // found once per process
     static const char *const names[] = {"y_true", "y_score", "sample_weight"};
@@ -6483,7 +6483,7 @@ struct precision_recall_curve_params {
 };
 
 /// Precision-recall pairs over thresholds (scikit-learn's precision_recall_curve).
-/// Python: precision_recall_curve(y_true, y_score, *, pos_label=None, sample_weight=None, drop_intermediate=False, numeric_mode=None, device=None). Returns the outputs by name: precision (data), recall (data), thresholds (data).
+/// Python: precision_recall_curve(y_true, y_score, *, pos_label=None, sample_weight=None, drop_intermediate=False, numeric_mode=None, device=None). Returns the outputs by name: precision (data, when given), recall (data, when given), thresholds (data, when given).
 inline Outputs precision_recall_curve(const Input &y_true, const Input &y_score, const Input &sample_weight = Input(), const precision_recall_curve_params &params = precision_recall_curve_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.precision_recall_curve");  // found once per process
     static const char *const names[] = {"y_true", "y_score", "sample_weight"};
@@ -7544,7 +7544,7 @@ struct cross_validate_params {
 };
 
 /// Evaluate one or more scores by cross-validation, with fit and score times.
-/// Python: cross_validate(estimator, X, y=None, *, groups=None, scoring=None, cv=None, n_jobs=None, return_train_score=False, return_estimator=False, return_indices=False, error_score=None, device=None). Returns the outputs by name: fit_time (data), score_time (data), test_score (data), train_score (data), estimator (data), indices_train (data, nested: Outputs::nested), indices_test (data, nested: Outputs::nested).
+/// Python: cross_validate(estimator, X, y=None, *, groups=None, scoring=None, cv=None, n_jobs=None, return_train_score=False, return_estimator=False, return_indices=False, error_score=None, device=None). Returns the outputs by name: fit_time (data), score_time (data), test_score (data, when given), train_score (data, when given), estimator (data, when given), indices_train (data, when given, nested: Outputs::nested), indices_test (data, when given, nested: Outputs::nested).
 inline Outputs cross_validate(const Input &X, const Input &y = Input(), const Input &groups = Input(), const cross_validate_params &params = cross_validate_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("model_selection.cross_validate", {}, {{"estimator", true, false, 0, "", false, false}, {"estimator_family", false, false, 0, "", false, true}, {"indices_train", false, false, 0, "", true, false}, {"indices_train_ends", false, false, 0, "", false, true}, {"indices_test", false, false, 0, "", true, false}, {"indices_test_ends", false, false, 0, "", false, true}});  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
@@ -7630,7 +7630,7 @@ struct learning_curve_params {
 };
 
 /// Training and test scores for growing training-set sizes.
-/// Python: learning_curve(estimator, X, y, *, groups=None, train_sizes=(0.1, 0.325, 0.55, 0.775, 1.0), cv=None, scoring=None, n_jobs=None, shuffle=False, random_state=None, error_score=None, return_times=False, device=None). Returns the outputs by name: train_sizes_abs (data), train_scores (data), test_scores (data), fit_times (data), score_times (data).
+/// Python: learning_curve(estimator, X, y, *, groups=None, train_sizes=(0.1, 0.325, 0.55, 0.775, 1.0), cv=None, scoring=None, n_jobs=None, shuffle=False, random_state=None, error_score=None, return_times=False, device=None). Returns the outputs by name: train_sizes_abs (data), train_scores (data), test_scores (data), fit_times (data, when given), score_times (data, when given).
 inline Outputs learning_curve(const Input &X, const Input &y, const Input &groups = Input(), const learning_curve_params &params = learning_curve_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("model_selection.learning_curve");  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
@@ -7760,7 +7760,7 @@ struct gcn_conv_backward_params {
 };
 
 /// The gradients of gcn_conv: grad_x, grad_weight, grad_bias (no field with bias=False: Python's None).
-/// Python: gcn_conv_backward(grad_out, x, edge_index, weight, *, bias=True, edge_weight=None, improved=False, add_self_loops=True, normalize=True, device=None). Returns the outputs by name: grad_x (data), grad_weight (data), grad_bias (data).
+/// Python: gcn_conv_backward(grad_out, x, edge_index, weight, *, bias=True, edge_weight=None, improved=False, add_self_loops=True, normalize=True, device=None). Returns the outputs by name: grad_x (data), grad_weight (data), grad_bias (data, when given).
 inline Outputs gcn_conv_backward(const Input &grad_out, const Input &x, const Input &edge_index, const Input &weight, const Input &edge_weight = Input(), const gcn_conv_backward_params &params = gcn_conv_backward_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("neuralops.gcn_conv_backward");  // found once per process
     static const char *const names[] = {"grad_out", "x", "edge_index", "weight", "edge_weight"};
@@ -7805,7 +7805,7 @@ struct sage_conv_backward_params {
 };
 
 /// The gradients of sage_conv: grad_x, grad_lin_l_weight, grad_lin_l_bias (no field with bias=False), grad_lin_r_weight.
-/// Python: sage_conv_backward(grad_out, x, edge_index, lin_l_weight, lin_r_weight, *, bias=True, device=None). Returns the outputs by name: grad_x (data), grad_lin_l_weight (data), grad_lin_l_bias (data), grad_lin_r_weight (data).
+/// Python: sage_conv_backward(grad_out, x, edge_index, lin_l_weight, lin_r_weight, *, bias=True, device=None). Returns the outputs by name: grad_x (data), grad_lin_l_weight (data), grad_lin_l_bias (data, when given), grad_lin_r_weight (data).
 inline Outputs sage_conv_backward(const Input &grad_out, const Input &x, const Input &edge_index, const Input &lin_l_weight, const Input &lin_r_weight, const sage_conv_backward_params &params = sage_conv_backward_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("neuralops.sage_conv_backward");  // found once per process
     static const char *const names[] = {"grad_out", "x", "edge_index", "lin_l_weight", "lin_r_weight"};
@@ -7858,7 +7858,7 @@ struct gat_conv_backward_params {
 };
 
 /// The gradients of gat_conv: grad_x, grad_weight, grad_att_src, grad_att_dst (each (1, heads, out_channels)), grad_bias (no field with bias=False).
-/// Python: gat_conv_backward(grad_out, x, edge_index, weight, att_src, att_dst, *, bias=True, heads=1, concat=True, negative_slope=0.2, add_self_loops=True, device=None). Returns the outputs by name: grad_x (data), grad_weight (data), grad_att_src (data), grad_att_dst (data), grad_bias (data).
+/// Python: gat_conv_backward(grad_out, x, edge_index, weight, att_src, att_dst, *, bias=True, heads=1, concat=True, negative_slope=0.2, add_self_loops=True, device=None). Returns the outputs by name: grad_x (data), grad_weight (data), grad_att_src (data), grad_att_dst (data), grad_bias (data, when given).
 inline Outputs gat_conv_backward(const Input &grad_out, const Input &x, const Input &edge_index, const Input &weight, const Input &att_src, const Input &att_dst, const gat_conv_backward_params &params = gat_conv_backward_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("neuralops.gat_conv_backward");  // found once per process
     static const char *const names[] = {"grad_out", "x", "edge_index", "weight", "att_src", "att_dst"};
@@ -8745,7 +8745,7 @@ struct layer_norm_backward_params {
 };
 
 /// Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias.
-/// Python: layer_norm_backward(dy, x, normalized_shape=None, weight=None, bias=None, eps=1e-05, numeric_mode=None, *, device=None). Returns the outputs by name: dx (data), dweight (data), dbias (data).
+/// Python: layer_norm_backward(dy, x, normalized_shape=None, weight=None, bias=None, eps=1e-05, numeric_mode=None, *, device=None). Returns the outputs by name: dx (data), dweight (data, when given), dbias (data, when given).
 inline Outputs layer_norm_backward(const Input &dy, const Input &x, const Input &weight = Input(), const Input &bias = Input(), const layer_norm_backward_params &params = layer_norm_backward_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("layer_norm_backward");  // found once per process
     static const char *const names[] = {"dy", "x", "weight", "bias"};
@@ -9073,7 +9073,7 @@ struct predict_gaussian_process_params {
 };
 
 /// Predict with a fitted GaussianProcessRegressor, cross-covariance rows computed across GPUs: the mean, and with return_std the predictive standard deviation from the same query.
-/// Python: predict_gaussian_process(estimator, X, *, devices=(0,), return_std=False). Returns the outputs by name: mean (data), std (data).
+/// Python: predict_gaussian_process(estimator, X, *, devices=(0,), return_std=False). Returns the outputs by name: mean (data), std (data, when given).
 inline Outputs predict_gaussian_process(const Input &X, const predict_gaussian_process_params &params = predict_gaussian_process_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("parallel_classical.predict_gaussian_process");  // found once per process
     static const char *const names[] = {"X"};

@@ -7221,7 +7221,7 @@ def auc(x, y, *, device=_FD_F_metrics_auc[0]):
     """
     return _function_call(_F_metrics_auc, (('x', _flat(x)), ('y', _flat(y))), (('device', device, _FD_F_metrics_auc[0]),))
 
-_F_metrics_roc_curve = _Function('metrics.roc_curve', {})
+_F_metrics_roc_curve = _Function('metrics.roc_curve', {}, omits=('fpr', 'tpr', 'thresholds'))
 _FD_F_metrics_roc_curve = (None, True, None, None)
 
 
@@ -7503,7 +7503,7 @@ def roc_auc_score(y_true, y_score, *, average=_FD_F_metrics_roc_auc_score[0], sa
     """
     return _function_call(_F_metrics_roc_auc_score, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight), ('labels', labels)), (('average', average, _FD_F_metrics_roc_auc_score[0]), ('max_fpr', max_fpr, _FD_F_metrics_roc_auc_score[1]), ('multi_class', multi_class, _FD_F_metrics_roc_auc_score[2]), ('numeric_mode', numeric_mode, _FD_F_metrics_roc_auc_score[3]), ('device', device, _FD_F_metrics_roc_auc_score[4])))
 
-_F_metrics_precision_recall_curve = _Function('metrics.precision_recall_curve', {})
+_F_metrics_precision_recall_curve = _Function('metrics.precision_recall_curve', {}, omits=('precision', 'recall', 'thresholds'))
 _FD_F_metrics_precision_recall_curve = (None, False, None, None)
 
 
@@ -8596,7 +8596,7 @@ def scorer_call(scoring, estimator, X, y, sample_weight=None, *, device=_FD_F_mo
     """
     return _function_call(_F_model_selection_scorer_call, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('scoring', scoring, _REQUIRED), ('estimator', estimator, _REQUIRED), ('device', device, _FD_F_model_selection_scorer_call[0])))
 
-_F_model_selection_cross_validate = _Function('model_selection.cross_validate', {}, result_object=True, list_outputs={'indices_train': 'indices_train.', 'indices_test': 'indices_test.'}, sizes_outputs=('estimator_family', 'indices_test_ends', 'indices_train_ends'), python_result='dict', forms={'estimator': {'state_family': 'estimator_family'}, 'indices_train': {'split_ends': True, 'python_in': ['indices', 'train']}, 'indices_test': {'split_ends': True, 'python_in': ['indices', 'test']}})
+_F_model_selection_cross_validate = _Function('model_selection.cross_validate', {}, result_object=True, omits=('test_score', 'train_score'), list_outputs={'indices_train': 'indices_train.', 'indices_test': 'indices_test.'}, sizes_outputs=('estimator_family', 'indices_test_ends', 'indices_train_ends'), python_result='dict', forms={'estimator': {'state_family': 'estimator_family'}, 'indices_train': {'split_ends': True, 'python_in': ['indices', 'train']}, 'indices_test': {'split_ends': True, 'python_in': ['indices', 'test']}})
 _FD_F_model_selection_cross_validate = (None, None, None, False, False, False, (float('nan')), None)
 
 
@@ -9853,7 +9853,7 @@ def layer_norm_forward(x, normalized_shape=_FD_F_layer_norm_forward[0], weight=N
     """
     return _function_call(_F_layer_norm_forward, (('x', x), ('weight', weight), ('bias', bias)), (('normalized_shape', normalized_shape, _FD_F_layer_norm_forward[0]), ('eps', eps, _FD_F_layer_norm_forward[1]), ('numeric_mode', numeric_mode, _FD_F_layer_norm_forward[2]), ('device', device, _FD_F_layer_norm_forward[3])))
 
-_F_layer_norm_backward = _Function('layer_norm_backward', {})
+_F_layer_norm_backward = _Function('layer_norm_backward', {}, omits=('dweight', 'dbias'), forms={'dweight': {'optional': True}, 'dbias': {'optional': True}})
 _FD_F_layer_norm_backward = (None, 1e-05, None, None)
 
 
