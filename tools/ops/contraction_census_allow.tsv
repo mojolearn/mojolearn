@@ -55,24 +55,8 @@ metrics::msel_scorer_run::_ndarray_words(*	N (w95-census-a 2026-12-14): metrics/
 metrics::msel_scorer_run::msel_scorer_value(*	E/N (w95-census-a 2026-12-14): msel_scorer_run.mojo:822 `Int(fraction * count + 0.5)` recovers the integer match count (fraction = m / n correctly rounded: |fraction n - m| <= m 2^-53 < 0.5), the same fused or not; or the inlined _ndarray_words of the error text at :917 (N)
 recipe::recipe_data::_gen_sequence(*	E (w95-census-a 2026-12-14): randstreams/numpy_pcg64.mojo:220-221 log1p64(-next_double()): next_double is a 53-bit integer times 2^-53 (:203), exact, so `1.0 + x` (core/tails64.mojo:272) is the same fused or not; every other product is pinned_mul_f64
 # lane w95-census-c (2026-12-14): units nbr, series. Every entry: the only bare product of the site is an EXACT one.
-x_neighbors::spatial_host::*ss_host_run*S=43	E: x_prep/markers.mojo:150 _f32 hi*2^24+lo (hi,lo < 2^24 integers: the product is exact, fused or not the same word); every other op of spatial_autocorr.mojo _sa_sfin is a pinned prim (w95-census-c, 2026-12-14)
-x_neighbors::spatial_host::*ss_host_run*S=44	E: _f32 (x_prep/markers.mojo:150, exact scaling by 2^24) in spatial_autocorr.mojo _sa_acc; the Welford ops are pinned prims (w95-census-c, 2026-12-14)
-x_neighbors::spatial_host::*ss_host_run*S=45	E: _f32 (x_prep/markers.mojo:150, exact) in spatial_autocorr.mojo _sa_result; moments, tails, gammaincc are pinned prims (w95-census-c, 2026-12-14)
-x_neighbors::spatial_host::*ss_host_run*S=72	E: _f32 (x_prep/markers.mojo:150, exact) in spatial_ripley.mojo _rp_stat_of (w95-census-c, 2026-12-14)
-x_neighbors::spatial_host::*ss_host_run*S=73	E: _f32 (x_prep/markers.mojo:150, exact) in spatial_ripley.mojo _rp_stat_of via _rp_stat_sim (w95-census-c, 2026-12-14)
-x_neighbors::spatial_host::*ss_host_run*S=74	E: _f32 (x_prep/markers.mojo:150, exact) in spatial_ripley.mojo _rp_pval (w95-census-c, 2026-12-14)
-x_neighbors::spatial_host::*ss_host_run*S=84	E: _f32 (x_prep/markers.mojo:150, exact) in spatial_nhood.mojo NH_ACC (lines 298-315) (w95-census-c, 2026-12-14)
-x_neighbors::spatial_host::*ss_host_run*S=92	E: _f32 (x_prep/markers.mojo:150, exact) in spatial_nhood.mojo CO_TOT (line 423) (w95-census-c, 2026-12-14)
-x_neighbors_spatial_dev_ss_ker6A6A6A6A_2b3ea2ee5b613a2c	E: spatial_dev.mojo ss_kernel (spatial_stats.mojo ss_item stages): every float op is a pinned x_prep prim except _f32 (x_prep/markers.mojo:150, an exact scaling by 2^24); hash not mapped to its stage (no line map), all five stage modules read (w95-census-c, 2026-12-14)
-x_neighbors_spatial_dev_ss_ker6A6A6A6A_4924fd570b53dfd4	E: as the ss_kernel entry above (_f32 exact scaling) (w95-census-c, 2026-12-14)
-x_neighbors_spatial_dev_ss_ker6A6A6A6A_5db1c6cac671cdb9	E: as the ss_kernel entry above (_f32 exact scaling) (w95-census-c, 2026-12-14)
-x_neighbors_spatial_dev_ss_ker6A6A6A6A_6a72024a94415a69	E: as the ss_kernel entry above (_f32 exact scaling) (w95-census-c, 2026-12-14)
-x_neighbors_spatial_dev_ss_ker6A6A6A6A_8be1b704b85f33e6	E: as the ss_kernel entry above (_f32 exact scaling) (w95-census-c, 2026-12-14)
-x_neighbors_spatial_dev_ss_ker6A6A6A6A_8ebe854ed9581a72	E: as the ss_kernel entry above (_f32 exact scaling) (w95-census-c, 2026-12-14)
-x_neighbors_spatial_dev_ss_ker6A6A6A6A_a20dcd9682c7076e	E: as the ss_kernel entry above (_f32 exact scaling) (w95-census-c, 2026-12-14)
-x_neighbors_spatial_dev_ss_ker6A6A6A6A_a7e76443dee5c596	E: as the ss_kernel entry above (_f32 exact scaling) (w95-census-c, 2026-12-14)
-x_neighbors_spatial_dev_ss_ker6A6A6A6A_b3fd3ba941ef6a04	E: as the ss_kernel entry above (_f32 exact scaling) (w95-census-c, 2026-12-14)
-x_neighbors_spatial_dev_ss_ker6A6A6A6A_e1620c140a846e74	E: as the ss_kernel entry above (_f32 exact scaling) (w95-census-c, 2026-12-14)
-x_neighbors_spatial_dev_ss_ker6A6A6A6A_f961edf4d2dae717	E: as the ss_kernel entry above (_f32 exact scaling) (w95-census-c, 2026-12-14)
+# (audit w95a-census-cd, 2026-12-14: the 19 x_neighbors ss_host_run / ss_kernel entries that rested on markers `_f32`
+# are removed: lane w95-census-d wrote `_f32` as an explicit fma, so those sites should vanish; an allow entry left
+# here would hide any OTHER fusion that keeps one of them a site at the next census.)
 *tsa::auto_arima_search::_ic_fold*	E: core/hotpath_impl.mojo:896 / :932 ic = -2 llf + pen: -2 x is exact (float32: an overflowing 2x is inf fused or not, |pen| a criterion penalty far below 2^104; float64 from a float32 llf never overflows) (w95-census-c, 2026-12-14)
 tsa_ic_min_device__ic_min_f32_6A6A6A6A_ca9f66a116157355	E: tsa/ic_min_device.mojo:71 -2 ftz(llf) + pen: the product by -2 is exact (an overflowing product is inf fused or not) (w95-census-c, 2026-12-14)
