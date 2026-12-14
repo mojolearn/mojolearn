@@ -3,7 +3,6 @@ import copy
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 
 import pytest
 
@@ -121,20 +120,8 @@ def test_unbounded_parameters_and_failed_nonfinite_scores_are_preserved(repo, tm
     assert original['races']['example']['status'] == 'failed'
 
 
-def test_campaign_retains_partial_results_and_excludes_controller_secrets(repo, tmp_path):
-    out = tmp_path / 'evidence'
-    path = write(out / 'nvidia/boards/one.json', board())
-    journal = {'status': 'needs-attention', 'vendors': {'nvidia': {'status': 'running', 'completed': 1}}}
-    config = dict(repo=str(repo), out=str(out), source_commit='b'*40,
-        vendors=[dict(vendor='nvidia'), dict(vendor='amd')],
-        r2_credentials='secret-path', provider_env={'TOKEN': 'secret-value'})
-    assert len(R.retain_campaign(config, journal)) == 1
-    result = saved(repo, 'measurements', 'campaign-nvidia')
-    assert result['controller']['status'] == 'needs-attention'
-    assert result['vendor']['status'] == 'running'
-    assert result['boards']['one.json']['original_sha256'] == R.digest(path)
-    assert 'secret' not in json.dumps(result)
-    assert not (repo/'docs/measurements/latest/auto/campaign-amd.json').exists()
+# The campaign retention and controller tests went with tools/run_full_do_measurements.py (agent task w220,
+# 2026-12-14; recoverable at e92db45fb2).
 
 
 # The identity-column retention tests (retain_identity and its verifier companions) went with retain_identity, which
@@ -148,49 +135,5 @@ def test_symlink_cannot_redirect_repository_writes(repo, tmp_path):
     assert not (tmp_path/'verification').exists() and not (tmp_path/'tests').exists()
 
 
-def test_controller_collects_failure_without_provisioning_or_running_a_campaign(repo, tmp_path):
-    import run_full_do_measurements as controller
-    state = tmp_path/'state'
-    state.mkdir()
-    (state/'state.env').write_text('POD_ID=another-owner\n')
-    config = dict(repo=str(repo), out=str(tmp_path/'out'), source_commit='b'*40,
-                  vendors=[dict(vendor='nvidia', state_dir=str(state), expected_id='our-id')])
-    with pytest.raises(RuntimeError, match='owned box identity changed'):
-        controller.run(config)
-    result = saved(repo, 'measurements', 'campaign-nvidia')
-    assert result['controller']['status'] == 'needs-attention'
-    assert result['boards'] == {}
-
-
 # The neural-provider, api-endpoint and light verifier runner tests went with those runners (deleted; at 838ad63a2e).
 
-
-def test_opt_in_campaign_publish_excludes_unrelated_staged_edits(repo, tmp_path):
-    from run_full_do_measurements import publish_campaign
-    def git(*args):
-        return subprocess.check_output(['git', *args], cwd=repo, stderr=subprocess.STDOUT, text=True).strip()
-    git('init', '-b', 'main')
-    git('config', 'user.name', 'Retention test')
-    git('config', 'user.email', 'retention@example.invalid')
-    (repo/'source.py').write_text('original\n')
-    board = write(repo/'bench/results/bench_board/main-nvidia/board.json', {'status': 'old'})
-    git('add', '.')
-    git('commit', '-m', 'fixture')
-    remote = tmp_path/'remote.git'
-    git('init', '--bare', str(remote))
-    git('remote', 'add', 'origin', str(remote))
-    (repo/'source.py').write_text('unrelated staged change\n')
-    git('add', 'source.py')
-    write(board, {'status': 'complete'})
-    summary = R.retain('measurements', 'campaign-nvidia', {'status': 'complete'})
-    config = dict(repo=str(repo), source_commit='b'*40, vendors=[dict(board_column='nvidia')])
-    def command(argv, log):
-        subprocess.run(argv, cwd=repo, check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    publish_campaign(config, [summary], command)
-    assert git('diff', '--cached', '--name-only') == 'source.py'
-    assert git('show', 'HEAD:source.py') == 'original'
-    assert json.loads(git('show', 'HEAD:' + str(summary.relative_to(repo))))['results']['status'] == 'complete'
-    assert git('rev-parse', 'HEAD') == git('--git-dir', str(remote), 'rev-parse', 'main')
-    git('switch', '-c', 'development')
-    with pytest.raises(RuntimeError, match='requires the main branch'):
-        publish_campaign(config, [summary], command)

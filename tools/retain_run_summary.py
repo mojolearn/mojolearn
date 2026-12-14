@@ -17,7 +17,6 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_SUMMARY_BYTES = 4 * 1024 * 1024
-MAX_BOARD_BYTES = 64 * 1024 * 1024
 
 
 def repository(repo=None):
@@ -180,24 +179,8 @@ def retain_board(out, board, *, smoke=False, exit_code=None, repo=None):
     return retain('measurements', stream, payload, repo)
 
 
-def retain_campaign(config, journal):
-    out = Path(config['out'])
-    paths = []
-    for vendor in config['vendors']:
-        name = vendor['vendor']
-        if name not in journal.get('vendors', {}):
-            continue
-        boards, contexts = {}, {}
-        for path in sorted((out / name / 'boards').glob('*.json')):
-            boards[path.name] = compact_board(read_json(path, MAX_BOARD_BYTES), contexts)
-            boards[path.name]['original_sha256'] = digest(path)
-        payload = dict(source_directory=str(out.resolve()),
-            config=pick(config, 'source_commit version data_keys'),
-            controller=pick(journal, 'source_commit started finished stopped status error'),
-            vendor=journal.get('vendors', {}).get(name, {'status': 'not-started'}),
-            boards=boards, contexts=contexts)
-        paths.append(retain('measurements', 'campaign-' + name, payload, config['repo']))
-    return paths
+# retain_campaign (the campaign-<vendor> stream of tools/run_full_do_measurements.py) went with that controller
+# (agent task w220, 2026-12-14; recoverable at e92db45fb2).
 
 
 def retain_verification(producer, reports, *, metadata=None, repo=None):
