@@ -537,3 +537,19 @@ test_that("sce_run refuses a value that is not a SingleCellExperiment, naming th
 test_that("print names the estimator and says when it is not fitted", {
   expect_output(print(standard_scaler()), "StandardScaler.*not fitted")
 })
+
+# THE VERIFY'S FORMS: the verify entry (the glue's ml_verify, the generated verify()'s one call) sends every lane and the
+# tamper flag as given and reads every row of the report and of the coverage (the stub's canned two-lane report)
+test_that("the verify call and its rows", {
+  for (flags in c(0L, 1L)) {
+    cols <- .Call(mojolearn:::C_ml_verify, FALSE, flags)
+    rec <- stub_call("stub.last")$call
+    expect_true(startsWith(rec, sprintf("verify_run lane=-1 flags=%d", flags)), info = rec)
+    expect_identical(as.character(cols$lane), c("StubEstimator", "stub.function"))
+    expect_equal(as.numeric(cols$outcome), c(0, flags))
+    expect_length(cols$digest, 2L)
+  }
+  cov <- .Call(mojolearn:::C_ml_verify, TRUE, 0L)
+  expect_true(startsWith(stub_call("stub.last")$call, "verify_coverage"))
+  expect_identical(as.character(cov$name), "StubEstimator")
+})
