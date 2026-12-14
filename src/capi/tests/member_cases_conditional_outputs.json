@@ -1,0 +1,211 @@
+{
+ "source": "Outputs that exist only under a setting (2026-12-14): every public function whose schema output exists for some calls only (core/schema/functions: \"when\" on a param's packed int, \"entry_omits\" where only the entry knows), called through the C functions with the setting off and on. Each case states the outputs that must be ABSENT (version 2 `absent`) as well as the ones present. The defect these cases hold: cross_validate with return_train_score left False raised \"KeyError: mojolearn core: the result has no field 'train_score'\" in the Python adapter (the core did not mark the output absent, and the adapter refuses a missing unmarked field); learning_curve without return_times, predict_gaussian_process without return_std, layer_norm_backward without weight / bias, the conv backwards with bias=False and roc_curve / precision_recall_curve on a zero-weight class failed the same way.",
+ "note": "Values by hand: a regressor's cv=k folds are contiguous blocks of rows (model_selection.default_folds), so with 10 rows and cv=2 fold 0 tests rows 0-4 and trains on rows 5-9. Scores are checked for shape and finiteness only (their values are the estimator's, covered by its own cases). The gcn / sage / gat backward arrays are the schema's own conformance cases (core/schema/functions/neuralops.json); gcn's values are its definition (grad_x [1, 0], grad_weight [1]).",
+ "cases": [
+  {"name": "cross_validate_defaults_regressor",
+   "fixture": "cross_validate(Ridge(alpha=0.5), X, y): every setting at its default (cv None: five folds of two rows; one scorer, r2; return_train_score, return_estimator, return_indices False): fit_time, score_time, test_score of five folds; train_score, estimator, indices absent",
+   "calls": [
+    {"make": {"estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}]}, "as": "$r"},
+    {"function": "model_selection.cross_validate", "values": [{"key": "estimator", "ref": "$r"}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 2, 2, 5, 5, 5, 6, 6, 6, 6, 5, 3, 3]},
+                {"key": "y", "dtype": "F32", "rows": 10, "cols": 0, "data": [0, 1, 1, 2, 4, 10, 11, 12, 11, 6]}],
+     "expect": [{"of": "fit_time", "shape": [5]}, {"of": "score_time", "shape": [5]},
+                {"of": "test_score", "shape": [5]}, {"of": "test_score", "finite": true},
+                {"of": "train_score", "absent": true}, {"of": "estimator", "absent": true},
+                {"of": "indices_train", "absent": true}, {"of": "indices_test", "absent": true}]}
+   ]},
+
+  {"name": "cross_validate_defaults_classifier",
+   "fixture": "the reported call: cross_validate(GradientBoostingClassifier(n_estimators=5), X, y) with float32 0 / 1 labels, every setting at its default (stratified five folds, accuracy); then the same with error_score='raise', n_jobs=1 and scoring='neg_log_loss', each with return_train_score left False",
+   "calls": [
+    {"make": {"estimator": "GradientBoostingClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 5}]}, "as": "$g"},
+    {"function": "model_selection.cross_validate", "values": [{"key": "estimator", "ref": "$g"}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [0, 0, 5, 5, 0, 1, 5, 6, 1, 0, 6, 5, 1, 1, 6, 6, 0, 2, 6, 7]},
+                {"key": "y", "dtype": "F32", "rows": 10, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}],
+     "expect": [{"of": "fit_time", "shape": [5]}, {"of": "test_score", "shape": [5]}, {"of": "test_score", "finite": true},
+                {"of": "train_score", "absent": true}, {"of": "estimator", "absent": true},
+                {"of": "indices_train", "absent": true}, {"of": "indices_test", "absent": true}]},
+    {"function": "model_selection.cross_validate",
+     "values": [{"key": "estimator", "ref": "$g"}, {"key": "error_score", "kind": "str", "text": "raise"}, {"key": "n_jobs", "kind": "int", "integer": 1}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [0, 0, 5, 5, 0, 1, 5, 6, 1, 0, 6, 5, 1, 1, 6, 6, 0, 2, 6, 7]},
+                {"key": "y", "dtype": "F32", "rows": 10, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}],
+     "expect": [{"of": "test_score", "shape": [5]}, {"of": "train_score", "absent": true}]},
+    {"function": "model_selection.cross_validate",
+     "values": [{"key": "estimator", "ref": "$g"}, {"key": "scoring", "kind": "str", "text": "neg_log_loss"}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [0, 0, 5, 5, 0, 1, 5, 6, 1, 0, 6, 5, 1, 1, 6, 6, 0, 2, 6, 7]},
+                {"key": "y", "dtype": "F32", "rows": 10, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}],
+     "expect": [{"of": "test_score", "shape": [5]}, {"of": "test_score", "finite": true}, {"of": "train_score", "absent": true}]}
+   ]},
+
+  {"name": "cross_validate_return_train_score",
+   "fixture": "cross_validate(Ridge(alpha=0.5), X, y, cv=2, return_train_score=True): train_score of two folds present; estimator and indices still absent",
+   "calls": [
+    {"make": {"estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}]}, "as": "$r"},
+    {"function": "model_selection.cross_validate",
+     "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "return_train_score", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 2, 2, 5, 5, 5, 6, 6, 6, 6, 5, 3, 3]},
+                {"key": "y", "dtype": "F32", "rows": 10, "cols": 0, "data": [0, 1, 1, 2, 4, 10, 11, 12, 11, 6]}],
+     "expect": [{"of": "test_score", "shape": [2]}, {"of": "train_score", "shape": [2]}, {"of": "train_score", "finite": true},
+                {"of": "estimator", "absent": true}, {"of": "indices_train", "absent": true}, {"of": "indices_test", "absent": true}]}
+   ]},
+
+  {"name": "cross_validate_return_estimator",
+   "fixture": "cross_validate(Ridge(alpha=0.5), X, y, cv=2, return_estimator=True): two fitted estimators (new states the caller owns), the first one predicting all ten rows; train_score and indices absent",
+   "calls": [
+    {"make": {"estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}]}, "as": "$r"},
+    {"function": "model_selection.cross_validate",
+     "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "return_estimator", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 2, 2, 5, 5, 5, 6, 6, 6, 6, 5, 3, 3]},
+                {"key": "y", "dtype": "F32", "rows": 10, "cols": 0, "data": [0, 1, 1, 2, 4, 10, 11, 12, 11, 6]}],
+     "expect": [{"of": "estimator", "count": 2}, {"of": "test_score", "shape": [2]},
+                {"of": "train_score", "absent": true}, {"of": "indices_train", "absent": true}, {"of": "indices_test", "absent": true}],
+     "states": [{"of": "estimator", "at": 0, "as": "$fold0"}]},
+    {"method": "predict", "on": "$fold0",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 2, 2, 5, 5, 5, 6, 6, 6, 6, 5, 3, 3]}],
+     "expect": [{"count": 10}, {"finite": true}]}
+   ]},
+
+  {"name": "cross_validate_return_indices",
+   "fixture": "cross_validate(Ridge(alpha=0.5), X, y, cv=2, return_indices=True): each fold's rows (contiguous folds of a regressor: fold 0 tests rows 0-4 and trains on 5-9, fold 1 the reverse); train_score and estimator absent",
+   "calls": [
+    {"make": {"estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}]}, "as": "$r"},
+    {"function": "model_selection.cross_validate",
+     "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "return_indices", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 2, 2, 5, 5, 5, 6, 6, 6, 6, 5, 3, 3]},
+                {"key": "y", "dtype": "F32", "rows": 10, "cols": 0, "data": [0, 1, 1, 2, 4, 10, 11, 12, 11, 6]}],
+     "expect": [{"of": "indices_test.0", "values": [0, 1, 2, 3, 4]}, {"of": "indices_train.0", "values": [5, 6, 7, 8, 9]},
+                {"of": "indices_test.1", "values": [5, 6, 7, 8, 9]}, {"of": "indices_train.1", "values": [0, 1, 2, 3, 4]},
+                {"of": "train_score", "absent": true}, {"of": "estimator", "absent": true}]}
+   ]},
+
+  {"name": "cross_validate_several_scorers",
+   "fixture": "cross_validate(GradientBoostingClassifier(n_estimators=5), X, y, scoring=['accuracy', 'neg_log_loss'], return_train_score=True) (the C form: the names joined by chr(31)): the core writes test_<name> and train_<name> for each scorer and no test_score or train_score, so both are absent",
+   "calls": [
+    {"make": {"estimator": "GradientBoostingClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 5}]}, "as": "$g"},
+    {"function": "model_selection.cross_validate",
+     "values": [{"key": "estimator", "ref": "$g"}, {"key": "scoring", "kind": "str", "text": "accuracy\u001fneg_log_loss"}, {"key": "return_train_score", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [0, 0, 5, 5, 0, 1, 5, 6, 1, 0, 6, 5, 1, 1, 6, 6, 0, 2, 6, 7]},
+                {"key": "y", "dtype": "F32", "rows": 10, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}],
+     "expect": [{"of": "fit_time", "shape": [5]}, {"of": "test_score", "absent": true}, {"of": "train_score", "absent": true}]}
+   ]},
+
+  {"name": "learning_curve_return_times",
+   "fixture": "learning_curve(Ridge(alpha=0.5), X, y, train_sizes=[2, 3], cv=2): return_times left False answers (train_sizes_abs, train_scores, test_scores) and no fit_times / score_times; with return_times=True both are (2 sizes, 2 folds)",
+   "calls": [
+    {"make": {"estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}]}, "as": "$r"},
+    {"function": "model_selection.learning_curve",
+     "values": [{"key": "estimator", "ref": "$r"}, {"key": "train_sizes", "kind": "integers", "integers": [2, 3]}, {"key": "cv", "kind": "int", "integer": 2}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]},
+                {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 1, 2, 10, 11, 11, 12]}],
+     "expect": [{"of": "train_sizes_abs", "values": [2, 3]}, {"of": "train_scores", "shape": [2, 2]}, {"of": "test_scores", "shape": [2, 2]},
+                {"of": "fit_times", "absent": true}, {"of": "score_times", "absent": true}]},
+    {"function": "model_selection.learning_curve",
+     "values": [{"key": "estimator", "ref": "$r"}, {"key": "train_sizes", "kind": "integers", "integers": [2, 3]}, {"key": "cv", "kind": "int", "integer": 2},
+                {"key": "return_times", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]},
+                {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 1, 2, 10, 11, 11, 12]}],
+     "expect": [{"of": "train_sizes_abs", "values": [2, 3]}, {"of": "fit_times", "shape": [2, 2]}, {"of": "fit_times", "finite": true},
+                {"of": "score_times", "shape": [2, 2]}, {"of": "score_times", "finite": true}]}
+   ]},
+
+  {"name": "predict_gaussian_process_return_std",
+   "fixture": "parallel_classical.predict_gaussian_process on a GaussianProcessRegressor fitted on six rows (GPU only, as the function): return_std left False answers the mean and no std; return_std=True answers both, six values each",
+   "column": "gpu",
+   "calls": [
+    {"make": {"estimator": "GaussianProcessRegressor"}, "as": "$gp"},
+    {"method": "fit", "on": "$gp", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 3, 4, 5]},
+                                             {"key": "y", "dtype": "F32", "rows": 6, "cols": 0, "data": [0, 1, 4, 9, 16, 25]}]},
+    {"function": "parallel_classical.predict_gaussian_process", "values": [{"key": "estimator", "ref": "$gp"}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 3, 4, 5]}],
+     "expect": [{"of": "mean", "count": 6}, {"of": "mean", "finite": true}, {"of": "std", "absent": true}]},
+    {"function": "parallel_classical.predict_gaussian_process",
+     "values": [{"key": "estimator", "ref": "$gp"}, {"key": "return_std", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 3, 4, 5]}],
+     "expect": [{"of": "mean", "count": 6}, {"of": "std", "count": 6}, {"of": "std", "finite": true}]}
+   ]},
+
+  {"name": "layer_norm_backward_weight_and_bias",
+   "fixture": "layer_norm_backward(dy, x, normalized_shape=2) of a 2 x 2 x: without weight and bias dx only (dweight, dbias absent); with a weight dweight too; with both all three",
+   "calls": [
+    {"function": "layer_norm_backward", "values": [{"key": "normalized_shape", "kind": "int", "integer": 2}],
+     "arrays": [{"key": "dy", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 2, 3, 5]}],
+     "expect": [{"of": "dx", "count": 4}, {"of": "dx", "finite": true}, {"of": "dweight", "absent": true}, {"of": "dbias", "absent": true}]},
+    {"function": "layer_norm_backward", "values": [{"key": "normalized_shape", "kind": "int", "integer": 2}],
+     "arrays": [{"key": "dy", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 2, 3, 5]},
+                {"key": "weight", "dtype": "F32", "shape": [2], "data": [1, 1]}],
+     "expect": [{"of": "dx", "count": 4}, {"of": "dweight", "count": 2}, {"of": "dweight", "finite": true}, {"of": "dbias", "absent": true}]},
+    {"function": "layer_norm_backward", "values": [{"key": "normalized_shape", "kind": "int", "integer": 2}],
+     "arrays": [{"key": "dy", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 2, 3, 5]},
+                {"key": "weight", "dtype": "F32", "shape": [2], "data": [1, 1]}, {"key": "bias", "dtype": "F32", "shape": [2], "data": [0, 0]}],
+     "expect": [{"of": "dx", "count": 4}, {"of": "dweight", "count": 2}, {"of": "dbias", "count": 2}, {"of": "dbias", "finite": true}]}
+   ]},
+
+  {"name": "gcn_conv_backward_bias",
+   "fixture": "neuralops.gcn_conv_backward on the schema case (edge 0 -> 1, x [1, 1], W [[1]], grad_out [1, 1], normalize=False): bias left True answers grad_bias [2]; bias=False answers grad_x [1, 0] and grad_weight [1] and no grad_bias",
+   "calls": [
+    {"function": "neuralops.gcn_conv_backward", "values": [{"key": "normalize", "kind": "bool", "integer": 0}],
+     "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 1]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 1]},
+                {"key": "edge_index", "dtype": "I32", "rows": 2, "cols": 1, "data": [0, 1]}, {"key": "weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}],
+     "expect": [{"of": "grad_bias", "values": [2]}]},
+    {"function": "neuralops.gcn_conv_backward", "values": [{"key": "normalize", "kind": "bool", "integer": 0}, {"key": "bias", "kind": "bool", "integer": 0}],
+     "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 1]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 1]},
+                {"key": "edge_index", "dtype": "I32", "rows": 2, "cols": 1, "data": [0, 1]}, {"key": "weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}],
+     "expect": [{"of": "grad_x", "values": [1, 0]}, {"of": "grad_weight", "values": [1]}, {"of": "grad_bias", "absent": true}]}
+   ]},
+
+  {"name": "sage_conv_backward_bias",
+   "fixture": "neuralops.sage_conv_backward on the schema's verify arrays (edge 0 -> 1, x [1, 2], lin_l_weight [[0.5]], lin_r_weight [[2]], grad_out [1, 1]): bias left True answers grad_lin_l_bias (one value); bias=False answers no grad_lin_l_bias",
+   "calls": [
+    {"function": "neuralops.sage_conv_backward",
+     "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 1]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 2]},
+                {"key": "edge_index", "dtype": "I32", "rows": 2, "cols": 1, "data": [0, 1]}, {"key": "lin_l_weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.5]},
+                {"key": "lin_r_weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [2]}],
+     "expect": [{"of": "grad_lin_l_bias", "count": 1}, {"of": "grad_lin_l_bias", "finite": true}]},
+    {"function": "neuralops.sage_conv_backward", "values": [{"key": "bias", "kind": "bool", "integer": 0}],
+     "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 1]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 2]},
+                {"key": "edge_index", "dtype": "I32", "rows": 2, "cols": 1, "data": [0, 1]}, {"key": "lin_l_weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.5]},
+                {"key": "lin_r_weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [2]}],
+     "expect": [{"of": "grad_x", "count": 2}, {"of": "grad_lin_l_weight", "count": 1}, {"of": "grad_lin_r_weight", "count": 1}, {"of": "grad_lin_l_bias", "absent": true}]}
+   ]},
+
+  {"name": "gat_conv_backward_bias",
+   "fixture": "neuralops.gat_conv_backward on the schema's verify arrays (edges 0 -> 1 and 1 -> 0, x [1, 2], W [[1.5]], att_src [0.5], att_dst [-0.25], grad_out [1, -1]): bias left True answers grad_bias (one value); bias=False answers no grad_bias",
+   "calls": [
+    {"function": "neuralops.gat_conv_backward",
+     "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, -1]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 2]},
+                {"key": "edge_index", "dtype": "I32", "rows": 2, "cols": 2, "data": [0, 1, 1, 0]}, {"key": "weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.5]},
+                {"key": "att_src", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.5]}, {"key": "att_dst", "dtype": "F32", "rows": 1, "cols": 0, "data": [-0.25]}],
+     "expect": [{"of": "grad_bias", "count": 1}, {"of": "grad_bias", "finite": true}]},
+    {"function": "neuralops.gat_conv_backward", "values": [{"key": "bias", "kind": "bool", "integer": 0}],
+     "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, -1]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 2]},
+                {"key": "edge_index", "dtype": "I32", "rows": 2, "cols": 2, "data": [0, 1, 1, 0]}, {"key": "weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.5]},
+                {"key": "att_src", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.5]}, {"key": "att_dst", "dtype": "F32", "rows": 1, "cols": 0, "data": [-0.25]}],
+     "expect": [{"of": "grad_x", "count": 2}, {"of": "grad_weight", "count": 1}, {"of": "grad_bias", "absent": true}]}
+   ]},
+
+  {"name": "roc_curve_zero_weight_class",
+   "fixture": "metrics.roc_curve(y_true [0, 1, 0, 1], y_score [0.1, 0.4, 0.35, 0.8]): fpr, tpr and thresholds of five points; with sample_weight [0, 1, 0, 1] the negative class has zero weight: no curve (all three absent; the RESULT keeps the notice 'No negative samples in y_true ...')",
+   "calls": [
+    {"function": "metrics.roc_curve",
+     "arrays": [{"key": "y_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.1, 0.4, 0.35, 0.8]}],
+     "expect": [{"of": "fpr", "finite": true}, {"of": "tpr", "finite": true}, {"of": "thresholds", "count": 5}]},
+    {"function": "metrics.roc_curve",
+     "arrays": [{"key": "y_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.1, 0.4, 0.35, 0.8]},
+                {"key": "sample_weight", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}],
+     "expect": [{"of": "fpr", "absent": true}, {"of": "tpr", "absent": true}, {"of": "thresholds", "absent": true}]}
+   ]},
+
+  {"name": "precision_recall_curve_zero_weight_class",
+   "fixture": "metrics.precision_recall_curve(y_true [0, 1, 0, 1], y_score [0.1, 0.4, 0.35, 0.8]) on the sample_weight route: weights [1, 1, 1, 1] answer the curve; weights [1, 0, 1, 0] leave the positive class zero weight: no curve (precision, recall and thresholds absent; the RESULT keeps the notice 'No positive class found in y_true ...')",
+   "calls": [
+    {"function": "metrics.precision_recall_curve",
+     "arrays": [{"key": "y_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.1, 0.4, 0.35, 0.8]},
+                {"key": "sample_weight", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 1, 1, 1]}],
+     "expect": [{"of": "precision", "finite": true}, {"of": "recall", "finite": true}]},
+    {"function": "metrics.precision_recall_curve",
+     "arrays": [{"key": "y_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.1, 0.4, 0.35, 0.8]},
+                {"key": "sample_weight", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 0, 1, 0]}],
+     "expect": [{"of": "precision", "absent": true}, {"of": "recall", "absent": true}, {"of": "thresholds", "absent": true}]}
+   ]}
+ ]
+}
