@@ -121,6 +121,128 @@ def test_named_values_of_each_kind():
     assert last_call() == rec  # the same record by the symbol
 
 
+# ---- THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and element dtype
+# must reach it in its words (a described array's bare MOJOLEARN_LAYOUT_STRIDED word read as float32)
+
+@pytest.mark.parametrize("a, word, shape", [
+    (np.array([[True, False, True], [False, True, True]]), "BOOL", "rank=2 shape=2x3"),
+    (np.array([[True, False, True], [False, True, True]])[:, ::2], "BOOL", "rank=2 shape=2x2"),
+    (np.ones((2, 3)), "F64", "rank=2 shape=2x3"),
+    (np.ones(4, dtype=np.float16), "F16", "rank=1 shape=4")], ids=["bool", "bool_strided", "f64", "f16"])
+def test_the_sizing_call_carries_each_arrays_rank_shape_and_dtype(a, word, shape):
+    call("stub.echo", (("a", a),))
+    got = line(call("stub.form"), "array a")
+    assert ("dtype=%s" % word) in got and shape in got, got
+
+
+# ---- KEYWORDS: absent against empty, a setting written 2 against 2.0, NaN bits, dictionaries
+
+def test_an_absent_keyword_against_an_empty_one():
+    rec = call("stub.echo", (("a", np.zeros(0)),))
+    assert "rank=1 shape=0" in line(rec, "array a")
+    assert "array b" not in rec
+    rec = call("stub.echo", values=(("items", []), ("nothing", None)))
+    assert "kind=NONE" not in line(rec, "value items") and "kind=NONE" in line(rec, "value nothing")
+    assert "value other" not in call("stub.echo", values=(("items", []),))
+
+
+def test_a_setting_written_2_and_one_written_2_0_keep_their_kinds():
+    rec = call("stub.echo", values=(("i", 2), ("f", 2.0)))
+    assert "kind=INT" in line(rec, "value i") and "integer=2" in line(rec, "value i")
+    assert "kind=FLOAT" in line(rec, "value f") and "number=2 " in line(rec, "value f")
+
+
+def test_nan_and_negative_zero_keep_their_bits():
+    import struct
+    payload = struct.unpack("<d", struct.pack("<Q", 0x7FF8000000000001))[0]
+    rec = call("stub.echo", values=(("nan", float("nan")), ("payload", payload), ("zero", -0.0)))
+    assert "bits=7ff8000000000000" in line(rec, "value nan")
+    assert "bits=7ff8000000000001" in line(rec, "value payload")
+    assert "bits=8000000000000000" in line(rec, "value zero")
+
+
+def test_a_dictionary_of_numeric_keys_and_one_of_number_values():
+    rec = call("stub.echo", values=(("numeric", {1: 0.5, 2: 1.5}), ("numbers", {"a": 1.0, "b": 2.0})))
+    assert "map=n:1=n:0.5;n:2=n:1.5;" in line(rec, "value numeric")
+    got = line(rec, "value numbers")
+    assert "map=t:a=n:1;t:b=n:2;" in got and "=t:" not in got.split("map=")[1], got
+
+
+# ---- a fit's y: a vector [n] against an (n, 1) matrix
+
+def test_a_fits_y_of_shape_n_against_n_by_1():
+    est = ml.LinearRegression()
+    X = np.ones((3, 2))
+    est.fit(X, np.array([1.0, 2.0, 3.0]))
+    assert "rank=1 shape=3" in line(call("stub.last"), "array y")
+    est.fit(X, np.array([[1.0], [2.0], [3.0]]))
+    assert "rank=2 shape=3x1" in line(call("stub.last"), "array y")
+    est.close()
+
+
+# ---- a model loaded from bytes and from a path reaches the core as the same bytes
+
+def test_a_model_loaded_from_bytes_and_from_a_path(tmp_path):
+    est = ml.KMeans(n_clusters=2)
+    data = est.save_bytes()
+    from_bytes = rt.load_model(data)
+    rec_bytes = last_call()
+    path = tmp_path / "model.bin"
+    est.save(str(path))
+    from_path = rt.load_model(str(path))
+    rec_path = last_call()
+    assert rec_bytes.startswith("load ") and "class=KMeans" in rec_bytes
+    assert rec_bytes == rec_path, (rec_bytes, rec_path)
+    assert type(from_bytes).__name__ == "KMeans" and type(from_path).__name__ == "KMeans"
+    for m in (est, from_bytes, from_path):
+        m.close()
+
+
+# ---- HANDLES: 64 bits end to end, freed exactly once, a freed or unknown handle refused, threads
+
+def counts():
+    r = call("stub.counts", result_object=True)
+    return int(r.live), int(r.double_frees)
+
+
+def test_a_handle_above_2_53_survives_a_functions_output():
+    f = rt._Function("stub.big_state", {}, forms={"model": {"handle_family": 0}}).resolve()
+    live, doubles = counts()
+    model = rt._function_call(f, (), ())
+    h = model.__dict__["_handle"]
+    assert h > 2 ** 53 and type(model).__name__ == "KMeans"
+    assert counts() == (live + 1, doubles)
+    model.close()
+    model.close()  # (a second close frees nothing)
+    assert counts() == (live, doubles)
+
+
+def test_a_state_is_freed_exactly_once_and_a_freed_or_unknown_handle_is_refused():
+    import gc
+    live, doubles = counts()
+    est = ml.KMeans(n_clusters=2)
+    assert est.__dict__["_handle"] > 2 ** 32  # (every handle is above 2^32: index + generation << 32)
+    est.close()
+    with pytest.raises(Exception):
+        est._core_param("n_clusters")  # (read from the core: a closed estimator's handle is never sent)
+    del est
+    gc.collect()
+    assert counts() == (live, doubles)
+    with pytest.raises(Exception):
+        rt._wrap_state(0, 12345)  # a handle this library never made
+
+
+def test_calls_from_threads_keep_their_own_records():
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(k):
+        return line(call("stub.echo", values=(("n", k),)), "value n")
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        got = list(pool.map(one, range(16)))
+    assert got == ["value n kind=INT integer=%d" % k for k in range(16)], got
+
+
 # ---- READ: every RESULT form
 
 def test_every_dtype_is_read_as_its_own():

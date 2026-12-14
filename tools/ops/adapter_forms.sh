@@ -143,9 +143,9 @@ unit_cmd() {
             local py
             py=$(forms_py)
             if [ -n "$py" ] && "$py" -c 'import numpy, pytest' > /dev/null 2>&1; then
-                echo "'$py' -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py"
+                echo "'$py' -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py python_capi/tests/test_stub_forms_typed.py"
             elif have pixi && [ -f pixi.toml ]; then
-                echo "pixi run --locked -e test python -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py"
+                echo "pixi run --locked -e test python -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py python_capi/tests/test_stub_forms_typed.py"
             else
                 echo "SKIP no Python with numpy and pytest and no pixi (pixi install -e test, or set MOJOLEARN_TEST_PY)"
             fi ;;

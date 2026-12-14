@@ -55,7 +55,7 @@
  *                 RESULT field "model", its double (another handle, never live) in `values`
  *   stub.counts   outputs live and double_frees (SCALAR): the live states and the frees of a handle that was not live
  *   SCHEMA FUNCTIONS  the typed entries the forms test calls, one per distinct signature shape (plan.py forms_cases,
- *                 written by tools/ops/gen_capi_stub.py --schema into the generated companion file): answered by their
+ *                 written by tools/ops/gen_capi_stub.py --manifest into the generated companion file): answered by their
  *                 real path and array names, their outputs canned (a scalar 1.0; any other kept in the RESULT as
  *                 1, 2, ... at rank 1 or 2); the call's record is kept for stub.last as well
  *   MODEL FILES   mojolearn_model_save / _state_save write "MLSTUB1" NUL + the class name; mojolearn_model_load /
@@ -1655,7 +1655,10 @@ int64_t mojolearn_estimator_method(const char *estimator, const char *method, in
     if (name_buf != NULL && name_cap > 3) memcpy(name_buf, "fit", 4);
     if (op != NULL) *op = MOJOLEARN_OP_FIT;
     if (fit_output != NULL) *fit_output = 0;
-    if (inputs != NULL) *inputs = MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS;
+    /* X, an optional y (a fit's y form is recorded: a vector [n] or an (n, 1) matrix) and sample weights */
+    if (inputs != NULL) {
+        *inputs = MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_WEIGHTS;
+    }
     if (output != NULL) *output = MOJOLEARN_OUTPUT_SELF;
     if (output_dtype != NULL) *output_dtype = -1;
     if (role != NULL) *role = 0;
@@ -2038,7 +2041,8 @@ typedef struct {
 static const char *const STUB_ARRAY_NAMES[] = {"a", "b"};
 
 /* THE SCHEMA'S FUNCTIONS (the typed entries the forms test calls): the generated companion file
- * (tools/ops/gen_capi_stub.py --schema, from capi/mojolearn_api.json by adapter_templates/plan.py `forms_cases`)
+ * (tools/ops/gen_capi_stub.py --manifest, from capi/mojolearn_api.json by adapter_templates/plan.py
+ * `forms_answerable_functions`)
  * answers these, ONE function per distinct signature shape; the stub answers each by its real path, with its real
  * array names, and its declared outputs in canned forms: a scalar 1.0 (MOJOLEARN_CALL_FORM_SCALAR), any other output
  * kept in the RESULT (MOJOLEARN_CALL_FORM_RESULT) as 1, 2, ... of its dtype at rank 1 ([2]) or 2 ([2, 2]). It computes
