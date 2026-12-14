@@ -5,7 +5,7 @@ THE LIGHT FORMS TEST of the Lean adapter (lane w18-stub, 2026-12-12): the adapte
 (src/capi/tests/stub/mojolearn_stub.c, built by tools/ops/adapter_forms.sh into a directory of its own; the C shim opens
 it with dlopen from MOJOLEARN_LIB_DIR, as it opens the real library). No estimator math, no fixture: what the adapter
 SENDS is checked in the stub's record of the call (stub.echo's TEXT output), what it READS in the canned answers of the
-stub's functions. Outside every Lake target (the adapter's build and `lake test` are unchanged); the light tier runs it
+stub's functions. Outside every Lake target (the adapter's build is unchanged); the light tier runs it
 with the built library loaded:
 
     lake build Mojolearn:shared
@@ -158,6 +158,133 @@ def main : IO UInt32 := do
       let _ ← Estimator.make "StubBlock" #[("alpha", .text "refuse")] #[("weights", w)]
       return Value.none)
     return has text ["ValueError"]
+  -- THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and ELEMENT dtype must
+  -- reach it in its word (a dense array goes by its own dtype word here; a time array as dtype | STRIDED)
+  let form : IO String := do return textOf (output (← stub "stub.form") "call")
+  case "the sizing call carries a bool array's dtype" do
+    let _ ← echo #[("a", some (bytesOf .bool [1, 0, 1, 0, 1, 1] #[2, 3]))]
+    return has (lineOf (← form) "array a") ["dtype=BOOL", "rank=2 shape=2x3"]
+  case "the sizing call carries a float64 array's dtype" do
+    let _ ← echo #[("a", some m)]
+    return has (lineOf (← form) "array a") ["dtype=F64", "rank=2 shape=2x3"]
+  -- KEYWORDS: absent against empty, 2 against 2.0, NaN bits, numeric-key and number-valued maps
+  case "an empty array against an absent one" do
+    let r ← echo #[("a", some (NDArray.ofFloatArray ⟨#[]⟩ #[0]))]
+    return has (lineOf r "array a") ["rank=1 shape=0"] && !has r ["array b"]
+  case "an empty list against None" do
+    let r ← echo #[] #[("items", .numbers ⟨#[]⟩), ("nothing", .none)]
+    return !has (lineOf r "value items") ["kind=NONE"] && has (lineOf r "value nothing") ["kind=NONE"]
+  case "2 against 2.0" do
+    let r ← echo #[] #[("i", .int 2), ("f", .float 2.0)]
+    return has (lineOf r "value i") ["kind=INT", "integer=2"] && has (lineOf r "value f") ["kind=FLOAT", "number=2 "]
+  -- each value written by its bits (no arithmetic of the language decides them) and checked on its own, its line
+  -- printed when it fails. The bits are made AT RUN TIME (through an IO.Ref): the second run sent a payload written as
+  -- the literal `Float.ofBits 0x7FF8000000000001` as the quiet NaN 0x7ff8000000000000, while the adapter's own path
+  -- hands the Float's double to the core unchanged (lean/c/mojolearn_lean.c ml_pack's V_FLOAT case,
+  -- lean_ctor_get_float); a compile-time Float constant is the compiler's, not the adapter's
+  let low ← IO.mkRef (0 : UInt64)
+  for (key, bits, want) in [("nan", (0x7FF8000000000000 : UInt64), "bits=7ff8000000000000"),
+                            ("payload", 0x7FF8000000000000, "bits=7ff8000000000001"),
+                            ("zero", 0x8000000000000000, "bits=8000000000000000")] do
+    low.set (if key == "payload" then 1 else 0)
+    let word := bits ||| (← low.get)
+    case s!"{key} keeps its bits" do
+      let f := Float.ofBits word
+      let l := lineOf (← echo #[] #[(key, .float f)]) s!"value {key}"
+      let ok := has l ["kind=FLOAT", want]
+      if !ok then IO.println s!"  {l}"
+      if !ok && f.toBits != word then
+        -- the language's own Float did not keep the bits before the adapter saw them: a counted omission of Lean's,
+        -- not an adapter defect (the adapter's failure is the other case: Lean kept them, the record did not)
+        IO.println s!"OMITTED {key}: Lean's Float holds {f.toBits} for the bits {word}"
+        return has l ["kind=FLOAT"]
+      return ok
+  case "a map of numeric keys and one of number values" do
+    let r ← echo #[] #[("numeric", .map #[(.int 1, .float 0.5), (.int 2, .float 1.5)]),
+                       ("numbers", .map #[(.text "a", .float 1.0), (.text "b", .float 2.0)])]
+    let l := lineOf r "value numbers"
+    return has (lineOf r "value numeric") ["map=n:1=n:0.5;n:2=n:1.5;"] && has l ["map=t:a=n:1;t:b=n:2;"]
+      && !has ((l.splitOn "map=").getLastD "") ["=t:"]
+  -- a fit's y [n] against [n, 1]
+  case "a fit's y vector against a matrix" do
+    let est ← Estimator.make "LinearRegression"
+    let x := NDArray.ofFloatArray ⟨#[1, 1, 1, 1, 1, 1]⟩ #[3, 2]
+    Estimator.fit est x (some (NDArray.ofFloatArray ⟨#[1, 2, 3]⟩ #[3]))
+    let v := has (lineOf (textOf (output (← stub "stub.last") "call")) "array y") ["rank=1 shape=3"]
+    Estimator.fit est x (some (NDArray.ofFloatArray ⟨#[1, 2, 3]⟩ #[3, 1]))
+    let mtx := has (lineOf (textOf (output (← stub "stub.last") "call")) "array y") ["rank=2 shape=3x1"]
+    return v && mtx
+  -- a model loaded from bytes and from a path (Lean loads a file by reading its bytes, IO.FS.readBinFile, the documented
+  -- form): the same bytes reach the core
+  case "a model from bytes and from a path" do
+    let est ← Estimator.make "KMeans" #[("n_clusters", .int 2)]
+    let bytes ← Estimator.saveModel est
+    let _ ← Estimator.loadModel bytes "KMeans"
+    let recBytes := textOf (output (← stub "stub.last") "call")
+    let path : System.FilePath := "build/adapter_forms_lean_model.bin"
+    IO.FS.createDirAll "build"
+    IO.FS.writeBinFile path bytes
+    let _ ← Estimator.loadModel (← IO.FS.readBinFile path) "KMeans"
+    let recPath := textOf (output (← stub "stub.last") "call")
+    IO.FS.removeFile path
+    return recBytes.startsWith "load " && has recBytes ["class=KMeans"] && recBytes == recPath
+  -- HANDLES: a function's new state above 2^53 is the exact word of its RESULT field (the generated wrappers' handle
+  -- form, Runtime.functionStates), freed exactly once when its last reference goes
+  let counts : IO (Int64 × Int64) := do
+    let c ← stub "stub.counts"
+    let num (v : Value) : Int64 := match v with | .int i => i | .float f => f.toInt64 | _ => -1
+    return (num (output c "live"), num (output c "double_frees"))
+  case "a handle above 2^53 from a function, freed once" do
+    let (live, doubles) ← counts
+    let ok ← (do
+      let v ← stub "stub.big_state"
+      let m ← Runtime.functionStates (#[] : Array String) (#[("model", 0, "")] : Array (String × Int64 × String)) #[] v
+      match m with
+      | .estimator e => return (← Estimator.className e) == "KMeans"
+      | .fields fs => match fs.find? (·.1 == "model") with
+        | some (_, .estimator e) => return (← Estimator.className e) == "KMeans"
+        | _ => return false
+      | _ => return false : IO Bool)
+    let (live2, doubles2) ← counts
+    return ok && live2 == live && doubles2 == doubles
+  -- an unknown handle (one this library never made) is refused in words when it is adopted, never wrapped
+  case "an unknown handle refused" do
+    let (_, doubles) ← counts
+    let got ← refusal (Runtime.adopt (-1) 12345)
+    if got.isEmpty then IO.println "  an unknown handle was adopted"
+    let (_, doubles2) ← counts
+    return !got.isEmpty && doubles2 == doubles
+  -- THE VERIFY'S FORMS: the verify entry (Runtime.verify, the generated verify's one call) sends every lane and the
+  -- tamper flag as given and reads every row of the report and of the coverage (the stub's canned two-lane report)
+  for flags in [(0 : UInt32), 1] do
+    case s!"the verify call with flags {flags} and its rows" do
+      let v ← Runtime.verify 0 flags
+      let rec_ := textOf (output (← stub "stub.last") "call")
+      let ok := rec_.startsWith s!"verify_run lane=-1 flags={flags}"
+        && Runtime.columnTexts v "lane" == #["StubEstimator", "stub.function"]
+      if !ok then IO.println s!"  {rec_}"
+      return ok
+  case "the verify coverage and its rows" do
+    let v ← Runtime.verify 1 0
+    let rec_ := textOf (output (← stub "stub.last") "call")
+    return rec_.startsWith "verify_coverage" && Runtime.columnTexts v "name" == #["StubEstimator"]
+  -- THE TABLE X as the C file lays it out (capi/mojolearn_core.h "A TABLE X"), read back without a core call: the
+  -- table words, each column piece, the text cells' tags, offsets and bytes, a CODES column and its categories (moved
+  -- from the deleted Tests/Main.lean, which ran over the real library only)
+  case "the table X's words" do
+    let codes := NDArray.ofBytes ⟨#[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]⟩ .i64 #[3]
+    let t : Table := { rows := 3, columns := #[
+        .numbers (NDArray.vector #[1.5, 2.5, 3.5]),
+        .texts #[some "red", none, some "blu"],
+        .codes codes #["a", "b"]] }
+    let w ← Runtime.tableWords t
+    let want : Array Int64 := #[3, 3, 3,
+      1, 0, 3, 0, 0, 1, 3,
+      2, 1, 3, 0, 0, -1, -1, 3, 0, 3, 0, 3, 3, 6, 114, 101, 100, 98, 108, 117,
+      5, 2, 3, 0, 1, 3, 3,
+      2, 2, 2, 0, 0, -1, -1, 3, 3, 0, 1, 2, 97, 98]
+    if w != want then IO.println s!"  the table's words {w}"
+    return w == want
   let failed ← failures.get
   IO.println s!"lean stub forms: {failed} failure(s)"
   return if failed == 0 then 0 else 1

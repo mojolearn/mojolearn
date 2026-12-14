@@ -133,38 +133,9 @@ if(MOJOLEARN_CPP_TESTS)
     target_link_libraries(mojolearn_cpp_headers_cxx${_std} PRIVATE mojolearn_cpp)
   endforeach()
 
-  # lane thin2-g1 (Layer 3): the conformance runner reads the ONE shared case file (src/capi/tests/conformance.cases,
-  # beside mojolearn_core.h: $MOJOLEARN_CASES names another copy) through src/capi/tests/conformance_reader.h; the
-  # template writes only the runner's registry (tests/registry_generated.hpp: what the generated classes are)
-  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/registry_generated.hpp")
-    message(FATAL_ERROR "mojolearn C++: tests/registry_generated.hpp is not generated yet: run "
-                        "python3 tools/ops/gen_adapters.py --lang cpp from the repository")
-  endif()
-  foreach(_test runtime conformance)
-    add_executable(mojolearn_cpp_${_test} tests/${_test}.cpp)
-    set_target_properties(mojolearn_cpp_${_test} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
-                                                            CXX_EXTENSIONS OFF)
-    target_compile_options(mojolearn_cpp_${_test} PRIVATE ${_mojolearn_warnings})
-    target_include_directories(mojolearn_cpp_${_test} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
-    target_link_libraries(mojolearn_cpp_${_test} PRIVATE mojolearn_cpp)
-    target_compile_definitions(mojolearn_cpp_${_test} PRIVATE
-                               MOJOLEARN_CASES_FILE="${MOJOLEARN_CAPI_DIR}/tests/conformance.cases")
-  endforeach()
-
-  # PARALLEL PLAN (AGENTS.md, 2026-11-07): the conformance cases run as one process per shard, as many shards as the
-  # host has cores (`ctest -j <cores>`); processes, not threads, because a family without MOJOLEARN_GIL_FREE runs one
-  # operation at a time per process (capi/mojolearn_core.h "THREADS").
-  cmake_host_system_information(RESULT _mojolearn_cores QUERY NUMBER_OF_LOGICAL_CORES)
-  set(MOJOLEARN_CPP_TEST_SHARDS "${_mojolearn_cores}" CACHE STRING "conformance shards (default: the host's cores)")
-  add_test(NAME mojolearn_cpp_runtime COMMAND mojolearn_cpp_runtime)
-  math(EXPR _mojolearn_last "${MOJOLEARN_CPP_TEST_SHARDS} - 1")
-  # parity-api audit (2026-12-09): the shards run at the repository root (cpp/ is one level below it): a function case
-  # text naming a repository file or output directory ("src/..." or "build/...": lm_corpus.prepare's corpus, rank file
-  # and cache in capi/tests/conformance.cases) is relative to the root; ctest's default, the build directory,
-  # could not open them.
-  foreach(_shard RANGE ${_mojolearn_last})
-    add_test(NAME mojolearn_cpp_conformance_${_shard}
-             COMMAND mojolearn_cpp_conformance ${_shard} ${MOJOLEARN_CPP_TEST_SHARDS}
-             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/..")
-  endforeach()
+  # (2026-12-14: the conformance runner, tests/conformance.cpp with its registry tests/registry_generated.hpp and
+  # interpreter tests/member_cases_run.hpp, is deleted: the C++ adapter's test is its forms test over the stub library,
+  # tests/stub_forms.cpp and the generated tests/stub_forms_typed.cpp, built by tools/ops/adapter_forms.sh; the hand
+  # tests over the real library, tests/runtime.cpp, went the same day: their adapter part is stub_forms.cpp's
+  # the_adapters_own_forms)
 endif()

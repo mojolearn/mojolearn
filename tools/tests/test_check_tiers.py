@@ -157,16 +157,19 @@ def test_a_shared_core_file_selects_every_check_that_imports_it(tmp_path):
     assert native == ["ta", "tb", "tl"] and adapters == ["c"]
 
 
-def test_an_adapter_file_selects_that_adapter_and_no_native_check(tmp_path):
+def test_an_adapter_file_selects_no_box_run_and_no_native_check(tmp_path):
+    # (2026-12-14: a language adapter's own file is its forms test's, on the laptop; a box replays the cases through the
+    # C program and the Mojo adapter only)
     root = _tree(tmp_path / "r")
     native, adapters, _ = _select(root, tmp_path, {"go/mojolearn/x.go": "package mojolearn // edit\n"})
-    assert native == [] and adapters == ["go"]
+    assert native == [] and adapters == []
+    assert tiers.ADAPTERS == ("c",) and "go" in tiers.FORMS_ADAPTERS and "mojo" in tiers.FORMS_ADAPTERS
 
 
-def test_a_template_selects_its_adapter_and_a_shared_input_selects_all_ten(tmp_path):
+def test_a_template_selects_its_replay_only_and_a_shared_input_selects_both_replays(tmp_path):
     root = _tree(tmp_path / "r")
     _, adapters, _ = _select(root, tmp_path, {"tools/ops/adapter_templates/julia_template.py": "# edited\n"})
-    assert adapters == ["julia"]
+    assert adapters == []
     _, adapters, _ = _select(root, tmp_path, {"src/capi/mojolearn_api.json": '{"x": 1}\n'})
     assert adapters == list(tiers.ADAPTERS)
 
@@ -179,7 +182,9 @@ def test_the_core_header_counts_and_its_data_file_alone_does_not():
     assert tiers.select_adapters(["src/capi/mojolearn_core_header.json"], []) == {}
     assert sorted(tiers.select_adapters(["src/capi/mojolearn_core.h"], [])) == sorted(tiers.ADAPTERS)
     for p in ("tools/ops/adapter_templates/r_glue.py", "tools/ops/adapter_templates/r_glue.c.in"):
-        assert list(tiers.select_adapters([p], [])) == ["r"]
+        assert list(tiers.select_adapters([p], [])) == []   # (R's forms test, on the laptop)
+    # (2026-12-14: the Mojo adapter's replay is gone: its template is its forms test's, on the laptop)
+    assert list(tiers.select_adapters(["tools/ops/adapter_templates/mojo_template.py"], [])) == []
 
 
 def test_the_toolchain_pin_selects_every_native_check_and_the_machinery_none(tmp_path):

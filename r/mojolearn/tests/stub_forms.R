@@ -28,6 +28,40 @@ record_line <- function(record, head) {
 
 has <- function(line, ...) all(vapply(c(...), function(p) grepl(p, line, fixed = TRUE), logical(1)))
 
+# A package a forms case needs: absent, the case FAILS naming it (never a silent skip: a skipped case reads as green
+# and tests nothing). TRUE when it is there.
+need <- function(pkg) {
+  if (requireNamespace(pkg, quietly = TRUE)) return(TRUE)
+  fail(sprintf("the R forms test needs the package %s, which is not installed", pkg))
+  FALSE
+}
+
+# The same, for a case that needs the package from its first line: absent, the case stops RED naming it.
+needs <- function(pkg) {
+  if (!requireNamespace(pkg, quietly = TRUE)) stop(sprintf("the R forms test needs the package %s, which is not installed", pkg))
+  invisible(TRUE)
+}
+
+# The exact decimal text of a little-endian 8-byte unsigned word (a state handle), in base R alone: the word built
+# digit group by digit group (base 10^4 limbs, each step exact in a double), never through a double of the whole.
+u64_text <- function(raw8) {
+  limbs <- 0
+  for (byte in rev(as.integer(raw8))) {
+    carry <- byte
+    for (i in seq_along(limbs)) {
+      v <- limbs[[i]] * 256 + carry
+      limbs[[i]] <- v %% 10000
+      carry <- v %/% 10000
+    }
+    while (carry > 0) {
+      limbs <- c(limbs, carry %% 10000)
+      carry <- carry %/% 10000
+    }
+  }
+  limbs <- rev(limbs)
+  paste0(sprintf("%d", limbs[[1L]]), paste(sprintf("%04d", limbs[-1L]), collapse = ""))
+}
+
 test_that("the library is the stub", {
   rec <- echo()
   expect_true(startsWith(rec, "function stub.echo"))
@@ -178,6 +212,140 @@ test_that("a refused set_params leaves the state", {
   expect_equal(as.numeric(get_params(m)$n_clusters), 3)
 })
 
+# THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and ELEMENT dtype must
+# reach it in its word (every R array is described: its bare MOJOLEARN_LAYOUT_STRIDED word was read as float32)
+test_that("the sizing call carries each array's dtype", {
+  for (case in list(list(matrix(c(TRUE, FALSE, FALSE, TRUE, TRUE, TRUE), nrow = 2), "BOOL", "rank=2 shape=2x3"),
+                    list(c(1, 2, 3, 4), "F64", "rank=1 shape=4"), list(c(1L, 2L), "I32", "rank=1 shape=2"))) {
+    echo(list(a = case[[1L]]))
+    l <- record_line(stub_call("stub.form")$call, "array a")
+    expect_true(has(l, paste0("dtype=", case[[2L]]), case[[3L]]), info = l)
+  }
+})
+
+test_that("keywords: absent against empty, 2L against 2, NaN bits, a dictionary of number values", {
+  rec <- echo(list(a = numeric(0)))
+  expect_true(has(record_line(rec, "array a"), "rank=1 shape=0"))
+  expect_false(grepl("array b", rec, fixed = TRUE))
+  rec <- echo(values = list(items = numeric(0), nothing = NULL))
+  expect_false(grepl("kind=NONE", record_line(rec, "value items"), fixed = TRUE))
+  expect_true(has(record_line(rec, "value nothing"), "kind=NONE"))
+  rec <- echo(values = list(i = 2L, f = 2))
+  expect_true(has(record_line(rec, "value i"), "kind=INT", "integer=2"))
+  expect_true(has(record_line(rec, "value f"), "kind=FLOAT", "number=2 "))
+  payload <- readBin(as.raw(c(0x01, 0, 0, 0, 0, 0, 0xf8, 0x7f)), "double", size = 8L, endian = "little")
+  rec <- echo(values = list(nan = NaN, payload = payload, zero = -0))
+  expect_true(has(record_line(rec, "value nan"), "bits=7ff8000000000000"))
+  expect_true(has(record_line(rec, "value payload"), "bits=7ff8000000000001"))
+  expect_true(has(record_line(rec, "value zero"), "bits=8000000000000000"))
+  # (R's only map is a named list, its keys names: a numeric-key dictionary is not an R form; the core reads a
+  # name that spells a number by the NAMES word, header MOJOLEARN_TREE_DICT)
+  l <- record_line(echo(values = list(numbers = list(a = 1, b = 2))), "value numbers")
+  expect_true(has(l, "t:a=n:1;", "t:b=n:2;"), info = l)
+  expect_false(grepl("=t:", sub(".*map=", "", l), fixed = TRUE))
+})
+
+test_that("a fit's y [n] against [n, 1]", {
+  X <- matrix(1, nrow = 3, ncol = 2)
+  m <- fit(linear_regression(), X, c(1, 2, 3))
+  expect_true(has(record_line(stub_call("stub.last")$call, "array y"), "rank=1 shape=3"))
+  m <- fit(linear_regression(), X, matrix(c(1, 2, 3), ncol = 1))
+  expect_true(has(record_line(stub_call("stub.last")$call, "array y"), "rank=2 shape=3x1"))
+})
+
+test_that("R's NA in X: an integer and a logical X lent as R's int32 with INT_NA, and R's words on the core's NaN refusal", {
+  # R's code: the glue lends an integer or logical X as R holds it (src/mojolearn_glue.c ml_x: I32 / BOOL32, column-major
+  # byte strides, MOJOLEARN_STRIDED_INT_NA = 4, NA as R's INT_MIN), and .ml_na_words (R/frames.R) adds R's words to the
+  # core's NaN refusal when an input holds NA. The stub refuses a fit whose X holds a missing value in the core's words
+  # after recording it
+  int_na <- "flags=4"
+  xi <- matrix(c(1L, NA, 3L, 4L, 5L, 6L), nrow = 3)
+  err <- tryCatch(fit(linear_regression(), xi, c(1, 2, 3)), error = conditionMessage)
+  expect_true(grepl("Input X contains NaN or infinity", err, fixed = TRUE), info = err)
+  expect_true(grepl("[R: X holds NA, which reaches the core as NaN; remove or impute those rows first", err,
+                    fixed = TRUE), info = err)
+  l <- record_line(stub_call("stub.last")$call, "array X")
+  expect_true(has(l, "dtype=I32", "layout=strided", "rank=2 shape=3x2", "strides=4,12", int_na), info = l)
+  xl <- matrix(c(TRUE, FALSE, NA, TRUE), nrow = 2)
+  err <- tryCatch(fit(linear_regression(), xl, c(1, 2)), error = conditionMessage)
+  expect_true(grepl("[R: X holds NA", err, fixed = TRUE), info = err)
+  l <- record_line(stub_call("stub.last")$call, "array X")
+  expect_true(has(l, "dtype=BOOL32", "layout=strided", "rank=2 shape=2x2", "strides=4,8", int_na), info = l)
+  # without NA: the same lending, no refusal; a NaN (not NA) of a double X is refused with the core's words only
+  m <- fit(linear_regression(), matrix(c(1L, 2L, 3L, 4L), nrow = 2), c(1, 2))
+  expect_true(has(record_line(stub_call("stub.last")$call, "array X"), "dtype=I32", int_na))
+  err <- tryCatch(fit(linear_regression(), matrix(c(1, NaN, 3, 4), nrow = 2), c(1, 2)), error = conditionMessage)
+  expect_true(grepl("Input X contains NaN or infinity", err, fixed = TRUE), info = err)
+  expect_false(grepl("[R:", err, fixed = TRUE), info = err)
+  # two inputs with NA are named together
+  err <- tryCatch(fit(linear_regression(), xi, c(1, NA, 3)), error = conditionMessage)
+  expect_true(grepl("[R: X and y hold NA", err, fixed = TRUE), info = err)
+})
+
+test_that("a classifier as R presents it: predictions a factor of classes_, predict_proba's columns named by classes_", {
+  # R's code on what the core answers (R/model.R .ml_output and predict_proba.mojolearn_model): the classes are the
+  # core's (classes_, read once after a fit on labels), given here as the fitted model's record, so what is checked is
+  # what R builds from them. (The stub answers no classes_ attribute and no class role: the core's classes_ themselves
+  # are the C program's and verify's.)
+  X <- matrix(c(1, 2, 3, 4, 5, 6), nrow = 3, dimnames = list(c("r1", "r2", "r3"), NULL))
+  m <- fit(random_forest_classifier(n_estimators = 3), X, c(0, 1, 0))
+  m$classes <- c("no", "yes")
+  p <- predict_proba(m, X)
+  expect_true(is.matrix(p))
+  expect_identical(colnames(p), c("no", "yes"))
+  m$classes <- c("B", "a", "b")
+  expect_null(colnames(predict_proba(m, X)))   # (the width differs from classes_: left unnamed, never misnamed)
+  f <- mojolearn:::.ml_output(m, "predict", mojolearn:::.ml_roles[["class_codes"]], c("b", "B", "a"), X)
+  expect_true(is.factor(f))
+  expect_identical(levels(f), c("B", "a", "b"))    # classes_' order, not R's sort
+  expect_identical(as.character(f), c("b", "B", "a"))
+  expect_identical(names(f), c("r1", "r2", "r3"))
+})
+
+test_that("a model from bytes and from a path reaches the core as the same bytes", {
+  m <- k_means(n_clusters = 2L)
+  bytes <- save_model(m)
+  a <- load_model(bytes, "KMeans")
+  rec_bytes <- stub_call("stub.last")$call
+  path <- tempfile(fileext = ".bin")
+  save_model(m, path)
+  b <- load_model(path, "KMeans")
+  rec_path <- stub_call("stub.last")$call
+  unlink(path)
+  expect_true(startsWith(rec_bytes, "load ") && grepl("class=KMeans", rec_bytes, fixed = TRUE), info = rec_bytes)
+  expect_identical(rec_bytes, rec_path)
+})
+
+test_that("handles: a function's new state above 2^53 is its exact word, freed once; a freed or unknown one refused", {
+  counts <- function() {
+    c <- stub_call("stub.counts")
+    c(as.numeric(c$live), as.numeric(c$double_frees))
+  }
+  invisible(gc())  # (a state an earlier case left to the collector is freed before the count, not inside it)
+  before <- counts()
+  word <- stub_call("stub.big_state")$model
+  expect_true(inherits(word, "mojolearn_int64") && length(word) == 8L, info = class(word))
+  model <- mojolearn:::.ml_new_state_model(.Call(mojolearn:::C_ml_adopt_state, 0, word, ""), NULL)
+  expect_equal(model$estimator, "KMeans")
+  expect_equal(counts(), before + c(1, 0))
+  # the handle travels on EXACTLY: the state's word as ml_state_word answers it (the text `.ml_given` compares) is the
+  # RESULT's word, digit for digit (the word's decimal text made from its 8 bytes in base R: u64_text)
+  text <- .Call(mojolearn:::C_ml_state_word, model$state)
+  expect_true(is.character(text) && nchar(text) >= 17L, info = text)
+  expect_identical(text, u64_text(unclass(word)))
+  expect_identical(u64_text(as.raw(c(1, 0, 0, 0, 1, 0, 0, 0))), "4294967297")  # (the helper itself: 2^32 + 1)
+  # an int64 field the glue read as doubles carries its exact words (attr "ml_words"): `.ml_word` hands those on;
+  # a double past 2^53 given as a handle is refused, never rounded to another state's handle
+  v <- structure(c(1, 2^60), ml_words = c("1", "1152921504606846977"))
+  expect_identical(mojolearn:::.ml_word(v, 2L), "1152921504606846977")
+  expect_identical(mojolearn:::.ml_word(c(0, 4294967297), 2L), "4294967297")
+  expect_error(.Call(mojolearn:::C_ml_adopt_state, 0, 2^60, ""), "past 2^53", fixed = TRUE)
+  rm(model)
+  invisible(gc())
+  expect_equal(counts(), before)  # freed by its finalizer, exactly once
+  expect_error(mojolearn:::.ml_wrap_state(.Call(mojolearn:::C_ml_adopt_state, 0, 12345, ""), NULL))
+})
+
 # (wave 32, as python_capi/tests/test_stub_forms.py and go stub_forms_test.go) THE ONE-CALL CONSTRUCTION
 # (`.ml_construct`'s block and x, the glue's ml_new_block, mojolearn_estimator_new_with_block): the named block arrays,
 # a construct_input's items, x and the values in one call. R reaches no stub symbol (stub_last_call / stub_live_states
@@ -195,3 +363,499 @@ test_that("a construction with an array block and x is one call", {
   expect_error(mojolearn:::.ml_construct("KMeans", list(n_clusters = "refuse"), arrays = list(weights = w)),
                class = "ValueError")
 })
+
+# ---- THE ADAPTER'S OWN R BEHAVIOUR, moved from the hand tests over the real library (tests/testthat): what R decides
+# before or around the call (names, layouts, refusals R makes, lifetimes), checked over the stub. What the core
+# computes or decides in those files is verify's and the C program's replay of the conformance cases.
+
+forms_x <- function() matrix(c(0, 0.5, 1, 1.5, -2, 1, -1, 2, 10, 14, 10, 14), nrow = 4L)
+
+# (was tests/testthat/test-names.R) attaching the package masks no function of R's attached packages; every generic
+# taking ... has .model first, so a method keyword never takes the model formal
+test_that("no export of the package masks a function of base, stats, utils, graphics, grDevices, methods or testthat", {
+  exports <- getNamespaceExports("mojolearn")
+  masking <- character(0)
+  pkgs <- c("base", "stats", "utils", "graphics", "grDevices", "methods",
+            if (requireNamespace("testthat", quietly = TRUE)) "testthat")
+  for (pkg in pkgs) {  # driver-loop: over seven packages
+    ns <- asNamespace(pkg)
+    theirs <- if (pkg == "base") ls(ns, all.names = TRUE) else getNamespaceExports(pkg)
+    hit <- intersect(exports, theirs)
+    hit <- hit[vapply(hit, function(n) is.function(get(n, envir = ns)), logical(1))]
+    if (length(hit)) masking <- c(masking, paste0(pkg, "::", hit))
+  }
+  expect_identical(sort(masking), character(0))
+})
+
+test_that("base R's eval, names, sum, sub and local work with the package attached", {
+  expect_identical(local({ a <- 2; a + 1 }), 3)
+  expect_identical(names(list(a = 1, b = 2)), c("a", "b"))
+  expect_identical(sum(1:3), 6L)
+  expect_identical(eval(quote(1 + 1)), 2)
+  expect_identical(sub(".*\\.", "", "metrics.r2_score"), "r2_score")
+  expect_true(is.function(describe))
+  expect_identical(environmentName(environment(describe)), "testthat")
+})
+
+test_that("no method keyword can take the model formal: every generic taking ... has .model first", {
+  ns <- asNamespace("mojolearn")
+  bad <- character(0)
+  for (n in getNamespaceExports("mojolearn")) {  # driver-loop: over the package's exports
+    f <- get(n, envir = ns)
+    if (!is.function(f) || is.primitive(f) || !("..." %in% names(formals(f)))) next
+    if (!any(grepl("UseMethod", deparse(body(f)), fixed = TRUE))) next
+    m <- getS3method(n, "mojolearn_model", optional = TRUE)
+    for (g in list(f, m)) {  # driver-loop: over the generic and its method
+      if (!is.null(g) && !identical(names(formals(g))[1L], ".model")) bad <- c(bad, n)
+    }
+  }
+  expect_identical(unique(bad), character(0))
+})
+
+test_that("fit(model, X, mode = ...) hands mode to the core as the fit's keyword, never as the model", {
+  fit(standard_scaler(), forms_x(), mode = "zero")
+  l <- record_line(stub_call("stub.last")$call, "value mode")
+  expect_true(has(l, "kind=TEXT", "text=zero"), info = l)
+})
+
+# (was tests/testthat/test-folds.R) explicit folds travel as ONE TREE, R's 1-based rows as given; a cv's named row
+# vectors are rows, never a mapping. Layout only.
+test_that("a cv given as folds is packed as a TREE, unmarked", {
+  v <- mojolearn:::.ml_values("KFold", list(cv = list(list(1:3, 4:5))), readings = NULL)
+  expect_equal(v$kinds[[1L]], 16L)
+  words <- v$tuples[[1L]][[1L]]
+  expect_equal(words[c(1L, 3L, 5L, 13L)], c(20 + 256, 20 + 512, 20 + 768, 20 + 512))
+  expect_equal(words[c(8L, 10L, 12L, 16L, 18L)], c(1, 2, 3, 4, 5))
+  expect_equal(v$integers[[1L]], 9)
+})
+
+test_that("a cv's named row vectors are rows, never a mapping", {
+  mask <- c(a = TRUE, b = TRUE, c = TRUE, d = FALSE, e = FALSE)
+  named <- list(list(which(mask), which(!mask)))
+  expect_false(is.null(names(named[[1L]][[1L]])))
+  plain <- mojolearn:::.ml_values("KFold", list(cv = list(list(1:3, 4:5))), readings = NULL)
+  by_name <- mojolearn:::.ml_values("KFold", list(cv = named), readings = NULL)
+  by_reading <- mojolearn:::.ml_values("GridSearchCV", list(folds = named), readings = c(folds = "cv"))
+  expect_identical(by_name$tuples, plain$tuples)
+  expect_identical(by_reading$tuples, plain$tuples)
+  expect_equal(by_name$kinds[[1L]], 16L)
+  weights <- mojolearn:::.ml_values("RandomForestClassifier", list(class_weight = list(c("0" = 1, "1" = 5))),
+                                    readings = NULL)
+  expect_equal(weights$tuples[[1L]][[1L]][[3L]] %% 256, 22)
+})
+
+# (was tests/testthat/test-random_forest.R) a named numeric vector inside a nested value is a marked DICT node
+test_that("class_weight as a named numeric vector is the same marked dict node, alone or inside a list", {
+  t <- mojolearn:::.ml_tree("class_weight", list(c("0" = 1, "1" = 5), list("0" = 2, "1" = 3)))
+  expect_identical(t$words[c(1L, 3L, 4L, 13L, 14L)], c(20 + 2 * 256, 22 + 2 * 256, 1, 22 + 2 * 256, 1))
+  expect_identical(t$texts[c(3L, 5L)], c("0", "1"))
+})
+
+# (was tests/testthat/test-second-wave.R) a list of tuples and digest's value are ONE TREE each
+test_that("a list of tuples is ONE TREE value", {
+  v <- mojolearn:::.ml_values("KMeans", list(named = list(list("w", 1), list("b", 2))), readings = NULL)
+  expect_identical(bitwAnd(as.integer(v$kinds[[1L]]), 255L), 16L)
+})
+
+test_that("digest's value is ONE TREE with the leaf kinds; its arrays are the items list", {
+  t <- mojolearn:::.ml_digest_tree(list(NULL, TRUE, 3L, "ab", as.raw(c(0, 1)), 1, list(k = c(1, 2))))
+  kinds <- t$words[seq(1L, length(t$words), by = 2L)] %% 256
+  expect_equal(kinds, c(20, mojolearn:::.ml_value_kinds[["None"]], mojolearn:::.ml_value_kinds[["bool"]],
+                        mojolearn:::.ml_value_kinds[["int"]], mojolearn:::.ml_value_kinds[["str"]], 24,
+                        mojolearn:::.ml_value_kinds[["float"]], 22, mojolearn:::.ml_value_kinds[["str"]], 23))
+  expect_identical(t$raws[[6L]], as.raw(c(0, 1)))
+  expect_identical(t$texts[[6L]], "")
+  expect_length(t$items, 1L)
+})
+
+# (was tests/testthat/test-abi10.R) R values sort into their kinds as R holds them; a refusal's parts are the
+# condition's class, message and fields
+test_that("R values sort into the INTEGERS and TEXTS kinds, described as R holds them", {
+  v <- mojolearn:::.ml_values("KMeans", list(a = 1:3, b = c("x", "y"), c = matrix(1:4, 2L)), readings = NULL)
+  k <- unname(mojolearn:::.ml_value_kinds[c("tuple", "texts")])
+  untyped <- bitwOr(k[[1L]], 64L + 1024L)
+  expect_identical(v$kinds, c(untyped, k[[2L]], untyped))
+  expect_identical(v$tuples[[3L]], matrix(1:4, 2L))
+  expect_identical(v$numbers[[3L]], 2)
+  big <- matrix(seq_len(80) / 2, nrow = 8L)
+  w <- mojolearn:::.ml_values("KMeans", list(a = big, s = c(1.5, 2.5), b = 1:3), readings = NULL)
+  expect_identical(w$kinds, c(untyped, untyped, untyped))
+  expect_identical(w$tuples[[1L]], big)
+  if (need("bit64")) {
+    b64 <- mojolearn:::.ml_values("KMeans", list(a = bit64::as.integer64(c("9007199254740993", "1"))), readings = NULL)
+    expect_identical(b64$kinds, untyped)
+    expect_true(b64$bits[[1L]])
+  }
+})
+
+test_that("a refusal's parts are the condition: its class word, message, fields and problems", {
+  parts <- structure(list(kind = "ValueError", message = "ValueError: no reader\n  line two",
+                          text = "ValueError: no reader\n  line two\n@source: /m/a.onnx", source = "/m/a.onnx"),
+                     ml_form = c(1L, 0L))
+  f <- tryCatch(mojolearn:::.ml_raise(parts), error = function(e) e)
+  expect_identical(conditionMessage(f), "ValueError: no reader\n  line two")
+  expect_identical(f$source, "/m/a.onnx")
+  expect_s3_class(f, "ValueError")
+  expect_s3_class(f, "mojolearn_error")
+  parts <- structure(list(kind = "UnsupportedModel", message = "UnsupportedModel: 2 nodes cannot be imported:",
+                          text = "", source = "m.onnx", "problems.0.0" = "a", "problems.0.1" = "Foo",
+                          "problems.0.2" = "no lowering", "problems.1.0" = "w", "problems.1.1" = NULL,
+                          "problems.1.2" = "a dtype"),
+                     ml_form = c(1L, 1L), ml_nesting = c("problems", "problems.0", "problems.1"),
+                     ml_nesting_forms = c(1, 2, 2), ml_nesting_counts = c(2, 3, 3))
+  p <- tryCatch(mojolearn:::.ml_raise(parts), error = function(e) e)
+  expect_s3_class(p, "UnsupportedModel")
+  expect_identical(p$problems, list(list(name = "a", op = "Foo", why = "no lowering"),
+                                    list(name = "w", op = NULL, why = "a dtype")))
+  expect_identical(p$source, "m.onnx")
+})
+
+# (was tests/testthat/test-frames.R) the table X R builds, the column kinds R refuses naming them, the names a fit
+# keeps and the names R refuses at predict before any call
+test_that("a table X: every column kept as R holds it, marked for the glue", {
+  df <- data.frame(n = 1:3, flag = c(TRUE, NA, FALSE), city = c("Oslo", NA, "Kraków"),
+                   colour = factor(c("red", NA, "blue")), x = c(0.5, 1.5, 2.5), stringsAsFactors = FALSE)
+  t <- mojolearn:::.check_x(df)
+  expect_s3_class(t, "mojolearn_table")
+  expect_s3_class(t, "data.frame")
+  expect_identical(t$n, df$n)
+  expect_identical(t$flag, df$flag)
+  expect_identical(t$city, df$city)
+  expect_identical(t$colour, df$colour)
+  expect_identical(t$x, df$x)
+  expect_identical(colnames(t), names(df))
+  expect_true(is.matrix(mojolearn:::.check_x(data.frame(a = 1:2, b = c(0.5, 1)))))
+  expect_null(mojolearn:::.ml_table_rows(t))
+  named <- df
+  rownames(named) <- c("r1", "r2", "r3")
+  expect_identical(mojolearn:::.ml_table_rows(mojolearn:::.check_x(named)), c("r1", "r2", "r3"))
+  a <- mojolearn:::.ml_function_array(df)
+  expect_identical(a[[4L]], "table")
+  expect_identical(a[[2L]], c(3L, 5L))
+  expect_s3_class(a[[1L]], "mojolearn_table")
+})
+
+test_that("warning classes name every notice category of the core (1 .. 8)", {
+  expect_identical(mojolearn:::.ml_warning_classes,
+                   c("UserWarning", "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning",
+                     "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning", "FitFailedWarning"))
+})
+
+test_that("columns of no table kind are refused naming each one", {
+  df <- data.frame(a = c(1, 2, 3), b = c(2, 1, 5))
+  df$day <- as.Date("2026-01-01") + 0:2
+  df$when <- as.POSIXct("2026-01-01", tz = "UTC") + 0:2
+  err <- tryCatch(fit(linear_regression(), df, c(1, 2, 3)), error = conditionMessage)
+  expect_match(err, "column 'day' is a Date", fixed = TRUE)
+  expect_match(err, "column 'when' is a date-time", fixed = TRUE)
+  expect_match(err, "every column must be numeric, logical, character or a factor", fixed = TRUE)
+  if (need("bit64")) {
+    big <- data.frame(a = c(1, 2, 3))
+    big$n <- bit64::as.integer64(c(1, 2, 3))
+    expect_error(fit(standard_scaler(), big), "column 'n' is bit64::integer64 (convert it with as.double())",
+                 fixed = TRUE)
+  }
+})
+
+# (THE CORE refuses newdata's names that do not match the fit's: core/admission_feature_names.mojo, replayed over the
+# real library by the member case core_forms_feature_names_by_name_refusals, src/capi/tests/member_cases_core_forms.json.
+# R decides nothing there: it hands X's column names over as the reserved TEXTS keyword feature_names_by_name, R/model.R
+# .ml_apply; so this case checks that what R hands over is exactly the frame's names, in the frame's order.)
+test_that("a fit keeps a frame's column names, and newdata's names reach the core exactly as the frame holds them", {
+  df <- data.frame(a = c(1, 2, 3, 4), b = c(2, 1, 5, 3))
+  m <- fit(linear_regression(), df, c(1, 2, 3, 4))
+  expect_identical(m$feature_names, c("a", "b"))
+  expect_null(fit(linear_regression(), unname(as.matrix(df)), c(1, 2, 3, 4))$feature_names)
+  names_sent <- function(newdata) {
+    try(predict(m, newdata), silent = TRUE)  # (the stub refuses nothing; the record is what was sent)
+    record_line(stub_call("stub.last")$call, "value feature_names_by_name")
+  }
+  for (case in list(list(data.frame(a = 1, c = 2), "count=2 texts=a|c"),
+                    list(data.frame(a = 1, b = 2, z = 3), "count=3 texts=a|b|z"),
+                    list(cbind(a = 1, a = 2, b = 3), "count=3 texts=a|a|b"))) {
+    l <- names_sent(case[[1L]])
+    expect_true(has(l, "kind=TEXTS", case[[2L]]), info = l)
+  }
+})
+
+# (was tests/testthat/test-standard_scaler.R and test-random_forest.R) R's own argument checks
+test_that("R's own argument checks: an NA setting is refused before any call", {
+  expect_error(standard_scaler(with_mean = NA), "with_mean is NA")
+  if (need("bit64")) {
+    expect_error(random_forest("classifier", random_state = bit64::NA_integer64_), "random_state is NA", fixed = TRUE)
+  }
+})
+
+# (was tests/testthat/test-lifetime.R) states freed by their finalizers, an explicitly freed state refused, a model
+# restored by readRDS refused
+# (200 models, not the old test's 1,000: the stub's state table holds 1,024, and R collects when it chooses)
+test_that("200 models created and dropped are freed by their finalizers", {
+  counts <- function() as.numeric(stub_call("stub.counts")$live)
+  invisible(gc())
+  before <- counts()
+  x <- forms_x()
+  for (k in seq_len(200L)) {  # driver-loop: over the models of the lifetime check
+    m <- fit(standard_scaler(), x)
+  }
+  rm(m)
+  invisible(gc())
+  invisible(gc())
+  expect_equal(counts(), before)
+  m <- fit(standard_scaler(), x)
+  expect_true(is_live(m))
+})
+
+test_that("an explicitly freed state is refused, never dereferenced; a second free is a no-op", {
+  m <- fit(standard_scaler(), forms_x())
+  mojolearn:::.free_state(m)
+  expect_false(is_live(m))
+  expect_error(transform(m, forms_x()), "has been closed", fixed = TRUE)
+  expect_silent(mojolearn:::.free_state(m))
+  invisible(gc())
+})
+
+test_that("a model restored by saveRDS/readRDS is refused with a clear error", {
+  m <- fit(standard_scaler(), forms_x())
+  f <- tempfile(fileext = ".rds")
+  saveRDS(m, f)
+  r <- readRDS(f)
+  unlink(f)
+  expect_false(is_live(r))
+  expect_error(transform(r, forms_x()), "saveRDS")
+  expect_output(print(r), "native state is gone")
+  expect_true(is_live(m))
+})
+
+# (was tests/testthat/test-single-cell.R) the Bioconductor glue's container access
+test_that("sce_run called without SingleCellExperiment says how to install it", {
+  # (testthat >= 3.1.7, the package's DESCRIPTION's floor, mocks the absence: no skip)
+  testthat::local_mocked_bindings(.sce_has = function(pkg) FALSE, .package = "mojolearn")
+  expect_error(sce_run(NULL, "pp.pca"), "BiocManager::install(\"SingleCellExperiment\")", fixed = TRUE)
+  expect_error(sce_pp$pca(NULL), "BiocManager::install(\"SingleCellExperiment\")", fixed = TRUE)
+})
+
+test_that("sce_run refuses a value that is not a SingleCellExperiment, naming the conversion", {
+  if (need("SingleCellExperiment") && need("SummarizedExperiment")) {
+    se <- SummarizedExperiment::SummarizedExperiment(assays = list(counts = matrix(1, 2, 3)))
+    expect_error(sce_run(se, "pp.pca"), "as(x, \"SingleCellExperiment\")", fixed = TRUE)
+  }
+})
+
+# (was tests/testthat/test-standard_scaler.R) print names the estimator; an unfitted one says so (R's own text)
+test_that("print names the estimator and says when it is not fitted", {
+  expect_output(print(standard_scaler()), "StandardScaler.*not fitted")
+})
+
+# THE VERIFY'S FORMS: the verify entry (the glue's ml_verify, the generated verify()'s one call) sends every lane and the
+# tamper flag as given and reads every row of the report and of the coverage (the stub's canned two-lane report)
+test_that("the verify call and its rows", {
+  for (flags in c(0L, 1L)) {
+    cols <- .Call(mojolearn:::C_ml_verify, FALSE, flags)
+    rec <- stub_call("stub.last")$call
+    expect_true(startsWith(rec, sprintf("verify_run lane=-1 flags=%d", flags)), info = rec)
+    expect_identical(as.character(cols$lane), c("StubEstimator", "stub.function"))
+    expect_equal(as.numeric(cols$outcome), c(0, flags))
+    expect_length(cols$digest, 2L)
+  }
+  cov <- .Call(mojolearn:::C_ml_verify, TRUE, 0L)
+  expect_true(startsWith(stub_call("stub.last")$call, "verify_coverage"))
+  expect_identical(as.character(cov$name), "StubEstimator")
+})
+
+# ---- THE ADAPTER'S PRESENTATION AT PREDICT AND TRANSFORM, moved from tests/testthat/test-frames.R, test-tidymodels.R and
+# test-abi10.R (the stub answers predict and transform in canned forms, 1, 2, ... of the core's shape, and records the X
+# it was sent): the columns R reorders, the names it keeps, the row names it puts on an answer, the frames it reads,
+# parsnip's translation, a sparse X by its descriptor. What the core computes there (the values, classes_, scores) is
+# verify's and the C program's.
+
+last_x <- function() record_line(stub_call("stub.last")$call, "array X")
+frame_xy <- function() data.frame(a = c(1, 2, 3, 4, 0.5, 2.5), b = c(2, 1, 5, 3, 0.25, 0.75))
+
+# (the CORE matches newdata's columns to the fit's by name and reorders them, core/admission_feature_names.mojo
+# feature_names_order: R hands X as it holds it and its names beside it; was "reach the core in the fitted order",
+# which claimed a reorder R does not make)
+test_that("the same names in another order reach the core as given, their names beside them", {
+  df <- frame_xy()
+  m <- fit(linear_regression(), df, df$a - df$b)
+  sent <- function() record_line(stub_call("stub.last")$call, "value feature_names_by_name")
+  invisible(predict(m, df))
+  expect_true(has(sent(), "texts=a|b"), info = sent())
+  invisible(predict(m, df[, c("b", "a")]))
+  expect_true(has(sent(), "texts=b|a"), info = sent())
+  invisible(predict(m, as.matrix(df)[, c("b", "a")]))
+  expect_true(has(sent(), "texts=b|a"), info = sent())
+})
+
+test_that("a fit without names, or a model whose names are gone, takes any table by position", {
+  df <- frame_xy()
+  m <- fit(linear_regression(), unname(as.matrix(df)), df$a)
+  expect_null(m$feature_names)
+  invisible(predict(m, df))
+  want <- last_x()
+  invisible(predict(m, data.frame(p = df$a, q = df$b)))
+  expect_identical(last_x(), want)
+  # a fit without names hands no names at predict: the core takes the columns by position
+  expect_false(grepl("feature_names_by_name", stub_call("stub.last")$call, fixed = TRUE))
+  named <- fit(linear_regression(), df, df$a)
+  named$feature_names <- NULL
+  invisible(predict(named, df[, c("b", "a")]))
+  by_position <- last_x()
+  invisible(predict(named, unname(as.matrix(df[, c("b", "a")]))))
+  expect_identical(last_x(), by_position)
+})
+
+test_that("an answer carries the input's row names, and a transform the fitted column names", {
+  df <- frame_xy()
+  rownames(df) <- paste0("s", seq_len(nrow(df)))
+  m <- fit(linear_regression(), df, df$a)
+  expect_identical(names(predict(m, df)), rownames(df))
+  expect_null(names(predict(m, frame_xy())))
+  t <- data.frame(a = c(1, 2, 3, 4), b = c(2, 0, 2, 8), row.names = c("r1", "r2", "r3", "r4"))
+  s <- fit(standard_scaler(), t)
+  out <- transform(s, t[, c("b", "a")])
+  expect_true(is.matrix(out))
+  expect_identical(colnames(out), c("a", "b"))
+  expect_identical(rownames(out), c("r1", "r2", "r3", "r4"))
+  expect_identical(out, transform(s, t))
+})
+
+test_that("a one-column data frame is one feature", {
+  df <- data.frame(a = c(1, 2, 3, 4))
+  m <- fit(linear_regression(), df, 2 * df$a + 1)
+  expect_true(has(record_line(stub_call("stub.last")$call, "array X"), "shape=4x1"))
+  expect_length(predict(m, df), 4L)
+})
+
+test_that("feature names are saved and restored with the model", {
+  df <- frame_xy()
+  m <- fit(linear_regression(), df, df$a)
+  back <- mojolearn_restore_state(mojolearn_save_state(m))
+  expect_identical(back$feature_names, c("a", "b"))
+})
+
+test_that("a tibble, a grouped data frame and a data.table are read as their columns, by name", {
+  df <- frame_xy()
+  m <- fit(linear_regression(), df, df$a)
+  invisible(predict(m, df))
+  want <- last_x()
+  if (need("tibble")) {
+    tb <- tibble::as_tibble(df)
+    expect_identical(fit(linear_regression(), tb, df$a)$feature_names, c("a", "b"))
+    invisible(predict(m, tb[, c("b", "a")]))
+    expect_true(has(record_line(stub_call("stub.last")$call, "value feature_names_by_name"), "texts=b|a"))
+    expect_null(names(predict(m, tb)))
+    tl <- tibble::tibble(a = c(1, 2, 3), b = list(1, 2, 3))
+    expect_error(fit(standard_scaler(), tl), "column 'b' is a list column", fixed = TRUE)
+  }
+  if (need("dplyr")) {
+    g <- df
+    g$g <- c(1, 1, 1, 2, 2, 2)
+    expect_identical(fit(linear_regression(), dplyr::group_by(g, g), df$a)$feature_names, c("a", "b", "g"))
+  }
+  if (need("data.table")) {
+    dt <- data.table::as.data.table(df)
+    expect_identical(fit(linear_regression(), dt, df$a)$feature_names, c("a", "b"))
+    invisible(predict(m, data.table::setcolorder(data.table::copy(dt), c("b", "a"))))
+    expect_true(has(record_line(stub_call("stub.last")$call, "value feature_names_by_name"), "texts=b|a"))
+    invisible(try(predict(m, data.table::data.table(a = 1, b = 2, z = 3)), silent = TRUE))
+    expect_true(has(record_line(stub_call("stub.last")$call, "value feature_names_by_name"), "texts=a|b|z"))
+  }
+})
+
+test_that("parsnip: the engine is registered for every model it serves, and its arguments are handed over as given", {
+  needs("parsnip")
+  for (model in c("rand_forest", "decision_tree", "linear_reg", "logistic_reg", "nearest_neighbor", "svm_rbf",
+                  "svm_poly", "svm_linear", "mlp")) {
+    expect_true("mojolearn" %in% parsnip::show_engines(model)$engine, info = model)
+  }
+  modes <- parsnip::show_engines("rand_forest")
+  expect_setequal(modes$mode[modes$engine == "mojolearn"], c("classification", "regression"))
+  expect_silent(mojolearn:::.ml_parsnip_register())
+  expect_identical(parsnip::show_engines("rand_forest"), modes)
+  expect_false("mojolearn" %in% parsnip::show_engines("boost_tree")$engine)
+  spec <- function(s, mode, ...) parsnip::set_mode(parsnip::set_engine(s, "mojolearn", ...), mode)
+  x <- mtcars[, c("wt", "hp", "disp")]
+  y <- mtcars$mpg
+  # THE TRANSLATION IS THE CORE'S (mojolearn_estimator_new_framework, core/member_parsnip.mojo: the renames, penalty as
+  # 1 / C, the elastic net choice, every refusal in words; its native check core_params_check.mojo and the C program's
+  # smoke_core_params.h): R hands parsnip's model, mode and arguments by parsnip's names and set_engine()'s by the
+  # estimator's, as given. So this case reads what R handed over (stub.made, the stub's record of that call); the
+  # class the core chooses and its refusals are not R's and are not asserted here.
+  made <- function() stub_call("stub.made")$call
+  enet <- parsnip::fit_xy(spec(parsnip::linear_reg(penalty = 0.1, mixture = 0.5), "regression"), x = x, y = y)
+  rec <- made()
+  expect_true(startsWith(rec, "framework parsnip model=linear_reg mode=regression"), info = rec)
+  expect_true(has(record_line(rec, "value penalty"), "0.1"), info = rec)
+  expect_true(has(record_line(rec, "value mixture"), "0.5"), info = rec)
+  invisible(parsnip::fit_xy(spec(parsnip::linear_reg(mixture = 0.5), "regression", alpha = 0.1), x = x, y = y))
+  rec <- made()
+  expect_true(has(record_line(rec, "value alpha"), "0.1") && has(record_line(rec, "value mixture"), "0.5"), info = rec)
+  invisible(parsnip::fit_xy(spec(parsnip::rand_forest(trees = 7), "regression", random_state = 9), x = x, y = y))
+  rec <- made()
+  expect_true(startsWith(rec, "framework parsnip model=rand_forest mode=regression"), info = rec)
+  expect_true(has(record_line(rec, "value trees"), "7") && has(record_line(rec, "value random_state"), "9"), info = rec)
+  # R's part of the other rules: each argument registered with parsnip (R/tidymodels.R .ml_parsnip_models; an
+  # unregistered one parsnip drops silently) reaches the core by parsnip's name as given, so the core can map or refuse
+  # it (the C program's member case core_forms_parsnip_rules: cost_complexity, dropout, activation, weight_func, margin)
+  invisible(parsnip::fit_xy(spec(parsnip::decision_tree(cost_complexity = 0.01, tree_depth = 3), "regression"),
+                            x = x, y = y))
+  rec <- made()
+  expect_true(startsWith(rec, "framework parsnip model=decision_tree mode=regression"), info = rec)
+  expect_true(has(record_line(rec, "value cost_complexity"), "number=0.01") &&
+              has(record_line(rec, "value tree_depth"), "3"), info = rec)
+  invisible(parsnip::fit_xy(spec(parsnip::mlp(dropout = 0.2, activation = "sigmoid", epochs = 50), "regression"),
+                            x = x, y = y))
+  rec <- made()
+  expect_true(startsWith(rec, "framework parsnip model=mlp mode=regression"), info = rec)
+  expect_true(has(record_line(rec, "value dropout"), "number=0.2"), info = rec)
+  expect_true(has(record_line(rec, "value activation"), "text=sigmoid"), info = rec)
+  expect_true(has(record_line(rec, "value epochs"), "50"), info = rec)
+  invisible(parsnip::fit_xy(spec(parsnip::nearest_neighbor(neighbors = 3, weight_func = "inv"), "regression"),
+                            x = x, y = y))
+  rec <- made()
+  expect_true(startsWith(rec, "framework parsnip model=nearest_neighbor mode=regression"), info = rec)
+  expect_true(has(record_line(rec, "value weight_func"), "text=inv") &&
+              has(record_line(rec, "value neighbors"), "3"), info = rec)
+  invisible(parsnip::fit_xy(spec(parsnip::svm_rbf(cost = 2, margin = 0.2), "regression"), x = x, y = y))
+  rec <- made()
+  expect_true(startsWith(rec, "framework parsnip model=svm_rbf mode=regression"), info = rec)
+  expect_true(has(record_line(rec, "value margin"), "number=0.2") && has(record_line(rec, "value cost"), "2"),
+              info = rec)
+  # R's own refusal: the engine's fit function names the models it serves
+  expect_error(mojolearn_parsnip_fit(x, y, parsnip_model = "boost_tree", parsnip_mode = "classification"),
+               "mojolearn_parsnip_fit() serves parsnip's rand_forest", fixed = TRUE)
+  # a formula fit encodes factor predictors as indicator columns (parsnip's traditional encoding)
+  d <- mtcars
+  d$cyl <- factor(d$cyl)
+  pf <- parsnip::fit(spec(parsnip::linear_reg(), "regression"), mpg ~ cyl + wt, data = d)
+  expect_identical(pf$fit$feature_names, colnames(model.matrix(mpg ~ cyl + wt, d)[, -1, drop = FALSE]))
+  # a fit consumes no R random numbers
+  set.seed(11)
+  before <- .Random.seed
+  invisible(fit(random_forest_regressor(n_estimators = 5L, random_state = 9), x, y))
+  expect_identical(.Random.seed, before)
+})
+
+test_that("a sparse X from the Matrix package reaches the core by its descriptor, read in place", {
+  needs("Matrix")
+  g <- Matrix::sparseMatrix(i = c(1, 2, 3), j = c(2, 3, 1), x = c(0.5, 1.5, 2.5), dims = c(3, 3), repr = "R")
+  expect_s4_class(g, "dgRMatrix")
+  invisible(fit(standard_scaler(), g))
+  expect_true(has(last_x(), "layout=sparse", "format=csr", "rows=3", "cols=3", "nnz=3"), info = last_x())
+})
+
+# NAMED OMISSIONS, printed and counted on every run like the other languages': R code that runs on an answer the stub
+# does not give (an attribute, a method other than fit / predict / transform / predict_proba / score, a library
+# function). (A classifier's factor levels, predict_proba's column names, R's NA words and the INT_NA lending are forms
+# cases above.)
+ml_forms_omitted <- c(
+  "ParameterGrid's R protocols (length, [[ ]]): read the core's grid items (mojolearn_estimator_grid, not answered)",
+  "DBSCAN's core_sample_indices_ from 1: an attribute (mojolearn_estimator_attribute, not answered)",
+  "get_depth, a method without X: the stub answers only fit, predict, transform, predict_proba and score",
+  "PLS's transform of X and y, two outputs: the stub's transform has one",
+  "get_feature_names_out's names: a method the stub does not answer",
+  "partial_fit's classes keyword: a method the stub does not answer",
+  "accuracy_score's TEXT labels: a library function the stub does not answer"
+)
+for (o in ml_forms_omitted) cat(sprintf("OMITTED %s\n", o))
+cat(sprintf("OMITTED %d named (R forms)\n", length(ml_forms_omitted)))

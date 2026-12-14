@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE EVIDENCE RECORD (lane evidence-section, 2026-12-08): the one implementation every evidence test's tool imports
-(tools/ops/xlang_identity.py, tools/ops/custom_model_evidence.py, tools/ops/multi_gpu_evidence.py; the front door
+(tools/ops/custom_model_evidence.py, tools/ops/multi_gpu_evidence.py; the front door
 tools/ops/evidence.py; the index verification/EVIDENCE.md). These experiments use special setups.
 They are separate from installed public verification. The byte-LM record gates publication.
 
@@ -271,7 +271,7 @@ def stamp(tool, device, mode, library, rtdir, started=None):
     adds its own fields to the dict it gets."""
     gpu = gpu_probe(device)
     info = library_info(library, rtdir)
-    experiment = {"xlang_identity.py": "xlang", "custom_model_evidence.py": "custom-models",
+    experiment = {"custom_model_evidence.py": "custom-models",
                   "multi_gpu_evidence.py": "multi-gpu", "byte_lm_evidence.py": "byte-lm"}.get(
                       Path(tool.split()[0]).name)
     return dict(evidence_key=input_key(experiment) if experiment else None, tool=tool, argv=list(sys.argv), started=started or now(), date=now(), commit=git("rev-parse", "HEAD"),
@@ -317,10 +317,7 @@ def input_key(name):
               "tools/ops/capi_split.py", "tools/ops/capi_units.json", "tools/ops/capi_wheel.py",
               "tools/ops/evidence.py", "tools/ops/evidence_record.py", "tools/ops/evidence_status.py"]
     paths = {
-        "xlang": ["src", "tools/ops/xlang_identity.py", "tests/xlang_identity", "python_capi",
-                  "cpp", "go", "lean", "rust", "matlab", "r", "julia"],
-        "custom-models": ["src", "python_capi", "tests/custom_models", "tools/ops/custom_model_evidence.py",
-                          "tools/ops/xlang_identity.py"],
+        "custom-models": ["src", "python_capi", "tests/custom_models", "tools/ops/custom_model_evidence.py"],
         "multi-gpu": ["src", "tools/ops/multi_gpu_evidence.py", "tools/ops/native_fault_runner.py"],
         "byte-lm": ["tools/ops/byte_lm_evidence.py", "python_capi/mojolearn_capi",
                     "src/training", "src/core", "src/gemm", "src/transformer", "src/autograd",

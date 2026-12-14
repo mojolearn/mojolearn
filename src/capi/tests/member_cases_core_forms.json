@@ -79,6 +79,23 @@
        {"get_param": "numeric_mode", "on": "$back", "expect": [{"of": "kind", "values": [3]}, {"of": "text", "text": "identical"}]},
        {"method": "predict", "on": "$back", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}],
         "expect": [{"same_as": "$w"}]}
+     ]},
+    {"name": "core_forms_feature_names_by_name_refusals",
+     "fixture": "R's convention (the reserved TEXTS keyword feature_names_by_name, which the R adapter hands over with a frame's column names: R/model.R .ml_apply): a StandardScaler fitted on columns a, b; the CORE refuses newdata's names that do not match, in R's words (core/admission_feature_names.mojo feature_names_order: missing and unseen names, a name given twice). The R adapter decides none of it: its forms test checks the names it hands over (r/mojolearn/tests/stub_forms.R); this case replays the decision over the real library.",
+     "estimator": "StandardScaler",
+     "calls": [
+       {"method": "fit", "named_fit": true,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [1, 2, 2, 1, 3, 5, 4, 3]}],
+        "values": [{"key": "feature_names_by_name", "kind": "texts", "texts": ["a", "b"]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}],
+        "values": [{"key": "feature_names_by_name", "kind": "texts", "texts": ["a", "c"]}],
+        "refusal": {"contains": "missing: 'b'; not seen at fit: 'c'"}},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}],
+        "values": [{"key": "feature_names_by_name", "kind": "texts", "texts": ["a", "z"]}],
+        "refusal": {"contains": "not seen at fit: 'z'"}},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}],
+        "values": [{"key": "feature_names_by_name", "kind": "texts", "texts": ["a", "a"]}],
+        "refusal": {"contains": "names the column 'a' more than once"}}
      ]}
   ]
 }

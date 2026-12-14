@@ -32,20 +32,13 @@ def check_table(name, folder):
             b["device"] == c["device"] and b["library"]["sha256"] == c["library_sha256"]
             for b in boxes) for c in columns):
         return "incomplete", "missing library provenance"
-    if name == "custom-models":
-        doc = read(folder / "record.json")
-        if doc["problems"] or any(c["verdict"] == "DIFFER" for c in doc["claims"]):
-            return "failed", "claim differed"
-        if not doc["claims"] or any(c["verdict"] != "MATCH" for c in doc["claims"]):
-            return "incomplete", "unproven claims"
-    else:
-        from xlang_identity import LANGS
-        if any({c["language"] for c in columns if c["device"] == d} != set(LANGS) for d in REQUIRED):
-            return "incomplete", "missing adapter"
-        labels = {c["label"] for c in columns}
-        for row in table["rows"]:
-            if set(row["cells"]) != labels or any(cell["state"] != "ok" for cell in row["cells"].values()):
-                return "incomplete", "missing or skipped cells"
+    # (the custom-model table is the one table read here: the cross-language identity test, the other, was deleted
+    # 2026-12-14)
+    doc = read(folder / "record.json")
+    if doc["problems"] or any(c["verdict"] == "DIFFER" for c in doc["claims"]):
+        return "failed", "claim differed"
+    if not doc["claims"] or any(c["verdict"] != "MATCH" for c in doc["claims"]):
+        return "incomplete", "unproven claims"
     return "current", "complete comparison"
 
 

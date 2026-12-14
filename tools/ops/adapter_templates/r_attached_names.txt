@@ -14,7 +14,7 @@
 #   Rscript -e 'p <- c("base","stats","utils","graphics","grDevices","methods"); n <- unique(unlist(lapply(p,
 #     function(x) if (x == "base") ls(baseenv(), all.names = TRUE) else getNamespaceExports(x)))); cat(sort(n[make.names(n) == n &
 #     !startsWith(n, ".")]), sep = "\n")'
-# r/mojolearn/tests/testthat/test-names.R checks the installed package against the live R (and testthat) at test
+# r/mojolearn/tests/stub_forms.R (its names case) checks the installed package against the live R (and testthat) at test
 # time: a name this file lacks fails there, naming itself.
 #
 # -- base, stats, utils, graphics, grDevices, methods (R 4.6.2)

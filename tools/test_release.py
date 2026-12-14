@@ -233,12 +233,12 @@ def test_the_release_workflow_dispatch_refuses_anything_but_a_release():
             VS.dispatch("/nonexistent", commit=commit, release=release)
     argv = VS.verify_smoke_argv("main", COMMIT, VERSION, "w.whl", "u", "d", "t")
     assert "release=" + VERSION in argv and "ref=" + COMMIT in argv
-    assert "release=" + VERSION in VS.adapter_tests_argv("main", COMMIT, VERSION, "u", "d", "t")
+    assert not hasattr(VS, "adapter_tests_argv")   # (adapter-tests.yml went 2026-12-14: the forms test is the adapters')
     with pytest.raises(SystemExit):
         VS.main(["--wheel-dir", "/nonexistent"])   # the command line dispatches neither release-only workflow
 
 
-@pytest.mark.parametrize("name", ["verify-smoke.yml", "adapter-tests.yml"])
+@pytest.mark.parametrize("name", ["verify-smoke.yml"])
 def test_the_release_only_workflows_take_a_release_sha_and_version_and_no_other_trigger(name):
     import yaml
     text = (TOOLS.parent / ".github" / "workflows" / name).read_text()

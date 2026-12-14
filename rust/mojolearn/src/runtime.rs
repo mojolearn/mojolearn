@@ -7950,6 +7950,27 @@ impl<'a> FunctionCall<'a> {
             words.push_ref(Some(a));
         }
         let ArrayBlock { ptrs: datas, ranks, shapes, dtypes, descs: _descs, .. } = words;
+        // THE SIZING CALL'S DTYPE WORDS: mojolearn_function_call_form takes no data, so a described array's
+        // MOJOLEARN_LAYOUT_STRIDED word (a BOOL array) would reach it with its element dtype unread (the low byte 0:
+        // float32); it is given the descriptor's element dtype, the dense word the C program passes. Copied only when
+        // an array is described (a few words).
+        let described = |k: usize| dtypes[k] & sys::MOJOLEARN_LAYOUT_STRIDED != 0 && !datas[k].is_null();
+        let form_dtypes: Vec<i64> = if (0..dtypes.len()).any(described) {
+            (0..dtypes.len())
+                .map(|k| {
+                    // driver-loop: over the function's arrays (a few)
+                    if described(k) {
+                        // SAFETY: a STRIDED word's data pointer is the mojolearn_strided descriptor this block owns
+                        // (`_descs`, alive to the end of this call)
+                        unsafe { (*(datas[k] as *const sys::mojolearn_strided)).dtype }
+                    } else {
+                        dtypes[k]
+                    }
+                })
+                .collect()
+        } else {
+            dtypes.clone()
+        };
         let n_arrays = word(self.arrays.len(), "the array count")?;
         let n_out = meta.outputs.len();
         let rank_max = sys::MOJOLEARN_FUNCTION_RANK_MAX as usize;
@@ -7979,7 +8000,7 @@ impl<'a> FunctionCall<'a> {
                     or_null(&keys),
                     or_null(&ranks),
                     or_null(&shapes),
-                    or_null(&dtypes),
+                    or_null(&form_dtypes),
                     ranks_w,
                     shapes_w,
                     dtypes_w,
@@ -8605,7 +8626,17 @@ fn apply_forms(items: &mut Vec<(String, FunctionOutput)>, forms: &[OutputForm], 
         let Some(k) = items.iter().position(|(n, _)| n == f.name) else { continue };
         // round 2 (lane wiring-core's output keys): one handle, NEW states with their families
         if f.handle {
-            let Some(h) = first_word(&items[k].1) else { continue };
+            // a handle is the EXACT int64 word of its RESULT field when the RESULT keeps one, as the C program reads it,
+            // never the float64 of the values buffer: a handle is its index plus its generation << 32, and one above
+            // 2^53 does not survive a float64. From the RESULT's one read, no call.
+            let exact = read
+                .and_then(|r| r.entry(f.name))
+                .filter(|e| e.dtype == sys::MOJOLEARN_DTYPE_I64 && e.rank == 0)
+                .and_then(|e| {
+                    let b = read.map(|r| r.bytes_in(&e)).unwrap_or(&[]);
+                    <[u8; 8]>::try_from(b).ok().map(i64::from_ne_bytes)
+                });
+            let Some(h) = exact.or_else(|| first_word(&items[k].1)) else { continue };
             // the caller's own object when the CORE marks the handle as the one it gave (lane adopt-rust-mojo R17: the
             // RESULT's "@given.<output>", TEXT: the parameter's name; nothing new owned). Deleted: this crate's scan of
             // the call's values for an equal handle, and the generated `given` parameter name it compared with.
@@ -9072,5 +9103,68 @@ mod table_tests {
         let words = unsafe { std::slice::from_raw_parts(s.descriptor().cast::<i64>(), 15) };
         assert_eq!(words[10], sys::MOJOLEARN_SPARSE_COUNTED | sys::MOJOLEARN_SPARSE_CANONICAL);
         assert_eq!(&words[12..], &[3, 3, 3]);
+    }
+}
+
+/// THE FORMS TEST'S HANDLE CASE (tools/ops/adapter_forms.sh runs it with the cfg, over the stub library): a function's
+/// new state whose handle is above 2^53 (stub.big_state) is adopted by the generated wrappers' handle form as the
+/// EXACT int64 word of its RESULT field, never the double of the values buffer (a handle is its index plus its
+/// generation << 32), and freed once. Inside the crate: the handle form is the generated wrappers' (FunctionCell).
+#[cfg(all(test, mojolearn_stub_forms))]
+mod stub_forms_handles {
+    use super::*;
+
+    static F_BIG: FunctionCell =
+        FunctionCell::formed(c"stub.big_state", &[], &[OutputForm { name: "model", handle: true, ..OutputForm::BASE }]);
+
+    fn counts() -> (f64, f64) {
+        let out = call_function("stub.counts", &[], &[]).unwrap();
+        match (out.get("live"), out.get("double_frees")) {
+            (Some(FunctionOutput::Scalar(l)), Some(FunctionOutput::Scalar(d))) => (*l, *d),
+            other => panic!("stub.counts answered {other:?}"),
+        }
+    }
+
+    #[test]
+    fn stub_forms_a_handle_above_2_53_from_a_function() {
+        let (live, doubles) = counts();
+        let out = FunctionCall::new().run(&F_BIG).unwrap();
+        let mut models = out.take_estimators("model").unwrap();
+        assert_eq!(models.len(), 1);
+        let model = models.pop().flatten().expect("the new state");
+        assert!(model.state > 1i64 << 53, "the handle {} is not the exact word above 2^53", model.state);
+        assert_eq!(model.name(), "KMeans", "the class read through the handle");
+        assert_eq!(counts(), (live + 1.0, doubles));
+        model.release().unwrap();
+        assert_eq!(counts(), (live, doubles), "not freed exactly once");
+    }
+
+    fn last_record() -> String {
+        match call_function("stub.last", &[], &[]).unwrap().get("call") {
+            Some(FunctionOutput::Text(t)) => t.clone(),
+            other => panic!("stub.last answered {other:?}"),
+        }
+    }
+
+    /// THE VERIFY'S FORMS: the verify entry sends every lane and the tamper flag as given and reads every row of the
+    /// report and of the coverage (the stub's canned two-lane report; nothing is verified).
+    #[test]
+    fn stub_forms_the_verify_call_and_its_rows() {
+        let fields = [c"lane", c"kind", c"outcome", c"digest", c"expected", c"text"];
+        for (flags, outcome) in [(0i64, [0i64, 0]), (sys::MOJOLEARN_VERIFY_FLAG_TAMPER, [0, 1])] {
+            let cols = verify_columns(false, flags, &fields).unwrap();
+            assert!(last_record().starts_with(&format!("verify_run lane=-1 flags={flags}")), "{}", last_record());
+            assert_eq!(cols.len(), 6);
+            match (&cols[0], &cols[2]) {
+                (VerifyColumn::Texts(lanes), VerifyColumn::Ints(got)) => {
+                    assert_eq!(lanes, &["StubEstimator".to_owned(), "stub.function".to_owned()]);
+                    assert_eq!(got.as_slice(), &outcome);
+                }
+                other => panic!("the report's columns: {other:?}"),
+            }
+        }
+        let cov = verify_columns(true, 0, &[c"name", c"lane"]).unwrap();
+        assert!(last_record().starts_with("verify_coverage"));
+        assert!(matches!(&cov[0], VerifyColumn::Texts(n) if n == &["StubEstimator".to_owned()]));
     }
 }

@@ -18,7 +18,7 @@ through all ten adapters and ran every one of the ~3,600 verify lanes twice (C s
             reaching them (THE SEAM REACH, changed_scope); THE VERIFY SMOKE when its key moved, never the per-unit
             verify lanes (VERIFICATION IS RECORDED ONCE, AT THE RELEASE: tools/ops/verdict_table.py; the C runner's
             verify refusals and tamper check run whenever it runs: MOJOLEARN_VERIFY_UNITS, src/capi/tests/
-            smoke_verify.h, lean/Tests/Main.lean). Every check
+            smoke_verify.h). Every check
             it skips is printed with the sha it last really ran at (verdict_table.py last), so staleness is visible.
             An adapter replaying a scope is not its suite: only its failure joins the table.
   main    THE GATE FOR MERGING TO MAIN (tools/cpu_central.sh check <sha> main, lane w26-evidence): every native check,
@@ -37,8 +37,11 @@ Every tier, `affected` included, keys what it considers, carries what the table 
 table with what it really ran (tools/ops/verdict_table.py: the one store of verdicts).
 NO TIER SELECTS TOOL TESTS OR ADAPTER FORMS (AGENTS.md part 5, Andrew 2026-12-14: "Our own tooling's tests do not run on
 a rented box. They run on the laptop before every push."; lane w131-tools-off-box): the tool tests (tools/run_tool_tests.sh)
-and the forms over the stub library (tools/ops/adapter_forms.sh: no core library, no Mojo build) are the laptop's; they
-were never rows of the evidence table. `tools` below still selects tool test files for .github/workflows/tool-tests.yml.
+and the forms over the stub library (tools/ops/adapter_forms.sh: no core library, no Mojo build) are the laptop's; the
+forms are the `forms` rows of the evidence table, recorded from the laptop's run (tools/ops/verdict_table.py forms),
+never a box's. `tools` below still selects tool test files for .github/workflows/tool-tests.yml.
+THE ADAPTERS A BOX RUNS (2026-12-14) are the one replay of the conformance cases over the built library, the C
+program's (ADAPTERS); every language's adapter, Mojo's included, is tested by its forms test (FORMS_ADAPTERS).
 
 THE CASE SCOPE (affected only; `cases`). Every record of the case file names the estimators and functions it calls;
 THE ONE MAPPING of those names to library units is tools/ops/capi_split.py's (`_class_units`: the manifest's family ->
@@ -53,7 +56,7 @@ kept in every scope where any unit changed (a miss would skip a case the change 
                 estimator forms (S, M), a functions file the function form (X), a file named after one estimator or
                 function (MATLAB's classdefs and function files) the records naming it; any other own file, its
                 template or a shared input: all. F, V and E (the construct and refusal entries the adapters' runtime
-                tests read: cpp/tests/runtime.cpp's KMeans refusal, python_capi/tests/test_runtime.py) are always kept
+                tests read: python_capi/tests/test_runtime.py) are always kept
 
     select --sha S [--since S] [--tier affected|main|release] --out DIR [--column cpu]
         DIR/native.txt (check names), DIR/adapters.txt (one comma line),
@@ -99,8 +102,16 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 
 TIERS = ("affected", "main", "release")
-ADAPTERS = ("c", "python", "cpp", "go", "rust", "julia", "r", "lean", "matlab", "mojo")
-#: an adapter's own files (its tree, its tests, its runner)
+#: THE ONE REPLAY OF THE CONFORMANCE CASES over the built library (2026-12-14, Andrew: the forms test is the adapter
+#: test, the Mojo adapter as every other): the C program (src/capi/tests/capi_smoke.c, function_smoke.c). Every
+#: language's end-to-end suite, the Mojo adapter's replay included, is deleted: each adapter is tested by its FORMS test
+#: over the stub library (FORMS_ADAPTERS, tools/ops/adapter_forms.sh, on the laptop), recorded as the `forms` rows of
+#: the evidence table (tools/ops/verdict_table.py forms)
+ADAPTERS = ("c",)
+#: the languages whose forms test over the stub library is their adapter's test (tools/ops/adapter_forms.sh)
+FORMS_ADAPTERS = ("python", "go", "rust", "cpp", "julia", "r", "matlab", "lean", "mojo")
+#: an adapter's own files (its tree, its tests, its runner): the C runner's replay inputs, and every language's forms
+#: key (tools/ops/verdict_table.py forms_key)
 ADAPTER_PATHS = {
     "c": ("src/capi/tests/", "tools/ops/capi_smoke.sh"),
     "python": ("python_capi/",),
@@ -215,7 +226,8 @@ def select_adapters(changed: list[str], lib: list[str]) -> dict[str, str]:
     if lib:
         why.setdefault("c", f"a library change ({lib[0]}{' and %d more' % (len(lib) - 1) if len(lib) > 1 else ''}): "
                             "the core is replayed once, by the C runner")
-    return why
+    # (only the replays run on a box: an adapter's other files are its forms test's, on the laptop)
+    return {a: w for a, w in why.items() if a in ADAPTERS}
 
 
 def select_native(repo: Path, column: str, changed: list[str], lib: list[str]) -> tuple[dict[str, str], list[str], dict]:

@@ -410,14 +410,15 @@ def test_named_value_is_a_value_kept_as_given():
     assert "ParamValue" not in text
 
 
-def test_layer3_no_case_file_is_generated_and_functions_are_found_by_path():
-    # lane thin-g1 (Layer 3): the Go runner (conformance_cases_test.go) reads src/capi/tests/conformance.cases; the
-    # template writes no case data, only the path index the runner finds a case's function by. (The per-case rules
-    # the deleted emitters applied, fit_keywords, fit forms, skips, texts / integers values, complex and TEXT arrays,
-    # exact TEXT expectations, are the runner's now: TestCaseFileLayout in conformance_cases_test.go.)
+def test_no_case_file_and_no_path_index_are_generated_and_the_typed_forms_test_is():
+    # (2026-12-14: the Go conformance runner and its path index `functionsByPath` are deleted: the Go adapter's test
+    # is its forms test over the stub library; the template writes stub_forms_typed_test.go, the generated typed
+    # entries one per signature shape)
     files = render(manifest(functions=[function()]))
     assert CONFORMANCE not in files
-    assert 'var functionsByPath = map[string]*function{\n\t"m.f": ' in files[FUNCTIONS]
+    assert "functionsByPath" not in files[FUNCTIONS]
+    assert "go/mojolearn/stub_forms_typed_test.go" in files
+    assert files["go/mojolearn/stub_forms_typed_test.go"].startswith("//go:build mojolearn_stub_forms\n")
 
 
 def test_a_broken_manifest_entry_never_raises():
@@ -786,13 +787,5 @@ def test_an_admit_methods_positional_keywords_are_no_args_fields():
     assert "args: argsOf[TStepArgs]" in text
 
 
-def test_gofmt_pairs_start_the_mean_again_at_a_new_section():
-    # lane adopt-go-cpp (the generator's known gofmt failure, functions_generated.go's functionsByPath): go/printer's
-    # exprList resets the geometric mean of the key sizes at every new alignment section. Keys of 10, 10, 50 and 60
-    # bytes: 50 breaks (above 40, 5x the mean 10), and 60 then stays with 50 (1.2x the mean of its section, 50); a mean
-    # kept over every key before (about 17) split it off too
-    keys = ['"%s"' % ("k" * (n - 2)) for n in (10, 10, 50, 60)]
-    lines = go_template._gofmt_pairs([(k, "v%d" % i) for i, k in enumerate(keys)])
-    columns = [line.index(" v") for line in lines]
-    assert columns[0] == columns[1] == 12, lines
-    assert columns[2] == columns[3] == 62, lines
+# (test_gofmt_pairs_start_the_mean_again_at_a_new_section went 2026-12-14 with `_gofmt_pairs`, which wrote only the
+# deleted functionsByPath map)

@@ -21,7 +21,7 @@ Python (`tools/ops/check_python_only_in_adapter.py --adapter-imports` enforces a
 | (core) `core/member_convert.mojo` | an output or attribute written once in the caller's dtype and layout (ABI 6) |
 | `mojolearn_estimators.h` | GENERATED: one `#define` set per schema estimator, MOJOLEARN_SCHEMA_HASH |
 | `mojolearn_api.json` | GENERATED: THE MANIFEST every adapter's wrappers are generated from (`tools/ops/gen_adapters.py`) |
-| `tests/conformance.cases` | GENERATED: the conformance cases every adapter replays and every tool reads |
+| `tests/conformance.cases` | GENERATED: the conformance cases the C program replays and every tool reads |
 | (core) `core/member_schema*.mojo` | the schema: table, packing and stages, methods and attributes by name |
 | (core) `core/member_host_door.mojo` | admission + fit / call + the lifetime rule, named construction |
 | (core) `core/member_digest.mojo` | the fitted digest: the `digest_` members from the schema's "digest" (spec C45) |
@@ -171,18 +171,23 @@ mojolearn_member_call(family, rf, MOJOLEARN_OP_PREDICT, q, m, d, MOJOLEARN_DTYPE
 ## Adding a language
 
 A language adapter is TWO things, and adding one changes nothing in the core, the header or any other adapter. THE
-LANGUAGE ADAPTERS (C_LIBRARY_PASS3_SPEC.md 7.3; each one runtime, one template, one conformance runner):
+LANGUAGE ADAPTERS (C_LIBRARY_PASS3_SPEC.md 7.3; each one runtime, one template, one forms test). An adapter is
+tested only by its FORMS TEST over the stub library (`tools/ops/adapter_forms.sh`): the values it passes become
+exactly the right C calls and what comes back converts correctly; no fit, no verify, no core library. The library
+itself is tested by verify at the C interface and by the C program's one replay of the conformance cases
+(AGENTS.md part 2, "All testing is in verify, at the C interface").
 
-| language | runtime | template | runner |
+| language | runtime | template | forms test (hand-written, generated typed) |
 |---|---|---|---|
-| R | `r/mojolearn/R/model.R`, `r/mojolearn/src/mojolearn_glue.c` (generated from `tools/ops/adapter_templates/r_glue.c.in`) | `tools/ops/adapter_templates/r_template.py`, `r_glue.py` | `r/mojolearn/tests/testthat` |
-| Mojo | `mojo_api/member.mojo` | `tools/ops/adapter_templates/mojo_template.py` | `mojo_api/tests` |
-| C++ | `cpp/include/mojolearn/mojolearn.hpp` (header-only C++17, RAII) | `tools/ops/adapter_templates/cpp_template.py` | `cpp` CTest conformance |
-| Rust | `rust/mojolearn-sys`, `rust/mojolearn` (Drop frees, `Result`) | `tools/ops/adapter_templates/rust_template.py` | `cargo test` |
-| Go | `go/mojolearn` (cgo, finalizers, `error`) | `tools/ops/adapter_templates/go_template.py` | `go test` |
-| Julia | `julia/Mojolearn.jl` (`ccall`, finalizers, column-major as it is) | `tools/ops/adapter_templates/julia_template.py` | `Pkg.test` |
-| MATLAB / Octave | `matlab/mojolearn/+mojolearn/Model.m`, `matlab/mojolearn/private/mojolearn_mex.c` (one C MEX gateway, handle objects, column-major as it is) | `tools/ops/adapter_templates/matlab_template.py` | `matlab/mojolearn/tests/run_tests.m` |
-| Python | `python_capi/mojolearn_capi/_runtime.py` (`ctypes`, no other dependency) | `tools/ops/adapter_templates/python_template.py` | `python_capi/tests` |
+| R | `r/mojolearn/R/model.R`, `r/mojolearn/src/mojolearn_glue.c` (generated from `tools/ops/adapter_templates/r_glue.c.in`) | `tools/ops/adapter_templates/r_template.py`, `r_glue.py` | `r/mojolearn/tests/stub_forms.R`, `stub_forms_typed.R` |
+| Mojo | `mojo_api/member.mojo` | `tools/ops/adapter_templates/mojo_template.py` | `mojo_api/tests/stub_forms.mojo`, `stub_forms_typed.mojo` |
+| C++ | `cpp/include/mojolearn/mojolearn.hpp` (header-only C++17, RAII) | `tools/ops/adapter_templates/cpp_template.py` | `cpp/tests/stub_forms.cpp`, `stub_forms_typed.cpp` |
+| Rust | `rust/mojolearn-sys`, `rust/mojolearn` (Drop frees, `Result`) | `tools/ops/adapter_templates/rust_template.py` | `rust/mojolearn/tests/stub_forms.rs`, `stub_forms_typed.rs` |
+| Go | `go/mojolearn` (cgo, finalizers, `error`) | `tools/ops/adapter_templates/go_template.py` | `go/mojolearn/stub_forms_test.go`, `stub_forms_typed_test.go` |
+| Julia | `julia/Mojolearn.jl` (`ccall`, finalizers, column-major as it is) | `tools/ops/adapter_templates/julia_template.py` | `julia/Mojolearn.jl/test/stub_forms.jl`, `stub_forms_typed.jl` |
+| MATLAB / Octave | `matlab/mojolearn/+mojolearn/Model.m`, `matlab/mojolearn/private/mojolearn_mex.c` (one C MEX gateway, handle objects, column-major as it is) | `tools/ops/adapter_templates/matlab_template.py` | `matlab/mojolearn/tests/run_stub_forms.m`, `run_stub_forms_typed.m` |
+| Lean | `lean/Mojolearn/Runtime.lean` | `tools/ops/adapter_templates/lean_template.py` | `lean/StubForms.lean`, `StubFormsTyped.lean` |
+| Python | `python_capi/mojolearn_capi/_runtime.py` (`ctypes`, no other dependency) | `tools/ops/adapter_templates/python_template.py` | `python_capi/tests/test_stub_forms.py`, `test_stub_forms_typed.py` |
 
 Every adapter follows the header's THREADS and NULL RULES paragraphs and the LABELS RULE
 (`MOJOLEARN_CLASSES_LABELS`). The two pieces:
@@ -224,13 +229,12 @@ Every adapter follows the header's THREADS and NULL RULES paragraphs and the LAB
    cases as the language's data. Only the language's IDIOM lives in it (a name style, a type mapping, aliases).
    `python3 tools/ops/gen_adapters.py --lang <lang>` writes; `--check` (merge_checks `schema`) keeps it current.
 
-**The conformance runner** (a few lines per language): replay `capi/tests/conformance.cases` (one small parser
-per language reads it): for each estimator, construct with the defaults; then construct with the case's one
-named value and expect the core's exact text at the case's stage: at construction for `construct`, else at a fit
-on the shared fixture (y = the fixture's class codes when the fit's inputs carry Y_CODES, its targets when they
-carry Y). The C smoke (`capi/tests/capi_smoke.c` `conformance_case`, reading `capi/tests/conformance.cases` through
-`capi/tests/conformance_load.h`) and the R
-tests (`r/mojolearn/tests/testthat/test-conformance.R`) are the two runners.
+**The conformance cases** are replayed ONCE, by the C program (`capi/tests/capi_smoke.c` `conformance_case`,
+reading `capi/tests/conformance.cases` through `capi/tests/conformance_load.h`, and `function_smoke.c`): for each
+estimator, construct with the defaults; then construct with the case's one named value and expect the core's exact
+text at the case's stage: at construction for `construct`, else at a fit on the shared fixture (y = the fixture's
+class codes when the fit's inputs carry Y_CODES, its targets when they carry Y). No language adapter replays them:
+a new language adds its forms test, never a runner.
 
 ## Adding an estimator
 

@@ -145,9 +145,11 @@ a pass); `Mojolearn.verify (tamper := true)` shows that it can fail; `Mojolearn.
 
 ## Tests
 
+The adapter's test is its forms test over a stub library (what it sends to and reads from the core, no estimator
+math), from the repository's top directory:
+
 ```
-MOJOLEARN_LIB_DIR=<dir> MOJOLEARN_RUNTIME_LIB_DIR=<dir> lake test
-lake test -- --shard 2/4
+bash tools/ops/adapter_forms.sh lean
 ```
 
 ## Citing

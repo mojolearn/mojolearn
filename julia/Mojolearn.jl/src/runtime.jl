@@ -3747,6 +3747,16 @@ _is_bf16(::Any) = false
 # not take in its words). A vector of text labels is the TEXT form (one packing copy). (Deleted: the Float64 / Int64 /
 # ComplexF64 / permuting copies; lane last-g2: the dense pointers beside the describer, `_POINTER_CODES`, a core real
 # number's one-element array and the PermutedDimsArray parent of rank above 2.)
+# THE SIZING CALL'S DTYPE WORDS: mojolearn_function_call_form takes no data, so a described array's
+# MOJOLEARN_LAYOUT_STRIDED word (every array of a function call is described) would reach it with its element dtype
+# unread (the low byte 0: float32, a Float64 or Bool array sized as float32); it is given the descriptor's element dtype
+# (word 2), the dense word the C program passes. Over the call's arrays (a few); the same vector when none is described.
+function _form_dtypes(adata::Vector{Any}, adtypes::Vector{Int64})
+    any(k -> adata[k] isa _Desc && (adtypes[k] & _LAYOUT_STRIDED) != 0, eachindex(adtypes)) || return adtypes
+    return Int64[adata[k] isa _Desc && (adtypes[k] & _LAYOUT_STRIDED) != 0 ? adata[k].words[2] : adtypes[k]
+                 for k in eachindex(adtypes)]  # driver-loop: over the function's arrays (a few)
+end
+
 function _function_array(a, key::AbstractString)
     a isa Number && (a = fill(a))
     a isa Tuple && (a = collect(a))
@@ -3931,7 +3941,7 @@ function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospec
                             Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Ptr{Int64}},
                             Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
                            f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, length(akeys), kp, aranks,
-                           sp, adtypes, sranks, sshapes, sdtypes, sforms)
+                           sp, _form_dtypes(adata, adtypes), sranks, sshapes, sdtypes, sforms)
                 _check("function_call_form", rc)
                 # an output the core forms MOJOLEARN_CALL_FORM_DST: written by the core into its Julia array (a dtype
                 # Julia has no array type for, `_IO_DTYPES`, is read from the RESULT; a by-key output is its fields)

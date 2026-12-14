@@ -80,6 +80,125 @@ fn stub_forms_values_sent() {
     has(&line(&rec, "value pair"), &["sum=3"]);
 }
 
+/// The stub's record of the last sizing call (mojolearn_function_call_form), read through stub.form.
+fn record_form() -> String {
+    match call("stub.form", &[], &[]).get("call") {
+        Some(FunctionOutput::Text(t)) => t.clone(),
+        other => panic!("stub.form answered {other:?}"),
+    }
+}
+
+/// The sizing call takes no data, so each array's real rank, shape and ELEMENT dtype must reach it in its word (a
+/// described BOOL array's bare MOJOLEARN_LAYOUT_STRIDED word was read as float32).
+#[test]
+fn stub_forms_the_sizing_call_carries_each_arrays_dtype() {
+    let b = [true, false, true, false, true, true];
+    record(&[("a", ArrayRef::bools(&b, &[2, 3]).unwrap())], &[]);
+    has(&line(&record_form(), "array a"), &["dtype=BOOL", "rank=2 shape=2x3"]);
+    let f = [1.0f64, 2.0, 3.0, 4.0];
+    record(&[("a", ArrayRef::new(&f, &[4]).unwrap())], &[]);
+    has(&line(&record_form(), "array a"), &["dtype=F64", "rank=1 shape=4"]);
+    let i = [1i32, 2];
+    record(&[("a", ArrayRef::new(&i, &[2]).unwrap())], &[]);
+    has(&line(&record_form(), "array a"), &["dtype=I32", "rank=1 shape=2"]);
+}
+
+/// An absent keyword against an empty one, a setting written 2 against 2.0, NaN and -0.0 bits, a dictionary of numeric
+/// keys and one of number values.
+#[test]
+fn stub_forms_keywords() {
+    use mojolearn::Dict;
+    let empty: [f64; 0] = [];
+    let rec = record(&[("a", ArrayRef::new(&empty, &[0]).unwrap())], &[]);
+    has(&line(&rec, "array a"), &["rank=1 shape=0"]);
+    assert!(!rec.contains("array b"), "an absent array was sent: {rec}");
+    let rec = record(&[], &[("items", Value::Numbers(Vec::new())), ("nothing", Value::None)]);
+    assert!(!line(&rec, "value items").contains("kind=NONE"), "an empty list was sent as None: {rec}");
+    has(&line(&rec, "value nothing"), &["kind=NONE"]);
+    let rec = record(&[], &[("i", Value::Int(2)), ("f", Value::Float(2.0))]);
+    has(&line(&rec, "value i"), &["kind=INT", "integer=2"]);
+    has(&line(&rec, "value f"), &["kind=FLOAT", "number=2 "]);
+    let rec = record(&[], &[("nan", Value::Float(f64::NAN)), ("payload", Value::Float(f64::from_bits(0x7ff8_0000_0000_0001))),
+                            ("zero", Value::Float(-0.0))]);
+    has(&line(&rec, "value nan"), &["bits=7ff8000000000000"]);
+    has(&line(&rec, "value payload"), &["bits=7ff8000000000001"]);
+    has(&line(&rec, "value zero"), &["bits=8000000000000000"]);
+    let rec = record(&[], &[("numeric", Value::Dict(Dict::Numbers(vec![(1.0, 0.5), (2.0, 1.5)]))),
+                            ("numbers", Value::Dict(Dict::Text(vec![("a".into(), 1.0), ("b".into(), 2.0)])))]);
+    has(&line(&rec, "value numeric"), &["map=n:1=n:0.5;n:2=n:1.5;"]);
+    let l = line(&rec, "value numbers");
+    has(&l, &["map=t:a=n:1;t:b=n:2;"]);
+    assert!(!l.split("map=").nth(1).unwrap_or("").contains("=t:"), "number values were sent as texts: {l}");
+}
+
+/// A fit's y [n] goes as a vector, [n, 1] as a matrix (MOJOLEARN_LAYOUT_Y_MATRIX).
+#[test]
+fn stub_forms_a_fits_y_vector_against_a_matrix() {
+    use mojolearn::{MatrixView, Options};
+    let mut est = Estimator::new("LinearRegression", &Params::new()).unwrap();
+    let x = [1.0f64; 6];
+    let y = [1.0f64, 2.0, 3.0];
+    est.fit(MatrixView::new(&x, 3, 2).unwrap(), Some((&y[..]).into()), &Options::new()).unwrap();
+    has(&line(&record_last(), "array y"), &["rank=1 shape=3"]);
+    est.fit(MatrixView::new(&x, 3, 2).unwrap(), Some(MatrixView::new(&y, 3, 1).unwrap().into()), &Options::new())
+        .unwrap();
+    has(&line(&record_last(), "array y"), &["rank=2 shape=3x1"]);
+    est.release().unwrap();
+}
+
+/// A model loaded from bytes and one loaded from a path reach the core as the same bytes.
+#[test]
+fn stub_forms_a_model_from_bytes_and_from_a_path() {
+    let est = Estimator::new("KMeans", &Params::new().with("n_clusters", Value::Int(2))).unwrap();
+    let data = est.save_bytes().unwrap();
+    let from_bytes = Estimator::load_bytes("KMeans", &data, None).unwrap();
+    let rec_bytes = record_last();
+    let path = std::env::temp_dir().join(format!("mojolearn_stub_forms_{}.bin", std::process::id()));
+    std::fs::write(&path, &data).unwrap();
+    let from_path = Estimator::load_from("KMeans", &path, None).unwrap();
+    let rec_path = record_last();
+    let _ = std::fs::remove_file(&path);
+    assert!(rec_bytes.starts_with("load ") && rec_bytes.contains("class=KMeans"), "{rec_bytes}");
+    assert_eq!(rec_bytes, rec_path);
+    for e in [est, from_bytes, from_path] {
+        e.release().unwrap();
+    }
+}
+
+fn counts() -> (f64, f64) {
+    let out = call("stub.counts", &[], &[]);
+    match (out.get("live"), out.get("double_frees")) {
+        (Some(FunctionOutput::Scalar(l)), Some(FunctionOutput::Scalar(d))) => (*l, *d),
+        other => panic!("stub.counts answered {other:?}"),
+    }
+}
+
+/// Every state is freed exactly once (release, or drop); a released Estimator is moved, so no freed handle is ever sent
+/// (the type system's), and the crate adopts no handle a caller names; threads call at once. (The handle above 2^53 a
+/// function answers: runtime.rs `stub_forms_handles`, inside the crate where the generated handle form is.)
+#[test]
+fn stub_forms_handles_are_freed_once_and_threads_call_at_once() {
+    // (the tests of this file run side by side, so the live count moves under this one: the double frees do not)
+    let (_live, doubles) = counts();
+    let a = Estimator::new("KMeans", &Params::new()).unwrap();
+    a.release().unwrap();
+    {
+        let _dropped = Estimator::new("KMeans", &Params::new()).unwrap();
+    }
+    assert_eq!(counts().1, doubles, "a state was freed twice");
+    let threads: Vec<_> = (0..16)
+        .map(|k| {
+            std::thread::spawn(move || {
+                let rec = record(&[], &[("n", Value::Int(k))]);
+                assert!(rec.contains(&format!("value n kind=INT integer={k}\n")), "thread {k}: {rec}");
+            })
+        })
+        .collect();
+    for t in threads {
+        t.join().unwrap();
+    }
+}
+
 fn array<'a>(out: &'a Outputs, name: &str) -> &'a mojolearn::NdArray {
     match out.get(name) {
         Some(FunctionOutput::Array(a)) => a,
@@ -216,4 +335,55 @@ fn stub_forms_a_refused_set_params_leaves_the_state() {
     est.set_params(&Params::new().with("n_clusters", Value::Int(5))).unwrap();
     assert_eq!(est.get_param("n_clusters").unwrap(), ParamValue::Int(5));
     est.release().unwrap();
+}
+
+/// The checks the adapter makes itself, before any call reaches the core: a view that does not hold its shape, a CSR
+/// whose pointer or value count is wrong, a sequence batch's extents, a NUL byte in a name, a text value or a label, a
+/// tuple of texts packed with its unit separator, bytes that are no saved state; and a CSR X reaches the core by its
+/// descriptor, never read as dense. (These were the adapter's own part of the hand tests over the real library,
+/// tests/runtime.rs and tests/abi10.rs; what the core decides there is verify's and the C program's.)
+#[test]
+fn stub_forms_the_adapters_own_checks_before_any_call() {
+    use mojolearn::{MatrixView, MatrixViewMut, Options, PackedText, SavedState, SparseMatrix, View};
+    let data = [1.0f32; 5];
+    assert_eq!(MatrixView::new(&data, 2, 3).expect_err("5 elements are not 2 x 3").kind(), &ErrorKind::ValueError);
+    let mut out = [0.0f32; 5];
+    assert!(MatrixViewMut::new(&mut out, 2, 3).is_err());
+    let (indptr, indices, values) = ([0i64, 1, 2, 3], [0i32, 1, 2], [1.0f64, 2.0, 3.0]);
+    assert!(SparseMatrix::csr(3, 3, &indptr[..3], &indices, Some(&values[..])).is_err(), "3 rows need 4 pointers");
+    assert!(SparseMatrix::csr(3, 3, &indptr, &indices, Some(&values[..2])).is_err(), "one value per stored entry");
+    let sp = SparseMatrix::csr(3, 3, &indptr, &indices, Some(&values[..])).unwrap().canonical();
+    assert_eq!((sp.rows(), sp.cols(), sp.nnz()), (3, 3, 3));
+    let seq = [0.5f32; 24];
+    let v = View::sequences(&seq, 2, 3, 4).unwrap();
+    assert_eq!((v.rows(), v.cols()), (2, 12));
+    assert!(View::sequences(&seq, 2, 3, 5).is_err(), "24 elements are not 2 x 3 x 5");
+    assert!(View::sequences(&seq, 24, 0, 1).is_err(), "a batch has at least one step");
+    let e = Estimator::new("K\0Means", &Params::new()).expect_err("a NUL byte in a name");
+    assert_eq!(e.kind(), &ErrorKind::ValueError);
+    let e = Estimator::new("KMeans", &Params::new().with("bogus", Value::texts(&["a\0b"]))).expect_err("a NUL in a text");
+    assert_eq!(e.kind(), &ErrorKind::ValueError);
+    assert_eq!(PackedText::new(&["a\0b"]).expect_err("a NUL in a label").kind(), &ErrorKind::ValueError);
+    assert_eq!(
+        Value::tuple_texts(&[&["w", "1"][..], &["b", "2"][..]]),
+        Value::Texts(vec!["w\u{1f}1".to_owned(), "b\u{1f}2".to_owned()])
+    );
+    assert!(SavedState::from_bytes(b"short").is_err(), "a foreign buffer is no saved state");
+    let mut est = Estimator::new("KMeans", &Params::new()).unwrap();
+    est.fit(View::from(&sp), None, &Options::new()).unwrap();
+    has(&line(&record_last(), "array X"), &["layout=sparse", "format=csr", "rows=3", "cols=3", "nnz=3"]);
+    est.release().unwrap();
+}
+
+/// THE FORMS THIS TEST CANNOT EXPRESS, counted and named (each printed on every run): the crate has no safe public way
+/// to name a raw handle (an `Estimator` owns the state it made or adopted; only `unsafe` constructors, whose contract
+/// excludes a handle the library never made, take one), so "an unknown handle is refused" is not a Rust case.
+const OMITTED: &[&str] = &["an unknown or freed handle refused: no safe public entry names a raw handle"];
+
+#[test]
+fn stub_forms_omitted_cases_are_counted() {
+    for o in OMITTED {
+        println!("OMITTED {o}");
+    }
+    assert_eq!(OMITTED.len(), 1, "a new omission is named here and counted");
 }

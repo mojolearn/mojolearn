@@ -469,7 +469,7 @@ run_unit() {
         adapters)
             # the selected adapters over this job's library (tools/ops/adapter_tests_job.sh: every one at once): the
             # verify lanes of VERIFY_UNITS only (affected and main: the verify smoke's unit or none), plus the verify
-            # refusals and the tamper check (src/capi/tests/smoke_verify.h, lean/Tests/Main.lean); release: every lane,
+            # refusals and the tamper check (src/capi/tests/smoke_verify.h); release: every lane,
             # strictly. THE CASE SCOPE first (lane w11-release-gate, tools/ops/check_tiers.py cases): the C runner
             # replays the cases of CASE_UNITS (the rebuilt units and those reaching them) and the changed records,
             # another adapter the cases of the forms its changed files read; main, release and a box with no record:
@@ -546,8 +546,8 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
             # the verify lanes: affected and main the verify smoke's unit when its row runs (VERIFICATION IS RECORDED
             # ONCE, AT THE RELEASE); none: no lane (the refusals and the tamper check still run).
             # THE RELEASE'S VERIFY SCOPE (audit w99a-verify-release-only; verdict_table.py module note): the C runner
-            # and the Lean test refuse the strict word with a unit list or `none` (src/capi/tests/smoke_verify.h
-            # smoke_verify, lean/Tests/Main.lean testVerifyScope: the strict verify runs every lane). So the release
+            # refuses the strict word with a unit list or `none` (src/capi/tests/smoke_verify.h
+            # smoke_verify: the strict verify runs every lane). So the release
             # runs EVERY lane strictly when the plan runs any unit (a partial list, the list of every unit, a failed
             # plan), and when the plan carries every unit no lane and no strict word: nothing to record, the carried
             # rows kept. Was: the plan's list itself with the strict word, a red C runner and Lean whenever a release

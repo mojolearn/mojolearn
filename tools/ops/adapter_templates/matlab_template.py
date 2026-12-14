@@ -22,10 +22,11 @@ Writes, from capi/mojolearn_api.json and the member and function conformance of 
     matlab/mojolearn/+mojolearn/[+<module>/]<function>.m      one function file per offered public function
                                                               (mojolearn.metrics.r2_score(...)); a constant is a
                                                               function of no argument (mojolearn.astro.GM_EARTH)
-    (lane adapters-thin Layer 3: no generated case file: tests/run_tests.m reads src/capi/tests/conformance.cases)
+    (no generated case file; 2026-12-14: tests/run_tests.m, which replayed src/capi/tests/conformance.cases, is
+    deleted: the adapter's test is its forms test over the stub library, tests/run_stub_forms.m)
 
 The runtime is hand-written and generic: matlab/mojolearn/+mojolearn/Model.m and the MEX gateway
-matlab/mojolearn/private/mojolearn_mex.c; tests/run_tests.m replays the generated cases. What this template knows is
+matlab/mojolearn/private/mojolearn_mex.c. What this template knows is
 MATLAB's idiom only: MATLAB's names (an identifier of at most 63 characters, not a keyword, one file per name in a
 case-insensitive file system), the runtime's own names a generated name must not take, Python's protocol methods as
 MATLAB methods (PROTOCOL_NAMES), and the literal forms of MATLAB values. Every name the rules leave out is listed with
@@ -80,7 +81,7 @@ RUNTIME_VERBS = {"fit", "partial_fit", "predict", "transform", "inverse_transfor
 #: would overload MATLAB's own for the class (size, end, sort, ...), so it takes the one suffix rule
 #: (names.RENAME_SUFFIX: `size` -> `size_`), its help naming the core name (`member_name`). Audit matlab-mojo: DERIVED,
 #: read from matlab_own_names.txt beside this file (its sources in its header: `methods('handle')`, which
-#: run_tests.m checks live, and MATLAB's documented default-behavior and operator functions); the hand set it replaces
+#: run_stub_forms.m checks live, and MATLAB's documented default-behavior and operator functions); the hand set it replaces
 #: missed uminus / uplus / rdivide / ldivide / mrdivide / mldivide / power / mpower, the integer and text converters
 #: and numArgumentsFromSubscript
 MATLAB_OWN_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "matlab_own_names.txt")
@@ -1319,12 +1320,98 @@ def identifiers(plans):
                 yield ("struct:c.%s" % table, "case_field", k, k)
 
 
+def _m_value(kind, value):
+    """The MATLAB literal of a case's value (a state handle argument: the model `state`)."""
+    if kind == "estimator":
+        return "state"
+    if kind == "int":
+        return "int64(%d)" % int(value)
+    if kind == "float":
+        return repr(float(value))
+    if kind == "bool":
+        return "true" if value else "false"
+    return m_str(value)
+
+
+def forms_typed_file(plans, estimators, functions):
+    """THE TYPED ENTRIES OF THE FORMS TEST (tests/run_stub_forms_typed.m, read by run_stub_forms.m): one generated
+    function and one generated class per distinct signature shape (plan.forms_cases, filtered by this language's offer),
+    each a test called with plain values over the stub library, its record (stub.last) checked. Every argument by name
+    ("every one by name": the function files' rule). MATLAB holds no rank-1 array: a vector's record is checked by its
+    sum only."""
+    by_path = {f["path"]: f for f in functions}
+    offered = {e["name"] for e in estimators}
+    cases = plan.forms_cases(plans, lambda c: c["path"] in by_path, lambda c: c["name"] in offered)
+    tests, bodies = [], []
+
+    def expect_m(expect, vectors=()):
+        rows = []
+        for h, parts in expect:
+            if h in vectors:
+                parts = [p for p in parts if not p.startswith(("rank=", "shape="))]
+            rows.append("{%s, {%s}}" % (m_str(h), ", ".join(m_str(p) for p in parts)))
+        return "{%s}" % ", ".join(rows)
+
+    for k, c in enumerate(cases["functions"]):
+        f = by_path[c["path"]]
+        args = []
+        for n, _form, rank in c["arrays"]:
+            args += [m_str(n), "typed_array(%d)" % rank]
+        for n, kind, v, _req in c["values"]:
+            args += [m_str(n), _m_value(kind, v)]
+        name = "t_typed_function_%d" % (k + 1)
+        tests.append("@" + name)
+        vectors = {"array " + n for n, _form, rank in c["arrays"] if rank == 1}
+        state = any(kind == "estimator" for _n, kind, _v, _r in c["values"])
+        bodies += ["function %s()" % name, "%% %s" % c["path"]]
+        if state:
+            bodies.append("state = mojolearn.%s();" % plan.FORMS_STATE_CLASS)
+        bodies += ["%s(%s);" % (matlab_qualified(f), ", ".join(args)),
+                   "typed_check(last_record(), %s);" % expect_m(c["expect"], vectors), "end", ""]
+    for k, c in enumerate(cases["estimators"]):
+        args = []
+        for n, kind, v, _req in c["values"]:
+            args += [m_str(n), _m_value(kind, v)]
+        name = "t_typed_construction_%d" % (k + 1)
+        tests.append("@" + name)
+        bodies += ["function %s()" % name, "%% %s" % c["name"],
+                   "m = mojolearn.%s(%s); %%#ok<NASGU>" % (c["name"], ", ".join(args)),
+                   "typed_check(last_record(), %s);" % expect_m(c["expect"]), "end", ""]
+    head = ["function tests = run_stub_forms_typed()",
+            "%RUN_STUB_FORMS_TYPED  The typed entries of the forms test (tools/ops/adapter_forms.sh, run by run_stub_forms):",
+            "%   ONE generated function and ONE generated class per distinct signature shape of the schema",
+            "%   (tools/ops/adapter_templates/plan.py forms_cases), each called with plain values over the stub library, which",
+            "%   answers these functions by their real paths and computes nothing; its record of the call (stub.last) shows",
+            "%   the name, the arrays in order with their sums, and each value's kind and value.",
+            "%",
+            "% GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.",
+            "tests = {%s};" % ", ".join(tests), "end", "",
+            "function rec = last_record()",
+            "spec = struct('positional', {{}}, 'array_names', {{}}, 'array_named', false(1, 0), 'array_lists', false(1, 0), ...",
+            "              'array_ranks', zeros(1, 0), 'output_names', {{}});",
+            "[names, outs] = mojolearn.Model.call_function_all('stub.last', spec);",
+            "rec = outs{strcmp(names, 'call')};", "end", "",
+            "function a = typed_array(rank)", "if rank == 2", "    a = [1 2; 3 4];", "else", "    a = [1; 2; 3];", "end",
+            "end", "",
+            "function typed_check(rec, expect)", "lines = strsplit(rec, sprintf('\\n'));", "last = 0;",
+            "for k = 1:numel(expect)", "    head = expect{k}{1};", "    at = 0;", "    for j = 1:numel(lines)",
+            "        if strcmp(lines{j}, head) || strncmp(lines{j}, [head ' '], numel(head) + 1)", "            at = j;",
+            "            break;", "        end", "    end", "    if at == 0",
+            "        error('stub_forms:fail', 'no line \"%s\" in the record: %s', head, rec);", "    end",
+            "    parts = expect{k}{2};", "    for p = 1:numel(parts)", "        if isempty(strfind(lines{at}, parts{p}))",
+            "            error('stub_forms:fail', '\"%s\" lacks \"%s\"', lines{at}, parts{p});", "        end", "    end",
+            "    if strncmp(head, 'array ', 6)", "        if at < last",
+            "            error('stub_forms:fail', 'the arrays arrived out of order: %s', rec);", "        end",
+            "        last = at;", "    end", "end", "end", ""]
+    return "\n".join(head + bodies)
+
+
 def render(manifest, conformance, function_conformance=None):
     """{repo-relative path: text} of every MATLAB file the manifest gives (module note): the manifest is read once, by
     plan.build_plans; everything below renders plans."""
     plans = plan.build_plans(manifest, conformance, function_conformance)
     estimators, functions, constants, folders, left = offer_all(plans)
-    out = {}
+    out = {ROOT + "tests/run_stub_forms_typed.m": forms_typed_file(plans, estimators, functions)}
     schemas = []
     for e in estimators:
         out[PKG + "%s.m" % e["name"]] = estimator_file(e)

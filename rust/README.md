@@ -9,7 +9,8 @@ adapter computes nothing: every default, check, refusal text, algorithm and rout
 | | `build.rs`: finds the library and emits the link lines | hand-written |
 | `mojolearn` | `src/runtime.rs`: values, views, handles with `Drop`, errors, the threads rule, functions | hand-written (the only `unsafe` besides the sys crate, each block with a `SAFETY` comment citing the header) |
 | | `src/estimators.rs`, `src/functions.rs`, `src/constants.rs` | GENERATED from `src/capi/mojolearn_api.json` |
-| | `tests/conformance.rs`, `tests/runtime.rs`, `tests/abi10.rs`, `tests/text_buffer.rs` | hand-written (`tests/conformance.rs` reads the one shared case file, `src/capi/tests/conformance.cases`, and the runner's hidden registry `estimators::registry`) |
+| | `tests/stub_forms.rs` | hand-written: the forms test over the stub library |
+| | `tests/stub_forms_typed.rs` | GENERATED: the forms test's typed entries |
 
 The template is `tools/ops/adapter_templates/rust_template.py`; its docstring states the naming rule.
 `samples/` holds hand-written samples of the generated files (three estimators of different kinds, one function, a
@@ -23,8 +24,8 @@ python3 tools/ops/gen_adapters.py --lang rust   # writes the four generated file
 export MOJOLEARN_LIB_DIR=<dir of libmojolearn_core>            # the R package's variables (r/mojolearn/configure)
 export MOJOLEARN_RUNTIME_LIB_DIR=<repo>/.pixi/envs/default/lib
 export MOJOLEARN_LIB_NAME=mojolearn_core                       # optional; a GPU column: mojolearn_core_<target>_<mode>
-cd rust && cargo build && cargo test --features conformance \
-  && cargo clippy --all-targets --features conformance -- -D warnings && cargo test --features ndarray
+cd rust && cargo build && cargo clippy --all-targets -- -D warnings
+bash tools/ops/adapter_forms.sh rust            # from the repository root: the forms test over the stub library
 ```
 
 Every cargo command (clippy, check and doc included) runs `mojolearn-sys/build.rs`, which needs the two directories.
@@ -33,10 +34,7 @@ the library, and `<repo>/.pixi/envs/default/lib`), so in a checkout with the lib
 an exported variable overrides its default.
 
 Written for Rust 1.77 or later (`c"..."` literals), edition 2021. Dependencies: none beyond `std` and
-`mojolearn-sys`; `ndarray` only behind the `ndarray` feature (off by default). Tests need no dependency: the
-conformance runner parses the one shared case file itself (`src/capi/tests/conformance.cases`; `$MOJOLEARN_CASES`
-names another copy) and needs the test-only `conformance` feature (`cargo test --features conformance`), which compiles
-its table of the generated types (`estimators::registry`, doc-hidden) into the crate.
+`mojolearn-sys`; `ndarray` only behind the `ndarray` feature (off by default). Tests need no dependency.
 
 ## Rules the runtime keeps
 

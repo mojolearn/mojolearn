@@ -6,7 +6,7 @@
  * SEXP conversions, the error raising, the finalizers, the protect counts); tools/ops/adapter_templates/r_glue.py
  * writes it out with what comes from capi/mojolearn_api.json: the C API version it is compiled against (checked when
  * it compiles), the core's device and mode words, and src/init.c, the registration row of every `SEXP ml_*` entry
- * below, each entry checked against the `.Call` sites of R/ and tests/testthat/ (its name and argument count). Edit
+ * below, each entry checked against the `.Call` sites of R/ and tests/ (its name and argument count). Edit
  * the .in file, never this one, then run python3 tools/ops/gen_adapters.py --lang r.
  *
  * WHAT THIS C STILL DECIDES (listed by lane w140 under "No logic is written in C"; each belongs in the core, and goes
@@ -20,7 +20,7 @@
  * narrowing and write-back (ml_arrays_of, ml_call_rich). Added by audit w14xa: the vendor words, a fixed table
  * (ml_column, ml_used); the 128-byte name limit (ML_NAME_CAP); the 64-output limit (ml_method_outputs); the verify's
  * choice of every lane (ml_verify); an int64 field as an R integer when every value fits (ml_result_int64); the
- * float32 / float16 byte count against the extents (ml_arrays_of); the probe's cap of at least 1 (ml_text_protocol).
+ * float32 / float16 byte count against the extents (ml_arrays_of).
  *
  * mojolearn_glue.c: THE R ADAPTER'S GENERIC .Call GLUE over the core's flat C API (mojolearn_core.h ABI 10, lane A3-R:
  * the training digest, what a state runs on, model files as bytes, clone, set_params on a fitted state, get_param's
@@ -1794,9 +1794,19 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
      * mojolearn_function_outputs call, the kind / dtype -1 / rank -1 / unknown-extent dst rule, and the RESULT's
      * "@present" read after the call: two C calls.) */
     int64_t *sforms = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
+    /* THE SIZING CALL'S DTYPE WORDS: the call takes no data, so a described array's MOJOLEARN_LAYOUT_STRIDED word (every
+     * array of a function call is described) would reach it with its element dtype unread (the low byte 0: float32, an
+     * R double or logical array sized as float32); it is given the descriptor's element dtype, the dense word the C
+     * program passes. One word per array (a few). */
+    int64_t *fdtypes = (int64_t *)ml_alloc(na > 0 ? na : 1, sizeof(int64_t));
+    for (int64_t i = 0; i < na; i++) {
+        fdtypes[i] = ((adtypes[i] & MOJOLEARN_LAYOUT_STRIDED) && adata[i] != NULL)
+                         ? ((const mojolearn_strided *)adata[i])->dtype : adtypes[i];
+    }
     ML_CHECK("function_call_form", mojolearn_function_call_form(id, v.n, v.keys, v.kinds, v.numbers, v.integers,
                                                                 v.texts, v.tuples, v.handles, na, akeys, aranks,
-                                                                ashapes, adtypes, sranks, sshapes, sdtypes, sforms));
+                                                                ashapes, na > 0 ? fdtypes : adtypes, sranks, sshapes,
+                                                                sdtypes, sforms));
     /* an output the core forms DST of rank 0-2 is written by the core into its R object (R's layout, converted once);
      * one R holds no array of (rank above 2, text, bytes, complex, state handles) and every other output is kept in the
      * RESULT and copied out after */
@@ -1914,6 +1924,28 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
             if (TYPEOF(VECTOR_ELT(out, k)) == STRSXP) continue;  /* caller's model */
             /* thin6-g2 (thin6-core M3): a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL, value word 0 / 1: R's
              * logical by that dtype word (model.R's "bools" map of the manifest's list is deleted) */
+            if (sdtypes[k] == MOJOLEARN_DTYPE_I64 && result != 0 &&
+                (x >= 9007199254740992.0 || x <= -9007199254740992.0)) {
+                /* an int64 scalar past 2^53 (a state handle, (generation << 32) | slot, of a function's
+                 * "handle_family" output) has no exact double: answered as the RESULT field's exact int64 word, 8 raw
+                 * bytes of class "mojolearn_int64", which R/model.R `.ml_function_forms` adopts (ml_adopt_state reads
+                 * it). From the directory read once per call; a scalar a double holds exactly keeps its double. */
+                int exact = 0;
+                for (int64_t i = 0; i < d.count && !exact; i++) {
+                    const int64_t *w = d.words + ML_FW * i;
+                    if (strcmp(ml_dir_name(&d, i), oname[k]) != 0 || w[1] != MOJOLEARN_DTYPE_I64 || w[2] != 0 ||
+                        w[11] != 8 || w[12] == 0) {
+                        continue;
+                    }
+                    SEXP word = PROTECT(Rf_allocVector(RAWSXP, 8));
+                    memcpy(RAW(word), (const void *)(intptr_t)w[12], 8);
+                    Rf_setAttrib(word, R_ClassSymbol, Rf_mkString("mojolearn_int64"));
+                    SET_VECTOR_ELT(out, (R_xlen_t)k, word);
+                    UNPROTECT(1);
+                    exact = 1;
+                }
+                if (exact) continue;
+            }
             if (sdtypes[k] == MOJOLEARN_DTYPE_BOOL) SET_VECTOR_ELT(out, (R_xlen_t)k, Rf_ScalarLogical(x != 0.0));
             else if (sdtypes[k] >= 0) SET_VECTOR_ELT(out, (R_xlen_t)k, Rf_ScalarReal(x)); /* absent: NULL */
             continue;
@@ -2015,25 +2047,8 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
     return out;
 }
 
-/* A TEST PROBE of THE TEXT BUFFER PROTOCOL (ABI 9 amended; tests/testthat/test-sizing.R; not exported): output
- * `index`'s name of function `id` asked with a buffer of `cap` bytes, as list(rc, length, name): a short buffer is
- * refused (rc != 0) with *length written and nothing in the buffer; cap = length + 1 answers the name. */
-SEXP ml_text_protocol(SEXP id_, SEXP index_, SEXP cap_) {
-    int64_t cap = (int64_t)Rf_asInteger(cap_);
-    if (cap < 1) Rf_error("mojolearn: cap is at least 1");
-    char *buf = (char *)ml_alloc(cap, 1);
-    memset(buf, 0, (size_t)cap);
-    int64_t length = -1, kind = 0, dtype = 0, rank = 0;
-    int64_t rc = mojolearn_function_output((int64_t)Rf_asInteger(id_), (int64_t)Rf_asInteger(index_), buf, cap,
-                                           &length, &kind, &dtype, &rank);
-    static const char *names[] = {"rc", "length", "name"};
-    SEXP out = PROTECT(ml_named_list(3, names));
-    SET_VECTOR_ELT(out, 0, Rf_ScalarReal((double)rc));
-    SET_VECTOR_ELT(out, 1, Rf_ScalarReal((double)length));
-    SET_VECTOR_ELT(out, 2, Rf_mkString(buf));
-    UNPROTECT(1);
-    return out;
-}
+/* (2026-12-14: ml_text_protocol, the test probe of the core's text buffer protocol that only tests/testthat/
+ * test-sizing.R called, went with that file: the protocol is the core's, replayed by the C program) */
 
 /* ---- the method of a name (the core's words) ----------------------------------------------------- */
 
@@ -2553,6 +2568,20 @@ static const void *ml_w_stored(const int64_t *w) { return w[12] != 0 ? (const vo
  * once by the core as int64, then an R integer vector when every element fits one (one change of type, as the BOOL
  * field's), else a double vector carrying the exact words in attr "ml_int64" (R/model.R `.ml_result_read` makes a
  * bit64::integer64 of them when bit64 is installed). A refusal frees the result first. Returned unprotected. */
+/* THE EXACT CARRIER OF AN int64 WORD in R (a state handle past 2^53 has no exact double): its decimal text, one per
+ * word, which ml_adopt_state and ml_state_word read and write (R/model.R `.ml_word`, `.ml_given`). Returned
+ * unprotected. */
+static SEXP ml_words_text(const int64_t *words, int64_t n) {
+    SEXP out = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n));
+    char buf[24];
+    for (int64_t i = 0; i < n; i++) {
+        snprintf(buf, sizeof buf, "%lld", (long long)words[i]);
+        SET_STRING_ELT(out, (R_xlen_t)i, Rf_mkChar(buf));
+    }
+    UNPROTECT(1);
+    return out;
+}
+
 static SEXP ml_result_int64(int64_t result, const char *name, int64_t rank, const int64_t *shape, int64_t n,
                             const void *stored) {
     int64_t *words = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
@@ -2639,8 +2668,12 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
         SEXP given = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
         for (int64_t i = 0; i < n; i++) REAL(given)[i] = (double)words[i];  /* (a handful of handles) */
+        /* THE EXACT WORDS (a handle past 2^53 has no exact double): each as its decimal text in attr "ml_words",
+         * which R/model.R `.ml_given` matches against ml_state_word's texts; the double is never compared */
+        SEXP exact = PROTECT(ml_words_text(words, n));
+        Rf_setAttrib(given, Rf_install("ml_words"), exact);
         Rf_setAttrib(given, R_ClassSymbol, Rf_mkString("mojolearn_given_handle"));
-        UNPROTECT(1);
+        UNPROTECT(2);
         return given;
     }
     if (dtype == MOJOLEARN_DTYPE_ESTIMATOR) return ml_result_states(result, name, rows * (cols > 0 ? cols : 1));
@@ -2787,6 +2820,31 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
         } else if (rows * width > 0) {
             rc = mojolearn_result_get(result, name, dst, rows * width * (int64_t)ml_elem(dst_dtype & 255), dst_dtype,
                                       &rows, &cols, &dtype);
+        }
+        if (rc == 0 && dtype == MOJOLEARN_DTYPE_I64 && !ints && rows * width > 0) {
+            /* AN int64 FIELD READ AS R's DOUBLE (a method's or a function's RESULT: a "state" output's (family,
+             * handle), a "state_rows" output's rows, a handle output): a word past 2^53 has no exact double, so when
+             * any is, the exact words ride along as their decimal texts in attr "ml_words" (in the double vector's own
+             * order: column-major for a matrix), which R/model.R `.ml_word` hands to ml_adopt_state. Read once more
+             * only then (a field of a few handles). */
+            int any_big = 0;
+            const double *dv = REAL(obj);
+            for (int64_t i = 0; i < rows * width && !any_big; i++) any_big = fabs(dv[i]) >= 9007199254740992.0;
+            if (any_big) {
+                int64_t n = rows * width, r2 = 0, c2 = 0, d2 = 0;
+                int64_t *wv = (int64_t *)ml_alloc(n, sizeof(int64_t));
+                if (stored != NULL && rank <= 1) {
+                    memcpy(wv, stored, (size_t)n * sizeof(int64_t));
+                } else {
+                    rc = mojolearn_result_get(result, name, wv, n * 8, MOJOLEARN_DTYPE_I64 |
+                                              (rank == 2 ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0), &r2, &c2, &d2);
+                }
+                if (rc == 0) {
+                    SEXP texts = PROTECT(ml_words_text(wv, n));
+                    Rf_setAttrib(obj, Rf_install("ml_words"), texts);
+                    UNPROTECT(1); /* texts: held by obj */
+                }
+            }
         }
     }
     UNPROTECT(1);
@@ -3632,17 +3690,39 @@ static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator) {
 }
 
 /* lane wire-gen (ABI 13, A3.5): a NEW state a function answered as a "state" output (its family and handle: two
- * int64 words, read as doubles by R/model.R), adopted under `estimator` (its class). */
+ * int64 words, read as doubles by R/model.R), adopted under `estimator` (its class). A handle past 2^53 comes as its
+ * exact word, 8 raw bytes ("mojolearn_int64", the function call's scalar output form above), or as its decimal text
+ * (ml_words_text: attr "ml_words" of an int64 field, R/model.R `.ml_word`). A double is taken only below 2^53, where
+ * it is exact; past it the handle would be another's, so it is refused in words. */
 SEXP ml_adopt_state(SEXP family, SEXP state, SEXP estimator) {
-    SEXP ptr = ml_adopt((int64_t)Rf_asReal(family), (int64_t)Rf_asReal(state), ml_string(estimator, "estimator"));
+    int64_t handle = 0;
+    if (TYPEOF(state) == RAWSXP && XLENGTH(state) == 8) {
+        memcpy(&handle, RAW(state), 8);
+    } else if (TYPEOF(state) == STRSXP && XLENGTH(state) == 1) {
+        char *end = NULL;
+        const char *text = CHAR(STRING_ELT(state, 0));
+        long long v = strtoll(text, &end, 10);
+        if (end == text || *end != '\0') Rf_error("mojolearn: a state handle's text is no integer: '%s'", text);
+        handle = (int64_t)v;
+    } else {
+        double d = Rf_asReal(state);
+        if (!(fabs(d) < 9007199254740992.0)) {
+            Rf_error("mojolearn: a state handle given as the double %.17g, past 2^53, is not exact (its exact word or "
+                     "text is required)", d);
+        }
+        handle = (int64_t)d;
+    }
+    SEXP ptr = ml_adopt((int64_t)Rf_asReal(family), handle, ml_string(estimator, "estimator"));
     UNPROTECT(1);
     return ptr;
 }
 
-/* Lane wiring-core (parity-main G18 W4): a live model's core handle as a double (handles are below 2^53), so R/model.R
- * can tell whether a function answered the very state the caller gave (check_cv's cv, get_scorer's scoring). */
+/* Lane wiring-core (parity-main G18 W4): a live model's core handle as its EXACT decimal text (ml_words_text; was a
+ * double, inexact past 2^53, where two handles could compare equal), so R/model.R `.ml_given` can tell whether a
+ * function answered the very state the caller gave (check_cv's cv, get_scorer's scoring). */
 SEXP ml_state_word(SEXP state) {
-    return Rf_ScalarReal((double)ml_live(state)->state);
+    int64_t word = ml_live(state)->state;
+    return ml_words_text(&word, 1);
 }
 
 /* The estimator name of a state adopted without one (a handle-valued attribute's: the core's RESULT gives its family,
@@ -3705,40 +3785,8 @@ SEXP ml_set_params(SEXP state, SEXP keys, SEXP kinds, SEXP numbers, SEXP integer
     return R_NilValue;
 }
 
-/* scikit-learn's get_params()[key] of the state as mojolearn_estimator_get_param answers it (the member-case runner's
- * get_param word, tests/testthat/helper-member_cases.R `mc_get_param`): list(kind, number, integer, bits, text,
- * handle): `integer` the INT's value as a double, `bits` its exact int64 words, `text` a TEXT's (the text buffer
- * protocol). One core call (two for a text longer than ML_NAME_CAP). */
-SEXP ml_get_param(SEXP state, SEXP key_) {
-    ml_handle *h = ml_live(state);
-    const char *key = ml_string(key_, "key");
-    int64_t kind = -1, integer = 0, length = 0, handle = 0;
-    double number = 0.0;
-    char *text = NULL;
-    int64_t rc = 0;
-    ML_TEXT_READ(rc, text, length, ML_NAME_CAP,
-                 mojolearn_estimator_get_param(h->state, key, &kind, &number, &integer, ML_TB, ML_TC, &length,
-                                               &handle));
-    if (rc != 0) ml_raise_core("estimator_get_param", rc);
-    static const char *names[] = {"kind", "number", "integer", "bits", "text", "handle"};
-    SEXP out = PROTECT(ml_named_list(6, names));
-    SET_VECTOR_ELT(out, 0, Rf_ScalarInteger((int)kind));
-    SET_VECTOR_ELT(out, 1, Rf_ScalarReal(number));
-    SET_VECTOR_ELT(out, 2, Rf_ScalarReal((double)integer));
-    SEXP bits = PROTECT(Rf_allocVector(REALSXP, 1));
-    memcpy(REAL(bits), &integer, sizeof integer);
-    SET_VECTOR_ELT(out, 3, bits);
-    UNPROTECT(1);
-    /* the TEXT (its *text_length bytes; 0 for every other kind: "") */
-    SET_VECTOR_ELT(out, 4, Rf_ScalarString(Rf_mkCharLenCE(text, kind == MOJOLEARN_VALUE_TEXT ? (int)length : 0, CE_UTF8)));
-    SET_VECTOR_ELT(out, 5, Rf_ScalarReal((double)handle));
-    /* (Deleted, lane adopt-r-matlab (core-forms B4): the value's elements, numbers / integers / texts, read by
-     * mojolearn_estimator_get_param_times, _get_param_tree or _get_param_sizes + _get_param_items, for R/model.R's
-     * per-key get_params decoding: get_params() reads the core's whole answer, `.ml_get_params`; the member-case
-     * runner's get_param word reads the kind, number, integer, handle and text only.) */
-    UNPROTECT(1);
-    return out;
-}
+/* (2026-12-14: ml_get_param, one get_params key as the core answers it, is deleted with its one caller, the member-case
+ * runner of the R end-to-end suite; get_params() reads the core's whole answer, `.ml_get_params`.) */
 
 /* MODEL FILES (ABI 10, lane P3-S1): the BYTES of the Python package's model file for a fitted state made by name
  * (mojolearn_model_save: the size asked, then the copy, back to back inside this one .Call: the state's one operation),
@@ -3829,8 +3877,9 @@ SEXP ml_save(SEXP state) {
 }
 
 /* lane adopt-r-matlab (core-forms R15): the class a state blob holds (mojolearn_state_class: the blob carries it; THE
- * TEXT BUFFER PROTOCOL), one string. */
-SEXP ml_state_class(SEXP blob) {
+ * TEXT BUFFER PROTOCOL), one string. ml_restore's own (2026-12-14: no .Call entry: its other caller, the R member-case
+ * runner, is deleted). */
+static SEXP ml_state_class(SEXP blob) {
     ml_check_library();
     if (TYPEOF(blob) != RAWSXP) Rf_error("mojolearn: a saved state's blob is a raw vector");
     const void *bytes = XLENGTH(blob) > 0 ? (const void *)RAW(blob) : NULL;
@@ -3860,16 +3909,7 @@ SEXP ml_restore(SEXP estimator, SEXP blob) {
     return ptr;
 }
 
-/* lane adopt-r-matlab (core-forms R13; the member-case runner's items_refuse word, a test probe as ml_text_protocol is):
- * a LIST attribute's item count asked with MOJOLEARN_ITEMS_REFUSE, so an attribute that is no list is refused in the
- * core's one text. */
-SEXP ml_attribute_items(SEXP state, SEXP name) {
-    ml_handle *h = ml_live(state);
-    int64_t items = MOJOLEARN_ITEMS_REFUSE;
-    ML_CHECK("attribute_items", mojolearn_estimator_attribute_items(h->estimator, h->state,
-                                                                    ml_string(name, "attribute"), &items));
-    return Rf_ScalarReal((double)items);
-}
+/* (2026-12-14: ml_attribute_items, the member-case runner's items_refuse probe, is deleted with that runner.) */
 
 /* ---- the column and the fitted digest (ABI 7, lane CAPI-DEVICES) ----------------------------------- */
 

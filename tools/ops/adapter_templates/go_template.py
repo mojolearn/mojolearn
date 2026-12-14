@@ -2042,6 +2042,14 @@ def estimator_go(names, e):
         sends.append(send)
         name = formal.split(" ")[0]
         args.append(name + "..." if formal.split(" ", 1)[1].startswith("[]") else name)
+    if not held and construct_fit is None and construct_with is None:
+        # the forms test's typed construction (forms_typed_go): New's name, its required arguments' Go types in order,
+        # its parameter struct and each field's name and Go type by core name
+        FORMS["estimators"][e["name"]] = {
+            "new": new, "struct": struct if has_struct else None,
+            "required": [(p["name"], param_fields(p)[0][1]) for p in required],
+            "fields": {core: (field, gotype) for field, gotype, core, opt, _d in
+                       struct_fields([p for p in e["params"] if p not in required]) if not opt}}
     if len({a.rstrip(".") for a in args} | {"p", "more"}) != len(args) + 2:
         raise ValueError("go_template: estimator %s: two constructor arguments of one Go name (%s): add a naming rule"
                          % (t, ", ".join(args)))
@@ -2560,6 +2568,10 @@ def function_go(names, f):
         out.append("\treturn %s.call(arrays_, opts)" % var)
     out.append("}")
     out.append("")
+    # the forms test's typed call (forms_typed_go): the wrapper's name, its arrays in its formal order, each option's
+    # function by core name
+    FORMS["functions"][f["path"]] = {"go": go, "arrays": order, "options": made,
+                                     "params": {p["name"]: p for p in f["params"]}}
     return out + options, var
 
 
@@ -2622,48 +2634,11 @@ def functions_go(plans, names):
             continue
         out += lines
         made[f["path"]] = var
-    # lane thin-g1 (Layer 3): the conformance runner (conformance_cases_test.go) reads the ONE case file and finds a
-    # case's function by its core path here (one entry per wrapper; no case data is generated)
-    out += ["// functionsByPath is every function wrapper of this file by its core path (the conformance runner finds a",
-            "// case's function by it).", "var functionsByPath = map[string]*function{"]
-    out += _gofmt_pairs([(go_str(path), var) for path, var in made.items()])
-    out += ["}", ""]
+    # (2026-12-14: `functionsByPath`, every wrapper by its core path for the conformance runner, is deleted with that
+    # runner: the Go adapter's test is its forms test over the stub library, stub_forms_typed_test.go calling the
+    # wrappers by name)
     out += verify_go(plans["verify"], names)
     return "\n".join(out).rstrip("\n") + "\n", made
-
-
-def _gofmt_pairs(pairs):
-    """The `key: value,` lines of a composite literal, one pair per line, in gofmt's columns (audit go-api: the map
-    functionsByPath was written with one blank after each key, and gofmt -l listed functions_generated.go). go/printer
-    exprList: a pair starts a new alignment section (a formfeed) unless the previous key and this one are both at most
-    40 bytes wide, or this key's width is within a factor 2.5 of the geometric mean of the keys before it IN ITS SECTION;
-    within a section the values start one blank past the widest `key:`. Lane adopt-go-cpp (the generator's known gofmt
-    failure, functions_generated.go): exprList RESETS the geometric mean at every new section ("if nbreaks > 1 { lnsum
-    = 0; count = 0 }": the formfeed's linebreak answers two breaks), then adds the key that starts it; the mean was
-    kept over every key before, so a long key after a section break was split where gofmt aligns it."""
-    sections, lnsum, count, prev = [], 0.0, 0, 0
-    for key, value in pairs:
-        size = len(key.encode("utf-8"))
-        aligned = False
-        if sections and prev > 0 and size > 0:
-            if count == 0 or (prev <= 40 and size <= 40):
-                aligned = True
-            else:
-                ratio = size / math.exp(lnsum / count)
-                aligned = not (2.5 * ratio <= 1 or 2.5 <= ratio)
-        if aligned:
-            sections[-1].append((key, value))
-        else:
-            sections.append([(key, value)])
-            lnsum, count = 0.0, 0  # (a new section: the mean starts again with this key)
-        lnsum += math.log(size)
-        count += 1
-        prev = size
-    lines = []
-    for section in sections:
-        width = max(len(key.encode("utf-8")) + 1 for key, _ in section)
-        lines += ["\t%s %s," % ((key + ":").ljust(width), value) for key, value in section]
-    return lines
 
 
 def _go_field(name):
@@ -2924,11 +2899,129 @@ def identifiers(plans):
             yield (scope, "attribute", a["name"] + " (attribute)", accessor_name(a))
 
 
+#: what the forms test's typed cases call, recorded as the wrappers are written (estimator_go, function_go)
+FORMS = {"functions": {}, "estimators": {}}
+
+
+def _go_value(gotype, kind, value, estimator_var):
+    """The Go expression of a case's value for an argument of Go type `gotype`."""
+    if kind == "estimator":
+        return estimator_var
+    if gotype in ("int", "int64"):
+        return str(int(value))
+    if gotype == "float64":
+        return repr(float(value))
+    if gotype == "bool":
+        return "true" if value else "false"
+    if gotype == "string":
+        return go_str(value)
+    # a Value (a union of types)
+    return {"int": "Int(%d)", "float": "Float(%r)", "bool": "Bool(%s)", "str": "Str(%s)"}[kind] % (
+        int(value) if kind == "int" else float(value) if kind == "float" else ("true" if value else "false")
+        if kind == "bool" else go_str(value))
+
+
+def _go_option_type(p):
+    """The Go type an option function of `p` takes (option_funcs' rule for the plain forms)."""
+    if p.get("named_value") or p.get("lent"):
+        return "Value"
+    if p.get("reading") == "tensor":
+        return "int64"
+    one = single_type(p)
+    if one is None:
+        return "Value"
+    if p.get("path"):
+        return "string"
+    return GO_SINGLE[one][0]
+
+
+def forms_typed_go(plans):
+    """THE TYPED ENTRIES OF THE FORMS TEST (go/mojolearn/stub_forms_typed_test.go): one generated function and one
+    generated constructor per distinct signature shape (plan.forms_cases, of what this template wrote: FORMS), each
+    called with plain values over the stub library and its record (stub.last) checked."""
+    cases = plan.forms_cases(plans, lambda c: c["path"] in FORMS["functions"],
+                             lambda c: c["name"] in FORMS["estimators"])
+    state = FORMS["estimators"].get(plan.FORMS_STATE_CLASS)
+    out = ["//go:build mojolearn_stub_forms", "",
+           "// SPDX-License-Identifier: Apache-2.0", "//",
+           "// GENERATED by tools/ops/gen_adapters.py --lang go from capi/mojolearn_api.json; do not edit.", "//",
+           "// THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): ONE generated function and ONE generated",
+           "// constructor per distinct signature shape of the schema (tools/ops/adapter_templates/plan.py forms_cases),",
+           "// each called with plain values over the stub library, which answers these functions by their real paths and",
+           "// computes nothing; its record of the call (stub.last) shows the name, the arrays in order with their ranks,",
+           "// shapes and sums, and each value's kind and value.",
+           "package mojolearn", "", 'import (', '\t"strings"', '\t"testing"', ')', "",
+           "type typedLine struct {", "\thead  string", "\tparts []string", "}", "",
+           "func typedArray(rank int) Array {", "\tif rank == 2 {", "\t\tm := NewMatrix[float64](2, 2)",
+           "\t\tcopy(m.Data, []float64{1, 2, 3, 4})", "\t\treturn m", "\t}",
+           "\treturn Vector([]float64{1, 2, 3})", "}", "",
+           "func typedCheck(t *testing.T, record string, expect []typedLine) {", "\tt.Helper()",
+           '\tlines := strings.Split(record, "\\n")', "\tlast := -1",
+           "\tfor _, e := range expect {", "\t\tat := -1", "\t\tfor k, l := range lines {",
+           '\t\t\tif l == e.head || strings.HasPrefix(l, e.head+" ") {', "\t\t\t\tat = k", "\t\t\t\tbreak", "\t\t\t}",
+           "\t\t}", "\t\tif at < 0 {", '\t\t\tt.Errorf("no line %q in the record:\\n%s", e.head, record)',
+           "\t\t\tcontinue", "\t\t}", "\t\tfor _, p := range e.parts {",
+           "\t\t\tif !strings.Contains(lines[at], p) {", '\t\t\t\tt.Errorf("%q lacks %q", lines[at], p)', "\t\t\t}",
+           "\t\t}", '\t\tif strings.HasPrefix(e.head, "array ") {', "\t\t\tif at < last {",
+           '\t\t\t\tt.Errorf("the arrays arrived out of order:\\n%s", record)', "\t\t\t}", "\t\t\tlast = at", "\t\t}",
+           "\t}", "}", "",
+           "func TestStubFormsTypedEntries(t *testing.T) {",
+           "\tcases := []struct {", "\t\tname   string", "\t\tcall   func() error", "\t\texpect []typedLine",
+           "\t}{"]
+
+    def expect_go(expect):
+        return "[]typedLine{%s}" % ", ".join(
+            "{%s, %s}" % (go_str(h), "[]string{%s}" % ", ".join(go_str(p) for p in parts) if parts else "nil")
+            for h, parts in expect)
+
+    for c in cases["functions"]:
+        r = FORMS["functions"][c["path"]]
+        sent = {n: rank for n, _form, rank in c["arrays"]}
+        args = ["typedArray(%d)" % sent[n] if n in sent else "nil" for n in r["arrays"]]
+        body = []
+        if any(k == "estimator" for _n, k, _v, _r in c["values"]):
+            if state is None or state["struct"] is None or state["required"]:
+                continue
+            body += ["\t\t\tstate_, err := %s(%s{})" % (state["new"], state["struct"]), "\t\t\tif err != nil {",
+                     "\t\t\t\treturn err", "\t\t\t}", "\t\t\tdefer state_.Release()"]
+        for n, kind, v, _req in c["values"]:
+            p = r["params"][n]
+            args.append("%s(%s)" % (r["options"][n], _go_value(_go_option_type(p), kind, v, "state_")))
+        body += ["\t\t\t_, err := %s(%s)" % (r["go"], ", ".join(args)) if not body else
+                 "\t\t\t_, err = %s(%s)" % (r["go"], ", ".join(args)), "\t\t\treturn err"]
+        out += ["\t\t{%s, func() error {" % go_str(c["path"])] + body + ["\t\t}, %s}," % expect_go(c["expect"])]
+    for c in cases["estimators"]:
+        r = FORMS["estimators"][c["name"]]
+        given = {n: (k, v) for n, k, v, _req in c["values"]}
+        args = [_go_value(gotype, given[n][0], given[n][1], "nil") for n, gotype in r["required"]]
+        fields, more = [], []
+        for n, kind, v, req in c["values"]:
+            if req:
+                continue
+            if r["struct"] is not None and n in r["fields"]:
+                field, gotype = r["fields"][n]
+                fields.append("%s: Some(%s)" % (field, _go_value(gotype, kind, v, "nil")))
+            else:
+                more.append("Set(%s, %s)" % (go_str(n), _go_value("Value", kind, v, "nil")))
+        if r["struct"] is not None:
+            args.append("%s{%s}" % (r["struct"], ", ".join(fields)))
+        args += more
+        out += ["\t\t{%s, func() error {" % go_str(c["name"]),
+                "\t\t\tm, err := %s(%s)" % (r["new"], ", ".join(args)), "\t\t\tif err != nil {", "\t\t\t\treturn err",
+                "\t\t\t}", "\t\t\treturn m.Release()", "\t\t}, %s}," % expect_go(c["expect"])]
+    out += ["\t}", "\tfor _, c := range cases {", "\t\tc := c", "\t\tt.Run(c.name, func(t *testing.T) {",
+            "\t\t\tif err := c.call(); err != nil {", '\t\t\t\tt.Fatalf("%s: %v", c.name, err)', "\t\t\t}",
+            "\t\t\ttypedCheck(t, stubLast(t), c.expect)", "\t\t})", "\t}", "}", ""]
+    return "\n".join(out)
+
+
 def render(manifest, conformance, function_conformance=None):
     """The Go files; `function_conformance` is conformance.cases' X records, handed over by gen_adapters.py
     (lane P3-W1B: its cases inline; this template reads no file itself)."""
     # the manifest is read once (plan.build_plans); everything below renders plans
     plans = plan.build_plans(manifest, conformance, function_conformance)
+    FORMS["functions"].clear()
+    FORMS["estimators"].clear()
     names = Names()
     estimators = estimators_go(plans, names)
     functions, _function_vars = functions_go(plans, names)
@@ -2940,6 +3033,7 @@ def render(manifest, conformance, function_conformance=None):
     out = {path: _multi_line_funcs(text) for path, text in files.items()}
     for path, text in out.items():
         no_unused_parameters(path, text)
+    out[PKG + "/stub_forms_typed_test.go"] = forms_typed_go(plans)
     return out
 
 

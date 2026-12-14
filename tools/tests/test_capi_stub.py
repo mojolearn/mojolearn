@@ -64,6 +64,28 @@ def test_the_stub_defines_nothing_the_header_lacks():
         assert name in defined, "%s must be answered by the stub itself" % name
 
 
+def test_the_schema_functions_table_follows_the_manifest():
+    # the forms test's typed cases (plan.py forms_cases) call functions the stub answers by the table this file holds
+    cases = gen_capi_stub.schema_cases(gen_capi_stub.MANIFEST)
+    assert cases, "no function of the manifest is answerable by the stub: the typed cases would call nothing"
+    paths = [c["path"] for c in cases]
+    assert len(paths) == len(set(paths))
+    functions = gen_capi_stub.header_functions(gen_capi_stub.header_text(str(HEADER)))
+    defined = set(gen_capi_stub.stub_definitions(STUB.read_text(encoding="utf-8")))
+    text = gen_capi_stub.render(functions, defined, cases)
+    assert "int64_t stub_schema_count(void) { return %d; }" % len(cases) in text
+    for c in cases[:5]:
+        assert '"%s"' % c["path"] in text
+    # every typed case a template renders is among the answerable functions
+    from adapter_templates import plan
+    import json
+    plans = plan.build_plans(json.loads(Path(gen_capi_stub.MANIFEST).read_text(encoding="utf-8")))
+    for c in plan.forms_cases(plans)["functions"]:
+        assert c["path"] in paths
+    # an empty table still links (no manifest)
+    assert "int64_t stub_schema_count(void) { return 0; }" in gen_capi_stub.render(functions, defined, [])
+
+
 def test_a_new_header_function_gets_a_default(tmp_path):
     header = tmp_path / "mojolearn_core.h"
     header.write_text(HEADER.read_text(encoding="utf-8").replace(

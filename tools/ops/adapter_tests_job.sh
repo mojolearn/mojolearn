@@ -8,7 +8,13 @@
 #
 #   MOJOLEARN_RESULTS_DIR=<dir> bash tools/ops/adapter_tests_job.sh
 #
-#   env AT_ADAPTERS         comma list (default every one): c, python, cpp, go, rust, julia, r, lean, matlab, mojo
+# THE ONE REPLAY (2026-12-14; Andrew: the forms test is the adapter test, and the Mojo adapter is treated as every
+# other): this job runs the C program's replay of the conformance cases over the built library (c). Every language's
+# end-to-end suite, the Mojo adapter's included, is deleted: each language adapter is tested by its forms test over
+# the stub library (tools/ops/adapter_forms.sh, the laptop's), recorded as the forms rows of the evidence table
+# (tools/ops/verdict_table.py forms).
+#
+#   env AT_ADAPTERS         comma list (default c): c
 #       AT_LIB_DIR          the directory of libmojolearn_core.so (default <tree>/build/capi, where capi_build.sh writes)
 #       AT_RUNTIME_LIB_DIR  the Mojo runtime libraries (default <tree>/.pixi/envs/default/lib)
 #       AT_LIB_NAME         the column (default mojolearn_core, the CPU column; a GPU column on a GPU box)
@@ -20,10 +26,10 @@
 #                           whatever the adapters did (red adapters are known on 2026-12-10). 1: any red adapter makes
 #                           the job exit 1. HOW IT BECOMES BLOCKING: once a run shows every adapter green, the
 #                           orchestrator sets AT_BLOCKING=1 where the job is called (tools/ops/capi_release_build_job.sh
-#                           passes CAPI_ADAPTER_BLOCKING through, and .github/workflows/adapter-tests.yml its input
-#                           `blocking`), and later flips this default to 1 in the same commit that says so.
-#       MOJOLEARN_VERIFY_UNITS  THE VERIFY'S SCOPE in the adapters that run it (the C smoke, src/capi/tests/smoke_verify.h;
-#                           Lean, lean/Tests/Main.lean testVerify): unset or `all` every lane (the release, with
+#                           passes CAPI_ADAPTER_BLOCKING through), and later flips this default to 1 in the same
+#                           commit that says so.
+#       MOJOLEARN_VERIFY_UNITS  THE VERIFY'S SCOPE in the C smoke (src/capi/tests/smoke_verify.h; the Lean suite that
+#                           read it too went 2026-12-14): unset or `all` every lane (the release, with
 #                           MOJOLEARN_VERIFY_STRICT=1); a comma list of library units (tools/ops/capi_units.json) only
 #                           their lanes; `none` no lane; the tamper check runs in every scope (lane w9-test-tiers: the
 #                           affected tier passes the units it rebuilt, tools/ops/cpu_box_checks_job.sh)
@@ -36,40 +42,22 @@
 #                           logs/<adapter>.log, rc/<adapter>, seconds/<adapter>, cases/<adapter>, toolchains.log,
 #                           busy_cores.txt
 #
-# THE ADAPTERS AND WHAT EACH RUNS (each README's own test command; the core's variables MOJOLEARN_CAPI_DIR /
-# MOJOLEARN_LIB_DIR / MOJOLEARN_RUNTIME_LIB_DIR / MOJOLEARN_LIB_NAME exported to all):
+# THE ADAPTERS AND WHAT EACH RUNS (the core's variables MOJOLEARN_CAPI_DIR / MOJOLEARN_LIB_DIR /
+# MOJOLEARN_RUNTIME_LIB_DIR / MOJOLEARN_LIB_NAME exported to both):
 #   c       tools/ops/capi_smoke.sh (the plain C smoke; it reads build/capi, so it is skipped for another AT_LIB_DIR)
-#   python  pixi run -e test test-python (python_capi/tests on every core, pytest-xdist)
-#   cpp     cmake -S cpp; cmake --build -j cores; ctest -j cores (the README's -Werror build: a parameter taken and not
-#           sent fails it)
-#   go      . go/mojolearn/mojolearn_env.sh; go vet ./...; go test ./...
-#   rust    rust/README.md's gate: cargo build; cargo test --features conformance (default threads: the multi-threaded
-#           abi10 test is the point); cargo clippy --all-targets --features conformance -- -D warnings; cargo test
-#           --features ndarray (toolchain AT_RUST_VERSION, default 1.83.0, with clippy)
-#   julia   julia --project=julia/Mojolearn.jl -e 'using Pkg; Pkg.test()'
-#   r       R CMD INSTALL r/mojolearn into a library of this job; testthat::test_dir(r/mojolearn/tests/testthat)
-#   lean    cd lean; lake test (the toolchain of lean/lean-toolchain, through elan)
-#   matlab  octave: run_tests() of matlab/mojolearn/tests (MATLAB itself is not on a box)
-#   mojo    src/mojo_api/LINKING.md's build: mojo_api_smoke.mojo linked against lib$AT_LIB_NAME in AT_LIB_DIR (one compiler
-#           thread; the adapter only, about a minute: the core is the library), then run: the typed API checks and the
-#           shared conformance cases, one PASS/FAIL line per case and a count line (in SUMMARY.md), exit 1 on any FAIL
+#           (2026-12-14: the mojo unit is deleted: the C program's is the ONE replay of the conformance cases)
 #
-# PARALLEL PLAN (AGENTS.md hard rules). The units are the adapters: independent processes, all started at once, each in
-# its own process group (GNU timeout leads one), so one adapter's crash, hang or deadlock never hides another's. Inside
-# a unit the adapter's own runner uses the cores (pytest -n, ctest -j, cargo's test threads, go test's packages, Lake's
-# jobs; Julia's runtests.jl one shard process per core, as many as the free memory holds at the measured peak per
-# shard, MOJOLEARN_JL_PEAKS); R, Octave and the Mojo runner are serial inside by their runners (one process over the case file; the
-# Mojo unit's link build is one compiler thread by the -j 1 rule, a minute of one core beside the others). The
-# toolchain installs before them are serial by nature where they share apt's lock (one apt-get for every package) and
-# run side by side otherwise (Go, Rust, Julia, Lean downloads). Busy cores of total are sampled into busy_cores.txt.
-# No unit takes the box's build lock or a memory-ledger entry: none compiles the core.
+# PARALLEL PLAN (AGENTS.md hard rules). The unit is the one replay, in its own process group (GNU timeout leads it).
+# The C smoke runs its two programs over the case file. This job is small by design: the box it runs on is the CPU checks
+# job's (tools/ops/cpu_box_checks_job.sh), whose native checks fill the cores beside it. Busy cores of total are sampled
+# into busy_cores.txt. No unit takes the box's build lock or a memory-ledger entry: none compiles the core.
 set -u
 TREE=$(pwd)
 RES=${MOJOLEARN_RESULTS_DIR:?adapter_tests_job.sh needs MOJOLEARN_RESULTS_DIR (tools/box_persist_run.sh sets it)}
 mkdir -p "$RES/logs" "$RES/rc" "$RES/seconds" "$RES/cases" && RES=$(cd "$RES" && pwd)
 CASES_DIR=${AT_CASES_DIR:-}
 [ -z "$CASES_DIR" ] || CASES_DIR=$(cd "$CASES_DIR" && pwd)
-ADAPTERS=${AT_ADAPTERS:-c,python,cpp,go,rust,julia,r,lean,matlab,mojo}
+ADAPTERS=${AT_ADAPTERS:-c}
 LIB_DIR=${AT_LIB_DIR:-$TREE/build/capi}
 RT_DIR=${AT_RUNTIME_LIB_DIR:-$TREE/.pixi/envs/default/lib}
 LIB_NAME=${AT_LIB_NAME:-mojolearn_core}
@@ -97,9 +85,6 @@ START=$(date +%s)
 mkdir -p "$TC"
 export MOJOLEARN_CAPI_DIR="$TREE/src/capi" MOJOLEARN_LIB_DIR="$LIB_DIR" MOJOLEARN_RUNTIME_LIB_DIR="$RT_DIR"
 export MOJOLEARN_LIB_NAME="$LIB_NAME"
-# the Julia tests' measured peak per worker process, kept with the toolchains for the next run's worker count
-# (julia/Mojolearn.jl/test/runtests.jl; lane w8-boxlock: was an assumed 2 GB)
-export MOJOLEARN_JL_PEAKS="${MOJOLEARN_JL_PEAKS:-$TC/julia-worker-peaks.txt}"
 wanted() { case ",$ADAPTERS," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 say "tree $TREE ($(git -C "$TREE" rev-parse --short=12 HEAD 2> /dev/null)); library $LIB_DIR/lib$LIB_NAME; $CORES cores;" \
     "adapters $ADAPTERS; toolchains $TC; $([ "$BLOCKING" = 1 ] && echo BLOCKING || echo 'reporting (AT_BLOCKING=0)')"
@@ -117,37 +102,11 @@ unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
         c)
             [ "$LIB_DIR" = "$TREE/build/capi" ] || { echo "echo 'SKIPPED: tools/ops/capi_smoke.sh reads build/capi, not $LIB_DIR'; exit 77"; return; }
             echo "bash tools/ops/capi_smoke.sh" ;;
-        python) echo "pixi run -e test test-python" ;;
-        cpp) echo "cmake -S cpp -B '$W/cpp' && cmake --build '$W/cpp' -j $CORES && ctest --test-dir '$W/cpp' -j $CORES --output-on-failure" ;;
-        # (lane w51-adapters, wave50-cross C2: `go test ./...` shows no output of a passing package, so TestMain also
-        # writes its CONFORMANCE line to $MOJOLEARN_CONFORMANCE_LINE, printed here after the run, its rc kept)
-        go) echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go vet ./... && { rm -f '$W/go.conformance';" \
-                 "MOJOLEARN_CONFORMANCE_LINE='$W/go.conformance' go test ./...; rc=\$?; cat '$W/go.conformance' 2> /dev/null;" \
-                 "exit \$rc; }" ;;
-        # (audit cicd-eval: rust/README.md's whole gate; was the conformance tests alone, without its build, its
-        # clippy -D warnings and its ndarray tests)
-        rust) echo "cd rust && export LD_LIBRARY_PATH='$LIB_DIR:$RT_DIR'\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH} CARGO_TARGET_DIR='$W/rust' && cargo build && cargo test --features conformance" \
-                   "&& cargo clippy --all-targets --features conformance -- -D warnings && cargo test --features ndarray" ;;
-        # (lane w9-test-tiers: WHERE JULIA'S 1414 s WENT, cpc1-0084 julia.log's Test Summary: one process (the shards of
-        # de12d02ca9 came after it); 22m45s of testsets, of which the estimator constructs 3m35, the unknown-keyword
-        # set 2m53, the function cases 7m35 and the member cases 7m28, while the C runner replays the same cases with
-        # every verify lane in 101 s: the time is Julia's own, compiling each generated wrapper (22,000 generated
-        # lines: a method per estimator, function and keyword form) the first and only time it is called. -O0 compiles
-        # that run-once code without LLVM's optimisation passes (the library does every computation; Julia's -O0
-        # changes no float semantics); Base.julia_cmd() carries it to every shard of test/runtests.jl, which run on
-        # every core. A box run must show the julia unit's seconds against 1414.)
-        julia) echo "julia --project=julia/Mojolearn.jl -e 'using Pkg; Pkg.instantiate(); Pkg.test(julia_args = [\"-O0\"])'" ;;
-        r) echo "mkdir -p '$W/rlib' && R_LIBS='$W/rlib' R CMD INSTALL --preclean --library='$W/rlib' r/mojolearn && TESTTHAT_MAX_FAILS=Inf R_LIBS='$W/rlib' Rscript -e 'testthat::test_dir(\"r/mojolearn/tests/testthat\", package = \"mojolearn\", load_package = \"installed\", stop_on_failure = TRUE)'" ;;
-        lean) echo "cd lean && lake test" ;;
-        matlab) echo "octave --no-gui --quiet --eval \"addpath('matlab/mojolearn/tests'); exit(run_tests())\"" ;;
-        # src/mojo_api/LINKING.md: the adapter linked against the library under test, no core define, no core compile.
-        # A failed link says so (the summary's reason); the run also names both directories in LD_LIBRARY_PATH like the
-        # rust unit (LINKING.md: the same as the rpaths), since ld's default DT_RUNPATH does not serve the library's own
-        # dependency on the Mojo runtime
-        mojo) echo "mkdir -p '$W/mojo' && { pixi run mojo build -j 1 -I src -o '$W/mojo/mojo_api_smoke'" \
-                   "-Xlinker -L'$LIB_DIR' -Xlinker -l'$LIB_NAME' -Xlinker -rpath -Xlinker '$LIB_DIR' -Xlinker -rpath -Xlinker '$RT_DIR'" \
-                   "src/mojo_api/tests/mojo_api_smoke.mojo || { rc=\$?; echo \"FAILED: the mojo link build (rc \$rc)\"; exit \$rc; }; }" \
-                   "&& LD_LIBRARY_PATH='$LIB_DIR:$RT_DIR'\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH} '$W/mojo/mojo_api_smoke'" ;;
+        # (2026-12-14: the python, cpp, go, rust, julia, r, lean and matlab units, each language's end-to-end suite over
+        # the built library, are deleted: their adapters' test is the forms test, tools/ops/adapter_forms.sh)
+        # (2026-12-14, Andrew: the mojo unit, the Mojo adapter's replay over the built library
+        # (src/mojo_api/tests/mojo_api_smoke.mojo), is deleted too: the Mojo adapter's test is its forms test, and the
+        # C program's is the one replay of the conformance cases)
         *) echo "echo 'unknown adapter $1'; exit 2" ;;
     esac
 }
@@ -193,23 +152,8 @@ replay_of() {  # <log>
 # processes where it prints one per process (rust's test binaries, julia's shards, go's packages)
 framework_of() {  # <adapter> <log>
     case "$1" in
-        python) grep -a -E '^=+ .*[0-9]+ (passed|failed)' "$2" | tail -n 1 | sed -E 's/^=+ //; s/ in [0-9.]+s.*$//; s/ =+$//' ;;
-        cpp) grep -a -o -E '[0-9]+% tests passed, [0-9]+ tests failed out of [0-9]+' "$2" | tail -n 1 ;;
-        lean) grep -a -o -E 'passed [0-9]+ failed [0-9]+' "$2" | tail -n 1 ;;
-        matlab) grep -a -o -E 'MATLAB tests: passed [0-9]+ failed [0-9]+ skipped [0-9]+' "$2" | tail -n 1 ;;
-        r) grep -a -o -E '\[ FAIL [0-9]+ \| WARN [0-9]+ \| SKIP [0-9]+ \| PASS [0-9]+ \]' "$2" | tail -n 1 ;;
         c) grep -a -o -E '(function_smoke|capi_smoke): (replayed [0-9]+ [a-z]+ cases|member cases: [0-9]+ replayed)' "$2" | paste -sd ';' - ;;
         mojo) grep -a -m 1 -o '[0-9][0-9]* of [0-9][0-9]* cases passed, [0-9][0-9]* failed' "$2" ;;
-        rust) awk 'match($0, /test result: [A-Za-z]+\. [0-9]+ passed; [0-9]+ failed/) {
-                       split(substr($0, RSTART, RLENGTH), w, " "); p += w[4]; f += w[6]; n++ }
-                   END { if (n) printf "cargo test: %d passed, %d failed in %d test binaries", p, f, n }' "$2" ;;
-        julia) awk 'match($0, /Some tests did not pass: [0-9]+ passed, [0-9]+ failed, [0-9]+ errored/) {
-                        split(substr($0, RSTART, RLENGTH), w, " "); p += w[6]; f += w[8]; e += w[10]; n++ }
-                    /Testing [A-Za-z.]+ tests passed/ { ok = 1 }
-                    END { if (n) printf "Pkg.test: %d failed, %d errored, %d passed in the %d red shards", f, e, p, n
-                          else if (ok) printf "Pkg.test: tests passed" }' "$2" ;;
-        go) awk '/^ok[ \t]/ { ok++ } /^FAIL[ \t]/ { bad++ } /^--- FAIL: / { t++ }
-                 END { if (ok + bad) printf "go test: %d packages ok, %d FAIL (%d top-level tests failed)", ok, bad, t }' "$2" ;;
     esac
 }
 GREEN=0; RED=0; SKIPPED=0; LINES=()

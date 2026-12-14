@@ -8,15 +8,26 @@
 #      libmojolearn_core in a directory of its own, its exports completed from the header at build time
 #      (tools/ops/gen_capi_stub.py), beside two empty stand-ins for the Mojo runtime libraries the loaders look for;
 #   2. runs each adapter's FORMS test over it, all adapters at once, one line per adapter:
-#        python  python_capi/tests/test_stub_forms.py (pytest; MOJOLEARN_STUB_FORMS=1)
-#        go      go/mojolearn/stub_forms_test.go (go test -tags mojolearn_stub_forms -run TestStubForms)
-#        rust    rust/mojolearn/tests/stub_forms.rs (RUSTFLAGS=--cfg mojolearn_stub_forms cargo test --test stub_forms)
-#        cpp     cpp/tests/stub_forms.cpp (c++ against the header-only adapter)
-#        julia   julia/Mojolearn.jl/test/stub_forms.jl
-#        r       r/mojolearn/tests/stub_forms.R (the package installed against the stub into a library of this run)
-#        matlab  matlab/mojolearn/tests/run_stub_forms.m (GNU Octave; MATLAB where `matlab` is on the PATH)
-#        lean    lean/StubForms.lean (lake build Mojolearn:shared, then lean --run with that library loaded)
-#        mojo    src/mojo_api/tests/stub_forms.mojo (needs `mojo` or `pixi`: skipped, saying so, where absent)
+#        python  python_capi/tests/test_stub_forms.py, test_stub_forms_typed.py (pytest; MOJOLEARN_STUB_FORMS=1)
+#        go      go/mojolearn/stub_forms_test.go, stub_forms_typed_test.go (go vet, go test -tags mojolearn_stub_forms)
+#        rust    rust/mojolearn/tests/stub_forms.rs, stub_forms_typed.rs and src/runtime.rs stub_forms_handles
+#        cpp     cpp/tests/stub_forms.cpp, stub_forms_typed.cpp (c++ against the header-only adapter, two programs)
+#        julia   julia/Mojolearn.jl/test/stub_forms.jl, stub_forms_typed.jl
+#        r       r/mojolearn/tests/stub_forms.R, stub_forms_typed.R (the package installed against the stub into a
+#                library of this run)
+#        matlab  matlab/mojolearn/tests/run_stub_forms.m with run_stub_forms_typed.m (GNU Octave; MATLAB where
+#                `matlab` is on the PATH)
+#        lean    lean/StubForms.lean, StubFormsTyped.lean (lake build Mojolearn:shared, then lean --run with that
+#                library loaded)
+#        mojo    src/mojo_api/tests/stub_forms.mojo, stub_forms_typed.mojo (needs `mojo` or `pixi`: skipped, saying
+#                so, where absent)
+#      The *_typed files are GENERATED (tools/ops/gen_adapters.py; the template's forms_typed_* from
+#      adapter_templates/plan.py forms_cases): one generated function and one generated class per distinct signature
+#      shape of the schema, called with plain values, the stub's record of each call checked. The stub answers every
+#      schema function from a generated table (tools/ops/gen_capi_stub.py) with canned values.
+#   3. the rows: `python3 tools/ops/verdict_table.py forms --run <ADAPTER_FORMS_DIR>` writes docs/tests/latest's
+#      adapter row kind `forms`, one row per language keyed by the adapter's files, the stub, the header and the
+#      schema (it refuses a red or skipped language and a dirty checkout).
 #
 #   bash tools/ops/adapter_forms.sh [adapter,adapter,...]      (default: every one)
 #
@@ -30,19 +41,22 @@
 #       ADAPTER_FORMS_TOOLCHAINS  a box's kept toolchains (default AT_TOOLCHAINS, else /root/.cache/mojolearn-toolchains
 #                           when it exists): its Go, Rust, Julia and Lean put on the PATH
 #
-# Exit status: 0 when no adapter is red (a skipped adapter, whose toolchain is absent, is named and is not red, except
-# under ADAPTER_FORMS_SKIP_RED=1, the box job's setting until the forms left the rented box on 2026-12-14 (AGENTS.md
-# part 5, lane w131-tools-off-box): there a skip is red), 1 when one is, 2 when the stub itself did not
-# build.
+# Exit status: 0 when no adapter is red (a skipped adapter, whose toolchain is absent, is RED, naming what was
+# missing, unless ADAPTER_FORMS_SKIP_RED=0), 1 when one is, 2 when the stub itself did not build.
 #       ADAPTER_FORMS_INSTALL=1  install the selected adapters' missing toolchains first (tools/ops/adapter_toolchains.sh)
-#       ADAPTER_FORMS_SKIP_RED=1 a skipped adapter is red, naming what was missing
+#       ADAPTER_FORMS_SKIP_RED=0 a skipped adapter is only named, not red (setting up a machine; the default is 1)
 #
 # WHAT IT CHECKS: that each adapter SENDS every form right (each dtype, rank 0 to 3, row- and column-major, strided
 # views, text labels, every named value kind; read back from the stub's record of the call) and READS every form the
 # core answers (each dtype, DST / scalar / absent / zero-width outputs, CSR, nested and dotted RESULTs, byte strings,
 # label forms, state handles, warnings, every error class word and its fields, a refused set_params leaving the state).
+# Also: the sizing call's real rank, shape and element dtype per array; a keyword absent against empty; a setting
+# written 2 (INT) against 2.0 (FLOAT); NaN and -0.0 bits; numeric dict keys and all-number dict values; y [n,1]
+# against [n]; a model loaded from bytes and from a path; a function's state handle above 2^53 read exactly; a handle
+# freed exactly once; a freed or unknown handle refused; calls from threads where the language has them.
 # WHAT IT CANNOT CATCH: anything the core computes or decides (numbers, refusal words and order, admission, routes, the
-# verify, the real tables' threads): those stay with the conformance cases replayed over the real library.
+# verify, the real tables' threads): those are the core's, replayed over the real library by the C program
+# (src/capi/tests) and the Mojo adapter, and checked by verify.
 #
 # EXPECTED WALL TIME (the slowest unit decides; units run side by side): the stub ~1 s; python, go, cpp, r ~10-60 s each
 # (go and cpp compile the adapter, r installs the package without byte-compiling); rust ~1-3 min cold, seconds warm (its
@@ -102,7 +116,9 @@ say "stub: $STUB/libmojolearn_core.$EXT ($(grep -m 1 -o '[0-9]* header functions
 # silent pass). The box job set both until 2026-12-14; no box job runs this script now (the forms run on the laptop
 # before every push, AGENTS.md part 5; lane w131-tools-off-box removed the box's forms unit).
 TC=${ADAPTER_FORMS_TOOLCHAINS:-${AT_TOOLCHAINS:-/root/.cache/mojolearn-toolchains}}
-SKIP_RED=${ADAPTER_FORMS_SKIP_RED:-0}
+# (2026-12-14: a skip is red by default: a skipped adapter reads as green and tests nothing; =0 only to list what is
+# missing on a machine being set up)
+SKIP_RED=${ADAPTER_FORMS_SKIP_RED:-1}
 # shellcheck source=adapter_toolchains.sh
 . "$TREE/tools/ops/adapter_toolchains.sh"
 if [ "${ADAPTER_FORMS_INSTALL:-0}" = 1 ] || [ -d "$TC" ]; then
@@ -143,29 +159,37 @@ unit_cmd() {
             local py
             py=$(forms_py)
             if [ -n "$py" ] && "$py" -c 'import numpy, pytest' > /dev/null 2>&1; then
-                echo "'$py' -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py"
+                echo "'$py' -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py python_capi/tests/test_stub_forms_typed.py"
             elif have pixi && [ -f pixi.toml ]; then
-                echo "pixi run --locked -e test python -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py"
+                echo "pixi run --locked -e test python -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py python_capi/tests/test_stub_forms_typed.py"
             else
                 echo "SKIP no Python with numpy and pytest and no pixi (pixi install -e test, or set MOJOLEARN_TEST_PY)"
             fi ;;
         go)
             have go || { echo "SKIP no go"; return; }
-            echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go test -count=1 -tags mojolearn_stub_forms -run TestStubForms ./..." ;;
+            # (every test of the package: the forms tests, the generated typed entries and the runtime's own tests that
+            # need no library, runtime_forms_test.go and runtime_table_test.go; the suites over the built library went
+            # 2026-12-14)
+            echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go vet -tags mojolearn_stub_forms ./... && go test -count=1 -tags mojolearn_stub_forms ./..." ;;
         rust)
             have cargo || { echo "SKIP no cargo"; return; }
-            echo "cd rust && RUSTFLAGS='--cfg mojolearn_stub_forms' CARGO_TARGET_DIR='$RUST_TARGET' cargo test -p mojolearn --test stub_forms" ;;
+            # the forms test, the typed entries (generated) and the crate's own handle case (runtime.rs
+            # stub_forms_handles); one test thread: the stub keeps ONE record of the last call per process
+            echo "cd rust && RUSTFLAGS='--cfg mojolearn_stub_forms' CARGO_TARGET_DIR='$RUST_TARGET' cargo test -p mojolearn --test stub_forms --test stub_forms_typed -- --test-threads=1" \
+                 "&& RUSTFLAGS='--cfg mojolearn_stub_forms' CARGO_TARGET_DIR='$RUST_TARGET' cargo test -p mojolearn --lib stub_forms_ -- --test-threads=1" ;;
         cpp)
             have "$CXX" || { echo "SKIP no $CXX"; return; }
-            echo "'$CXX' -std=c++17 -O0 -pthread -I cpp/include -I src/capi cpp/tests/stub_forms.cpp -L'$STUB' -lmojolearn_core $RPATH -o '$W/cpp_stub_forms' && '$W/cpp_stub_forms'" ;;
+            # the forms test and the typed entries (generated: cpp/tests/stub_forms_typed.cpp), two programs
+            echo "'$CXX' -std=c++17 -O0 -pthread -I cpp/include -I src/capi cpp/tests/stub_forms.cpp -L'$STUB' -lmojolearn_core $RPATH -o '$W/cpp_stub_forms' && '$W/cpp_stub_forms'" \
+                 "&& '$CXX' -std=c++17 -O0 -pthread -I cpp/include -I src/capi cpp/tests/stub_forms_typed.cpp -L'$STUB' -lmojolearn_core $RPATH -o '$W/cpp_stub_forms_typed' && '$W/cpp_stub_forms_typed'" ;;
         julia)
             have julia || { echo "SKIP no julia"; return; }
-            echo "julia --project=julia/Mojolearn.jl -O0 -e 'using Pkg; Pkg.instantiate()' && julia --project=julia/Mojolearn.jl -O0 julia/Mojolearn.jl/test/stub_forms.jl" ;;
+            echo "julia --project=julia/Mojolearn.jl -O0 -e 'using Pkg; Pkg.instantiate()' && julia --project=julia/Mojolearn.jl -O0 julia/Mojolearn.jl/test/stub_forms.jl && julia --project=julia/Mojolearn.jl -O0 julia/Mojolearn.jl/test/stub_forms_typed.jl" ;;
         r)
             { have R && have Rscript; } || { echo "SKIP no R"; return; }
             Rscript -e 'quit(status = !requireNamespace("testthat", quietly = TRUE))' > /dev/null 2>&1 \
                 || { echo "SKIP R has no testthat"; return; }
-            echo "rm -rf '$W/rlib' && mkdir -p '$W/rlib' && R CMD INSTALL --preclean --no-byte-compile --no-docs --no-multiarch --library='$W/rlib' r/mojolearn && R_LIBS='$W/rlib' Rscript r/mojolearn/tests/stub_forms.R" ;;
+            echo "rm -rf '$W/rlib' && mkdir -p '$W/rlib' && R CMD INSTALL --preclean --no-byte-compile --no-docs --no-multiarch --library='$W/rlib' r/mojolearn && R_LIBS='$W/rlib' Rscript r/mojolearn/tests/stub_forms.R && R_LIBS='$W/rlib' Rscript r/mojolearn/tests/stub_forms_typed.R" ;;
         matlab)
             if have octave && have mkoctfile; then
                 echo "octave --no-gui --quiet --eval \"addpath('matlab/mojolearn/tests'); exit(run_stub_forms())\""
@@ -176,20 +200,23 @@ unit_cmd() {
             fi ;;
         lean)
             have lake || { echo "SKIP no lake (elan)"; return; }
-            echo "cd lean && lake build Mojolearn:shared && lib=\$(ls .lake/build/lib/*Mojolearn*.$EXT 2> /dev/null | head -n 1) && [ -n \"\$lib\" ] && lake env lean --load-dynlib=\"\$lib\" --run StubForms.lean" ;;
+            echo "cd lean && lake build Mojolearn:shared && lib=\$(ls .lake/build/lib/*Mojolearn*.$EXT 2> /dev/null | head -n 1) && [ -n \"\$lib\" ] && lake env lean --load-dynlib=\"\$lib\" --run StubForms.lean && lake env lean --load-dynlib=\"\$lib\" --run StubFormsTyped.lean" ;;
         mojo)
             # BOX FIX (lane w30-groups, 2026-12-12): a bare `mojo` was taken first, and on the box that is the pixi
             # environment's binary on the PATH without the environment's activation: "unable to locate module 'std'".
-            # The compile now goes through pixi exactly as the Mojo conformance runner's (tools/ops/adapter_tests_job.sh
-            # mojo unit: `pixi run mojo build -j 1 -I src ...`), a bare mojo only where there is no pixi. The run puts
+            # The compile now goes through pixi as src/mojo_api/LINKING.md's build (`pixi run mojo build -j 1 -I src
+            # ...`), a bare mojo only where there is no pixi. The run puts
             # the REAL Mojo runtime ($CONDA_PREFIX/lib inside pixi) before this run's stub directory on the loader path:
             # the stub directory's runtime libraries are empty stand-ins for the adapters' loaders (step 1), and a
             # Mojo-compiled program needs the real ones; the core it links is still the stub's (the only one there)
             if have pixi && [ -f pixi.toml ] && pixi run mojo --version > /dev/null 2>&1; then
                 echo "pixi run mojo build -j 1 -I src -o '$W/mojo_stub_forms' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms.mojo" \
-                     "&& pixi run bash -c 'LD_LIBRARY_PATH=\"\$CONDA_PREFIX/lib:\$0\" exec \"\$1\"' '$STUB' '$W/mojo_stub_forms'"
+                     "&& pixi run bash -c 'LD_LIBRARY_PATH=\"\$CONDA_PREFIX/lib:\$0\" exec \"\$1\"' '$STUB' '$W/mojo_stub_forms'" \
+                     "&& pixi run mojo build -j 1 -I src -o '$W/mojo_stub_forms_typed' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms_typed.mojo" \
+                     "&& pixi run bash -c 'LD_LIBRARY_PATH=\"\$CONDA_PREFIX/lib:\$0\" exec \"\$1\"' '$STUB' '$W/mojo_stub_forms_typed'"
             elif have mojo; then
-                echo "mojo build -j 1 -I src -o '$W/mojo_stub_forms' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms.mojo && '$W/mojo_stub_forms'"
+                echo "mojo build -j 1 -I src -o '$W/mojo_stub_forms' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms.mojo && '$W/mojo_stub_forms'" \
+                     "&& mojo build -j 1 -I src -o '$W/mojo_stub_forms_typed' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms_typed.mojo && '$W/mojo_stub_forms_typed'"
             else
                 echo "SKIP no Mojo toolchain (the light tier needs none; this one unit does)"
             fi ;;
@@ -228,7 +255,7 @@ for a in "${AS[@]}"; do
         0) echo "$a: green (${secs}s)" ;;
         skip)
             if [ "$SKIP_RED" = 1 ]; then
-                RED=$((RED + 1)); echo "$a: red: skipped on a box, where every toolchain is installed: $(head -n 1 "$OUT/logs/$a.log") (logs/toolchains.log)"
+                RED=$((RED + 1)); echo "$a: red: skipped (a skipped adapter tests nothing): $(head -n 1 "$OUT/logs/$a.log") (logs/toolchains.log)"
             else
                 echo "$a: skipped: $(head -n 1 "$OUT/logs/$a.log")"
             fi ;;
