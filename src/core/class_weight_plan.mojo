@@ -14,13 +14,14 @@ def class_weight_text_key(text: String, mut whole: Int64, mut is_whole: Bool, mu
     key of a language that has numeric keys, Python, Julia, MATLAB, names no numeric class, as scikit-learn.) Audit
     w64a-keys-runner: the key is read EXACTLY, never rounded, so it names a class only when its decimal value IS that
     class's value: the grammar is [+-] digits [. digits] [(e|E) [+-] digits] (at least one mantissa digit; no space,
-    no hex, no 'nan' / 'inf', nothing else); a whole value of int64's range is `whole` (`is_whole`; an int64 class compares exactly, past 2^53 too; a float class only when it is that integer
-    exactly); a fractional value is returned only when it is a double exactly (its decimal mantissa divisible by 5^d, d
-    its decimal places, and the quotient below 2^53), else it names no class (was: the stdlib's `atof`, whose rounded
-    value matched a class the key does not spell, e.g. "4503599627370497.5" named 4503599627370498). `ok` is False for a
-    text that spells no number or no exact value: it names no class (scikit-learn's absent-key words when a class is
-    then left unweighted). Text classes keep exact text matching (the caller never asks then). One pass over a key's
-    few bytes; called once per (key, class) pair of a fit given a text-keyed dict only."""
+    no hex, no 'nan' / 'inf', nothing else); a whole value of int64's range is `whole` (`is_whole`; an int64 class
+    compares exactly, past 2^53 too; a float class only when it is that integer exactly); a fractional value is
+    returned only when it is a double exactly (its decimal mantissa divisible by 5^d, d its decimal places, and the
+    quotient below 2^53), else it names no class (was: the stdlib's `atof`, whose rounded value matched a class the
+    key does not spell, e.g. "4503599627370497.5" named 4503599627370498). `ok` is False for a text that spells no
+    number or no exact value: it names no class (scikit-learn's absent-key words when a class is then left
+    unweighted). Text classes keep exact text matching (the caller never asks then). One pass over a key's few bytes;
+    called once per (key, class) pair of a fit given a text-keyed dict only."""
     ok = False
     is_whole = False
     whole = 0
