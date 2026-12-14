@@ -2376,6 +2376,21 @@ def estimators_go(plans, names):
             "// built from others.",
             "const abiVersion = %d" % words["abi_version"], "",
             "const schemaHash int64 = %d" % int(words["schema_hash"]), ""]
+    stated = words["stated"]
+    out += ["// The vendor words of the core's vendor codes (the manifest's vendor_codes).",
+            "var vendorWords = map[int64]string{%s}" % ", ".join(
+                "%d: %s" % (code, go_str(word)) for word, code in sorted(stated["vendor_codes"].items(),
+                                                                         key=lambda kv: kv[1])), "",
+            "// opKeepsState: the operations that change no state of the model they are called on (the manifest's",
+            "// ops_keep_state; a switch, as cheap as the list of compares it replaced).",
+            "func opKeepsState(op int64) bool {",
+            "\tswitch op {",
+            "\tcase %s:" % ", ".join(
+                "%d" % c for c in sorted(stated["op_codes"][k] for k in stated["ops_keep_state"])),
+            "\t\treturn true",
+            "\t}",
+            "\treturn false",
+            "}", ""]
     if words["package_version"]:
         version = names.take("PackageVersion", "the manifest's package_version")
         out += ["// %s is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded "

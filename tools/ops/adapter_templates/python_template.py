@@ -1170,6 +1170,12 @@ def constants_py(plans):
             "LIST_WORDS = %s" % words(manifest["estimator_list_words"]),
             "CLASSES_LABELS = %d" % manifest["classes_labels"],
             "DEVICE_CODES = %s" % words(manifest.get("device_codes", {})),
+            "#: the vendor words of mojolearn_core_column / mojolearn_member_used (the manifest's vendor_codes)",
+            "VENDOR_CODES = %s" % words(manifest["vendor_codes"]),
+            "#: the operation codes that change no state of the model they are called on (the manifest's",
+            "#: ops_keep_state over op_codes): a kept form stays valid across them",
+            "OPS_KEEP_STATE = frozenset(%r)" % (tuple(sorted(manifest["op_codes"][k]
+                                                             for k in manifest["ops_keep_state"])),),
             "#: ABI 14 (lane wire5-gen, docs/plans/WIRE_MOVE_CONTRACT.md): the header words the runtime lays values out",
             "#: with after the move lanes (strided arrays, y as given, presented forms, the TREE value, ...)",
             "CORE_WORDS = %s" % words(manifest.get("core_words", {})), "",

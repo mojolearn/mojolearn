@@ -992,15 +992,8 @@ func Column() (LibraryColumn, error) {
 	if device == C.MOJOLEARN_DEVICE_GPU {
 		col.Device = "gpu"
 	}
-	switch vendor {
-	case C.MOJOLEARN_VENDOR_CPU:
-		col.Vendor = "cpu"
-	case C.MOJOLEARN_VENDOR_METAL:
-		col.Vendor = "metal"
-	case C.MOJOLEARN_VENDOR_CUDA:
-		col.Vendor = "cuda"
-	case C.MOJOLEARN_VENDOR_HIP:
-		col.Vendor = "hip"
+	if word, ok := vendorWords[int64(vendor)]; ok { // (the manifest's vendor_codes; was a fixed switch here)
+		col.Vendor = word
 	}
 	if mode == C.MOJOLEARN_MODE_IDENTICAL {
 		col.NumericMode = "identical"
@@ -3072,8 +3065,7 @@ func (m *Model) invoke(op int64, flags C.int64_t, xv, yv, wv arrayView, keys []s
 	switch {
 	case flags != 0:
 		m.ownChanged() // (a query word or warnings asked: a method that may change the state; presentedForm)
-	case op == opPredict, op == opPredictProba, op == opDecision, op == opScore, op == opTransform,
-		op == opInverseTransform, op == opPredictStd, op == opScoreSamples, op == opNames:
+	case opKeepsState(op): // (the manifest's ops_keep_state, generated; was a list of op words here)
 	default:
 		m.ownChanged() // (a fit, a partial step, any other op)
 	}
@@ -4498,13 +4490,8 @@ func (m *Model) RuntimeVendor() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	switch vendor {
-	case C.MOJOLEARN_VENDOR_METAL:
-		return "metal", nil
-	case C.MOJOLEARN_VENDOR_CUDA:
-		return "cuda", nil
-	case C.MOJOLEARN_VENDOR_HIP:
-		return "hip", nil
+	if word, ok := vendorWords[int64(vendor)]; ok { // (the manifest's vendor_codes; was a fixed switch here)
+		return word, nil
 	}
 	return "cpu", nil
 }

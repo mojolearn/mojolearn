@@ -160,7 +160,7 @@ OP_PARTIAL_FIT = 11
 # under a lock, by every fit of any estimator: a serving loop lost its forms whenever another estimator fitted.)
 # Every method that changes its state outside a fit carries a query word (a decode session's step / decode / forward /
 # sync_state / close, a layer verb: core/schema/*.json), so a plain call never changes its own form.
-_PLAIN_OPS = frozenset((4, 5, 6, 7, 9, 10, 12, 13, 64))
+_PLAIN_OPS = _K.OPS_KEEP_STATE  # (the manifest's ops_keep_state; was a fixed list here)
 _QUERY_MASK = 0xFFFF
 _FORM_SLOTS = 8  # the forms an estimator keeps (its few plain methods at their few X shapes)
 _FORM_GEN = [0]  # (a list: read without the lock, bumped under it)
@@ -181,7 +181,8 @@ RANK_MAX = 8
 DEVICE_GPU = 0
 DEVICE_DEFAULT = 2
 MODE_FAST = 0
-_VENDORS = ("cpu", "metal", "cuda", "hip")
+#: vendor code -> word (the manifest's vendor_codes; was a fixed table here)
+_VENDOR_WORDS = {code: word for word, code in _K.VENDOR_CODES.items()}
 
 _VALUE = _K.VALUE_KINDS
 _IN = _K.INPUTS
@@ -720,7 +721,7 @@ def _read_column():
     rc = _core_column(byref(d), byref(v), byref(m))
     if rc:
         _raise("core_column", rc)
-    vendor = _VENDORS[v.value] if 0 <= v.value < len(_VENDORS) else "unknown"
+    vendor = _VENDOR_WORDS.get(v.value, "unknown")
     return {"device": "gpu" if d.value == DEVICE_GPU else "cpu", "vendor": vendor,
             "numeric_mode": "fast" if m.value == MODE_FAST else "identical", "library": LIBRARY_NAME}
 
@@ -7223,7 +7224,7 @@ class _Estimator:
         # lane api-fix (api-parity2-a row 62): the old keyword; the core's answer (mojolearn_member_used, the state's
         # route record) does not depend on it
         v = self._used()[0]
-        return _VENDORS[v] if 0 <= v < len(_VENDORS) else "unknown"
+        return _VENDOR_WORDS.get(v, "unknown")
 
     # ---- model files (ABI 10, lane S1): the bytes the Python package's `save` writes, built and read by the core
 
