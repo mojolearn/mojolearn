@@ -102,8 +102,13 @@ def run_case(unit: Int) raises:
         _expect(NEURAL_BLOCK_RESERVE, none, [h], "state is not fitted or was released")
         _expect(NEURAL_BLOCK_SESSION_CLOSE, none, [h], "state is not fitted or was released")
     elif unit == 5:
-        # Malformed requests refuse: create with words, a null handle word.
-        _expect(NEURAL_BLOCK_SESSION_CREATE, none, [1], "create takes no arguments")
+        # Malformed requests refuse: create with more than the one optional
+        # device word, create with an address, create on a negative device, a
+        # null handle word. (One word is the session's device since 526b9d61f4,
+        # lane P1c2: ParallelCausalLM's layer owners; it is admitted.)
+        _expect(NEURAL_BLOCK_SESSION_CREATE, none, [0, 0], "create takes no arguments")
+        _expect(NEURAL_BLOCK_SESSION_CREATE, [1], none, "create takes no arguments")
+        _expect(NEURAL_BLOCK_SESSION_CREATE, none, [-1], "device must be a nonnegative index")
         _expect(NEURAL_BLOCK_RESERVE, none, [0], "null session")
     elif unit == 6:
         # The native owner serves its own entry and the training family's
