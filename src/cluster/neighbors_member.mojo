@@ -2522,6 +2522,11 @@ def _member_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
     elif return_distance:
         raise Error("ValueError: kneighbors writes its distances into the call's output (float32 n_queries x "
             + "n_neighbors); pass return_distance=False to read the indices only")
+    elif call[].route.vendor != 0 and not rbc:
+        # return_distance=False on a device column (the RESULT leaves the distances out: the method's "when" output):
+        # the resident search keeps them on the device and downloads the indices only (neighbors/estimator.mojo
+        # `_knn_search_on_device_index`, a NULL distance address). One compare per call
+        distances = 0
     else:
         scratch = List[Float32](length=max(nq * k, 1), fill=Float32(0.0))
         distances = Int(scratch.unsafe_ptr())
