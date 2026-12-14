@@ -2221,7 +2221,14 @@ def _construct(mut s: _Settings) raises -> MemberNamed:
         _free_handles(s.children)
         _free_made(made)
         raise error^
-    if meta_renews_callers(made.plan, made.record):
+    # lane w64-r-setparams (R adapter, box job cpc1-0006, iterimp_save.conformal_set_params_keeps_its_held_estimator
+    # call 5: set_params(confidence_level=...) of a restored SplitConformalRegressor refused "state <h> is not a live
+    # member state"): a conformal class or a cloning explainer HOLDS the caller's estimator its record names
+    # (core/member_state_ops.mojo `member_state_hold_callers`: its set_params, clone and get_params read that state), and
+    # keeps no construction copy of it; a load's caller is this load, so its estimator states are kept and held the same
+    # way (`meta_children_orphaned` / `meta_children_adopt`); was freed here, so the restored state named a freed
+    # estimator and its set_params (R copies a model by save / load before each set_params) could not make it again
+    if meta_renews_callers(made.plan, made.record) or _holds_callers(made.plan.family, made.record.kind):
         var named = member_host_caller_handles(made.record)
         var gone = List[Int]()
         for k in range(len(s.children)):  # small-loop(the nested estimators of one value list)
@@ -2319,6 +2326,13 @@ def meta_renews_callers(plan: MemberPlan, record: MemberSchemaRecord) -> Bool:
     return renews
 
 
+def _holds_callers(family: Int, kind: Int) -> Bool:
+    """A family whose state HOLDS the caller's estimator states its record names (lane w64-r-setparams): a conformal
+    class, or an explainer that clones its model (kind 0 to 2), as core/member_state_ops.mojo
+    `member_state_hold_callers` decides it. Two compares."""
+    return family == MEMBER_FAMILY_CONFORMAL or (family == MEMBER_FAMILY_EXPLAIN and kind <= 2)
+
+
 def meta_children_orphaned(record: MemberSchemaRecord) -> List[Int]:
     """The nested states `record`'s values name that a load kept for it and no state holds yet (`_construct`;
     core/member_state_table.mojo `member_state_orphaned`), in order (lane w60a-live-state). Empty at once for a state
@@ -2326,7 +2340,17 @@ def meta_children_orphaned(record: MemberSchemaRecord) -> List[Int]:
     locked read per nested handle. Once per mint or refused construction. Never raises."""
     var out = List[Int]()
     if len(record.nested_index) == 0:
-        return out^
+        # lane w64-r-setparams: a conformal class or a cloning explainer keeps no construction copy but its load keeps
+        # its estimator states too (`_construct`); one schema read for a state with no copies, which every other such
+        # state answers at once
+        if record.index < 0:
+            return out^
+        try:
+            ref e = schema_estimator_ref(record.index)[]
+            if not _holds_callers(e.family, record.kind):
+                return out^
+        except:
+            return out^
     var named = member_host_caller_handles(record)
     for k in range(len(named)):  # small-loop(the handles the record names: one to three)
         if member_state_orphaned(named[k]):
