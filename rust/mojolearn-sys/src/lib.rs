@@ -195,11 +195,14 @@ pub const MOJOLEARN_STRIDED_SWAP: i64 = 1;
 /// day to a microsecond; any other unit, or the flag on another dtype, refused in words). No adapter shifts an epoch.
 pub const MOJOLEARN_STRIDED_EPOCH_RATA_DIE: i64 = 2;
 /// flags (ABI 15, lane old-python-core r3 NA, same bump, signatures unchanged; core/admission_array.mojo
-/// ADMIT_STRIDED_INT_NA): MOJOLEARN_DTYPE_I32 elements whose INT32_MIN is the missing value (R's NA_integer_, and the NA
-/// of R's logical, whose storage is the same int32 0 / 1). The core converts them once into the argument's float dtype,
-/// INT32_MIN as NaN (never by pointer); the flag on another dtype, or on an argument that takes no real numbers, is
-/// refused in words. R lends an integer or logical matrix, rank-3 array or table column (a NUMBERS piece) as it is
-/// with this flag; no adapter converts one to double.
+/// ADMIT_STRIDED_INT_NA): MOJOLEARN_DTYPE_I32 elements whose INT32_MIN is the missing value (R's NA_integer_), or
+/// MOJOLEARN_DTYPE_BOOL32 ones (R's logical, the same 4-byte storage, NA the same word). Where the argument casts to
+/// float (a member X cast to float32, sample weights) the core converts them once, INT32_MIN as NaN (never by pointer).
+/// Where it reads integers (a method taking X as given, ids, integer or bool words, a function or block array, a
+/// value), an array holding no NA is taken as any caller's int32 array (BOOL32: one-byte bools where bools are taken,
+/// else its int32 0 / 1), after one read-only scan; an NA there is NaN where floats are taken, refused in words where
+/// only whole numbers are. The flag on another dtype is refused in words. R lends an integer or logical matrix, rank-3
+/// array or table column (a NUMBERS piece) as it is with this flag; no adapter converts one to double.
 pub const MOJOLEARN_STRIDED_INT_NA: i64 = 4;
 /// flags (ABI 15, lane core-forms B7, same bump, signatures unchanged; core/admission_array.mojo
 /// ADMIT_STRIDED_IMAG_PLANE): a COMPLEX array (dtype MOJOLEARN_DTYPE_C64: float32 parts, _C128: float64 parts) given as
@@ -1377,7 +1380,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 444;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 897397173470160409;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 498897036265936618;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
