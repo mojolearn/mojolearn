@@ -1853,7 +1853,12 @@ def _knn_search_on_device_index(
         hi = ctx.enqueue_create_host_buffer[DType.uint32](n_queries * k)
         hdp = hd.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         hip = hi.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    ctx.enqueue_copy(dst_ptr=hdp, src_buf=out_dist)
+    # A caller that returns no distances (kneighbors(return_distance=False): the method's "when" output the core leaves
+    # out of the RESULT) passes a NULL `out_dist_ptr`: the distances stay on the device (the sort above still keys on
+    # them) and are not downloaded. One compare per call
+    var wants_dist = Int(out_dist_ptr) != 0
+    if wants_dist:
+        ctx.enqueue_copy(dst_ptr=hdp, src_buf=out_dist)
     ctx.enqueue_copy(dst_ptr=hip, src_buf=out_idx)
     ctx.synchronize()
     comptime if KNN_PHASE_TIMERS:
@@ -1902,12 +1907,17 @@ def _knn_search_on_device_index(
     # (`bench/results/column_invariance/`), so the pair is not hypothetical
     # bookkeeping.
     if trace.enabled:
-        trace.record_host("knn.sorted_dist", hdp, n_queries * k)
+        if wants_dist:
+            trace.record_host("knn.sorted_dist", hdp, n_queries * k)
         trace.record_host("knn.sorted_idx", hip, n_queries * k)
 
-    for i in range(n_queries * k):
-        out_dist_ptr.unsafe_store(i, hdp.unsafe_load(i))
-        out_idx_ptr.unsafe_store(i, hip.unsafe_load(i))
+    if wants_dist:
+        for i in range(n_queries * k):
+            out_dist_ptr.unsafe_store(i, hdp.unsafe_load(i))
+            out_idx_ptr.unsafe_store(i, hip.unsafe_load(i))
+    else:
+        for i in range(n_queries * k):
+            out_idx_ptr.unsafe_store(i, hip.unsafe_load(i))
     _ = hd^
     _ = hi^
     if pooled:
