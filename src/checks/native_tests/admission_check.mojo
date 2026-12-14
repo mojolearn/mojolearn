@@ -209,6 +209,20 @@ def test_int_na_as_integers() raises:
     _require(bools.copied and bools.dtype == ADMIT_DTYPE_BOOL, "one-byte bools where bools are taken")
     var b = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bools.address)
     _require(b[0] == 1 and b[1] == 0 and b[2] == 0 and b[3] == 1, "C order, 0 / 1")
+    # audit w64a-admission: a logical X taken as given converts as a Python bool X does (float64 where floats are
+    # taken, never the int32 storage by pointer); a logical where only integers are taken goes to the bool kind's
+    # integer target (int64 here); a float-only argument keeps the one conversion
+    var as_given = admission_array(Int(db.unsafe_ptr()), ADMIT_ACCEPT_GIVEN, ADMIT_RANK_2, String("X"), False, False,
+                                   held)
+    _require(as_given.copied and as_given.dtype == MEMBER_F64, "a logical given X as float64, as a Python bool X")
+    var ints64 = admission_array(Int(db.unsafe_ptr()), (1 << MEMBER_I32) | (1 << MEMBER_I64), ADMIT_RANK_2,
+                                 String("mask"), True, False, held)
+    _require(ints64.copied and ints64.dtype == MEMBER_I64, "a logical where integers only are taken: int64")
+    var q64 = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ints64.address)
+    _require(q64[0] == 1 and q64[1] == 0 and q64[2] == 0 and q64[3] == 1, "int64 0 / 1, C order")
+    var floats = admission_array(Int(d.unsafe_ptr()), (1 << MEMBER_F32) | (1 << MEMBER_F64), ADMIT_RANK_2,
+                                 String("sample_weight"), False, False, held)
+    _require(floats.copied and floats.dtype == MEMBER_F64, "float64 where only floats are taken")
     _ = d
     _ = dn
     _ = db

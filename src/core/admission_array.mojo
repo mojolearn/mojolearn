@@ -1088,7 +1088,7 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
         raise Error("ValueError: " + arg + ": a negative extent")
     # lane old-python-core r3 NA: int32 with R's NA (word 4's ADMIT_STRIDED_INT_NA) is never taken by pointer (its NA
     # would read as INT32_MIN): one conversion to the argument's float dtype, NA as NaN
-    var bool_target = False
+    var forced_target = -1  # (audit w64a-admission: R's logical, the dtype the bool kind is converted into)
     if (Int(words[4]) & ADMIT_STRIDED_INT_NA) != 0:
         if source != MEMBER_I32 and source != MEMBER_BOOL32:
             raise Error("TypeError: " + arg + ": MOJOLEARN_STRIDED_INT_NA describes int32 elements (R's integer) or "
@@ -1098,20 +1098,29 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
         # the member X the door casts to float32 next: `final_f32`) gets them as any caller's int32 array when the
         # array holds no NA: one read-only scan (`_first_int_na`, row tasks), then the rule below (by pointer where
         # int32 is taken, else converted once). R's logical (BOOL32) goes as one-byte bools wherever the argument takes
-        # bool words (the fingerprint metrics' X too, whose MinMax counts read bools as 0 / 1), else as the int32 it is
-        # stored as. An NA is NaN where the argument takes floats (as before), refused in words naming the argument
+        # bool words (the fingerprint metrics' X too, whose MinMax counts read bools as 0 / 1), else by the bool rule
+        # below. An NA is NaN where the argument takes floats (as before), refused in words naming the argument
         # where it takes whole numbers only. A float32-cast member X of any other kind keeps the one conversion with NA
         # as NaN and pays no scan.
         # audit w64a-admission: an argument that takes floats only (sample weights, a float function array) reads no
         # integers whatever the array holds: it keeps the ONE conversion with NA as NaN and pays no scan (was the scan
         # plus `_convert` below, two passes for the same float answer). Integers are read where int32 (or the logical
-        # as given) is taken, or where the one conversion target is an integer dtype (`admission_target_dtype`)
+        # as given) is taken, or where the one conversion target is an integer dtype (`admission_target_dtype`).
+        # R's logical follows numpy's BOOL rule, as a Python bool array does: bools where bools are taken, else the
+        # target `admission_target_dtype` gives the bool kind (float64 where floats are taken, as the one conversion
+        # with NA as NaN writes; an integer dtype only where no float is taken); never the int32 it is stored as where
+        # int32 and floats are both taken (a Python bool X given as it is becomes float64 there)
         var reads_whole = source == MEMBER_BOOL32 and _takes(accept, ADMIT_DTYPE_BOOL)
+        var whole_to = -1
         if not final_f32 and not reads_whole:
-            var whole_to = admission_target_dtype(CAST_KIND_SIGNED, accept, integer_to)
-            reads_whole = (_takes(accept, MEMBER_I32) or (source == MEMBER_BOOL32 and _takes(accept, MEMBER_BOOL32))
-                           or (whole_to != MEMBER_F32 and whole_to != MEMBER_F64 and whole_to != MEMBER_C64
-                               and whole_to != MEMBER_C128))
+            whole_to = admission_target_dtype(CAST_KIND_BOOL if source == MEMBER_BOOL32 else CAST_KIND_SIGNED,
+                                              accept, integer_to)
+            var whole_target = (whole_to != MEMBER_F32 and whole_to != MEMBER_F64 and whole_to != MEMBER_C64
+                                and whole_to != MEMBER_C128)
+            if source == MEMBER_BOOL32:
+                reads_whole = _takes(accept, MEMBER_BOOL32) or whole_target
+            else:
+                reads_whole = _takes(accept, MEMBER_I32) or whole_target
         if reads_whole:
             var na = _first_int_na(desc, data, rank, swap, outer, inner)
             if na >= 0:
@@ -1121,9 +1130,12 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
                 return _admit_int_na(desc, data, rank, source, swap, accept, final_f32, outer, inner, arg, held)
             if source == MEMBER_BOOL32 and not _takes(accept, MEMBER_BOOL32):
                 if _takes(accept, ADMIT_DTYPE_BOOL):
-                    bool_target = True  # one byte a value, written by the conversion below
+                    forced_target = ADMIT_DTYPE_BOOL  # one byte a value, written by the conversion below
                 else:
-                    source = MEMBER_I32  # R's logical storage: the int32 0 / 1 it is
+                    # the bool kind's integer target (`whole_to`; an integer dtype here, else no scan ran), read from
+                    # the int32 0 / 1 R stores: by pointer only when that target is int32
+                    source = MEMBER_I32
+                    forced_target = whole_to
         else:
             return _admit_int_na(desc, data, rank, source, swap, accept, final_f32, outer, inner, arg, held)
     # lane core-forms (B7): a complex array given as TWO PLANES (MATLAB / Octave's split complex) is never taken by
@@ -1131,7 +1143,7 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
     if (Int(words[4]) & ADMIT_STRIDED_IMAG_PLANE) != 0:
         return _admit_imag_plane(desc, data, rank, source, swap, accept, outer, inner, arg, held)
     # 2. by pointer: a dtype the argument takes, laid out as the core reads it
-    if _takes(accept, source) and not swap and not rata_die:
+    if _takes(accept, source) and not swap and not rata_die and (forced_target < 0 or forced_target == source):
         if _c_dense(rank, words, item):
             return AdmittedArray(data, rows, cols, source, rank, False)
         if rank == 2 and _f_dense(words, item):
@@ -1163,8 +1175,10 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
         target = admission_target_dtype(kind, accept, integer_to)
         if final_f32 and target == MEMBER_F64 and _takes(accept, MEMBER_F32) and kind != _KIND_COMPLEX:
             target = MEMBER_F32
-        if bool_target:
-            target = ADMIT_DTYPE_BOOL  # lane w64-r-int-arrays: R's logical (no NA) as one-byte bools, 0 / 1
+    if forced_target >= 0:
+        # lane w64-r-int-arrays: R's logical (no NA) as one-byte bools, 0 / 1, where bools are taken; audit
+        # w64a-admission: else the bool kind's integer target (`whole_to`), as a Python bool array is converted
+        target = forced_target
     # 6. a converted value the argument still does not take (python_capi's "takes ... here" words)
     if not _takes(accept, target):
         var takes = String("")
