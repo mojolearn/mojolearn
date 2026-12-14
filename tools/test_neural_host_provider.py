@@ -24,7 +24,8 @@ def test_provider_shares_relocated_numerical_functions():
         assert name+'(' in provider
     assert 'Float32(f[0]), Float32(f[1])' in provider
     # op 34 (fixed15) hands the block's parts mask to the shared forward (42b97979ff), ops 4 and 33 parts 0
-    assert 'opts, parts)' in provider
+    # (lane w80-xfmr: the call also hands on weights_admitted, the scan-once word, after the parts mask)
+    assert 'opts, parts,' in provider and 'weights_admitted)' in provider
 
 
 def test_training_hosts_use_their_original_numerical_owners_and_common_transport():
