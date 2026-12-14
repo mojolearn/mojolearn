@@ -90,6 +90,8 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_I32,
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_families import MEMBER_FAMILY_GP  # audit w80a-state: a fingerprint GP copy's width in bits
+from core.member_abi import MEMBER_X_FP_WORDS  # audit w80a-state
 from core.member_host_door import member_host_new_named
 # lane w80-shapes: a from-fit leaf copy keeps the given shape where it reads none (`meta_fitted_clone_shaped`)
 from core.member_host_surface import member_host_shape, member_host_shape_from_fit
@@ -220,6 +222,18 @@ def meta_fitted_clone_shaped(index: Int, keys: List[String], values: List[Schema
                 reads_own = False
             if not reads_own:
                 made.record.fitted_shape = fitted_shape.copy()
+                if made.plan.family == MEMBER_FAMILY_GP and (made.record.mask & MEMBER_X_FP_WORDS) != 0:
+                    # audit w80a-state (lane w80-shapes' doubt): a Tanimoto-only GP fitted on packed unsigned words
+                    # answers n_features_in_ in BITS alone (core/member_host_door.mojo, the fit's kept shape: one feature
+                    # a bit), but a META's shape counts X's packed columns, so its best_estimator_ / fold copy answered
+                    # the packed width. The copy answers what the original does: its features are the columns its fit
+                    # read (SCALARS word 2, both kinds: gaussian_process/gp_member.mojo, the unpacked bit columns; the
+                    # word count for signed words, as the door keeps them). One export view, once per handle read of a
+                    # fingerprint GP copy; nothing for any other copy
+                    var s = _export_view(made.plan, made.state, MEMBER_BLOCK_SCALARS)
+                    if s.rows * s.cols > 2:
+                        made.record.fitted_shape[0] = Int(
+                            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=s.data)[2])
         var kept = MemberSchemaRecord()
         swap(kept, made.record)
         handle = member_state_mint(made.plan.copy(), made.state, kept^)
