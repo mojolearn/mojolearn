@@ -259,6 +259,16 @@ No signature of the header grows: every adapter calls only the generic functions
 `mojolearn_member_fit`, `mojolearn_member_call`, `mojolearn_member_outputs`, `mojolearn_estimator_method`,
 `mojolearn_estimator_attribute`, export / import, free).
 
+## Adding an exported function
+
+1. Write it in `mojolearn_core_capi.mojo` as `@export` over `def mojolearn_<name>(<arg>: Int, ...) abi("C") -> Int:`
+   (every argument one `Int` word, no defaults, no comments inside the argument list).
+2. Add one `"function"` item where it belongs in `mojolearn_core_header.json`: `"args"`, the C declaration of each
+   argument in order (`int64_t` or a pointer type; the name the export's, or a `"renamed"` entry with its position and
+   both names), one list per prototype line, and its `"doc"` comment lines. New `#define`s go in a `"text"` item.
+3. Run `python3 tools/ops/gen_core_header.py`, then the adapter generators. `--check` refuses an export without an item,
+   an item the library does not export, another argument count or name, and a header that is not the render.
+
 ## Changes by ABI version (update the R glue's template, `tools/ops/adapter_templates/r_glue.c.in`, on each)
 
 - **9, amended before release** (lane P3-W1B, no new number): TEXT labels through the core (a TEXT y with
