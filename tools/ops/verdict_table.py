@@ -206,7 +206,10 @@ _C_VERIFY = re.compile(r"capi_smoke: verify (\d+) lanes: (\d+) matched, (\d+) di
 _C_VERIFY_UNITS = re.compile(r"capi_smoke: verify units (\S+): exit -?\d+, (\d+) matched, (\d+) differ, (\d+) owed, "
                              r"(\d+) refused, (\d+) unstable")
 #: the C runner's tamper line (smoke_verify.h verify_tamper: printed after its checks, whatever they found)
-_C_TAMPER = re.compile(r"capi_smoke: verify tamper \S+ outcome (\S+) \(untampered (\S+)\)")
+# (2026-12-14: the line gained "digest differs from this run's untampered digest; " before "outcome", and its
+# parenthesis may carry a reason after a colon: both forms are read; the unchanged pattern read the new line as "no
+# tamper line" and refused a green table)
+_C_TAMPER = re.compile(r"capi_smoke: verify tamper \S+ (?:[^\n]*?; )?outcome (\S+) \(untampered (\w+)")
 #: a failed check of the verify part (capi_smoke.c CHECK: `capi_smoke: FAIL <file>:<line>: `, to the log's stderr):
 #: the verify refusals, the twice-run and the tamper's digest move are all checks of smoke_verify.h
 _C_VERIFY_FAIL = re.compile(r"capi_smoke: FAIL \S*smoke_verify\.h:\d+")
