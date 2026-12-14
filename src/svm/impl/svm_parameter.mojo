@@ -70,6 +70,15 @@ comptime KERNEL_PRECOMPUTED = 4
 #: `polynomial_epilogue_kernel` the SVM Gram matrix launches.
 comptime SVM_MAX_POLY_DEGREE = 32
 
+#: DEVIATION 637: the one refusal of a fit whose alpha, f or intercept went
+#: NaN (finite input, float32 overflow in the kernel matrix or the gradient).
+#: Every column raises these exact words: the device solver at its NaN scan,
+#: its stopping condition and its intercept, and the host oracle and host fit
+#: at theirs. Ours by name; upstream's advice (fp64, gamma='scale') is not
+#: offered, because the fit is float32 by contract and the linear kernel has
+#: no gamma.
+comptime SVM_NAN_FIT_REFUSAL = "svm: NaN found during fitting (DEVIATION 637: floating point overflow in the kernel matrix or the gradient f; scale X so its kernel values are finite in float32)"
+
 
 @fieldwise_init
 struct KernelParams(Copyable, Movable):
@@ -241,6 +250,20 @@ def check_rung1_scope(
                 "svm: gamma must be finite and >= 0 for the RBF kernel, got "
                 + String(kp.gamma) + " (DEVIATION 636)"
             )
+
+
+def check_kernel_shape(kp: KernelParams, n_rows: Int, n_cols: Int) raises:
+    """kernel='precomputed' reads X as the square n x n Gram matrix (the
+    kernel cache's `extractColumnsForPrecomputed` gathers columns of it), so
+    a non-square X is refused by name before anything reads it. Shared by
+    every fit entry (device `svc_fit`, `svc_fit_borrowed`, `svr_fit_borrowed`
+    and the host `svc_fit_host`, `svr_fit_host`), so every column refuses it
+    alike."""
+    if kp.kernel == KERNEL_PRECOMPUTED and n_cols != n_rows:
+        raise Error(
+            "svm: kernel='precomputed' needs the square n x n kernel matrix"
+            " as X, got " + String(n_rows) + " x " + String(n_cols)
+        )
 
 
 def check_finite_list(values: List[Float32], what: String) raises:

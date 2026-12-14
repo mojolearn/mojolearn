@@ -63,6 +63,7 @@ from svm.impl.svm_parameter import (
     SvmModel,
     SvmParameter,
     check_finite_list,
+    check_kernel_shape,
     check_rung1_scope,
 )
 
@@ -134,6 +135,7 @@ def svr_fit_borrowed(
             + String(EPSILON_SVR) + "), got " + String(param.svmType)
         )
     check_rung1_scope(param, kp, has_sample_weight)
+    check_kernel_shape(kp, n_rows, n_cols)
     # TOMBSTONE: the host List copy of X and its serial check_finite_list walk (DEVIATION 636 text) removed 2026-11-09 by lane a8a-device-x-fit-svm-gp-krr: one copy to the device, the finite word on the stream; recoverable at 0ce88411d3 (docs/TOMBSTONES.md).
     check_finite_list(targets_host, "labels")
 

@@ -25,8 +25,10 @@ from svm.impl.svm_parameter import (
     KERNEL_RBF,
     KERNEL_TANH,
     KernelParams,
+    SVM_NAN_FIT_REFUSAL,
     SvmParameter,
     check_finite_list,
+    check_kernel_shape,
     check_rung1_scope,
 )
 from svm.host.finite_scan import check_finite_ptr
@@ -85,6 +87,7 @@ def svc_fit_host(
     check_rung1_scope(param, kp, False)
     # `svc_fit_borrowed`'s, then `_svc_label_model`'s.
     check_rung1_scope(param, kp, False)
+    check_kernel_shape(kp, n_rows, n_cols)
     check_finite_ptr(xp, n_rows * n_cols, "X")
     check_finite_list(labels, "labels")
     var unique = unique_labels_sorted(labels)
@@ -105,10 +108,7 @@ def svc_fit_host(
     var res = smo_oracle_fit[DType.float32](x, y, n_rows, n_cols, param, kp, c_rows=c_rows)
     if isnan(res.b):
         # DEVIATION 637, the device's refusal in its words.
-        raise Error(
-            "SMO error: NaN found during fitting (DEVIATION 637: the"
-            " intercept b is NaN, floating point overflow in f)"
-        )
+        raise Error(SVM_NAN_FIT_REFUSAL)
     n_support = len(res.dual_coefs)
     if len(res.support_idx) != n_support or n_support > n_rows:
         raise Error("svc_fit: the host oracle returned support of an unexpected length; nothing written")
@@ -210,6 +210,7 @@ def svr_fit_host(
     check_rung1_scope(param, kp, False)
     # `svr_fit`'s: the scope again, then DEVIATION 636's finite scans.
     check_rung1_scope(param, kp, False)
+    check_kernel_shape(kp, n_rows, n_cols)
     check_finite_ptr(xp, n_rows * n_cols, "X")
     check_finite_list(targets, "labels")
     var x = read_f32(Int(xp), n_rows * n_cols)
@@ -219,10 +220,7 @@ def svr_fit_host(
     var res = smo_oracle_fit[DType.float32](x, targets, n_rows, n_cols, param, kp, c_rows=c_rows)
     if isnan(res.b):
         # DEVIATION 637, the device's refusal in its words.
-        raise Error(
-            "SMO error: NaN found during fitting (DEVIATION 637: the"
-            " intercept b is NaN, floating point overflow in f)"
-        )
+        raise Error(SVM_NAN_FIT_REFUSAL)
     n_support = len(res.dual_coefs)
     if len(res.support_idx) != n_support or n_support > n_rows:
         raise Error("svr_fit: the host oracle returned support of an unexpected length; nothing written")

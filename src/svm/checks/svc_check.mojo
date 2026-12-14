@@ -786,7 +786,11 @@ def check_refusals(ctx: DeviceContext) raises:
     hits += _try_refusal(ctx, fx, SvmParameter.default(), KernelParams(1, 33, 1.0, 0.0), False, "degree must be an integer")
     # TANH is implemented (kernel='sigmoid'); its refusal now is a non-finite coef0.
     hits += _try_refusal(ctx, fx, SvmParameter.default(), KernelParams(3, 3, 1.0, Float64(inf[DType.float64]())), False, "coef0 must be finite for the TANH")
-    hits += _try_refusal(ctx, fx, SvmParameter.default(), KernelParams(4, 3, 1.0, 0.0), False, "PRECOMPUTED")
+    # PRECOMPUTED is implemented (a033769505, which deleted the rung-1
+    # "kernel=PRECOMPUTED is not implemented" refusal this clause still
+    # expected); its refusal now is a non-square X, which the kernel cache
+    # would read as the n x n Gram matrix. F1.blobs is n x k with k != n.
+    hits += _try_refusal(ctx, fx, SvmParameter.default(), KernelParams(4, 3, 1.0, 0.0), False, "kernel='precomputed' needs the square")
     hits += _try_refusal(ctx, fx, SvmParameter.default(), KernelParams.linear(), True, "sample_weight")
     # multiclass
     var lab3 = fx.labels.copy()

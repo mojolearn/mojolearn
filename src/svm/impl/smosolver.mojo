@@ -113,6 +113,7 @@ from svm.impl.svm_parameter import (
     KERNEL_LINEAR,
     KERNEL_RBF,
     KernelParams,
+    SVM_NAN_FIT_REFUSAL,
     SvmModel,
     SvmParameter,
 )
@@ -699,11 +700,7 @@ struct SmoSolver(Movable):
         if diff < self.tol:
             keep_going = False
         if isnan(diff):
-            raise Error(
-                "SMO error: NaN found during fitting. This might be caused by"
-                " floating point overflow. In such case using fp64 could"
-                " help. Alternatively, try gamma='scale' kernel parameter."
-            )
+            raise Error(SVM_NAN_FIT_REFUSAL)
         return keep_going
 
     def initialize(
@@ -991,13 +988,8 @@ struct SmoSolver(Movable):
             var inner = Int(self.host_return_buff.unsafe_ptr().unsafe_load(1))
             keep_going = self.check_stopping_condition(diff)
             if self.host_nan_flag.unsafe_ptr().unsafe_load(0) != Int32(0):
-                raise Error(
-                    "SMO error: NaN found during fitting. This might be caused by"
-                    " floating point overflow. In such case using fp64 could"
-                    " help. Alternatively, try gamma='scale' kernel parameter."
-                    " (DEVIATION 637: NaN in alpha or f after outer iteration "
-                    + String(self.n_outer_iter) + ", before its record)"
-                )
+                # NaN in alpha or f after this outer iteration, before its record.
+                raise Error(SVM_NAN_FIT_REFUSAL)
             self.n_iter += inner
             self.n_outer_iter += 1
             if (max_iter != -1 and self.n_iter >= max_iter) or (
@@ -1033,13 +1025,8 @@ struct SmoSolver(Movable):
 
         ctx.synchronize()
         if self.host_nan_flag.unsafe_ptr().unsafe_load(0) != Int32(0):
-            raise Error(
-                "SMO error: NaN found during fitting. This might be caused by"
-                " floating point overflow. In such case using fp64 could"
-                " help. Alternatively, try gamma='scale' kernel parameter."
-                " (DEVIATION 637: NaN in alpha or f after outer iteration "
-                + String(self.n_outer_iter) + ")"
-            )
+            # NaN in alpha or f after the last outer iteration.
+            raise Error(SVM_NAN_FIT_REFUSAL)
         # CUML_LOG_DEBUG("SMO solver finished after %d outer iterations...")
         var t_res = st.start()
         var res = Results(ctx, n_rows, n_cols, self.svmType)
@@ -1054,10 +1041,7 @@ struct SmoSolver(Movable):
         model.n_iter = self.n_iter
         if isnan(model.b):
             # DEVIATION 637: `-(b_up + b_low)/2` with b_up = +inf, b_low = -inf
-            raise Error(
-                "SMO error: NaN found during fitting (DEVIATION 637: the"
-                " intercept b is NaN, floating point overflow in f)"
-            )
+            raise Error(SVM_NAN_FIT_REFUSAL)
         card.record_scalar_f32("svm.b", model.b)
         card.record_list_f32("svm.dual_coefs", model.dual_coefs)
         card.record_list_i32("svm.support_idx", model.support_idx)
