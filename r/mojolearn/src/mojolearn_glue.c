@@ -2519,9 +2519,9 @@ static const void *ml_w_stored(const int64_t *w) { return w[12] != 0 ? (const vo
 
 /* An int64 field (`n` elements of rank 0 .. 2) of an attribute's or a parameter's answer (lane adopt-r-matlab, B1 /
  * B4: get_params' ints were an R integer, or a bit64::integer64 beyond R's integers, `.ml_param_value`'s rule): copied
- * once by the core as int64, then an R integer vector when every element fits one (one change of type, as the BOOL
- * field's), else a double vector carrying the exact words in attr "ml_int64" (R/model.R `.ml_result_read` makes a
- * bit64::integer64 of them when bit64 is installed). A refusal frees the result first. Returned unprotected. */
+ * once by the core as int64, then a double vector carrying the exact words in attr "ml_int64", whatever the values
+ * (R/model.R `.ml_result_read` makes a bit64::integer64 of them when bit64 is installed). A refusal frees the result
+ * first. Returned unprotected. */
 /* THE EXACT CARRIER OF AN int64 WORD in R (a state handle past 2^53 has no exact double): its decimal text, one per
  * word, which ml_adopt_state and ml_state_word read and write (R/model.R `.ml_word`, `.ml_given`). Returned
  * unprotected. */
@@ -2547,20 +2547,16 @@ static SEXP ml_result_int64(int64_t result, const char *name, int64_t rank, cons
                                           (rank == 2 ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0), &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
     }
-    int fits = 1;
-    for (int64_t i = 0; i < n && fits; i++) fits = words[i] > INT_MIN && words[i] <= INT_MAX;  /* (INT_MIN is R's NA) */
-    SEXP obj = PROTECT(Rf_allocVector(fits ? INTSXP : REALSXP, (R_xlen_t)n));
-    if (fits) {
-        int *dst = INTEGER(obj);  /* taken once */
-        for (int64_t i = 0; i < n; i++) dst[i] = (int)words[i];
-    } else {
-        double *dst = REAL(obj);
-        for (int64_t i = 0; i < n; i++) dst[i] = (double)words[i];
-        SEXP bits = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
-        if (n > 0) memcpy(REAL(bits), words, (size_t)n * sizeof(int64_t));
-        Rf_setAttrib(obj, Rf_install("ml_int64"), bits);
-        UNPROTECT(1); /* bits: held by obj */
-    }
+    /* THE EXACT CARRIER, every time: R's doubles with the exact words in attr "ml_int64" (R/model.R `.ml_int64_value`
+     * answers a bit64::integer64 of them where bit64 is installed). (Deleted: the scan that made an R integer when
+     * every value fitted one, a presentation rule of this adapter's own.) */
+    SEXP obj = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
+    double *dst = REAL(obj);
+    for (int64_t i = 0; i < n; i++) dst[i] = (double)words[i];
+    SEXP bits = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
+    if (n > 0) memcpy(REAL(bits), words, (size_t)n * sizeof(int64_t));
+    Rf_setAttrib(obj, Rf_install("ml_int64"), bits);
+    UNPROTECT(1); /* bits: held by obj */
     if (rank == 2) {
         SEXP dims = PROTECT(Rf_allocVector(INTSXP, 2));
         INTEGER(dims)[0] = (int)shape[0];
@@ -2573,9 +2569,8 @@ static SEXP ml_result_int64(int64_t result, const char *name, int64_t rank, cons
 }
 
 /* `how` (ml_result_list's words): ML_LIST_INTS (a container attribute's items, thin-g2 audit; lane adopt-r-matlab: every
- * answer of mojolearn_estimator_present / _get_params): an int64 field of rank 0 .. 2 is an R integer, as every plain
- * attribute read of an int64 is (ml_attribute_value) and as R's `.ml_contain` made a container's "int" items before
- * (as.integer), a bit64 one where it does not fit (ml_result_int64); without it (a method's or a function's RESULT) an
+ * answer of mojolearn_estimator_present / _get_params): an int64 field of rank 0 .. 2 is its exact carrier
+ * (ml_result_int64); without it (a method's or a function's RESULT) an
  * int64 field is a double, as before. ML_LIST_GIVEN (lane adopt-r-matlab, core-forms B1 / B3 / B4 and the AUDIT ADDENDA:
  * a MOJOLEARN_DTYPE_ESTIMATOR field of present, get_params or a grid candidate is the handle the caller GAVE, never a
  * new state): its handle words as doubles of class "mojolearn_given_handle", which R/model.R `.ml_given` answers as the

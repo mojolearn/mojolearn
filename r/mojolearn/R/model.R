@@ -1538,9 +1538,9 @@ is_live <- function(model) {
   }, character(1), USE.NAMES = FALSE)
 }
 
-# An int64 field read as doubles because one element is beyond R's integers (the glue's `ml_result_int64`: its exact
-# words in attr "ml_int64"): a bit64::integer64 of those words when bit64 is installed (get_params' rule before, lane
-# adopt-r-matlab), else the doubles. Every other field as it is.
+# An int64 field of an attribute's or a parameter's answer (the glue's `ml_result_int64`: R's doubles and its exact
+# words in attr "ml_int64", whatever the values: no fits-then-narrow rule): a bit64::integer64 of those words when bit64
+# is installed, else the doubles (exact below 2^53). Every other field as it is.
 .ml_int64_value <- function(x) {
   bits <- attr(x, "ml_int64", exact = TRUE)
   if (is.null(bits)) return(x)
