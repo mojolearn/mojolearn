@@ -85,7 +85,7 @@ signaling NaNs unchanged.
 
 ## Running it
 
-`.github/workflows/byte-lm-cpu-gate.yml` runs the shape and capture-witness tests, the
+`.github/workflows/byte-lm-cpu-gate.yml` runs the
 seeded-initializer digest and both Mojo kernel checks on ARM64 Linux (Azure Cobalt 100), Apple M1 macOS and x86-64
 Linux, and uploads the reports. GitHub assigns the x86-64 host, so Intel and AMD
 rows come only from a report that names the CPU. Locally, from the repository
