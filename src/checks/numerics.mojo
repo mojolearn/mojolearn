@@ -142,13 +142,26 @@ def nv_mul_rn_kernel_f32(a: Float32, b: Float32) -> Float32:
     )
 
 
+# THE FLOAT64 PRODUCT IS PTX `mul.rn.f64` ITSELF (lane w73-signal, 2026-12-14). The schedulable
+# `llvm.nvvm.fma.rn.d(a, b, -0.0)` spelling did not hold the pin: LLVM's NVPTX intrinsic combine maps
+# `nvvm.fma.rn.d` to the generic `llvm.fma.f64` (no rounding-mode or ftz meaning to keep), and InstCombine
+# folds `fma(x, y, -0.0)` to a plain `fmul x, y`; with fusion allowed on the GPU target that `fmul` is selected
+# as `mul.f64` (no `.rn`) and fused with its neighbouring `fadd` / `fsub` into one `fma` (by LLVM's DAG combine
+# or by ptxas). The f64 body of a sum of two products (core/d64_words.mojo `dadd(dmul, dmul)`, every `cw_mul` /
+# `cw_abs2` in signal/design_words.mojo) then rounded once on NVIDIA and twice on the host: GPU job nvc1-0003
+# signal_check, cheby1 bandpass, the bilinear step's `cw_div` (the real part rr - ii and the divisor
+# re^2 + im^2) gave one pole pair's real part one ulp below the host's (digital zpk words 22 and 26, sos word
+# 12), while the analog zpk matched. Inline assembly is opaque to both rewrites and `.rn` is never fused by
+# ptxas, so the product rounds by itself on NVIDIA as `pinned_mul_f64` does on the host (arithmetic fence),
+# AMD (`v_mul_f64` asm) and Apple (soft binary64). Cost: the removed MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD A/B timed
+# this asm form (with the f32 ones) as NOISE (30 cells, median 1.01); the f32 products keep the fma spelling.
+# Bits change on the NVIDIA column only, onto the host column's words.
 @always_inline
 def nv_mul_rn_kernel_f64(a: Float64, b: Float64) -> Float64:
-    """`mul.rn.f64` as `fma.rn.f64(a, b, -0.0)`, schedulable; see above."""
-    var neg_zero = bitcast[DType.float64](UInt64(0x8000000000000000))
-    return llvm_intrinsic["llvm.nvvm.fma.rn.d", Float64, has_side_effect=False](
-        a, b, neg_zero
-    )
+    """PTX `mul.rn.f64` (one rounding, never fused into a neighbouring add); see above."""
+    return inlined_assembly[
+        "mul.rn.f64 $0, $1, $2;", Float64, constraints="=d,d,d", has_side_effect=False
+    ](a, b)
 
 
 @always_inline
