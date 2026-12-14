@@ -2180,9 +2180,10 @@ def _peer_run(lane: VerifyLane, held: List[Int], port: Int) raises:
     `_peer_lock_free` checked they take no lock. The made peer's OWN kind is checked here (its mask: MEMBER_GIL_FREE,
     not MEMBER_STATE_LOCKED) before its call: a peer of any other kind is refused in words, its call never made.
     Lane w110a (audit of w110f, doubt 2): every state is freed HERE, on the peer's thread, the refused peer and every
-    state its run made included: mojolearn_member_free takes no lock of level 1 or 2 for any kind (core/process_lock.mojo
-    "CONSTRUCTION ... and FREE (mojolearn_member_free): nothing"; capi `mojolearn_member_free` takes no hold), so no
-    state is handed back to the starter. Was: the first lock-kind state handed back in one word, a second one leaked."""
+    state its run made included: mojolearn_member_free takes no lock of level 1 or 2 for any kind
+    (core/process_lock.mojo "CONSTRUCTION ... and FREE (mojolearn_member_free): nothing"; capi `mojolearn_member_free`
+    takes no hold), so no state is handed back to the starter. Was: the first lock-kind state handed back in one word,
+    a second one leaked."""
     ref mk = lane.peer[0]
     var values = _scratch_values(mk.values)
     for k in range(len(values)):  # small-loop(the peer's values: a few)

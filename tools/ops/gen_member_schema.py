@@ -9738,7 +9738,7 @@ def check_conformance_verify(estimators, functions=(), classes=None):
             elif not isinstance(fo_arrays, list) or not fo_arrays or not all(
                     # lane verify-in-core round 2: a generated or raw-word array too (`_case_array_ok`); round 3 (sub-lane
                     # P3): a CSR array, and an array the fit method DECLARES (C54: UMAP.fit's graph; core
-                    # `_declared_into`)
+                    # `_declared_block`)
                     _case_array_ok(a, keys=("X", "y") + tuple(
                         d.get("name") for d in fo_m.get("arrays", []) if isinstance(d, dict) and d.get("name")),
                                    text=False) and "from" not in a for a in fo_arrays) or len(
