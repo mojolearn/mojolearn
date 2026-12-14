@@ -41,6 +41,13 @@ Time series (three AR(1) series of 96 around 5; Holt-Winters: four seasonal seri
   check_hw_construct_again        [887] a model made again with device None after a 'cpu' one runs on the library's
                                   vendor (a constructor run again is a new state at the core)
   check_hw_saved_model            [894] a 'cpu' fit saved and loaded forecasts the same bytes
+Every device class (lane w73-parity-b-device, 2026-12-14: the SERVED half of parity_b_device's other-column row; that
+check drives the route itself, which on a GPU column answers device='cpu' in the forward words the C entries catch):
+  check_column_cpu_words          GPU column: the 23 classes the old device tests named, made with device='cpu':
+                                  get_params answers 'cpu' and the state runs on the CPU
+  check_scaler_cpu_bytes          GPU column: the four scalers with device='cpu', and moved there and back by
+                                  set_params, transform the same bytes as device=None on the GPU (the CPU column's bits
+                                  are the GPU column's)
 
 Not written: [837] the member-device conflict refusal on a GPU column (the lane brief: never pin a GPU build refusing
 device='cpu'); [839] `_check_both.on_device` (a Python helper; its core form is check_fitted_on_other_device); [850] the
@@ -52,7 +59,7 @@ from std.math import isfinite
 from checks.libm_ref import sin
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
-from mojo_api.capi_extern import SCHEMA_VALUE_NONE
+from mojo_api.capi_extern import SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from native.parity_b_common import (
     Kw, Failures, pb_new, pb_new0, pb_free, pb_fit, pb_fit_labels, pb_fit_kw, pb_fit_ymat, pb_partial_fit_kw,
     pb_fit_transform, pb_call, pb_call_kw, pb_attr, pb_param, pb_set_params, pb_save, pb_load, pb_load_on, pb_used,
@@ -558,16 +565,125 @@ def check_hw_saved_model() raises:
             pb_free(loaded)
 
 
+# ---- device='cpu' of every device class on a GPU column (the served half of parity_b_device's other-column row)
+
+def _device_classes() -> List[String]:
+    """The classes the old device tests named (checks/native_tests/parity_b_device_suite.mojo `_required`)."""
+    return [String("StandardScaler"), String("MinMaxScaler"), String("MaxAbsScaler"), String("RobustScaler"),
+            String("KMeans"), String("GaussianMixture"), String("BayesianGaussianMixture"), String("DBSCAN"),
+            String("HDBSCAN"), String("KernelDensity"), String("PLSRegression"), String("PLSCanonical"),
+            String("CCA"), String("MLPClassifier"), String("MLPRegressor"), String("ExponentialSmoothing"),
+            String("ARIMA"), String("AutoARIMA"), String("GradientBoostingRegressor"),
+            String("RandomForestClassifier"), String("Sequential"), String("CNNClassifier"),
+            String("LSTMRegressor")]
+
+
+def _device_base(name: String) -> Kw:
+    """The values a class cannot be made without (parity_b_device_suite.mojo `_base`, the same values)."""
+    var kw = Kw()
+    if name == "ExponentialSmoothing":
+        var series = List[Float64](capacity=24)
+        for i in range(24):  # small-loop(a short seasonal series)
+            series.append(10.0 + Float64(i % 4) + 0.1 * Float64(i))
+        kw.put_array(String("endog"), series^, 0)
+    elif name == "AutoARIMA":
+        var batch = List[Float64](capacity=24)
+        for i in range(24):  # small-loop(one series of 24 observations)
+            batch.append(5.0 + 0.5 * Float64(i % 5) + 0.05 * Float64(i))
+        kw.put_array(String("endog"), batch^, 24)  # (batch_size 1, n_obs 24)
+    elif name == "CNNClassifier":
+        kw.put_numbers(String("input_shape"), [1.0, 4.0, 4.0])
+    return kw^
+
+
+def check_column_cpu_words() raises:
+    """GPU column: every class the old device tests named, made with device='cpu', is served (the C entries forward
+    it to the CPU column's library beside this one): made, get_params answers 'cpu', and it runs on the CPU."""
+    if not _gpu_column():
+        return  # a CPU column: device='cpu' is the column itself (parity_b_device's own-word row)
+    var names = _device_classes()
+    var failures = Failures()
+    for n in range(len(names)):  # small-loop(23 classes)
+        failures.ran += 1
+        try:
+            var kw = _device_base(names[n])
+            kw.put_text(String("device"), String("cpu"))
+            var h = pb_new(names[n], kw)
+            try:
+                var got = pb_param(h, String("device"))
+                require(got.kind == SCHEMA_VALUE_TEXT and got.text == "cpu",
+                        "get_params device after device='cpu' is '" + got.text + "'")
+                require(pb_used(h)[1] == 0, "device='cpu' runs off the CPU")
+            finally:
+                pb_free(h)
+        except error:
+            failures.note(names[n], error)
+    failures.raise_if_any(String("device='cpu' on a GPU column"))
+
+
+def _scaler_rows() -> List[Float32]:
+    var x: List[Float32] = [1.0, -2.0, 0.5, 3.0, 2.5, 0.0, -1.0, 4.0, 0.25, 2.0, -0.5, 1.5]
+    return x^
+
+
+def _scaler_bytes(h: Int) raises -> List[Float64]:
+    var x = _scaler_rows()
+    pb_fit(h, x, 6, 2, List[Float32]())
+    return f64s(pb_call(h, String("transform"), x, 6, 2)[0])
+
+
+def check_scaler_cpu_bytes() raises:
+    """GPU column: StandardScaler, MinMaxScaler, MaxAbsScaler and RobustScaler fitted with device='cpu' (the CPU
+    column's library), and moved there and back by set_params, transform the same bytes as device=None on the GPU:
+    the CPU column's bits are the GPU column's (the `identical` contract)."""
+    if not _gpu_column():
+        return  # a CPU column: one device (parity_b_device `check_scaler_device_bytes` holds its own word)
+    var names: List[String] = [String("StandardScaler"), String("MinMaxScaler"), String("MaxAbsScaler"),
+                               String("RobustScaler")]
+    var failures = Failures()
+    for n in range(len(names)):  # small-loop(four scalers)
+        failures.ran += 1
+        try:
+            var plain = pb_new0(names[n])
+            var base = List[Float64]()
+            try:
+                require(pb_used(plain)[1] != 0, "device=None runs off the GPU")
+                base = _scaler_bytes(plain)
+            finally:
+                pb_free(plain)
+            var cpu = pb_new(names[n], _cpu_kw())
+            try:
+                require(pb_used(cpu)[1] == 0, "device='cpu' runs off the CPU")
+                require(same_values(_scaler_bytes(cpu), base), "device='cpu' transforms other bytes than the GPU")
+            finally:
+                pb_free(cpu)
+            var moved = pb_new0(names[n])
+            try:
+                pb_set_params(moved, _cpu_kw())
+                require(pb_used(moved)[1] == 0, "set_params(device='cpu') did not move it to the CPU")
+                require(same_values(_scaler_bytes(moved), base), "after set_params(device='cpu') other bytes")
+                var home = Kw()
+                home.put_none(String("device"))
+                pb_set_params(moved, home)
+                require(pb_used(moved)[1] != 0, "set_params(device=None) did not bring it back to the GPU")
+                require(same_values(_scaler_bytes(moved), base), "after set_params(device=None) other bytes")
+            finally:
+                pb_free(moved)
+        except error:
+            failures.note(names[n], error)
+    failures.raise_if_any(String("scaler bytes on the two columns"))
+
+
 def run_checks() raises:
     var failures = Failures()
     var names: List[String] = [
         "ensemble_default_device", "ensemble_cpu_device", "member_follows_ensemble", "gbdt_cpu_device",
         "later_cpu_device", "two_devices_same_bits", "set_params_moves_fit", "explainer_cpu_model", "arima_cpu",
         "autoarima_cpu", "fitted_on_other_device", "hw_cpu_device", "hw_default_device", "hw_explicit_gpu",
-        "hw_interleave", "hw_construct_again", "hw_saved_model",
+        "hw_interleave", "hw_construct_again", "hw_saved_model", "column_cpu_words", "scaler_cpu_bytes",
     ]
     failures.ran = len(names)
-    for k in range(len(names)):  # small-loop(17 checks)
+    for k in range(len(names)):  # small-loop(19 checks)
         try:
             if k == 0:
                 check_ensemble_default_device()
@@ -601,8 +717,12 @@ def run_checks() raises:
                 check_hw_interleave()
             elif k == 15:
                 check_hw_construct_again()
-            else:
+            elif k == 16:
                 check_hw_saved_model()
+            elif k == 17:
+                check_column_cpu_words()
+            else:
+                check_scaler_cpu_bytes()
         except error:
             failures.note(names[k], error)
     failures.raise_if_any(String("parity_b devices2"))
@@ -674,6 +794,14 @@ def test_hw_construct_again() raises:
 
 def test_hw_saved_model() raises:
     check_hw_saved_model()
+
+
+def test_column_cpu_words() raises:
+    check_column_cpu_words()
+
+
+def test_scaler_cpu_bytes() raises:
+    check_scaler_cpu_bytes()
 
 
 def main() raises:
