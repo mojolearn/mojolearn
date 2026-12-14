@@ -51,6 +51,7 @@ from adapter_templates import matlab_template  # noqa: E402
 from adapter_templates import lean_template  # noqa: E402
 from adapter_templates import citation_template  # noqa: E402
 from adapter_templates import names  # noqa: E402
+from adapter_templates import forms_expect  # noqa: E402
 import check_adapter_names  # noqa: E402
 import conformance_cases  # noqa: E402
 
@@ -113,11 +114,19 @@ def main():
                 written += 1
                 print("gen_adapters: wrote %s" % rel)
     print("gen_adapters: %s, %d files differ, %d written" % (", ".join(langs), differ, written))
+    # THE TYPED FORMS CASES A LANGUAGE DID NOT OFFER (adapter_templates/forms_expect.py): every case of the expected
+    # calls (src/capi/tests/stand_in/expected_calls.json, the schema's) is every language's; a gap no exclusion names
+    # (src/capi/tests/stand_in/forms_exclusions.json, with its reason) fails here, named, never filtered away
+    gaps = sorted(set(forms_expect.GAPS))
+    for lang, kind, name in gaps:
+        print("FORMS GAP %s: the generated adapter offers no %s %s of src/capi/tests/stand_in/expected_calls.json "
+              "(offer it, or list it in src/capi/tests/stand_in/forms_exclusions.json with the reason)"
+              % (lang, kind, name))
     # lane adapter-names (2026-12-09): every identifier the languages emit, legal and collision-free (the name check,
     # tools/ops/check_adapter_names.py: the languages side by side, one process each)
     name_langs = [lang for lang in langs if lang in names.LANGS]
     bad_names = check_adapter_names.report(check_adapter_names.check_files(name_langs)) if name_langs else 0
-    return 1 if differ or bad_names else 0
+    return 1 if differ or bad_names or gaps else 0
 
 
 if __name__ == "__main__":

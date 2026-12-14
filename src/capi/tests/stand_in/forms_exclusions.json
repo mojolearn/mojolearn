@@ -1,0 +1,8 @@
+{
+  "doc": "THE TYPED FORMS CASES A LANGUAGE DOES NOT CALL, EACH WITH ITS REASON (hand-written, reviewed; read by tools/ops/adapter_templates/forms_expect.py). Every case of src/capi/tests/stand_in/expected_calls.json is called by every language; a case its generated adapter does not offer and that is not listed here fails tools/ops/gen_adapters.py, naming it. Per language: \"functions\" and \"estimators\" by path / class name, or \"value_kinds\": every case sending a value of that kind.",
+  "mojo": {
+    "value_kinds": {
+      "estimator": "the Mojo adapter's function entry (mojo_api.functions.function_call) takes named values that hold no model: a function taking an estimator setting is reached through the estimator's own struct, not a function case"
+    }
+  }
+}

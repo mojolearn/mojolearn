@@ -66,6 +66,7 @@ import re
 from pathlib import Path
 
 from adapter_templates import plan
+from adapter_templates import forms_expect
 # THE ONE NAME RULE (lane adapter-names): every Rust identifier of a manifest name goes through name_rule.ident("rust",
 # ...) by rust_ident / type_ident / camel / the constant name below (imported under this name: `names` is the local
 # Names table of many functions here)
@@ -2813,9 +2814,11 @@ def _rs_value(ty, kind, value):
             "str": "Value::Text(%s.to_owned())"}[kind] % plain
 
 
-def _rs_array(rank):
-    return ("ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()" if rank == 2
-            else "ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap()")
+def _rs_array(rank, offset):
+    # (expected_calls.json "array_data": array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)
+    values = [1.0 + offset, 2.0 + offset, 3.0 + offset, 4.0 + offset][:4 if rank == 2 else 3]
+    literal = "&[%s]" % ", ".join(("%.1ff64" if k == 0 else "%.1f") % v for k, v in enumerate(values))
+    return "ArrayRef::new(%s, %s).unwrap()" % (literal, "&[2, 2]" if rank == 2 else "&[3]")
 
 
 def forms_typed_rs(plans):
@@ -2824,7 +2827,7 @@ def forms_typed_rs(plans):
     with plain values over the stub library and its record (stub.last) checked. One test, the cases in order (the
     stub's record is one per process)."""
     cases = plan.forms_cases(plans, lambda c: c["path"] in FORMS["functions"],
-                             lambda c: c["name"] in FORMS["estimators"])
+                             lambda c: c["name"] in FORMS["estimators"], language=LANG)
     state = FORMS["estimators"].get(plan.FORMS_STATE_CLASS)
     out = ["// SPDX-License-Identifier: Apache-2.0", "//", "// " + GENERATED, "//",
            "// THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): ONE generated function and ONE generated",
@@ -2840,15 +2843,14 @@ def forms_typed_rs(plans):
            "        Some(FunctionOutput::Text(t)) => t.clone(),",
            '        other => panic!("stub.last answered {other:?}"),', "    }", "}", "",
            "fn check(name: &str, record: &str, expect: &[(&str, &[&str])]) {",
-           "    let lines: Vec<&str> = record.lines().collect();", "    let mut last = 0usize;",
+           "    // every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)",
+           "    let lines: Vec<&str> = record.lines().collect();",
            "    for (head, parts) in expect {",
            "        let at = lines.iter().position(|l| l == head || l.starts_with(&format!(\"{head} \")))",
            "            .unwrap_or_else(|| panic!(\"{name}: no line {head:?} in the record:\\n{record}\"));",
            "        for p in parts.iter() {",
            "            assert!(lines[at].contains(p), \"{name}: {:?} lacks {p:?}\", lines[at]);", "        }",
-           "        if head.starts_with(\"array \") {",
-           "            assert!(at >= last, \"{name}: the arrays arrived out of order:\\n{record}\");",
-           "            last = at;", "        }", "    }", "}", "",
+           "    }", "}", "",
            "#[test]", "fn stub_forms_typed_entries() {"]
 
     def expect_rs(expect):
@@ -2859,29 +2861,27 @@ def forms_typed_rs(plans):
         out.append("    let state = mojolearn::%s::builder().build().unwrap();" % state["type"])
     for c in cases["functions"]:
         r = FORMS["functions"][c["path"]]
-        if any(k == "estimator" for _n, k, _v, _req in c["values"]) and state is None:
-            continue
         sent = {n: rank for n, _form, rank in c["arrays"]}
         values = {n: (k, v) for n, k, v, _req in c["values"]}
-        args, ok = [], True
-        for arg, ty, core in r["required"]:
-            if core in sent:
-                args.append(_rs_array(sent[core]))
-            elif core in values:
-                args.append(_rs_value(ty, *values[core]))
-            else:
-                ok = False
-        if not ok:
+        required_cores = [core for _a, _t, core in r["required"]]
+        if (any(k == "estimator" for _n, k, _v, _req in c["values"]) and state is None) or any(
+                core not in sent and core not in values for core in required_cores) or any(
+                n not in required_cores and n not in r["optional"] for n, _k, _v, _req in c["values"]):
+            # a case the builder cannot make as the expected call gives it: a gap, named by gen_adapters.py
+            forms_expect.GAPS.append((LANG, "function", c["path"]))
             continue
+        args = []
+        for arg, ty, core in r["required"]:
+            args.append(_rs_array(sent[core], c["offsets"][core]) if core in sent else _rs_value(ty, *values[core]))
         chain = []
         for n, k, v, req in c["values"]:
-            if n in [core for _a, _t, core in r["required"]]:
+            if n in required_cores:
                 continue
             method, ty = r["optional"][n]
             chain.append(".%s(%s)" % (method, _rs_value(ty, k, v)))
         for n, form, rank in c["arrays"]:
             if form == "keyword" and n in r["optional"]:
-                chain.append(".%s(%s)" % (r["optional"][n][0], _rs_array(rank)))
+                chain.append(".%s(%s)" % (r["optional"][n][0], _rs_array(rank, c["offsets"][n])))
         module = "::".join(["functions"] + (r["module"].split(".") if r["module"] else []))
         out += ["    mojolearn::%s::%s(%s)%s.call().unwrap_or_else(|e| panic!(\"%s: {e}\"));" % (
                     module, r["ident"], ", ".join(args), "".join(chain), c["path"]),
