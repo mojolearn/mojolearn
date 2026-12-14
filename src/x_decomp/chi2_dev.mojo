@@ -41,7 +41,7 @@ def chi2_cdf_dev(mut k: DKit, dof: Float64, m: Float64) raises -> Float64:
 def chi2_quantile_dev(mut k: DKit, dof: Float64, upper: Float64) raises -> Float64:
     var target = 1.0 - upper
     var lo = 0.0
-    var hi = 4.0 * dof + 40.0
+    var hi = identical_mul64(4.0, dof) + 40.0  # as x_decomp/chi2.mojo chi2_quantile (exact: no bit moves)
     if not (hi > 1.0):
         hi = 1.0
     for _ in range(CHI2_BISECT):  # small-loop(CHI2_BISECT: bisection steps): float64 scalar search, no data

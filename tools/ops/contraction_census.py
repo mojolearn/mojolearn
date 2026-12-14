@@ -740,8 +740,17 @@ FAST_ONLY = [
     ("glm/impl/qn/glm_base.mojo", "qn_block_eval_kernel", "QN_FAST_BLOCKS (glm_base.mojo:325, FAST builds only): "
      "qn_blocks_applies is False otherwise"),
     ("glm/impl/qn/glm_base.mojo", "qn_block_fold_kernel", "QN_FAST_BLOCKS (glm_base.mojo:325, FAST builds only)"),
-    ("x_linear/cls1_fast.mojo", "*", "C1_FAST_APPLE (cls1_fast.mojo:49, FAST builds only): BAYES_CLS1_PARTS gates "
-     "x_linear/device.mojo:5818 c1parts, ARD_CLS1_PARTS gates ard_grid.mojo:261 g_pp"),
+    # audit lane w95a-census-ab (2026-12-14): NOT the whole file: c1_codes_targets_kernel (cls1_fast.mojo:171) is
+    # launched in every mode (x_linear/device.mojo:213, a runtime RidgeClassifier-codes test, no FAST gate), so only
+    # the three parts kernels and the two helpers only they call are FAST-only.
+    ("x_linear/cls1_fast.mojo", "c1_sq_parts_kernel", "C1_FAST_APPLE (cls1_fast.mojo:49, FAST builds only): "
+     "BAYES_CLS1_PARTS gates x_linear/device.mojo:5818 c1parts, ARD_CLS1_PARTS gates ard_grid.mojo:261 g_pp"),
+    ("x_linear/cls1_fast.mojo", "c1_sum_parts_kernel", "C1_FAST_APPLE: BAYES_CLS1_PARTS (x_linear/device.mojo:5738), "
+     "ARD_CLS1_PARTS (ard_grid.mojo:297)"),
+    ("x_linear/cls1_fast.mojo", "c1_dev_parts_kernel", "C1_FAST_APPLE: BAYES_CLS1_PARTS (x_linear/device.mojo:5738), "
+     "ARD_CLS1_PARTS (ard_grid.mojo:297)"),
+    ("x_linear/cls1_fast.mojo", "_block_sum", "C1_FAST_APPLE: called only by the three parts kernels"),
+    ("x_linear/cls1_fast.mojo", "_gate", "C1_FAST_APPLE: called only by the three parts kernels"),
     ("x_linear/fast_gram.mojo", "*", "every caller under a FAST comptime gate (XL_RIDGE_FAST_GRAM, CF_RIDGE_GRAM, "
      "CF_XLINEAR_GRAM_ROUTES, ARD_CLS1_STATS, x_prep's GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL)"),
 ]
@@ -760,7 +769,8 @@ FAST_ONLY_SIDECARS = [
     # lane w95-census-a (2026-12-14, census job cpc1-0018), each gate read by hand:
     (r"_x_decomp_fa_fast_", "FA_FAST_APPLE (x_decomp/fa_fast.mojo:94; fa_flags is 0 outside FAST, decomp_owner_dev.mojo:102)"),
     (r"_glm_impl_qn_glm_base_qn_bloc", "QN_FAST_BLOCKS (glm/impl/qn/glm_base.mojo:325; qn_blocks_applies False outside FAST)"),
-    (r"_x_linear_cls1_fast_", "C1_FAST_APPLE (x_linear/cls1_fast.mojo:49; BAYES_CLS1_PARTS / ARD_CLS1_PARTS)"),
+    # the parts kernels only: c1_codes_targets_kernel of the same file runs in every mode (audit w95a-census-ab)
+    (r"_x_linear_cls1_fast_c1_(sq|sum|dev)_", "C1_FAST_APPLE (x_linear/cls1_fast.mojo:49; BAYES_CLS1_PARTS / ARD_CLS1_PARTS)"),
     (r"_x_linear_fast_gram_", "x_linear/fast_gram.mojo: every caller under a FAST comptime gate"),
     # The sidecar stem of every kernel of hierarchy/impl/cluster/detail/ truncates to the same prefix, so these are the
     # eight fb_nearest_other_kernel[DM in 8,16,32,64; MR] instantiations of fast_boruvka.mojo by their hash (the fused

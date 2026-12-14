@@ -217,7 +217,10 @@ struct NumpyRng(Movable):
                 return x
             if idx == 0:
                 while True:  # the tail's rejection
-                    var xx = -NUMPY_ZIG_INV_R * log1p64(-self.next_double())
+                    # audit w95a-census-ab (2026-12-14, contraction census site recipe_data::_gen_sequence): the
+                    # tail's product is pinned, so `NUMPY_ZIG_R + xx` below is a rounded product then the add on
+                    # every column (NumPy's C), never an fma the backend chose. Bits change (tail draws only).
+                    var xx = pinned_mul_f64(-NUMPY_ZIG_INV_R, log1p64(-self.next_double()))
                     var yy = -log1p64(-self.next_double())
                     if yy + yy > pinned_mul_f64(xx, xx):
                         if ((rabs >> 8) & 1) != 0:

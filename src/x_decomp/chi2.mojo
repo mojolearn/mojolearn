@@ -99,7 +99,9 @@ def chi2_quantile(dof: Float64, upper: Float64) -> Float64:
     once to float32."""
     var target = 1.0 - upper
     var lo = 0.0
-    var hi = 4.0 * dof + 40.0
+    # audit w95a-census-ab (2026-12-14): pinned too, so no bare product of this file is left to fuse (4 dof is exact,
+    # so no bit moves; the census sites xd_owner_host_op / xd_owner_device_op 2/0 read as this line, inlined twice)
+    var hi = identical_mul64(4.0, dof) + 40.0
     if not (hi > 1.0):
         hi = 1.0
     for _ in range(CHI2_BISECT):  # small-loop(CHI2_BISECT: bisection steps): float64 scalar search, no data
