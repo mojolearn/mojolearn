@@ -318,7 +318,17 @@ func glueTexts(n glueNode) []string {
 func glueDict(v glueNode) Value {
 	numbers := glueFloats(v.get("dict_numbers"))
 	if v.get("numeric_keys").truthy() {
-		return NumberDict(glueFloats(v.get("dict_keys")), numbers)
+		// the keys are written as texts ("0", "1"): read as the C runner reads them (mc_value_dict: strtod) (w120b: were
+		// glueFloats of texts, every key 0)
+		keys := make([]float64, len(v.get("dict_keys").items))
+		for k, x := range v.get("dict_keys").items {
+			if x.kind == 's' {
+				keys[k], _ = strconv.ParseFloat(x.s, 64)
+			} else {
+				keys[k] = x.num()
+			}
+		}
+		return NumberDict(keys, numbers)
 	}
 	keys := glueTexts(v.get("dict_keys"))
 	texts := v.get("dict_texts")
