@@ -9170,11 +9170,11 @@ mod stub_forms_handles {
         assert!(last_record().starts_with("verify_run lane=1 flags=0"), "{}", last_record());
         assert_eq!(rows.len(), 2);
         assert!(crate::functions::verify_test(false, "no_such_test").is_err());
+        assert!(last_record().starts_with("verify_find no_such_test"), "{}", last_record());
         // the existing call form is unchanged: every lane
         let all = crate::functions::verify(false).unwrap();
         assert!(last_record().starts_with("verify_run lane=-1 flags=0"), "{}", last_record());
         assert_eq!(all.len(), 2);
-        assert!(last_record().starts_with("verify_find no_such_test"), "{}", last_record());
         let cov = verify_columns(true, 0, sys::MOJOLEARN_VERIFY_ALL, &[c"name", c"lane"]).unwrap();
         assert!(last_record().starts_with("verify_coverage"));
         assert!(matches!(&cov[0], VerifyColumn::Texts(n) if n == &["StubEstimator".to_owned()]));
