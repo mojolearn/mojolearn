@@ -686,9 +686,16 @@ def _describe_array(key: String, data: Int, rank: Int, ext_in: List[Int], dtype_
         out += " nnz=" + String(_word(data, 3)) + " data=" + (_dtype_word_name(_word(data, 5)) if values != 0 else
             String("PATTERN")) + " index=" + _dtype_word_name(_word(data, 7)) + " pointer="
         out += _dtype_word_name(_word(data, 9)) + " flags=" + String(flags)
+        # SPARSE_COUNTED: the three counts after the twelve words, as the adapter gave them (the core, not the adapter,
+        # refuses counts that disagree with the shape and nnz)
+        var counted = (flags & H_SPARSE_COUNTED) != 0
+        if counted:
+            out += " counts=" + String(_word(data, 12)) + "," + String(_word(data, 13)) + "," + String(_word(data, 14))
         if values != 0 and (flags & H_SPARSE_STRIDED_PARTS) == 0:
             var n = List[Int](length=8, fill=0)
             n[0] = _word(data, 3)
+            if counted and _word(data, 14) < n[0]:
+                n[0] = _word(data, 14)  # never past the lent data
             out += _summary(values, _word(data, 5), 1, n, List[Int](), False)
         return out + "\n"
     if (dtype_word & H_X_TABLE) != 0:
@@ -805,6 +812,11 @@ def _tree(n_in: Int, w: Int, d: Int, t: Int) -> String:
             out += "D" + String(count)
         elif kind == H_TREE_ARRAY:
             out += "A" + String(_word(w, 2 * j + 1))
+        elif kind == H_TREE_BIGINT:
+            # an integer outside int64: 'B' and its decimal spelling as sent
+            out += "B"
+            if t != 0:
+                out += _esc_at(t + off[j], _c_len(t + off[j]))
         else:
             out += "?" + String(kind)
     if (_word(w, 0) & 255) == H_TREE_DICT:
@@ -849,6 +861,9 @@ def _describe_value(i: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, 
     var handle = _word(handles, i) if handles != 0 else 0
     if kind == H_VALUE_INT:
         out += " integer=" + String(integer if integers != 0 else Int(number))
+        if (flags & H_VALUE_UNTYPED) != 0 and text != 0 and _c_len(text) > 0:
+            # an integer outside int64 (UNTYPED | INT): its spelling as sent; a plain INT's text word is not read
+            out += " text=" + _esc_at(text, _c_len(text))
     elif kind == H_VALUE_FLOAT or kind == H_VALUE_BOOL:
         # the number and its 64 bits (a NaN's payload and sign, -0.0)
         out += " number=" + _number(number) + " bits=" + _hex16(bitcast[DType.uint64](number))
@@ -2117,6 +2132,29 @@ def mojolearn_device_word(device: Int, is_text: Int, word: Int) abi("C") -> Int:
 
 
 @export
+def mojolearn_verify_find(name: Int, lane: Int) abi("C") -> Int:
+    """The lane of a verify test by name, as the canned report names them (words verify_lane_0, verify_lane_1); any
+    other name refused in the core's KeyError form. Records 'verify_find <name>', so a forms case checks that an
+    adapter's verify passes the test's name as given."""
+    if name == 0 or lane == 0:
+        return _fail(CAPI_ARGUMENTS, "mojolearn_verify_find: name and lane must not be NULL")
+    try:
+        var text = _c_text(name)
+        var record = "verify_find " + text + "\n"
+        _keep(_LAST, record)
+        _keep(_MEMBER, record)
+        if text == _words("verify_lane_0"):
+            _put(lane, 0)
+        elif text == _words("verify_lane_1"):
+            _put(lane, 1)
+        else:
+            return _fail(CAPI_REFUSED, _words("verify_no_test").replace("{name}", text))
+        return CAPI_OK
+    except error:
+        return _fail(CAPI_REFUSED, String(error))
+
+
+@export
 def mojolearn_verify_run(lane: Int, flags: Int, result: Int) abi("C") -> Int:
     if result == 0:
         return _fail(CAPI_ARGUMENTS, "mojolearn_verify_run: result must not be NULL")
@@ -2459,6 +2497,9 @@ def _scalar_of(o: _Output, mut made: Int) raises -> Float64:
         return Float64(stub_live_states())
     if o.scalar_word == "counter:double_frees":
         return Float64(stub_double_frees())
+    if o.scalar_word == "absent:":
+        # an ABSENT scalar: NaN in `values`, as the core leaves it, and 0 in the RESULT's "@present" (canned.json)
+        return bitcast[DType.float64](UInt64(0x7FF8000000000000))  # (the quiet NaN)
     var high = o.scalar_word.startswith("high_state:")
     var cls = String(o.scalar_word[byte=o.scalar_word.find(":") + 1:])
     var handle = _state_new(cls, high)

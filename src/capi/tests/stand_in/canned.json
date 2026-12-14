@@ -27,6 +27,9 @@
     "no_warning": "IndexError: mojolearn_estimator_notice: warning {index} of 0",
     "device_refused": "ValueError: device must be None, 'gpu' or 'cpu', got {device}",
     "verify_bad_flag": "ValueError: mojolearn_verify_run: flags {flags} is no verify flag",
+    "verify_lane_0": "StubEstimator",
+    "verify_lane_1": "stub.function",
+    "verify_no_test": "KeyError: no verify test named '{name}'",
     "state_table_full": "MemoryError: the stub's state table is full",
     "refuse_default_kind": "ValueError",
     "refuse_with_word": "{kind}: stub refusal of kind {kind}",
@@ -159,7 +162,14 @@
                  {"name": "double_frees", "kind": "scalar", "dtype": "I64", "scalar": "counter:double_frees"}],
      "fields": []},
     {"path": "stub.made", "answer": "slot:made",
-     "outputs": [{"name": "call", "kind": "data", "dtype": "TEXT"}]}
+     "outputs": [{"name": "call", "kind": "data", "dtype": "TEXT"}]},
+    {"doc": "an ABSENT SCALAR output: 'gone' is NaN in the values and 0 in '@present' (as the core answers an output the call leaves out), 'kept' is a present 2.5; an adapter reads 'gone' as absent, never as NaN",
+     "path": "stub.absent_scalar", "answer": "canned",
+     "outputs": [{"name": "kept", "kind": "scalar", "dtype": "F64", "scalar": "2.5"},
+                 {"name": "gone", "kind": "scalar", "dtype": "F64", "scalar": "absent:"}],
+     "fields": [
+       {"name": "@present", "dtype": "U8", "shape": [2], "values": [1, 0]}
+     ]}
   ],
   "sized_answers": [
     {"doc": "array_astype's one output: the array's element count times the bytes of the dtype asked (any values), so the caller views it as that dtype",
