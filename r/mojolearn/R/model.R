@@ -106,17 +106,16 @@ centers <- function(.model, ...) UseMethod("centers")
     # MOJOLEARN_FEATURES_VECTOR); the core reads it in the method's vector form (one row or one column) and refuses
     # it, in its words, for a method that takes none, as Python's 1-D X. (Deleted: R's own refusal of every vector X,
     # a difference from Python the inventory found.)
+    # (a bit64::integer64 vector too: the glue lends its words as int64, its NA flagged for the core)
     if ((is.double(X) || is.integer(X) || is.logical(X) || is.complex(X) || is.raw(X)) && is.null(dim(X)) &&
-        !inherits(X, "integer64") &&
         !is.factor(X)) {
       return(X)
     }
     stop(sprintf("%s must be a numeric matrix or a data frame of numeric columns; got %s",
                  arg, paste(class(X), collapse = "/")), call. = FALSE)
   }
-  if (inherits(X, "integer64")) {
-    stop(sprintf("%s is a bit64::integer64 matrix: convert it with as.double() first", arg), call. = FALSE)
-  }
+  # (a bit64::integer64 matrix goes as any int64 X: the glue's ml_x lends its words as MOJOLEARN_DTYPE_I64 with
+  # MOJOLEARN_STRIDED_INT_NA, the core casts it once and reads its NA. Was refused here, the only adapter that did)
   # (lane last-g2: a complex X goes too, R's Rcomplex pairs described as C128 by the glue; the core takes it for a
   # method of complex X and refuses it for any other in its words. Was refused here for every estimator)
   # lane w54-r (run ea51e7676f, the tanimoto fingerprint cases: "got storage mode 'raw'"): a raw matrix is R's bytes,
@@ -331,7 +330,13 @@ centers <- function(.model, ...) UseMethod("centers")
       }
     }
     if (inherits(v, "integer64") && length(v) == 1L && is.null(dim(v))) {
-      # bit64's int64 (one element): an INT, its exact bits (its NA is refused by the glue)
+      # bit64's int64 (one element): an INT, its exact bits; its NA (no value) the core's OBJECT "NA", refused at the
+      # parameter's stage in the core's words (was refused by the glue)
+      if (is.na(v)) {
+        kinds[i] <- .ml_value_kinds[["object"]]
+        texts[i] <- "NA"
+        next
+      }
       kinds[i] <- .ml_value_kinds[["int"]]
       integers[i] <- unclass(v)
       bits[i] <- TRUE
@@ -402,7 +407,11 @@ centers <- function(.model, ...) UseMethod("centers")
     # lane w51-adapters (job 0105: "power is NA", "dt is NA" for a NaN the case gives): NaN is a double value (Python's
     # float('nan')), sent as it is; the core refuses it in the parameter's words. Only NA is no value
     if (is.na(v) && !(is.double(v) && is.nan(v))) {
-      stop(sprintf("%s is NA: give a value (NULL for None)", key), call. = FALSE)
+      # NA (no value): the core's OBJECT "NA", refused at the parameter's stage in the core's words, as any value the
+      # parameter does not take (was refused here in R's own words)
+      kinds[i] <- .ml_value_kinds[["object"]]
+      texts[i] <- "NA"
+      next
     }
     if (is.logical(v)) {
       kinds[i] <- .ml_value_kinds[["bool"]]
@@ -465,9 +474,9 @@ centers <- function(.model, ...) UseMethod("centers")
     if (leaves) {
       # digest(value) (thin-g2 audit): the old encoder's reading (`.ml_digest_parts` at ff270fa293), branch for branch
       # in its order, so every value keeps the digest it had: a length-one logical (NA as FALSE, as isTRUE read it),
-      # integer or double (NA kept: the double's bits; a Date a double) and a length-one string are scalars (thin3-g2:
-      # a character NA, a name NA included, is refused in words; it was packed as the text "NA", which a real "NA"
-      # also digests as); then raw, numeric / logical arrays, result objects, a list with names a dict
+      # integer or double (a double's NA kept: its bits; a Date a double) and a length-one string are scalars (an
+      # integer or character NA is an OTHER node "NA", which the core refuses in its words, never the text "NA" a real
+      # "NA" digests as; was refused here); then raw, numeric / logical arrays, result objects, a list with names a dict
       # (an empty name a key too; a model is its fields), any other list or a character vector a list, anything else
       # (a factor, a Date vector) OTHER. The node words below are the TREE's; the core writes the structure text.
       one <- length(x) == 1L && is.null(dim(x))
@@ -476,8 +485,12 @@ centers <- function(.model, ...) UseMethod("centers")
       } else if (is.logical(x) && one) {
         kind <- vk[["bool"]]
         numbers[j] <<- if (isTRUE(x)) 1 else 0
+      } else if ((is.integer(x) || is.character(x)) && one && is.na(x)) {
+        # an integer or character NA (no value): an OTHER node "NA", refused by the core in its words (was refused
+        # here; a real "NA" text stays a text, so the two never digest alike)
+        kind <- 27  # MOJOLEARN_TREE_OTHER
+        texts[j] <<- "NA"
       } else if (is.integer(x) && one) {
-        if (is.na(x)) stop(sprintf("%s holds an integer NA: give a value (NULL for None)", key), call. = FALSE)
         kind <- vk[["int"]]
         exact <- x
         numbers[j] <<- as.double(x)
@@ -485,7 +498,6 @@ centers <- function(.model, ...) UseMethod("centers")
         kind <- vk[["float"]]
         numbers[j] <<- as.vector(unclass(x))
       } else if (is.character(x) && length(x) == 1L) {
-        if (is.na(x)) stop(sprintf("%s holds a character NA: give a text (NULL for None)", key), call. = FALSE)
         kind <- vk[["str"]]
         texts[j] <<- enc2utf8(as.vector(x))
       } else if (is.raw(x)) {
@@ -541,8 +553,11 @@ centers <- function(.model, ...) UseMethod("centers")
     } else if (is.list(x) || (is.atomic(x) && length(x) != 1L)) {
       kind <- 20  # MOJOLEARN_TREE_LIST
       count <- length(x)
-    } else if (is.na(x)) {
-      stop(sprintf("%s holds NA: give a value (NULL for None)", key), call. = FALSE)
+    } else if (is.na(x) && !(is.double(x) && is.nan(x))) {
+      # NA (no value): an OTHER node "NA", refused by the core in its words where the value meets its parameter (was
+      # refused here; NaN is a float, below, as at the top level)
+      kind <- 27  # MOJOLEARN_TREE_OTHER
+      texts[j] <<- "NA"
     } else if (is.logical(x)) {
       kind <- vk[["bool"]]
       numbers[j] <<- if (x) 1 else 0
@@ -751,8 +766,8 @@ print.mojolearn_tensor <- function(x, ...) {
 # fits it (on `x`, or on the block's arrays); it frees the state on any refusal. The block: `arrays` (a named list: the
 # manifest's "construct_with" weights), `input` under `input_name` (a construct_input's data: each item of a list under
 # that one name), `held` under `held_name` (HELD ARRAYS, offer.held_arrays: R has no float32 vector and no in-place
-# update of a caller's vector, so the model keeps its OWN double copies in an environment, `model$held$params`, passed as
-# every "held" array of a later call in the form "f32io" and written back by the glue; `held_params(model)` reads
+# update of a caller's vector, so the model keeps its OWN float32 values in an environment, `model$held$params`, passed
+# as every "held" array of a later call in the form "f32io" and written in place by the core; `held_params(model)` reads
 # them). `x`: the constructor's data (construct_input "data": a vector is one signal, one row).
 .ml_construct <- function(estimator, params, arrays = NULL, input = NULL, input_name = NULL, held = NULL,
                           held_name = NULL, x = NULL) {
@@ -778,7 +793,7 @@ print.mojolearn_tensor <- function(x, ...) {
   if (!is.null(held)) {
     items <- if (is.list(held) && !is.data.frame(held)) held else list(held)
     env <- new.env(parent = emptyenv())
-    env$params <- lapply(items, function(p) p * 1)   # (the model's own vectors, never the caller's: written in place)
+    env$params <- lapply(items, .ml_own_float32)   # (the model's own float32 values, never the caller's: written in place)
     model$held <- env
     keys <- c(keys, rep(held_name, length(items)))
     forms <- c(forms, lapply(env$params, .ml_held_array))
@@ -804,9 +819,15 @@ print.mojolearn_tensor <- function(x, ...) {
 #'
 #' @param model a model made with held arrays (SGD, Adam, ...).
 #' @return a list of numeric vectors (or matrices), one per array given at construction.
-held_params <- function(model) if (is.null(model$held)) NULL else model$held$params
+held_params <- function(model) if (is.null(model$held)) NULL else lapply(model$held$params, .ml_float_array)
 
-# One held array of a call: the model's own double vector itself (never a copy: the glue writes it back), row-major
+# An array the core writes in place, as the model's OWN float32 value (`as_float32`: the core rounds R's doubles once;
+# a float value is copied through its doubles, exactly, so the caller's value is never written). An INOUT array of any
+# other dtype is the core's to refuse in its words; R neither narrows nor writes back (was: the glue's "f32io"
+# narrowing of R's doubles and its write-back after every call).
+.ml_own_float32 <- function(p) as_float32(if (inherits(p, "mojolearn_float")) .ml_float_array(p) else p)
+
+# One held array of a call: the model's own float32 value itself (never a copy: the core writes it in place), row-major
 # extents (a matrix's dims reversed: R holds it column by column).
 .ml_held_array <- function(v) {
   d <- dim(v)
@@ -835,14 +856,10 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
 # declares float32 only is a model's weights or state: the core refuses it as doubles by its name and never rounds it
 # (capi/mojolearn_core.h, mojolearn_member_call_named's ARRAY BLOCK; lane w65-f32-weights): the user gives it with
 # as_float32(), which the glue passes as float32 words.
-# An R integer array where the method takes float32 and no integer dtype goes as doubles: R's NA_integer_ is NaN
-# there, which an int32 word cannot say. (thin6-g2b: the "f32" narrowing here and in the glue is deleted.)
-.ml_rich_array <- function(a, dtypes) {
-  if (is.integer(a) && !is.null(dtypes) && "F32" %in% dtypes && !any(c("I32", "I64") %in% dtypes)) {
-    storage.mode(a) <- "double"
-  }
-  .ml_function_array(a)
-}
+# An R integer array goes as R holds it, its NA flagged for the core (the glue's MOJOLEARN_STRIDED_INT_NA): the core
+# reads NA as NaN where the method takes floats and refuses it in its words where it takes whole numbers. (Deleted:
+# the double copy of an integer array made here where the method takes float32 and no integer dtype.)
+.ml_rich_array <- function(a, dtypes) .ml_function_array(a)
 
 # THE RICH CALL (C54 arrays, C55 outputs, C59 admit): `args` the R call's arguments (unnamed ones fill the method's
 # Python positions in order: its arrays, then its values; more go to a *args array list). Returns one output as itself,
@@ -956,13 +973,13 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
     if (a$name %in% rich$inout) {
       # lane w56-r (run 2, test-second-wave.R:28 SGD step: "grads is written in place, so it must be float32 in C
       # order (the core writes it without a cast)"): an array the core writes in place that is not the model's held
-      # one (step's grads, clipped in place by max_norm) goes as the held arrays go, the glue's "f32io" form (narrowed
-      # once to float32, written back after the call), on the call's OWN copy so the caller's vector is never written
-      # (R values are copy-on-modify). The core narrowed R's doubles once before too (and then refused them)
+      # one (step's grads, clipped in place by max_norm) goes as the held arrays go, the glue's "f32io" form (the
+      # call's OWN float32 value, `.ml_own_float32`, written in place by the core), so the caller's vector is never
+      # written (R values are copy-on-modify)
       items <- if (is.list(v) && !is.data.frame(v)) unname(v) else list(v)
       keys <- c(keys, rep(a$name, length(items)))
       arrays <- c(arrays, lapply(items, function(p) {
-        .ml_held_array(if (inherits(p, "mojolearn_float")) .ml_float_array(p) else p * 1.0)
+        .ml_held_array(.ml_own_float32(p))
       }))
       next
     }
@@ -1166,10 +1183,10 @@ is_live <- function(model) {
   if (is.logical(y)) return(y)
   # lane w54-r (run ea51e7676f: 54 member cases refused "a MultinomialNB member reads y as one host int32 or int64
   # column of class codes", and the MLP / NB refusals printed the label 5 as 5.0): an integer y goes as R holds it,
-  # int32 by pointer (the glue's ml_y, no copy), as Python and Julia send an integer y; the core encodes or casts it.
-  # One with an NA goes as doubles, so the core refuses the NaN in its words (int32 has no NA word). Was: every
-  # integer y copied to doubles here
-  if (is.integer(y) && !anyNA(y)) return(y)
+  # int32 as R holds it (the glue's ml_y, no copy, its NA flagged: MOJOLEARN_STRIDED_INT_NA), as Python and Julia send
+  # an integer y; the core encodes or casts it and refuses an NA in its words. Was: every integer y copied to doubles
+  # here, later only one holding NA
+  if (is.integer(y)) return(y)
   storage.mode(y) <- "double"
   y
 }
@@ -2131,7 +2148,7 @@ clone_model <- function(model) {
   if (!is.null(model$held)) {
     # (an optimizer's own copies of its held arrays, never shared: the clone's are its own)
     out$held <- new.env(parent = emptyenv())
-    out$held$params <- model$held$params
+    out$held$params <- lapply(model$held$params, .ml_own_float32)  # (fresh bytes: the core writes each in place)
   }
   if (is_live(model)) out$state <- .ml_classed(.Call(C_ml_clone, model$state))
   out
