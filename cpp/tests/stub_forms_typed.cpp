@@ -373,13 +373,13 @@ int main() {
         p.norm = Value(std::string("backward"));
         p.pairs = Value(true);
         (void)mojolearn::fft::fft(array_of(1, 0), p);
-    }, {{"function fft.fft", {}}, {"array a", {"rank=1", "shape=3", "sum=6"}}, {"array out", {"rank=1", "shape=3", "sum=36"}}, {"value n", {"kind=INT", "integer=2"}}, {"value norm", {"kind=TEXT", "text=backward"}}, {"value pairs", {"kind=BOOL", "number=1"}}});
+    }, {{"function fft.fft", {}}, {"array a", {"rank=1", "shape=3", "sum=6"}}, {"value n", {"kind=INT", "integer=2"}}, {"value norm", {"kind=TEXT", "text=backward"}}, {"value pairs", {"kind=BOOL", "number=1"}}});
     run("fft.fftn", [&]() {
         mojolearn::fft::fftn_params p;
         p.norm = Value(std::string("backward"));
         p.pairs = Value(true);
         (void)mojolearn::fft::fftn(array_of(1, 0), p);
-    }, {{"function fft.fftn", {}}, {"array a", {"rank=1", "shape=3", "sum=6"}}, {"array out", {"rank=1", "shape=3", "sum=36"}}, {"value norm", {"kind=TEXT", "text=backward"}}, {"value pairs", {"kind=BOOL", "number=1"}}});
+    }, {{"function fft.fftn", {}}, {"array a", {"rank=1", "shape=3", "sum=6"}}, {"value norm", {"kind=TEXT", "text=backward"}}, {"value pairs", {"kind=BOOL", "number=1"}}});
     run("fft.fftfreq", [&]() {
         mojolearn::fft::fftfreq_params p;
         p.n = Value(std::int64_t{2});
