@@ -6478,6 +6478,7 @@ class _Estimator:
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = (named or _EMPTY).c()
         value = c_double(0.0)
         result = c_int64(0)
+        gone = ()  # the outputs the core marks absent for this call (its "@present"), read below
         with d["_lock"]:
             h = self._live()
             rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
@@ -6514,8 +6515,17 @@ class _Estimator:
                     fields = {name: _result_field(result.value, name, None, present) for name in slot.outputs
                               if name not in slot.absent or name in present}
                 else:
-                    directory = _result_directory(result.value)  # (audit adopt-py: one call, each field copied)
-                    fields = {name: _result_field(result.value, name, None, directory) for name in slot.outputs}
+                    # (audit adopt-py: one call, each field copied; the same read gives the form fields)
+                    read = _result_form(result.value)
+                    directory = read[3]
+                    # the outputs the core marked absent for this call (the RESULT's "@present", a method output's
+                    # "when": kneighbors(return_distance=False)'s distances), as a function's are read: not read, and
+                    # left out of the answer (`_shape_result`). One dict lookup per call
+                    present = _present_of(read, len(slot.outputs))
+                    if present is not None:
+                        gone = frozenset(name for k, name in enumerate(slot.outputs) if not present[k])
+                    fields = {name: _result_field(result.value, name, None, directory) for name in slot.outputs
+                              if name not in gone}
             finally:
                 if result.value:
                     _result_free(result.value)
@@ -6541,7 +6551,7 @@ class _Estimator:
             for name, form in slot.texts.items():
                 if name in fields:
                     fields[name] = _decode_text(fields[name], form)
-        return self._shape_result(slot, fields, value.value)
+        return self._shape_result(slot, fields, value.value, gone)
 
     # ---- lane wire-gen (ABI 13; wire-core contract A3): the admit form, array blocks, state outputs
 
@@ -6878,9 +6888,10 @@ class _Estimator:
         named tuple, attribute access by output name), `names` the order Python returns them in."""
         return tuple(getattr(value, n) for n in names)
 
-    def _shape_result(self, slot, fields, value):
+    def _shape_result(self, slot, fields, value, gone=()):
         """The Python form of a RESULT: a grid's candidates as dicts of the caller's own values, a splitter's folds as
-        (train, test) pairs, one output as itself, several as a named tuple (attribute and position access)."""
+        (train, test) pairs, one output as itself, several as a named tuple (attribute and position access). `gone`:
+        the outputs the core marked absent for this call ("@present"), left out as a function's absent outputs are."""
         if slot.grid:
             # lane adopt-py (core-forms B3): the core answers each candidate as its VALUES (getitem: one field per
             # parameter name; iter: "<i>.<name>" in a LIST), an estimator candidate the handle given (read back as the
@@ -6912,6 +6923,13 @@ class _Estimator:
             # tuple of every output with None for the absent ones, so `list(get_samples())` was its values. Layout only:
             # `fields` holds the present ones already (`_named`); two compares per call
             return {name: fields[name] for name in slot.outputs if name in fields}
+        if gone:
+            # an output the core marked absent ("@present" 0: kneighbors(return_distance=False)'s distances) is left
+            # out, as the function form leaves one out: one output left is itself (scikit-learn's indices alone),
+            # several the tuple of those that exist in their order, none Python's None. Layout only
+            left = [fields.get(name) for name in slot.outputs if name not in gone]
+            out = None if not left else (left[0] if len(left) == 1 else tuple(left))
+            return {slot.output_key: out} if slot.output_key else out
         if len(slot.outputs) == 1:
             out = fields.get(slot.outputs[0])
         else:
