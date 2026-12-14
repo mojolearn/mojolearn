@@ -467,6 +467,10 @@ classdef Model < handle
             % verify_lane answered) with flags (coverage false) or mojolearn_verify_coverage (true).
             % +mojolearn/verify.m and verify_coverage.m (generated from the manifest) make the table. The core holds its
             % process-wide lock for the whole run (core/process_lock.mojo).
+            % (`lane` optional: the two-argument call of before runs every lane, so no existing caller breaks)
+            if nargin < 3
+                lane = -1;
+            end
             mojolearn.Model.ready();
             [names, values] = mojolearn.internal.mojolearn_mex('verify', logical(coverage), double(flags), double(lane));
         end
