@@ -185,17 +185,26 @@ that is already queued or running is left to finish: never cancel a job without 
   contract sentence stays about the three GPU vendors.
 - Never accept a vendor-specific reference column to hide a disagreement, and never regenerate expected hashes from
   a failing vendor to make it pass (Andrew, 2026-10-29). A mismatch is a bug to fix in code.
-- **Only the latest evidence is in the repository (Andrew, 2026-12-13: "i only care about what is in mojolearn
-  itself. i want the latest evidence and only the latest evidence in mojolearn.").** Replaces "Preserve historical
-  tables, raw failures and provenance" (2026-10-29; text in docs/rules/RULES_HISTORY.md) for what the repository
-  keeps. Evidence in the repository is the newest run's, written in place by its tool and overwritten by the next
-  run: never a dated or sha-named directory, no pile-up, and nothing that says failed (the writers refuse a red,
-  missing or stale row, as `docs/tests/latest/` does). What was removed on 2026-12-13 (1,827
-  files) is kept in git history only, at a5e8f19730 (R2 and `~/mojolearn-evidence/` hold partial copies at most);
-  from now on a run's full logs go to R2 and `~/mojolearn-evidence/`, never to a dated directory in the repository. Fixtures and references
-  that a check, a test or verify reads as input are not evidence and stay; `experiments/removed/`,
-  `docs/TOMBSTONES.md` and `docs/apple-fast/EXPERIMENTS.md` stay (PERMANENT RECORD). Fresh reference hashes are not
-  independent correctness evidence and not a speed claim (2026-10-29).
+- **Evidence is stored once, in this repository, and overwritten every time (Andrew, 2026-12-13: "i only care about
+  what is in mojolearn itself. i want the latest evidence and only the latest evidence in mojolearn."; restated
+  2026-12-14: "everything stored ONCE AND ONLY ONCE ON MOJOLEARN DIRECTLY AND OVERWRITTEN EVERY TIME").** Replaces
+  "Preserve historical tables, raw failures and provenance" (2026-10-29; text in docs/rules/RULES_HISTORY.md).
+  - ONE HOME. The record of every run that proves something about the product (the native checks of every column:
+    Linux CPU, NVIDIA, AMD, Apple; the adapters; verification; the contraction census; measurements; wheel audits) is
+    written INTO THE REPOSITORY by the tool that ran it, in one fixed place per kind (`docs/tests/latest/` for the
+    checks, one table per column there), with the logs that tool keeps. No run's record lives only on a box, in R2
+    or under `~/mojolearn-evidence/`: R2 and `~/mojolearn-evidence/` are TRANSPORT AND SCRATCH (how bytes leave a
+    rented box, and working files), never a record, never cited as evidence, and never a second copy to keep in
+    step. A run whose result is not in the repository has not been recorded.
+  - OVERWRITTEN IN PLACE. Each write replaces the previous one whole: never a dated or sha-named directory, no
+    pile-up, and nothing that says failed (the writers refuse a red, missing or stale row). History is git's.
+  - RUN ONCE. A row whose inputs did not change is CARRIED by its key, on every column, never rerun: before a run on
+    any box the tool prints which rows it will really run. A tool that cannot carry rows on a column is fixed
+    before that column is run again.
+  - What was removed on 2026-12-13 (1,827 files) is in git history at a5e8f19730. Fixtures and references that a
+    check, a test or verify reads as input are not evidence and stay; `experiments/removed/`, `docs/TOMBSTONES.md` and
+    `docs/apple-fast/EXPERIMENTS.md` stay (PERMANENT RECORD). Fresh reference hashes are not independent correctness
+    evidence and not a speed claim (2026-10-29).
 - **`fast` needs no identical anything (Andrew, 2026-10-04).** Not the same bits across vendors, runs or arms. `fast`
   is judged on speed and on quality that does not go down: no material drop against `fast` main, and at least as
   good as the best opponent. A `fast` candidate is never held for different bits or a noise-level metric change.

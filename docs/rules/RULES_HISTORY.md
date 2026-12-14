@@ -1344,3 +1344,21 @@ evidence in mojolearn." The rule it replaces, as it stood in AGENTS.md part 2 (I
 
 - Preserve historical tables, raw failures and provenance. Fresh reference hashes are not independent correctness
   evidence and not a speed claim (2026-10-29).
+
+
+## 2026-12-14: the evidence rule restated (replaced text, verbatim)
+
+Replaced in AGENTS.md part 2 by "Evidence is stored once, in this repository, and overwritten every time":
+
+> - **Only the latest evidence is in the repository (Andrew, 2026-12-13: "i only care about what is in mojolearn
+>   itself. i want the latest evidence and only the latest evidence in mojolearn.").** Replaces "Preserve historical
+>   tables, raw failures and provenance" (2026-10-29; text in docs/rules/RULES_HISTORY.md) for what the repository
+>   keeps. Evidence in the repository is the newest run's, written in place by its tool and overwritten by the next
+>   run: never a dated or sha-named directory, no pile-up, and nothing that says failed (the writers refuse a red,
+>   missing or stale row, as `docs/tests/latest/` does). What was removed on 2026-12-13 (1,827
+>   files) is kept in git history only, at a5e8f19730 (R2 and `~/mojolearn-evidence/` hold partial copies at most);
+>   from now on a run's full logs go to R2 and `~/mojolearn-evidence/`, never to a dated directory in the repository.
+
+Why it changed: that text sent a run's logs to R2 and `~/mojolearn-evidence/`, and the NVIDIA device column's results
+were kept only there (five L40S runs on 2026-12-14, none written into the repository). Andrew, 2026-12-14: the
+repository is the one home of every run's record, on every column.
