@@ -898,7 +898,21 @@ static void state_token(glue_call *c, glue_sb *b, int64_t handle, int first) {
         return;
     }
     LOCK();
+    /* THE HANDLES A RESULT HELD AS NUMBERS (second execution of the Go glue test: 7 + 7 lines). A function's handle_of
+     * output (lm_corpus.prepare's corpus, compute_propensity_score's p_model: the schema's handle_family) and a state's
+     * (family, handle) words are I64 fields, not ESTIMATOR ones, so capture_model kept the real handle (index plus
+     * generation << 32: 4294967297 is index 1 of generation 1) and the stand-in handed it to the adapter as a number
+     * no symbol stood for. The C interface does not say which I64 word is a handle; the C runner's own use does
+     * (member_cases_run.h mc_take_states reads it and passes it back). So the recorder, at the FIRST call that passes a
+     * real handle it never answered, writes `H <real handle> <symbol>`, and the stand-in replaces that word by the
+     * symbol in the RESULT fields loaded before the line (load_one). Only a word the C runner passed back as a state
+     * becomes one: no other number is read as a handle. */
+    int unseen = glue_recording() && g_out != NULL && imap_get(&g_states, handle) == NULL;
     sinst *s = glue_recording() ? rec_state(handle) : rep_state(handle);
+    if (unseen && s != NULL) {
+        fprintf(g_out, "H\t%" PRId64 "\t%" PRId64 "\n", handle, s->sym);
+        fflush(g_out);
+    }
     if (s == NULL) {
         sb_add(b, "S?%" PRId64, handle);
     } else if (!s->live) {
@@ -1784,6 +1798,8 @@ static void load_one(const char *path) {
     ssize_t got;
     int first = 1;
     rmodel *m = NULL;
+    rfield **wide = NULL;   /* this file's I64 RESULT fields so far (an H line's words) */
+    int64_t nwide = 0, capwide = 0;
     while ((got = getline(&line, &cap, f)) > 0) {
         if (line[got - 1] == '\n') line[--got] = 0;
         char *fs[16];
@@ -1856,6 +1872,15 @@ static void load_one(const char *path) {
             x->data = (unsigned char *)malloc(hl / 2 + 1);
             if (x->data == NULL) abort();
             unhex(fs[8], hl, x->data);
+            if (x->dtype == MOJOLEARN_DTYPE_I64 && x->nbytes >= 8) {
+                /* a word of it may be a real handle a later H line names (state_token) */
+                if (nwide == capwide) {
+                    capwide = capwide ? 2 * capwide : 256;
+                    wide = (rfield **)realloc(wide, (size_t)capwide * sizeof(rfield *));
+                    if (wide == NULL) abort();
+                }
+                wide[nwide++] = x;
+            }
             if (x->dtype == MOJOLEARN_DTYPE_ESTIMATOR) {
                 /* the handles a RESULT holds are symbols: known ones an adapter passes back */
                 for (int64_t i = 0; i + 8 <= x->nbytes; i += 8) {
@@ -1866,8 +1891,24 @@ static void load_one(const char *path) {
             }
         } else if (strcmp(fs[0], "X") == 0 && n >= 2 && fs[1][0] == 'S') {
             imap_put(&g_ref_freed, strtoll(fs[1] + 1, NULL, 10), (void *)1);
+        } else if (strcmp(fs[0], "H") == 0 && n >= 3) {
+            /* a real handle the C runner read out of an I64 field of an earlier RESULT of this record and passed back
+             * as a state (state_token): that word of those fields is the symbol, as an ESTIMATOR field's is. Real
+             * handles are of this process only, so only this file's fields are looked at. */
+            int64_t real = strtoll(fs[1], NULL, 10), sym = strtoll(fs[2], NULL, 10);
+            for (int64_t i = 0; real != 0 && sym > 0 && i < nwide; ++i) {
+                for (int64_t b = 0; b + 8 <= wide[i]->nbytes; b += 8) {
+                    int64_t w;
+                    memcpy(&w, wide[i]->data + b, 8);
+                    if (w == real) {
+                        memcpy(wide[i]->data + b, &sym, 8);
+                        imap_put(&g_sym_known, sym, (void *)1);
+                    }
+                }
+            }
         }
     }
+    free(wide);
     free(line);
     fclose(f);
 }
