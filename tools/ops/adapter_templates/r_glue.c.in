@@ -109,7 +109,9 @@ typedef struct {
 typedef struct {
     int64_t family;
     int64_t state;
-    char *estimator; /* the class name, held whole (malloc'd; freed with the handle) */
+    char *estimator; /* the class name, held whole: after the struct in the handle's one allocation, or (renamed to a
+                        longer one by ml_name_state) its own malloc, estimator_own 1, freed with the handle */
+    int estimator_own;
     /* lane predict-cache: its plain calls' presented forms (ml_formed); a new handle (made, adopted, cloned, loaded)
        keeps none. R calls this glue from one thread, one .Call at a time: no lock */
     int n_forms, next_form;
@@ -937,7 +939,7 @@ static void ml_release(SEXP ptr) {
     (void)mojolearn_member_free(h->family, h->state);
     /* (ABI 11: the protected slot, the LENT buffers ml_keep_lent hung there, stays with the pointer until R collects it:
      * a state handed out by this one, ml_result_models, holds this pointer for the buffers it may borrow) */
-    free(h->estimator);
+    if (h->estimator_own) free(h->estimator);
     free(h);
 }
 
@@ -3677,16 +3679,16 @@ SEXP ml_attribute(SEXP state, SEXP name) {
  * `estimator` the class name its attribute reads use ("" when not known yet: R/model.R names it, ml_name_state).
  * PROTECTed: the caller UNPROTECTs one slot. */
 static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator) {
-    ml_handle *h = (ml_handle *)malloc(sizeof(ml_handle));
+    /* the class name held whole after the struct, in the handle's one allocation (one malloc per model, as before) */
     size_t n = strlen(estimator);
-    char *name = h != NULL ? (char *)malloc(n + 1) : NULL;
-    if (h == NULL || name == NULL) {
-        free(h);
+    ml_handle *h = (ml_handle *)malloc(sizeof(ml_handle) + n + 1);
+    if (h == NULL) {
         (void)mojolearn_member_free(family, state);
         Rf_error("mojolearn: out of memory for a model handle");
     }
-    memcpy(name, estimator, n + 1);
-    h->estimator = name;
+    h->estimator = (char *)(h + 1);
+    memcpy(h->estimator, estimator, n + 1);
+    h->estimator_own = 0;
     h->family = family;
     h->state = state;
     h->n_forms = 0;  /* (lane predict-cache: no kept form yet, ml_formed) */
@@ -3742,11 +3744,16 @@ SEXP ml_name_state(SEXP state, SEXP estimator) {
     ml_handle *h = ml_live(state);
     const char *name = ml_string(estimator, "estimator");
     size_t n = strlen(name);
+    if (n <= strlen(h->estimator)) {  /* (a name no longer than the held one is written in place) */
+        memcpy(h->estimator, name, n + 1);
+        return R_NilValue;
+    }
     char *kept = (char *)malloc(n + 1);
     if (kept == NULL) Rf_error("mojolearn: out of memory for a model's class name");
     memcpy(kept, name, n + 1);
-    free(h->estimator);
+    if (h->estimator_own) free(h->estimator);
     h->estimator = kept;
+    h->estimator_own = 1;
     return R_NilValue;
 }
 
