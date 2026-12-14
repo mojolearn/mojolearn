@@ -88,6 +88,7 @@ from core.csr_structure_check import csr_structure_code_of, csr_structure_words,
 from core.member_abi import (
     MemberMatrix, member_new, member_free, member_call, MEMBER_OP_FIT, MEMBER_F32, MEMBER_F64, MEMBER_I32,
     MEMBER_I64, MemberCall, MEMBER_OP_EXPORT, MEMBER_OP_FREE, MEMBER_BLOCK_COEF, MEMBER_CAN_EXPORT, MEMBER_CAN_COEF,
+    MEMBER_CAN_NOTICES,
 )
 # lane parity-large-b (parity-main G14 OPEN-LARGE): rank_genes_groups(method='logreg') fits a LogisticRegression
 # state through the C fit's core steps (`_rank_logreg`)
@@ -820,7 +821,15 @@ def _rank_logreg(a: _IntP, q: _IntP, labels: _Labels, held: MemberCsr, offsets32
         call.fit_output = 0
         var kept = MemberFitKept()
         member_host_fit(made.plan, made.record, call, List[String](), List[SchemaValue](), kept)
-        warned = member_notices_render(made.plan, made.state)
+        if (mask & MEMBER_CAN_NOTICES) != 0:
+            # the plan made by name carries no capability mask (core/member_route_resolve.mojo: resolved with no
+            # probe), and core/member_notices.mojo `member_notices_take` asks MEMBER_CAN_NOTICES of it: the kind-exact
+            # mask read above goes on a copy, as capi `mojolearn_estimator_notice` renders a state's fit notices (audit
+            # w90a-seq: rendered on the kept plan, a member that keeps fit notices would have had every one dropped;
+            # LogisticRegression keeps none today). Once per call; a member without notices copies nothing.
+            var rendered = made.plan.copy()
+            rendered.member.capabilities = mask
+            warned = member_notices_render(rendered, made.state)
         var ex = MemberCall(made.plan.route, made.state)
         ex.block = MEMBER_BLOCK_COEF
         ex.flags = 0

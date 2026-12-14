@@ -5,9 +5,9 @@ w81-logistic-fold, 2026-12-14; glm/logistic_member.mojo `_fold_op`, core/member_
 
 Audit w80a-misc read `logistic_route_row` (glm/member_route_rows_fam2a.mojo, 'no resident fold': `route.second` never
 set) and concluded that every search fold of a GPU LogisticRegression is gathered on the host, the loss lane
-w76-route-sweep repaired for PCA / TruncatedSVD. Reading the member settles it the other way: `route.second` serves
+w76-route-sweep repaired for PCA / TruncatedSVD. Reading the member settles it the other way: `route.second` served
 only THE RESIDENT FOLD (`_resident`: a device-home X store and a device-home int64 index store, which only the deleted
-Python model selection built), and a C search's fold (the whole host X, a host row index, the search's scope and pin:
+Python model selection built; removed as dead by audit w90a-seq, recoverable at 8a1969680c), and a C search's fold (the whole host X, a host row index, the search's scope and pin:
 ensemble/ensemble_member.mojo `_fit_search`, core/resident_scope.mojo `resident_offer`) goes through `_fold_op`: X
 found or put once in the scope's x_prep cache (`xp_store_ref`, which the GPU column publishes on its first miss,
 core/store_entry_table.mojo), the fold's rows taken on the device, the QN entry reading THE FOLD X WORD at its upload

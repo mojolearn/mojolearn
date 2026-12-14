@@ -33,11 +33,13 @@ PREDICT_PROBA writes float64 probabilities, rows x 2 for two classes, rows x
 classes for more. SCORE is the mean accuracy of the predicted codes against
 `y` (the same codes); a weighted score is not published (the caller predicts
 and runs its own weighted metric). Views: X dense row-major host float32;
-sample weights host float32, one per row. A device-home view, a row or column
-index and a nonzero `fit_output` are refused in words, except THE RESIDENT
-FOLD (`_resident`: a device-home X store and a device-home fold index with the
-fold entry in `route.second`, the public door's DeviceRows fold route) for
-FIT / PREDICT / DECISION / PREDICT_PROBA. Multiclass with an l1 strength is
+sample weights host float32, one per row. A device-home view, a column index
+and a nonzero `fit_output` are refused in words; a host row index of the whole
+X on a GPU route is a model-selection fold taken on the device (`_fold_op`).
+REMOVED (audit w90a-seq, 2026-12-14): THE RESIDENT FOLD (`_resident`, a
+device-home X store and fold index read through the fold entry in
+`route.second`), which only the deleted Python model selection built and no
+C row sets (recoverable at 8a1969680c). Multiclass with an l1 strength is
 refused in the estimator's own words. Flags: MEMBER_W_TESTED (FIT: the
 weights are the door's admitted final row weights: no scan, no class-weight
 tail) and MEMBER_PROBA_LOG (PREDICT_PROBA: log(p), predict_log_proba).
@@ -65,14 +67,13 @@ Serial by nature here: the store's bookkeeping. The code cast, the accuracy
 count splits its rows across the host's workers.
 """
 from std.memory import unsafe_memcpy
-from core.admitted_refusals import admitted_finite_refuse, admitted_finite_wording, door_rows_refuse
+from core.admitted_refusals import admitted_finite_refuse, admitted_finite_wording
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from glm.logistic_model_state import LogisticFitLayout, logistic_fit_target_count, logistic_publish_coefficients
 from glm.logistic_native_api import (
     QnFitRequest, QnQueryRequest, QN_NATIVE_DECISION, QN_NATIVE_BINARY, QN_NATIVE_MULTICLASS, QN_NATIVE_PROBA,
-    QnFoldDriver, QnFoldStore,
 )
 from glm.logistic_route import LogisticRoute, logistic_route_view, logistic_fit_run, logistic_query_run
 from core.member_abi import (
@@ -85,7 +86,7 @@ from core.member_abi import (
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_CLASSIFIER,
     MEMBER_CAN_TEST_ROWS, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MemberMatrix,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_IMPORT_DONE, MEMBER_HOME_DEVICE, MEMBER_W_TESTED, MEMBER_PROBA_LOG, MEMBER_FAMILY_QUERY,
+    MEMBER_IMPORT_DONE, MEMBER_W_TESTED, MEMBER_PROBA_LOG, MEMBER_FAMILY_QUERY,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_LOGISTIC
@@ -243,34 +244,22 @@ def _fitted(slot: _SlotP) raises:
         raise Error("NotFittedError: this LogisticRegression member is not fitted yet")
 
 
-def _resident(call: _CallP) -> Bool:
-    """THE RESIDENT FOLD (lane typed-core-L1 wave 4b: the public door's
-    DeviceRows fold route, moved here from bindings/logistic_native_door.mojo
-    with its kernels and requests unchanged). `x` is a DEVICE-home view whose
-    `data` is the id of model selection's resident base store (`rows` its
-    base rows, `cols` the features), `row_index` a DEVICE-home view whose
-    `data` is the fold's int64 index store id (`rows` the fold's rows), and
-    `route.second` holds the fold entry (LOGISTIC_FOLD_ABI) of the identical
-    device image the caller connected. Only the estimator's own door sends it
-    (on a route whose `fold` bit is set); no host gather, no upload of X."""
-    return (call[].x.home == MEMBER_HOME_DEVICE and call[].row_index.home == MEMBER_HOME_DEVICE
-        and call[].row_index.rows > 0 and call[].route.has_second)
-
-
-def _resident_store(call: _CallP) -> QnFoldStore:
-    return QnFoldStore(call[].x.data, call[].x.rows, call[].row_index.data)
+# REMOVED (audit w90a-seq, 2026-12-14): `_resident` / `_resident_store`, THE RESIDENT FOLD (a device-home X store
+# and a device-home int64 fold index, read through the fold entry LOGISTIC_FOLD_ABI in `route.second`), with its
+# branches in `_fit`, `_query`, `_query_rows`, `_query_x`, `_score` and the member entry. Only the Python model
+# selection's DeviceRows fold route (bindings/, deleted at e8b04101e1) built those views; no C caller builds a
+# device-home row index and no C route row sets `route.second` for this family (glm/member_route_rows_fam2a.mojo
+# `logistic_route_row`), so the branch was dead. A C search's fold is taken on the device by `_fold_op` (core/
+# member_fold_x.mojo), checked by checks/native_tests/logistic_route_fold.mojo. Recoverable at 8a1969680c.
 
 
 def _fit(slot: _SlotP, call: _CallP) raises:
-    var resident = _resident(call)
-    if not resident:
-        _whole(call)
+    _whole(call)
     if call[].fit_output != 0:
         member_unsupported(_ESTIMATOR, call[].fit_output)
-    var rows = call[].row_index.rows if resident else call[].x.rows
+    var rows = call[].x.rows
     var cols = call[].x.cols
-    if not resident:
-        _dense(call[].x, MEMBER_F32, "X")
+    _dense(call[].x, MEMBER_F32, "X")
     _codes_view(call[].y, rows, "y")
     _finite(call[].y, "y")
     var classes = call[].classes
@@ -322,23 +311,13 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     slot[].weights = List[Float32](length=layout.weights, fill=0.0)
     var info = List[Float32](length=2, fill=Float32(0))
     var status = List[Int32](length=1, fill=Int32(0))
-    var request = QnFitRequest(0 if resident else call[].x.data, y, Int(slot[].weights.unsafe_ptr()),
+    var request = QnFitRequest(call[].x.data, y, Int(slot[].weights.unsafe_ptr()),
         Int(info.unsafe_ptr()), sample, Int(status.unsafe_ptr()), rows, cols, classes, Int(p[4]), Int(p[5]),
         Int(p[6]), intercept, p[7] != 0.0, _LOSS_LOGISTIC if targets == 1 else _LOSS_SOFTMAX, p[2], p[3], p[8],
         p[9], 0.0)
     var iterations = 0
-    if resident:
-        # THE RESIDENT FOLD: the fold entry's `qn_fit_fold` over the store
-        # (the door's `logistic_run_fold_fit`), its two status words refused
-        # as the door did (`door_rows_refuse`).
-        var store = _resident_store(call)
-        var words = List[Int32](length=2, fill=0)
-        iterations = QnFoldDriver(call[].route.second.call).fit(store, request, Int(words.unsafe_ptr()))
-        door_rows_refuse(Int(words[0]), Int(words[1]), _ESTIMATOR, store.base_rows)
-        _ = words^
-    else:
-        iterations = logistic_fit_run(logistic_route_view(call[].route), request)
-        admitted_finite_refuse(Int(status[0]), _ESTIMATOR)
+    iterations = logistic_fit_run(logistic_route_view(call[].route), request)
+    admitted_finite_refuse(Int(status[0]), _ESTIMATOR)
     _ = codes^
     _ = class_rows^  # the row weights the fit read
     slot[].features = cols
@@ -350,19 +329,6 @@ def _fit(slot: _SlotP, call: _CallP) raises:
 
 def _query(slot: _SlotP, call: _CallP, operation: Int, dst: Int, targets: Int, route: LogisticRoute,
     logarithm: Bool = False) raises:
-    if _resident(call):
-        # THE RESIDENT FOLD: the fold entry's `qn_infer_fold` (the door's
-        # `_infer_fold`, its request words): the class-code query of any
-        # class count is the entry's BINARY operation with `targets` words.
-        var fold_operation = QN_NATIVE_BINARY if operation == QN_NATIVE_MULTICLASS else operation
-        var store = _resident_store(call)
-        var words = List[Int32](length=2, fill=0)
-        var fold_request = QnQueryRequest(0, Int(slot[].weights.unsafe_ptr()), dst, 0, call[].row_index.rows,
-            call[].x.cols, targets, slot[].intercept(), logarithm)
-        QnFoldDriver(call[].route.second.call).query(fold_operation, store, fold_request, Int(words.unsafe_ptr()))
-        door_rows_refuse(Int(words[0]), Int(words[1]), _ESTIMATOR, store.base_rows)
-        _ = words^
-        return
     var status = List[Int32](length=1, fill=Int32(0))
     var request = QnQueryRequest(call[].x.data, Int(slot[].weights.unsafe_ptr()), dst, Int(status.unsafe_ptr()),
         call[].x.rows, call[].x.cols, targets, slot[].intercept(), logarithm)
@@ -371,15 +337,14 @@ def _query(slot: _SlotP, call: _CallP, operation: Int, dst: Int, targets: Int, r
 
 
 def _query_rows(call: _CallP) -> Int:
-    """The rows an operation answers: X's, or the resident fold's."""
-    return call[].row_index.rows if _resident(call) else call[].x.rows
+    """The rows an operation answers: X's (a fold's X is the fold slot's view, `_fold_op`)."""
+    return call[].x.rows
 
 
 def _query_x(slot: _SlotP, call: _CallP) raises:
     _fitted(slot)
-    if not _resident(call):
-        _whole(call)
-        _dense(call[].x, MEMBER_F32, "X")
+    _whole(call)
+    _dense(call[].x, MEMBER_F32, "X")
     _features_check(slot, call[].x.cols)
 
 
@@ -448,9 +413,6 @@ def _proba(slot: _SlotP, call: _CallP) raises:
 
 
 def _score(slot: _SlotP, call: _CallP) raises:
-    if _resident(call):
-        raise Error("NotImplementedError: a LogisticRegression member scores host rows; over a resident fold "
-            + "the caller predicts and runs its own metric")
     _query_x(slot, call)
     var rows = call[].x.rows
     _codes_view(call[].y, rows, "y")
@@ -649,11 +611,6 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
         _outputs(call)
         return 0
     var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
-    # THE RESIDENT FOLD (`_resident`): FIT / PREDICT / DECISION /
-    # PREDICT_PROBA read the fold store through the fold entry in place.
-    if _resident(call):
-        _op(slot, call, operation)
-        return 0
     if member_is_handoff(call[].x):
         _handoff_op(slot, call, operation)
         return 0
