@@ -412,6 +412,33 @@ def test_call_check_reads_r_calls_with_their_argument_counts():
     assert r_glue.call_problems([("ml_x", 1)], {}, also_called=["ml_x"]) == []
 
 
+def test_call_scanner_reads_the_forms_the_r_code_uses():
+    # audit w14xa (2026-12-14): every form the .Call sites of r/mojolearn/R and tests/testthat take (multi-line calls,
+    # a comment line between arguments that holds parentheses and a comma (R/model.R:2513), a trailing comment after
+    # the call (tests/testthat/test-sizing.R:45), the mojolearn::: prefix, nested if/else and indexing, a call inside
+    # a function argument (R/model.R:633)) and what R code around them holds (backtick names with # ( and quotes, %%
+    # and %in%, a single-quoted string with " and #, a string ending in an escaped backslash, a string across lines)
+    src = ("`odd # name (` <- 1; x <- 5 %% 2; y <- 'a \" # (' ; z <- \"ends in \\\\\"; w <- 2 %in% 1:3\n"   # 1
+           "s <- \"a string\n across ( lines\"\n"                                                           # 2-3
+           "f <- function(v) .ml_classed(.Call(C_ml_a, v$keys,\n"                                            # 4
+           "      # adapters4: the outputs (one RESULT field per key, a named list each)\n"                  # 5
+           "      if (is.null(raw)) character(0) else as.character(raw),\n"                                  # 6
+           "      lapply(arrays, .ml_function_array)))[[1L]]\n"                                              # 7
+           "short <- .Call(mojolearn:::C_ml_b, id, 0L, as.integer(full$length))  # no room for the (NUL\n"   # 8
+           "words <- vapply(states, function(s) .Call(C_ml_c, s), numeric(1))\n"                             # 9
+           "r <- .Call(C_ml_d, state, name, (if (param) 1L else 0L) + (if (bytes) 2L else 0L))\n"            # 10
+           "`.Call(C_ml_gone, x)` <- 'a .Call(C_ml_gone) in a quoted name and a string'\n")                  # 11
+    assert [(n, k, line) for n, k, line in r_glue.r_calls(src)] == [
+        ("ml_a", 3, 4), ("ml_b", 3, 8), ("ml_c", 1, 9), ("ml_d", 3, 10)]
+    # an unclosed call is refused, not read short
+    try:
+        r_glue.r_calls(".Call(C_ml_a, x, \"a ) in a string\"\n")
+    except ValueError as e:
+        assert "is not closed" in str(e)
+    else:
+        raise AssertionError("an unclosed .Call was read")
+
+
 def test_every_r_call_of_the_checkout_matches_the_glue_on_disk():
     # the R code of this checkout against the glue on disk: every .Call names an entry with its count, every entry
     # called (the tests' probes count)

@@ -259,7 +259,7 @@ No signature of the header grows: every adapter calls only the generic functions
 `mojolearn_member_fit`, `mojolearn_member_call`, `mojolearn_member_outputs`, `mojolearn_estimator_method`,
 `mojolearn_estimator_attribute`, export / import, free).
 
-## Changes by ABI version (update the R glue on each)
+## Changes by ABI version (update the R glue's template, `tools/ops/adapter_templates/r_glue.c.in`, on each)
 
 - **9, amended before release** (lane P3-W1B, no new number): TEXT labels through the core (a TEXT y with
   `MOJOLEARN_CLASSES_LABELS`; `classes_` TEXT, a list read by item; PREDICT the class index; TEXT SCORE y and restore);
