@@ -41,5 +41,10 @@ def test_generator_whose_check_the_merge_check_does_not_run_is_refused():
     assert any("gen_core_header.py" in p for p in run([], [], merge=""))
 
 
+def test_the_merge_check_runs_it():
+    script = (ROOT / "tools/ops/merge_checks.sh").read_text()
+    assert " cprov)" in script and "        cprov) python3 tools/ops/check_c_provenance.py ;;\n" in script
+
+
 def test_repository_is_clean():
     assert c.main() == 0
