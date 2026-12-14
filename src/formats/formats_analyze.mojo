@@ -32,6 +32,9 @@ CARE: once per file: one read (and inflate) of the header, the image and the `.m
 in the image file's bytes. State: none."""
 from std.os.path import isfile
 from std.math import isfinite
+# contraction census (lane w95-census-d, 2026-12-14; cpc1-0018: analyze_parse 1/0, analyze_header 2/0): the products
+# that feed an add or a subtract are pinned (two roundings, numpy's), bits change on every column together
+from checks.numerics import pinned_mul_f64
 from formats.formats_io import (
     mi_file_unzipped, mi_file_bytes, mi_is_gzip, mi_gunzip, mi_inflate, mi_ascii, mi_ends_with, mi_u16, mi_u32,
     mi_i16, mi_i32, mi_f32, mi_f64, mi_u64, mi_put_u16, mi_put_u32, mi_put_f32, mi_append_u32, mi_text_bytes,
@@ -287,7 +290,10 @@ def _times_111(a: List[Float64], sign: Float64) -> List[Float64]:
     """a . T, T the identity with T[:3, 3] = sign (to_111: +1; from_111: -1)."""
     var out = a.copy()
     for i in range(4):  # small-loop(the rows)
-        out[4 * i + 3] = a[4 * i + 3] + sign * (a[4 * i] + a[4 * i + 1] + a[4 * i + 2])
+        # sign is +1 or -1 (the two callers): an add or a subtract of the row sum, the same words as `+ sign * s`
+        # (the product is exact) with no product for a compiler to fuse (contraction census 1/0, lane w95-census-d)
+        var s = a[4 * i] + a[4 * i + 1] + a[4 * i + 2]
+        out[4 * i + 3] = a[4 * i + 3] + s if sign > 0.0 else a[4 * i + 3] - s
     return out^
 
 
@@ -362,7 +368,7 @@ def analyze_parse(path: String, var h: List[UInt8], header_path: String, image_p
         var scaled_range = Float64(Float32(mi_f32(h, 124, big)) - Float32(mi_f32(h, 128, big)))
         if unscaled != 0.0 and scaled_range != 0.0:
             f.slope = scaled_range / unscaled
-            f.inter = mi_f32(h, 128, big) - f.slope * Float64(mi_i32(h, 144, big))
+            f.inter = mi_f32(h, 128, big) - pinned_mul_f64(f.slope, Float64(mi_i32(h, 144, big)))
             f.wide = True
             f.scaled = f.slope != 1.0 or f.inter != 0.0
     f.affine = analyze_origin_affine(h, big, f.dims)
@@ -407,7 +413,7 @@ def analyze_header(source: List[UInt8], affine: List[Float64], volume: List[Int]
     var own = analyze_origin_affine(h, big, volume)
     var same = True
     for k in range(16):  # small-loop(numpy.allclose of two 4 x 4 affines)
-        if not (abs(affine[k] - own[k]) <= 1e-8 + 1e-5 * abs(own[k])):
+        if not (abs(affine[k] - own[k]) <= 1e-8 + pinned_mul_f64(1e-5, abs(own[k]))):
             same = False
     if not same:
         var vox = mi_zooms(affine)
