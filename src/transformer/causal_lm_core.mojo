@@ -147,7 +147,7 @@ from transformer.causal_checkpoint_hash import (
 )
 from mamba.nn_block_member import (
     NNBlockSlot, NNB_MAMBA1, NNB_MAMBA2, NNB_TRANSFORMER, NNB_STATE, nn_block_weight_names,
-    _load_from, _carried_lists, _carried_run, _fresh, _new_state, _transformer_session, _transformer_session_close,
+    _load_from, _carried_lists, _carried_run, _fresh, _new_state, _host_admit, _transformer_session, _transformer_session_close,
     _transformer_entry, _mamba_state_entry, _base_count, _layer15_entry, _weight_shapes, _w, _plane, _report,
 )
 from training.neural_host_dispatch import neural_host_dispatch
@@ -2317,7 +2317,10 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
                 var fixed15 = blk[].parts != 0
                 comptime if MEMBER_ROUTE_COLUMN_HOST:
                     entry.entry = _layer15_entry() if fixed15 else _transformer_entry()
-                    entry.operation = CAUSAL_BLOCK_HOST_FORWARD_INT15 if fixed15 else CAUSAL_BLOCK_HOST_FORWARD
+                    # lane w80-xfmr: the layer's weights refused once per load (`_host_admit`, here once per read
+                    # when the layer has not run since its load), never per token
+                    var admitted = _host_admit(blk)
+                    entry.operation = (CAUSAL_BLOCK_HOST_FORWARD_INT15 if fixed15 else CAUSAL_BLOCK_HOST_FORWARD) | admitted
                     entry.words = words^
                 else:
                     # the block session's words without the handle slot NN3 keeps in front (the loop's length word is

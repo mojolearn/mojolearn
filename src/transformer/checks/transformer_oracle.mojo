@@ -264,7 +264,20 @@ def refuse_bad_weights(w: TransformerWeights) raises:
     was handed is the wrong one; a `w_k` passed where `w_q` belongs at the
     same shape is a silent wrong answer, and a `w_k` of the wrong shape
     silently reads past its rows. Refusing by name is the difference between
-    a five-second diagnosis and an afternoon."""
+    a five-second diagnosis and an afternoon.
+
+    The two halves are `refuse_bad_weight_shapes` (O(1) per tensor) and
+    `refuse_nonfinite_weights` (one pass over every element). A caller that
+    already ran the value pass on these exact bytes (the host column's
+    bind-time admission, lane w80-xfmr) runs the shapes alone."""
+    refuse_bad_weight_shapes(w)
+    refuse_nonfinite_weights(w)
+
+
+def refuse_bad_weight_shapes(w: TransformerWeights) raises:
+    """The shape and presence half of `refuse_bad_weights`: every tensor at
+    its config length, every optional tensor present iff its option is on.
+    No pass over the values."""
     var d = w.dims.copy()
     var dm = d.d_model
     var o = w.opts.copy()
@@ -298,6 +311,14 @@ def refuse_bad_weights(w: TransformerWeights) raises:
     )
     _refuse_optional("q_norm.weight", len(w.qn_w), d.head_dim, o.qk_norm)
     _refuse_optional("k_norm.weight", len(w.kn_w), d.head_dim, o.qk_norm)
+
+
+def refuse_nonfinite_weights(w: TransformerWeights) raises:
+    """The value half of `refuse_bad_weights`: a NaN or infinity in any
+    weight refused by its reference name, in the state_dict order
+    (`mamba/nn_block_member.mojo` `nn_block_weight_names` is the same
+    order, and its `_host_admit` runs the same names over a block's own
+    words). One pass over every element of every tensor."""
     refuse_nonfinite("input_layernorm.weight", w.norm1_w)
     refuse_nonfinite("post_attention_layernorm.weight", w.norm2_w)
     refuse_nonfinite("q_proj.weight", w.w_q)
@@ -1664,6 +1685,7 @@ def transformer_block_oracle(
     rope: RopeTable,
     plant: ScorePlant,
     parts: Int = 0,
+    weights_admitted: Bool = False,
 ) raises -> TransformerStages:
     """One `LlamaDecoderLayer.forward` (modeling_llama.py:295-324), stage by
     stage, through the seams.
@@ -1750,7 +1772,16 @@ def transformer_block_oracle(
     # past_key_values.*: parity_c_transformer_check's NaN-in-X case failed
     # on the CPU column only (box job cpc1-0003).
     refuse_nonfinite("hidden_states", x)
-    refuse_bad_weights(w)
+    # `weights_admitted` (lane w80-xfmr): the caller already ran the value
+    # pass on these exact bytes (`transformer_host_weights*` built them and
+    # refused, or the C member admitted them once at their load), so only
+    # the O(1) shape half runs here. It was the second full pass over every
+    # weight of every host forward (and of every byte LM host layer). The
+    # default (False) is every check's call: the whole refusal, as before.
+    if weights_admitted:
+        refuse_bad_weight_shapes(w)
+    else:
+        refuse_bad_weights(w)
     # THE WHOLE ALLOCATION, not just the used prefix. Stricter than the
     # contract asks for (section 8 covers "any input or weight" and the
     # unused tail is neither), and deliberately so: the hot-tail fixture

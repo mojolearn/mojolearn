@@ -207,7 +207,8 @@ def _byte_host_hidden(params: List[Float32], inputs: List[Int32], batch: Int,
     for layer in range(config.n_layers):
         var w = byte_host_block_weights(params, offsets, layer, dims)
         var cache = TransformerKVCache(batch, dims, length, 0)
-        var st = transformer_block_oracle(w, x, batch, length, cache, rope, ScorePlant.none())
+        # lane w80-xfmr: `byte_host_block_weights` refused these values above; the oracle checks shapes only
+        var st = transformer_block_oracle(w, x, batch, length, cache, rope, ScorePlant.none(), weights_admitted=True)
         x = st.residual2_out.copy()
     return x^
 

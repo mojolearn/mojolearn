@@ -277,7 +277,8 @@ def _produced_case(ctx: DeviceContext, value_cache: Bool) raises:
             "FIXTURE ERROR: the first non-finite float of " + name + " (flat " + String(first)
             + ") is not in the row the last step appended")
     var word = bitcast[DType.uint32](vals[first] if value_cache else keys[first]) & UInt32(0x7FFFFFFF)
-    var kind = String("llama: NaN in ") if word > UInt32(0x7F800000) else String("llama: infinity in ")
+    # lane w80-xfmr: the device column refuses in the host column's words ("transformer: ..."; was "llama: ...")
+    var kind = String("transformer: NaN in ") if word > UInt32(0x7F800000) else String("transformer: infinity in ")
     var want = kind + name + " at flat index " + String(first) + " REFUSED"
 
     comptime if LLAMA_FAST_REFUSE_WATERMARK:

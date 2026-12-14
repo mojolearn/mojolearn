@@ -11,6 +11,7 @@ from core.hostptr import copy_f32, f32_ptr, read_f32, read_i32
 from training.host.samba_ops_oracle import host_samba_embedding_forward, host_samba_rms_norm_forward, host_samba_linear_forward
 from transformer.block_options import BLOCK_OPTION_ADDRS, BLOCK_OPTION_PARAMS, BlockOptions
 from transformer.host.transformer_block_host import transformer_host_forward
+from transformer.neural_entry_table import HOST_WEIGHTS_ADMITTED_OP_BIT
 from core.shared_slot import SharedSlot
 
 
@@ -60,7 +61,9 @@ def neural_host_mamba_operation(op: Int, a: List[Int], p: List[Int], f: List[Flo
     return _mamba3_run(a, batch, length, width, p[tail], p[tail + 1], False)
 
 
-def neural_host_transformer_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
+def neural_host_transformer_operation(op: Int, a: List[Int], p: List[Int], weights_admitted: Bool = False) raises -> Int:
+    """`weights_admitted`: the code carried HOST_WEIGHTS_ADMITTED_OP_BIT (transformer/neural_entry_table.mojo): the
+    C member admitted the weight bytes at their load, so ops 4, 33 and 34 refuse their shapes only."""
     var fresh = op == 4
     var packed = op == 34
     if not fresh and op != 33 and not packed:
@@ -90,7 +93,8 @@ def neural_host_transformer_operation(op: Int, a: List[Int], p: List[Int]) raise
     else:
         opts = BlockOptions.from_params(p, base_p)
     if not fresh:
-        return _run_forward(raw, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], opts, parts)
+        return _run_forward(raw, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], opts, parts,
+                            weights_admitted)
     var expanded = List[Int]()
     for i in range(10):  # small-loop(ten fresh input/weight slots)
         expanded.append(raw[i])
@@ -99,7 +103,8 @@ def neural_host_transformer_operation(op: Int, a: List[Int], p: List[Int]) raise
         expanded.append(raw[11 + i])
     if p[0] <= 0 or p[1] <= 0 or p[2] <= 0 or p[3] <= 0 or p[4] <= 0 or p[5] <= 0 or p[6] <= 0 or p[7] < 0:
         raise Error("transformer: invalid shape or window")
-    var w = _transformer_weights_from(expanded, p[2], p[3], p[4], p[5], p[6], p[1], opts, String("transformer_forward_fresh"))
+    var w = _transformer_weights_from(expanded, p[2], p[3], p[4], p[5], p[6], p[1], opts, String("transformer_forward_fresh"),
+                                      weights_admitted)
     var x = read_f32(expanded[0], p[0] * p[1] * p[2])
     var out = transformer_host_forward(w, x, p[0], p[1], p[1], 0, p[7], List[Float32](), List[Float32](), False)
     copy_f32(out.y.unsafe_ptr(), f32_ptr(expanded[12]), len(out.y))
@@ -144,7 +149,10 @@ def neural_host_dispatch[FAMILY: Int](op: Int, aa: Int, na: Int, pp: Int, np: In
         elif FAMILY == 2:
             if nf != 0:
                 raise Error("CPU Transformer descriptor: unexpected floats")
-            value = neural_host_transformer_operation(op, a, p)
+            # lane w80-xfmr: the admitted bit (transformer/neural_entry_table.mojo), stripped before the code is read
+            var admitted = op >= 0 and (op & HOST_WEIGHTS_ADMITTED_OP_BIT) != 0
+            value = neural_host_transformer_operation(op - HOST_WEIGHTS_ADMITTED_OP_BIT if admitted else op, a, p,
+                                                      admitted)
         else:
             if op != 5 or nf != 0:
                 raise Error("CPU Mamba inference block: unavailable operation")

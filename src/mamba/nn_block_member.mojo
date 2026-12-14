@@ -110,7 +110,7 @@ without the copy (the doors' "drop").
   host copy of the weights or the pieces.
 
 SECOND BINARY: compiled into the C library only (it reads the C library's column constant); its state store is a
-process slot by name, `MojolearnNNBlockMemberStoreV6`: a second C library in the process shares it by name with the
+process slot by name, `MojolearnNNBlockMemberStoreV7`: a second C library in the process shares it by name with the
 same source and layout, and each state remembers nothing of its library but the entries this file names at compile
 time (a handle used through the other library runs that library's entries on the same words). The bodies it calls are
 the Python images' too; their process slots (the block program caches of mamba/impl/mamba_block_program.mojo, the
@@ -153,8 +153,11 @@ from transformer.neural_entry_table import (
     NEURAL_MAMBA1_BACKWARD, NEURAL_MAMBA2_BACKWARD, NEURAL_MAMBA3_BACKWARD, NEURAL_MAMBA3_FRESH_FORWARD,
     NEURAL_MAMBA_RESERVE, NEURAL_MAMBA_RELEASE, NEURAL_MAMBA3_SESSION_FORWARD, NEURAL_MAMBA3_SESSION_BACKWARD,
     NEURAL_MAMBA3_SESSION_CLOSE, NEURAL_MAMBA3_SESSION_CREATE, NEURAL_MAMBA3_SESSION_INFO, NEURAL_MAMBA3_SESSION_CAPS,
-    MAMBA3_CAP_SESSION_PREFILL, MAMBA3_CAP_HELD_FORWARD,
+    MAMBA3_CAP_SESSION_PREFILL, MAMBA3_CAP_HELD_FORWARD, HOST_WEIGHTS_ADMITTED_OP_BIT,
 )
+# lane w80-xfmr: the CPU column's once-per-load weight refusal (`_host_admit`) and the load's epoch bump (`_load_from`)
+from transformer.checks.transformer_oracle import refuse_nonfinite
+from transformer.weight_epoch import weight_epoch_bump
 from transformer.causal_lm_entry_table import CAUSAL_LIN_QUANTIZE_INT15, CAUSAL_BLOCK_HOST_FORWARD_INT15
 from transformer.causal_lm_entry_table_sessions import (
     CAUSAL_SESSION_DECODE_CREATE, CAUSAL_SESSION_DECODE_OPEN, CAUSAL_SESSION_DECODE_OPEN15,
@@ -358,6 +361,9 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
     var config: List[Float64]            # the NEW words (Transformer: re-read at every load)
     var loaded: Bool
     var weights: List[List[Float32]]
+    # lane w80-xfmr: CPU column, a Transformer block or session: `weights` passed the non-finite refusal since they
+    # were last written (`_host_admit`; cleared by `_load_from`, copied by a session at its open)
+    var host_admitted: Bool
     var grads: List[List[Float32]]
     var reports: List[List[Float32]]     # h_last_, k_last_, v_last_, theta_last_
     var device_session: Int              # a GPU column's Transformer block session word (0: none yet)
@@ -433,6 +439,7 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
         self.config = List[Float64]()
         self.loaded = False
         self.weights = List[List[Float32]]()
+        self.host_admitted = False
         self.grads = List[List[Float32]]()
         self.reports = List[List[Float32]]()
         self.device_session = 0
@@ -502,8 +509,8 @@ comptime _GENERATIONS = 268435456
 # is tested again under the lock and refused there when a concurrent FREE of the same handle won (was: the loser
 # returned silently); the state is dropped after the unlock (as before). V5 / 5: the slot moved (generation / live from
 # the slot to the store's cell; the store became MemberStoreFixedTable[NNBlockSlot, _CHUNKS]). V4:
-# NNBlockSlot.given_flat (lane leftovers-b).
-comptime _STORE = MemberStoreFixed[NNBlockSlot, "MojolearnNNBlockMemberStoreV6", 6, "NN_BLOCK", _CHUNKS, _CHUNK, _INDEX_SPAN, _GENERATIONS]
+# NNBlockSlot.given_flat (lane leftovers-b). V7 / 7: NNBlockSlot.host_admitted (lane w80-xfmr).
+comptime _STORE = MemberStoreFixed[NNBlockSlot, "MojolearnNNBlockMemberStoreV7", 7, "NN_BLOCK", _CHUNKS, _CHUNK, _INDEX_SPAN, _GENERATIONS]
 comptime _SlotPtr = MutPointer[NNBlockSlot, MutUntrackedOrigin]
 
 
@@ -1084,6 +1091,13 @@ def _load_from(blk: _SlotPtr, given: List[MemberMatrix]) raises:
         weights.append(values^)
     _take_config(blk[], config)
     swap(blk[].weights, weights)
+    # lane w80-xfmr: new bytes. The CPU column refuses a non-finite weight at the first use after this load
+    # (`_host_admit`), as a GPU block session does at its first run after its weight key changes. The GPU session's
+    # key is (the weight addresses, the process weight epoch): bump the epoch, because the new lists may reuse the
+    # addresses of lists freed by an EARLIER load the session was keyed by (load A, forward, load B, load C at A's
+    # addresses, forward: equal addresses at an unchanged epoch kept A's device copy, unscanned). Once per load.
+    blk[].host_admitted = False
+    weight_epoch_bump()
     blk[].grads = List[List[Float32]]()
     blk[].loaded = True
     _profile_parts(blk)
@@ -1100,6 +1114,29 @@ def _require_loaded(blk: _SlotPtr) raises:
     if not blk[].loaded:
         raise Error("RuntimeError: " + nn_block_kind_name(blk[].kind) + ": its weights are not loaded (construct it "
                     + "with weights, or call load_state_dict)")
+
+
+def _host_admit(blk: _SlotPtr) raises -> Int:
+    """CPU column, a Transformer block or session (or a CausalLM layer): refuse a NaN or infinity in the weights
+    this slot hands to the host entries, ONCE per load, and answer HOST_WEIGHTS_ADMITTED_OP_BIT for the caller to OR
+    onto the entry's code (transformer/neural_entry_table.mojo), so the entry makes no pass over them per call.
+
+    Lane w80-xfmr (FOLLOWUPS w62-xfmr-weight-nan): every host forward, step and backward scanned every weight twice
+    (`transformer_host_weights_opts` -> `refuse_bad_weights`, then `transformer_block_oracle` again): 2 x (2 d_model
+    + 2 q_width d_model + 2 kv_width d_model + 3 intermediate d_model + the optional tensors) elements per call, per
+    token of a decode, per layer of a CausalLM read. The GPU column scans once, when its block session builds the
+    device weights at the first run after the weights change. Now the host column does the same: the first use after
+    `_load_from` (which clears the mark) runs the oracle's own `refuse_nonfinite` over every present tensor in the
+    state_dict order, under the same names (`nn_block_weight_names` is `refuse_nonfinite_weights`' order), so the
+    refusal a user sees is the same text at the same call; a refused block stays unmarked and refuses again at every
+    later use, as the GPU session (cleared on the failure) does. The cost: one Bool test per call."""
+    if not blk[].host_admitted:
+        var names = nn_block_weight_names(_block_kind(blk[].kind))
+        for i in range(len(blk[].weights)):  # small-loop(the block's tensors, once per load)
+            if len(blk[].weights[i]) > 0:
+                refuse_nonfinite(names[i], blk[].weights[i])
+        blk[].host_admitted = True
+    return HOST_WEIGHTS_ADMITTED_OP_BIT
 
 
 @always_inline
@@ -1335,10 +1372,13 @@ def _carried_run(blk: _SlotPtr, session_owner: _SlotPtr, st: _SlotPtr, step: Boo
     if kind == NNB_TRANSFORMER:
         var fixed15 = blk[].parts != 0
         comptime if MEMBER_ROUTE_COLUMN_HOST:
+            # lane w80-xfmr: the weights refused once per load (`_host_admit`), not per call
+            var admitted = _host_admit(blk)
             if fixed15:
-                result = entry_ref_call(_layer15_entry(), CAUSAL_BLOCK_HOST_FORWARD_INT15, addresses, words, floats)
+                result = entry_ref_call(_layer15_entry(), CAUSAL_BLOCK_HOST_FORWARD_INT15 | admitted, addresses, words,
+                                        floats)
             else:
-                result = entry_ref_call(_transformer_entry(), _T_HOST_FORWARD, addresses, words, floats)
+                result = entry_ref_call(_transformer_entry(), _T_HOST_FORWARD | admitted, addresses, words, floats)
         else:
             result = _transformer_reserved(_transformer_entry(), _transformer_session(session_owner),
                                            NEURAL_BLOCK_SESSION_FORWARD_INT15 if fixed15
@@ -1414,7 +1454,9 @@ def _fresh(blk: _SlotPtr, x: Int, y: Int, b: Int, l: Int) raises:
             for i in range(17):  # small-loop(the block options tail)
                 words.append(blk[].tail[i])
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            _ = entry_ref_call(_transformer_entry(), NEURAL_BLOCK_FORWARD_FRESH, addresses, words, List[Float64]())
+            # lane w80-xfmr: the weights refused once per load (`_host_admit`), not per call
+            _ = entry_ref_call(_transformer_entry(), NEURAL_BLOCK_FORWARD_FRESH | _host_admit(blk), addresses, words,
+                               List[Float64]())
         else:
             _ = _transformer_reserved(_transformer_entry(), _transformer_session(blk),
                                       NEURAL_BLOCK_SESSION_FORWARD_FRESH, addresses, words)
@@ -1606,7 +1648,9 @@ def _backward(blk: _SlotPtr, call: _CallPtr) raises:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var words: List[Int] = [x.b, x.l, d, blk[].n_heads, blk[].n_kv_heads, blk[].head_dim,
                                     blk[].intermediate, blk[].window]
-            _ = entry_ref_call(_transformer_entry(), NEURAL_BLOCK_BACKWARD, addresses, words, List[Float64]())
+            # lane w80-xfmr: the weights refused once per load (`_host_admit`), not per call
+            _ = entry_ref_call(_transformer_entry(), NEURAL_BLOCK_BACKWARD | _host_admit(blk), addresses, words,
+                               List[Float64]())
         else:
             # the door's GPU route: the block's session backward (op 3; bindings/neural_block_public_door.mojo
             # :1750-1771, the image publishes one entry for forward and training, so the forward's session serves it)
@@ -1790,6 +1834,7 @@ def _open_session(blk: _SlotPtr, block_word: Int, held: _Held) raises -> Int:
     var word = 0
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         session.weights = blk[].weights.copy()  # Python: "the session copies the weights ... when it opens"
+        session.host_admitted = blk[].host_admitted  # lane w80-xfmr: the same bytes; a session never rewrites them
         session.pieces = _pieces_owned(st)  # a lent state's pieces read from the caller's buffers
         session.scratch_x = List[Float32](length=st[].batch * d, fill=0.0)
         session.scratch_y = List[Float32](length=st[].batch * d, fill=0.0)

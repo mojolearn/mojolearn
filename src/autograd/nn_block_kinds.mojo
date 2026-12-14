@@ -195,7 +195,7 @@ def nbk_ints(code: Int, xargs: List[Int], i: Int, f: Float32, b: Int, length: In
 def nbk_check_fit(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN) raises:
     """A fit's refusal of a block layer it cannot train, before any work (lane audit-t2misc, 2026-12-06): the
     decoder layer's backward exists only for the default block (autograd/rules_transformer.mojo, the tape's
-    `llama backward` refusal), which a fit used to reach only after its first forward. The options record is the
+    `transformer backward` refusal), which a fit used to reach only after its first forward. The options record is the
     one the step op runs with (`nbk_ints`, the same `_tf_options` at the sample's length). Once per layer per fit."""
     if code != LAYER_TRANSFORMER_BLOCK:
         return

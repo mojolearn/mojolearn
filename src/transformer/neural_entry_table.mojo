@@ -83,6 +83,17 @@ comptime NEURAL_TABLE_LAST = 5
 # transformer-session-native, 2026-11-12); the capsule admissions still name 36
 # operations and never call it.
 comptime NEURAL_BLOCK_OPERATIONS = 37
+#: lane w80-xfmr: a bit OR-ed onto a HOST Transformer forward / backward
+#: operation code (transformer/host/native_block_dispatch.mojo
+#: `transformer_host_block_v1` ops 4, 5, 33; training/neural_host_dispatch.mojo
+#: family 2 ops 4, 33, 34). It says the caller ran the non-finite refusal of
+#: the weight bytes at these addresses once, at their load
+#: (mamba/nn_block_member.mojo `_host_admit`, the CPU column's form of the GPU
+#: block session's scan at its first use after the weights change), so the
+#: entry refuses their shapes and presence only and makes no pass over their
+#: values per call. Stripped before the operation's range check; not a code
+#: of either table (above every count).
+comptime HOST_WEIGHTS_ADMITTED_OP_BIT = 64
 # The Mamba table gained ops 44..46 (create, info, capabilities of the Mamba-3
 # prefill session registry; lane mamba3-prefill-handle, 2026-11-12); the
 # capsule admissions still name 44 operations and never call them.

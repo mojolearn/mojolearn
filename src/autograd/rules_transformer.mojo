@@ -674,7 +674,7 @@ def llama_decoder_layer_record(
     slot i11 (TF_LAYER_SLOT) and residual2 carries 1 in i10
     (TF_LAYER_OUTPUT_SLOT)."""
     if not w.opts.is_default():
-        raise Error("llama backward (autograd): only the default Llama block is recorded")
+        raise Error("transformer backward (autograd): only the default Llama block is recorded")
     var dims = fwd.dims.copy()
     dims.validate()
     var dm = dims.d_model
@@ -686,7 +686,7 @@ def llama_decoder_layer_record(
     var it = dims.intermediate
     var m = b * l
     if b != bst.b or l != bst.l:
-        raise Error("llama backward: the stage buffers do not match (B, L)")
+        raise Error("transformer backward: the stage buffers do not match (B, L)")
     # ---- leaves: the nine weights, gradients into bst
     var g_norm1 = tape.variable_into(ex, _fp(w.norm1_w), _fp(bst.dw_norm1), 1, dm)
     var g_q = tape.variable_into(ex, _fp(w.w_q), _fp(bst.dw_q), qw, dm)
@@ -831,7 +831,7 @@ def llama_decoder_layer_backward_autograd(
     comptime assert not (is_defined["MOJOLEARN_AFN_LM_BWD_EPILOGUE"]() or is_defined["MOJOLEARN_AFN26_LM_BWD_EPILOGUE"]()), "removed 2026-10-19 (lane/ag-transformer-owners, 7b6862e3d): AFN_LM_BWD_EPILOGUE (Apple FAST, MERGED-UNMEASURED opt-in) fused the gate/up and q/k/v dA fan-ins into one GEMM store inside the hand decoder-layer backward walk; the walk is deleted and the tape never carried the arm, so no path reads the define (never measured). Restore with experiments/removed/LLAMA_DECODER_LAYER_BACKWARD_HAND_WALK.patch."
     if not w.opts.is_default():
         raise Error(
-            "llama backward: only the default decoder block has a backward (RMSNorm at eps 1e-6, SwiGLU,"
+            "transformer backward: only the default decoder block has a backward (RMSNorm at eps 1e-6, SwiGLU,"
             + " full rotary at theta 10000, no biases, no qk norm, no softcap); this block's options are refused"
         )
     var dims = fwd.dims.copy()
@@ -840,16 +840,16 @@ def llama_decoder_layer_backward_autograd(
     var m = b * l
     # The hand path's refusals, before any launch.
     if l <= 0 or b <= 0 or pos0 < 0:
-        raise Error("llama backward: B and L must be positive and pos0 non-negative")
+        raise Error("transformer backward: B and L must be positive and pos0 non-negative")
     if b != bst.b or l != bst.l:
-        raise Error("llama backward: the stage buffers do not match (B, L)")
+        raise Error("transformer backward: the stage buffers do not match (B, L)")
     var s = llama_key_span(pos0, l, fwd.window)
     if s > bst.s_max:
-        raise Error(String("llama backward: pos0 + L = ") + String(s) + " exceeds the allocated s_max " + String(bst.s_max))
+        raise Error(String("transformer backward: pos0 + L = ") + String(s) + " exceeds the allocated s_max " + String(bst.s_max))
     if len(d_out) != m * dm:
-        raise Error(String("llama backward: d_out has ") + String(len(d_out)) + " elements and [B, L, d_model] wants " + String(m * dm))
+        raise Error(String("transformer backward: d_out has ") + String(len(d_out)) + " elements and [B, L, d_model] wants " + String(m * dm))
     if len(x_dev) < m * dm:
-        raise Error(String("llama backward: x_dev holds ") + String(len(x_dev)) + " floats and the block input [B, L, d_model] wants " + String(m * dm))
+        raise Error(String("transformer backward: x_dev holds ") + String(len(x_dev)) + " floats and the block input [B, L, d_model] wants " + String(m * dm))
     # A traced or materialized call keeps the entry copy (stages 0-1 hold the
     # gradient as the card names them) and refuses a non-finite d_out before
     # any card is recorded, as the hand walk did.
@@ -869,7 +869,9 @@ def llama_decoder_layer_backward_autograd(
         ex.sync()
         var bad = scan.result_after_sync()
         if bad >= 0:
-            raise Error(String("llama backward: NaN or infinity in d_residual2 at flat index ") + String(bad) + " REFUSED")
+            # lane w80-xfmr: the host column's prefix and words around the class ("transformer: ... in d_residual2 at
+            # flat index N REFUSED"); the deferred scan does not read the word back, so it cannot say NaN or infinity
+            raise Error(String("transformer: NaN or infinity in d_residual2 at flat index ") + String(bad) + " REFUSED")
     else:
         # the hand walk's synchronous refusal, word for word (NaN vs infinity)
         bwd_refuse_nonfinite_d_out(ctx, d_out)
@@ -895,7 +897,7 @@ def llama_decoder_layer_backward(
     """`llama_decoder_layer_backward_autograd` with d(residual2) given as a
     host list `[B*L*d_model]`: uploads it, runs the layer backward and waits."""
     if len(d_out) != b * l * fwd.dims.d_model:
-        raise Error("llama backward: d_out does not match [B, L, d_model]")
+        raise Error("transformer backward: d_out does not match [B, L, d_model]")
     var d_in = _upload(ctx, d_out)
     llama_decoder_layer_backward_autograd(ctx, bst, fwd, w, cos_tab, sin_tab,
         x_dev, d_in, b, l, pos0, trace, prefix, materialize)

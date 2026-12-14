@@ -7,10 +7,13 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from transformer.block_options import BLOCK_OPTION_ADDRS, BLOCK_OPTION_PARAMS, BlockOptions
 from transformer.transformer_host_binding_impl import _run_forward, _backward_run
 from core.shared_slot import SharedSlot
-from transformer.neural_entry_table import NEURAL_BLOCK_OPERATIONS
+from transformer.neural_entry_table import NEURAL_BLOCK_OPERATIONS, HOST_WEIGHTS_ADMITTED_OP_BIT
 
 
-def transformer_host_block_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+def transformer_host_block_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64],
+                                     weights_admitted: Bool = False) raises -> Int:
+    """`weights_admitted`: the caller set HOST_WEIGHTS_ADMITTED_OP_BIT on the code (the C member, once per load:
+    transformer/neural_entry_table.mojo); ops 4, 5 and 33 then refuse the weights' shapes only."""
     if len(f) != 0:
         raise Error("Transformer host provider: unexpected floating scalars")
     # TOMBSTONE: TRANSFORMER_FORWARD_TAPE_API (DELETED: superseded by the attention step op and the tape rule, lane x6) deleted 2026-11-09 by e49d0ee90d; code recoverable at 4f41e3d67d.
@@ -29,7 +32,8 @@ def transformer_host_block_operation(op: Int, a: List[Int], p: List[Int], f: Lis
             if i != 7 and raw[i] == 0:
                 raise Error("transformer_forward: null buffer address")
         var opts = BlockOptions.from_params(p, 10)
-        return _run_forward(raw, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], True, opts)
+        return _run_forward(raw, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], True, opts,
+                            weights_admitted)
     if op == 5:
         if len(a) != 21 or len(p) != 8:
             raise Error("transformer backward: expected 21 addresses and eight scalars")
@@ -38,7 +42,7 @@ def transformer_host_block_operation(op: Int, a: List[Int], p: List[Int], f: Lis
                 raise Error("transformer backward: null buffer address")
         if p[0] <= 0 or p[1] <= 0 or p[2] <= 0:
             raise Error("transformer backward: B, L and d_model must be positive")
-        _backward_run(a, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7])
+        _backward_run(a, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], weights_admitted)
         return 0
     if op != 4:
         raise Error("Transformer host training provider: unavailable operation")
@@ -57,13 +61,17 @@ def transformer_host_block_operation(op: Int, a: List[Int], p: List[Int], f: Lis
     for i in range(BLOCK_OPTION_ADDRS):  # small-loop(optional weight tail)
         expanded.append(raw[11 + i])
     var opts = BlockOptions.from_params(p, 8)
-    return _run_forward(expanded, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[1], 0, p[7], False, opts)
+    return _run_forward(expanded, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[1], 0, p[7], False, opts,
+                        weights_admitted)
 
 
 def transformer_host_block_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                           result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
-        if op < 0 or op >= NEURAL_BLOCK_OPERATIONS or na < 0 or na > 25 or np < 0 or np > 28 or nf < 0 or nf > 2 or result == 0:
+        # lane w80-xfmr: the admitted bit first (above every code), then the code's range
+        var admitted = op >= 0 and (op & HOST_WEIGHTS_ADMITTED_OP_BIT) != 0
+        var code = op - HOST_WEIGHTS_ADMITTED_OP_BIT if admitted else op
+        if code < 0 or code >= NEURAL_BLOCK_OPERATIONS or na < 0 or na > 25 or np < 0 or np > 28 or nf < 0 or nf > 2 or result == 0:
             raise Error("transformer host provider: invalid descriptor span or operation")
         var a = native_descriptor_words(aa, na)
         var p = native_descriptor_words(pp, np)
@@ -73,7 +81,8 @@ def transformer_host_block_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         var f = List[Float64]()
         for i in range(nf):  # small-loop(at most two admitted floating scalars)
             f.append(raw[i])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = transformer_host_block_operation(op, a, p, f)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = transformer_host_block_operation(
+            code, a, p, f, admitted)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)
