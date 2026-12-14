@@ -1055,7 +1055,11 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
                                               ints ? MOJOLEARN_DTYPE_I32
                                                    : bools ? MOJOLEARN_DTYPE_BOOL32
                                                    : (LOGICAL(bits)[i] == TRUE ? MOJOLEARN_DTYPE_I64 : MOJOLEARN_DTYPE_F64),
-                                              ints ? MOJOLEARN_STRIDED_INT_NA : 0, rank, ext,
+                                              /* audit w64a-admission: a logical value's NA (INT_MIN, the same
+                                               * word) is flagged as an integer's is, so the core refuses it where
+                                               * whole numbers are read and reads NaN where floats are; unflagged it
+                                               * was the integer -2^31 (nonzero: TRUE in a bools mask) */
+                                              (ints || bools) ? MOJOLEARN_STRIDED_INT_NA : 0, rank, ext,
                                               (ints || bools) ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
             out->tuples[i] = (const double *)(const void *)d;
             out->integers[i] = (int64_t)XLENGTH(tv);
