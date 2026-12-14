@@ -17,6 +17,7 @@ from core.result_array import RESULT_DTYPE_TEXT, RESULT_SHARED_TABLE
 from core.member_dtypes import MEMBER_COLS_ZERO_WIDTH
 from capi.capi_abi import CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS
 from capi.capi_error import capi_error_set
+from core.text_utf8 import text_admitted  # the core's one text rule where a caller's text enters (as the C root's `_c_text`)
 
 comptime _RANK_MAX = 8  # core/function_call.mojo FUNCTION_RANK_MAX: the axes a RESULT field's shape answers
 comptime _RESULT_FIELD_WORDS = 15  # capi/mojolearn_core.h MOJOLEARN_RESULT_FIELD_WORDS (lane w8-core: 14 -> 15, the unit)
@@ -46,7 +47,9 @@ def _put_or_skip(address: Int, value: Int):
 
 
 def _c_text(address: Int) -> String:
-    """The NUL-terminated UTF-8 text at `address` (a caller's const char*), copied once."""
+    """The NUL-terminated text at `address` (a caller's const char*), copied once and made valid UTF-8 where it enters
+    (core/text_utf8.mojo `text_admitted`, the C root's `_c_text` rule: agent task w281, the merge had left this copy on
+    the old unchecked body)."""
     var bytes = List[UInt8]()
     if address == 0:
         return String("")
@@ -55,9 +58,7 @@ def _c_text(address: Int) -> String:
     while src[i] != 0:  # small-loop(the bytes of one field name, once per read)
         bytes.append(src[i])
         i += 1
-    var result = String(StringSlice(unsafe_from_utf8=Span(bytes)))
-    _ = len(bytes)
-    return result
+    return text_admitted(bytes^)
 
 
 def _copy_text(text: String, buf: Int, cap: Int):
