@@ -73,7 +73,8 @@ def fsum(values: List[Float64]) -> Float64:
         if n > 0 and ((lo < Float64(0.0) and partials[n - 1] < Float64(0.0)) or (
             lo > Float64(0.0) and partials[n - 1] > Float64(0.0)
         )):
-            var y = lo * Float64(2.0)
+            # w95-census-c (2026-12-14): pinned (exact either way; census sites tsne_init_y0, ann_ops_host_run)
+            var y = identical_mul64(lo, Float64(2.0))
             var x = hi + y
             var yr = x - hi
             if y == yr:
