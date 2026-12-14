@@ -1969,7 +1969,49 @@ static glue_entry *bind_twin(glue_call *c) {
 
 /* THE WORDS OF A DIFFERENCE: the recorded call of the same function nearest to this one (most leading arguments
  * equal, the same state first), and its first argument that differs */
+/* a token with every state token of the twins in `cands` (and the unbound placeholder "S#<handle>@") written "S*@"
+ * (a fresh copy): the words of a difference compare an unbound twin's call as if bound to any of its candidates */
+static char *twin_norm(const char *s, int64_t handle, const int64_t *cands, int n) {
+    glue_sb b = {0};
+    const char *p = s;
+    while (*p) {
+        if (*p == 'S' && (p[1] == '#' || (p[1] >= '0' && p[1] <= '9'))) {
+            const char *q = p + 1 + (p[1] == '#');
+            char *end = NULL;
+            long long v = strtoll(q, &end, 10);
+            if (end != q && *end == '@') {
+                int hit = p[1] == '#' ? v == handle : 0;
+                for (int i = 0; !hit && p[1] != '#' && i < n; ++i) hit = cands[i] == v;
+                if (hit) {
+                    sb_str(&b, "S*@");
+                    p = end + 1;
+                    continue;
+                }
+            }
+        }
+        sb_raw(&b, p, 1);
+        ++p;
+    }
+    return b.p ? b.p : strdup("");
+}
+
 static char *difference(glue_call *c) {
+    /* (w120b: an unbound twin's call, "S#<handle>@<epoch>", differed from every recorded call in its FIRST token, so the
+     * words named the state, never the argument that really differed: 87 of the first execution's mismatches) */
+    int64_t *cands = NULL;
+    int ncands = 0;
+    int64_t pending = c->pending;
+    if (pending != 0) {
+        LOCK();
+        sinst *s = (sinst *)imap_get(&g_states, pending);
+        if (s != NULL && s->ncands > 0) {
+            cands = (int64_t *)malloc(sizeof(int64_t) * (size_t)s->ncands);
+            if (cands == NULL) abort();
+            memcpy(cands, s->cands, sizeof(int64_t) * (size_t)s->ncands);
+            ncands = s->ncands;
+        }
+        UNLOCK();
+    }
     glue_sb w = {0};
     int k = 0;
     while (k < g_nfns && strcmp(g_fns[k].canon, c->canon) != 0) ++k;
@@ -1977,6 +2019,7 @@ static char *difference(glue_call *c) {
     if (k == g_nfns) {
         sb_str(&w, "the C reference made no call of this function (an adapter's own call: make the C runner or the "
                    "recorder's probes ask it, or ask what the C runner asks)");
+        free(cands);
         return w.p;
     }
     glue_entry *best = NULL;
@@ -1986,6 +2029,12 @@ static char *difference(glue_call *c) {
         for (int i = 0;; ++i) {
             char *a = nth_token(sb_cstr(&c->key), i), *b = nth_token(e->key, i);
             int eq = a && b && strcmp(a, b) == 0;
+            if (!eq && a && b && ncands > 0) {
+                char *na = twin_norm(a, pending, cands, ncands), *nb = twin_norm(b, pending, cands, ncands);
+                eq = strcmp(na, nb) == 0;
+                free(na);
+                free(nb);
+            }
             free(a);
             free(b);
             if (!eq) break;
@@ -2017,6 +2066,7 @@ static char *difference(glue_call *c) {
     }
     free(a);
     free(b);
+    free(cands);
     return w.p;
 }
 
