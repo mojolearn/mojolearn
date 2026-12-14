@@ -9138,4 +9138,33 @@ mod stub_forms_handles {
         model.release().unwrap();
         assert_eq!(counts(), (live, doubles), "not freed exactly once");
     }
+
+    fn last_record() -> String {
+        match call_function("stub.last", &[], &[]).unwrap().get("call") {
+            Some(FunctionOutput::Text(t)) => t.clone(),
+            other => panic!("stub.last answered {other:?}"),
+        }
+    }
+
+    /// THE VERIFY'S FORMS: the verify entry sends every lane and the tamper flag as given and reads every row of the
+    /// report and of the coverage (the stub's canned two-lane report; nothing is verified).
+    #[test]
+    fn stub_forms_the_verify_call_and_its_rows() {
+        let fields = [c"lane", c"kind", c"outcome", c"digest", c"expected", c"text"];
+        for (flags, outcome) in [(0i64, [0i64, 0]), (sys::MOJOLEARN_VERIFY_FLAG_TAMPER, [0, 1])] {
+            let cols = verify_columns(false, flags, &fields).unwrap();
+            assert!(last_record().starts_with(&format!("verify_run lane=-1 flags={flags}")), "{}", last_record());
+            assert_eq!(cols.len(), 6);
+            match (&cols[0], &cols[2]) {
+                (VerifyColumn::Texts(lanes), VerifyColumn::Ints(got)) => {
+                    assert_eq!(lanes, &["StubEstimator".to_owned(), "stub.function".to_owned()]);
+                    assert_eq!(got.as_slice(), &outcome);
+                }
+                other => panic!("the report's columns: {other:?}"),
+            }
+        }
+        let cov = verify_columns(true, 0, &[c"name", c"lane"]).unwrap();
+        assert!(last_record().starts_with("verify_coverage"));
+        assert!(matches!(&cov[0], VerifyColumn::Texts(n) if n == &["StubEstimator".to_owned()]));
+    }
 }

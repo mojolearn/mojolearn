@@ -2056,6 +2056,69 @@ int64_t mojolearn_estimator_param_names(int64_t state, int64_t deep, char *buf, 
 }
 
 /* get_params as the core writes it: one field per key (an int I64, a float F64, a bool BOOL, a text TEXT, None NONE) */
+/* THE VERIFY'S FORMS: mojolearn_verify_run answers a canned two-lane report in the header's row form (the manifest's
+ * "verify_report" fields: lane, kind, outcome, digest, expected, text, one element per lane), its second lane DIFFERS
+ * under MOJOLEARN_VERIFY_FLAG_TAMPER, and records "verify_run lane=<l> flags=<f>" (stub_last_call and stub.last), so a
+ * forms case checks that each adapter's verify entry passes the lane and the tamper flag and reads every row.
+ * mojolearn_verify_coverage answers one canned row of the "verify_coverage" fields. Nothing is verified. */
+static void verify_texts(fieldlist *L, const char *name, const char *a, const char *b) {
+    const char *v[2] = {a, b};
+    fl_texts(L, name, v, 2, 0);
+}
+
+int64_t mojolearn_verify_run(int64_t lane, int64_t flags, int64_t *result) {
+    if (result == NULL) return stub_fail(2, "mojolearn_verify_run: result must not be NULL");
+    *result = 0;
+    sbuf rec = {0};
+    sb_add(&rec, "verify_run lane=%lld flags=%lld\n", (long long)lane, (long long)flags);
+    keep_last(&rec);
+    keep_text(&g_member, &g_member_len, &rec);
+    free(rec.p);
+    if (flags != 0 && flags != MOJOLEARN_VERIFY_FLAG_TAMPER) {
+        return stub_fail(1, "ValueError: mojolearn_verify_run: flags %lld is no verify flag", (long long)flags);
+    }
+    const int tamper = flags == MOJOLEARN_VERIFY_FLAG_TAMPER;
+    static const char a64[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    static const char b64[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    fieldlist L = {0};
+    verify_texts(&L, "lane", "StubEstimator", "stub.function");
+    const int64_t kinds[2] = {MOJOLEARN_VERIFY_KIND_ESTIMATOR, MOJOLEARN_VERIFY_KIND_FUNCTION};
+    const int64_t outcomes[2] = {MOJOLEARN_VERIFY_OUTCOME_MATCHED,
+                                 tamper ? MOJOLEARN_VERIFY_OUTCOME_DIFFERS : MOJOLEARN_VERIFY_OUTCOME_MATCHED};
+    fl_vector(&L, "kind", MOJOLEARN_DTYPE_I64, 2, kinds);
+    fl_vector(&L, "outcome", MOJOLEARN_DTYPE_I64, 2, outcomes);
+    verify_texts(&L, "digest", a64, tamper ? b64 : a64);
+    verify_texts(&L, "expected", a64, a64);
+    verify_texts(&L, "text", "", tamper ? "stub tamper" : "");
+    *result = mint(&L);
+    return 0;
+}
+
+int64_t mojolearn_verify_coverage(int64_t *result) {
+    if (result == NULL) return stub_fail(2, "mojolearn_verify_coverage: result must not be NULL");
+    *result = 0;
+    sbuf rec = {0};
+    sb_add(&rec, "verify_coverage\n");
+    keep_last(&rec);
+    keep_text(&g_member, &g_member_len, &rec);
+    free(rec.p);
+    fieldlist L = {0};
+    const char *name[1] = {"StubEstimator"};
+    const char *empty[1] = {""};
+    const int64_t zero[1] = {0}, one[1] = {1};
+    fl_texts(&L, "name", name, 1, 0);
+    fl_vector(&L, "kind", MOJOLEARN_DTYPE_I64, 1, zero);
+    fl_vector(&L, "lane", MOJOLEARN_DTYPE_I64, 1, one);
+    fl_vector(&L, "fixture", MOJOLEARN_DTYPE_I64, 1, one);
+    fl_vector(&L, "digest", MOJOLEARN_DTYPE_I64, 1, one);
+    fl_vector(&L, "reference", MOJOLEARN_DTYPE_I64, 1, one);
+    fl_texts(&L, "why", empty, 1, 0);
+    fl_vector(&L, "covered", MOJOLEARN_DTYPE_I64, 1, one);
+    fl_texts(&L, "covered_by", name, 1, 0);
+    *result = mint(&L);
+    return 0;
+}
+
 int64_t mojolearn_estimator_get_params(int64_t state, int64_t deep, int64_t *result) {
     (void)deep;
     if (result == NULL) return stub_fail(2, "mojolearn_estimator_get_params: result must not be NULL");
