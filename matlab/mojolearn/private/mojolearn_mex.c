@@ -137,9 +137,9 @@ ML_ENTRIES(ML_DECLARE)
 #undef ML_DECLARE
 
 static void *g_lib = NULL;              /* the core library, never closed */
-static char g_lib_name[ML_NAME_CAP];    /* its name (mojolearn_core, or mojolearn_core_<target>_<mode>) */
+static char *g_lib_name = NULL;         /* its name (mojolearn_core, or mojolearn_core_<target>_<mode>), held whole */
 static char g_lib_path[ML_PATH_CAP];    /* its path */
-static char g_use[ML_NAME_CAP];         /* the name `use` chose before the load ("" none) */
+static char *g_use = NULL;              /* the name `use` chose before the load (NULL none), held whole */
 
 /* ---- what an error would leak: the core handles THIS COMMAND holds that no MATLAB value owns yet ----------------
  * mexErrMsgIdAndTxt does not return: mxMalloc'd scratch and unreturned mxArrays are reclaimed by MATLAB, but a core
@@ -163,6 +163,17 @@ static int64_t *g_held = NULL;          /* (family, state) pairs this command ho
 static size_t g_held_n = 0, g_held_cap = 0;
 
 static void ml_fail(const char *fmt, ...); /* below, with the errors */
+
+/* a process-lifetime copy of a name of any length (malloc, never mxMalloc: it outlives the command); the old copy
+ * freed. No length cap: the core reads NUL-ended names whole. */
+static char *ml_keep_name(char *old, const char *name) {
+    size_t n = strlen(name);
+    char *kept = (char *)malloc(n + 1);
+    if (kept == NULL) ml_fail("MemoryError: mojolearn: no memory for a library name of %zu bytes", n);
+    memcpy(kept, name, n + 1);
+    free(old);
+    return kept;
+}
 
 /* lane adopt-r-matlab: the pairs live in malloc'd memory kept across commands (was mxMalloc'd per command): a command
  * that leaves the MEX without returning and without this file's error path (an mxMalloc / mxCreate* that fails aborts
@@ -459,27 +470,8 @@ static void ml_load_error(const char *why) {
             "(mojolearn_core_<target>_<identical|fast>), or rebuild with build_mojolearn; see matlab/README.md", why);
 }
 
-/* mojolearn_core, or mojolearn_core_<target>_<identical|fast> with target metal | sm_<digits> | gfx<digits> (the
- * library names tools/ops/capi_build.sh writes; the same rule as the Julia and ctypes adapters). */
-static int ml_valid_name(const char *name) {
-    const char *base = "mojolearn_core";
-    size_t nb = strlen(base);
-    if (strncmp(name, base, nb) != 0) return 0;
-    const char *p = name + nb;
-    if (*p == '\0') return 1;
-    if (*p++ != '_') return 0;
-    if (!strncmp(p, "metal_", 6)) {
-        p += 6;
-    } else if (!strncmp(p, "sm_", 3) || !strncmp(p, "gfx", 3)) {
-        p += 3;
-        const char *d = p;
-        while (*p >= '0' && *p <= '9') p++;
-        if (p == d || *p++ != '_') return 0;
-    } else {
-        return 0;
-    }
-    return !strcmp(p, "identical") || !strcmp(p, "fast");
-}
+/* (the library-name pattern `ml_valid_name` and its 128-byte cap are deleted: the selector refuses a name that is no
+ * installed library, naming the installed ones, adapters/select/mojolearn_select.c `sel_choose` rule 1) */
 
 static void *ml_dlopen(const char *path) {
     /* RTLD_NOW | RTLD_LOCAL: the flags the known-good loaders use for the same libraries (R's dyn.load, the Julia and
@@ -501,7 +493,7 @@ static void *ml_dlopen(const char *path) {
  * choice wins: Model.use(target, mode), else MOJOLEARN_LIB_NAME; else the installed identical GPU library whose device
  * is present; else the CPU library; else an error), through libmojolearn_select in the library directory. */
 static const char *ml_choose(const char *libdir, const char *explicit_name) {
-    static char chosen[ML_NAME_CAP + 4096];
+    static char chosen[4096]; /* the selector's answer: a library name, or its refusal text */
     char path[ML_PATH_CAP];
     snprintf(path, sizeof path, "%s/libmojolearn_select%s", libdir, ML_EXT);
     if (!ml_file(path)) return (explicit_name && explicit_name[0]) ? explicit_name : "mojolearn_core";
@@ -515,13 +507,7 @@ static const char *ml_choose(const char *libdir, const char *explicit_name) {
 
 static void ml_load(void) {
     if (g_lib != NULL) return;
-    const char *explicit_name = g_use[0] ? g_use : getenv("MOJOLEARN_LIB_NAME");
-    if (explicit_name && explicit_name[0] && (!ml_valid_name(explicit_name) || strlen(explicit_name) >= ML_NAME_CAP)) {
-        char why[ML_NAME_CAP + 160];
-        snprintf(why, sizeof why, "'%.*s' is not a core library name (mojolearn_core, or "
-                 "mojolearn_core_<target>_<identical|fast>)", ML_NAME_CAP, explicit_name);
-        ml_load_error(why);
-    }
+    const char *explicit_name = (g_use && g_use[0]) ? g_use : getenv("MOJOLEARN_LIB_NAME");
     const char *libdir = getenv("MOJOLEARN_LIB_DIR");
     if (libdir == NULL || libdir[0] == '\0') libdir = ML_DEFAULT_LIB_DIR;
     if (libdir[0] == '\0') ml_load_error("MOJOLEARN_LIB_DIR is not set and the MEX was built without one");
@@ -569,7 +555,7 @@ static void ml_load(void) {
         ml_fail("mojolearn: %s was built from estimator schema %lld but this MEX's header from schema %lld: rebuild the "
                 "library and the MEX from one checkout", path, (long long)hash, (long long)MOJOLEARN_SCHEMA_HASH);
     }
-    snprintf(g_lib_name, sizeof g_lib_name, "%s", name);
+    g_lib_name = ml_keep_name(g_lib_name, name);
     snprintf(g_lib_path, sizeof g_lib_path, "%s", path);
     g_lib = lib;
     mexLock();  /* models hold handles of this library: the MEX (and its entry table) stays for the process */
@@ -2758,10 +2744,7 @@ static void cmd_use(ML_ARGS) {
         }
         return;
     }
-    if (name[0] != '\0' && !ml_valid_name(name)) {
-        ml_fail("'%s' is not a core library name (mojolearn_core, or mojolearn_core_<target>_<identical|fast>)", name);
-    }
-    snprintf(g_use, sizeof g_use, "%s", name);
+    g_use = ml_keep_name(g_use, name);
 }
 
 /* The loaded library's column: struct device, vendor, numeric_mode, library (its name), path. */

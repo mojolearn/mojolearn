@@ -103,6 +103,19 @@ end
 function t_library()
 rec = echo();
 check(strncmp(rec, 'function stub.echo', 18), rec);
+% a library name of any length and form is held whole and handed to the selector unchecked (no pattern, no 128-byte
+% cap of the gateway's own); once a library is loaded the session's one-library rule answers, naming the whole name
+long = ['mojolearn_core_' repmat('x', 1, 300)];
+try
+    mojolearn.internal.mojolearn_mex('use', long);
+    check(false, 'a second library name was taken after the load');
+catch err
+    check(~isempty(strfind(err.message, long)), err.message);
+    check(isempty(strfind(err.message, 'is not a core library name')), err.message);
+end
+global ML_FORMS_OMITTED
+ML_FORMS_OMITTED{end + 1} = ['t_library: an explicit library name refused by the selector needs a session that has ' ...
+                             'not loaded a library yet (this test loads the stub once)'];
 end
 
 function t_arrays_sent()
