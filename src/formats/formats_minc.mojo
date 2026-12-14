@@ -33,6 +33,10 @@ WRITE: nibabel writes no MINC file; write_nifti's targets are unchanged (a `.mnc
 CARE: once per file: one read (one inflate for `.mnc.gz`), one header / object parse, the image's chunks inflated in
 parallel (core/hdf5_data.mojo), one parallel pass writing every voxel. State: none."""
 from std.math import isfinite
+# contraction census (lane w95-census-d, 2026-12-14; cpc1-0018: _scaling 1/0, _volume 1/0 through mi_minc_affine, and
+# its voxel task 1/0): the products that feed an add or a subtract are pinned (two roundings, numpy's); bits change on
+# every column together (host code)
+from checks.numerics import pinned_mul_f64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from formats.hdf5_file import H5File, H5_UNDEF, h5_from_bytes, H5T_FIXED, H5T_FLOAT
@@ -158,7 +162,7 @@ def _scaling(mut m: _Minc, valid: List[Float64], has_valid: Bool, max_names: Lis
     for s in range(slots):  # small-loop(the scale positions: one per slice at most)
         var slope = (imax[s] - imin[s]) / (dmax - dmin)
         m.slopes.append(slope)
-        m.inters.append(imin[s] - dmin * slope)
+        m.inters.append(imin[s] - pinned_mul_f64(dmin, slope))
 
 
 def _volume(path: String, m: _Minc, src: Int, tag: String) raises -> NiftiFile:
@@ -261,7 +265,9 @@ def _volume(path: String, m: _Minc, src: Int, tag: String) raises -> NiftiFile:
             if scaled:
                 var s = j // inner
                 var c = min(max(v, dmin), dmax)
-                var y = c * _F64P(unsafe_from_address=slopes_at)[s]
+                # contraction census (closure$_volume::task 1/0): the pinned product, then the add (numpy's
+                # clip * slope + inter); one instruction, the loop scatters to e and is not vectorized
+                var y = pinned_mul_f64(c, _F64P(unsafe_from_address=slopes_at)[s])
                 v = y + _F64P(unsafe_from_address=inters_at)[s]
             if wide:
                 _F64P(unsafe_from_address=dst)[e] = v
