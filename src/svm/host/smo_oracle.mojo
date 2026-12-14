@@ -94,6 +94,7 @@ from svm.impl.svm_parameter import (
     KERNEL_RBF,
     KERNEL_TANH,
     KernelParams,
+    SVM_NAN_FIT_REFUSAL,
     SvmParameter,
 )
 
@@ -1216,7 +1217,7 @@ def smo_oracle_fit[
         if diff < tol:
             keep_going = False
         if _isnan[dt](diff):
-            raise Error("SMO error: NaN found during fitting (oracle).")
+            raise Error(SVM_NAN_FIT_REFUSAL)
         n_iter += inner
         n_outer_iter += 1
         if (max_iter != -1 and n_iter >= max_iter) or n_outer_iter >= max_outer_iter:

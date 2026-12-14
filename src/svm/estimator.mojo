@@ -206,11 +206,8 @@ def svc_fit_host(
             + String(n_rows)
         )
     var kp = _kernel_params(kernel, gamma, degree, coef0)
-    if kernel == KERNEL_PRECOMPUTED and n_cols != n_rows:
-        raise Error(
-            "svm: kernel='precomputed' needs the square n x n kernel matrix"
-            " as X, got " + String(n_rows) + " x " + String(n_cols)
-        )
+    # The kernel='precomputed' square-X refusal is the fit entry's own
+    # (`check_kernel_shape`, svm/impl/svm_parameter.mojo), made once there.
     var param = SvmParameter.default()
     param.C = C
     param.tol = tol
@@ -291,11 +288,8 @@ def svc_fit_host_borrowed(
             + String(n_rows)
         )
     var kp = _kernel_params(kernel, gamma, degree, coef0)
-    if kernel == KERNEL_PRECOMPUTED and n_cols != n_rows:
-        raise Error(
-            "svm: kernel='precomputed' needs the square n x n kernel matrix"
-            " as X, got " + String(n_rows) + " x " + String(n_cols)
-        )
+    # The kernel='precomputed' square-X refusal is the fit entry's own
+    # (`check_kernel_shape`, svm/impl/svm_parameter.mojo), made once there.
     var param = SvmParameter.default()
     param.C = C
     param.tol = tol
@@ -595,11 +589,8 @@ def svr_fit_host_borrowed(
             + String(n_rows)
         )
     var kp = _kernel_params(kernel, gamma, degree, coef0)
-    if kernel == KERNEL_PRECOMPUTED and n_cols != n_rows:
-        raise Error(
-            "svm: kernel='precomputed' needs the square n x n kernel matrix"
-            " as X, got " + String(n_rows) + " x " + String(n_cols)
-        )
+    # The kernel='precomputed' square-X refusal is the fit entry's own
+    # (`check_kernel_shape`, svm/impl/svm_parameter.mojo), made once there.
     var param = SvmParameter.default()
     param.C = C
     param.tol = tol

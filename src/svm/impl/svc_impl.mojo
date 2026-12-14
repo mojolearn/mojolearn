@@ -60,6 +60,7 @@ from svm.impl.svm_parameter import (
     SvmModel,
     SvmParameter,
     check_finite_list,
+    check_kernel_shape,
     check_rung1_scope,
 )
 
@@ -160,6 +161,7 @@ def svc_fit(
     if len(x_host) != n_rows * n_cols or len(labels_host) != n_rows:
         raise Error("svc_fit: x / labels sizes do not match n_rows x n_cols")
     check_rung1_scope(param, kp, has_sample_weight)
+    check_kernel_shape(kp, n_rows, n_cols)
     # DEVIATION 636 (row 39, FACT 2): no NaN/inf may enter; see svm_parameter.mojo
     check_finite_list(x_host, "X")
     var model = _svc_label_model(labels_host, n_rows, n_cols, param, kp, card)
@@ -237,6 +239,7 @@ def svc_fit_borrowed(
     if x_addr == 0 and not fold.active():
         raise Error("svc_fit: X has a null address")
     check_rung1_scope(param, kp, False)
+    check_kernel_shape(kp, n_rows, n_cols)
     # TOMBSTONE: check_finite_device on the fit X (synchronising first-non-finite scan, DEVIATION 636 text) removed 2026-11-09 by lane a8a-device-x-fit-svm-gp-krr; recoverable at 0ce88411d3 (docs/TOMBSTONES.md).
     var qx = svm_fit_device_x(ctx, x_addr, fold, n_rows, n_cols, kp, scale_gamma)
     var model = _svc_label_model(labels_host, n_rows, n_cols, param, kp, card)
