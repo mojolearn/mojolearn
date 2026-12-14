@@ -11,10 +11,11 @@ this module and compiles no store. core/result_store.mojo imports every name bac
 finds them where they were. The structs' fields, their order and their constructors are as they were: a result a
 unit builds and another library reads has the same layout.
 
-What this module imports is core/member_abi.mojo (dtype words and THE ONE DTYPE TABLE) and nothing else; it must stay
-so. tools/ops/check_capi_header.py compares the form words below with the C header's.
+What this module imports is core/member_dtypes.mojo (dtype words and THE ONE DTYPE TABLE, a leaf that imports nothing;
+2026-12-14: was core/member_abi.mojo, which re-exports the same names) and nothing else; it must stay so.
+tools/ops/check_capi_header.py compares the form words below with the C header's.
 """
-from core.member_abi import MEMBER_I64, MEMBER_DTYPE_MASK, member_dtype_bytes
+from core.member_dtypes import MEMBER_I64, MEMBER_DTYPE_MASK, member_dtype_bytes
 
 #: Or-ed into a dst dtype word: the caller's buffer is column-major (core/member_host_door.mojo
 #: MEMBER_LAYOUT_COLUMN_MAJOR, capi MOJOLEARN_LAYOUT_COLUMN_MAJOR; the same word, restated so this light file

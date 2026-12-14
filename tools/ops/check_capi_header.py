@@ -78,6 +78,9 @@ LIBRARY = "capi/mojolearn_core_capi.mojo"
 SOURCES = {
     "families": "core/member_families.mojo",
     "abi": "core/member_abi.mojo",
+    # the dtype words and MEMBER_COLS_ZERO_WIDTH, moved unchanged out of core/member_abi.mojo into their leaf
+    # (2026-12-14; member_abi imports them back)
+    "dtypes": "core/member_dtypes.mojo",
     "device": "core/device_route.mojo",
     "capi": "capi/capi_abi.mojo",
     "schema": "core/member_schema_types.mojo",
@@ -265,7 +268,7 @@ def mojo_name(define):
              "MOJOLEARN_CALL_FORM_DST": ("present_entry", "PRESENT_CALL_DST"),
              "MOJOLEARN_CALL_FORM_RESULT": ("present_entry", "PRESENT_CALL_RESULT"),
              # parity-api (2026-12-09, ABI 15 addition): a sizing answer of ZERO columns (an (n, 0) output)
-             "MOJOLEARN_COLS_ZERO_WIDTH": ("abi", "MEMBER_COLS_ZERO_WIDTH"),
+             "MOJOLEARN_COLS_ZERO_WIDTH": ("dtypes", "MEMBER_COLS_ZERO_WIDTH"),
              "MOJOLEARN_VALUE_TREE": ("tree", "SCHEMA_VALUE_TREE"),
              "MOJOLEARN_VALUE_STRIDED": ("capi", "CAPI_VALUE_STRIDED"),
              # (thin-core audit 2026-12-09: MOJOLEARN_VALUE_FOLD_PAIRS deleted; explicit folds are a TREE)
@@ -316,7 +319,7 @@ def mojo_name(define):
             return key, target + define[len(prefix):]
     for prefix, key, target in (("MOJOLEARN_VENDOR_", "device", "VENDOR_"),("MOJOLEARN_FAMILY_", "families", "MEMBER_FAMILY_"),
                                 ("MOJOLEARN_OP_", "abi", "MEMBER_OP_"),
-                                ("MOJOLEARN_DTYPE_", "abi", "MEMBER_"),
+                                ("MOJOLEARN_DTYPE_", "dtypes", "MEMBER_"),
                                 ("MOJOLEARN_BLOCK_", "abi", "MEMBER_BLOCK_"),
                                 ("MOJOLEARN_CAN_", "abi", "MEMBER_CAN_"),
                                 ("MOJOLEARN_DEVICE_", "device", "DEVICE_"),
