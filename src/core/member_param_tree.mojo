@@ -801,7 +801,10 @@ def _value_nodes(mut exact: List[Int64], mut numbers: List[Float64], mut texts: 
     elif v.kind == SCHEMA_VALUE_DICT:
         var text_keys = len(v.keys) > 0
         var count = len(v.keys) if text_keys else len(v.numbers) // 2
-        _node(exact, numbers, texts, TREE_DICT, count, 0, 0.0, String(""))
+        # lane w80a-r: an R grid's candidate dict answers its NAMES mark as it was given (word 2 = 1,
+        # `tree_node_value`'s rule), so get_params()[param_grid] given back reads the same names. One compare a dict
+        var names_word = Int64(1) if text_keys and v.integer == SCHEMA_DICT_NAMES else Int64(0)
+        _node(exact, numbers, texts, TREE_DICT, count, names_word, 0.0, String(""))
         for k in range(count):  # small-loop(the entries of one dict candidate)
             if text_keys:
                 _node(exact, numbers, texts, SCHEMA_VALUE_TEXT, 0, 0, 0.0, v.keys[k].copy())

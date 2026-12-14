@@ -18,7 +18,7 @@ core/sabotage/core_params_block_count.patch (a block keyword counts twice: test_
 from std.testing import TestSuite
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS,
-    SCHEMA_VALUE_BOOL,
+    SCHEMA_VALUE_BOOL, SCHEMA_VALUE_DICT, SCHEMA_DICT_NAMES,
 )
 from core.member_param_tree import (
     SCHEMA_VALUE_TREE, TREE_LIST, TREE_TUPLE, TREE_DICT, TREE_ARRAY, tree_json_text, tree_grid_entries,
@@ -194,6 +194,26 @@ def test_grid_entries() raises:
             values.append(entries[e].candidates[c].copy())
     var again = tree_grid_value(dicts, keys, counts, values)
     _require(len(again.numbers) == 11, "the kept grid's TREE has the given 11 nodes: " + String(len(again.numbers)))
+    # lane w80a-r (audit of lane w80-r-adapter): an R grid {"class_weight": [{"0": 1.0}]}, every dict node marked as
+    # R's NAMES (word 2 = 1, capi/mojolearn_core.h "A DICT NODE'S KEYS"): the candidate dict is marked
+    # SCHEMA_DICT_NAMES (`tree_node_value`), and the kept grid answers it marked again (`_value_nodes`), so
+    # get_params()[param_grid] given back reads the same names. Fail-proof: drop either mark (the candidate's word or
+    # the answered node's word 2 is then 0)
+    var r = _Tree()
+    r.node(TREE_DICT, 1, 1, 0.0, String(""))
+    r.node(SCHEMA_VALUE_TEXT, 0, 0, 0.0, String("class_weight"))
+    r.node(TREE_LIST, 1, 0, 0.0, String(""))
+    r.node(TREE_DICT, 1, 1, 0.0, String(""))
+    r.node(SCHEMA_VALUE_TEXT, 0, 0, 0.0, String("0"))
+    r.node(SCHEMA_VALUE_FLOAT, 0, 0, 1.0, String(""))
+    var named = tree_grid_entries(r.value(), String("param_grid"))
+    _require(len(named) == 1 and len(named[0].candidates) == 1 and named[0].candidates[0].kind == SCHEMA_VALUE_DICT
+             and named[0].candidates[0].integer == SCHEMA_DICT_NAMES, "an R grid's candidate dict is marked")
+    var one_dict: List[Int] = [0]
+    var one_key: List[String] = [String("class_weight")]
+    var one_count: List[Int] = [1]
+    var kept = tree_grid_value(one_dict, one_key, one_count, named[0].candidates)
+    _require(len(kept.exact) == 12 and kept.exact[7] == 1, "the kept grid answers the candidate dict marked")
     # {"C": 1.0}: the candidates are no list
     var bad = _Tree()
     bad.node(TREE_DICT, 1, 0, 0.0, String(""))
