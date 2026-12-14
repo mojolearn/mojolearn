@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# native-check: gpu
+# native-check: cpu
 from std.testing import TestSuite
 from autograd.checks.optim_cpu import run_checks
 
@@ -8,7 +8,9 @@ from autograd.checks.optim_cpu import run_checks
 # standalone main() that no pixi task, workflow, development group or tools
 # script ran. Its main() is now `run_checks()` there; this file is its one
 # TestSuite entry.
-# Device column only: the suite needs a GPU, so the file is built on the device column alone.
+# Host column (audit lane w130a, 2026-12-14; was "device column only: the suite needs a GPU"): run_checks runs
+# run_optim_cases on sequence.exec HostExec alone (autograd/checks/optim_cpu.mojo:208-210) and opens no device, the
+# same executor autograd_data_cpu runs green on the cpu column; marked gpu it ran in no bundle's CPU run.
 def test_optim_cpu() raises:
     run_checks()
 
