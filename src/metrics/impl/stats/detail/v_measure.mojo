@@ -12,10 +12,10 @@ THEIRS (:27-50):
 sklearn: `if homogeneity + completeness == 0.0: v = 0.0 else (1 + beta) *
 homogeneity * completeness / (beta * homogeneity + completeness)` -- the
 same, `beta = 1.0` default on both. Host Float64: two multiplies, a
-multiply-add and a division; correctly rounded everywhere, and the
-`beta * h + c` is spelled as a bare multiply then add on the host in both
-modes (no device codegen can reach it; the host compiler does not
-contract across this expression in Mojo's default). The NaN case of
+multiply then an add, and a division; correctly rounded everywhere. The
+`beta * h` of `beta * h + c` is the pinned product (`v_measure_from`): the
+x86-64 host compiler DID contract the bare form where it inlined (contraction
+census, 2026-12-14), so it is no longer left to it. The NaN case of
 theirs (h or c NaN from an MI/entropy NaN) propagates as theirs does.
 """
 
