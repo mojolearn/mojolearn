@@ -1,0 +1,7 @@
+$ . go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go vet -tags mojolearn_stub_forms ./... && go test -count=1 -tags mojolearn_stub_forms ./...
+# mojolearn.org/go/mojolearn.test
+ld: warning: duplicate -rpath '/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/stub' ignored
+ld: warning: duplicate -rpath '/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/stub' ignored
+ld: warning: duplicate -rpath '/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/stub' ignored
+ld: warning: ignoring duplicate libraries: '-lmojolearn_core'
+ok  	mojolearn.org/go/mojolearn	0.254s
