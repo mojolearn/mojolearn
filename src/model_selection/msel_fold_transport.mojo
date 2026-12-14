@@ -12,10 +12,10 @@ ARENA_STORE_PUT / FREE / LIVE), so the caller's `resident()` scope keeps the who
 the family "msel_fold") and a member puts only each fold's index words. The store counts bytes; the transport counts
 4-byte words. TAKE_ROWS is refused: the fold entries gather from (base, index) themselves.
 
-The store and its context (`msel_device_x_context`) are the identical base binding's, named process-wide, so this
-entry is published once by the GPU base binding (core/mojolearn_run.mojo, core/estimators_entry_table.mojo family
-ESTIMATORS_TABLE_DECOMP_FOLD, beside the two fold entries); lane vdf-scope-neural6: a `fast` build publishes it in its
-own (mode 0) table too, naming the same identical store and context, so a `fast` member's fold entries share it.
+The store and its context (`msel_device_x_context`) are the identical base binding's, named process-wide; a member
+reaches this entry through its route row (decomposition/member_route_rows_fam2e.mojo `decomp_fold_row`, beside the
+two fold entries), and a `fast` member's fold entries name the same identical store and context. (The old
+ESTIMATORS_TABLE_DECOMP_FOLD publication of glm/estimators_entry_table.mojo is deleted; recoverable at a115eb634e.)
 
 Serial by nature: each operation is one slot bookkeeping update on one context.
 """

@@ -2,9 +2,9 @@
 """KMeans as a MEMBER (core/member_abi.mojo, MEMBER-ABI-V2.md).
 
 One entry, `kmeans_member_v2`, published by each image that carries the
-KMeans kernel table (`kmeans_member_publish`): the device image `_mojolearn`
-(core/mojolearn_run.mojo `KMEANS_NATIVE_TABLE`) and the host image
-`_mojolearn_core_host` (core/mojolearn_core_host_run.mojo). It runs the
+KMeans kernel table (`kmeans_member_publish`; the old bindings' device image
+`_mojolearn` and host image `_mojolearn_core_host` published it, and their RUN
+halves are deleted: core/mojolearn_run.mojo is recoverable at a115eb634e). It runs the
 family's existing typed RUN (`KMeansNativeDriver`, core/kmeans_native_api.mojo)
 over the KMeans entry of the `DeviceRoute` it is handed: `route.entry` is the
 KMeans native entry of the member's image, `route.flags` that entry's
