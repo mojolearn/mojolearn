@@ -279,6 +279,7 @@ const _fp_result_notice = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 12 (lane CORE-VERIFY): the verify inside the core (its report and coverage are RESULT handles)
 const _fp_verify_run = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_verify_coverage = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_verify_find = Ref{Ptr{Cvoid}}(C_NULL)  # (one verify test by name: mojolearn_verify's optional `test`)
 
 const _ENTRIES = (
     :mojolearn_core_abi_version => _fp_core_abi_version,
@@ -337,6 +338,7 @@ const _ENTRIES = (
     :mojolearn_result_notice => _fp_result_notice,
     :mojolearn_verify_run => _fp_verify_run,
     :mojolearn_verify_coverage => _fp_verify_coverage,
+    :mojolearn_verify_find => _fp_verify_find,
 )
 
 const _LIB = Ref{Ptr{Cvoid}}(C_NULL)
@@ -4417,16 +4419,25 @@ end
 # language takes the shape". The shape field is not part of it.
 _csr_items(f) = f isa NamedTuple ? Any[get(f, :indptr, nothing), get(f, :indices, nothing), get(f, :data, nothing)] : f
 
-# ABI 12 (lane CORE-VERIFY): THE CORE VERIFY. mojolearn_verify_run over every lane (MOJOLEARN_VERIFY_ALL = -1, `flags`)
+# The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the core's words).
+# Once per mojolearn_verify call that names a test.
+function _verify_lane(test::AbstractString)
+    lane = Ref{Int64}(0)
+    _check("verify_find", ccall(_fp_verify_find[], Int64, (Cstring, Ptr{Int64}), String(test), lane))
+    return lane[]
+end
+
+# ABI 12 (lane CORE-VERIFY): THE CORE VERIFY. mojolearn_verify_run over lane `lane` (MOJOLEARN_VERIFY_ALL = -1: every lane, `flags`)
 # or, with `coverage`, mojolearn_verify_coverage (the core holds its process-wide lock for the whole run); the RESULT's
 # `fields` (the manifest's names, passed by the generated `verify()`) read once each into a Dict, the RESULT freed. The
 # core compares and hashes; this reads.
-function _verify_columns(coverage::Bool, flags::Int64, fields)
+# `lane`: the generated mojolearn_verify's (the manifest's verify_all, or the lane `_verify_lane` answered).
+function _verify_columns(coverage::Bool, flags::Int64, fields, lane::Int64 = Int64(-1))
     r = Ref{Int64}(0)
     if coverage
         _check("verify_coverage", ccall(_fp_verify_coverage[], Int64, (Ptr{Int64},), r))
     else
-        _check("verify_run", ccall(_fp_verify_run[], Int64, (Int64, Int64, Ptr{Int64}), Int64(-1), flags, r))
+        _check("verify_run", ccall(_fp_verify_run[], Int64, (Int64, Int64, Ptr{Int64}), lane, flags, r))
     end
     try
         # (lane fields-form: the RESULT's one read; each listed column of rank 0 / 1 copied from it, no call)

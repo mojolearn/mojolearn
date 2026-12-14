@@ -10188,6 +10188,7 @@ const _VERIFY_COVERAGE_KINDS = String["text", "int64", "int64", "int64", "int64"
 const _VERIFY_OUTCOMES = String["matched", "differs", "owed", "refused", "not_on_column", "unstable"]
 const _VERIFY_KINDS = String["estimator", "function"]
 const _VERIFY_TAMPER = Int64(1)
+const _VERIFY_ALL = Int64(-1)
 
 function _verify_table(cols::Dict{String,Any}, names::Vector{String}, kinds::Vector{String}, flags::Bool)
     values = Any[]
@@ -10207,17 +10208,19 @@ function _verify_table(cols::Dict{String,Any}, names::Vector{String}, kinds::Vec
 end
 
 """
-    mojolearn_verify(; tamper = false)
+    mojolearn_verify(; tamper = false, test = nothing)
 
 Verify this library's bits: every estimator and function lane of the core's verify runs on its small fixture,
 and the core compares its digest with the one reference recorded for the lane (the same on every device in
 identical mode). `tamper = true` changes each lane's first input word by one unit in its last place first.
+`test` names one lane to run (an estimator's class name or a function's path); `nothing` runs every lane.
 Returns a column table: `lane`, `kind`, `outcome` ("matched", "differs", "owed", "refused",
 "not_on_column", "unstable"), `digest`, `expected`, `text`. Only "matched" is a pass: an "owed" lane has no
 recorded reference yet, so it is not verified.
 """
-mojolearn_verify(; tamper::Bool = false) = _verify_table(
-    _verify_columns(false, tamper ? _VERIFY_TAMPER : Int64(0), _VERIFY_REPORT), _VERIFY_REPORT,
+mojolearn_verify(; tamper::Bool = false, test::Union{Nothing,AbstractString} = nothing) = _verify_table(
+    _verify_columns(false, tamper ? _VERIFY_TAMPER : Int64(0), _VERIFY_REPORT,
+                    test === nothing ? _VERIFY_ALL : _verify_lane(test)), _VERIFY_REPORT,
     _VERIFY_REPORT_KINDS, false)
 export mojolearn_verify
 
@@ -10227,6 +10230,6 @@ export mojolearn_verify
 Which estimators and functions the verify covers: a column table of `name`, `kind`, whether each has a verify
 `lane`, a `fixture`, a `digest` and a recorded `reference`, and `why` it has no lane.
 """
-mojolearn_verify_coverage() = _verify_table(_verify_columns(true, Int64(0), _VERIFY_COVERAGE),
+mojolearn_verify_coverage() = _verify_table(_verify_columns(true, Int64(0), _VERIFY_COVERAGE, _VERIFY_ALL),
                                            _VERIFY_COVERAGE, _VERIFY_COVERAGE_KINDS, true)
 export mojolearn_verify_coverage

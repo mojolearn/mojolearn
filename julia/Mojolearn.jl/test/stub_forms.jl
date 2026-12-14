@@ -408,6 +408,13 @@ end
         @test Int.(collect(cols["outcome"])) == outcome
         @test length(cols["digest"]) == 2 && length(cols["text"]) == 2
     end
+    # the optional verify test (the manifest's verify_test): its name to mojolearn_verify_find as given, its lane to
+    # mojolearn_verify_run; an unknown name refused by the core
+    rows = Mojolearn.mojolearn_verify(test = "stub.function")
+    @test startswith(last_call(), "verify_run lane=1 flags=0")
+    @test collect(rows.lane) == ["StubEstimator", "stub.function"]
+    @test_throws Mojolearn.MojolearnError Mojolearn.mojolearn_verify(test = "no_such_test")
+    @test startswith(last_call(), "verify_find no_such_test")
     cov = Mojolearn._verify_columns(true, Int64(0), ("name", "lane"))
     @test startswith(last_call(), "verify_coverage")
     @test collect(String, cov["name"]) == ["StubEstimator"] && Int.(collect(cov["lane"])) == [1]
