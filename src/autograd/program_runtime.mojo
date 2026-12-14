@@ -29,7 +29,7 @@ from autograd.rules_step_ops import StepOpRules
 from autograd.nn_cbw import OPS_CUSTOM_VJP
 from autograd.nn_scan import OPS_SCAN, OPS_SCAN_CKPT
 from autograd.nn_ckpt import OPS_CHECKPOINT
-from checks.numerics import identical_div
+from checks.numerics import identical_div, identical_mul64
 # lane mixed-precision2: Program.fit(grad_scaler=), the scaler's bodies (autograd/amp.mojo) and its host state
 from autograd.amp import (
     amp_cell_open, amp_cell_read, amp_scale_loss, amp_unscale, amp_prepare_opt, amp_step_gated, amp_update_with,
@@ -337,7 +337,9 @@ struct FitExtras(Movable):
 def fit_schedule_value(start: Float64, end: Float64, warmup: Int, u: Int) -> Float32:
     """The schedule's word at clock `u` (FitExtras): scvi-tools `_compute_kl_weight`, float64, rounded once."""
     if warmup > 0 and u < warmup:
-        return Float32((end - start) * (Float64(u) / Float64(warmup)) + start)
+        # lane w102-census-rest (2026-12-14, census cpc1-0022: fused 8/0 here on every target's host code): the product
+        # is pinned (two roundings on every column) so no backend fuses it with `+ start`; bits change (every column).
+        return Float32(identical_mul64(end - start, Float64(u) / Float64(warmup)) + start)
     return Float32(end)
 
 

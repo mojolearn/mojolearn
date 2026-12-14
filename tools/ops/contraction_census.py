@@ -765,7 +765,11 @@ FAST_ONLY_SIDECARS = [
     (r"_mixture_checks_mstep_fast_", "GMM_FAST_GRAM (NUMERIC_FAST)"),
     (r"_cholesky_checks_fast_trsm_", "FAST_CHO_SOLVE / CHOL_FAST_APPLE (NUMERIC_FAST)"),
     (r"_umap_optimizer_fast_", "optimize_layout / optimize_sparse_layout return the IDENTICAL arm first"),
-    (r"_(gemv|gevm)_|_matmul_kernel_naive_", "MAX linalg gemv/matmul, reached only by FAST routes"),
+    # audit w102a-census-rest (2026-12-14): anchored to `<unit>_` + MAX's kernel name. MAX's kernels carry no module
+    # path in the stem (`cluster_gemv_split_k_...`), ours do; the unanchored `_(gemv|gevm)_` also matched our own
+    # identical kernels (`<unit>_x_decomp_eigh_tridiag_td_gemv_kernel`, `<unit>_gemm_gemm_pinned_gemv_n_kernel`,
+    # `<unit>_svm_impl_svc_ovo_layout_gemv_kernel`) and would have hidden them as FAST-only, in compare and locate.
+    (r"^[a-z0-9]+_(gemv|gevm|matmul_kernel_naive)_", "MAX linalg gemv/matmul, reached only by FAST routes"),
     # lane w95-census-a (2026-12-14, census job cpc1-0018), each gate read by hand:
     (r"_x_decomp_fa_fast_", "FA_FAST_APPLE (x_decomp/fa_fast.mojo:94; fa_flags is 0 outside FAST, decomp_owner_dev.mojo:102)"),
     (r"_glm_impl_qn_glm_base_qn_bloc", "QN_FAST_BLOCKS (glm/impl/qn/glm_base.mojo:325; qn_blocks_applies False outside FAST)"),
@@ -814,6 +818,11 @@ def locate(dir_default: Path, dir_off: Path):
     lines = {}
     pairs = {}
     for rel in sorted(set(fd) & set(fo)):
+        # lane w102-census-rest (2026-12-14): a GPU sidecar `compare` classes FAST-only (FAST_ONLY_SIDECARS) is not
+        # located either: its inlined stdlib lines (gfx942 std/simd.mojo:3290 in MAX's gemv_split_k, census
+        # cpc1-0022) carry no repo path for FAST_ONLY to match and were printed as LINE rows.
+        if _fast_only_sidecar(rel):
+            continue
         kind = _kind(fd[rel])
         a, pa = _loc_counts(fd[rel].read_text(errors="replace"), kind)
         b, _ = _loc_counts(fo[rel].read_text(errors="replace"), kind)

@@ -10,7 +10,7 @@ index 4de78f61f6..188cf7ceab 100644
  from sequence.ops import FP
  from autograd.model_checkpoint import _seq_record
  from autograd.model import ModelSpec
-@@ -71,7 +72,7 @@ def verify_digest(a: Int, n: Int) raises -> String:
+@@ -73,7 +74,7 @@ def verify_digest(a: Int, n: Int) raises -> String:
      if n > 0 and a == 0:
          raise Error("mojolearn: verify_digest was given a null buffer")
      # cpu-route: verification digest over a returned host array
@@ -19,7 +19,7 @@ index 4de78f61f6..188cf7ceab 100644
  
  
  # ---------------------------------------------------------------- SHA-256
-@@ -93,6 +94,8 @@ def _read_file(path: String) raises -> List[UInt8]:
+@@ -95,6 +96,8 @@ def _read_file(path: String) raises -> List[UInt8]:
  def verify_file_sha256(path: String) raises -> Tuple[String, Int]:
      """(the SHA-256 of the file at `path` (64 hex digits), its byte count)."""
      var data = _read_file(path)
@@ -28,11 +28,11 @@ index 4de78f61f6..188cf7ceab 100644
      return (sha256_hex(data), len(data))
  
  
-@@ -179,5 +182,6 @@ def verify_fill(addr: Int, count: Int, s: Int, st: Int, id_range: Int = 0) raise
-         if id_range > 0:
-             p[i] = Float32((Int(u) * id_range) >> 24)
-         else:
--            p[i] = Float32(Int(u)) * step - Float32(1.0)
-+            var fb = bitcast[DType.uint32](Float32(Int(u)) * step - Float32(1.0))
+@@ -184,5 +187,6 @@ def verify_fill(addr: Int, count: Int, s: Int, st: Int, id_range: Int = 0) raise
+             # lane w102-census-rest (2026-12-14, census cpc1-0022 LINE :183, fused here and inlined in
+             # program_verify_report and sequential_member._probe_report): u < 2^24 times 2^-23 is exact, the same word
+             # fused or not; pinned so the census needs no allow entry. Bits unchanged.
+-            p[i] = identical_mul(Float32(Int(u)), step) - Float32(1.0)
++            var fb = bitcast[DType.uint32](identical_mul(Float32(Int(u)), step) - Float32(1.0))
 +            p[i] = bitcast[DType.float32](UInt32(0x00800000)) if (fb & UInt32(0x7FFFFFFF)) < UInt32(0x00800000) else bitcast[DType.float32](fb + UInt32(1))  # SABOTAGE coverage: one ulp off
      return count

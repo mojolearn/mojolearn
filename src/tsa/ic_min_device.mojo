@@ -17,7 +17,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast
 from max.gpu.host import DeviceContext
 
-from checks.numerics import ftz
+from checks.numerics import ftz, identical_mul
 from core.soft_f64 import SF64_NAN, sf64_add, sf64_from_f32, sf64_is_nan, sf64_lt, sf64_mul
 
 comptime _TPB = 256
@@ -68,7 +68,9 @@ def _ic_min_f32_kernel(llf: _F32, n_: Int32, pen: Float32, k_: Int32, ic: _F32, 
     var b = _tid()
     if b >= Int(n_):
         return
-    var v = ftz(Float32(-2.0) * ftz(llf.unsafe_load(b)) + pen)
+    # lane w102-census-rest (2026-12-14, census cpc1-0022 LINE :71): -2 x is exact (an overflow is inf fused or not),
+    # so the word is the same; pinned so the census needs no allow entry. Bits unchanged.
+    var v = ftz(identical_mul(Float32(-2.0), ftz(llf.unsafe_load(b))) + pen)
     if v != v:
         v = bitcast[DType.float32](UInt32(0x7FC00000))
     ic.unsafe_store(b, v)

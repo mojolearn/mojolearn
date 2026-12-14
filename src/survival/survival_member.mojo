@@ -62,6 +62,7 @@ slot by name, its own lock. SERIAL BY NATURE here: admission order, the store's 
 n-sized step is the request's RUN, split over the host's cores or the device.
 """
 from std.memory import unsafe_memcpy, bitcast
+from checks.numerics import identical_mul64
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
     MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
@@ -884,7 +885,10 @@ def _km_fit(slot: _SlotPtr, call: _CallPtr) raises:
     req.has_entry = has_entry
     req.n_timeline = n_timeline
     req.ci = ci
-    req.z = normal_quantile(1.0 - 0.5 * alpha)
+    # lane w102-census-rest (2026-12-14, census cpc1-0022 LINE survival_member _km_fit, fused 1/0): exact by construction
+    # (alpha in (0, 1] from surv_alpha_check: 0.5 alpha is exact, or for a subnormal alpha below ulp(1)/2, so
+    # 1 - 0.5 alpha is the same word fused or not); pinned so the census needs no allow entry. Bits unchanged.
+    req.z = normal_quantile(1.0 - identical_mul64(0.5, alpha))
     req.dur = call[].y.data
     req.ev = ev.address if ev.given() else Int(ones.unsafe_ptr())
     req.wt = wt.address if wt.given() else Int(ones.unsafe_ptr())

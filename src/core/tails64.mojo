@@ -354,7 +354,10 @@ def _inv_betainc(p: Float64, a: Float64, b: Float64) -> Float64:
         var t = identical_exp64(_mul(a1, identical_log64(x)) + _mul(b1, identical_log64(1.0 - x)) + afac)
         var u = err / t
         var corr = _mul(u, a1 / x - b1 / (1.0 - x))
-        var step = u / (1.0 - 0.5 * (corr if corr < 1.0 else 1.0))
+        # lane w102-census-rest (2026-12-14, census cpc1-0022 LINE :357, fused 1/0, the student_ppf allow entry): the
+        # half is exact (or, for a subnormal corr, below ulp(1)/2), so the word is the same fused or not; pinned so
+        # the census needs no allow entry. Bits unchanged.
+        var step = u / (1.0 - _mul(0.5, corr if corr < 1.0 else 1.0))
         x -= step
         if x <= 0.0:
             x = 0.5 * (x + step)

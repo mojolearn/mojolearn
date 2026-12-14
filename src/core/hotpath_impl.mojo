@@ -12,7 +12,7 @@ from std.math import fma, isfinite, sqrt
 from std.memory import bitcast
 from std.sys.compile import is_defined
 from core.epoch_schedule import fill_epoch_order, splitmix64
-from checks.numerics import portable_cosf, portable_log64
+from checks.numerics import portable_cosf, portable_log64, identical_mul, identical_mul64
 from core.canonical_nan import canonicalize_nan  # lane untangle-front: moved unchanged out of metrics/checks/pinned_sum
 
 
@@ -893,7 +893,8 @@ def ic_running_min_f32_host(
         # lane/review-fixes: flushed as the device's
         # `ftz(fma(-2, ftz(ll), pen))` (arima fast_order_search); -2 x is
         # exact, so mul + add is the fma's word
-        var v = _ic_ftz_bits(Float32(-2.0) * _ic_ftz_bits(lp.unsafe_load(b)) + pen)
+        # lane w102-census-rest (2026-12-14, census cpc1-0022 LINE :896): pinned (exact product, bits unchanged)
+        var v = _ic_ftz_bits(identical_mul(Float32(-2.0), _ic_ftz_bits(lp.unsafe_load(b))) + pen)
         if v != v:
             v = bitcast[DType.float32](UInt32(0x7FC00000))
         ip.unsafe_store(b, v)
@@ -929,7 +930,9 @@ def ic_running_min_f64_host(
     var bp = _ptr[DType.float64](best_ic_addr)
     var xp = _ptr[DType.int64](best_idx_addr)
     for b in range(count):
-        var v = -2.0 * Float64(lp.unsafe_load(b)) + pen
+        # lane w102-census-rest (2026-12-14, census cpc1-0022 LINE :932): pinned (-2 x of a float32 is exact, bits
+        # unchanged)
+        var v = identical_mul64(-2.0, Float64(lp.unsafe_load(b))) + pen
         # lane cpu4-python: a NaN criterion is the canonical quiet NaN,
         # as the device form (core/ic_min_device.mojo, soft binary64)
         if v != v:
