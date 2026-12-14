@@ -2313,9 +2313,10 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
             continue
         # the labels of THIS fit (kept, not yet in the record) when it encoded some (lane core-labels-out)
         if kept.labels_set:
-            _result_exports(plan, kept.labels, call.state, method, result, record)
+            member_present_mark(method, _result_exports(plan, kept.labels, call.state, method, result, record), result)
         else:
-            _result_exports(plan, record.labels, call.state, method, result, record)
+            member_present_mark(method, _result_exports(plan, record.labels, call.state, method, result, record),
+                                result)
         return
 
 
@@ -2893,12 +2894,39 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
     call.result_sink = 0  # audit-misc (sparse2 D): set above for a sparse X only; never left naming `result`
     _ = len(options)  # read by the member through call.params
     if wants_result:
-        _result_exports(plan, record.labels, call.state, e.methods[m], result, record, absent)
+        member_present_mark(e.methods[m], _result_exports(plan, record.labels, call.state, e.methods[m], result, record,
+                                                          absent), result)
 
 
-def _drop_absent(method: SchemaMethod, mut result: List[ResultArray]):
+#: the RESULT form field naming which outputs of the call exist: a function's (capi `_function_present`) and a
+#: method's (`member_present_mark`), the same field and bytes
+comptime MEMBER_PRESENT_FIELD = "@present"
+
+
+def member_present_mark(method: SchemaMethod, absent: Int, mut result: List[ResultArray]):
+    """THE PRESENCE FIELD OF A METHOD CALL, the function's (capi `_function_present`: the uint8 rank-1 form field
+    "@present", one byte per output in mojolearn_estimator_method_output's order, 1 exists / 0 absent): appended to the
+    call's RESULT fields when `absent` (bit k: output k does not exist in this call) is not 0. Written where the core
+    leaves the output out (an output whose "when" fails, `schema_outputs_absent`; an empty absent_when_empty output, the
+    method form of a function's entry_omits), so every adapter reads the absence from the core and decides nothing.
+    Nothing for a call whose outputs all exist (one compare)."""
+    if absent == 0:
+        return
+    var n = len(method.out_names)
+    if n == 0:
+        return
+    var present = List[UInt8](length=n, fill=UInt8(1))
+    for k in range(min(n, 63)):  # small-loop(the method's outputs)
+        if ((absent >> k) & 1) != 0:
+            present[k] = UInt8(0)
+    result.append(ResultArray(String(MEMBER_PRESENT_FIELD), MEMBER_U8, 1, n, 0, present^))
+
+
+def _drop_absent(method: SchemaMethod, mut result: List[ResultArray]) -> Int:
     """Remove from `result` each EMPTY field named by an absent_when_empty output of `method` (lane nn3b W2). Once per
-    such admit call; a scan of the call's fields, nothing copied (the kept fields stay where they are)."""
+    such admit call; a scan of the call's fields, nothing copied (the kept fields stay where they are). Returns the
+    outputs left out (bit k: output k), which `member_present_mark` marks absent."""
+    var dropped = 0
     var i = len(result)
     while i > 0:  # small-loop(the fields of one call: a handful to twenty), last first so the indexes hold
         i -= 1
@@ -2907,7 +2935,10 @@ def _drop_absent(method: SchemaMethod, mut result: List[ResultArray]):
         for k in range(len(method.out_names)):  # small-loop(the method's outputs)
             if ((method.out_absent_when_empty >> k) & 1) != 0 and method.out_names[k] == result[i].name:
                 _ = result.pop(i)
+                if k < 63:
+                    dropped |= 1 << k
                 break
+    return dropped
 
 
 def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
@@ -2958,7 +2989,7 @@ def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operati
     if e.methods[m].out_absent_when_empty != 0:
         # lane nn3b W2 (lane wire-core2): a field the member appended EMPTY for an absent_when_empty output is left
         # out (Python's state_dict omits the absent tensors). One compare for every other admit method
-        _drop_absent(e.methods[m], result)
+        member_present_mark(e.methods[m], _drop_absent(e.methods[m], result), result)
     _method_text_forms(e.methods[m], result)  # lane thin2-core (row 32): one compare for a method without one
     _method_container(e.methods[m], result)  # lane thin5-core (D3): one compare for a method without one
 
@@ -3052,7 +3083,7 @@ def _text_field(var name: String, text: String) -> ResultArray:
 
 
 def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, method: SchemaMethod,
-                    mut result: List[ResultArray], record: MemberSchemaRecord, absent: Int = 0) raises:
+                    mut result: List[ResultArray], record: MemberSchemaRecord, absent: Int = 0) raises -> Int:
     """A RESULT method's data-sized outputs (spec 2.6): each `out_blocks[k]` export block copied ONCE into a
     `ResultArray` named `out_names[k]` (core/member_result.mojo). An output the member has not for this state (it
     answers `call.block` < 0: MCMC's sites a target lacks, lane N-MIXBAYES R1-E) is left out; a rank -2 output's rank
@@ -3072,6 +3103,9 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
                 if src[b] == 0:
                     renames.append(String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + start, length=b - start))))
                     start = b + 1
+    # the outputs left out for a reason the core knows (bit k: output k), returned for `member_present_mark`: those
+    # absent by their "when" (`absent`), and an empty absent_when_empty block below
+    var left_out = absent
     for k in range(len(method.out_blocks)):  # small-loop(the arrays of one result: a handful)
         if k < 63 and ((absent >> k) & 1) != 0:
             continue  # output k does not exist in this call (its "when", `schema_outputs_absent`): not exported, no copy
@@ -3094,7 +3128,11 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
             continue  # the member has no such output for this state (lane N-MIXBAYES R1-E)
         if ((method.out_absent_when_empty >> k) & 1) != 0 and (export.dst.data == 0
                                                                or export.dst.rows * export.dst.cols == 0):
-            continue  # lane nn3b W2 (lane wire-core2): an empty block of an absent_when_empty output is left out
+            # lane nn3b W2 (lane wire-core2): an empty block of an absent_when_empty output is left out (and marked
+            # absent, as a function's entry_omits output is)
+            if k < 63:
+                left_out |= 1 << k
+            continue
         var name = method.out_names[k].copy() if k < len(method.out_names) else "output" + String(k)
         for r in range(0, len(renames) - 1, 2):  # small-loop(the state's renames: at most four pairs)
             if name == renames[r]:
@@ -3183,6 +3221,7 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
         # core's nesting (Generator.dropout's (y, key)). One length test for every other RESULT
         member_result_pair_dict(result, method.pair_first, method.pair_dict)
     _method_container(method, result)  # lane thin5-core (D3): one compare for a method without one
+    return left_out
 
 
 def member_host_list_attribute(record: MemberSchemaRecord, operation: Int, query: Int) -> Int:
@@ -3595,6 +3634,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             var declared = nesting.fields()
             for d in range(len(declared)):  # small-loop(the three nesting fields)
                 kept.append(declared[d].copy())
+    # the outputs this call does not have (their "when"), marked as a function's are: "@present" (one compare when none)
+    member_present_mark(method, absent, kept)
 
 
 def member_host_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, keys: List[String],
