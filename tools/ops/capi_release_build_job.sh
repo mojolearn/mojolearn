@@ -272,6 +272,30 @@ for line in ${SPLIT_LINES[@]+"${SPLIT_LINES[@]}"}; do
 done
 kill "$SAMPLER" 2> /dev/null
 
+# THE UNIT STORE (tools/ops/unit_store.py put; lane w101-unit-store, 2026-12-14): every split library this job built
+# green is put into the shared store by its store key (R2 through MOJOLEARN_UNIT_STORE_URLS, the map
+# tools/ops/unit_store_mint.sh mints at submit for this job; MOJOLEARN_UNIT_STORE, a directory), so a GPU pod submitted
+# after this job's results are fetched (tools/box_persist.py fetch promotes the uploads) fetches its units instead of
+# compiling them. It changes nothing this job builds, ships, packs or records (every library is still built fresh here,
+# above) and never changes its result: a refusal is its log's line. The put runs in the build's environment
+# (MOJOLEARN_COMPILE_JOBS=1, as run_unit built), so its key-record guard (check_overlay.py library_keys_problem) reads
+# the keys capi_build.sh wrote. The columns side by side (each one staging and import walk, then its uploads on a thread
+# pool sized from the cores).
+if [ "$FORM" = split ] && { [ -n "${MOJOLEARN_UNIT_STORE_URLS:-}" ] || [ -n "${MOJOLEARN_UNIT_STORE:-}" ]; }; then
+    STORE_PIDS=()
+    for u in "${UNITS[@]}"; do
+        [ "$(cat "$RES/rc/$u" 2> /dev/null)" = 0 ] || continue
+        rest=${u#capi-}
+        env MOJOLEARN_COMPILE_JOBS=1 python3 tools/ops/unit_store.py put --target "${rest%-*}" --mode "${rest##*-}" \
+            --out-dir build/capi > "$RES/logs/unit-store-$u.log" 2>&1 < /dev/null &
+        STORE_PIDS+=($!)
+    done
+    for p in ${STORE_PIDS[@]+"${STORE_PIDS[@]}"}; do wait "$p" || true; done
+    for f in "$RES"/logs/unit-store-capi-*.log; do
+        [ -f "$f" ] && say "unit store: ${f##*/}: $(grep -m 1 -E '^unit_store: .*(: put [0-9]+ libraries|REFUSED|no store)' "$f" || tail -n 1 "$f")"
+    done
+fi
+
 # THE COMPILATION BOARD of this job's split libraries (tools/ops/compile_board.py, lane w57-board): one build per
 # column, read from each library's own log; stored with the results (compile-board/compile_board.tsv and .md). A
 # record of the builds, never a gate: it fails soft. Under a second, nothing compiled

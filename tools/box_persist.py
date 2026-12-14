@@ -695,6 +695,17 @@ def promote_ts(extracted):
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             last = (r.stdout.strip().splitlines() or ["no output"])[-1]
             print("TS-PROMOTE %s: %s (rc=%d)" % (root, last, r.returncode))
+        elif os.path.basename(root) == "lib-uploads" and "uploads.tsv" in files:
+            # THE UNIT STORE (tools/ops/unit_store.py, lane w101-unit-store): the library units the job built, the same
+            # way, namespace "lib"; a unit is fetched by the jobs submitted after this promote. A key already holding
+            # other bytes is refused (BINCACHE CONFLICT in the output) and the existing object kept
+            r = subprocess.run(["sh", os.path.join(here, "bincache_leg.sh"), "promote", "--namespace", "lib", root],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            for line in r.stdout.splitlines():
+                if "CONFLICT" in line:
+                    print("LIB-PROMOTE " + line.strip()[:400])
+            last = (r.stdout.strip().splitlines() or ["no output"])[-1]
+            print("LIB-PROMOTE %s: %s (rc=%d)" % (root, last, r.returncode))
 
 
 # ---------------------------------------------------------------- opt-out
