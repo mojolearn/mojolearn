@@ -229,6 +229,14 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # carry's refusal words. A record COPY never shares it: the clone paths build new records (pending 0)
     var pending: Int
     var pending_text: String
+    # lane w66-py99 (R adapter, box job cpc1-0010, conv_c.py99_{random_forest,extra_trees}_{classifier,regressor}
+    # _refused_settings_keep_the_fit, the last fit "was not refused"): the named values a set_params CHANGED on this
+    # FITTED state and carried with its fit (core/member_host_params.mojo `_set_plain`), since its last fit. The
+    # carried fit's model file may not give them back (a sequential forest's file holds no numeric_mode), so the state
+    # blob's OWN tail names them and its load sends them whether the file gave the key back or not
+    # (core/member_meta_archive.mojo `_saved_values_apply`). Cleared by a fit (`keep_fit`). Empty for every state no
+    # set_params changed after a fit: one length test per save
+    var set_keys: List[String]
     # lane core-admission W-ADM8 (applied by lane wire5-core, row 32): the caller's column names given at the last fit
     # (reserved keyword "feature_names_in", core/admission_feature_names.mojo `feature_names_kept`); empty: none given.
     # Attribute "feature_names_in_"; a later call's names reorder X by name. Carried by the state blob
@@ -369,6 +377,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.y_dtype = -1
         self.pending = 0
         self.pending_text = String("")
+        self.set_keys = List[String]()
         self.feature_names = List[String]()
         self.feature_names_mode = 0
         self.grid_listed = False
@@ -469,6 +478,8 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
             self.fitted = True
             self.absent_attributes = List[String]()  # a fit makes every attribute the state's own (audit-p3-s1)
             self.save_bytes = List[UInt8]()  # a kept model file is of the old fit
+            if len(self.set_keys) > 0:
+                self.set_keys = List[String]()  # lane w66-py99: the new fit's file holds the values it ran with
         if kept.copied_set:
             self.copied = kept.copied
         if kept.y_matrix_set:
