@@ -215,7 +215,7 @@ def snake(name):
 # base::local) was the same cause: the generated generic `eval` masked base::eval. (Not an S3 method of R's function
 # instead: most are not generics, `abs` / `log` / ... are 1-argument primitives that refuse Session's (session, tensor)
 # call, and a fall-through generic changes `save`'s / `detach`'s NSE and `eval`'s / `get`'s caller frame.)
-# r/mojolearn/tests/testthat/test-names.R checks the installed package against the live R.
+# r/mojolearn/tests/stub_forms.R (its names case) checks the installed package against the live R.
 R_ATTACHED_PATH = Path(__file__).resolve().with_name("r_attached_names.txt")
 
 
