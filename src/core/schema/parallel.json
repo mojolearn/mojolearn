@@ -66,7 +66,7 @@
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 4}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "radius_neighbors: sort each row by increasing distance."}
          ],
          "outputs": [
-           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY", "rank": "call", "doc": "kneighbors: the distances, rows x n_neighbors, nearest first; radius_neighbors: every row's distances end to end (CSR, with indptr)."},
+           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY", "rank": "call", "when": {"param": "return_distance", "truthy": true}, "doc": "kneighbors: the distances, rows x n_neighbors, nearest first; radius_neighbors: every row's distances end to end (CSR, with indptr). Not returned when return_distance is False."},
            {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "rank": "call", "positions": true, "doc": "kneighbors: the fitted rows' indices, rows x n_neighbors; radius_neighbors: every row's indices end to end (CSR)."},
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+5", "doc": "radius_neighbors: row starts (n_queries + 1 values): query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances."},
            {"name": "values", "kind": "data", "dtype": "F64", "block": "FAMILY+2", "rank": "call", "doc": "predict / predict_proba / score_samples: the estimator's answer for each row."}
@@ -98,7 +98,7 @@
       "methods": [
         {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["n_neighbors", "return_distance"],
          "outputs": [
-           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distance to each neighbor, nearest first (may be omitted when return_distance is False)."},
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "when": {"param": "return_distance", "truthy": true}, "doc": "Distance to each neighbor, nearest first; not returned when return_distance is False."},
            {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Row indices of the neighbors into the fitted data, nearest first."}
          ],
          "params": [
