@@ -161,7 +161,12 @@ GLUE_ADAPTERS=go
 glue_selected=0
 for a in ${GLUE_ADAPTERS//,/ }; do wanted "$a" && glue_selected=1; done
 glue_wait() {  # the glue unit's command: wait for the record, then the glue test
-    echo "while [ ! -f '$W/glue/record.rc' ]; do sleep 2; done; GLUE_DIR='$W/glue' bash tools/ops/glue_tests.sh $1"
+    # (audit w120a: the record's status is read; was: a failed record (a crashed base-0 run, its record cut short) was
+    # replayed as if whole, and the unit's red named the mismatches, not the record)
+    echo "while [ ! -f '$W/glue/record.rc' ]; do sleep 2; done;" \
+         "rrc=\$(cat '$W/glue/record.rc'); [ \"\$rrc\" = 0 ] || { echo \"the glue record failed (rc \$rrc):" \
+         "logs/glue-record.log\"; exit 2; };" \
+         "GLUE_DIR='$W/glue' bash tools/ops/glue_tests.sh $1"
 }
 RECORD_PID=""
 if [ "$glue_selected" = 1 ]; then
