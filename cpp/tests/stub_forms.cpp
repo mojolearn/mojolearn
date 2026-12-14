@@ -499,6 +499,10 @@ int main() {
         }
         std::printf("%s %s\n", failures == before ? "PASS" : "FAIL", t.first);
     }
-    std::printf("cpp stub forms: %d failure(s)\n", failures);
+    // THE FORMS THIS TEST CANNOT EXPRESS, counted and named on every run: the header has no public way to name a raw
+    // handle (a model owns the state it made or adopted), so "an unknown or freed handle is refused" is not a C++ case
+    const char *const omitted[] = {"an unknown or freed handle refused: no public entry names a raw handle"};
+    for (const char *o : omitted) std::printf("OMITTED %s\n", o);
+    std::printf("cpp stub forms: %d failure(s), %zu omitted\n", failures, sizeof omitted / sizeof omitted[0]);
     return failures == 0 ? 0 : 1;
 }
