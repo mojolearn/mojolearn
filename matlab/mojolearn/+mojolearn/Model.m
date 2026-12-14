@@ -299,7 +299,7 @@ classdef Model < handle
 
         function v = get_params(obj, key)
             % m.get_params(): every parameter as the core holds it (as given, else the core's default), a struct;
-            % m.get_params(name): one of them.
+            % m.get_params(name): one of them. An integer parameter is its exact value, an int64.
             h = obj.live();
             if nargin >= 2
                 v = obj.param_value(mojolearn.internal.mojolearn_mex('get_param', h, mojolearn.Model.text_of(key, 'key')));
