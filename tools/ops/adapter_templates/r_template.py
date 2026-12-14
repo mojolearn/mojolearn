@@ -1448,7 +1448,9 @@ def verify_r(verify):
             ".ml_verify_coverage <- %s" % columns(verify["coverage"]),
             ".ml_verify_outcomes <- %s" % words(verify["outcomes"]),
             ".ml_verify_kinds <- %s" % words(verify["kinds"]),
-            ".ml_verify_tamper <- %dL" % verify["tamper"], "",
+            ".ml_verify_tamper <- %dL" % verify["tamper"],
+            "# the lane word of every verify test (the manifest's verify_all)",
+            ".ml_verify_all <- %dL" % verify["all"], "",
             ".ml_verify_frame <- function(fields, columns, flags) {",
             "  out <- list()",
             "  for (name in names(columns)) {",
@@ -1467,13 +1469,17 @@ def verify_r(verify):
             "  as.data.frame(out, stringsAsFactors = FALSE)",
             "}", "",
             "#' Verify this library's bits: every lane of the core's verify, its digest against its one reference",
-            "mojolearn_verify <- function(tamper = FALSE) {",
-            "  .ml_verify_frame(.Call(C_ml_verify, FALSE, if (isTRUE(tamper)) .ml_verify_tamper else 0L),",
+            "#' (`%s`: the name of one lane to run, an estimator's class name or a function's path; NULL every lane)"
+            % verify["test"],
+            "mojolearn_verify <- function(tamper = FALSE, %s = NULL) {" % verify["test"],
+            "  lane <- if (is.null(%s)) .ml_verify_all else .Call(C_ml_verify_lane, %s)" % (
+                verify["test"], verify["test"]),
+            "  .ml_verify_frame(.Call(C_ml_verify, FALSE, if (isTRUE(tamper)) .ml_verify_tamper else 0L, lane),",
             "                   .ml_verify_report, FALSE)",
             "}", "",
             "#' Which estimators and functions the verify covers",
             "mojolearn_verify_coverage <- function() {",
-            "  .ml_verify_frame(.Call(C_ml_verify, TRUE, 0L), .ml_verify_coverage, TRUE)",
+            "  .ml_verify_frame(.Call(C_ml_verify, TRUE, 0L, .ml_verify_all), .ml_verify_coverage, TRUE)",
             "}", ""]
 
 

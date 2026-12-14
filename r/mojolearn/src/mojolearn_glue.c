@@ -3997,14 +3997,23 @@ SEXP ml_column(void) {
  * (0, or MOJOLEARN_VERIFY_FLAG_TAMPER); TRUE: mojolearn_verify_coverage. The RESULT's every field as a named list
  * (ml_result_fields: TEXT a character vector, int64 a double vector; the result freed). R/estimators_generated.R
  * `verify()` makes the data frame of the manifest's columns. The core compares and hashes; this reads. */
-SEXP ml_verify(SEXP coverage, SEXP flags) {
+SEXP ml_verify(SEXP coverage, SEXP flags, SEXP lane) {
     int64_t result = 0;
     if (Rf_asLogical(coverage) == TRUE) {
         ML_CHECK("verify_coverage", mojolearn_verify_coverage(&result));
     } else {
-        ML_CHECK("verify_run", mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, (int64_t)Rf_asInteger(flags), &result));
+        /* `lane`: the generated mojolearn_verify's (the manifest's verify_all, or what ml_verify_lane answered) */
+        ML_CHECK("verify_run", mojolearn_verify_run((int64_t)Rf_asReal(lane), (int64_t)Rf_asInteger(flags), &result));
     }
     return ml_result_fields(result);
+}
+
+/* The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the core's words), a
+ * double; once per mojolearn_verify call that names a test. */
+SEXP ml_verify_lane(SEXP test) {
+    int64_t lane = 0;
+    ML_CHECK("verify_find", mojolearn_verify_find(ml_string(test, "test"), &lane));
+    return Rf_ScalarReal((double)lane);
 }
 
 /* The fitted model's identity digest (mojolearn_member_digest): 64 lowercase hex digits, one string. */

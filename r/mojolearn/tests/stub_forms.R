@@ -663,14 +663,21 @@ test_that("print names the estimator and says when it is not fitted", {
 # tamper flag as given and reads every row of the report and of the coverage (the stub's canned two-lane report)
 test_that("the verify call and its rows", {
   for (flags in c(0L, 1L)) {
-    cols <- .Call(mojolearn:::C_ml_verify, FALSE, flags)
+    cols <- .Call(mojolearn:::C_ml_verify, FALSE, flags, -1L)
     rec <- stub_call("stub.last")$call
     expect_true(startsWith(rec, sprintf("verify_run lane=-1 flags=%d", flags)), info = rec)
     expect_identical(as.character(cols$lane), c("StubEstimator", "stub.function"))
     expect_equal(as.numeric(cols$outcome), c(0, flags))
     expect_length(cols$digest, 2L)
   }
-  cov <- .Call(mojolearn:::C_ml_verify, TRUE, 0L)
+  # the optional verify test (the manifest's verify_test): its name to mojolearn_verify_find as given, its lane to
+  # mojolearn_verify_run; an unknown name refused by the core
+  rows <- mojolearn_verify(test = "stub.function")
+  expect_true(startsWith(stub_call("stub.last")$call, "verify_run lane=1 flags=0"))
+  expect_identical(rows$lane, c("StubEstimator", "stub.function"))
+  expect_error(mojolearn_verify(test = "no_such_test"), "no verify test named", fixed = TRUE)
+  expect_true(startsWith(stub_call("stub.last")$call, "verify_find no_such_test"))
+  cov <- .Call(mojolearn:::C_ml_verify, TRUE, 0L, -1L)
   expect_true(startsWith(stub_call("stub.last")$call, "verify_coverage"))
   expect_identical(as.character(cov$name), "StubEstimator")
 })
