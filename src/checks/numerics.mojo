@@ -127,19 +127,36 @@ def nv_fma_rn_f32(a: Float32, b: Float32, c: Float32) -> Float32:
 # The `.rn` intrinsics keep the product out of contraction exactly as
 # 0.8.55's `mul.rn` intrinsics did (LLVM may canonicalize either to the same
 # unflagged `fmul`).
+# WRONG for the products (w73-signal / w73a-signal, 2026-12-14): that unflagged `fmul` IS contracted by the
+# NVPTX backend; the products are asm `mul.rn` again (below). Only the flush by one keeps this spelling.
 # -0.0 is built from its bit pattern (a local bitcast, folded by LLVM to the
 # constant) so no literal handling can drop the sign.
 # TOMBSTONE: MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD (NOISE: NV L40S A/B nvc-ab-20261124T070727Z-69dac2, 30 cells, median 1.01, 0.83..1.11) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD.ab-outcome-1.patch
 
 
+# THE PRODUCTS ARE WITHDRAWN FROM THE BLOCK ABOVE (audit lane w73a-signal, 2026-12-14): the fma spelling of a
+# pinned product is not contraction-proof, for float32 exactly as for float64 (the float64 note below has the
+# mechanism and the evidence, GPU job nvc1-0003 signal_check). The only type asymmetry in LLVM's NVPTX intrinsic
+# combine is the ftz condition: `nvvm.fma.rn.d` becomes `llvm.fma.f64` under any ftz setting, `nvvm.fma.rn.f`
+# becomes `llvm.fma.f32` when the kernel's float32 denormal mode is IEEE, which ours is (identical NVIDIA PTX
+# carries plain `mul.f32` / `add.f32` with no `.ftz`; tools/ops/ptx_contract.py rewrites them to `.rn`). Then
+# `fma(a, b, -0.0)` folds to `fmul` and the NVPTX backend fuses it with the add it feeds. The float32 column held
+# so far only where the product is flushed before the add (`ftz(identical_mul(...))`: the flush intrinsic sits
+# between the product and the add); a bare pinned product into an add (gbdt pair_logit_group's `fv_local +
+# identical_mul(...)`, a GPU kernel; IDENTITY_PATHS "a bare a*b+c is a defect") may fuse on NVIDIA alone. So the
+# float32 product is PTX `mul.rn.f32` as inline assembly too, 62a6577b39's helper word for word. The flush by
+# one keeps its fma spelling: `nvvm.fma.rn.ftz.f` is mapped to the generic fma only in an ftz kernel (ours are
+# not), so it stays the PTX `fma.rn.ftz.f32` instruction, and `x * 1` is exact (nothing to fuse). Cost: the
+# MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD A/B timed these asm products as NOISE (L40S, 30 cells, median 1.01); the GEMM,
+# attention and distance chains do not call this helper (their steps are `nv_fma_rn_f32` and the flush by one).
+# Bits change on the NVIDIA column only, onto the host column's words, wherever a product used to fuse.
 @always_inline
 def nv_mul_rn_kernel_f32(a: Float32, b: Float32) -> Float32:
-    """`mul.rn.f32` as `fma.rn.f32(a, b, -0.0)`, schedulable; see above."""
-    var neg_zero = bitcast[DType.float32](UInt32(0x80000000))
-    return llvm_intrinsic["llvm.nvvm.fma.rn.f", Float32, has_side_effect=False](
-        a, b, neg_zero
-    )
+    """PTX `mul.rn.f32` (one rounding, never fused into a neighbouring add); see above."""
+    return inlined_assembly[
+        "mul.rn.f32 $0, $1, $2;", Float32, constraints="=f,f,f", has_side_effect=False
+    ](a, b)
 
 
 # THE FLOAT64 PRODUCT IS PTX `mul.rn.f64` ITSELF (lane w73-signal, 2026-12-14). The schedulable
@@ -154,7 +171,7 @@ def nv_mul_rn_kernel_f32(a: Float32, b: Float32) -> Float32:
 # 12), while the analog zpk matched. Inline assembly is opaque to both rewrites and `.rn` is never fused by
 # ptxas, so the product rounds by itself on NVIDIA as `pinned_mul_f64` does on the host (arithmetic fence),
 # AMD (`v_mul_f64` asm) and Apple (soft binary64). Cost: the removed MOJOLEARN_IDN_NV_MUL_RN_ASM_OLD A/B timed
-# this asm form (with the f32 ones) as NOISE (30 cells, median 1.01); the f32 products keep the fma spelling.
+# this asm form (with the f32 ones) as NOISE (30 cells, median 1.01); the f32 product is asm too (above).
 # Bits change on the NVIDIA column only, onto the host column's words.
 @always_inline
 def nv_mul_rn_kernel_f64(a: Float64, b: Float64) -> Float64:
@@ -293,8 +310,8 @@ def identical_mul64(a: Float64, b: Float64) -> Float64:
 #   AMD GPU: the instruction itself, `v_mul_f32` / `v_mul_f64` as inline asm
 #     on VGPRs. The fence was the first spelling and gfx942 codegen refused it
 #     on a uniform value ("illegal VGPR to SGPR copy", a row-norm kernel).
-#   NVIDIA: PTX `mul.rn`, spelled `fma.rn(a, b, -0.0)` (`nv_mul_rn_kernel_f32` /
-#     `nv_mul_rn_kernel_f64` above; asm `mul.rn` is the B arm). A fenced `fmul`
+#   NVIDIA: PTX `mul.rn` as inline asm (`nv_mul_rn_kernel_f32` / `nv_mul_rn_kernel_f64` above; the
+#     fma.rn(a, b, -0.0) spelling of 2026-11-14 was folded and fused, 2026-12-14). A fenced `fmul`
 #     reaches PTX as a plain `mul.f32`, which ptxas may still fuse with an
 #     `add.f32`; the `.rn` modifier forbids that (PTX ISA, `mul`).
 #   Apple GPU: `llvm.fma(a, b, -0.0)` called WITHOUT fast-math flags; LLVM
@@ -305,8 +322,7 @@ def identical_mul64(a: Float64, b: Float64) -> Float64:
 def pinned_mul_f32(a: Float32, b: Float32) -> Float32:
     """`a*b`, correctly rounded, never fused into a neighbor. See above."""
     comptime if is_nvidia_gpu():
-        # lane fix-nv-mul-rn-via-fma: schedulable fma.rn with a -0.0 addend
-        # see nv_mul_rn_kernel_f32.
+        # PTX `mul.rn` inline asm (w73-signal / w73a-signal); see nv_mul_rn_kernel_f32.
         return nv_mul_rn_kernel_f32(a, b)
     elif is_amd_gpu():
         return inlined_assembly[
@@ -326,8 +342,7 @@ def pinned_mul_f32(a: Float32, b: Float32) -> Float32:
 def pinned_mul_f64(a: Float64, b: Float64) -> Float64:
     """`pinned_mul_f32`'s float64 twin (no Apple GPU arm: Metal has no float64)."""
     comptime if is_nvidia_gpu():
-        # lane fix-nv-mul-rn-via-fma: schedulable fma.rn with a -0.0 addend
-        # see nv_mul_rn_kernel_f64.
+        # PTX `mul.rn` inline asm (w73-signal / w73a-signal); see nv_mul_rn_kernel_f64.
         return nv_mul_rn_kernel_f64(a, b)
     elif is_amd_gpu():
         return inlined_assembly[
