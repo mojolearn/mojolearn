@@ -342,9 +342,12 @@ def run_case(case, data, cfg, lane):
             row["scoring"] = scoring
             row["cv"] = "KFold(n_splits=%d, shuffle=False)" % CV_SPLITS
             row["n_jobs"] = CV_JOBS
-            call = lambda: ml.cross_validate(make(), X, y, scoring=scoring,  # noqa: E731
-                                             cv=ml.KFold(n_splits=CV_SPLITS), n_jobs=CV_JOBS,
-                                             error_score="raise")
+            # cross_validate is a FUNCTION of the package's model_selection module (the estimators and splitters sit at
+            # the top level, the functions in their modules): `ml.cross_validate` does not exist, and the first three
+            # jobs (2026-12-14) therefore timed no cross-validation case on either arm
+            call = lambda: ml.model_selection.cross_validate(make(), X, y, scoring=scoring,  # noqa: E731
+                                                             cv=ml.KFold(n_splits=CV_SPLITS), n_jobs=CV_JOBS,
+                                                             error_score="raise")
             result, clock = scored(call)
             if scope is not None:
                 row["resident_stats_after_scored"] = _stats(scope)
