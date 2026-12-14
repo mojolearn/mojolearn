@@ -4,10 +4,10 @@
 \title{A model with some parameters changed}
 \description{scikit-learn's set_params(): a new model; a fitted model's copy keeps its fit where the new values allow it (else the core refuses in words).}
 \usage{
-set_params(model, ...)
+set_params(.model, ...)
 }
 \arguments{
-\item{model}{a model.}
+\item{.model}{a model.}
 \item{...}{the parameters, by name.}
 }
 \value{the new model.}
