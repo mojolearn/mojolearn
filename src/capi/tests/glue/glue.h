@@ -60,6 +60,7 @@ typedef struct glue_call {
     int64_t op;          /* member.op: the operation (for the answer's form) */
     int64_t query;       /* member.op: the query field */
     int64_t classes;     /* member.op: the "__classes__" keyword's count (gi_classes) */
+    int64_t steps;       /* member.op: X's steps from the flags (MOJOLEARN_X_STEPS), folded into x's token (gi_matrix) */
     int probe;           /* a call the recorder made itself (not the C runner's) */
     int64_t rc_override; /* stand-in: a short buffer refused by an output (the text buffer protocol), else 0 */
     size_t state_pos, state_len;   /* where the first state token's "@<epoch>" sits in the key */

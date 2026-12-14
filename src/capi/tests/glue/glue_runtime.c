@@ -1019,7 +1019,21 @@ void gi_matrix(glue_call *c, const char *name, const void *p, int64_t rows, int6
         if (other) sb_add(&t, "+bits%" PRId64, other);
     } else {
         int64_t ext[2] = {rows, cols};
-        canon_array(&t, p, word, 2, ext);
+        int is_x = strcmp(name, "x") == 0 && strcmp(c->canon, "member.op") == 0;
+        int dense = !(word & FORM_BITS);
+        /* a y of more than one column is a matrix with or without MOJOLEARN_LAYOUT_Y_MATRIX (mojolearn_core.h: the bit
+         * makes a DENSE y a matrix "even of one column"): left out there (w120b: an adapter sets it on every matrix y,
+         * the C runner never); on a one-column y it stays in the token (a vector and an n x 1 matrix differ) */
+        if (strcmp(name, "y") == 0 && dense && cols > 1) word &= ~(int64_t)MOJOLEARN_LAYOUT_Y_MATRIX;
+        if (is_x && c->steps > 0 && dense && cols % c->steps == 0) {
+            int64_t ext3[3] = {rows, c->steps, cols / c->steps};
+            canon_array(&t, p, word, 3, ext3);
+        } else {
+            canon_array(&t, p, word, 2, ext);
+            const mojolearn_strided *d = (word & MOJOLEARN_LAYOUT_STRIDED) ? (const mojolearn_strided *)p : NULL;
+            int described = d != NULL && d->rank == 3 && d->extent1 == c->steps;
+            if (is_x && c->steps > 0 && !described) sb_add(&t, "+steps%" PRId64, c->steps);
+        }
     }
     kv_value(c, name, sb_cstr(&t));
     sb_free(&t);
@@ -1495,7 +1509,10 @@ void gi_member_op(glue_call *c, int64_t op, int64_t flags, int64_t fit_output) {
     c->asked_notices = (flags & MOJOLEARN_CALL_NOTICES) != 0;
     gi_i64(c, "op", op);
     gi_i64(c, "query", query);
-    gi_i64(c, "steps", (flags & FLAG_STEPS) >> MOJOLEARN_X_STEPS_SHIFT);
+    /* X's steps are a part of X (w120b): a rank-3 X is dense rows x (t * f) with MOJOLEARN_X_STEPS(t) in the flags (the
+     * C runner) or ONE rank-3 strided descriptor, steps 0 (mojolearn_core.h: "X of rank 3 is n x t x f (its steps the
+     * second extent)"; the Go adapter); gi_matrix folds them into x's token, so both are x=<dtype>[n,t,f] */
+    c->steps = (flags & FLAG_STEPS) >> MOJOLEARN_X_STEPS_SHIFT;
     int64_t other = flags & ~(int64_t)(MOJOLEARN_QUERY_MASK | FLAG_STEPS) & (((int64_t)1 << 48) - 1);
     if (other) gi_i64(c, "flagbits", other);
 }
