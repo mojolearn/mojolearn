@@ -616,7 +616,11 @@ def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bo
                 ref v = saved.values[k]
                 if (v.kind == SCHEMA_VALUE_ESTIMATOR or v.kind == SCHEMA_VALUE_ESTIMATOR_LIST) and not waiting:
                     continue
-                if _saved_same(e, made.record, saved.keys[k], v):
+                # audit w64a-setparams: the record's OWN values are sent only where the model file gave the key back
+                # with another value (numeric_mode as the mode the state ran in); a key the file does not restore is
+                # not sent (a Sequential checkpoint's or a byte-LM trainer's record holds no values: a set_params of
+                # every given value made the fitted state again, or left a replacement waiting that fits from scratch)
+                if _saved_same(e, made.record, saved.keys[k], v, not waiting):
                     continue
                 keys.append(saved.keys[k].copy())
                 values.append(v.copy())
@@ -680,9 +684,11 @@ def _has_handle(handles: List[Int], handle: Int) -> Bool:
     return False
 
 
-def _saved_same(e: SchemaEstimator, record: MemberSchemaRecord, key: String, v: SchemaValue) -> Bool:
+def _saved_same(e: SchemaEstimator, record: MemberSchemaRecord, key: String, v: SchemaValue,
+                held_only: Bool) -> Bool:
     """Whether the loaded `record` already holds saved value `v` for `key` (its own value, else the class default; a key
-    the record and the class both lack answers True, so it is not sent):
+    the record and the class both lack answers True, so it is not sent; with `held_only`, a key the record lacks
+    answers True too: audit w64a-setparams, the OWN tail):
     the same words (core/member_schema.mojo `_same_value`), or the same number as an int and a float (a language with
     one number type sends an untyped float the file gives back as the int it is). Once per saved value."""
     var have = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -692,6 +698,8 @@ def _saved_same(e: SchemaEstimator, record: MemberSchemaRecord, key: String, v: 
             have = record.values[j].copy()
             found = True
             break
+    if not found and held_only:
+        return True
     if not found:
         for j in range(len(e.params)):  # small-loop(the class's parameters)
             if e.params[j].name == key:
