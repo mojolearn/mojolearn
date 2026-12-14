@@ -113,6 +113,10 @@ if [ "${ADAPTER_FORMS_STUB:-mojo}" = c ]; then
             || { say "the runtime stand-in $rt did not build (logs/stub.log)"; exit 2; }
     done
     RT_DIR=$STUB
+elif [ -n "${ADAPTER_FORMS_STAND_IN:-}" ] && [ -f "$ADAPTER_FORMS_STAND_IN/libmojolearn_core.$EXT" ]; then
+    # a stand-in built once for several runs (tools/ops/stand_in_sabotage.py): copied, not rebuilt
+    cp "$ADAPTER_FORMS_STAND_IN/libmojolearn_core.$EXT" "$STUB/" && echo "prebuilt: $ADAPTER_FORMS_STAND_IN" > "$OUT/logs/stub.log"
+    RT_DIR=$(pixi run bash -c 'echo "$CONDA_PREFIX/lib"' 2> /dev/null | tail -n 1)
 else
     if ! bash tools/ops/stand_in_build.sh --out-dir "$STUB" > "$OUT/logs/stub.log" 2>&1; then
         say "the stand-in library did not build (logs/stub.log; the compiler's whole output: $STUB/build.log):"

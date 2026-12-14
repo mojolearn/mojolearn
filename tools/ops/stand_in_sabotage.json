@@ -1,0 +1,35 @@
+{
+  "doc": "THE DELIBERATE MISTAKES (data; tools/ops/stand_in_sabotage.py applies each to the GENERATED adapter of its language, runs that language's forms test over the stand-in, and requires it RED, then restores the file). Generic kinds act on the expected calls' first fitting case (src/capi/tests/stand_in/expected_calls.json), on the quoted core keys in the generated file after the case's path or class name: swap_value_keys (two values of different kinds: the record's kinds differ), drop_value_key (a value's key renamed: its line is absent), swap_array_keys (two arrays: their data differ, array k is sent + 10 k), swap_setting_keys (a construction's two settings of different kinds). A literal patch is {file, find, replace}: the text must be found exactly once. Array ORDER is not a sabotage: the core reads arrays by name, so no order is a meaning (expected_calls.json rules.array_order).",
+  "files": {
+    "python": ["python_capi/mojolearn_capi/_generated_functions.py", "python_capi/mojolearn_capi/_generated_estimators.py"],
+    "go": ["go/mojolearn/functions_generated.go", "go/mojolearn/estimators_generated.go"],
+    "rust": ["rust/mojolearn/src/*.rs"],
+    "cpp": ["cpp/include/mojolearn/functions.hpp", "cpp/include/mojolearn/estimators.hpp"],
+    "julia": ["julia/Mojolearn.jl/src/functions_generated.jl", "julia/Mojolearn.jl/src/estimators_generated.jl"],
+    "r": ["r/mojolearn/R/*.R"],
+    "matlab": ["matlab/mojolearn/**/*.m"],
+    "lean": ["lean/Mojolearn/Generated/Functions/*.lean", "lean/Mojolearn/Generated/Estimators/*.lean"],
+    "mojo": ["src/mojo_api/estimators_generated.mojo"]
+  },
+  "generic": {
+    "python": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys"],
+    "go": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys"],
+    "rust": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys"],
+    "cpp": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys"],
+    "julia": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys"],
+    "r": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys"],
+    "matlab": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys"],
+    "lean": ["swap_value_keys", "drop_value_key", "swap_array_keys", "swap_setting_keys"],
+    "mojo": ["swap_setting_keys"]
+  },
+  "literal": {
+    "python": [
+      {"name": "read_a_handle_through_a_float", "file": "python_capi/mojolearn_capi/_runtime.py",
+       "find": "h = int(outputs[k].reshape(-1)[0] if hasattr(outputs[k], \"reshape\") else outputs[k])",
+       "replace": "h = int(float(outputs[k].reshape(-1)[0] if hasattr(outputs[k], \"reshape\") else outputs[k]))"},
+      {"name": "send_a_float_as_an_int", "file": "python_capi/mojolearn_capi/_runtime.py",
+       "find": "kind, numbers[j] = _VALUE[\"float\"], float(v)",
+       "replace": "kind, numbers[j] = _VALUE[\"int\"], float(v)"}
+    ]
+  }
+}
