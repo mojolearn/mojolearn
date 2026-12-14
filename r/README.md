@@ -16,8 +16,8 @@ no `Rcpp`, nothing from the Python adapter (`bindings/`). It is built the way ev
   never the two C files;
 - WRAPPERS GENERATED from `src/capi/mojolearn_api.json` by `python3 tools/ops/gen_adapters.py --lang r`:
   `R/estimators_generated.R` (one constructor per estimator with the Python signature's names, order and
-  defaults, and the data the runtime reads), `NAMESPACE`, and the conformance cases
-  `tests/testthat/helper-conformance_generated.R`. Never edit them; edit `src/core/schema/*.json` and run
+  defaults, and the data the runtime reads), `NAMESPACE`, and the forms test's typed entries
+  `tests/stub_forms_typed.R`. Never edit them; edit `src/core/schema/*.json` and run
   `python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py`.
 
 No R file holds a default, a choice list, a value check, a word position or where an attribute is stored:

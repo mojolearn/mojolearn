@@ -88,5 +88,6 @@ what is not offered yet, with the reason for each, is at the top of `mojolearn_c
 MOJOLEARN_LIB_DIR=... MOJOLEARN_RUNTIME_LIB_DIR=... python -m pytest -n auto python_capi/tests
 ```
 
-`test_conformance.py` replays the language-neutral conformance cases of every served estimator and function;
-`test_runtime.py` covers the runtime itself.
+`test_runtime.py` covers the runtime itself. The adapter's forms test runs over a stub library, with no estimator
+math: `test_stub_forms.py` and the generated `test_stub_forms_typed.py` (from the repository root,
+`bash tools/ops/adapter_forms.sh python`).

@@ -94,8 +94,9 @@ then runs every model on that GPU in that numeric mode (`mojolearn.Column()` say
 
 The estimator types, options, methods, accessors, functions and constants are generated
 (`estimators_generated.go`, `functions_generated.go`, `constants_generated.go`) from the core's description of
-itself by `python3 tools/ops/gen_adapters.py --lang go`; never edit them. The conformance tests read the one shared
-case file, `src/capi/tests/conformance.cases` (`conformance_cases_test.go`). The
+itself by `python3 tools/ops/gen_adapters.py --lang go`; never edit them. The adapter's test is its forms test over a
+stub library (`stub_forms_test.go` and the generated `stub_forms_typed_test.go`; from the repository root,
+`bash tools/ops/adapter_forms.sh go`). The
 hand-written part is `runtime.go`. When the core library and the generated files come from different schemas, the
 first call returns an `ImportError` naming both.
 
