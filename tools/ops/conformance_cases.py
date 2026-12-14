@@ -289,10 +289,10 @@ COLUMNS = ("any", "cpu", "gpu", "identical", "fast", "gpu_identical", "gpu_fast"
 #: conformance_reader.h `cr_construct_values`' kinds (the E records' construct form); version 2 (lane cases2) adds the
 #: exact lists and a dict (an estimator construct value is `{param, ref}` / `{param, refs}`, normalized to the kinds
 #: "estimator" / "estimators")
-CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "array", "integers", "texts", "dict")
+CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "array", "integers", "texts", "dict", "tree")
 #: gen_function_schema.py CASE_KINDS (a call value's kind); version 2 adds "dict" and "array" (a float64 vector or
 #: matrix value: a classes= / exog= / W= keyword); "estimator" / "estimators" are a ref's / refs' normalized kinds
-VALUE_KINDS = ("int", "float", "bool", "str", "None", "numbers", "integers", "texts", "dict", "array")
+VALUE_KINDS = ("int", "float", "bool", "str", "None", "numbers", "integers", "texts", "dict", "array", "tree")
 #: version 2 (lane cases2; docs/plans/CONFORMANCE_MEMBER_CASES.md section 8): every token a runner implements beyond
 #: version 1. A record lists the ones its case uses in "words"; a runner fails a case naming a word it lacks.
 V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "from",
@@ -306,7 +306,22 @@ V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "
             # state_save / state_load, B6 attribute_cm); member_cases_run.h implements each, every other runner when it
             # adopts them
             "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm",
-            "named_fit")
+            "named_fit",
+            # generic input and output forms (Andrew, 2026-12-14: generic case-runner support, no product logic):
+            # a sparse array ("sparse": its parts and counts, wrong ones included, laid into the C descriptor), a
+            # nested value (kind "tree": its nodes laid out as MOJOLEARN_VALUE_TREE), a block of output arrays
+            # ("dsts": the call writes one dst per output, read back as the field "dsts")
+            "sparse", "tree", "dsts")
+#: a sparse array's layout words (capi/mojolearn_core.h MOJOLEARN_SPARSE_CSR / _CSC / _COO)
+SPARSE_LAYOUTS = {"csr": 1, "csc": 2, "coo": 3}
+SPARSE_KEYS = {"layout", "rows", "cols", "nnz", "indptr", "indices", "data", "counts", "canonical"}
+SPARSE_PART_KEYS = {"dtype", "data"}
+#: a tree node's kinds: the leaves and containers of MOJOLEARN_VALUE_TREE (capi/mojolearn_core.h MOJOLEARN_TREE_* and
+#: the value kinds of its leaves); a container states its child count ("count": a dict's ENTRIES, a record's fields)
+TREE_NODE_KINDS = ("int", "float", "bool", "str", "None", "list", "tuple", "dict", "record", "other")
+TREE_CONTAINERS = ("list", "tuple", "dict", "record")
+TREE_NODE_KEYS = {"kind", "count", "integer", "number", "text"}
+DSTS_KEYS = {"dtype", "count", "shape", "shapes"}
 #: the fill rules (section 8.2) and the keys each takes
 FILL_RULES = {"arange": ("start", "step"), "linspace": ("start", "stop"), "lcg": ("seed", "lo", "hi"),
               "tile": ("values",), "repeat": ("values", "times")}
@@ -348,7 +363,9 @@ CALL_KEYS = set(CALL_FORMS) | {"on", "as", "values", "arrays", "expect", "refusa
                                "states",
                                # lane core-forms (B2): a plain fit made through mojolearn_member_call_named with a
                                # RESULT (its result object answered there)
-                               "named_fit"}
+                               "named_fit",
+                               # a block of output arrays the call writes (DSTS_KEYS)
+                               "dsts"}
 EXPECT_KEYS = {"of", "column", "values", "tolerance", "rtol", "abs", "text", "contains", "not_contains", "dtype",
                "shape", "same_as", "differs_from", "finite", "range", "rows_sum", "monotone", "in_set", "note",
                # version 2
@@ -363,11 +380,11 @@ EXPECT_CHECKS = ("values", "text", "contains", "not_contains", "dtype", "shape",
 REFUSAL_KEYS = {"text", "prefix", "contains", "not_contains", "any", "column", "or_served"}
 REFUSAL_MATCHES = ("text", "prefix", "contains", "not_contains", "any")
 VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers", "ref",
-              "refs", "names", "dict", "numeric_keys", "cols", "from"}
-ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref", "bits", "fill"}
+              "refs", "names", "dict", "numeric_keys", "cols", "from", "nodes"}
+ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref", "bits", "fill", "sparse"}
 #: "dict" (with "numeric_keys"): a dict construct value's items, as a call value gives them (section 8.1:
 #: `{"key" | "param", "kind": "dict", "dict": {...}}`; lane cases-fix, 2026-12-09: the construct side lacked the word)
-CONSTRUCT_KEYS = {"param", "kind", "value", "cols", "ref", "refs", "names", "dict", "numeric_keys"}
+CONSTRUCT_KEYS = {"param", "kind", "value", "cols", "ref", "refs", "names", "dict", "numeric_keys", "nodes"}
 FILE_ENTRY_KEYS = {"name", "text", "hex"}
 NAME_RE = re.compile(r"^[a-z0-9_]+$")
 STATE_RE = re.compile(r"^\$[A-Za-z0-9_]+$")
@@ -525,6 +542,37 @@ def _dict(case, given, numeric, what, call):
     return {"dict_keys": keys, "dict_numbers": numbers, "dict_texts": texts, "numeric_keys": numeric}
 
 
+def _tree(case, nodes, what, call):
+    """A nested value's nodes (kind "tree"), pre-order, each {kind (TREE_NODE_KINDS), count (a container's children:
+    a dict's or a record's ENTRIES, each a key node then its value node), integer, number, text}, normalized with
+    every key present. Layout only: the root's subtree must be exactly the nodes given (the C runner lays them into
+    MOJOLEARN_VALUE_TREE's buffers as given; what the nodes MEAN is the library's to accept or refuse)."""
+    if not isinstance(nodes, list) or not nodes:
+        case.fail("%s's nodes are a non-empty list" % what, call)
+    out, owed = [], 1
+    for node in nodes:
+        if not isinstance(node, dict) or set(node) - TREE_NODE_KEYS or node.get("kind") not in TREE_NODE_KINDS:
+            case.fail("%s's node is {kind (%s), count, integer, number, text}" % (what, " / ".join(TREE_NODE_KINDS)),
+                      call)
+        kind = node["kind"]
+        count = node.get("count", 0)
+        if not _is_int(count) or count < 0 or (count and kind not in TREE_CONTAINERS):
+            case.fail("%s: a node's count is a container's child count (%s)" % (what, " / ".join(TREE_CONTAINERS)),
+                      call)
+        if owed <= 0:
+            case.fail("%s: more nodes than the root's subtree holds" % what, call)
+        owed += (2 * count if kind in ("dict", "record") else count) - 1
+        integer, number, text = node.get("integer", 0), node.get("number", 0.0), node.get("text", "")
+        if not _is_int(integer) or not _is_number_word(number) or not isinstance(text, str):
+            case.fail("%s: a node's integer is an integer, its number a number, its text a text" % what, call)
+        out.append({"kind": kind, "count": count, "integer": integer, "number": _number(number), "text": text})
+    if owed != 0:
+        case.fail("%s: the root's subtree needs %d more node(s)" % (what, owed), call)
+    case.elements += len(out)
+    case.words.add("tree")
+    return out
+
+
 def _construct(case, items, params, lenient, call=None):
     """The construct values ({param, kind, value, cols}), each param one of the estimator's (unless the case expects
     the construction refused: `lenient`), normalized with cols always given. Version 2 (lane cases2): `{param, ref}`
@@ -558,6 +606,13 @@ def _construct(case, items, params, lenient, call=None):
         kind, value = c.get("kind"), c.get("value")
         if kind not in CONSTRUCT_KINDS:
             case.fail("a construct value is {param, kind (%s), value, cols}" % " / ".join(CONSTRUCT_KINDS), call)
+        if kind == "tree":
+            # a nested value (MOJOLEARN_VALUE_TREE) by its nodes (`_tree`); never under "value"
+            if set(c) - {"param", "kind", "nodes"}:
+                case.fail("construct %s is {param, kind: tree, nodes}" % c["param"], call)
+            out.append({"param": c["param"], "kind": "tree", "value": None, "cols": 0,
+                        "nodes": _tree(case, c.get("nodes"), "construct " + c["param"], call)})
+            continue
         if kind == "dict":
             # section 8.1: the items under "dict", as a call value's (never under "value")
             if set(c) - {"param", "kind", "dict", "numeric_keys"}:
@@ -640,6 +695,14 @@ def _values(case, items, allowed, lenient, call=None):
             _out_ref(case, v["from"], "value %s's from" % key, call)
             n["from"] = v["from"]
             case.words.add("from")
+            out.append(n)
+            continue
+        if v.get("kind") == "tree":
+            # a nested value (MOJOLEARN_VALUE_TREE) by its nodes (`_tree`)
+            if set(v) - {"key", "kind", "nodes"}:
+                case.fail("value %s is {key, kind: tree, nodes}" % key, call)
+            n["nodes"] = _tree(case, v.get("nodes"), "value " + key, call)
+            n["integer"] = len(n["nodes"])
             out.append(n)
             continue
         if v.get("kind") == "dict":
@@ -757,6 +820,66 @@ DTYPE_BYTES = {"F32": 4, "F64": 8, "I32": 4, "I64": 8, "U8": 1, "BF16": 2, "U32"
                "BOOL": 1, "DATETIME_NS": 8, "F16": 2}
 
 
+def _sparse(case, given, key, call):
+    """A sparse array (the C descriptor's parts, laid as given): {layout (csr / csc / coo), rows, cols, nnz, indptr,
+    indices, data (each {dtype, data}: a CSR / CSC's pointers, its indices, its values; COO: row, col, values),
+    counts (the three counts the descriptor carries with MOJOLEARN_SPARSE_COUNTED; default the parts' lengths; a case
+    may state SMALLER ones to test the library's refusal, never larger: the library would read past a part), canonical}.
+    `data` absent: the pattern form (a NULL values array). Normalized with every key present; nothing is checked about
+    what the parts mean (that is the library's)."""
+    if not isinstance(given, dict) or set(given) - SPARSE_KEYS or given.get("layout") not in SPARSE_LAYOUTS:
+        case.fail("sparse array %s is {layout (%s), rows, cols, nnz, indptr, indices, data, counts, canonical}"
+                  % (key, " / ".join(SPARSE_LAYOUTS)), call)
+    for k in ("rows", "cols", "nnz"):
+        if not _is_int(given.get(k)):
+            case.fail("sparse array %s's %s is an integer (a negative one is the library's to refuse)" % (key, k), call)
+    parts = []
+    for name in ("indptr", "indices", "data"):
+        part = given.get(name)
+        if part is None and name == "data":
+            parts.append({"dtype": "", "data": []})
+            continue
+        if not isinstance(part, dict) or set(part) != SPARSE_PART_KEYS or part["dtype"] not in DTYPES or \
+                part["dtype"] in ("TEXT", "C64", "C128") or not isinstance(part["data"], list) or \
+                not all(_is_number_word(x) for x in part["data"]):
+            case.fail("sparse array %s's %s is {dtype, data} of numbers" % (key, name), call)
+        case.elements += len(part["data"])
+        parts.append({"dtype": part["dtype"], "data": part["data"]})
+    lengths = [len(p["data"]) for p in parts]
+    counts = given.get("counts", lengths)
+    if not isinstance(counts, list) or len(counts) != 3 or not all(_is_int(x) and 0 <= x for x in counts) or any(
+            counts[k] > lengths[k] for k in range(3)):
+        case.fail("sparse array %s's counts are three integers, none past its part's length %s" % (key, lengths),
+                  call)
+    canonical = given.get("canonical", False)
+    if not isinstance(canonical, bool):
+        case.fail("sparse array %s's canonical is true or false" % key, call)
+    case.words.add("sparse")
+    return {"layout": SPARSE_LAYOUTS[given["layout"]], "rows": given["rows"], "cols": given["cols"],
+            "nnz": given["nnz"], "indptr": parts[0], "indices": parts[1], "data": parts[2], "counts": counts,
+            "canonical": canonical}
+
+
+def _dsts(case, given, call):
+    """A block of output arrays a method call writes in place: {dtype, count and shape (count arrays of one shape) |
+    shapes (one shape each)}, normalized to {dtype, shapes}. The runner hands them to mojolearn_member_call_named as
+    zeroed host arrays and answers their elements, dst after dst, as the call's one field "dsts" (rank 1)."""
+    if not isinstance(given, dict) or set(given) - DSTS_KEYS or given.get("dtype") not in DTYPES or \
+            given["dtype"] in ("TEXT", "C64", "C128") or ("shapes" in given) == ("count" in given or "shape" in given):
+        case.fail("dsts is {dtype, count, shape} or {dtype, shapes}", call)
+    if "shapes" in given:
+        shapes = given["shapes"]
+    else:
+        if not _is_int(given.get("count")) or given["count"] < 1:
+            case.fail("dsts' count is a positive integer", call)
+        shapes = [given.get("shape")] * given["count"]
+    if not isinstance(shapes, list) or not shapes or not all(
+            isinstance(s, list) and 1 <= len(s) <= 8 and all(_is_int(e) and e >= 0 for e in s) for s in shapes):
+        case.fail("each dst's shape is a list of 1 .. 8 extents", call)
+    case.words.add("dsts")
+    return {"dtype": given["dtype"], "shapes": [list(s) for s in shapes]}
+
+
 def _arrays(case, items, method, call, lenient=False, function=None):
     """A call's arrays: literal ({key, dtype, rows, cols | shape, data}) or {key, ref: "$k.field"} (an earlier
     output, passed in its own dtype and shape). Normalized: key, to ("x" / "y" / "weights" / "block"), dtype, shape,
@@ -797,6 +920,12 @@ def _arrays(case, items, method, call, lenient=False, function=None):
             case.fail("array %s is neither an array the method declares (%s) nor one of its inputs X / y / "
                       "sample_weight (%s)" % (key, ", ".join(sorted(declared)) or "none",
                                               ", ".join(sorted(inputs & set(DIRECT))) or "none"), call)
+        if "sparse" in a:
+            if set(a) - {"key", "sparse"}:
+                case.fail("sparse array %s is {key, sparse}" % key, call)
+            out.append({"key": key, "to": to, "dtype": "", "shape": [], "data": [], "ref": "",
+                        "sparse": _sparse(case, a["sparse"], key, call)})
+            continue
         if "ref" in a:
             match = OUT_REF_RE.match(a["ref"]) if isinstance(a["ref"], str) else None
             if set(a) - {"key", "ref", "shape"} or match is None or match.group(1) not in case.outputs:
@@ -1278,6 +1407,10 @@ def _call(case, c, index, man):
             n["named_fit"] = True
             case.words.add("named_fit")
             outputs = None  # (its RESULT: the result object's attributes and "@result_class")
+        if "dsts" in c:
+            # a block of output arrays the call writes in place (mojolearn_member_call_named's dsts: one per output,
+            # any count), read back as ONE field "dsts" (`_dsts`)
+            n["dsts"] = _dsts(case, c["dsts"], index)
         if "classes" in c:
             if not _is_int(c["classes"]):
                 case.fail("classes is the fit's classes word (an integer)", index)
@@ -1294,6 +1427,8 @@ def _call(case, c, index, man):
                 # row's number, "0", "1", ... (core/member_result.mojo `member_result_cut_by`; the first run's RESULT
                 # of MultiLabelBinarizer.inverse_transform held the fields 0, 1): an expectation names a row)
                 outputs = None
+        if "dsts" in n:
+            outputs = {"dsts"}  # (the dsts' elements, the one field such a call answers)
     elif op == "attribute":
         name = c["attribute"]
         if not isinstance(name, str) or not name:
