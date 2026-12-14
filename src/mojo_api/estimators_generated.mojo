@@ -931,7 +931,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 823386663209416024
+comptime MOJO_API_SCHEMA_HASH = 897397173470160409
 
 
 trait MojolearnModel:
@@ -9041,13 +9041,8 @@ struct ExtraTreesClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_as_f64(String("n_classes_"))
 
     def classes_(self) raises -> List[Float64]:
-        """Class labels in sorted order (numbers by value, strings by code point) (Python's list of float)."""
-        var r = self.member.attribute_result(String("classes_"))
-        var n = max(r.count(""), 0)
-        var out = List[Float64](capacity=n)
-        for k in range(n):  # small-loop(the container's items)
-            out.append(r.f64_at(String(k)))
-        return out^
+        """Class labels in sorted order (numbers by value, strings by code point) (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
 
     def n_classes_per_output_(self) raises -> List[Float64]:
         """The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (shape [o], I64)."""
@@ -13077,13 +13072,8 @@ struct GaussianProcessClassifier(MojolearnModelFile, Movable):
         return self.member.call_named(MEMBER_OP_PREDICT, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def classes_(self) raises -> List[Float64]:
-        """The class labels, in sorted order (Python's list of float)."""
-        var r = self.member.attribute_result(String("classes_"))
-        var n = max(r.count(""), 0)
-        var out = List[Float64](capacity=n)
-        for k in range(n):  # small-loop(the container's items)
-            out.append(r.f64_at(String(k)))
-        return out^
+        """The class labels, in sorted order (shape [k], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
 
     def n_classes_(self) raises -> Int:
         """Number of classes (shape scalar, I64)."""

@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 823386663209416024
+const schemaHash int64 = 897397173470160409
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -6549,6 +6549,7 @@ type ExtraTreesClassifier struct {
 	scorerXY
 	nFeaturesInScalar[int64]
 	fitLoopAttr
+	classesAttr
 }
 type ExtraTreesClassifierParams struct {
 	NEstimators           Opt[int]     `ml:"n_estimators"`             // Number of trees. Default: 100.
@@ -6576,7 +6577,7 @@ type ExtraTreesClassifierParams struct {
 }
 
 func (e *ExtraTreesClassifier) bind(m *Model) {
-	*e = ExtraTreesClassifier{m, cloner[ExtraTreesClassifier]{m}, predictor[Array]{m, extraTreesClassifierPredictMethod}, scorerXY{m, extraTreesClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = ExtraTreesClassifier{m, cloner[ExtraTreesClassifier]{m}, predictor[Array]{m, extraTreesClassifierPredictMethod}, scorerXY{m, extraTreesClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}, classesAttr{m}}
 }
 
 var NewExtraTreesClassifier = newOf[ExtraTreesClassifier, ExtraTreesClassifierParams](extraTreesClassifierInfo)
@@ -6668,11 +6669,6 @@ func (e *ExtraTreesClassifier) InferenceEngine() (string, error) {
 // NClasses returns the fitted attribute n_classes_: Number of classes (a list, one count per output, for a fit on a 2-D `y`).
 func (e *ExtraTreesClassifier) NClasses() ([]int64, error) {
 	return attributeVector[int64](modelOf(e), "n_classes_")
-}
-
-// Classes returns the fitted attribute classes_: Class labels in sorted order (numbers by value, strings by code point). Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
-func (e *ExtraTreesClassifier) Classes() (Output, error) {
-	return attributeNested(modelOf(e), "classes_")
 }
 
 // NClassesPerOutput returns the fitted attribute n_classes_per_output_: The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
@@ -10243,6 +10239,7 @@ type GaussianProcessClassifier struct {
 	predictor[Array]
 	probaPredictor[*Matrix[float64]]
 	scorerXY
+	classesAttr
 	nClassesScalar[int64]
 	nIterVector[int64]
 	nFeaturesInScalar[int64]
@@ -10267,7 +10264,7 @@ type GaussianProcessClassifierLogMarginalLikelihoodArgs struct {
 }
 
 func (e *GaussianProcessClassifier) bind(m *Model) {
-	*e = GaussianProcessClassifier{m, cloner[GaussianProcessClassifier]{m}, predictor[Array]{m, gaussianProcessClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, gaussianProcessClassifierPredictProbaMethod}, scorerXY{m, gaussianProcessClassifierScoreMethod}, nClassesScalar[int64]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = GaussianProcessClassifier{m, cloner[GaussianProcessClassifier]{m}, predictor[Array]{m, gaussianProcessClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, gaussianProcessClassifierPredictProbaMethod}, scorerXY{m, gaussianProcessClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGaussianProcessClassifier = newOf[GaussianProcessClassifier, GaussianProcessClassifierParams](gaussianProcessClassifierInfo)
@@ -10305,11 +10302,6 @@ var gaussianProcessClassifierLogMarginalLikelihoodMethod = &methodInfo{name: "lo
 // LogMarginalLikelihood returns the Python method log_marginal_likelihood: its outputs by name (log_likelihood), each read once from the core's RESULT. Its keyword options: Args(GaussianProcessClassifierLogMarginalLikelihoodArgs{...}), or Arg(name, v) by name.
 func (e *GaussianProcessClassifier) LogMarginalLikelihood(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(gaussianProcessClassifierLogMarginalLikelihoodMethod, nil, nil, opts)
-}
-
-// Classes returns the fitted attribute classes_: The class labels, in sorted order. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
-func (e *GaussianProcessClassifier) Classes() (Output, error) {
-	return attributeNested(modelOf(e), "classes_")
 }
 
 // XTrain returns the fitted attribute X_train_: The training inputs.

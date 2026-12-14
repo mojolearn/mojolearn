@@ -252,7 +252,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 823386663209416024LL;
+inline constexpr std::int64_t schema_hash = 897397173470160409LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -3276,7 +3276,7 @@ public:
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     std::string inference_engine_() { return text_attribute("inference_engine_"); }  ///< inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
     template <class T = std::int64_t> Matrix<T> n_classes_() { return attribute<T>("n_classes_"); }  ///< n_classes_: Number of classes (a list, one count per output, for a fit on a 2-D `y`).
-    NestedValue classes_() { return nested_attribute("classes_"); }  ///< classes_: Class labels in sorted order (numbers by value, strings by code point). Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: Class labels in sorted order (numbers by value, strings by code point).
     template <class T = std::int64_t> Matrix<T> n_classes_per_output_() { return attribute<T>("n_classes_per_output_"); }  ///< n_classes_per_output_: The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
 };
 
@@ -4768,7 +4768,7 @@ public:
     Outputs latent_mean_and_variance(const Input &X, const Keywords &keywords = Keywords()) { return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 4, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), keywords, "mean", MOJOLEARN_DTYPE_F32, "var", MOJOLEARN_DTYPE_F32, true); }  ///< latent_mean_and_variance(X): two outputs by name (Outputs): mean (F32 [n]), sized by the core for the call, and var (F32 [n]), written straight into the arrays returned.
     Outputs log_marginal_likelihood(const Value &theta = Value(), const Value &eval_gradient = Value(), const Value &clone_kernel = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"theta", &theta}, {"eval_gradient", &eval_gradient}, {"clone_kernel", &clone_kernel}}); }  ///< log_marginal_likelihood(theta, eval_gradient, clone_kernel): answers, every output by name, in the outputs' order (Outputs: log_likelihood F64). Keywords (by name): theta (list of numbers or None, default None): Only None is accepted: the value computed during fit.; eval_gradient (bool, default False): Only False is accepted (a gradient needs a theta).; clone_kernel (bool, default True): Accepted for scikit-learn compatibility; ignored..
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    NestedValue classes_() { return nested_attribute("classes_"); }  ///< classes_: The class labels, in sorted order. Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels, in sorted order.
     std::int64_t n_classes_() { return integer_attribute("n_classes_"); }  ///< n_classes_: Number of classes.
     template <class T = float> Matrix<T> X_train_() { return attribute<T>("X_train_"); }  ///< X_train_: The training inputs.
     double log_marginal_likelihood_value_() { return scalar_attribute("log_marginal_likelihood_value_"); }  ///< log_marginal_likelihood_value_: The binary fit's log marginal likelihood, or the mean over the binary fits past two classes.

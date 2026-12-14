@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 823386663209416024;
+pub const SCHEMA_HASH: i64 = 897397173470160409;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -4418,7 +4418,7 @@ impl ExtraTreesClassifier {
         #[doc = " The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text)."] ro inference_engine_() -> Vec<String> = attribute_text(c"inference_engine_");
         #[doc = " Number of classes (a list, one count per output, for a fit on a 2-D `y`) (`[o]`, I64)."] ro n_classes_() -> Matrix<i64> = attribute_matrix(c"n_classes_");
-        #[doc = " Class labels in sorted order (numbers by value, strings by code point) (`[c]`, labels).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro classes_() -> FunctionOutput = attribute_nested(c"classes_");
+        #[doc = " Class labels in sorted order (numbers by value, strings by code point) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (`[o]`, I64)."] ro n_classes_per_output_() -> Matrix<i64> = attribute_matrix(c"n_classes_per_output_");
     }
 
@@ -6583,7 +6583,7 @@ impl GaussianProcessClassifier {
         #[doc = " `log_marginal_likelihood` of the Python class: no input -> its named outputs ([`Outputs`]: `log_likelihood`). `theta`, `eval_gradient`, `clone_kernel` by name in [`Options`]."] ro log_marginal_likelihood() -> Outputs = call_result(M_GAUSSIANPROCESSCLASSIFIER__LOG_MARGINAL_LIKELIHOOD.get()?, View::none(), None, None);
         #[doc = " [`Self::log_marginal_likelihood`] with [`Options`]: the method's keywords, `theta` by name, `eval_gradient` by name, `clone_kernel` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|None, default `None`): Only None is accepted: the value computed during fit.\n - `eval_gradient` (bool, default `False`): Only False is accepted (a gradient needs a theta).\n - `clone_kernel` (bool, default `True`): Accepted for scikit-learn compatibility; ignored."] ro log_marginal_likelihood_with['a](options: &Options<'a>) -> Outputs = call_result(M_GAUSSIANPROCESSCLASSIFIER__LOG_MARGINAL_LIKELIHOOD.get()?, View::none(), None, Some(options));
         #[doc = " `score` of the Python class: `X`, `y` -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_GAUSSIANPROCESSCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None);
-        #[doc = " The class labels, in sorted order (`[k]`, labels).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro classes_() -> FunctionOutput = attribute_nested(c"classes_");
+        #[doc = " The class labels, in sorted order (`[k]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " Number of classes (`scalar`, I64)."] ro n_classes_() -> i64 = attribute_i64(c"n_classes_");
         #[doc = " The training inputs (`[n,d]`, F32)."] ro x_train_() -> Matrix<f32> = attribute_matrix(c"X_train_");
         #[doc = " The binary fit's log marginal likelihood, or the mean over the binary fits past two classes (`scalar`, F64)."] ro log_marginal_likelihood_value_() -> f64 = attribute_f64(c"log_marginal_likelihood_value_");
