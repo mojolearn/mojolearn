@@ -117,7 +117,9 @@ ADAPTER_PATHS = {
 TEMPLATE_ADAPTER = {"python_template.py": "python", "cpp_template.py": "cpp", "go_template.py": "go",
                     "rust_template.py": "rust", "julia_template.py": "julia", "r_template.py": "r",
                     "lean_template.py": "lean", "matlab_template.py": "matlab", "mojo_template.py": "mojo",
-                    "matlab_own_names.txt": "matlab", "r_attached_names.txt": "r"}
+                    "matlab_own_names.txt": "matlab", "r_attached_names.txt": "r",
+                    # lane w140: the R C glue's generator and its fixed text
+                    "r_glue.py": "r", "r_glue.c.in": "r"}
 #: what every adapter reads or is generated from (the shared value forms, the ABI, the generator, the case format)
 ALL_ADAPTERS = ("tools/ops/gen_adapters.py", "tools/ops/adapter_templates/", "src/capi/mojolearn_api.json",
                 "src/capi/mojolearn_core.h", "src/capi/mojolearn_functions.h", "src/capi/mojolearn_estimators.h",
@@ -153,6 +155,11 @@ MACHINERY = ("tools/ops/native_testsuite_cache.py", "tools/ops/native_checks_rep
 #: the library's build inputs besides its Mojo sources
 LIBRARY_BUILD = ("tools/ops/capi_build.sh", "tools/ops/capi_split.py", "tools/ops/capi_units.json",
                  "tools/ops/host_math.py", "tools/ops/write_build_sources.sh", "pixi.toml", "pixi.lock")
+#: audit w14xa (2026-12-14): the data file of a generated header (tools/ops/gen_core_header.py) is no library or
+#: adapter input: only that generator reads it, and what it changes reaches everything through the header it writes
+#: (src/capi/mojolearn_core.h, in ALL_ADAPTERS and a library file; `merge_checks.sh schema` refuses a header that is
+#: not its render), so a change of its prose or "renamed" entries alone rebuilds no library and replays no adapter
+HEADER_DATA_ONLY = ("src/capi/mojolearn_core_header.json",)
 #: a tool test change of these runs every tool test file
 TOOL_TESTS_ALL = ("tools/run_tool_tests.sh", "tools/conftest.py", "pixi.toml", "pixi.lock")
 #: the selection's one line for what no tier runs on a rented box (module note; the box job's summary says the same)
@@ -180,6 +187,8 @@ def library_changed(changed: list[str]) -> list[str]:
     for p in changed:
         if p.endswith(".mojo") and p.startswith("src/") and not p.startswith(("src/checks/", "src/mojo_api/")):
             out.append(p)
+        elif p in HEADER_DATA_ONLY:
+            continue  # read by its header's generator alone: the header it writes is the change that counts
         elif _under(p, LIBRARY_BUILD) or (p.startswith("src/capi/") and not p.startswith("src/capi/tests/")
                                           and p.endswith((".json", ".h"))):
             out.append(p)
