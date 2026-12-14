@@ -53,7 +53,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_TWO, D64_HALF, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt, dlt, dle, dgt, dge, deq, dneg,
     dfrom_int, dto_int,
 )
-from survival.common import F64P, tasks_for, segments, normal_quantile, SURV_SCAN_CHUNK, scan_chunks
+from survival.common import F64P, tasks_for, segments, normal_quantile, SURV_SCAN_CHUNK, scan_chunks, mul
 from survival.scan import I8P, seg_scan
 from survival.w64 import WP64, IP32, wp, ip, w_last_at_or_before
 from survival.km import KmTable
@@ -492,7 +492,8 @@ def aj_fit(dur: F64P, codes: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Boo
     seg_scan(F64P(unsafe_from_address=Int(work.unsafe_ptr())), t_count, AJ_VAR_COLUMNS, 0, AJ_VAR_COLUMNS, fp8)
     # the output timeline: the table's times, or the caller's read as a right-continuous step (0 before the first)
     var given = n_timeline > 0
-    var z = bitcast[DType.uint64](normal_quantile(1.0 - 0.5 * alpha))
+    # w95-census-c (2026-12-14): the product pinned on both columns (census sites aj_fit / aj_fit_device 1/0)
+    var z = bitcast[DType.uint64](normal_quantile(1.0 - mul(0.5, alpha)))
     var tlw = wp(Int(timeline))
     var otw = wp(Int(fit.timeline.unsafe_ptr()))
     var ofw = wp(Int(fit.cif.unsafe_ptr()))

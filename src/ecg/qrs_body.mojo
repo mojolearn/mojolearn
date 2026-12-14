@@ -190,10 +190,13 @@ def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, d: SigPtr, w: SigPtr
         beats[row + k] = Int32(-1)
     # every window from fs (no 200 Hz constant): 200 ms refractory, 150 ms QRS window, 360 ms T-wave window, 2 s
     # learning phase
-    var refractory = max(Int(fs * Float32(0.2) + Float32(0.5)), 1)
-    var half = Int(fs * Float32(0.15) + Float32(0.5)) // 2
-    var tw = Int(fs * Float32(0.36) + Float32(0.5))
-    var learn = min(max(Int(fs * Float32(2.0) + Float32(0.5)), 1), n)
+    # w95-census-c (2026-12-14): the window products pinned (`sig_mul`, as every product of this module); the
+    # default build fused them into the + 0.5 on its own, NVIDIA in the kernel too (census sites k_pt_decide,
+    # pt_detect_host's decide 4/0)
+    var refractory = max(Int(sig_mul(fs, Float32(0.2)) + Float32(0.5)), 1)
+    var half = Int(sig_mul(fs, Float32(0.15)) + Float32(0.5)) // 2
+    var tw = Int(sig_mul(fs, Float32(0.36)) + Float32(0.5))
+    var learn = min(max(Int(sig_mul(fs, Float32(2.0)) + Float32(0.5)), 1), n)
     # learning phase 1: the first two seconds (signal peak level a third of the maximum, noise level half the mean)
     var max_w = Float32(0)
     var sum_w = Float32(0)

@@ -200,12 +200,13 @@ def aft_summary(fit: AftFit, big_p: Int, alpha: Float64, mut se: List[Float64], 
 
 @always_inline
 def aft_aic(ll: Float64, big_p: Int) -> Float64:
-    return -2.0 * ll + 2.0 * Float64(big_p)
+    # w95-census-c (2026-12-14): the products pinned (census site _aft_fit 1/0)
+    return mul(-2.0, ll) + mul(2.0, Float64(big_p))
 
 
 @always_inline
 def aft_bic(ll: Float64, big_p: Int, n: Int) -> Float64:
-    return -2.0 * ll + mul(Float64(big_p), logd(Float64(n)))
+    return mul(-2.0, ll) + mul(Float64(big_p), logd(Float64(n)))
 
 
 # ---------------------------------------------------------------- predict (wave 2)

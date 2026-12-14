@@ -934,7 +934,8 @@ def aj_fit_device(address: Int, count: Int) raises:
     var nt = r[AJW_NT]
     var cause = bitcast[DType.uint64](Int64(r[AJW_CAUSE]))
     var alpha = bitcast[DType.float64](Int64(r[AJW_ALPHA]))
-    var z = bitcast[DType.uint64](normal_quantile(1.0 - 0.5 * alpha))  # one scalar of the call's parameter
+    # one scalar of the call's parameter; w95-census-c (2026-12-14): the product pinned, as the host column's
+    var z = bitcast[DType.uint64](normal_quantile(1.0 - mul(0.5, alpha)))
     var ctx = process_ctx[_SURVX_DEVCTX_SLOT]()
     var dur = _up(ctx, r[AJW_DUR], n)
     var codes = _up(ctx, r[AJW_CODES], n)

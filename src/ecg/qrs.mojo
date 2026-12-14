@@ -23,6 +23,7 @@ these. No module state.
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.d64_words import dw
+from checks.numerics import identical_mul64
 from survival.common import tasks_for
 from signal.sig_body import SigPtr, sosfiltfilt_line, PAD_ODD
 from signal.design import iir_design, zpk2sos, sosfilt_zi_design, BT_BANDPASS, FT_BUTTER
@@ -111,7 +112,8 @@ def pt_design(fs: Float64, lowcut: Float64, highcut: Float64, order: Int, n: Int
         out.sos[i] = Float32(sos[i])
     for i in range(2 * nsec):  # small-loop(the sections' initial states)
         out.zic[i] = Float32(zi[i])
-    out.width = max(Int(fs * 0.150 + 0.5), 1)
+    # w95-census-c (2026-12-14): the product pinned before the + 0.5 (census site pt_design 1/0, every library)
+    out.width = max(Int(identical_mul64(fs, 0.150) + 0.5), 1)
     return out^
 
 
