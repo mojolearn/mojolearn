@@ -299,6 +299,11 @@ instance : OfScientific Value := ⟨fun m s e => .float (OfScientific.ofScientif
 instance : Neg Value := ⟨fun
   | .int i => .int (-i)
   | .float f => .float (-f)
+  -- an integer outside Int64 negated as its digits (was left positive: `-18446744073709551621` kept its sign); 2^63
+  -- negated is -2^63, an Int64 (Int64.ofNat 2^63 is that word)
+  | .bigint d =>
+    if d == "9223372036854775808" then .int (Int64.ofNat 9223372036854775808)
+    else if d.startsWith "-" then .bigint (d.replace "-" "") else .bigint ("-" ++ d)
   | v => v⟩
 instance : Coe Float Value := ⟨.float⟩
 instance : Coe Bool Value := ⟨.bool⟩
