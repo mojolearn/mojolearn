@@ -1843,20 +1843,23 @@ def _knn_search_on_device_index(
     var hi = Optional[HostBuffer[DType.uint32]]()
     var hdp: MutPointer[Float32, MutAnyOrigin]
     var hip: MutPointer[UInt32, MutAnyOrigin]
+    # A caller that returns no distances (kneighbors(return_distance=False): the method's "when" output the core leaves
+    # out of the RESULT) passes a NULL `out_dist_ptr`: the distances stay on the device (the sort above still keys on
+    # them), get no pinned host stage of their own and are not downloaded. One compare per call
+    var wants_dist = Int(out_dist_ptr) != 0
     if pooled:
         # K4: the handle's pinned readback stages.
         var cp = cache.value()
         hdp = knn_pool_host_dist(ctx, cp, n_queries * k)
         hip = knn_pool_host_idx(ctx, cp, n_queries * k)
     else:
-        hd = ctx.enqueue_create_host_buffer[DType.float32](n_queries * k)
+        if wants_dist:
+            hd = ctx.enqueue_create_host_buffer[DType.float32](n_queries * k)
+            hdp = hd.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        else:
+            hdp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=0)  # never read: no distances downloaded
         hi = ctx.enqueue_create_host_buffer[DType.uint32](n_queries * k)
-        hdp = hd.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         hip = hi.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    # A caller that returns no distances (kneighbors(return_distance=False): the method's "when" output the core leaves
-    # out of the RESULT) passes a NULL `out_dist_ptr`: the distances stay on the device (the sort above still keys on
-    # them) and are not downloaded. One compare per call
-    var wants_dist = Int(out_dist_ptr) != 0
     if wants_dist:
         ctx.enqueue_copy(dst_ptr=hdp, src_buf=out_dist)
     ctx.enqueue_copy(dst_ptr=hip, src_buf=out_idx)
@@ -3218,7 +3221,9 @@ def rbc_knn_search(
         metric_arg,
     )
     ctx.enqueue_copy(dst_ptr=out_idx_ptr, src_buf=out_inds)
-    ctx.enqueue_copy(dst_ptr=out_dist_ptr, src_buf=out_dists)
+    if Int(out_dist_ptr) != 0:
+        # a NULL `out_dist_ptr`: kneighbors(return_distance=False), whose RESULT holds no distances: not downloaded
+        ctx.enqueue_copy(dst_ptr=out_dist_ptr, src_buf=out_dists)
     ctx.synchronize()
 
     # lane cgr4-download-loop: the distance count folds on the device (exact)
