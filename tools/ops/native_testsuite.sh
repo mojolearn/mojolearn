@@ -169,7 +169,12 @@ link_prepare() {
         echo "testsuite link: no lib$LNK_NAME in $LNK_DIR: building it (tools/ops/capi_build.sh --target $target --split)"
         # (no lock here: on the box the caller's scheduler holds the build lock for this unit, tools/ops/box_mem_sched.sh;
         # NC_LINK_LOCK, a flock taken here while the unit held its ledger entry, deadlocked cpc1, lane w8-boxlock)
-        env MOJOLEARN_COMPILE_JOBS=1 bash tools/ops/capi_build.sh --target "$target" --mode identical --split \
+        # NO `env MOJOLEARN_COMPILE_JOBS=1` HERE (GPU job nvc1-0002, 2026-12-14): the variable is part of every unit key
+        # (tools/ops/capi_split.py KEY_ENV; unset and "1" hash differently although the build's default IS 1), the
+        # build recorded its keys with it set and the run step's key guard (check_overlay.py libkeys) computed this
+        # checkout's keys with it unset: all 25 unit keys read as another build's and 551 checks were NOT RUN beside
+        # units this very job had built. The build and the guard now see the same environment, whatever it is
+        bash tools/ops/capi_build.sh --target "$target" --mode identical --split \
             --out-dir "$LNK_DIR" > "$TS_OUT/logs/link-library-$1.log" 2>&1 \
             || echo "testsuite link: the library build failed (rc $?, logs/link-library-$1.log)"
         link_env "$1"
