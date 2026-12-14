@@ -1203,3 +1203,17 @@ def test_the_device_job_keys_and_plans_before_it_builds_and_updates_only_after_i
     central = (ROOT / "tools/nvidia_central.sh").read_text()
     assert 'write --run "$src" --device --table-copy "$NVC_HOME/tables"' in central and 'NC_TABLE_SEED=$seed/table' in central
     assert 'grep -l "^$id"$' in central and "COPYFILE_DISABLE=1 tar" in central   # the whole id; no ._ files
+
+
+def test_the_tamper_line_is_read_in_both_wordings():
+    """The C program's tamper line was reworded on 2026-12-14; the unchanged pattern then read a green verify smoke as
+    "tamper not run" and refused the table. Both wordings, and the form whose parenthesis carries a reason, are read."""
+    old = "capi_smoke: verify tamper MinMaxScaler outcome differs (untampered matched)"
+    new = ("capi_smoke: verify tamper MinMaxScaler digest differs from this run's untampered digest; "
+           "outcome differs (untampered matched)")
+    stale = ("capi_smoke: verify tamper MinMaxScaler digest differs from this run's untampered digest; "
+             "outcome differs (untampered differs: a stale or missing reference, so the outcome proves nothing)")
+    assert VT._C_TAMPER.search(old).groups() == ("differs", "matched")
+    assert VT._C_TAMPER.search(new).groups() == ("differs", "matched")
+    assert VT._C_TAMPER.search(stale).groups() == ("differs", "differs")
+    assert VT._C_TAMPER.search("capi_smoke: verify units nnscvi: exit 0, 5 matched") is None

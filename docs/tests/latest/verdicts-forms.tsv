@@ -1,0 +1,11 @@
+# mojolearn.verdict-table.v2 sha def9792a863bd48625ea9f62b89596b77e6bd031 column forms
+kind	name	verdict	key	ran_sha	ran_date	job	seconds	log	detail
+forms	cpp	passed	7f03110ff70af41b8fd025f6d7fc77f56efdca41d61ea4f906ebb7bdbe6c5a4a	def9792a863bd48625ea9f62b89596b77e6bd031	2026-12-14	laptop	9	logs/forms/cpp.log	the forms test over the stub library (tools/ops/adapter_forms.sh)
+forms	go	passed	04a48448a13e0aa91a501e1b0b6e706a1c4ca9e037b353a53a0fb90781ace62c	def9792a863bd48625ea9f62b89596b77e6bd031	2026-12-14	laptop	32	logs/forms/go.log	the forms test over the stub library (tools/ops/adapter_forms.sh)
+forms	julia	passed	2d76aeeb93976f465e9f5d5268640971b106833f0627a0279381257ca5e8b1d9	def9792a863bd48625ea9f62b89596b77e6bd031	2026-12-14	laptop	36	logs/forms/julia.log	the forms test over the stub library (tools/ops/adapter_forms.sh)
+forms	lean	passed	5dec1b34a56765ec0c81cb584d39913a5bb654ad1cdf8f3ec3837dba5d1de3d2	def9792a863bd48625ea9f62b89596b77e6bd031	2026-12-14	laptop	29	logs/forms/lean.log	the forms test over the stub library (tools/ops/adapter_forms.sh)
+forms	matlab	passed	f877c9bc3a3f20343296c2d9b77351e914c0545a5364f5d84e6fd66cef32ce18	def9792a863bd48625ea9f62b89596b77e6bd031	2026-12-14	laptop	6	logs/forms/matlab.log	the forms test over the stub library (tools/ops/adapter_forms.sh)
+forms	mojo	passed	f85370967a99fb5bad9c36de0655ee362e603c7de5504798f348e294d2c306dc	def9792a863bd48625ea9f62b89596b77e6bd031	2026-12-14	laptop	38	logs/forms/mojo.log	the forms test over the stub library (tools/ops/adapter_forms.sh)
+forms	python	passed	0ffd085ae039b06f6c75696bdc9dd1cfdad67f917e1d84385cf60b82c6031ef4	def9792a863bd48625ea9f62b89596b77e6bd031	2026-12-14	laptop	2	logs/forms/python.log	the forms test over the stub library (tools/ops/adapter_forms.sh)
+forms	r	passed	456b1c0ff27a7f1d26641a4b7abd04e1b831b65fc5e6ab5891feada960388c6b	def9792a863bd48625ea9f62b89596b77e6bd031	2026-12-14	laptop	26	logs/forms/r.log	the forms test over the stub library (tools/ops/adapter_forms.sh)
+forms	rust	passed	adc8cde4c6629abb7b273a08db20f54b0f34868955072519da4817088fc1a0e0	def9792a863bd48625ea9f62b89596b77e6bd031	2026-12-14	laptop	15	logs/forms/rust.log	the forms test over the stub library (tools/ops/adapter_forms.sh)

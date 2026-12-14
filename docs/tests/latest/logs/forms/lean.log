@@ -1,0 +1,175 @@
+$ cd lean && lake build Mojolearn:shared && lib=$(ls .lake/build/lib/*Mojolearn*.dylib 2> /dev/null | head -n 1) && [ -n "$lib" ] && lake env lean --load-dynlib="$lib" --run StubForms.lean && lake env lean --load-dynlib="$lib" --run StubFormsTyped.lean
+✔ [46/53] Built Mojolearn.Generated.Constants (689ms)
+✔ [47/53] Built Mojolearn.Generated (582ms)
+✔ [49/53] Built Mojolearn.Generated.Constants:c.o (896ms)
+✔ [50/53] Built Mojolearn (345ms)
+ℹ [52/53] Built mojolearn/mojolearn_lean_o (2.2s)
+info: stderr:
+/Users/andrewhendel/mojolearn-wt/src-move/lean/c/mojolearn_lean.c:2879:15: warning: '/*' within block comment [-Wcomment]
+ 2879 |  * core/schema/*.json), so a plain call never changes its own form. Two compares. */
+      |               ^
+1 warning generated.
+✔ [53/53] Built Mojolearn:shared (239ms)
+Build completed successfully (53 jobs).
+PASS library is the stub
+PASS matrix sent
+PASS rank 3 sent
+PASS rank 0 sent
+PASS U8 sent
+PASS I8 sent
+PASS BOOL sent
+PASS text labels sent
+PASS float value
+PASS int value
+PASS text value
+PASS bool value
+PASS none value
+PASS text field
+PASS f64 field
+PASS none field
+PASS i16 field
+PASS u16 field
+PASS u64 field
+PASS datetime field
+PASS timedelta field
+PASS scalar output
+PASS dst output
+PASS rank 3 output
+PASS zero-width output
+PASS absent output
+PASS tuple output
+PASS byte strings
+PASS refusal ValueError
+PASS refusal TypeError
+PASS refusal KeyError
+PASS refusal NotImplementedError
+PASS refusal RuntimeError
+PASS refusal NotFittedError
+PASS set_params refused, state unchanged
+PASS datetime sent with its unit
+PASS timedelta sent with its unit
+PASS construction with a block and x
+PASS construction with an unnamed block
+PASS refused construction with a block
+PASS the sizing call carries a bool array's dtype
+PASS the sizing call carries a float64 array's dtype
+PASS an empty array against an absent one
+PASS an empty list against None
+PASS 2 against 2.0
+PASS nan keeps its bits
+  value payload kind=FLOAT number=nan bits=7ff8000000000000
+OMITTED payload: Lean's Float holds 9221120237041090560 for the bits 9221120237041090561
+PASS payload keeps its bits
+PASS zero keeps its bits
+PASS a map of numeric keys and one of number values
+PASS a fit's y vector against a matrix
+PASS a method output marked absent is left out
+PASS a model from bytes and from a path
+PASS a handle above 2^53 from a function, freed once
+PASS an unknown handle refused
+PASS the verify call with flags 0 and its rows
+PASS the verify call with flags 1 and its rows
+PASS the verify coverage and its rows
+PASS the table X's words
+lean stub forms: 0 failure(s)
+PASS refine
+PASS neighbors_graph
+PASS astro.quaternion_multiply
+PASS astro.quaternion_slerp
+PASS astro.quaternion_to_matrix
+PASS astro.quaternion_to_euler
+PASS astro.geodetic2ecef
+PASS astro.eci_to_ecef
+PASS astro.earth_rotation_angle
+PASS astro.haversine_distance
+PASS astro.vincenty_inverse
+PASS astro.kepler_to_state
+PASS astro.state_to_kepler
+PASS astro.kepler_propagate
+PASS astro.propagate_orbits
+PASS bayes.rhat
+PASS bayes.summary
+PASS ecg.pan_tompkins_detect
+PASS ecg.correct_peaks
+PASS ecg.compare_annotations
+PASS ecg.calc_rr
+PASS ecg.calc_mean_hr
+PASS ecg.hrv_time_domain
+PASS survival.add_covariate_to_timeline
+PASS survival.schoenfeld_residuals
+PASS survival.survival_along_path
+PASS survival.concordance_index_time_varying
+PASS survival.cox_elastic_net_path
+PASS causal.perfect_uplift_curve
+PASS causal.perfect_qini_curve
+PASS causal.uplift_auc_score
+PASS causal.qini_auc_score
+PASS chem.read_smiles
+PASS conformal.split_conformal_interval
+PASS conformal.split_conformal_set
+PASS conformal.regression_mean_width_score
+PASS conformal.conformal_folds
+PASS conformal.adaptive_conformal_interval
+PASS covariance.shrunk_covariance
+PASS covariance.ledoit_wolf
+PASS covariance.ledoit_wolf_shrinkage
+PASS covariance.oas
+PASS covariance.log_likelihood
+PASS cross_vendor.trainer_state_hash
+PASS lu_solve
+PASS lstsq
+PASS randomized_svd
+PASS sparse_encode
+PASS ensemble.catboost_auto_learning_rate
+PASS fft.fft
+PASS fft.fftn
+PASS fft.fftfreq
+PASS standard_bins
+PASS connected_components
+PASS tanimoto_similarity
+PASS fingerprint_distances
+PASS spatial_neighbors
+PASS spatial_autocorr
+PASS ripley
+PASS co_occurrence
+PASS host_model
+PASS host_predict
+PASS image.map_coordinates
+PASS image.spline_filter
+PASS IVFPQIndex
+PASS CagraIndex
+PASS CoxTimeVaryingFitter
+PASS ComBat
+PASS LogisticRegressionPropensityModel
+PASS IPWEstimator
+PASS NearestNeighborMatch
+PASS SLearner
+PASS Cholesky
+PASS TransformedTargetRegressor
+PASS SplitConformalRegressor
+PASS CrossConformalRegressor
+PASS ConformalizedQuantileRegressor
+PASS StudentTCopula
+PASS LedoitWolf
+PASS Coordinator
+PASS QuadraticDiscriminantAnalysis
+PASS ImportedTreeModel
+PASS RealSHT
+PASS HostGBDT
+PASS RBF
+PASS SafetensorsFile
+PASS HFConfig
+PASS TokenizedCorpus
+PASS TokenBatches
+PASS BasicBlock
+PASS Embedding
+PASS StepLR
+PASS ExponentialLR
+PASS OneCycleLR
+PASS ConstantLR
+PASS WarmupLinearLR
+PASS BatchSource
+PASS Sobol
+PASS Halton
+PASS LeavePOut
+lean stub forms (typed entries): 0 failure(s)
