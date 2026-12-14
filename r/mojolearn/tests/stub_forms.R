@@ -253,6 +253,55 @@ test_that("a fit's y [n] against [n, 1]", {
   expect_true(has(record_line(stub_call("stub.last")$call, "array y"), "rank=2 shape=3x1"))
 })
 
+test_that("R's NA in X: an integer and a logical X lent as R's int32 with INT_NA, and R's words on the core's NaN refusal", {
+  # R's code: the glue lends an integer or logical X as R holds it (src/mojolearn_glue.c ml_x: I32 / BOOL32, column-major
+  # byte strides, MOJOLEARN_STRIDED_INT_NA = 4, NA as R's INT_MIN), and .ml_na_words (R/frames.R) adds R's words to the
+  # core's NaN refusal when an input holds NA. The stub refuses a fit whose X holds a missing value in the core's words
+  # after recording it
+  int_na <- "flags=4"
+  xi <- matrix(c(1L, NA, 3L, 4L, 5L, 6L), nrow = 3)
+  err <- tryCatch(fit(linear_regression(), xi, c(1, 2, 3)), error = conditionMessage)
+  expect_true(grepl("Input X contains NaN or infinity", err, fixed = TRUE), info = err)
+  expect_true(grepl("[R: X holds NA, which reaches the core as NaN; remove or impute those rows first", err,
+                    fixed = TRUE), info = err)
+  l <- record_line(stub_call("stub.last")$call, "array X")
+  expect_true(has(l, "dtype=I32", "layout=strided", "rank=2 shape=3x2", "strides=4,12", int_na), info = l)
+  xl <- matrix(c(TRUE, FALSE, NA, TRUE), nrow = 2)
+  err <- tryCatch(fit(linear_regression(), xl, c(1, 2)), error = conditionMessage)
+  expect_true(grepl("[R: X holds NA", err, fixed = TRUE), info = err)
+  l <- record_line(stub_call("stub.last")$call, "array X")
+  expect_true(has(l, "dtype=BOOL32", "layout=strided", "rank=2 shape=2x2", "strides=4,8", int_na), info = l)
+  # without NA: the same lending, no refusal; a NaN (not NA) of a double X is refused with the core's words only
+  m <- fit(linear_regression(), matrix(c(1L, 2L, 3L, 4L), nrow = 2), c(1, 2))
+  expect_true(has(record_line(stub_call("stub.last")$call, "array X"), "dtype=I32", int_na))
+  err <- tryCatch(fit(linear_regression(), matrix(c(1, NaN, 3, 4), nrow = 2), c(1, 2)), error = conditionMessage)
+  expect_true(grepl("Input X contains NaN or infinity", err, fixed = TRUE), info = err)
+  expect_false(grepl("[R:", err, fixed = TRUE), info = err)
+  # two inputs with NA are named together
+  err <- tryCatch(fit(linear_regression(), xi, c(1, NA, 3)), error = conditionMessage)
+  expect_true(grepl("[R: X and y hold NA", err, fixed = TRUE), info = err)
+})
+
+test_that("a classifier as R presents it: predictions a factor of classes_, predict_proba's columns named by classes_", {
+  # R's code on what the core answers (R/model.R .ml_output and predict_proba.mojolearn_model): the classes are the
+  # core's (classes_, read once after a fit on labels), given here as the fitted model's record, so what is checked is
+  # what R builds from them. (The stub answers no classes_ attribute and no class role: the core's classes_ themselves
+  # are the C program's and verify's.)
+  X <- matrix(c(1, 2, 3, 4, 5, 6), nrow = 3, dimnames = list(c("r1", "r2", "r3"), NULL))
+  m <- fit(random_forest_classifier(n_estimators = 3), X, c(0, 1, 0))
+  m$classes <- c("no", "yes")
+  p <- predict_proba(m, X)
+  expect_true(is.matrix(p))
+  expect_identical(colnames(p), c("no", "yes"))
+  m$classes <- c("B", "a", "b")
+  expect_null(colnames(predict_proba(m, X)))   # (the width differs from classes_: left unnamed, never misnamed)
+  f <- mojolearn:::.ml_output(m, "predict", mojolearn:::.ml_roles[["class_codes"]], c("b", "B", "a"), X)
+  expect_true(is.factor(f))
+  expect_identical(levels(f), c("B", "a", "b"))    # classes_' order, not R's sort
+  expect_identical(as.character(f), c("b", "B", "a"))
+  expect_identical(names(f), c("r1", "r2", "r3"))
+})
+
 test_that("a model from bytes and from a path reaches the core as the same bytes", {
   m <- k_means(n_clusters = 2L)
   bytes <- save_model(m)
@@ -795,8 +844,18 @@ test_that("a sparse X from the Matrix package reaches the core by its descriptor
   expect_true(has(last_x(), "layout=sparse", "format=csr", "rows=3", "cols=3", "nnz=3"), info = last_x())
 })
 
-# NAMED OMISSIONS (the core's answers the stub does not give, so not R forms cases): predictions of a classifier and
-# their factor levels (classes_), predict_proba's column names, ParameterGrid's R protocols (the core's grid items),
-# DBSCAN's row positions from 1 (an attribute), a method without X (get_depth), PLS's two outputs, get_feature_names_out,
-# partial_fit's classes, a function's TEXT labels (accuracy_score), the core's NaN refusal decorated with R's NA, logical
-# and integer-NA columns as the core reads them.
+# NAMED OMISSIONS, printed and counted on every run like the other languages': R code that runs on an answer the stub
+# does not give (an attribute, a method other than fit / predict / transform / predict_proba / score, a library
+# function). (A classifier's factor levels, predict_proba's column names, R's NA words and the INT_NA lending are forms
+# cases above.)
+ml_forms_omitted <- c(
+  "ParameterGrid's R protocols (length, [[ ]]): read the core's grid items (mojolearn_estimator_grid, not answered)",
+  "DBSCAN's core_sample_indices_ from 1: an attribute (mojolearn_estimator_attribute, not answered)",
+  "get_depth, a method without X: the stub answers only fit, predict, transform, predict_proba and score",
+  "PLS's transform of X and y, two outputs: the stub's transform has one",
+  "get_feature_names_out's names: a method the stub does not answer",
+  "partial_fit's classes keyword: a method the stub does not answer",
+  "accuracy_score's TEXT labels: a library function the stub does not answer"
+)
+for (o in ml_forms_omitted) cat(sprintf("OMITTED %s\n", o))
+cat(sprintf("OMITTED %d named (R forms)\n", length(ml_forms_omitted)))

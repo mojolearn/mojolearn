@@ -69,7 +69,8 @@
  *   FIT          (lane w39-owners) every class's method "fit" is a plain fit taking X, y and sample weights
  *                (mojolearn_estimator_method / _method_output); mojolearn_member_call_named records "member op=<op>",
  *                then X, y and sample_weight as arrays (a plain vector of weights_len, or a described array with its
- *                shape) and the keywords, and fits nothing
+ *                shape) and the keywords, and fits nothing; a fit whose X holds a NaN (or R's NA lent with
+ *                MOJOLEARN_STRIDED_INT_NA) is refused after the record, "ValueError: Input X contains NaN or infinity"
  *   STATES       mojolearn_estimator_new_named / _new_with_handles of ANY class name make a stub state holding the
  *                values given (a TEXT value "refuse" refuses the construction: no state made); set_params with a TEXT
  *                value "refuse" is refused as ValueError and LEAVES THE STATE AS IT WAS; get_param, get_params
@@ -418,6 +419,67 @@ static void summarize(sbuf *rec, const unsigned char *data, int64_t dtype, int64
             sb_add(rec, "%s%.17g", j ? "," : "", elem_value(data + off, dtype));
         }
     }
+}
+
+/* Whether X holds a missing value as the core reads it: a NaN of a float X (dense or strided), or R's NA_integer_
+ * or a logical NA (INT32_MIN) of an int32 / bool32 X lent with MOJOLEARN_STRIDED_INT_NA. A table, sparse or device X is
+ * not scanned. */
+static int x_missing(const void *x, int64_t rows, int64_t cols, int64_t x_dtype) {
+    if (x == NULL) return 0;
+    const unsigned char *data;
+    int64_t dtype, rank, ext[8] = {0}, st[8] = {0}, int_na = 0;
+    const int64_t *byte_strides = NULL;
+    int column_major = 0;
+    if (x_dtype & MOJOLEARN_LAYOUT_STRIDED) {
+        const mojolearn_strided *s = (const mojolearn_strided *)x;
+        if (s->flags & (MOJOLEARN_STRIDED_IMAG_PLANE | MOJOLEARN_STRIDED_SWAP)) return 0;
+        data = (const unsigned char *)s->data;
+        dtype = s->dtype;
+        rank = s->rank < 0 ? 0 : (s->rank > 8 ? 8 : s->rank);
+        int64_t e[8] = {s->extent0, s->extent1, s->extent2, s->extent3, s->extent4, s->extent5, s->extent6, s->extent7};
+        int64_t t[8] = {s->stride0, s->stride1, s->stride2, s->stride3, s->stride4, s->stride5, s->stride6, s->stride7};
+        memcpy(ext, e, sizeof ext);
+        memcpy(st, t, sizeof st);
+        byte_strides = st;
+        int_na = (s->flags & MOJOLEARN_STRIDED_INT_NA) != 0;
+    } else if (x_dtype & (MOJOLEARN_LAYOUT_SPARSE | MOJOLEARN_X_TABLE | MOJOLEARN_LAYOUT_DEVICE)) {
+        return 0;
+    } else {
+        data = (const unsigned char *)x;
+        dtype = x_dtype & 255;
+        rank = 2;
+        ext[0] = rows;
+        ext[1] = cols;
+        column_major = (x_dtype & MOJOLEARN_LAYOUT_COLUMN_MAJOR) != 0;
+    }
+    int is_float = dtype == MOJOLEARN_DTYPE_F32 || dtype == MOJOLEARN_DTYPE_F64;
+    int is_na_int = int_na && (dtype == MOJOLEARN_DTYPE_I32 || dtype == MOJOLEARN_DTYPE_BOOL32);
+    int64_t item = elem_bytes(dtype);
+    if (data == NULL || item == 0 || !(is_float || is_na_int)) return 0;
+    int64_t count = 1;
+    for (int64_t a = 0; a < rank; ++a) count *= ext[a];
+    int64_t coord[8] = {0};
+    for (int64_t i = 0; i < count; ++i) {
+        int64_t rem = i;
+        for (int64_t a = rank - 1; a >= 0; --a) {
+            coord[a] = rem % ext[a];
+            rem /= ext[a];
+        }
+        int64_t off = 0;
+        if (byte_strides != NULL) {
+            for (int64_t a = 0; a < rank; ++a) off += coord[a] * byte_strides[a];
+        } else {
+            off = dense_offset(coord, ext, rank, column_major, item);
+        }
+        if (is_na_int) {
+            int32_t v;
+            memcpy(&v, data + off, 4);
+            if (v == INT32_MIN) return 1;
+        } else if (isnan(elem_value(data + off, dtype))) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static void describe_texts(sbuf *rec, const char *data, int64_t count) {
@@ -1872,6 +1934,12 @@ int64_t mojolearn_member_call_named(int64_t family, int64_t state, int64_t op,
     pthread_mutex_unlock(&g_lock);
     free(rec.p);
     if (value != NULL) *value = 0.0;
+    /* a fit whose X holds a missing value (a NaN, or R's NA lent with MOJOLEARN_STRIDED_INT_NA) is refused in the
+     * core's words, AFTER the record is kept (stub.last still shows what arrived): an adapter that adds its own words
+     * to the core's NaN refusal is checked against this one */
+    if ((op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT) && x_missing(x, rows, cols, x_dtype)) {
+        return stub_fail(1, "ValueError: Input X contains NaN or infinity");
+    }
     return 0;
 }
 
