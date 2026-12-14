@@ -49,10 +49,10 @@ Mojo runtime library (core/shared_slot.mojo), shared by the program and the unit
 WHAT STAYS WHOLE-CORE (native_testsuite_groups.py WHOLE_CORE): a check that reads an instrumentation define the
 library is not built with (MOJOLEARN_RESIDENT_UPLOAD_COUNT on the GPU column: the counters are noted in the unit that
 uploads, which counts nothing without the define), and a `native_testsuite.sh one -D ...` run (a define reaches only
-the program, never the built units). A counter reader that reads THE CHECK FORM WORD (checks/native_tests/
-check_form.mojo `CHECK_UNIT_FRONT`, written True in the check tree by `write_check_form`) is not kept whole-core: it
-reports its counter assertion NOT ASSERTED where it runs in the unit front (lane w72-w25: w25_pipeline makes its states
-by name, so whole-core meant the whole product in one device image).
+the program, never the built units). The device hand-off's two counts (core/resident_upload_count.mojo
+`handoff_crossings` / `handoff_slots`) are kept in every build, the units included, so their reader
+(checks/native_tests/w25_pipeline.mojo) runs in the unit front and asserts them there (lane w80-handoff-count,
+2026-12-14: the check form word CHECK_UNIT_FRONT, which only let it print NOT ASSERTED there, is removed).
 """
 from __future__ import annotations
 
@@ -109,29 +109,7 @@ def stage_tree(dest, m=None) -> Path:
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         list(pool.map(put, rels))
     capi_split.stage(m or capi_split.load_map(), dest)
-    write_check_form(dest)
     return dest
-
-
-#: THE CHECK FORM WORD (lane w72-w25, 2026-12-14; module note WHAT STAYS WHOLE-CORE): a check-only module, never in the
-#: library's closure (capi_split.stage does not stage it), whose one word is False in the checkout and True in the
-#: check tree, so a check program knows it was compiled against the unit front, whose other families run in the built
-#: units.
-CHECK_FORM_MODULE = "checks/native_tests/check_form.mojo"
-CHECK_FORM_WORD = "comptime CHECK_UNIT_FRONT = False"
-
-
-def write_check_form(dest, src: Path = SRC) -> None:
-    """The check tree's copy of CHECK_FORM_MODULE with its word True (the checkout's text otherwise unchanged, so a
-    program's key reads the form it was compiled in). A checkout whose module lost the word is refused in words: a
-    check would read False in the tree and assert counters the units never note."""
-    text = (Path(src) / CHECK_FORM_MODULE).read_text()
-    if text.count(CHECK_FORM_WORD) != 1:
-        raise ValueError(f"check_overlay: {CHECK_FORM_MODULE} must hold exactly one line '{CHECK_FORM_WORD}' "
-                         "(the check tree writes it True)")
-    out = Path(dest) / CHECK_FORM_MODULE
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(text.replace(CHECK_FORM_WORD, "comptime CHECK_UNIT_FRONT = True"))
 
 
 def unit_names(m=None) -> list[str]:

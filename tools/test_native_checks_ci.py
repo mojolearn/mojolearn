@@ -183,11 +183,12 @@ def test_result_writer_reads_a_compile_error(tmp_path):
 
 
 def test_an_assertion_the_build_cannot_make_is_named_on_a_passing_row(tmp_path):
-    """Audit w72a-w25: a check that prints `NOT ASSERTED on this build` (w25_pipeline's hand-off counters in the unit
-    front) keeps that line in its result and SUMMARY.md names it on its row and in a note: a pass never reads as the
-    whole proof. A check that printed nothing so carries no such note."""
+    """Audit w72a-w25: a check that prints `NOT ASSERTED on this build` keeps that line in its result and SUMMARY.md
+    names it on its row and in a note: a pass never reads as the whole proof. A check that printed nothing so carries
+    no such note. (w25_pipeline, which printed it for its hand-off counters in the unit front, asserts them in every
+    form since lane w80-handoff-count and prints no such line.)"""
     w25 = (ROOT / "src/checks/native_tests/w25_pipeline.mojo").read_text()
-    assert ncr.NOT_ASSERTED in w25
+    assert ncr.NOT_ASSERTED not in w25
     out = tmp_path / "results"
     log = tmp_path / "w.log"
     log.write_text("w25 pipeline: NO-DOWNLOAD ASSERTION NOT ASSERTED on this build: the fits ran in built units\n"
@@ -534,13 +535,15 @@ def test_the_unit_front_plans_one_program_per_library_unit(tmp_path):
     reader = (repo / "src/checks/native_tests/resident_one.mojo").read_text()
     g = _groups_module()
     assert g.whole_core_reason("cpu", "resident_one", reader) == "" and g.whole_core_reason("gpu", "resident_one", reader)
-    # a counter reader that reads the check form word (checks/native_tests/check_form.mojo CHECK_UNIT_FRONT: it reports
-    # its counter assertion NOT ASSERTED in the unit front) is planned in the front on the GPU column too (lane w72-w25)
-    knows = reader + "from checks.native_tests.check_form import CHECK_UNIT_FRONT\n"
-    assert g.whole_core_reason("gpu", "resident_one", knows) == ""
+    # a reader of the device hand-off's counts only (kept in every build, the units included: lane w80-handoff-count)
+    # is planned in the front on the GPU column too; the real w25_pipeline reads no define-only counter
+    handoff = "from core.resident_upload_count import handoff_crossings, handoff_slots\n"
+    assert g.whole_core_reason("gpu", "resident_one", handoff) == ""
+    w25 = (ROOT / "src/checks/native_tests/w25_pipeline.mojo").read_text()
+    assert "handoff_crossings" in w25 and g.whole_core_reason("gpu", "w25_pipeline", w25) == ""
     g.WHOLE_CORE["resident_one"] = "named"
     try:   # a WHOLE_CORE name stays whole-core whatever it reads
-        assert g.whole_core_reason("gpu", "resident_one", knows) == "named"
+        assert g.whole_core_reason("gpu", "resident_one", handoff) == "named"
     finally:
         del g.WHOLE_CORE["resident_one"]
     gpu = subprocess.run([sys.executable, str(ROOT / "tools/ops/native_testsuite_groups.py"), "plan", "--column", "gpu",

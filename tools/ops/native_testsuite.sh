@@ -121,8 +121,8 @@ lib_target() {
 # (TS_TARGET). Before, the defines and the x86-64-v3 / apple-m1 pin were copied here, and the device column named no
 # --target-accelerator (the compiler's default device, not the library's NC_LIB_TARGET). The device column adds the
 # checks' own instrumentation define MOJOLEARN_RESIDENT_UPLOAD_COUNT=1 (core/resident_upload_count.mojo: no struct
-# layout or slot word changes with it; its readers stay whole-core unless they read the check form word
-# checks/native_tests/check_form.mojo CHECK_UNIT_FRONT, native_testsuite_groups.py whole_core_reason).
+# layout or slot word changes with it; its readers stay whole-core, native_testsuite_groups.py whole_core_reason; the
+# device hand-off's counts are kept in every build, units included, so their reader w25_pipeline runs in the front).
 column_flags() {
     local f w prev="" d="" t=""
     f=$(bash tools/ops/capi_build.sh --target "$(lib_target "$1")" --mode identical --print-flags) \

@@ -59,9 +59,10 @@ _NUMBER = re.compile(r"\b0x[0-9a-fA-F]+\b|\b\d+\b")
 # The TestSuite summary (std.testing, Mojo 1.2.0): `Summary [ 0.010 ] 3 tests run: 2 passed , 1 failed , 0 skipped`
 _SUITE_LINE = re.compile(r"^Summary \[ *[\d.]+ *\] (\d+) tests run: (\d+) passed , (\d+) failed , (\d+) skipped", re.M)
 # AN ASSERTION A BUILD CANNOT MAKE (audit w72a-w25, 2026-12-14): a check that skips one of its assertions on this build
-# prints a line holding this phrase (checks/native_tests/w25_pipeline.mojo, its hand-off counters in the unit front);
-# the result keeps the first such line (`not_asserted:`) and SUMMARY.md names it on the check's row and in a note, so
-# a pass never reads as the whole proof.
+# prints a line holding this phrase (raised for w25_pipeline's hand-off counters in the unit front, which it asserts in
+# every form since lane w80-handoff-count; no check prints it today, the net stays for the next one); the result keeps
+# the first such line (`not_asserted:`) and SUMMARY.md names it on the check's row and in a note, so a pass never reads
+# as the whole proof.
 NOT_ASSERTED = "NOT ASSERTED on this build"
 # TestSuite check files live in checks/native_tests/ and, for the older standalone checks other checks import from
 # there, at the top of checks/ (lane ts-b9, 2026-11-22). One name in two directories is refused. tests/native/ holds
