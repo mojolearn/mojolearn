@@ -5873,13 +5873,13 @@ impl Estimator {
             }
         });
         check("estimator_get_param_tree", rc)?;
-        let texts = texts_of(&texts);
+        let texts = node_texts(&texts);
         let mut at = 0usize;
         self.tree_value(&words, &nums, &texts, &mut at)
     }
 
     /// One node of a TREE read back (pre-order, its children after it; a DICT's entries a key node then its value).
-    fn tree_value(&self, words: &[i64], nums: &[f64], texts: &[String], at: &mut usize) -> Result<Value> {
+    fn tree_value(&self, words: &[i64], nums: &[f64], texts: &[Vec<u8>], at: &mut usize) -> Result<Value> {
         let j = *at;
         *at += 1;
         let (Some(&head), Some(&exact)) = (words.get(2 * j), words.get(2 * j + 1)) else {
@@ -5887,7 +5887,15 @@ impl Estimator {
         };
         let (kind, count) = (head & 255, usize::try_from(head >> 8).unwrap_or(0));
         let number = nums.get(j).copied().unwrap_or(0.0);
-        let text = texts.get(j).cloned().unwrap_or_default();
+        let raw = texts.get(j).cloned().unwrap_or_default();
+        if kind == sys::MOJOLEARN_TREE_BYTES {
+            return Ok(Value::ByteString(raw)); // (its bytes as the core kept them, never decoded)
+        }
+        // every other node's text is the core's valid UTF-8 (a TEXT node's by the core's rule for text answers; a class
+        // name, a type name or digits besides): decoded strictly, no replacement policy of this adapter's own
+        let text = String::from_utf8(raw).map_err(|_| {
+            Error::adapter("RuntimeError", "mojolearn core: a nested value's text is not UTF-8 (the core's rule)".to_string())
+        })?;
         let children = |n: usize, at: &mut usize| -> Result<Vec<Value>> {
             (0..n).map(|_| self.tree_value(words, nums, texts, at)).collect() // driver-loop: over the node's children
         };
@@ -5913,7 +5921,6 @@ impl Estimator {
                 }
                 if kind == sys::MOJOLEARN_TREE_RECORD { Value::Record(text, entries) } else { Value::Map(entries) }
             }
-            sys::MOJOLEARN_TREE_BYTES => Value::ByteString(text.into_bytes()),
             sys::MOJOLEARN_TREE_BIGINT => Value::BigInt(text),
             sys::MOJOLEARN_TREE_ARRAY => Value::ArrayItem(usize::try_from(exact).unwrap_or(0)),
             sys::MOJOLEARN_VALUE_NONE => Value::None,
@@ -6172,14 +6179,16 @@ fn text_until_nul(buf: &[u8], call: &str) -> Result<String> {
         .map_err(|_| Error::adapter("RuntimeError", format!("mojolearn core: {call} wrote a text with no NUL")))
 }
 
-/// The values of a TEXT attribute: "its UTF-8 values, each followed by a NUL byte" (header, MOJOLEARN_DTYPE_TEXT).
-/// No bytes is no value; one NUL is one empty value.
-fn texts_of(bytes: &[u8]) -> Vec<String> {
+/// The node texts of a nested value's answer (mojolearn_estimator_get_param_tree: each followed by a NUL byte), as the
+/// core wrote them: a TEXT node's is valid UTF-8 (the core's rule for text answers) and is decoded strictly by
+/// [`Estimator::tree_value`], a BYTES node's raw bytes are kept as they are. No bytes is no value. (Was `texts_of`, a
+/// lossy decoding of every node's text, a BYTES node's included.)
+fn node_texts(bytes: &[u8]) -> Vec<Vec<u8>> {
     if bytes.is_empty() {
         return Vec::new();
     }
     let body = bytes.strip_suffix(&[0u8]).unwrap_or(bytes);
-    body.split(|b| *b == 0).map(|s| String::from_utf8_lossy(s).into_owned()).collect()
+    body.split(|b| *b == 0).map(<[u8]>::to_vec).collect()
 }
 
 /// The values of a TEXT answer (a RESULT's TEXT field, a TEXT attribute), decoded STRICTLY, as Python decodes them: the
