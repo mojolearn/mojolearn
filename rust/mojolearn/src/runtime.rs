@@ -7950,6 +7950,27 @@ impl<'a> FunctionCall<'a> {
             words.push_ref(Some(a));
         }
         let ArrayBlock { ptrs: datas, ranks, shapes, dtypes, descs: _descs, .. } = words;
+        // THE SIZING CALL'S DTYPE WORDS: mojolearn_function_call_form takes no data, so a described array's
+        // MOJOLEARN_LAYOUT_STRIDED word (a BOOL array) would reach it with its element dtype unread (the low byte 0:
+        // float32); it is given the descriptor's element dtype, the dense word the C program passes. Copied only when
+        // an array is described (a few words).
+        let described = |k: usize| dtypes[k] & sys::MOJOLEARN_LAYOUT_STRIDED != 0 && !datas[k].is_null();
+        let form_dtypes: Vec<i64> = if (0..dtypes.len()).any(described) {
+            (0..dtypes.len())
+                .map(|k| {
+                    // driver-loop: over the function's arrays (a few)
+                    if described(k) {
+                        // SAFETY: a STRIDED word's data pointer is the mojolearn_strided descriptor this block owns
+                        // (`_descs`, alive to the end of this call)
+                        unsafe { (*(datas[k] as *const sys::mojolearn_strided)).dtype }
+                    } else {
+                        dtypes[k]
+                    }
+                })
+                .collect()
+        } else {
+            dtypes.clone()
+        };
         let n_arrays = word(self.arrays.len(), "the array count")?;
         let n_out = meta.outputs.len();
         let rank_max = sys::MOJOLEARN_FUNCTION_RANK_MAX as usize;
@@ -7979,7 +8000,7 @@ impl<'a> FunctionCall<'a> {
                     or_null(&keys),
                     or_null(&ranks),
                     or_null(&shapes),
-                    or_null(&dtypes),
+                    or_null(&form_dtypes),
                     ranks_w,
                     shapes_w,
                     dtypes_w,
@@ -8605,7 +8626,17 @@ fn apply_forms(items: &mut Vec<(String, FunctionOutput)>, forms: &[OutputForm], 
         let Some(k) = items.iter().position(|(n, _)| n == f.name) else { continue };
         // round 2 (lane wiring-core's output keys): one handle, NEW states with their families
         if f.handle {
-            let Some(h) = first_word(&items[k].1) else { continue };
+            // a handle is the EXACT int64 word of its RESULT field when the RESULT keeps one, as the C program reads it,
+            // never the float64 of the values buffer: a handle is its index plus its generation << 32, and one above
+            // 2^53 does not survive a float64. From the RESULT's one read, no call.
+            let exact = read
+                .and_then(|r| r.entry(f.name))
+                .filter(|e| e.dtype == sys::MOJOLEARN_DTYPE_I64 && e.rank == 0)
+                .and_then(|e| {
+                    let b = read.map(|r| r.bytes_in(&e)).unwrap_or(&[]);
+                    <[u8; 8]>::try_from(b).ok().map(i64::from_ne_bytes)
+                });
+            let Some(h) = exact.or_else(|| first_word(&items[k].1)) else { continue };
             // the caller's own object when the CORE marks the handle as the one it gave (lane adopt-rust-mojo R17: the
             // RESULT's "@given.<output>", TEXT: the parameter's name; nothing new owned). Deleted: this crate's scan of
             // the call's values for an equal handle, and the generated `given` parameter name it compared with.
