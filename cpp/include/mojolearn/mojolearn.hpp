@@ -135,6 +135,8 @@
 #endif
 
 #include "mojolearn_core.h"
+// the manifest's vendor words and state-keeping operations (generated: tools/ops/gen_adapters.py --lang cpp)
+#include "words.hpp"
 
 // (Deleted, lane parity-wiring round 2: a hand-written assertion of C API version 12, stale since ABI 13. The version
 // is asserted where it is generated: estimators.hpp's `static_assert(abi_version == MOJOLEARN_CORE_ABI_VERSION)`,
@@ -2602,11 +2604,8 @@ inline void state_may_change() noexcept { form_generation.fetch_add(1); }
 
 /// The ops whose plain call (no query word, no warnings asked) changes no state: predict, predict_proba, decision,
 /// score, transform, inverse_transform, predict_std, score_samples, get_feature_names_out.
-inline bool plain_query_op(std::int64_t op) noexcept {
-    return op == MOJOLEARN_OP_PREDICT || op == MOJOLEARN_OP_PREDICT_PROBA || op == MOJOLEARN_OP_DECISION ||
-           op == MOJOLEARN_OP_SCORE || op == MOJOLEARN_OP_TRANSFORM || op == MOJOLEARN_OP_INVERSE_TRANSFORM ||
-           op == MOJOLEARN_OP_PREDICT_STD || op == MOJOLEARN_OP_SCORE_SAMPLES || op == MOJOLEARN_OP_NAMES;
-}
+/// (The list is the manifest's ops_keep_state, generated into words.hpp; was a list of compares here.)
+inline bool plain_query_op(std::int64_t op) noexcept { return generated::op_keeps_state(op); }
 
 } // namespace detail
 
@@ -3718,8 +3717,7 @@ public:
     std::string runtime_vendor() {
         std::int64_t vendor = -1;
         used(nullptr, &vendor, nullptr);
-        static const char *const vendors[] = {"cpu", "metal", "cuda", "hip"};
-        return vendor >= 0 && vendor <= 3 ? vendors[vendor] : "unknown";
+        return generated::vendor_word(vendor);  // (the manifest's vendor_codes; was a fixed table here)
     }
 
     /// scikit-learn's set_params (mojolearn_estimator_set_params; ABI 10): the named values replace or join the model's
@@ -5696,10 +5694,9 @@ inline Column column() {
     detail::check_library();
     std::int64_t device = -1, vendor = -1, mode = -1;
     detail::check(mojolearn_core_column(&device, &vendor, &mode), "core_column");
-    static const char *const vendors[] = {"cpu", "metal", "cuda", "hip"};
     Column c;
     c.device = device == MOJOLEARN_DEVICE_GPU ? "gpu" : "cpu";
-    c.vendor = vendor >= 0 && vendor <= 3 ? vendors[vendor] : "unknown";
+    c.vendor = generated::vendor_word(vendor);  // (the manifest's vendor_codes; was a fixed table here)
     c.numeric_mode = mode == MOJOLEARN_MODE_IDENTICAL ? "identical" : "fast";
     return c;
 }
