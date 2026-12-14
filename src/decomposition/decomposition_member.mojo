@@ -873,7 +873,15 @@ def _fit_tsvd(slot: _Slot, call: _Call) raises:
     # resident X through the fold entry (the door's DeviceRows fold route,
     # bindings/tsvd_native_door.mojo TSVD_FOLD); every other fit host rows.
     var randomized = Int(slot[].words[4]) == 2
-    var held = _rows_open_xd(call) if randomized else _rows_open(call, True)
+    # THE TSQR FIT HAS NO FOLD FORM (audit lane w76a-route-sweep, 2026-12-14): the fold entry fits the Gram
+    # (decomposition/pca_fold.mojo `tsvd_fit_fold`), so an exact fit that host rows would send to the TSQR route
+    # (a `fast` build's TSVD_QFIX quality fix, x_decomp/qfix.mojo; `tsvd_tsqr_route`, `_fit_tsvd_rows`) keeps its
+    # host rows and the TSQR fit, as on the host column: a scope must not trade the quality fix away. An identical
+    # build never asks for TSQR (TSVD_QFIX is `fast` only), so every identical fold still gathers on the device.
+    # OWED: a TSQR fold form (the fold's rows into the TSQR's own upload). One compare per fit.
+    var tsqr = tsvd_tsqr_route(route.has_second and (route.flags & (DECOMP_ROUTE_TSQR | DECOMP_ROUTE_TSQR_MISSING)) != 0,
+        rows, cols, nc)
+    var held = _rows_open_xd(call) if randomized else _rows_open(call, not tsqr)
     try:
         _fit_tsvd_rows(slot, call, held, rows, cols, nc)
     finally:

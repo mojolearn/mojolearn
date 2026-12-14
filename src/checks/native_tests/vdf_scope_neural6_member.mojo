@@ -53,7 +53,8 @@ from core.member_abi import (
 )
 from decomposition.decomposition_member import (
     decomposition_member_v2, DECOMP_ROUTE_FUSED, DECOMP_ROUTE_RANDOMIZED, DECOMP_ROUTE_RESIDENT,
-    DECOMP_ROUTE_FOLD, DECOMP_ROUTE_XD_STORE, DECOMP_KIND_PCA, DECOMP_KIND_TSVD,
+    DECOMP_ROUTE_FOLD, DECOMP_ROUTE_XD_STORE, DECOMP_KIND_PCA, DECOMP_KIND_TSVD, DECOMP_ROUTE_TSQR,
+    DECOMP_ROUTE_TSQR_MISSING,
 )
 # THE C LIBRARY'S ROW (lane w76-route-sweep): the plan `member_route` builds for the kind on this GPU column
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION
@@ -330,6 +331,13 @@ def _configuration(tsvd: Bool, randomized: Bool, whiten: Bool, label: String) ra
     var row_caps = member_call(_member(), MEMBER_OP_CAPABILITIES, row_probe)
     require((row_caps & (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE)) == (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE),
             label + ": the member answers MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE on the C library's GPU row")
+    if tsvd and not randomized and (row.flags & (DECOMP_ROUTE_TSQR | DECOMP_ROUTE_TSQR_MISSING)) != 0:
+        # a `fast` build's TSVD_QFIX (x_decomp/qfix.mojo; never in identical): the exact fit keeps host rows and the
+        # TSQR fit (decomposition/decomposition_member.mojo `_fit_tsvd`, audit lane w76a-route-sweep), so this row
+        # takes no fold: its scoped arm is not the fold form this part checks
+        print(label + ": the C library's row asks for the TSQR fit (fast TSVD_QFIX): its fold arm is not run here")
+        _ = len(x) + len(scores) + len(params)
+        return
     var row_scope = arena_scope_new(0)
     var row_scoped = _Arm()
     try:
