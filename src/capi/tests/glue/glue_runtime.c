@@ -3573,7 +3573,10 @@ int64_t mojolearn_function_outputs(int64_t function, int64_t n, const char *cons
         report_sizes(dst_ranks, dst_shapes, dst_dtypes, NULL);
         return 0;
     }
-    if (glue_recording() && !glue_probing()) {
+    /* (audit w120a: a probe too, so the base-1 record's probe is answered for the "__index_base__" a 1-based adapter
+     * sends with this ask; was: the probe asked the real library at base 0. glue_probe_function_call passes the C
+     * runner's own arrays, never these thread arrays, so the copy below does not alias) */
+    if (glue_recording()) {
         glue_base_values(&n, &keys, &kinds, &numbers, &integers, &texts, &tuples, &handles);
     }
     return glue_gen_mojolearn_function_outputs(function, n, keys, kinds, numbers, integers, texts, tuples, handles,
@@ -3596,7 +3599,7 @@ int64_t mojolearn_function_call_form(int64_t function, int64_t n, const char *co
         report_sizes(dst_ranks, dst_shapes, dst_dtypes, dst_forms);
         return 0;
     }
-    if (glue_recording() && !glue_probing()) {
+    if (glue_recording()) {   /* a probe too (audit w120a: see mojolearn_function_outputs) */
         glue_base_values(&n, &keys, &kinds, &numbers, &integers, &texts, &tuples, &handles);
     }
     return glue_gen_mojolearn_function_call_form(function, n, keys, kinds, numbers, integers, texts, tuples, handles,
