@@ -306,6 +306,7 @@ static void verify_every_lane(void) {
 static void verify_tamper(void) {
     int64_t lane = -1, outcome = -1, again = -1, plain = -1;
     char digest[65], second[65], tampered[65], text[512];
+    tampered[0] = '\0';  /* "not computed" in the line below when the tampered run answers no digest */
     OK(mojolearn_verify_find(MOJOLEARN_EST_MINMAXSCALER, &lane));
     if (lane < 0) return;
     /* rt4 (2026-12-08): the untampered lane is compared with a second RUN of this library, never with the stored
@@ -329,8 +330,15 @@ static void verify_tamper(void) {
             CHECK(outcome == MOJOLEARN_VERIFY_OUTCOME_DIFFERS, "MinMaxScaler's lane with its X[0] one ULP away: %s (%s): "
                   "the verify cannot fail", verify_outcome_word(outcome), text);
     }
-    printf("capi_smoke: verify tamper MinMaxScaler outcome %s (untampered %s)\n", verify_outcome_word(outcome),
-           verify_outcome_word(plain));
+    /* What this check proves before references are recorded: with a stale or missing reference both outcomes read
+       DIFFERS and say nothing; the proof is the digest comparison above, inside this one execution (the untampered
+       digest twice the same, the tampered digest another), so the line names it. The outcome half (MATCHED -> DIFFERS)
+       is proven only where the untampered run MATCHED (always under MOJOLEARN_VERIFY_STRICT=1) */
+    printf("capi_smoke: verify tamper MinMaxScaler digest %s from this run's untampered digest; outcome %s "
+           "(untampered %s%s)\n", !tampered[0] ? "not computed" : (strcmp(tampered, digest) != 0 ? "differs" : "EQUAL"),
+           verify_outcome_word(outcome),
+           verify_outcome_word(plain), plain == MOJOLEARN_VERIFY_OUTCOME_MATCHED ? "" : ": a stale or missing "
+           "reference, so the outcome proves nothing");
 }
 
 static void verify_refusals(void) {
