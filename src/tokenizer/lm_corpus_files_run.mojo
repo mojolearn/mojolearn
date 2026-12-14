@@ -24,6 +24,7 @@ from std.pathlib import cwd
 from std.pwd import getpwnam, getpwuid
 from std.sys.info import CompilationTarget
 from std.time import perf_counter_ns
+from checks.numerics import pinned_mul_f64
 from core.native_posix_transport_run import posix_errno
 from core.sha256_file import sha256_file_sized
 from core.shared_slot import SharedSlot
@@ -64,7 +65,9 @@ def corpus_os_error(path: String, number: Int) -> Error:
 
 
 def corpus_run_seconds() -> Float64:
-    return Float64(perf_counter_ns()) * 1e-9
+    # lane w102-census-rest (2026-12-14, census cpc1-0022, mapped to json_add_int:68): a timing figure, no token word;
+    # pinned so the census needs no allow entry for its inlined callers.
+    return pinned_mul_f64(Float64(perf_counter_ns()), 1e-9)
 
 
 def corpus_run_join(path: String, leaf: String) -> String:

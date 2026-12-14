@@ -11,6 +11,7 @@
 from std.ffi import c_int, c_uint, c_size_t, external_call
 from std.math import ceil
 from std.sys.info import CompilationTarget
+from checks.numerics import pinned_mul_f64
 
 comptime PosixBytes = MutPointer[UInt8, MutUntrackedOrigin]
 comptime PosixWords = MutPointer[Int, MutUntrackedOrigin]
@@ -41,7 +42,9 @@ def posix_clock() raises -> Float64:
         clock_id = 6
     if external_call["clock_gettime", c_int](c_int(clock_id), stamp.unsafe_ptr()) != 0:
         posix_failure("clock_gettime", posix_errno())
-    return Float64(stamp[0]) + Float64(stamp[1]) * 1e-9
+    # lane w102-census-rest (2026-12-14, census cpc1-0022 LINE :44): a clock reading, no result word; pinned so the
+    # census needs no allow entry for it or for its inlined callers (_checkpoint_create, _save_checkpoint).
+    return Float64(stamp[0]) + pinned_mul_f64(Float64(stamp[1]), 1e-9)
 
 
 def posix_close(fd: Int):
