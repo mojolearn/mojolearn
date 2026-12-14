@@ -108,7 +108,7 @@ mojolearn_parsnip_fit <- function(x, y, parsnip_model, parsnip_mode, ...) {
 .ml_parsnip_pred <- function(type) {
   if (type == "prob") {
     return(list(pre = NULL, post = .ml_parsnip_prob, func = c(pkg = "mojolearn", fun = "predict_proba"),
-                args = list(model = quote(object$fit), X = quote(new_data))))
+                args = list(.model = quote(object$fit), X = quote(new_data))))
   }
   list(pre = NULL, post = if (type == "class") .ml_parsnip_class else NULL, func = c(pkg = "stats", fun = "predict"),
        args = list(object = quote(object$fit), newdata = quote(new_data)))
@@ -180,9 +180,10 @@ mojolearn_parsnip_fit <- function(x, y, parsnip_model, parsnip_mode, ...) {
 
 # The package's fit() given an object that is not a mojolearn model (a parsnip model_spec or a workflow, when this
 # package is attached after tidymodels): handed to generics::fit, whose methods those objects have.
-.ml_fit_elsewhere <- function(model, ...) {
-  if (requireNamespace("generics", quietly = TRUE)) return(generics::fit(model, ...))
-  stop(sprintf("fit() has no method for an object of class %s", paste(class(model), collapse = "/")), call. = FALSE)
+# (lane w80-r-adapter: the first formal is `.model`, the generic's, so a keyword `mode` / `m` stays in `...`)
+.ml_fit_elsewhere <- function(.model, ...) {
+  if (requireNamespace("generics", quietly = TRUE)) return(generics::fit(.model, ...))
+  stop(sprintf("fit() has no method for an object of class %s", paste(class(.model), collapse = "/")), call. = FALSE)
 }
 
 # Runs `register` now if `pkg`'s namespace is loaded, and again whenever it is loaded later in the session.

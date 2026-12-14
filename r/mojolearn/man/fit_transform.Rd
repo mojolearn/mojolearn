@@ -5,11 +5,11 @@
 \title{Fit, then transform the training rows in the same call}
 \description{As fit, returning the transformed training rows.}
 \usage{
-fit_transform(model, ...)
-\method{fit_transform}{mojolearn_model}(model, X, y = NULL, sample_weight = NULL, ...)
+fit_transform(.model, ...)
+\method{fit_transform}{mojolearn_model}(.model, X = NULL, y = NULL, sample_weight = NULL, ...)
 }
 \arguments{
-\item{model}{an unfitted model.}
+\item{.model}{an unfitted model.}
 \item{X}{the training data.}
 \item{y}{ignored by a transformer.}
 \item{sample_weight}{optional weights, one per row.}

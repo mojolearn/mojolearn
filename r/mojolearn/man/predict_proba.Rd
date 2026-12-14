@@ -5,12 +5,12 @@
 \title{Predict class probabilities}
 \description{The probability of each class for each row of a fitted classifier.}
 \usage{
-predict_proba(model, ...)
-\method{predict_proba}{mojolearn_model}(model, X, ...)
+predict_proba(.model, ...)
+\method{predict_proba}{mojolearn_model}(.model, X, ...)
 }
 \arguments{
-\item{model}{a fitted classifier.}
+\item{.model}{a fitted classifier.}
 \item{X}{the data.}
-\item{...}{not used.}
+\item{...}{the method's keywords, by name.}
 }
 \value{a matrix, one column per class (named by the classes).}

@@ -5,11 +5,11 @@
 \title{Cluster centers of a fitted clustering model}
 \description{As stats::kmeans: the fitted cluster centers.}
 \usage{
-centers(model, ...)
-\method{centers}{mojolearn_model}(model, ...)
+centers(.model, ...)
+\method{centers}{mojolearn_model}(.model, ...)
 }
 \arguments{
-\item{model}{a fitted clustering model.}
+\item{.model}{a fitted clustering model.}
 \item{...}{not used.}
 }
 \value{a matrix, one row per cluster.}

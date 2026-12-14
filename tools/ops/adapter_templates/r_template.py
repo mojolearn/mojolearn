@@ -1412,7 +1412,8 @@ def generated_r(plans):
         out.append("}")
         out.append("")
     for generic, attribute in ACCESSORS.items():
-        out.append("%s.mojolearn_model <- function(model, ...) attribute(model, %s)" % (generic, json.dumps(attribute)))
+        # (lane w80-r-adapter: `.model` first, the hand-written generic's formal in R/model.R; no keyword is its prefix)
+        out.append("%s.mojolearn_model <- function(.model, ...) attribute(.model, %s)" % (generic, json.dumps(attribute)))
         out.append("")
     out.append("coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, %s, %s)" % (
         json.dumps(COEF[0]), json.dumps(COEF[1])))
@@ -1534,12 +1535,16 @@ def namespace(plans):
 # The runtime's exports (R/model.R, hand-written R): their usage must match the R formals exactly (R CMD check
 # codoc); each S3 method registered for a generic is documented with it. (name, title, description, usages
 # [(generic, class or None, formals)], arguments [(name, text)], value)
+# (lane w80-r-adapter: every generic below that takes `...` takes `.model` first, as R/model.R does, so a method keyword
+# `mode` / `m` reaches `...` instead of the model formal by prefix; the usages follow the R formals exactly)
 RUNTIME_DOCS = [
     ("fit", "Fit a model",
-     "Fits an unfitted model and returns the fitted one; the model given is unchanged. Further arguments are the "
-     "fit method's keywords by name (for a random forest, feature_importances = TRUE).",
-     [("fit", None, "model, ..."), ("fit", "mojolearn_model", "model, X = NULL, y = NULL, sample_weight = NULL, ...")],
-     [("model", "an unfitted model from one of the estimator functions."),
+     "Fits an unfitted model and returns the fitted one; the model given is unchanged. A model built in place (by a "
+     "method that adds to it, such as a Sequential's layers) or made by a named constructor or returned by a call is "
+     "fitted on its own state, as Python's is: the returned model and the given one then share that state. Further "
+     "arguments are the fit method's keywords by name (for a random forest, feature_importances = TRUE).",
+     [("fit", None, ".model, ..."), ("fit", "mojolearn_model", ".model, X = NULL, y = NULL, sample_weight = NULL, ...")],
+     [(".model", "an unfitted model from one of the estimator functions."),
       ("X", "a numeric matrix or data frame, one row per sample; a data frame with character or factor columns (a "
             "table: gradient boosting reads those columns as categories where cat_features names them; every other "
             "estimator takes numbers only); a sparse matrix of the Matrix package where the "
@@ -1555,42 +1560,44 @@ RUNTIME_DOCS = [
       ("...", "the fit method's keywords, by name.")],
      "a new fitted model."),
     ("fit_predict", "Fit, then predict the training rows in the same call", "As fit, returning the training rows' output.",
-     [("fit_predict", None, "model, ..."),
-      ("fit_predict", "mojolearn_model", "model, X, y = NULL, sample_weight = NULL, ...")],
-     [("model", "an unfitted model."), ("X", "the training data."), ("y", "the targets, where the estimator takes them."),
+     [("fit_predict", None, ".model, ..."),
+      ("fit_predict", "mojolearn_model", ".model, X = NULL, y = NULL, sample_weight = NULL, ...")],
+     [(".model", "an unfitted model."), ("X", "the training data."), ("y", "the targets, where the estimator takes them."),
       ("sample_weight", "optional weights, one per row."), ("...", "the fit method's keywords, by name.")],
      "the training rows' output (cluster numbers from 1 for a clusterer)."),
     ("fit_transform", "Fit, then transform the training rows in the same call",
      "As fit, returning the transformed training rows.",
-     [("fit_transform", None, "model, ..."),
-      ("fit_transform", "mojolearn_model", "model, X, y = NULL, sample_weight = NULL, ...")],
-     [("model", "an unfitted model."), ("X", "the training data."), ("y", "ignored by a transformer."),
+     [("fit_transform", None, ".model, ..."),
+      ("fit_transform", "mojolearn_model", ".model, X = NULL, y = NULL, sample_weight = NULL, ...")],
+     [(".model", "an unfitted model."), ("X", "the training data."), ("y", "ignored by a transformer."),
       ("sample_weight", "optional weights, one per row."), ("...", "the fit method's keywords, by name.")],
      "the transformed training rows, a matrix."),
     ("predict_proba", "Predict class probabilities", "The probability of each class for each row of a fitted classifier.",
-     [("predict_proba", None, "model, ..."), ("predict_proba", "mojolearn_model", "model, X, ...")],
-     [("model", "a fitted classifier."), ("X", "the data."), ("...", "not used.")],
+     [("predict_proba", None, ".model, ..."), ("predict_proba", "mojolearn_model", ".model, X, ...")],
+     [(".model", "a fitted classifier."), ("X", "the data."), ("...", "the method's keywords, by name.")],
      "a matrix, one column per class (named by the classes)."),
     ("inverse_transform", "Map transformed data back to the original space",
      "Undoes a fitted transformer's transform.",
-     [("inverse_transform", None, "model, ..."),
-      ("inverse_transform", "mojolearn_model", "model, X = NULL, y = NULL, ...")],
-     [("model", "a fitted transformer."), ("X", "transformed data."),
+     [("inverse_transform", None, ".model, ..."),
+      ("inverse_transform", "mojolearn_model", ".model, X = NULL, y = NULL, ...")],
+     [(".model", "a fitted transformer."), ("X", "transformed data."),
       ("y", "a label transformer's codes (with X NULL)."), ("...", "the method's keywords, by name.")],
      "a matrix in the original units."),
     ("score", "The estimator's default score on data", "Accuracy for a classifier; R^2 where the estimator serves it.",
-     [("score", None, "model, ..."), ("score", "mojolearn_model", "model, X, y = NULL, ...")],
-     [("model", "a fitted model."), ("X", "the data."), ("y", "the true targets or labels."), ("...", "not used.")],
+     [("score", None, ".model, ..."), ("score", "mojolearn_model", ".model, X, y = NULL, sample_weight = NULL, ...")],
+     [(".model", "a fitted model."), ("X", "the data."), ("y", "the true targets or labels."),
+      ("sample_weight", "optional weights, one per row."), ("...", "the method's keywords, by name.")],
      "one number."),
     ("centers", "Cluster centers of a fitted clustering model", "As stats::kmeans: the fitted cluster centers.",
-     [("centers", None, "model, ..."), ("centers", "mojolearn_model", "model, ...")],
-     [("model", "a fitted clustering model."), ("...", "not used.")],
+     [("centers", None, ".model, ..."), ("centers", "mojolearn_model", ".model, ...")],
+     [(".model", "a fitted clustering model."), ("...", "not used.")],
      "a matrix, one row per cluster."),
     ("attribute", "A fitted attribute by its name",
      "The fitted attribute of the Python estimator of the same name (coef_, cluster_centers_, n_features_in_, "
      "classes_, ...); the core says where it is stored and refuses an unknown name. A list attribute (an MLP's "
      "coefs_) is an R list; an attribute shaped by a setting has the model's own rank (an R array for rank 3); an "
-     "attribute holding fitted estimators (best_estimator_, estimators_) is a fitted model, or a list of them.",
+     "attribute holding fitted estimators (best_estimator_, estimators_) is a fitted model, or a list of them, each "
+     "on its own copy of the fitted state: fitting or changing it leaves the model it was read from unchanged.",
      [("attribute", None, "model, name")],
      [("model", "a fitted model."), ("name", "the attribute's name, one string.")],
      "a number, a vector, a matrix, an array, a list or a model."),
@@ -1605,9 +1612,9 @@ RUNTIME_DOCS = [
     ("partial_fit", "One more batch of training data",
      "Python's partial_fit: the first call makes the model's state, every later call updates that state in place "
      "(the model returned and the model given share it). classes: a classifier's labels, on the first call.",
-     [("partial_fit", None, "model, ..."),
-      ("partial_fit", "mojolearn_model", "model, X = NULL, y = NULL, classes = NULL, sample_weight = NULL, ...")],
-     [("model", "a model."), ("X", "the batch, one row per sample."), ("y", "the batch's targets or labels."),
+     [("partial_fit", None, ".model, ..."),
+      ("partial_fit", "mojolearn_model", ".model, X = NULL, y = NULL, classes = NULL, sample_weight = NULL, ...")],
+     [(".model", "a model."), ("X", "the batch, one row per sample."), ("y", "the batch's targets or labels."),
       ("classes", "every label the model will see (a classifier's first call)."),
       ("sample_weight", "optional weights, one per row."), ("...", "the method's keywords, by name.")],
      "the updated model."),

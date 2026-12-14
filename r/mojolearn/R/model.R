@@ -16,31 +16,38 @@
 
 #' Fit a model
 #'
-#' @param model an unfitted model from one of the estimator functions.
+#' @param .model an unfitted model from one of the estimator functions.
 #' @param ... the data: `X` (and `y`, `sample_weight` where the estimator takes them).
-#' @return a NEW fitted model; `model` itself is unchanged.
-fit <- function(model, ...) UseMethod("fit")
+#' @return a NEW fitted model; `.model` itself is unchanged, except a built model (`.ml_new_state_model`, an in-place
+#'   method's): that one is fitted on its own state, which the returned model shares (`.ml_fit`).
+# lane w80-r-adapter (FOLLOWUPS w65-r-last2): R matches a named argument to a formal before `...` exactly or by
+# PREFIX, in the generic first (UseMethod dispatches on what the generic's first formal took), so a method keyword
+# `mode` or `m` (a prefix of `model`) passed to fit(est, X, y, mode = ...) took the model formal and the model went into
+# `...`, as set_params' did (cpc1-0009). Every generic of this file and its mojolearn_model method takes `.model` first,
+# as set_params, `.ml_apply_any` and the generated generics do: no keyword's name is a prefix of a dotted name. Called
+# positionally as before; nothing else changes (one assignment per call where the body names `model`)
+fit <- function(.model, ...) UseMethod("fit")
 
 #' Predict class probabilities
-predict_proba <- function(model, ...) UseMethod("predict_proba")
+predict_proba <- function(.model, ...) UseMethod("predict_proba")
 
 #' Map transformed data back to the original space
-inverse_transform <- function(model, ...) UseMethod("inverse_transform")
+inverse_transform <- function(.model, ...) UseMethod("inverse_transform")
 
 #' Fit, then predict the training rows in the same call
-fit_predict <- function(model, ...) UseMethod("fit_predict")
+fit_predict <- function(.model, ...) UseMethod("fit_predict")
 
 #' Fit, then transform the training rows in the same call
-fit_transform <- function(model, ...) UseMethod("fit_transform")
+fit_transform <- function(.model, ...) UseMethod("fit_transform")
 
 #' The estimator's default score on data
-score <- function(model, ...) UseMethod("score")
+score <- function(.model, ...) UseMethod("score")
 
 #' One more batch of training data over the model's state (Python's partial_fit)
-partial_fit <- function(model, ...) UseMethod("partial_fit")
+partial_fit <- function(.model, ...) UseMethod("partial_fit")
 
 #' Cluster centers of a fitted clustering model
-centers <- function(model, ...) UseMethod("centers")
+centers <- function(.model, ...) UseMethod("centers")
 
 # ---- the core's ABI words (capi/mojolearn_core.h; generated into R/estimators_generated.R from the manifest) --
 
@@ -499,6 +506,11 @@ centers <- function(model, ...) UseMethod("centers")
     } else if (is.list(x) && !is.null(names(x)) && all(names(x) != "")) {
       kind <- 22  # MOJOLEARN_TREE_DICT
       count <- length(x)
+      # lane w80-r-adapter (capi/mojolearn_core.h "A DICT NODE'S KEYS"): word 2 = 1, the keys are NAMES: R's only
+      # map is a named list, whose keys are its names, always text; the core then reads a name that spells a number as
+      # that numeric class (class_weight = list("0" = 1, "1" = 2) on labels 0 / 1), where a Python str key names none.
+      # A fact of the language only, no decision; digest's tree (`leaves`) keeps word 2 = 0
+      exact <- 1
     } else if (is.list(x) || (is.atomic(x) && length(x) != 1L)) {
       kind <- 20  # MOJOLEARN_TREE_LIST
       count <- length(x)
@@ -1802,7 +1814,8 @@ is_live <- function(model) {
 # `...`: the fit method's keywords by name (RandomForest's feature_importances = TRUE), checked by the core. X NULL:
 # a fit without X (ABI 10: a forecaster's series, a label transformer's labels, given as y); elsewhere the core
 # refuses the missing X in its words.
-fit.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) {
+fit.mojolearn_model <- function(.model, X = NULL, y = NULL, sample_weight = NULL, ...) {
+  model <- .model  # (lane w80-r-adapter: a fit keyword `mode` / `m` never matches the model formal, the generic's rule)
   # lane w54-r (run ea51e7676f, p1c2_distributed_part: "fit refused: DistributedProgram is not made by its constructor"):
   # a class whose `fit` is NO fit of the core's (DistributedProgram.fit, a training loop over its own state: op
   # PREDICT, a rich call) is called as its method, on the model's own state; a fit made a clone or a new state by
@@ -1852,12 +1865,12 @@ fit.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL,
 # (lane w56-r, run 2 p3prep_multilabel: "fit_transform refused: argument "X" is missing, with no default": a fit with no
 # X, MultiLabelBinarizer's label sets given as y, as `fit` takes it: X defaults to NULL, the core refuses a missing
 # required X in its words)
-fit_predict.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) {
-  .ml_fitted_output(.ml_fit(model, "fit_predict", X, y, sample_weight, ...))
+fit_predict.mojolearn_model <- function(.model, X = NULL, y = NULL, sample_weight = NULL, ...) {
+  .ml_fitted_output(.ml_fit(.model, "fit_predict", X, y, sample_weight, ...))
 }
 
-fit_transform.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) {
-  .ml_fitted_output(.ml_fit(model, "fit_transform", X, y, sample_weight, ...))
+fit_transform.mojolearn_model <- function(.model, X = NULL, y = NULL, sample_weight = NULL, ...) {
+  .ml_fitted_output(.ml_fit(.model, "fit_transform", X, y, sample_weight, ...))
 }
 
 # predict() of a transformer is its transform (R's idiom: one verb for "apply the fitted model").
@@ -1874,14 +1887,14 @@ transform.mojolearn_model <- function(`_data`, X = NULL, y = NULL, ...) {
   .ml_apply(`_data`, "transform", X, y, keywords = list(...))
 }
 
-inverse_transform.mojolearn_model <- function(model, X = NULL, y = NULL, ...) {
-  .ml_apply(model, "inverse_transform", X, y, keywords = list(...))
+inverse_transform.mojolearn_model <- function(.model, X = NULL, y = NULL, ...) {
+  .ml_apply(.model, "inverse_transform", X, y, keywords = list(...))
 }
 
 # (lane w56-r: `...`, the method's keywords by name, reach the core, as predict's; they were dropped here and at score)
-predict_proba.mojolearn_model <- function(model, X, ...) {
-  out <- .ml_apply(model, "predict_proba", X, keywords = list(...))
-  classes <- .ml_classes(model)
+predict_proba.mojolearn_model <- function(.model, X, ...) {
+  out <- .ml_apply(.model, "predict_proba", X, keywords = list(...))
+  classes <- .ml_classes(.model)
   if (is.matrix(out) && !is.null(classes) && ncol(out) == length(classes)) colnames(out) <- classes
   out
 }
@@ -1889,15 +1902,15 @@ predict_proba.mojolearn_model <- function(model, X, ...) {
 # (lane w56-r, run 2 p3seqss_hmm_lengths_case / _empty: GaussianHMM.score(X, lengths = c(6, 6)) answered the whole
 # series' score and score(X, lengths = numeric(0)) was not refused: `...` (lengths) was dropped here; it reaches the
 # core as the method's keywords, which reads or refuses them in its words)
-score.mojolearn_model <- function(model, X, y = NULL, sample_weight = NULL, ...) {
-  .ml_apply(model, "score", X, y, sample_weight, keywords = list(...))
+score.mojolearn_model <- function(.model, X, y = NULL, sample_weight = NULL, ...) {
+  .ml_apply(.model, "score", X, y, sample_weight, keywords = list(...))
 }
 
 # ABI 10 (lane A3-R): Python's partial_fit: one more batch over the model's state. The first call (an unfitted model)
 # makes the state; every later call updates THAT state in place, as Python's does (the model returned and the model
 # given share it: keep using the returned one). `classes` (a classifier's labels, Python's classes=) on the first call.
-partial_fit.mojolearn_model <- function(model, X = NULL, y = NULL, classes = NULL, sample_weight = NULL, ...) {
-  .ml_fit(model, "partial_fit", X, y, sample_weight, ..., .partial = TRUE, .classes = classes)$model
+partial_fit.mojolearn_model <- function(.model, X = NULL, y = NULL, classes = NULL, sample_weight = NULL, ...) {
+  .ml_fit(.model, "partial_fit", X, y, sample_weight, ..., .partial = TRUE, .classes = classes)$model
 }
 
 #' A fitted attribute by its name (as the Python attribute: "coef_", "cluster_centers_", "n_features_in_", ...)

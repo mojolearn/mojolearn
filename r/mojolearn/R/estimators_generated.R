@@ -7376,7 +7376,7 @@ random_forest <- function(type = c("classifier", "regressor"), ...) {
   switch(type, classifier = random_forest_classifier(...), regressor = random_forest_regressor(...))
 }
 
-centers.mojolearn_model <- function(model, ...) attribute(model, "cluster_centers_")
+centers.mojolearn_model <- function(.model, ...) attribute(.model, "cluster_centers_")
 
 coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "intercept_")
 
