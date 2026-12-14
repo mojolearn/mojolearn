@@ -169,12 +169,10 @@ def xseq_glue_entry(key: XseqEntryKey) raises -> NativeDescriptorCall:
     return xseq_table_entry(key, XSEQ_ENTRY_GLUE, String(XSEQ_GLUE_ABI), XS_OP_COUNT)
 
 
-def xseq_store_ref(key: XseqEntryKey) raises -> EntryRef:
-    """The GPU image's member device store (`XSEQ_ENTRY_STORE`), resolved
-    once by a member's UNPACK; raises on an image that publishes none (the
-    host image): the caller then answers no row index."""
-    return EntryRef(xseq_table_entry(key, XSEQ_ENTRY_STORE, String(XSEQ_STORE_ABI), XP_OP_COUNT),
-                    entry_ref_word(key.mode, key.vendor, XP_OP_COUNT))
+# REMOVED (lane w76-route-sweep, 2026-12-14): `xseq_store_ref`, the store's resolve out of this table for the Python
+# doors' `seq_rows_admit` (removed by lane w75-seq-rows, 5af098d472^). The GPU column's MLP / Sequence / CNN route rows
+# name the store directly (sequence/member_route_rows_fam2g.mojo `seq_route_store_row`), so nothing resolves it here.
+# Recoverable at 3735378b21.
 
 
 def xseq_glue_ref(key: XseqEntryKey) raises -> EntryRef:

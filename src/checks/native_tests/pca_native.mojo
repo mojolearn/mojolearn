@@ -18,7 +18,7 @@ from decomposition.pca_native_host import pca_host_native_v1
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
 from decomposition.pca_native_device import pca_device_native_v1
 from model_selection.msel_device_x import msel_fold_store, msel_device_x_context
-from x_decomp.pca_native_fold import pca_fold_native_v1
+from decomposition.pca_native_fold import pca_fold_native_v1
 from checks.native_tests.pca_native_helpers import (
     PCA_TEST_GUARD, PCATestState, input_values, reference_values, guards, unchanged, close_values, write_guarded,
 )

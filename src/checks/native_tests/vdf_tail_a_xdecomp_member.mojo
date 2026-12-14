@@ -49,7 +49,11 @@ from core.member_abi import (
     MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX,
 )
-from core.seq_member_rows import SEQ_ROUTE_STORE
+from core.seq_member_rows import SEQ_ROUTE_STORE, seq_rows_route
+# THE C LIBRARY'S ROW (lane w76-route-sweep): the plan `member_route` builds for the kind on this GPU column
+from core.member_families import MEMBER_FAMILY_XDECOMP
+from core.member_route_resolve import member_route
+from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from decomposition.xdecomp_member import (
     xdecomp_member_v2, XDECOMP_ROUTE_POOL, XDECOMP_KIND_GRP, XDECOMP_KIND_ICA, XDECOMP_KIND_FA, XDECOMP_KIND_ISOMAP,
     XDECOMP_RP_PARAM_COUNT, XDECOMP_ICA_PARAM_COUNT, XDECOMP_FA_PARAM_COUNT, XDECOMP_ISOMAP_PARAM_COUNT,
@@ -306,6 +310,32 @@ def _configuration(unit: Int, label: String) raises:
     require(scoped.pin_kept[0] == 1, label + ": the first scoped fit publishes X with the caller's pin")
     require(scoped.pin_kept[1] == 0, label + ": the second fold's fit finds X resident (one upload)")
     require(pool_live_count() == pool_before, label + ": the x_decomp pool holds no leaked id")
+    # THE C LIBRARY'S ROW (lane w76-route-sweep, 2026-12-14): the route `member_route` builds for the kind on this
+    # GPU column (decomposition/member_route_rows_fam2e.mojo `xdecomp_route_row`) carries the x_decomp pool's store
+    # the hand route above carries, so the member answers both bits on it and its scoped arm gives the same bytes,
+    # pins and pool count. Without it (deleted with bindings/, e8b04101e1) a search's folds of these kinds were
+    # gathered on the host: this part fails on that loss. Isomap (unit 3) is left to the hand route: its NEW words
+    # name this check's own image key (module note).
+    if unit < 3:
+        var kind = XDECOMP_KIND_GRP if unit == 0 else (XDECOMP_KIND_ICA if unit == 1 else XDECOMP_KIND_FA)
+        var row = member_route(MEMBER_FAMILY_XDECOMP, kind, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT,
+                               -1).route
+        require(seq_rows_route(row) and (row.flags & XDECOMP_ROUTE_POOL) != 0,
+                label + ": the C library's GPU row carries the x_decomp pool's store")
+        var row_probe = MemberCall(row)
+        var row_caps = member_call(_member(), MEMBER_OP_CAPABILITIES, row_probe)
+        require((row_caps & (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE)) == (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE),
+                label + ": the member answers MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE on the C library's GPU row")
+        var row_scope = arena_scope_new(0)
+        var row_scoped = _Arm()
+        try:
+            row_scoped = _arm(unit, row, gpu_params, x, scores, True, row_scope, 1)
+        finally:
+            _ = arena_scope_close(row_scope)
+        _same_arms(row_scoped, plain, label + ": the C library's row, scoped, vs GPU host-input")
+        require(row_scoped.pin_kept[0] == 1, label + ": on the C library's row the first scoped fit keeps the pin")
+        require(row_scoped.pin_kept[1] == 0, label + ": on the C library's row the second fold finds X resident")
+        require(pool_live_count() == pool_before, label + ": the C library's row leaks no x_decomp id")
     _ = len(x) + len(scores) + len(gpu_params)
 
 

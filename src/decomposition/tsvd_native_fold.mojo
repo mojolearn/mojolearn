@@ -5,7 +5,7 @@ from checks.vendor import COMPILED_VENDOR
 from core.shared_slot import SharedSlot
 from model_selection.msel_device_x import msel_fold_entry_context
 from x_decomp.pca_native_api import pca_vendor_code
-from x_decomp.pca_native_fold import _fold_pointer
+from decomposition.pca_native_fold import _fold_pointer
 from decomposition.pca_fold import tsvd_fit_fold, tsvd_transform_fold, tsvd_transform_fold_resident, inverse_transform_fold
 from core.fitted_resident_store import (
     FittedResidentStore, fitted_lease_open, fitted_lease_close, fitted_resident_view,
