@@ -4988,11 +4988,12 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             for k in range(2 * t_n):  # small-loop(the node words of one caller's nested value, once per call)
                 node_words.append(w_src[k])
             var t_offset = 0
-            var other_at = -1  # the first TREE_OTHER node (a value of a type the core takes nowhere but digest)
+            # the first TREE_OTHER or TREE_RECORD node (a value of a type, or an object, that only digest's value takes)
+            var other_at = -1
             for k in range(t_n):  # small-loop(the nodes of one caller's nested value, once per call)
                 node_doubles.append(d_src[k])
                 var node_kind = Int(node_words[2 * k]) & 255
-                if node_kind == TREE_OTHER and other_at < 0:
+                if (node_kind == TREE_OTHER or node_kind == TREE_RECORD) and other_at < 0:
                     other_at = k
                 # lane fix-py (round5 Python: "node 2 / 11 of the TREE carries MOJOLEARN_VALUE_UNTYPED on a kind other
                 # than FLOAT" for a param grid, folds, a state dict): a CONTAINER node's word is its kind | (its child
@@ -5034,11 +5035,12 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             tree.numbers = node_doubles^
             tree.texts = node_texts^
             if other_at >= 0:
-                # A TREE_OTHER leaf (any value of a type the core takes nowhere, its text the type's name) is taken
-                # only by a function's "tree_structure" param (digest's value: its structure names the type); any
-                # other value holding one is refused here, once, for every adapter (the Julia and Lean adapters
-                # refused such a value themselves before this check moved to the core). One compare for a TREE
-                # without such a leaf
+                # A TREE_OTHER leaf (any value of a type the core takes nowhere, its text the type's name) or a
+                # TREE_RECORD node (an object, its text the class name) is taken only by a function's
+                # "tree_structure" param (digest's value: its structure names the type); any other value holding one
+                # is refused here, once, for every adapter (the Julia and Lean adapters refused such a value
+                # themselves before this check moved to the core; capi/mojolearn_core.h, the TREE leaves). Two
+                # compares a node; nothing more for a TREE without such a node
                 var digest_tree = False
                 if function >= 0:
                     try:
@@ -5050,7 +5052,11 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     if other_at == 0:
                         where = String(" is not a value the core takes (a number, a text, true / false, None, a list, "
                             + "tuple or dict of such values, a numeric array, a model, or a list of models)")
-                    return _Named.refused_whole("TypeError: " + what + ": " + named[i] + ": a value of type "
+                    var noun = String("a value of type ")
+                    if (Int(tree.exact[2 * other_at]) & 255) == TREE_RECORD:
+                        noun = String("a record (an object of class ")
+                        where = String(") is a value of the digest functions only")
+                    return _Named.refused_whole("TypeError: " + what + ": " + named[i] + ": " + noun
                         + tree.texts[other_at] + where)
             if untyped_here:
                 # lane core-asks (item 2 c, d): an UNTYPED TREE (a listed container, a dict, a tuple holding None) is
