@@ -593,8 +593,13 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
     if (!ints && !cplx && !bytes && TYPEOF(X) != REALSXP) Rf_error("mojolearn: X must be numeric (R/model.R checks it)");
     const void *xd = ints ? (const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X))
                           : cplx ? (const void *)COMPLEX(X) : bytes ? (const void *)RAW(X) : (const void *)REAL(X);
-    int64_t xcode = ints ? MOJOLEARN_DTYPE_I32 : cplx ? MOJOLEARN_DTYPE_C128 : bytes ? MOJOLEARN_DTYPE_U8
-                                                                                    : MOJOLEARN_DTYPE_F64;
+    /* lane w64-r-int-arrays (box job cpc1-0006, py110 / py111: a jaccard fit on R's logical rows "got an array of kind
+     * 'f'"): a LOGICAL X is described as what R holds, MOJOLEARN_DTYPE_BOOL32 (4-byte storage, the y rule's word) with
+     * MOJOLEARN_STRIDED_INT_NA, so the core can tell R's bools from R's integers: one-byte bools where the method takes
+     * bool words (the fingerprint metrics), the int32 0 / 1 where it reads integers, NA as NaN where it casts to float
+     * (core/admission_array.mojo); an integer X stays I32 */
+    int64_t xcode = ints ? (TYPEOF(X) == LGLSXP ? MOJOLEARN_DTYPE_BOOL32 : MOJOLEARN_DTYPE_I32)
+                         : cplx ? MOJOLEARN_DTYPE_C128 : bytes ? MOJOLEARN_DTYPE_U8 : MOJOLEARN_DTYPE_F64;
     int64_t xflags = ints ? MOJOLEARN_STRIDED_INT_NA : 0;
     int64_t xitem = ints ? (int64_t)sizeof(int) : cplx ? (int64_t)sizeof(Rcomplex) : bytes ? 1 : (int64_t)sizeof(double);
     if (TYPEOF(dim) == INTSXP && XLENGTH(dim) >= 3) {

@@ -179,6 +179,45 @@ def test_int_na_to_float() raises:
     _ = m
 
 
+def test_int_na_as_integers() raises:
+    # lane w64-r-int-arrays (wave54 C2): where the argument reads integers (not a float32-cast member X), an
+    # ADMIT_STRIDED_INT_NA array with no NA is any caller's int32 array (by pointer, Fortran order kept); an NA is
+    # refused where only whole numbers are taken; R's logical (BOOL32) becomes one-byte bools where bools are taken
+    var na = Int32(-2147483647) - Int32(1)
+    var m: List[Int32] = [1, 2, 0, 7]  # [[1, 0], [2, 7]] in Fortran order
+    var shape: List[Int] = [2, 2]
+    var strides: List[Int] = [4, 8]
+    var held = List[UInt64]()
+    var d = _desc(Int(m.unsafe_ptr()), MEMBER_I32, shape, strides)
+    d[4] = Int64(ADMIT_STRIDED_INT_NA)
+    var given = admission_array(Int(d.unsafe_ptr()), ADMIT_ACCEPT_GIVEN, ADMIT_RANK_2, String("X"), False, False, held)
+    _require(not given.copied and given.dtype == (MEMBER_I32 | ADMIT_LAYOUT_COLUMN_MAJOR)
+             and given.address == Int(m.unsafe_ptr()), "int32 by pointer where the argument takes it as given")
+    var cast = admission_array(Int(d.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, String("X"), False, True,
+                               held)
+    _require(cast.copied and cast.dtype == MEMBER_F32, "a float32-cast member X keeps the one conversion")
+    var holes: List[Int32] = [1, na, 0, 7]
+    var dn = _desc(Int(holes.unsafe_ptr()), MEMBER_I32, shape, strides)
+    dn[4] = Int64(ADMIT_STRIDED_INT_NA)
+    var got = _refusal(dn, (1 << MEMBER_I32) | (1 << MEMBER_I64), ADMIT_RANK_2, String("ids"))
+    _require(got.startswith("ValueError: ids holds NA (a missing integer) at element 3"), "NA refused: " + got)
+    var flags: List[Int32] = [1, 0, 0, 1]  # R's logical [[TRUE, FALSE], [FALSE, TRUE]], Fortran order
+    var db = _desc(Int(flags.unsafe_ptr()), 22, shape, strides)  # MOJOLEARN_DTYPE_BOOL32
+    db[4] = Int64(ADMIT_STRIDED_INT_NA)
+    var bools = admission_array(Int(db.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS | (1 << ADMIT_DTYPE_BOOL), ADMIT_RANK_2,
+                                String("X"), False, True, held)
+    _require(bools.copied and bools.dtype == ADMIT_DTYPE_BOOL, "one-byte bools where bools are taken")
+    var b = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bools.address)
+    _require(b[0] == 1 and b[1] == 0 and b[2] == 0 and b[3] == 1, "C order, 0 / 1")
+    _ = d
+    _ = dn
+    _ = db
+    _ = held
+    _ = m
+    _ = holes
+    _ = flags
+
+
 def test_datetime_units() raises:
     var t: List[Int64] = [1, -1, _NAT]
     var shape: List[Int] = [3]

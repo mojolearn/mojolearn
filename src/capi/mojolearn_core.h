@@ -700,11 +700,14 @@ typedef struct mojolearn_sparse {
  * day to a microsecond; any other unit, or the flag on another dtype, refused in words). No adapter shifts an epoch. */
 #define MOJOLEARN_STRIDED_EPOCH_RATA_DIE 2
 /* flags (ABI 15, lane old-python-core r3 NA, same bump, signatures unchanged; core/admission_array.mojo
- * ADMIT_STRIDED_INT_NA): MOJOLEARN_DTYPE_I32 elements whose INT32_MIN is the missing value (R's NA_integer_, and the NA
- * of R's logical, whose storage is the same int32 0 / 1). The core converts them once into the argument's float dtype,
- * INT32_MIN as NaN (never by pointer); the flag on another dtype, or on an argument that takes no real numbers, is
- * refused in words. R lends an integer or logical matrix, rank-3 array or table column (a NUMBERS piece) as it is
- * with this flag; no adapter converts one to double. */
+ * ADMIT_STRIDED_INT_NA): MOJOLEARN_DTYPE_I32 elements whose INT32_MIN is the missing value (R's NA_integer_), or
+ * MOJOLEARN_DTYPE_BOOL32 ones (R's logical, the same 4-byte storage, NA the same word). Where the argument casts to
+ * float (a member X cast to float32, sample weights) the core converts them once, INT32_MIN as NaN (never by pointer).
+ * Where it reads integers (a method taking X as given, ids, integer or bool words, a function or block array, a
+ * value), an array holding no NA is taken as any caller's int32 array (BOOL32: one-byte bools where bools are taken,
+ * else its int32 0 / 1), after one read-only scan; an NA there is NaN where floats are taken, refused in words where
+ * only whole numbers are. The flag on another dtype is refused in words. R lends an integer or logical matrix, rank-3
+ * array or table column (a NUMBERS piece) as it is with this flag; no adapter converts one to double. */
 #define MOJOLEARN_STRIDED_INT_NA 4
 /* flags (ABI 15, lane core-forms B7, same bump, signatures unchanged; core/admission_array.mojo
  * ADMIT_STRIDED_IMAG_PLANE): a COMPLEX array (dtype MOJOLEARN_DTYPE_C64: float32 parts, _C128: float64 parts) given as
