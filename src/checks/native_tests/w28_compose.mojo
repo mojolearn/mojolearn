@@ -1136,39 +1136,44 @@ def test_compose_cases() raises:
         MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[c] = verdict
 
     host_parallelize(one_case, cases)
-    var said = List[String](capacity=cases)
+    # lane w63-compose-ct (box jobs cpc1-0003 .. 0006: one require per case in order, so each run showed only the
+    # first failing case and hid the rest): every failing case is collected and named in ONE error, each by its index,
+    # its label and its verdict (with a raised case's words)
+    var labels: List[String] = [
+        String("HalvingGridSearchCV over a parameter resource equals GridSearchCV per iteration with the best half "
+               + "kept by hand"),
+        String("HalvingGridSearchCV over n_samples: scikit-learn's schedule and cv_results_ iter / n_resources"),
+        String("the halving refusals in scikit-learn's words"),
+        String("make_pipeline / make_union name their entries as scikit-learn does and answer as the steps by hand"),
+        String("get_feature_names_out of Pipeline / FeatureUnion / ColumnTransformer as scikit-learn names them"),
+        String("ColumnTransformer given as (name, transformer, columns) entries with columns by name equals the "
+               + "entries by hand"),
+        String("a classifier Pipeline's step that reads y as numbers gets the labels' values"),
+        String("TransformedTargetRegressor's check_inverse warning"),
+        String("a search inside a Pipeline and a Pipeline inside VotingRegressor answer as the steps by hand"),
+        String("save / load, pickle and clone of Pipeline, FeatureUnion, TransformedTargetRegressor and "
+               + "HalvingGridSearchCV answer as the fitted state"),
+        String("a ColumnTransformer by name nested in a Pipeline that also nests a search answers as the steps by hand"),
+        String("a Pipeline inside cross_val_score, StackingRegressor and BaggingRegressor answers as by hand"),
+        String("an empty ColumnTransformer selection is left unfitted with no column (transform, names, state blob by "
+               + "hand), repeated names without prefixes and a halving schedule with no iteration are refused with "
+               + "their causes"),
+        String("an IterativeImputer plan over a Pipeline is taken as a nested plan with its own copy of the Pipeline's "
+               + "entry"),
+    ]
+    var failures = String("")
+    var failing = 0
     for c in range(cases):  # small-loop(the cases' verdicts, with a raised case's words)
-        said.append(String(Int(failed[c])) + (": " + messages[c] if messages[c].byte_length() > 0 else String("")))
-    require(failed[0] == UInt8(0), "HalvingGridSearchCV over a parameter resource equals GridSearchCV per iteration "
-            + "with the best half kept by hand (verdict " + String(String(said[0])) + ")")
-    require(failed[1] == UInt8(0), "HalvingGridSearchCV over n_samples: scikit-learn's schedule and cv_results_ iter "
-            + "/ n_resources (verdict " + String(String(said[1])) + ")")
-    require(failed[2] == UInt8(0), "the halving refusals in scikit-learn's words (verdict " + String(String(said[2]))
-            + ")")
-    require(failed[3] == UInt8(0), "make_pipeline / make_union name their entries as scikit-learn does and answer as "
-            + "the steps by hand (verdict " + String(String(said[3])) + ")")
-    require(failed[4] == UInt8(0), "get_feature_names_out of Pipeline / FeatureUnion / ColumnTransformer as "
-            + "scikit-learn names them (verdict " + String(String(said[4])) + ")")
-    require(failed[5] == UInt8(0), "ColumnTransformer given as (name, transformer, columns) entries with columns by "
-            + "name equals the entries by hand (verdict " + String(String(said[5])) + ")")
-    require(failed[6] == UInt8(0), "a classifier Pipeline's step that reads y as numbers gets the labels' values "
-            + "(verdict " + String(String(said[6])) + ")")
-    require(failed[7] == UInt8(0), "TransformedTargetRegressor's check_inverse warning (verdict "
-            + String(String(said[7])) + ")")
-    require(failed[8] == UInt8(0), "a search inside a Pipeline and a Pipeline inside VotingRegressor answer as the "
-            + "steps by hand (verdict " + String(String(said[8])) + ")")
-    require(failed[9] == UInt8(0), "save / load, pickle and clone of Pipeline, FeatureUnion, TransformedTargetRegressor "
-            + "and HalvingGridSearchCV answer as the fitted state (verdict " + String(String(said[9])) + ")")
-    require(failed[10] == UInt8(0), "a ColumnTransformer by name nested in a Pipeline that also nests a search "
-            + "answers as the steps by hand (verdict " + String(String(said[10])) + ")")
-    require(failed[11] == UInt8(0), "a Pipeline inside cross_val_score, StackingRegressor and BaggingRegressor answers "
-            + "as by hand (verdict " + String(String(said[11])) + ")")
-    require(failed[12] == UInt8(0), "an empty ColumnTransformer selection is left unfitted with no column (transform, "
-            + "names, state blob by hand), repeated names without prefixes and a halving schedule with no iteration "
-            + "are refused with their causes (verdict " + String(String(said[12])) + ")")
-    require(failed[13] == UInt8(0), "an IterativeImputer plan over a Pipeline is taken as a nested plan with its own "
-            + "copy of the Pipeline's entry (verdict " + String(String(said[13])) + ")")
+        if failed[c] == UInt8(0):
+            continue
+        var said = String(Int(failed[c])) + (": " + messages[c] if messages[c].byte_length() > 0 else String(""))
+        if failing > 0:
+            failures += "; "
+        failures += "case " + String(c) + ": " + labels[c] + " (verdict " + said + ")"
+        failing += 1
+    require(failing == 0, String(failing) + " of " + String(cases) + " cases failed: " + failures)
     _ = len(failed)
+    _ = len(messages)
 
 
 def main() raises:
