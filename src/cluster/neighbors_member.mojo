@@ -2657,8 +2657,9 @@ def _member_radius(slot: _SlotPtr, call: _CallPtr, graph: Bool) raises:
     out (`radius_compact_*`), except RadiusNeighbors, which keeps it (its DEVIATION 2375). The CSR is THE RESULT the
     caller copies right after the call: blocks NEIGHBORS_BLOCK_CSR_STARTS (int32 row starts, n_queries + 1),
     _CSR_IDS (int64 ids; the graph's int32 indices), _CSR_DATA (float32 distances; the graph's data: 1.0 or the
-    distance). The distances are kept whatever return_distance says (it gates sort_results only; a caller reads the
-    result's arrays it wants)."""
+    distance). The search computes the distances whatever return_distance says (they decide the radius and the sort);
+    under return_distance=False the core does not copy their block into the RESULT and marks them absent (the schema's
+    "when" on the distances output, core/member_host_door.mojo `_result_exports`)."""
     var estimator = _name(slot)
     var kind = slot[].kind
     if not slot[].fitted:
