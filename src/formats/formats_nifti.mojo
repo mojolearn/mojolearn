@@ -36,6 +36,7 @@ output rows (`host_parallelize`, row-independent: no task count moves a bit). A 
 task body (chosen once per call), so the NIfTI loop carries no per-voxel or per-row test for them. State: none."""
 from std.math import isfinite
 from core.d64_words import dsqrt64
+from checks.numerics import pinned_mul_f64
 from std.memory import bitcast
 from std.os.path import isfile
 from core.host_parallel import host_parallelize
@@ -359,14 +360,20 @@ def nifti_parse(path: String, var h: List[UInt8], pair: Bool, image_path: String
 
 def _quat_rotation(b: Float64, c: Float64, d: Float64) raises -> List[Float64]:
     """nibabel's quat2mat(fillpositive((b, c, d))): the 3 x 3 rotation of the qform."""
-    var w2 = 1.0 - (b * b + c * c + d * d)
+    # contraction census (lane w95-census-d, 2026-12-14; cpc1-0018: formats_entry::_open 8/0, which inlines this):
+    # every product that feeds an add or a subtract is pinned (two roundings, numpy's quat2mat); bits change on every
+    # column together (host code, once per file)
+    var bb = pinned_mul_f64(b, b)
+    var cc = pinned_mul_f64(c, c)
+    var dd = pinned_mul_f64(d, d)
+    var w2 = 1.0 - (bb + cc + dd)
     var w = 0.0
     if w2 < 0.0:
         if w2 < -3.0 * 1.1920928955078125e-07:
             raise Error("ValueError: w2 should be positive, but is " + String(w2))
     else:
         w = dsqrt64(w2)  # the owned float64 sqrt (lane mathlint): IEEE on the host, the same word
-    var n = w * w + b * b + c * c + d * d
+    var n = pinned_mul_f64(w, w) + bb + cc + dd
     var r = List[Float64](length=9, fill=0.0)
     if n < 2.220446049250313e-16:
         r[0] = 1.0
@@ -377,15 +384,15 @@ def _quat_rotation(b: Float64, c: Float64, d: Float64) raises -> List[Float64]:
     var x2 = b * s
     var y2 = c * s
     var z2 = d * s
-    var wx = w * x2
-    var wy = w * y2
-    var wz = w * z2
-    var xx = b * x2
-    var xy = b * y2
-    var xz = b * z2
-    var yy = c * y2
-    var yz = c * z2
-    var zz = d * z2
+    var wx = pinned_mul_f64(w, x2)
+    var wy = pinned_mul_f64(w, y2)
+    var wz = pinned_mul_f64(w, z2)
+    var xx = pinned_mul_f64(b, x2)
+    var xy = pinned_mul_f64(b, y2)
+    var xz = pinned_mul_f64(b, z2)
+    var yy = pinned_mul_f64(c, y2)
+    var yz = pinned_mul_f64(c, z2)
+    var zz = pinned_mul_f64(d, z2)
     r[0] = 1.0 - (yy + zz)
     r[1] = xy - wz
     r[2] = xz + wy
@@ -697,7 +704,11 @@ def _planes_fill(f: NiftiFile, rows: Int, channels: Int, height: Int, width: Int
                 var e = voxel0 + b * s_b
                 var stored = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=planes_at)[e // plane]
                 var p = base + (stored * plane + e % plane) * item
-                var y = _raw_f64(p, code, big) * _F64P(unsafe_from_address=slopes_at)[stored] + _F64P(
+                # contraction census (lane w95-census-d, 2026-12-14; cpc1-0018: closure$_planes_fill 1/0): the
+                # bare raw * slope + inter was fused by the host build; numpy rounds the product, then adds: the
+                # pinned product (one instruction; this loop gathers through planes[], it is not vectorized).
+                # Bits change on every column together (PAR/REC voxels, host code).
+                var y = pinned_mul_f64(_raw_f64(p, code, big), _F64P(unsafe_from_address=slopes_at)[stored]) + _F64P(
                     unsafe_from_address=inters_at)[stored]
                 var at = row * width + b
                 if out_dtype == MI_OUT_F32:
