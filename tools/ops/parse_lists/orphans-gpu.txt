@@ -40,7 +40,6 @@ ensemble/checks/sampled_cols_check.mojo
 x_decomp/checks/rows_check.mojo
 x_ann/checks/ivf_quant_check.mojo
 gemm/checks/gemm_production_dispatch_check.mojo
-mamba/checks/mamba3_s17_tail_tree_check.mojo
 autograd/checks/optim_cpu.mojo
 x_neighbors/checks/fold_check.mojo
 x_neighbors/checks/model_check.mojo
