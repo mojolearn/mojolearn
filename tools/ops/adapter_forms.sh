@@ -181,7 +181,7 @@ unit_cmd() {
             fi ;;
         lean)
             have lake || { echo "SKIP no lake (elan)"; return; }
-            echo "cd lean && lake build Mojolearn:shared && lib=\$(ls .lake/build/lib/*Mojolearn*.$EXT 2> /dev/null | head -n 1) && [ -n \"\$lib\" ] && lake env lean --load-dynlib=\"\$lib\" --run StubForms.lean" ;;
+            echo "cd lean && lake build Mojolearn:shared && lib=\$(ls .lake/build/lib/*Mojolearn*.$EXT 2> /dev/null | head -n 1) && [ -n \"\$lib\" ] && lake env lean --load-dynlib=\"\$lib\" --run StubForms.lean && lake env lean --load-dynlib=\"\$lib\" --run StubFormsTyped.lean" ;;
         mojo)
             # BOX FIX (lane w30-groups, 2026-12-12): a bare `mojo` was taken first, and on the box that is the pixi
             # environment's binary on the PATH without the environment's activation: "unable to locate module 'std'".

@@ -158,6 +158,78 @@ def main : IO UInt32 := do
       let _ ← Estimator.make "StubBlock" #[("alpha", .text "refuse")] #[("weights", w)]
       return Value.none)
     return has text ["ValueError"]
+  -- THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and ELEMENT dtype must
+  -- reach it in its word (a dense array goes by its own dtype word here; a time array as dtype | STRIDED)
+  let form : IO String := do return textOf (output (← stub "stub.form") "call")
+  case "the sizing call carries a bool array's dtype" do
+    let _ ← echo #[("a", some (bytesOf .bool [1, 0, 1, 0, 1, 1] #[2, 3]))]
+    return has (lineOf (← form) "array a") ["dtype=BOOL", "rank=2 shape=2x3"]
+  case "the sizing call carries a float64 array's dtype" do
+    let _ ← echo #[("a", some m)]
+    return has (lineOf (← form) "array a") ["dtype=F64", "rank=2 shape=2x3"]
+  -- KEYWORDS: absent against empty, 2 against 2.0, NaN bits, numeric-key and number-valued maps
+  case "an empty array against an absent one" do
+    let r ← echo #[("a", some (NDArray.ofFloatArray ⟨#[]⟩ #[0]))]
+    return has (lineOf r "array a") ["rank=1 shape=0"] && !has r ["array b"]
+  case "an empty list against None" do
+    let r ← echo #[] #[("items", .numbers ⟨#[]⟩), ("nothing", .none)]
+    return !has (lineOf r "value items") ["kind=NONE"] && has (lineOf r "value nothing") ["kind=NONE"]
+  case "2 against 2.0" do
+    let r ← echo #[] #[("i", .int 2), ("f", .float 2.0)]
+    return has (lineOf r "value i") ["kind=INT", "integer=2"] && has (lineOf r "value f") ["kind=FLOAT", "number=2 "]
+  case "NaN and -0.0 keep their bits" do
+    let r ← echo #[] #[("nan", .float (0.0 / 0.0)), ("payload", .float (Float.ofBits 0x7FF8000000000001)),
+                       ("zero", .float (-0.0))]
+    return (has (lineOf r "value nan") ["bits=7ff8000000000000"] || has (lineOf r "value nan") ["bits=fff8000000000000"])
+      && has (lineOf r "value payload") ["bits=7ff8000000000001"] && has (lineOf r "value zero") ["bits=8000000000000000"]
+  case "a map of numeric keys and one of number values" do
+    let r ← echo #[] #[("numeric", .map #[(.int 1, .float 0.5), (.int 2, .float 1.5)]),
+                       ("numbers", .map #[(.text "a", .float 1.0), (.text "b", .float 2.0)])]
+    let l := lineOf r "value numbers"
+    return has (lineOf r "value numeric") ["map=n:1=n:0.5;n:2=n:1.5;"] && has l ["map=t:a=n:1;t:b=n:2;"]
+      && !has ((l.splitOn "map=").getLastD "") ["=t:"]
+  -- a fit's y [n] against [n, 1]
+  case "a fit's y vector against a matrix" do
+    let est ← Estimator.make "LinearRegression"
+    let x := NDArray.ofFloatArray ⟨#[1, 1, 1, 1, 1, 1]⟩ #[3, 2]
+    Estimator.fit est x (some (NDArray.ofFloatArray ⟨#[1, 2, 3]⟩ #[3]))
+    let v := has (lineOf (textOf (output (← stub "stub.last") "call")) "array y") ["rank=1 shape=3"]
+    Estimator.fit est x (some (NDArray.ofFloatArray ⟨#[1, 2, 3]⟩ #[3, 1]))
+    let mtx := has (lineOf (textOf (output (← stub "stub.last") "call")) "array y") ["rank=2 shape=3x1"]
+    return v && mtx
+  -- a model loaded from bytes and from a path (Lean loads a file by reading its bytes, IO.FS.readBinFile, the documented
+  -- form): the same bytes reach the core
+  case "a model from bytes and from a path" do
+    let est ← Estimator.make "KMeans" #[("n_clusters", .int 2)]
+    let bytes ← Estimator.saveModel est
+    let _ ← Estimator.loadModel bytes "KMeans"
+    let recBytes := textOf (output (← stub "stub.last") "call")
+    let path : System.FilePath := "build/adapter_forms_lean_model.bin"
+    IO.FS.createDirAll "build"
+    IO.FS.writeBinFile path bytes
+    let _ ← Estimator.loadModel (← IO.FS.readBinFile path) "KMeans"
+    let recPath := textOf (output (← stub "stub.last") "call")
+    IO.FS.removeFile path
+    return recBytes.startsWith "load " && has recBytes ["class=KMeans"] && recBytes == recPath
+  -- HANDLES: a function's new state above 2^53 is the exact word of its RESULT field (the generated wrappers' handle
+  -- form, Runtime.functionStates), freed exactly once when its last reference goes
+  let counts : IO (Int64 × Int64) := do
+    let c ← stub "stub.counts"
+    let num (v : Value) : Int64 := match v with | .int i => i | .float f => f.toInt64 | _ => -1
+    return (num (output c "live"), num (output c "double_frees"))
+  case "a handle above 2^53 from a function, freed once" do
+    let (live, doubles) ← counts
+    let ok ← (do
+      let v ← stub "stub.big_state"
+      let m ← Runtime.functionStates (#[] : Array String) (#[("model", 0, "")] : Array (String × Int64 × String)) #[] v
+      match m with
+      | .estimator e => return (← Estimator.className e) == "KMeans"
+      | .fields fs => match fs.find? (·.1 == "model") with
+        | some (_, .estimator e) => return (← Estimator.className e) == "KMeans"
+        | _ => return false
+      | _ => return false : IO Bool)
+    let (live2, doubles2) ← counts
+    return ok && live2 == live && doubles2 == doubles
   let failed ← failures.get
   IO.println s!"lean stub forms: {failed} failure(s)"
   return if failed == 0 then 0 else 1
