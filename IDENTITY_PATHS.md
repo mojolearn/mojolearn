@@ -394,19 +394,17 @@ reaches PTX as a plain `mul.f32` that ptxas may fuse), and
 `llvm.fma(a, b, -0.0)` without fast-math flags on Apple GPUs (the Metal
 compiler honours the missing `contract` flag and crashes on the fence).
 
-**THE CHECKS.** `tools/contraction_census.py` builds every binding's
-assembly twice (default, `contract=off`) for the host (arm64), NVIDIA
-(sm_90a PTX) and AMD (gfx942), cross-compiled on the Mac without a GPU, and
-names each source line whose fused multiply-adds differ; kernels compiled
-into an IDENTICAL binding but reachable only under FAST are listed in its
-`FAST_ONLY` table with their gate. Metal compiles in the driver, so its half
-of the claim is the column comparison: every binding built with
-`MOJOLEARN_MOJO_BUILD_FLAGS="--fp-mode contract=off"` and the release lane
-set compared with `identity_break --diff` against the release columns. The
-census is an OPT-IN release rehearsal step
-(`python3 tools/release_rehearsal.py --with contraction-census`, host
-families, about an hour); the full comparison is run by hand before a
-release that touches IDENTICAL arithmetic.
+**THE CHECKS.** `tools/ops/contraction_census.py` (restored for the C
+library's split build on 2026-12-14; the old `tools/contraction_census.py`
+over the binding scripts was deleted in 926415f6e6) builds every library
+unit's assembly twice (default, `contract=off`) for the host, NVIDIA (sm_80,
+sm_89 PTX) and AMD (gfx942) without a GPU, and names each function or kernel,
+and with line tables each source line, whose fused multiply-adds differ;
+kernels compiled into an IDENTICAL library but reachable only under FAST are
+listed in its `FAST_ONLY` table with their gate. Metal compiles in the driver,
+so its half of the claim is the column comparison against a `contract=off`
+build. The census runs on the CPU box when the orchestrator asks for it
+(`tools/cpu_central.sh census <sha>`; docs/CONTRACTION.md).
 
 **DEVIATION 5904, DEVIATION 826's second half: one definition of the pinned
 product.** DEVIATION 826 put `identical_mul` in `src/checks/numerics.mojo`; the

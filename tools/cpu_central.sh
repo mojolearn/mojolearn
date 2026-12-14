@@ -54,6 +54,12 @@
 #                                              split library by default (lane reuse-probe); --single the one-compile
 #                                              library, for comparison only. Lenient by default (a stale verify
 #                                              reference is record owed); --strict, the release's word, fails on it
+#   tools/cpu_central.sh census <sha> [--targets T,..] [--only U,..] [--debug] [--keep] [--cap MIN]
+#                                              ORCHESTRATOR ONLY. THE CONTRACTION CENSUS (lane w77-census; docs/CONTRACTION.md):
+#                                              seeds <sha> and queues tools/ops/contraction_census_job.sh (every unit of
+#                                              the split library built as assembly with and without contraction, per
+#                                              target, default host,sm_89; compared per function and kernel); prints the
+#                                              job id; `summary <id>` reads its SUMMARY.md (result: clean | sites | red)
 #   tools/cpu_central.sh status [<id>]         the pods, their leases and queues; or one job. A box that is gone says
 #                                              when and why, and what its queue held at the last lease answer; with a job
 #                                              (status, log, summary, cancel): "lost: box deleted <utc> while job <id> was
@@ -494,6 +500,42 @@ build)
     [ -z "$hits" ] || tag=$(basename "$(dirname "$(ls -t $hits | head -n 1)")")
     echo "$id"
     say "queued $id on $CPC_KEY: capi build ${sha:0:10}${tag:+; results tag $tag (tools/box_persist.py fetch --tag $tag)}; decide on: tools/cpu_central.sh summary $id"
+    ;;
+census)
+    # THE CONTRACTION CENSUS (lane w77-census, 2026-12-14): tools/ops/contraction_census_job.sh on the box, persisted to
+    # R2 like a check; a tool run the orchestrator asks for, never a gate of a round. The job runs the census from the
+    # seeded commit's own tree (it stages the tree it lives in), so <sha> must hold tools/ops/contraction_census.py;
+    # the job script itself runs from the box's tools tree (`tools <sha>` moves it).
+    [ "${MOJOLEARN_ORCHESTRATOR:-0}" = 1 ] || die "census is the orchestrator's: MOJOLEARN_ORCHESTRATOR=1"
+    sha_in=${1:?census <sha> [--targets T,..] [--only U,..] [--debug] [--keep] [--cap MIN]}; shift
+    jenv=(); cap=$NVC_CAP_MIN
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --targets) [[ "${2:-}" =~ ^[a-z0-9_,]+$ ]] || die "--targets host,sm_80,sm_89,gfx942"; jenv+=(--env "CENSUS_TARGETS=$2"); shift 2 ;;
+            --only) [[ "${2:-}" =~ ^[a-z,]+$ ]] || die "--only unit,unit"; jenv+=(--env "CENSUS_ONLY=$2"); shift 2 ;;
+            --debug) jenv+=(--env "CENSUS_DEBUG=1"); shift ;;
+            --keep) jenv+=(--env "CENSUS_KEEP=1"); shift ;;
+            --cap) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--cap MIN"; cap=$2; shift 2 ;;
+            *) die "census <sha> [--targets T,..] [--only U,..] [--debug] [--keep] [--cap MIN]: unexpected '$1'" ;;
+        esac
+    done
+    sha=$(git -C "$ROOT" rev-parse --verify -q "$sha_in^{commit}") || die "no commit $sha_in in this checkout (fetch it first)"
+    git -C "$ROOT" cat-file -e "$sha:tools/ops/contraction_census.py" 2> /dev/null \
+        || die "$sha_in has no tools/ops/contraction_census.py (the census runs from the commit's own tree)"
+    choose_box
+    need_box
+    t0=$(date +%s)
+    until mkdir "$NVC_HOME/seed.lock" 2> /dev/null; do
+        [ $(( $(date +%s) - t0 )) -lt 600 ] || die "another job holds $NVC_HOME/seed.lock for 10 minutes"
+        sleep 2
+    done
+    trap 'rmdir "$NVC_HOME/seed.lock" 2> /dev/null; rm -rf "$TMPD"' EXIT
+    "$DEVPOD" seed "$CPC_KEY" "$sha" "$CPC_HOME_BOX/src" > "$TMPD/seed.log" 2>&1 || { cat "$TMPD/seed.log" >&2; die "could not seed $sha on the box"; }
+    rmdir "$NVC_HOME/seed.lock" 2> /dev/null || true
+    id=$(central_submit "$CPC_LANE" --cap "$cap" --note "contraction census ${sha:0:10}" --env "CENSUS_SHA=$sha" \
+        ${jenv[@]+"${jenv[@]}"} tools/ops/contraction_census_job.sh)
+    echo "$id"
+    say "queued $id on $CPC_KEY: contraction census ${sha:0:10}; decide on: tools/cpu_central.sh summary $id"
     ;;
 status)
     if [ -n "${1:-}" ]; then job_id "$1"; need_box --lost "$JOB_N"; box "$NVQ status $(sq "$JOB_N")" < /dev/null; exit; fi
