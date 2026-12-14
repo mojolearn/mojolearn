@@ -297,6 +297,7 @@ from core.answer_fields import (
 from core.member_schema_types import SCHEMA_ATTR_PENDING  # lane core-forms (B1): a meta-estimator's RESULT attribute
 from core.member_schema_types import SCHEMA_INPUT_ROWS_INDEPENDENT  # lane core-forms (T1)
 from core.member_untyped import UNTYPED_MARK, UNTYPED_WIDE_INT_NUMBER, wide_int_low_word
+from core.result_array import result_text_utf8  # the core's one rule for text answers (get_param_tree's TEXT nodes)
 from core.member_untyped import UNTYPED_BOOLS_MARK  # lane core-forms (B5): an untyped bool array
 # lane core-asks (items 2, 4): a function's / a type's name, and a function's untyped values resolved at decode
 from core.member_untyped import UNTYPED_BYTEARRAY_MARK, UNTYPED_FUNCTION_MARK, UNTYPED_TYPE_MARK, untyped_resolve_given
@@ -9585,9 +9586,20 @@ def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words
                     + "'] is not a nested value (kind " + String(_wire_kind(value))
                     + "): read it with mojolearn_estimator_get_param")
             var n = len(value.numbers)
+            # each node's text as answered: a TEXT node's made valid UTF-8 (core/result_array.mojo `result_text_utf8`,
+            # the core's one rule for text answers, as a RESULT's TEXT fields; was: Rust's lossy decoding of these
+            # texts, the others' bytes as given); every other node's (a BYTES node's raw bytes) as it is. Once per read
+            var shown = List[List[UInt8]](capacity=len(value.texts))
             var bytes = 0
             for k in range(len(value.texts)):  # small-loop(the value's nodes, once per read)
-                bytes += value.texts[k].byte_length() + 1
+                var src = value.texts[k].as_bytes()
+                var one = List[UInt8](capacity=len(src))
+                for b in range(len(src)):  # small-loop(one node's text)
+                    one.append(src[b])
+                if 2 * k < len(value.exact) and (Int(value.exact[2 * k]) & 255) == SCHEMA_VALUE_TEXT:
+                    result_text_utf8(one)
+                bytes += len(one) + 1
+                shown.append(one^)
             _put(n_nodes, n)
             _put(texts_length, bytes)
             if texts_buf != 0 and texts_cap < bytes:
@@ -9606,11 +9618,10 @@ def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words
             if texts_buf != 0:
                 var t = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=texts_buf)
                 var at = 0
-                for k in range(len(value.texts)):  # small-loop(the node texts)
-                    var src = value.texts[k].as_bytes()
-                    for b in range(len(src)):  # small-loop(one node's text)
-                        t[at + b] = src[b]
-                    at += len(src)
+                for k in range(len(shown)):  # small-loop(the node texts)
+                    for b in range(len(shown[k])):  # small-loop(one node's text)
+                        t[at + b] = shown[k][b]
+                    at += len(shown[k])
                     t[at] = 0
                     at += 1
         return CAPI_OK
