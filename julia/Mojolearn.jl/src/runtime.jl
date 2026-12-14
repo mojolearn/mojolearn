@@ -194,7 +194,7 @@ const _CELL_INTEGER = UInt8(1)              # an integer or Bool: its Int64 valu
 const _CELL_REAL = UInt8(2)                 # a float: its Float64 bits in the word
 const _CELL_TEXT = UInt8(3)                 # text: its UTF-8 bytes (as the String holds them)
 const _CELL_NA = UInt8(4)                   # `missing`: the missing category, NaN as a number
-const _CELL_WIDE = UInt8(5)                 # an unsigned integer at or above 2^63: its Float64 bits in the word
+const _CELL_WIDE = UInt8(5)                 # an unsigned integer at or above 2^63: its own UInt64 bits in the word
 const _CELL_OVERFLOW = UInt8(6)             # an integer outside the 64-bit range (refused in words)
 const _CELL_OTHER = UInt8(8)                # any other value (refused in words)
 
@@ -843,15 +843,11 @@ function _pack!(v::_Named, key::String, x)
     elseif x isa Bool
         _push!(v, key, _VALUE.bool; number = x ? 1.0 : 0.0, integer = Int64(x))
     elseif x isa Integer && !(typemin(Int64) <= x <= typemax(Int64))
-        # lane adapt2 (nn2b2 W2, "lent_text"): an integer beyond Int64 as its decimal text (the core reads the digits
-        # where the parameter takes them, and refuses it in the parameter's words elsewhere)
-        _pack!(v, key, string(x))
+        # the header's one form of an integer outside int64: UNTYPED | INT, its decimal spelling (the core takes the
+        # low word itself, or reads the digits, or refuses it in the parameter's words). Was a TEXT value
+        _push!(v, key, _VALUE.int | _VALUE_UNTYPED; text = string(x))
     elseif x isa Integer
-        i = try
-            Int64(x)
-        catch
-            throw(ArgumentError("$key = $x is outside Int64"))
-        end
+        i = Int64(x)    # (inside Int64, tested above)
         _push!(v, key, _VALUE.int; number = Float64(i), integer = i)    # exact: the core reads `integers`
     elseif x isa Real
         _push!(v, key, _VALUE.float; number = Float64(x))
@@ -989,8 +985,9 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
         elseif x isa Integer && typemin(Int64) <= x <= typemax(Int64)
             kind, exact = _VALUE.int, Int64(x); numbers[end] = Float64(x)
         elseif x isa Integer
-            # (an integer beyond Int64: its digits, as Python's; a BIGINT leaf for digest)
-            kind, text = leaves ? _TREE_BIGINT : _VALUE.str, string(x)
+            # (an integer beyond Int64: a BIGINT leaf of its digits, for a call and a digest alike: the header's one
+            # form; was a TEXT node for a call)
+            kind, text = _TREE_BIGINT, string(x)
         elseif x isa Real && (!leaves || x isa AbstractFloat)
             # (thin-g2 audit: for digest only an AbstractFloat is a float, as `_digest_parts` read it; a Rational or an
             # Irrational stays OTHER below)
@@ -1773,7 +1770,7 @@ function _cells_piece!(block::Vector{Int64}, keep::Vector{Any}, col::AbstractVec
                 words[r] = Int64(v)
                 tag = _CELL_INTEGER
             elseif v isa Unsigned && v <= typemax(UInt64)
-                words[r] = reinterpret(Int64, Float64(v))
+                words[r] = reinterpret(Int64, UInt64(v))    # its own bits: the core rounds it (was Float64 here)
                 tag = _CELL_WIDE
             else
                 tag = _CELL_OVERFLOW
