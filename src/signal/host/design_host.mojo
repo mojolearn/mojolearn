@@ -18,7 +18,7 @@ from signal.dpss import DPSS_NORM_APPROXIMATE
 from signal.host.dpss_host import dpss_host
 from signal.design_words import (
     DW, DS_OK, win_value_unit, fir_tap_unit, fir_scale_frequency, fir_gain_unit, fir_gain_sum, iir_unit,
-    iir_ws_words, lzi_unit, szi_section_unit, szi_scales, szi_scale_unit,
+    iir_ws_words, iir_out_words, lzi_unit, szi_section_unit, szi_scales, szi_scale_unit,
 )
 from signal.sig_plan import SigProgram, DS_WINDOW, DS_FIRWIN, DS_IIR, DS_LFILTER_ZI, DS_SOSFILT_ZI
 
@@ -135,8 +135,12 @@ def design_szi_host(sos: DW, nsec: Int, dst: DW) -> Int:
     return st
 
 
-def design_run_host(p: SigProgram):
+def design_run_host(p: SigProgram) raises:
     """RUN of a SIG_OP_DESIGN program on the host column (signal/sig_plan.mojo DESIGN)."""
+    # iir_unit defines every one of its `iir_out_words` (lane w70-signal), so the output must hold them all: refused
+    # before any write, the device driver's same rule (lane w70a-signal). Once per program.
+    if p.nc == DS_IIR and p.n_out < iir_out_words(p.p0, p.w21):
+        raise Error("RuntimeError: x_signal: design program outside its shapes")
     var dst = _dw(p.y)
     var inp = _dw(p.x if p.x != 0 else p.y)
     var status = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p.zf)
