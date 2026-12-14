@@ -18,8 +18,8 @@ the doors', called, never copied).
                            the multiclass and pos_label rules (`mx_pos_label`), the positive flags mapped over the
                            host's workers, the weights' refusals (core/metrics_reg_run.mojo `reg_check_weights`), the
                            door's program (core/metrics_exp_curve_run.mojo `curve_sized_run`). roc_curve MINTS its
-                           RESULT (fpr, tpr, thresholds; Python's None: no field; its two UndefinedMetricWarnings as
-                           NOTICES); det_curve's refusals are raised after the run, as the door raises them.
+                           RESULT (fpr, tpr, thresholds, always: a class of zero weight gives NaN rates; its two
+                           UndefinedMetricWarnings as NOTICES); det_curve's refusals are raised after the run, as the door raises them.
   3 .. 45                  the 43 label metrics (lane P3-F1B): core/metrics_fn_cls.mojo (3-7, 23-33),
                            core/metrics_fn_cluster.mojo (10-22, 40-45), core/metrics_fn_scores.mojo (8, 9, 34-39).
   46 .. 49                 r2_score, mean_squared_error, mean_absolute_error, root_mean_squared_error on the route
@@ -272,15 +272,11 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     if t[1] <= 0:
         res.notice(FN_NOTICE_UNDEFINED_METRIC, "No positive samples in y_true, true positive value should be "
                    + "meaningless")
-    var m = 0 if word == CV_RESULT_ZERO_CLASS else counts[0]
+    # a class of zero weight keeps its curve, NaN rates for that class (x_metrics/curve_out.mojo `co_emit_unit`): the ROC
+    # program answers CV_RESULT_ZERO_CLASS for DET only (`co_det_unit`), so its "no curve" branch here, which no call
+    # reached, is deleted
+    var m = counts[0]
     _ = totals
-    if word == CV_RESULT_ZERO_CLASS:
-        # Python's None: the RESULT keeps no curve (its notices stay)
-        var kept = FnOut()
-        swap(kept.texts, res.texts)
-        swap(kept.categories, res.categories)
-        kept.count = res.count
-        return kept.mint()
     res.cut("fpr", m)
     res.cut("tpr", m)
     res.cut("thresholds", m)

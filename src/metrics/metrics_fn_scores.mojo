@@ -393,7 +393,7 @@ def pr_options_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool, drop:
 def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
     """pos_label (int / bool / str / None), drop_intermediate (FI_FORM; a bool only: the schema), sample_weight.
     "precision", "recall", "thresholds": float32 on the default route, float64 on the options route (as the door's
-    two routes answer); the options route's zero-class answer is Python's None: no field then (a NOTICE stays)."""
+    two routes answer), on both routes for every call (a positive class of zero weight: recall one, with its NOTICE)."""
     var n = q[FI_N]
     var caller = String("precision_recall_curve")
     var drop = q[FI_FORM] != 0
@@ -433,8 +433,8 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
             raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
         if arena.f64(head + 4) == 0:
             res.notice(FN_NOTICE_USER, "No positive class found in y_true, recall is set to one for all thresholds.")
-        if status == _CO_ZERO_CLASS:
-            return res.mint()
+        # (a positive class of zero weight keeps its curve, recall one: x_metrics/curve_out.mojo `co_emit_unit` writes
+        # status CO_ZERO_CLASS for DET only, so the "no curve" return here, which no call reached, is deleted)
         var rows: List[Int] = [m, m, m - 1]
         var names: List[String] = ["precision", "recall", "thresholds"]
         for b in range(3):  # small-loop(3: the three curves): fixed
