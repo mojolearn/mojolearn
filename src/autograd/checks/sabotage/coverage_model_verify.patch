@@ -10,7 +10,7 @@ index 4de78f61f6..188cf7ceab 100644
  from sequence.ops import FP
  from autograd.model_checkpoint import _seq_record
  from autograd.model import ModelSpec
-@@ -71,7 +72,7 @@ def verify_digest(a: Int, n: Int) raises -> String:
+@@ -73,7 +74,7 @@ def verify_digest(a: Int, n: Int) raises -> String:
      if n > 0 and a == 0:
          raise Error("mojolearn: verify_digest was given a null buffer")
      # cpu-route: verification digest over a returned host array
@@ -19,7 +19,7 @@ index 4de78f61f6..188cf7ceab 100644
  
  
  # ---------------------------------------------------------------- SHA-256
-@@ -93,6 +94,8 @@ def _read_file(path: String) raises -> List[UInt8]:
+@@ -95,6 +96,8 @@ def _read_file(path: String) raises -> List[UInt8]:
  def verify_file_sha256(path: String) raises -> Tuple[String, Int]:
      """(the SHA-256 of the file at `path` (64 hex digits), its byte count)."""
      var data = _read_file(path)
