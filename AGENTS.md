@@ -834,7 +834,9 @@ LONG TIME"; "maybe the full ad hoc is also done at the release only"; "per chang
 Replies to Andrew, reports, briefs, docs and commit messages say the thing itself in ordinary words. No invented
 shorthand and no figures of speech standing in for a thing: say "one execution of verify" or "verify on the NVIDIA
 machine", never "a run"; say "the exported C functions", never "the door"; name the command, file, machine or
-count. A term the reader was not given is defined where it is first used or replaced by what it means.
+count. "The library's public functions" means the C functions the library exports (declared in
+`src/capi/mojolearn_core.h`); say "through the C functions". Say "verify test" for one of verify's tests and
+"agent task" for a piece of agent work, never "lane" for either in new text. A term the reader was not given is defined where it is first used or replaced by what it means.
 
 ### Nothing piecemeal, nothing deferred (Andrew, 2026-11-23)
 
