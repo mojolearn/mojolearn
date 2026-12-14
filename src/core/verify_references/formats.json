@@ -1,6 +1,31 @@
 {
   "unit": "formats",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT formats (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
-  "recorded": {},
-  "lanes": {}
+  "recorded": {
+    "date": "2026-12-14",
+    "reports": [
+      "run.log"
+    ],
+    "commit": "a8637e0268a66770fa8d637d05e07b1d2f6d51ea",
+    "library_version": "0.9.1",
+    "column": "cpu identical",
+    "schema_hash": 553111754922663214,
+    "new_version": true,
+    "explained": "explained2.txt",
+    "unit": "formats",
+    "lanes": 11
+  },
+  "lanes": {
+    "function:adapters.medimage.one_hot": "53700f8a44736fd4bed18e20fdba889c5a955b0069afa1daad6c460071a5bc86",
+    "function:identity.extras-intersect-names.three": "8162994d91d224dc65f90bf4fa46aa43be152278ca4a359e253ce77127dd55d8",
+    "function:identity.extras-long-frame.ripley": "85cc8eff7bbfb36fde55653c885e6d6006a1cb8da4c77cb2d0ca8422944a55d1",
+    "function:identity.extras-name-positions.mask": "fd2ab065016d13f66b2492eb081ad27d955ce06d99f144105a2677b194ab4d26",
+    "function:identity.extras-single-cell-plan.mudata-joint": "21798640a81cb9b1205927db22e1280ea27a81e0d147801d4c0290f361ef6e03",
+    "function:identity.extras-single-cell-plan.pca": "55eb6f5b706e4979bd7529baba31be7baa306daad8163c44195553d0e5e73de6",
+    "function:identity.extras-single-cell-plan.rank-genes": "a55f44d4dfc8cd9de905f635ebeb3f6b427caa3e43fe7d67cfd99a9e313153ed",
+    "function:identity.extras-single-cell-plan.sce-pca": "9b0c75e7bc57cbac0f77a42cabdcaa295aa9155bc5dea7b5e0a9690614850ad5",
+    "function:identity.extras-single-cell-plan.sce-umap": "6a3b6cf83b5c6a7c99121f53953630493d40bbdece77c4b759a494cb2a8252f5",
+    "function:identity.extras-single-cell-plan.spatial-neighbors": "9a409ee53b6a1d6112d04817bf89ef1edf53c2ac020d63be4f90e5c4660390d6",
+    "function:identity.extras-single-cell-plan.umap-inherit": "1d6fc9fa47b3f860c5207d457d3574536185f2d7dd2b2ecadb5be8a598a23535"
+  }
 }

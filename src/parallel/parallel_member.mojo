@@ -706,9 +706,10 @@ def _radius_query(holder: _HolderPtr, x: MemberMatrix, radius: Float64, return_d
     var ids = _I64P(unsafe_from_address=holder[].indices.take(1, max(total, 0), MEMBER_I64))
     # return_distance=False: the blocks' RESULTs hold no distances (the method's "when" output) and neither does this
     # answer (ParallelQueries.query's own "when"): nothing joined, nothing held
-    var dist = _F32P(unsafe_from_address=0)
+    # (an address, not a pointer: a Pointer cannot be null, and the first compile of this refused the null one)
+    var dist_at = 0
     if return_distance:
-        dist = _F32P(unsafe_from_address=holder[].distances.take(1, max(total, 0), MEMBER_F32))
+        dist_at = holder[].distances.take(1, max(total, 0), MEMBER_F32)
     else:
         holder[].distances = _Held()
     holder[].values = _Held()
@@ -726,7 +727,7 @@ def _radius_query(holder: _HolderPtr, x: MemberMatrix, radius: Float64, return_d
             unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(ids) + 8 * at), src=_U8P(unsafe_from_address=ids_from),
                           count=8 * count)
             if which >= 0 and len(blocks[r][which].data) // 4 == count:
-                unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(dist) + 4 * at),
+                unsafe_memcpy(dest=_U8P(unsafe_from_address=dist_at + 4 * at),
                               src=_U8P(unsafe_from_address=Int(blocks[r][which].data.unsafe_ptr())), count=4 * count)
         row += n_rows
         at += count

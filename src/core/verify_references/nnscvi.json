@@ -1,6 +1,25 @@
 {
   "unit": "nnscvi",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT nnscvi (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
-  "recorded": {},
-  "lanes": {}
+  "recorded": {
+    "date": "2026-12-14",
+    "reports": [
+      "run.log"
+    ],
+    "commit": "a8637e0268a66770fa8d637d05e07b1d2f6d51ea",
+    "library_version": "0.9.1",
+    "column": "cpu identical",
+    "schema_hash": 553111754922663214,
+    "new_version": true,
+    "explained": "explained2.txt",
+    "unit": "nnscvi",
+    "lanes": 5
+  },
+  "lanes": {
+    "estimator:SCVI": "e780fa90ab3e7231b7efa2747618f5f0f2639064d408df228bd28c4f1b745f0e",
+    "estimator:identity.cover2.scvi.load": "c3e4f05bc656954f6dfee6555b04e27e1cfd34d05736b36970d345239515c586",
+    "estimator:identity.neural-scvi": "eeed90c85c28ba740e73c47c697c8917790dadaf1aac6368a64cd37fb49e5014",
+    "estimator:identity.neural-scvi.ln": "4149beb3aeb52c75c0851f02f40430b630bbaa9fd9c67cb1b70707f5e29810d0",
+    "estimator:identity.neural-scvi.nb_layer": "562a445f4333e33ab934906f33ff1fff35a54a259dcd1ee0023184c024b85233"
+  }
 }
