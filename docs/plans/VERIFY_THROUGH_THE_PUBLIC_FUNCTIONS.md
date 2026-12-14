@@ -1,7 +1,7 @@
-# Verify through the public functions (planned, after the next release)
+# Verify through the public functions (done for most lanes, 2026-12-14; what remains is listed at the end)
 
-Decided with Andrew on 2026-12-14. Not started. This file is the record of what verify proves today, what it does
-not, and the planned change.
+Decided with Andrew on 2026-12-14 ("do it now"). Built by lane w110-verify-c-interface, not yet compiled or run:
+see "Done" at the end. The sections before it are the record as it was decided.
 
 ## What verify proves today
 
@@ -49,3 +49,22 @@ core together, and a matching digest across devices proves what a caller gets.
 - Does not change: the library, the kernels, the digest, the lane table, the public functions, the adapters.
 - Verify stays protected: the change lands with the verify smoke and the tamper check passing on every column, and
   not in the days before a release.
+
+## Done (lane w110-verify-c-interface, 2026-12-14; not yet compiled or run)
+
+- Where the calls come from: the C root publishes the addresses of its own exported functions into a per-library
+  slot (`verify_publish_c_entries` in `src/capi/mojolearn_core_capi.mojo`, run by every way into the verify), and the
+  lane run calls them through `src/core/verify_c.mojo`, which also writes a lane's settings in the C named-value form.
+  The core imports nothing of the C layer; in the split library the calls are the front's, as a caller's are.
+- Through the public functions, one fit per lane: every construction (the lane's and its earlier states, handed over
+  as handles), a search's grid, the fixture fit and the fitted makes' fits, the fitted state's digest and free, and
+  every function call (`_core_why` in `src/core/verify_run.mojo` is the one rule).
+- The y difference: a lane that is its conformance case's own fit hands y as the case does (codes only where the fit
+  says codes, an unmarked two-column y). The lanes with their own setup keep the old rule; no case gives their y.
+- Remaining on the core's own steps, each saying why in its report row's text: one method call's outputs or several
+  calls (needs `mojolearn_member_call_named` with a RESULT), a loopback peer (the peer's thread may call no public
+  function), a fit from a BatchSource, a fill by a method call, `set_params`, a fit on the lane's own arrays with a
+  fit output, a fit's keyword array block, a make that is a call's or a function's state output, a make saved to a
+  model file, a state output digested through later calls, a value with no C form.
+- References: nothing recorded. The generic lanes whose y rule changed, and any lane whose C decoding differs from the
+  core path, read DIFFERS or OWED until the release records every unit.

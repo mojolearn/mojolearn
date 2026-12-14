@@ -18,6 +18,10 @@ The verifier runs lanes: one per public estimator and one per public function, p
 reach. Each lane runs a small fixed input on the loaded library and takes a digest of the fitted state or of the
 returned result, then compares it with the lane's recorded reference.
 
+A lane hands its input to the library the way your program does: through the library's public C functions, the
+same ones the Python package and every other language call. A matching lane therefore covers how the library reads
+your arrays, labels and settings as well as the computation itself.
+
 The verifier checks the `identical` mode. If the loaded library is a `fast` one (`MOJOLEARN_LIB_NAME` names it),
 the verifier refuses to run, because `fast` promises no identical bits.
 
