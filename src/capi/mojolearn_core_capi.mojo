@@ -296,7 +296,7 @@ from core.answer_fields import (
 )
 from core.member_schema_types import SCHEMA_ATTR_PENDING  # lane core-forms (B1): a meta-estimator's RESULT attribute
 from core.member_schema_types import SCHEMA_INPUT_ROWS_INDEPENDENT  # lane core-forms (T1)
-from core.member_untyped import UNTYPED_MARK, UNTYPED_WIDE_INT_NUMBER
+from core.member_untyped import UNTYPED_MARK, UNTYPED_WIDE_INT_NUMBER, wide_int_low_word
 from core.member_untyped import UNTYPED_BOOLS_MARK  # lane core-forms (B5): an untyped bool array
 # lane core-asks (items 2, 4): a function's / a type's name, and a function's untyped values resolved at decode
 from core.member_untyped import UNTYPED_BYTEARRAY_MARK, UNTYPED_FUNCTION_MARK, UNTYPED_TYPE_MARK, untyped_resolve_given
@@ -4846,12 +4846,19 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     base1_at.append(i)
                 continue
             if kind == SCHEMA_VALUE_INT:
-                # An integer wider than int64. The schema decides whether this parameter takes its low bits.
+                # An integer outside int64, given as its decimal spelling (texts[i]); integers[i] is not read: the
+                # core takes the low word from the spelling itself (core/member_untyped.mojo `wide_int_low_word`), so
+                # every language sends the same form. The schema decides whether this parameter takes its low bits
+                # (`untyped_resolve`); every other parameter reads the spelling or refuses it in its own words.
                 var spelling = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] if texts != 0 else 0
-                if integers == 0 or spelling == 0 or untyped_base1:
-                    return _Named.refused(what + ": a wide integer needs its low word and decimal spelling")
+                if spelling == 0 or untyped_base1:
+                    return _Named.refused(what + ": " + named[i] + " is an integer outside int64 with no decimal "
+                        + "spelling (texts[" + String(i) + "] is NULL)")
                 var wide = SchemaValue(SCHEMA_VALUE_TEXT, UNTYPED_WIDE_INT_NUMBER, UNTYPED_MARK, _c_text(spelling))
-                wide.cols = Int(integer_words[i])
+                try:
+                    wide.cols = Int(wide_int_low_word(wide.text, named[i]))
+                except error:
+                    return _Named.refused_whole(String(error))
                 values.append(wide^)
                 continue
             if kind == SCHEMA_VALUE_TEXT:

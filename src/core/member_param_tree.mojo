@@ -39,10 +39,11 @@ from core.member_schema_types import (
 )
 from core.native_json_value import (
     JsonDoc, json_add_null, json_add_bool, json_add_int, json_add_float, json_add_string, json_add_array,
-    json_add_object, json_push, json_put, json_write,
+    json_add_object, json_push, json_put, json_write, json_add_number,
 )
 from core.member_schema_text import schema_float_repr
 from core.member_untyped import UNTYPED_MARK  # lane core8: an untyped FLOAT leaf (thin6-g2 FOR 4)
+from core.member_untyped import UNTYPED_WIDE_INT_NUMBER, wide_int_low_word  # an integer outside int64 in a TREE
 from std.math import nan
 from std.memory import bitcast
 from core.member_state_table import member_state_find, member_state_find_held, MEMBER_STATE_LIBRARY
@@ -57,8 +58,9 @@ comptime TREE_DICT = 22
 comptime TREE_ARRAY = 23
 #: lane adapters-thin (row 6, capi MOJOLEARN_TREE_BYTES .. _OTHER): the leaves any value needs (digest's TREE): bytes (its
 #: text the lower-case hex of the bytes), an int outside int64 (its decimal text), an OBJECT (its text the class name; a
-#: DICT's entries follow), any other value (its text the type's name). Only the digest's structure writer reads them
-#: (core/runtime_digest_value.mojo `digest_structure_of_tree`); every other TREE reader refuses them in its words
+#: DICT's entries follow), any other value (its text the type's name). The digest's structure writer reads them
+#: (core/runtime_digest_value.mojo `digest_structure_of_tree`); a BIGINT is also read as a setting value
+#: (`tree_node_value`: the one wide-integer rule); every other TREE reader refuses them in its words
 comptime TREE_BYTES = 24
 comptime TREE_BIGINT = 25
 comptime TREE_RECORD = 26
@@ -191,6 +193,11 @@ def _tree_doc(value: SchemaValue, mut doc: JsonDoc) raises -> Int:
             node = json_add_bool(doc, value.numbers[j] != 0.0)
         elif kind == SCHEMA_VALUE_TEXT:
             node = json_add_string(doc, value.texts[j])
+        elif kind == TREE_BIGINT:
+            # an integer outside int64 (the one wide-integer form): json.dumps writes its digits; the spelling is
+            # checked once (`wide_int_low_word` refuses one that is not decimal digits)
+            _ = wide_int_low_word(value.texts[j], String("a JSON value"))
+            node = json_add_number(doc, value.texts[j])
         elif kind == SCHEMA_VALUE_NONE:
             node = json_add_null(doc)
         elif kind == TREE_LIST or kind == TREE_TUPLE:
@@ -554,6 +561,15 @@ def tree_node_value(value: SchemaValue, j: Int, what: String) raises -> SchemaVa
         return SchemaValue(kind, value.numbers[j], String(""))
     if kind == SCHEMA_VALUE_TEXT:
         return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, value.texts[j].copy())
+    if kind == TREE_BIGINT:
+        # THE ONE WIDE-INTEGER RULE inside a TREE (a grid candidate, a group's option): the same marked value an
+        # integer outside int64 is at the top level (capi `_c_named_into`): its spelling, its low word taken by the
+        # core (core/member_untyped.mojo `wide_int_low_word`), resolved by the nested parameter where it meets it.
+        # Was: Python sent a TEXT node here and a BIGINT for digest only, C++ / Go / Rust / Julia a TEXT, MATLAB's
+        # digest a saturated INT
+        var wide = SchemaValue(SCHEMA_VALUE_TEXT, UNTYPED_WIDE_INT_NUMBER, UNTYPED_MARK, value.texts[j].copy())
+        wide.cols = Int(wide_int_low_word(value.texts[j], what))
+        return wide^
     if kind == SCHEMA_VALUE_NONE:
         return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     if kind == SCHEMA_VALUE_ESTIMATOR:

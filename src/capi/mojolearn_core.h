@@ -811,7 +811,7 @@ typedef struct mojolearn_strided {
 #define MOJOLEARN_CELL_REAL 2           /* a floating-point value: its float64 bits in aux[r] (NaN: the missing category) */
 #define MOJOLEARN_CELL_TEXT 3           /* text (UTF-8) or bytes (as they are): text[offsets[r] .. offsets[r + 1]) */
 #define MOJOLEARN_CELL_NA 4             /* a missing value that is NaN as a number (pandas.NA) */
-#define MOJOLEARN_CELL_WIDE 5           /* an unsigned integer at or above 2^63: its value as float64 bits in aux[r] */
+#define MOJOLEARN_CELL_WIDE 5           /* an unsigned integer at or above 2^63: its own uint64 bits in aux[r] (the core rounds it) */
 #define MOJOLEARN_CELL_OVERFLOW 6       /* an integer outside the 64-bit range (refused in words) */
 #define MOJOLEARN_CELL_BAD_TEXT 7       /* text the language cannot encode as UTF-8 (refused as a category) */
 #define MOJOLEARN_CELL_OTHER 8          /* a cell of any other kind (refused in words) */
@@ -1226,7 +1226,7 @@ typedef struct mojolearn_device_array {
  * count + 1 (lane thin3-core) its text is the RAW bytes (a NUL among them kept) and the core writes their lower-case
  * hex itself, so no adapter writes hex text; word 2 = 0 (the old form) its text the bytes as lower-case hex (two
  * digits a byte); the same digest either way; MOJOLEARN_TREE_BIGINT 25: an int outside int64, its text
- * the decimal digits with an optional '-'; MOJOLEARN_TREE_RECORD 26: an OBJECT as the language holds it (a class
+ * the decimal digits with an optional '-' (also a setting value: THE ONE FORM below); MOJOLEARN_TREE_RECORD 26: an OBJECT as the language holds it (a class
  * instance, a struct of a class), its text the class name, its child count ENTRIES as a DICT's (a key node then its
  * value node; EVERY field: the core keeps those whose key is a text not starting with '_'); MOJOLEARN_TREE_OTHER 27: any
  * other value, its text the type's name (refused in Python's words where it is reached). An ARRAY node of the digest
@@ -1329,9 +1329,12 @@ typedef struct mojolearn_device_array {
  *                      and not "dict", else the dict.
  *   a TUPLE WITH None  a TREE whose root is a TUPLE of INT / FLOAT / NONE leaves: where the type takes "tuple", NUMBERS
  *                      with MOJOLEARN_NONE_NAN_BITS for each None; else the same TREE with a LIST root.
- * UNTYPED | INT at the top level carries a language integer outside int64. integers[i] holds
- * its low 64 bits and texts[i] its decimal spelling. Parameters declaring low_bits consume the
- * integer word. Other parameters retain their existing reading of the decimal spelling. */
+ * THE ONE FORM OF AN INTEGER OUTSIDE int64, in every language: UNTYPED | INT at the top level, texts[i] its
+ * decimal spelling (an optional '-', then digits); integers[i] is not read. Inside a TREE the same integer is a
+ * MOJOLEARN_TREE_BIGINT node with the same spelling, read the same way. The core takes the low 64 bits from the
+ * spelling itself (two's complement); a parameter declaring low_bits consumes that word; every other parameter
+ * reads the spelling (an unsigned seed's readers take it exactly) or refuses it in its own words; a json_text
+ * value writes the digits. No adapter computes the low word, sends a TEXT, saturates, wraps or refuses it. */
 #define MOJOLEARN_VALUE_UNTYPED 1024
 #define MOJOLEARN_HANDLE_DROP -1
 #define MOJOLEARN_HANDLE_PASSTHROUGH -2
