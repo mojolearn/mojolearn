@@ -4528,22 +4528,34 @@ impl Estimator {
     /// read ([`Estimator::list_converted`]; thin4-g1 D1(b), as before thin3-g1).
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers a list-form method
     pub(crate) fn call_list<T: Element>(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<Vec<Matrix<T>>> {
-        const CAP: usize = 64; // the header's limit of dsts per call
+        // the first buffer of counts; a fit of more outputs is asked again at the count the core answered (no limit of
+        // the adapter's own: the core takes one dst per output for any count)
+        const FIRST: usize = 64;
         let (family, state, op, flags) = (self.family, self.state, info.op, info.flags());
-        let mut counts = [0i64; CAP];
+        let mut first = [0i64; FIRST];
         let mut t = 0i64;
         let rc = self.locked(&[], || {
-            // SAFETY: a live handle; counts CAP writable words (cap CAP), t a live local.
-            unsafe { sys::mojolearn_member_list_counts(family, state, op, flags, counts.as_mut_ptr(), CAP as i64, &mut t) }
+            // SAFETY: a live handle; first FIRST writable words (cap FIRST), t a live local.
+            unsafe { sys::mojolearn_member_list_counts(family, state, op, flags, first.as_mut_ptr(), FIRST as i64, &mut t) }
         });
         check("member_list_counts", rc)?;
         if t == 0 {
             return Ok(vec![self.call_rows::<T>(info, x, options)?]);
         }
         let t = whole(t, "a list's output count")?;
-        if t > CAP {
-            return Err(Error::adapter("ValueError", format!("{}: this fit has {t} outputs; one call writes at most {CAP}", self.name())));
-        }
+        let mut more = Vec::new();
+        let counts: &[i64] = if t <= FIRST {
+            &first[..]
+        } else {
+            more.resize(t, 0i64);
+            let mut again = 0i64;
+            let rc = self.locked(&[], || {
+                // SAFETY: a live handle; more t writable words (cap t), again a live local.
+                unsafe { sys::mojolearn_member_list_counts(family, state, op, flags, more.as_mut_ptr(), t as i64, &mut again) }
+            });
+            check("member_list_counts", rc)?;
+            &more[..]
+        };
         let f = self.call_form(op, flags, &x, &YArg::none(), options)?;
         if f.dtype != T::DTYPE {
             // (thin4-g1 D1(b): converted, as before thin3-g1, never refused) the RESULT form of the same call (n_dst 0):

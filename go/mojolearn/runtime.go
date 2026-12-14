@@ -4130,13 +4130,24 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 	flags := md.queryFlags()
 	useCache := len(b.ptrs) == 0
 askList:
-	const listCap = 64 // the header's limit of dsts per call
-	var counts [listCap]C.int64_t
+	// the first buffer of counts; a fit of more outputs is asked again at the count the core answered (no limit of
+	// Go's own: the core takes one dst per output for any count)
+	const firstAsk = 64
+	var first [firstAsk]C.int64_t
+	counts := first[:]
 	var t C.int64_t
 	if err := m.do("member_list_counts", func() C.int64_t {
-		return C.mojolearn_member_list_counts(family, state, C.int64_t(md.op), flags, &counts[0], listCap, &t)
+		return C.mojolearn_member_list_counts(family, state, C.int64_t(md.op), flags, &counts[0], firstAsk, &t)
 	}); err != nil {
 		return nil, err
+	}
+	if int(t) > len(counts) {
+		counts = make([]C.int64_t, int(t))
+		if err := m.do("member_list_counts", func() C.int64_t {
+			return C.mojolearn_member_list_counts(family, state, C.int64_t(md.op), flags, &counts[0], t, &t)
+		}); err != nil {
+			return nil, err
+		}
 	}
 	noY := arrayView{absent: true}
 	form, err := m.presentedForm(md.op, flags, xv, noY, len(keys), t == 0 && useCache)
@@ -4154,10 +4165,6 @@ askList:
 		parts = []*Matrix[T]{NewMatrix[T](rows, width)}
 		rank = form[3] // (the plain call's dst at the presented rank, as Model.call passes it)
 	} else {
-		if t > listCap {
-			return nil, newError("ValueError", fmt.Sprintf("mojolearn: %s: this fit has %d outputs; one call writes at "+
-				"most %d", md.name, int64(t), listCap))
-		}
 		if C.int64_t(want) != form[2] {
 			// (thin4-g1 D1(b): converted, as before thin3-g1, never refused) the RESULT form of the same call
 			return listConverted[T](m, md, xv, wv, keys, values, b, &pin, flags, rows, counts[:t])

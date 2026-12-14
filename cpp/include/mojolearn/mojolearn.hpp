@@ -4381,11 +4381,22 @@ protected:
         for (;;) {
             const std::int64_t flags = detail::query_flags(m);
             const bool keyworded = !keywords.empty() || !detail::none_given(extra);
-            constexpr std::int64_t cap = 64;  // the header's limit of dsts per call
-            std::int64_t counts[cap] = {};
+            // the first buffer of counts; a fit of more outputs is asked again at the count the core answered (no
+            // limit of the adapter's own: the core takes one dst per output for any count)
+            constexpr std::int64_t first_ask = 64;
+            std::int64_t first[first_ask] = {};
+            std::vector<std::int64_t> more;
+            const std::int64_t *counts = first;
             std::int64_t t = 0;
-            detail::check(mojolearn_member_list_counts(family_, state_, m.op, flags, counts, cap, &t),
+            detail::check(mojolearn_member_list_counts(family_, state_, m.op, flags, first, first_ask, &t),
                           "member_list_counts");
+            if (t > first_ask) {
+                more.assign(static_cast<std::size_t>(t), 0);
+                std::int64_t again = 0;
+                detail::check(mojolearn_member_list_counts(family_, state_, m.op, flags, more.data(), t, &again),
+                              "member_list_counts");
+                counts = more.data();
+            }
             const detail::Extent size = output_extent(m.op, flags, X, Input(), keyworded ? 1 : 0, t == 0 && keepable);
 
             if (t == 0) {
@@ -4403,10 +4414,6 @@ protected:
                 continue;
             }
 
-            if (t > cap) {
-                throw Error("ValueError: mojolearn: this " + std::string(estimator_) + " fit has " +
-                            std::to_string(t) + " outputs; one call writes at most " + std::to_string(cap));
-            }
             if (detail::dtype_word<T>() == size.dtype) {
                 list_into(m, X, keywords, extra, flags, size, counts, t, parts);
                 return parts;
