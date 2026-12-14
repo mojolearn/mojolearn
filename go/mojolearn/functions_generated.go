@@ -15712,20 +15712,25 @@ type VerifyRow struct {
 // on every device in identical mode). With tamper, each lane's first input word is changed by one unit in
 // its last place first. One row per lane; Outcome is "matched", "differs", "owed", "refused",
 // "not_on_column" or "unstable". Only "matched" is a pass: an "owed" lane has no recorded reference yet, so it
-// is not verified. An optional test names one lane to run (an estimator's class name or a function's
-// path); none runs every lane.
-func Verify(tamper bool, test ...string) ([]VerifyRow, error) {
+// is not verified. VerifyTest runs one lane by name.
+func Verify(tamper bool) ([]VerifyRow, error) {
+	return verifyRows(tamper, int64(verifyAll))
+}
+
+// VerifyTest is Verify of one lane: test names it (an estimator's class name or a function's path); an
+// unknown name is refused in the core's words.
+func VerifyTest(tamper bool, test string) ([]VerifyRow, error) {
+	lane, err := verifyLane(test)
+	if err != nil {
+		return nil, err
+	}
+	return verifyRows(tamper, lane)
+}
+
+func verifyRows(tamper bool, lane int64) ([]VerifyRow, error) {
 	flags := int64(0)
 	if tamper {
 		flags = verifyTamper
-	}
-	lane := int64(verifyAll)
-	if len(test) > 0 {
-		found, err := verifyLane(test[0])
-		if err != nil {
-			return nil, err
-		}
-		lane = found
 	}
 	cols, err := verifyColumns(false, flags, lane, []string{"lane", "kind", "outcome", "digest", "expected", "text"})
 	if err != nil {

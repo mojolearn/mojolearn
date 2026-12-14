@@ -2694,8 +2694,7 @@ def verify_go(verify, names):
               "// on every device in identical mode). With tamper, each lane's first input word is changed by one unit in",
               "// its last place first. One row per lane; Outcome is \"matched\", \"differs\", \"owed\", \"refused\",",
               "// \"not_on_column\" or \"unstable\". Only \"matched\" is a pass: an \"owed\" lane has no recorded reference yet, so it",
-              "// is not verified. An optional %s names one lane to run (an estimator's class name or a function's" % verify["test"],
-              "// path); none runs every lane."]),
+              "// is not verified. VerifyTest runs one lane by name."]),
             ("VerifyCoverage", "VerifyCoverageRow", verify["coverage"], True,
              ["// VerifyCoverage lists which estimators and functions the verify covers: one row per estimator and",
               "// function, whether it has a verify lane, a fixture, a digest and a recorded reference, and why it has",
@@ -2715,15 +2714,20 @@ def verify_go(verify, names):
             out += ["func %s() ([]%s, error) {" % (func, struct), "\tflags := int64(0)",
                     "\tlane := int64(verifyAll)"]
         else:
+            # Verify(tamper) keeps its signature (no caller or function value breaks); the optional verify test (the
+            # manifest's verify_test) is the separate entry VerifyTest(tamper, test); both run the one body verifyRows
             test = verify["test"]
-            out += ["func %s(tamper bool, %s ...string) ([]%s, error) {" % (func, test, struct), "\tflags := int64(0)",
-                    "\tif tamper {", "\t\tflags = verifyTamper", "\t}",
-                    "\tlane := int64(verifyAll)",
-                    "\tif len(%s) > 0 {" % test,
-                    "\t\tfound, err := verifyLane(%s[0])" % test,
-                    "\t\tif err != nil {", "\t\t\treturn nil, err", "\t\t}",
-                    "\t\tlane = found",
-                    "\t}"]
+            names.take("VerifyTest", "the core verify (manifest \"verify\")")
+            out += ["func %s(tamper bool) ([]%s, error) {" % (func, struct),
+                    "\treturn verifyRows(tamper, int64(verifyAll))", "}", "",
+                    "// VerifyTest is Verify of one lane: %s names it (an estimator's class name or a function's path); an" % test,
+                    "// unknown name is refused in the core's words.",
+                    "func VerifyTest(tamper bool, %s string) ([]%s, error) {" % (test, struct),
+                    "\tlane, err := verifyLane(%s)" % test,
+                    "\tif err != nil {", "\t\treturn nil, err", "\t}",
+                    "\treturn verifyRows(tamper, lane)", "}", "",
+                    "func verifyRows(tamper bool, lane int64) ([]%s, error) {" % struct, "\tflags := int64(0)",
+                    "\tif tamper {", "\t\tflags = verifyTamper", "\t}"]
         out += ["\tcols, err := verifyColumns(%s, flags, lane, []string{%s})" % (
                     "true" if coverage else "false", ", ".join(json.dumps(n) for n, _ in fields)),
                 "\tif err != nil {", "\t\treturn nil, err", "\t}"]

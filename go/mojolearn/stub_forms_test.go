@@ -774,15 +774,22 @@ func TestStubFormsTheVerifyCallAndItsRows(t *testing.T) {
 	}
 	// the optional verify test (the manifest's verify_test): its name goes to mojolearn_verify_find as given, its lane
 	// to mojolearn_verify_run
-	if rows, err := Verify(false, "stub.function"); err != nil || len(rows) != 2 {
-		t.Errorf("Verify(false, \"stub.function\"): %v, %v", rows, err)
+	if rows, err := VerifyTest(false, "stub.function"); err != nil || len(rows) != 2 {
+		t.Errorf("VerifyTest(false, \"stub.function\"): %v, %v", rows, err)
 	} else if rec := stubLast(t); !strings.HasPrefix(rec, "verify_run lane=1 flags=0") {
 		t.Errorf("a named verify test's record: %s", rec)
 	}
-	if _, err := Verify(false, "no_such_test"); err == nil {
+	if _, err := VerifyTest(false, "no_such_test"); err == nil {
 		t.Errorf("an unknown verify test was not refused")
 	} else if rec := stubLast(t); !strings.HasPrefix(rec, "verify_find no_such_test") {
 		t.Errorf("an unknown verify test's record: %s", rec)
+	}
+	// the existing call form is unchanged (a func(bool) value too): every lane
+	var plain func(bool) ([]VerifyRow, error) = Verify
+	if rows, err := plain(false); err != nil || len(rows) != 2 {
+		t.Errorf("Verify(false): %v, %v", rows, err)
+	} else if rec := stubLast(t); !strings.HasPrefix(rec, "verify_run lane=-1 flags=0") {
+		t.Errorf("the plain verify's record: %s", rec)
 	}
 	cov, err := verifyColumns(true, 0, verifyAll, []string{"name", "lane"})
 	if err != nil {
