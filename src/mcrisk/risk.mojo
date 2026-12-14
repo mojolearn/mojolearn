@@ -28,6 +28,7 @@ STRESS SCENARIOS: P&L_s = sum_j positions_j shock_{s, j}, one unit per scenario,
 from mcrisk.arith import FPtr, IPtr, UPtr, mc_m, mc_q, mc_a, mc_s, mc_sqrt, mc_unkey
 from mcrisk.streams import McSeed, mc_normal_at, MC_PURPOSE_SCENARIO, MC_PURPOSE_MIX
 from mcrisk.sampling import mc_gamma
+from checks.numerics import identical_mul64
 
 comptime DIST_NORMAL = 0
 comptime DIST_T = 1
@@ -41,7 +42,8 @@ def mc_tail_count(n: Int, confidence: Float64, where: String) raises -> Int:
         raise Error("ValueError: " + where + ": confidence must be in (0, 1)")
     if n < 1:
         raise Error("ValueError: " + where + ": pnl has no scenario")
-    var k = Int(Float64(n) * (1.0 - confidence) + 1e-9)
+    # w95-census-c (2026-12-14): the product pinned before the + 1e-9 (census site mc_tail_count 1/0, every library)
+    var k = Int(identical_mul64(Float64(n), 1.0 - confidence) + 1e-9)
     return k if k >= 1 else 1
 
 

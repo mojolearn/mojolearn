@@ -161,7 +161,9 @@ def w_abs_f32(a: W8, shift: Int) -> Float32:
         return Float32(0)
     var hi = m[top]
     var lo = m[top - 1] if top > 0 else UInt32(0)
-    var v = Float32(Int(hi)) * Float32(4294967296.0) + Float32(Int(lo))
+    # w95-census-c (2026-12-14): the scaling by 2^32 pinned (exact either way; pinned so no build fuses it into the
+    # add: census sites h_diameter 4/0, sp_host_run SP_WRAP, the spatial_dev sp kernels)
+    var v = identical_mul(Float32(Int(hi)), Float32(4294967296.0)) + Float32(Int(lo))
     var e = shift + 32 * (top - 1) if top > 0 else shift - 32
     # driver-loop: over at most 8 power-of-two steps (|e| below 2 x 256 + 2 x 160)
     while e > 0:

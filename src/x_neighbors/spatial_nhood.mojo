@@ -41,7 +41,7 @@ from x_neighbors.spatial_par import (
     SP_BOX_BLOCK, _cell_axis, _ring_cells, _ring_cell_of, _ring_last_of, _stop_of, _sp_grid, _sp_cells_max,
 )
 from core.row_cells import sqdist_diff_cell
-from checks.numerics import identical_sqrt
+from checks.numerics import identical_sqrt, identical_mul64
 from x_prep.common import key
 from x_prep.prims import add, sub, mul, div, sqrtf
 from x_prep.markers import _f32
@@ -866,7 +866,9 @@ def co_drive[E: GExec](mut ex: E, request: CooccurRequest) raises:
         var thr = List[Float32](length=request.steps, fill=Float32(0))
         var step = (hi - lo) / Float64(request.steps - 1)
         for k in range(request.steps):  # driver-loop: over the interval grid (a parameter)
-            thr[k] = Float32(lo + Float64(k) * step)
+            # w95-census-c (2026-12-14): the product pinned (two roundings on every column; census site
+            # op_spatial_cooccur 1/0, host and device libraries)
+            thr[k] = Float32(lo + identical_mul64(Float64(k), step))
         thr[request.steps - 1] = Float32(hi)
         ex.up_f(C_THR, Int(thr.unsafe_ptr()), request.steps)
         _ = thr^

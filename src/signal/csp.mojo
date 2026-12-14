@@ -61,6 +61,7 @@ float64; the fixtures' tolerance says so.
 """
 from std.memory import bitcast
 from core.d64_words import dfrom_int, D64, D64_ZERO, dw, dv, dpow, dadd, dsub, dmul, ddiv, dgt, dfrom_f32
+from checks.numerics import identical_mul64
 # lane w50-core: the float64 two-class decomposition (`csp_ged64_serial`)
 from core.d64_words import D64_ONE, D64_TWO, D64_HALF, dsqrt, dabs, dlt, dneg
 from core.cast_in import f64_to_f32_bits
@@ -237,7 +238,8 @@ def csp_shrunk_grid(g: Int) -> Float32:
     """np.logspace(-4, 0, 30)[g] = 10^(-4 + g (4 / 29)) (numpy's linspace: start + i step), the power in float64
     WORDS (core/d64_words.mojo `dpow`: the same bits on every host CPU, unlike the platform's libm), rounded to
     float32 once. The driver puts the 30 words into the arena; every column reads the same words."""
-    var y = -4.0 + Float64(g) * (4.0 / Float64(CSP_SHRUNK_GRID - 1))
+    # w95-census-c (2026-12-14): the product pinned, numpy's two roundings (census site csp_fit_on 1/0, every library)
+    var y = -4.0 + identical_mul64(Float64(g), 4.0 / Float64(CSP_SHRUNK_GRID - 1))
     return Float32(dv(dpow(dw(10.0), dw(y))))
 
 

@@ -39,6 +39,7 @@ from signal.spectral_admit import mt_admit
 from signal.mt_cross import TFR_COMPLEX, TFR_PHASE, TFR_POWER, TFR_AVG_POWER, TFR_ITC, TFR_AVG_POWER_ITC, TFR_OUTPUTS
 from signal.csp import COVS_ESTIMATORS
 from core.member_schema_text import schema_float_fixed
+from checks.numerics import identical_mul64
 
 comptime SIGNAL_CROSS_ABI = "mojolearn.signal.cross.v1"
 comptime CROSS_OP_CSD = 0
@@ -192,7 +193,9 @@ def _time_window(n_times: Int, sfreq: Float64, t0: Float64, has_tmin: Bool, tmin
     `_time_mask` (rounded to the sample grid, a different rule and refusal) and missed `_prepare_csd_array`'s four
     refusals."""
     var tstep = 1.0 / sfreq
-    var last = Float64(n_times - 1) * tstep + t0
+    # w95-census-c (2026-12-14): the time grid's products pinned, numpy's two roundings (census sites
+    # signal_cross_host_v1 / signal_cross_device_v1 2/0)
+    var last = identical_mul64(Float64(n_times - 1), tstep) + t0
     var tmax = tmax_in if has_tmax else last
     var tmin = tmin_in if has_tmin else t0
     if tmax <= tmin:
@@ -206,7 +209,7 @@ def _time_window(n_times: Int, sfreq: Float64, t0: Float64, has_tmin: Bool, tmin
     var first = 0
     var stop = 0
     for i in range(n_times):  # small-loop(the time grid, once per call: the window of the structure, no data)
-        var ti = Float64(i) * tstep + t0
+        var ti = identical_mul64(Float64(i), tstep) + t0
         if ti < tmin - 1e-10:
             first = i + 1
         if ti < tmax + 1e-10:
@@ -462,7 +465,7 @@ def cross_lambdas(rt: List[Float64], kk: Int, mut lam: List[Float32]) -> Float64
     lam = List[Float32](length=max(kk, 1), fill=Float32(0))
     var s = 0.0
     for k in range(kk):  # small-loop(the kept tapers)
-        var l = rt[k] * rt[k]
+        var l = identical_mul64(rt[k], rt[k])  # w95-census-c: pinned (it feeds the sum below)
         lam[k] = Float32(l)
         s += l
     return s

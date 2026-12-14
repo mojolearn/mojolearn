@@ -156,7 +156,9 @@ def xe_draw(seed: UInt32, draws: UInt64) -> Float32:
         c = (m + UInt32(1)) * c
         m *= m
         left >>= 1
-    return Float32((state >> 16) & UInt32(32767)) * Float32(0.000030517578125)
+    # w95-census-c (2026-12-14): pinned (exact, a power of two; pinned so no build fuses it into the caller's
+    # 2^label - draw: census sites rank_row phase RR_XE_MASSES, host and kernel)
+    return identical_mul(Float32((state >> 16) & UInt32(32767)), Float32(0.000030517578125))
 
 
 @always_inline
@@ -225,7 +227,7 @@ def _lambda_stripe(a: RankView, row: Int, start: Int, size: Int, pos: Int, strip
                 curvature = identical_mul(identical_mul(p, Float32(1) - p), gap)
                 direction = ftz(direction - top_direction)
                 hessian = ftz(hessian + curvature)
-                mass = ftz(mass + Float32(2) * magnitude)
+                mass = ftz(mass + identical_mul(Float32(2), magnitude))  # w95-census-c: pinned (exact either way)
         a.plane(2 * k)[row] = top_direction
         a.plane(2 * k + 1)[row] = curvature
     a.direction[doc] = direction

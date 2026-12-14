@@ -85,7 +85,9 @@ def cox_naive_variance_units(out_hess: List[Float64], out_std: List[Float64], p:
 
 def cox_aic_partial(ll: Float64, p: Int) -> Float64:
     """AIC_partial_ (the door's expression)."""
-    return -2.0 * ll + 2.0 * Float64(p)
+    # w95-census-c (2026-12-14): the products pinned (exact powers of two either way; pinned so no build fuses
+    # them: census sites cox_tv_finish, surv_cox_pack, _survival_run 1/0)
+    return mul(-2.0, ll) + mul(2.0, Float64(p))
 
 
 def cox_lr_test(ll: Float64, ll0: Float64, dof: Int) -> Tuple[Float64, Float64]:

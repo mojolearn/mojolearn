@@ -121,7 +121,9 @@ def oracle_c_n(n_samples: Int) -> Float32:
     var n = Float32(n_samples)
     var h = ftz(identical_log(n - Float32(1.0)) + EULER_MASCHERONI_F32)
     var tail = ftz(Float32(2.0) * (n - Float32(1.0)) / n)
-    return ftz(Float32(2.0) * h - tail)
+    # w95-census-c (2026-12-14): the product's own spelling (impl/isolation_tree_builder.mojo compute_c_n: one
+    # explicit fused op), not a bare 2 h - tail the build fused on its own (census site oracle_c_n)
+    return ftz(identical_mul_add(Float32(2.0), h, -tail))
 
 
 def _u64(mut st: curandStateXORWOW) -> UInt64:
