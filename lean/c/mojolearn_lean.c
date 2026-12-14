@@ -1690,6 +1690,13 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
             case V_MAP:
             case V_TREE:
             case V_FOLDS:  /* (lane adapters-thin, rows 7, 8: explicit folds are a TREE; the core recognises them) */
+            /* a record (a TREE_RECORD node) and a result's fields (a DICT of its fields) go as ONE TREE too, as they do
+             * inside a nested value: the core refuses a record outside digest's value in its words
+             * (src/capi/mojolearn_core_capi.mojo `_c_named_into`, the TREE leaf check). (Deleted: this file's own
+             * refusals "a record is a value of the digest functions only" and "a result's fields are not a value the
+             * core takes".) */
+            case V_RECORD:
+            case V_FIELDS:
             case V_LIST:
             case V_TUPLE: {
                 if (ml_all_tensors(v)) {  /* (a LIST / TUPLE only) */
@@ -1814,10 +1821,8 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                 pk->integers[i] = ml_tensor_id(v);
                 pk->numbers[i] = (double)pk->integers[i];
                 break;
-            case V_RECORD:
-                return ml_fail("%s: a record is a value of the digest functions only", key);
-            default:
-                return ml_fail("%s: a result's fields are not a value the core takes", key);
+            default:  /* (no Value constructor reaches here: every tag is a case above) */
+                return ml_fail("%s: a Value of constructor %u this file does not know", key, tag);
         }
         if (i == 0 && first_end != NULL) *first_end = blk ? blk->n : 0;
     }
