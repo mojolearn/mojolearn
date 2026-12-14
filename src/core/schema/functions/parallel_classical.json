@@ -214,7 +214,7 @@
       ],
       "outputs": [
         {"name": "mean", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The predictive mean."},
-        {"name": "std", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The predictive standard deviation (return_std=True only)."}
+        {"name": "std", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "when": {"int": 11, "equals": 1}, "doc": "The predictive standard deviation (return_std=True only)."}
       ],
       "conformance": {"verify_none": "GPU only (the CPU library refuses it by the column rule, as Python's CPU-only install refuses the cooperative drivers) and it reads a fitted estimator state a function case cannot make: its lane is owed with the case form of capi/tests/function_estimator_cases_p1a.json."}
     },

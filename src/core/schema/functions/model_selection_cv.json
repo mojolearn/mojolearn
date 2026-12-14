@@ -34,14 +34,14 @@
       "outputs": [
         {"name": "fit_time", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Each fold's fit seconds."},
         {"name": "score_time", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Each fold's test-score seconds."},
-        {"name": "test_score", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Each fold's test score (one scorer; several scorers: test_<name> each)."},
-        {"name": "train_score", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "With return_train_score: each fold's train score (several scorers: train_<name>)."},
-        {"name": "estimator", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "state_family": "estimator_family", "doc": "With return_estimator: each fold's fitted estimator (the C form: its state handle, which the caller owns; Python: the fitted estimator objects)."},
-        {"name": "estimator_family", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "With return_estimator: the estimators' member family."},
-        {"name": "indices_train", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "split_by": "indices_train_ends", "split_ends": true, "python_in": ["indices", "train"], "doc": "With return_indices: every fold's train rows, end to end (Python: indices['train'], one array per fold)."},
-        {"name": "indices_train_ends", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Each fold's end in indices_train."},
-        {"name": "indices_test", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "split_by": "indices_test_ends", "split_ends": true, "python_in": ["indices", "test"], "doc": "With return_indices: every fold's test rows, end to end (Python: indices['test'], one array per fold)."},
-        {"name": "indices_test_ends", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Each fold's end in indices_test."}
+        {"name": "test_score", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "Each fold's test score (one scorer; several scorers: test_<name> each, and no test_score)."},
+        {"name": "train_score", "kind": "data", "entry": true, "when": {"int": 11, "equals": 1}, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With return_train_score: each fold's train score (several scorers: train_<name> each, and no train_score)."},
+        {"name": "estimator", "kind": "data", "entry": true, "when": {"int": 12, "equals": 1}, "dtype": "I64", "shape": "[...]", "state_family": "estimator_family", "doc": "With return_estimator: each fold's fitted estimator (the C form: its state handle, which the caller owns; Python: the fitted estimator objects)."},
+        {"name": "estimator_family", "kind": "data", "entry": true, "when": {"int": 12, "equals": 1}, "dtype": "I64", "shape": "[...]", "doc": "With return_estimator: the estimators' member family."},
+        {"name": "indices_train", "kind": "data", "entry": true, "when": {"int": 13, "equals": 1}, "dtype": "I64", "shape": "[...]", "split_by": "indices_train_ends", "split_ends": true, "python_in": ["indices", "train"], "doc": "With return_indices: every fold's train rows, end to end (Python: indices['train'], one array per fold)."},
+        {"name": "indices_train_ends", "kind": "data", "entry": true, "when": {"int": 13, "equals": 1}, "dtype": "I64", "shape": "[...]", "doc": "With return_indices: each fold's end in indices_train."},
+        {"name": "indices_test", "kind": "data", "entry": true, "when": {"int": 13, "equals": 1}, "dtype": "I64", "shape": "[...]", "split_by": "indices_test_ends", "split_ends": true, "python_in": ["indices", "test"], "doc": "With return_indices: every fold's test rows, end to end (Python: indices['test'], one array per fold)."},
+        {"name": "indices_test_ends", "kind": "data", "entry": true, "when": {"int": 13, "equals": 1}, "dtype": "I64", "shape": "[...]", "doc": "With return_indices: each fold's end in indices_test."}
       ],
       "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: cross_validate(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
         "verify": {"makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}}],
@@ -158,8 +158,8 @@
         {"name": "train_sizes_abs", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The training sizes used (unique, sorted)."},
         {"name": "train_scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "(n_sizes, n_folds) training scores."},
         {"name": "test_scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "(n_sizes, n_folds) test scores."},
-        {"name": "fit_times", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "With return_times: (n_sizes, n_folds) fit seconds."},
-        {"name": "score_times", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "With return_times: (n_sizes, n_folds) test-score seconds."}
+        {"name": "fit_times", "kind": "data", "entry": true, "when": {"int": 22, "equals": 1}, "dtype": "F64", "shape": "[...]", "doc": "With return_times: (n_sizes, n_folds) fit seconds."},
+        {"name": "score_times", "kind": "data", "entry": true, "when": {"int": 22, "equals": 1}, "dtype": "F64", "shape": "[...]", "doc": "With return_times: (n_sizes, n_folds) test-score seconds."}
       ],
       "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: learning_curve(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
         "verify": {"makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}}],
