@@ -11,6 +11,12 @@
  *     Each row is printed in the form tools/ops/gen_verify_table.py --record reads:
  *       capi_smoke: verify column device <d> vendor <v> mode <m> schema <hash>
  *       capi_smoke: verify lane <name> kind <k> outcome <word> digest <hex|-> expected <hex|->
+ *   THE C PATH (lane w101-verify-c-path): every lane the run reports with a digest (the whole run's rows, or the cells
+ *     of a units run's answer) whose generic conformance case this runner replays is fitted again THROUGH THE C
+ *     FUNCTIONS (mojolearn_estimator_new_named, mojolearn_member_fit, mojolearn_member_digest) and must give the core's
+ *     digest on this column, in every mode; printed as
+ *       capi_smoke: verify C path: <N> lanes equal, <M> differ, <K> not replayable through C (...)
+ *     (tools/ops/verdict_table.py fails the verify smoke row on M > 0).
  *   THE SAME BITS TWICE: one lane run alone gives the digest the whole run gave it (the parallel split decides nothing).
  *   IT CAN FAIL: MinMaxScaler with MOJOLEARN_VERIFY_FLAG_TAMPER (its fixture's X[0] one ULP away: data_min_ moves) reports
  *     DIFFERS; the same lane without the flag does not.
@@ -161,6 +167,162 @@ static int verify_one(int64_t lane, int64_t flags, int64_t *outcome, char *diges
     return got;
 }
 
+/* ---- lane w101-verify-c-path: THE C PATH (Andrew, 2026-12-14: "are we verifying in the FIRST MOJO or the C?").
+ *
+ * The verify runs INSIDE the core: an estimator lane is made by name and fitted through the core steps the C entries
+ * call (core/verify_run.mojo `_fixture_fit`: a MemberCall built from the fixture, `member_state_fit`), never through the
+ * C argument decoding of capi/mojolearn_core_capi.mojo (mojolearn_estimator_new_named's `_c_named`; mojolearn_member_fit
+ * -> `_call_named_body`: `_bad_matrix`, `_c_named`, `_take_classes`, `_take_feature_names`, `_x_view` / `_y_view` /
+ * `_w_view`, `_x_vector`, `_strided_in`, `member_call_exog`, `member_call_columns`, `_classes_word`, the column forward;
+ * mojolearn_member_digest's lock and copy). So every lane the verify reports with a digest whose input the C path can
+ * build is REPLAYED HERE THROUGH THE C FUNCTIONS, as any adapter calls them, and must give THE SAME DIGEST on this
+ * column: one run against itself (same code, same device, same version; no reference, nothing recorded), so a
+ * difference is a FAILURE in every mode, strict or not. A lane the C path cannot build is counted with its reason:
+ *   function   a function lane: its cases are replayed by function_smoke.c, a separate program, not by this runner
+ *   own        an estimator's own verify lane (its schema's `conformance_verify`: makes, calls, nested estimators,
+ *              its own arrays; skip kinds spec, nested, own_smoke) or a lane of core/schema/verify_lanes.json: no
+ *              generic case of the lane's name for the C path to replay
+ * The replay is the generic case exactly as verify fits it: `case_fit_of` / `case_fit_call` (construct values, fit
+ * keywords, before_fit), plus the two rules core/verify_run.mojo adds to the case (`_fixture_y_codes`: a classifier
+ * whose fit's schema y is generic takes the class codes, a non-classifier ensemble whose schema says codes takes the
+ * float y; and a two-column Y_PAIRS y marked MOJOLEARN_LAYOUT_Y_MATRIX, as an adapter marks a 2-D y). Cost: one
+ * construction, one fit on the case's few rows, one digest and one free per replayed lane, on the calling thread
+ * (this runner has no pool; the lanes' fits are tiny: about one devices_case pass, which fits each case twice). */
+typedef struct {
+    int64_t equal, differ, function, own;
+} verify_c_count;
+
+/* the conformance case the C path replays for verify lane `lane` of `kind`, or NULL with the reason's word in *why */
+static const mojolearn_conformance_case *verify_c_case(const char *lane, int64_t kind, const char **why) {
+    *why = NULL;
+    if (kind != MOJOLEARN_VERIFY_KIND_ESTIMATOR) {
+        *why = "function";
+        return NULL;
+    }
+    const mojolearn_conformance_case *k = case_of_estimator(lane);
+    /* (gen_verify_table.py estimator_lanes: an entry with its own "verify" lane is always one of these skip kinds,
+       and a generic lane needs the case's digest; a gpu-only case on the CPU column reports no digest) */
+    if (k == NULL || case_refused_by_name(k) || case_spec_only(k) || case_nested_only(k) || case_gpu_only_here(k) ||
+        !k->digest) {
+        *why = "own";
+        return NULL;
+    }
+    return k;
+}
+
+/* the digest of case `k` replayed through the C functions (65 bytes into text): 1, or 0 with the C library's words in
+   why (a construction, fit or digest the C path refused) */
+static int verify_c_digest(const mojolearn_conformance_case *k, char *text, char *why, size_t why_cap) {
+    int64_t family = -1, state = 0, mask = 0, inputs = 0, length = 0;
+    text[0] = why[0] = '\0';
+    case_named v;
+    case_values(k, NULL, 0, 0.0, 0, NULL, &v);
+    if (case_new(k, &v, &family, &state) != 0 || state == 0) {
+        snprintf(why, why_cap, "mojolearn_estimator_new_named: %s", last_error());
+        return 0;
+    }
+    case_fit fit = case_fit_of(k);
+    int got = mojolearn_member_capabilities(family, state, &mask, NULL, NULL) == 0 &&
+              mojolearn_estimator_method(k->estimator, "fit", 0, NULL, 0, NULL, NULL, NULL, &inputs, NULL, NULL, NULL,
+                                         NULL) == 0;
+    if (!got) snprintf(why, why_cap, "the capabilities or the fit's inputs: %s", last_error());
+    /* core/verify_run.mojo `_fixture_fit`: the y the verify gives (its pointer, dtype and classes; the shape rules of
+       case_fit_of are the verify's too); a Y_COLUMN or Y_PAIRS fit form sets its own y */
+    int own_y = 1;
+#ifdef MOJOLEARN_CONFORMANCE_FIT_Y_PAIRS
+    own_y = k->fit_form != MOJOLEARN_CONFORMANCE_FIT_Y_COLUMN && k->fit_form != MOJOLEARN_CONFORMANCE_FIT_Y_PAIRS;
+    if (k->fit_form == MOJOLEARN_CONFORMANCE_FIT_Y_PAIRS) fit.y_dtype |= MOJOLEARN_LAYOUT_Y_MATRIX;
+#endif
+    int classifier = (mask & MOJOLEARN_CAN_CLASSIFIER) != 0, codes = (inputs & MOJOLEARN_INPUT_Y_CODES) != 0;
+    if (got && own_y && !codes && (inputs & MOJOLEARN_INPUT_Y) && classifier && fit.f->y_codes != NULL) {
+        fit.y = fit.f->y_codes;
+        fit.y_dtype = MOJOLEARN_DTYPE_I32;
+        fit.classes = fit.f->classes;
+    } else if (got && own_y && codes && family == MOJOLEARN_FAMILY_ENSEMBLE && !classifier) {
+        fit.y = fit.f->y;
+        fit.y_dtype = MOJOLEARN_DTYPE_F32;
+        fit.classes = 0;
+    }
+    if (got && case_fit_call(family, state, &fit, 0, NULL, NULL, NULL) != 0) {
+        got = 0;
+        snprintf(why, why_cap, "mojolearn_member_fit: %s", last_error());
+    }
+    if (got && (mojolearn_member_digest(family, state, text, 65, &length) != 0 || !is_hex64(text, length))) {
+        got = 0;
+        snprintf(why, why_cap, "mojolearn_member_digest: %s", last_error());
+    }
+    if (!got) text[0] = '\0';
+    OK(mojolearn_member_free(family, state));
+    return got;
+}
+
+/* one lane the verify reported: its digest through the C functions against the core's (a lane without a 64-digit
+   digest, refused or not on this column, reports nothing to compare: skipped) */
+static void verify_c_lane(const char *lane, int64_t kind, const char *digest, verify_c_count *n) {
+    if (!is_hex64(digest, (int64_t)strlen(digest))) return;
+    const char *why = NULL;
+    const mojolearn_conformance_case *k = verify_c_case(lane, kind, &why);
+    if (k == NULL) {
+        if (!strcmp(why, "function"))
+            n->function++;
+        else
+            n->own++;
+        return;
+    }
+    char c_digest[65], words[512];
+    if (verify_c_digest(k, c_digest, words, sizeof words) && !strcmp(c_digest, digest)) {
+        n->equal++;
+        return;
+    }
+    n->differ++;
+    CHECK(0, "verify lane %s: the C interface gives %s, the core gave %s%s%s%s", lane, c_digest[0] ? c_digest : "-",
+          digest, words[0] ? " (" : "", words, words[0] ? ")" : "");
+}
+
+/* the count line tools/ops/verdict_table.py reads (_C_VERIFY_C_PATH): "M differ" fails the verify smoke row */
+static void verify_c_report(const verify_c_count *n) {
+    printf("capi_smoke: verify C path: %lld lanes equal, %lld differ, %lld not replayable through C (%lld function "
+           "lanes: function_smoke.c replays the function cases; %lld own lanes: no generic case of the lane's name)\n",
+           (long long)n->equal, (long long)n->differ, (long long)(n->function + n->own), (long long)n->function,
+           (long long)n->own);
+}
+
+/* the lanes of a verify answer's report (core/verify_documents.mojo `evidence_document`: "cells", each an object with
+   "lane", "kind", "outcome", "digest", ... in that order, written by core/native_json_value.mojo `json_write` as
+   `"key": value`), each replayed by verify_c_lane. A quote inside a JSON string is escaped (\"), so the patterns below
+   match only the keys of the cells (the printed lines and the selection's "lanes" list hold none of them) */
+static void verify_c_cells(const char *text, verify_c_count *n) {
+    static const char LANE[] = "\"lane\": \"", KIND[] = "\"kind\": ", DIGEST[] = "\"digest\": \"";
+    const char *at = text;
+    while ((at = strstr(at, LANE)) != NULL) {
+        at += sizeof LANE - 1;
+        const char *end = strchr(at, '"');
+        if (end == NULL) break;
+        char lane[512];
+        size_t len = (size_t)(end - at) < sizeof lane - 1 ? (size_t)(end - at) : sizeof lane - 1;
+        memcpy(lane, at, len);
+        lane[len] = '\0';
+        const char *next = strstr(end, LANE);
+        const char *k = strstr(end, KIND), *d = strstr(end, DIGEST);
+        int64_t kind = (k != NULL && (next == NULL || k < next)) ? (int64_t)strtoll(k + sizeof KIND - 1, NULL, 10) : -1;
+        char digest[65] = "";
+        if (d != NULL && (next == NULL || d < next)) {
+            d += sizeof DIGEST - 1;
+            size_t m = 0;
+            while (m < 64 && d[m] != '\0' && d[m] != '"') {
+                digest[m] = d[m];
+                m++;
+            }
+            digest[m] = '\0';
+            if (d[m] != '"') digest[0] = '\0';  /* longer than 64 digits, or cut: no digest to compare */
+        }
+        CHECK(kind == MOJOLEARN_VERIFY_KIND_ESTIMATOR || kind == MOJOLEARN_VERIFY_KIND_FUNCTION,
+              "the verify answer's cell %s has no kind", lane);
+        verify_c_lane(lane, kind, digest, n);
+        at = end;
+    }
+}
+
 /* lane w6-core: THE STRICT WORD. MOJOLEARN_VERIFY_STRICT=1 (set by the release run, tools/ops/capi_release_build_job.sh,
    and the verify smoke, tools/ops/wheel_verify_smoke.sh) makes a lane that DIFFERS from its reference a FAIL; without
    it (a development round) such a lane is RECORD OWED. Read once per call of a verify part. */
@@ -280,6 +442,12 @@ static void verify_every_lane(void) {
         printf("capi_smoke: verify RECORD OWED: %lld of %lld lanes DIFFER from a stale reference (not a pass; "
                "MOJOLEARN_VERIFY_STRICT=1, the release run's and the verify smoke's word, fails on them)\n",
                (long long)tally[1], (long long)r.n);
+    /* lane w101-verify-c-path: every lane with a digest replayed through the C functions (THE C PATH above) */
+    verify_c_count c_path = {0, 0, 0, 0};
+    for (int64_t i = 0; i < r.n; i++)
+        verify_c_lane(verify_text_at(r.lane, r.lane_bytes, i), r.kind[i], verify_text_at(r.digest, r.digest_bytes, i),
+                      &c_path);
+    verify_c_report(&c_path);
     /* the same bits alone: the first estimator lane and the last lane, each run by itself */
     int64_t probes[2] = {0, r.n - 1};
     for (int p = 0; p < 2 && r.n > 0; p++) {
@@ -528,6 +696,11 @@ static void verify_units_lanes(const char *units) {
     int64_t off_column = verify_answer_int(text, "not_on_column");
     if (matched + differs + owed + refused + unstable + (off_column > 0 ? off_column : 0) == 0)
         printf("capi_smoke: verify NOT VERIFIED: units %s hold no verify lane: no lane ran (not a pass)\n", units);
+    /* lane w101-verify-c-path: the units' lanes with a digest replayed through the C functions (THE C PATH above),
+       read from the answer's report cells */
+    verify_c_count c_path = {0, 0, 0, 0};
+    verify_c_cells(text, &c_path);
+    verify_c_report(&c_path);
     free(text);
     OK(mojolearn_result_free(result));
 }
