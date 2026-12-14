@@ -62,6 +62,19 @@ def _case(expected, kind):
     return None
 
 
+#: the placeholder tokens of a rule's anchor and key (plain text, filled by str.replace: a rule is code, its braces,
+#: brackets and dots are its own characters; no rule is a regular expression or a format string)
+TOKENS = {"path": "@PATH@", "ident": "@IDENT@", "flat": "@FLAT@", "class": "@CLASS@", "key": "@KEY@"}
+
+
+def fill(pattern, **fields):
+    """`pattern` with each placeholder token of `fields` replaced by its value (str.replace only)."""
+    out = pattern
+    for name, value in fields.items():
+        out = out.replace(TOKENS[name], value)
+    return out
+
+
 def _path_fields(path):
     return {"path": path, "ident": path.split(".")[-1], "flat": path.replace(".", "_")}
 
@@ -84,7 +97,7 @@ def key_patch(files, expected, kind, rule):
     if found is None:
         return None, None, "no case of expected_calls.json fits %s" % kind
     fields, a, b = found
-    anchor = rule["anchor"].format(**fields)
+    anchor = fill(rule["anchor"], **fields)
     why = "no file of %s holds the anchor %r" % (", ".join(os.path.relpath(f, ROOT) for f in files) or "(none)", anchor)
     for path in files:
         text = open(path, encoding="utf-8").read()
@@ -99,10 +112,10 @@ def key_patch(files, expected, kind, rule):
                     continue
                 begin = s + len(rule["start"])
             end = min(len(text), begin + WINDOW)
-            la, lb = rule["key"].format(key=a), rule["key"].format(key=b)
+            la, lb = fill(rule["key"], key=a), fill(rule["key"], key=b)
             ia, ib = _find_key(text, la, begin, end), _find_key(text, lb, begin, end)
             if kind == "drop_value_key" and ia >= 0:
-                lr = rule["key"].format(key=a + "_sabotaged")
+                lr = fill(rule["key"], key=a + "_sabotaged")
                 return path, text[:ia] + lr + text[ia + len(la):], "%s: %s renamed %s_sabotaged" % (anchor, a, a)
             if kind != "drop_value_key" and ia >= 0 and ib >= 0:
                 (i, li), (j, lj) = sorted([(ia, la), (ib, lb)])
