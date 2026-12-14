@@ -8029,6 +8029,13 @@ def _outputs_transform(call: _CallPtr, slot: _SlotPtr) raises:
     call[].out_dtype = MEMBER_F64
     var d = max(call[].x.cols, 0)
     if slot[].fitted:
+        # lane w63a-audit (the w63-compose-ct defect's second site): a fitted state asked with no X width (a Pipeline
+        # step's OUTPUTS in ensemble/meta_pipeline_run.mojo `_through`: member_call_of carries x.cols 0) sizes a
+        # passthrough stack over the width it was fitted on (slot features, kept by `_fit_run` and the scalars
+        # import), as `union_outputs_fitted` and `pipe_outputs_fitted` do. It sized `total + 0`, and the step's
+        # transform then refused its dst of `total` columns. One compare per OUTPUTS call.
+        if d == 0:
+            d = max(slot[].features, 0)
         call[].out_cols = _transform_width(slot, d)
         call[].classes = slot[].classes if _classifier_kind(slot[].kind) else 0
         return
