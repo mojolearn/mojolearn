@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """KMeans as a MEMBER (core/member_abi.mojo, MEMBER-ABI-V2.md).
 
-One entry, `kmeans_member_v2`, published by each image that carries the
-KMeans kernel table (`kmeans_member_publish`; the old bindings' device image
-`_mojolearn` and host image `_mojolearn_core_host` published it, and their RUN
-halves are deleted: core/mojolearn_run.mojo is recoverable at a115eb634e). It runs the
+One entry, `kmeans_member_v2`, handed by the KMeans route rows
+(cluster/member_route_rows_kmeans.mojo; the old bindings' images published it
+through `kmeans_member_publish`, removed with their RUN halves:
+core/mojolearn_run.mojo and the publisher are recoverable at a115eb634e). It runs the
 family's existing typed RUN (`KMeansNativeDriver`, core/kmeans_native_api.mojo)
 over the KMeans entry of the `DeviceRoute` it is handed: `route.entry` is the
 KMeans native entry of the member's image, `route.flags` that entry's
@@ -101,9 +101,8 @@ from core.member_abi import (
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_DEVICE_VIEWS, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_TEST_ROWS,
     MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_X_ROWS_TESTED, MEMBER_WEIGHTS_TESTED,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
-from core.member_families import MEMBER_FAMILY_KMEANS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
@@ -788,10 +787,6 @@ def kmeans_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         return 1
 
 
-def kmeans_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's KMeans member entry. One line in the image's
-    module initialization, after its KMeans kernel table exists; a build
-    with no vendor (`vendor` < 0) publishes nothing."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_KMEANS](mode, vendor, publisher, kmeans_member_v2)
+# REMOVED (audit lane w80a-misc, 2026-12-14): `kmeans_member_publish`, the member-table publication of this entry by
+# the old bindings' images (module note). Nothing called it; the KMeans route rows hand `kmeans_member_v2` as an
+# EntryRef (cluster/member_route_rows_kmeans.mojo). Recoverable at a115eb634e.
