@@ -33,14 +33,30 @@ def sparse_counts_check(address: Int, est: String) raises:
     var pointer_count = Int(w[SPARSE_COUNT_WORD])
     var index_count = Int(w[SPARSE_COUNT_WORD + 1])
     var data_count = Int(w[SPARSE_COUNT_WORD + 2])
+    # The words name the counts given and the counts needed (the adapters that checked these lengths themselves said
+    # them: R "the p slot does not hold <n> pointers", Go "a <r> x <c> CSR has <p> row pointers, <i> indices and <d>
+    # values"), so the user loses nothing now that the core alone refuses. The words are built only on a refusal
+    # (nothing per accepted call).
     if layout == 3:
         if ((pointers != 0 and pointer_count < nnz) or (indices != 0 and index_count < nnz)
                 or (data != 0 and data_count < nnz)):
-            raise Error("ValueError: " + est + ": the COO row, col and data must hold nnz entries")
+            var coo = String("ValueError: ") + est + ": the COO row, col and data must hold nnz entries (nnz "
+            coo += String(nnz) + "; " + String(pointer_count) + " rows, " + String(index_count) + " cols"
+            if data != 0:
+                coo += ", " + String(data_count) + " values"
+            raise Error(coo + " given)")
         return
     var major = Int(w[1]) if layout == 1 else Int(w[2])
     if pointers != 0 and pointer_count != major + 1:
-        raise Error("ValueError: sparse pointer count differs from its shape")
+        var noun = String("CSR") if layout == 1 else String("CSC")
+        var axis = String(" rows") if layout == 1 else String(" columns")
+        raise Error("ValueError: sparse pointer count differs from its shape: " + est + "'s " + noun + " of "
+            + String(major) + axis + " needs " + String(major + 1) + " pointers, " + String(pointer_count)
+            + " given")
     if (indices != 0 and index_count < nnz) or (data != 0 and data_count < nnz):
         var noun = String("CSR") if layout == 1 else String("CSC")
-        raise Error("ValueError: " + est + ": the " + noun + " indices and data must hold indptr[-1] entries")
+        var words = String("ValueError: ") + est + ": the " + noun + " indices and data must hold indptr[-1] entries ("
+        words += String(nnz) + "; " + String(index_count) + " indices"
+        if data != 0:
+            words += ", " + String(data_count) + " values"
+        raise Error(words + " given)")

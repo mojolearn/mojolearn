@@ -857,6 +857,14 @@ test_that("a sparse X from the Matrix package reaches the core by its descriptor
   expect_s4_class(g, "dgRMatrix")
   invisible(fit(standard_scaler(), g))
   expect_true(has(last_x(), "layout=sparse", "format=csr", "rows=3", "cols=3", "nnz=3"), info = last_x())
+  expect_true(has(last_x(), "counts=4,3,3"), info = last_x())
+  # slot lengths that disagree with the shape are handed over as they are, with their counts: the core refuses them
+  # (src/core/sparse_counts.mojo), R checks nothing itself
+  bad <- g
+  methods::slot(bad, "p", check = FALSE) <- c(0L, 1L, 2L, 3L, 3L)
+  methods::slot(bad, "x", check = FALSE) <- c(0.5, 1.5, 2.5, 3.5)
+  invisible(fit(standard_scaler(), bad))
+  expect_true(has(last_x(), "layout=sparse", "rows=3", "nnz=3", "counts=5,3,4"), info = last_x())
 })
 
 # NAMED OMISSIONS, printed and counted on every run like the other languages': R code that runs on an answer the stub

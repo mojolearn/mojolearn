@@ -538,8 +538,14 @@ static void describe_array(sbuf *rec, const char *key, const void *data, int64_t
                (long long)m->rows, (long long)m->cols, (long long)m->nnz,
                m->data ? dtype_name(m->data_dtype) : "PATTERN", dtype_name(m->index_dtype),
                dtype_name(m->pointer_dtype), (long long)m->flags);
+        /* MOJOLEARN_SPARSE_COUNTED: the three counts after the twelve words, as the adapter gave them (the core, not
+         * the adapter, refuses counts that disagree with the shape and nnz) */
+        const int64_t *counts = (const int64_t *)(m + 1);
+        if (m->flags & MOJOLEARN_SPARSE_COUNTED)
+            sb_add(rec, " counts=%lld,%lld,%lld", (long long)counts[0], (long long)counts[1], (long long)counts[2]);
         if (m->data != NULL && !(m->flags & MOJOLEARN_SPARSE_STRIDED_PARTS)) {
             int64_t n = m->nnz;
+            if ((m->flags & MOJOLEARN_SPARSE_COUNTED) && counts[2] < n) n = counts[2]; /* never past the lent data */
             summarize(rec, (const unsigned char *)m->data, m->data_dtype, 1, &n, NULL, 0);
         }
         sb_add(rec, "\n");

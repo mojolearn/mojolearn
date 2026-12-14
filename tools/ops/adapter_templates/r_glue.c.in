@@ -378,10 +378,9 @@ static const void *ml_sparse(SEXP X, ml_sparse_counted *spc, int64_t *rows, int6
     } else {
         SEXP minor = ml_slot(X, layout == MOJOLEARN_SPARSE_CSC ? "i" : "j", INTSXP);
         SEXP p = ml_slot(X, "p", INTSXP);
-        int64_t majors = layout == MOJOLEARN_SPARSE_CSC ? sp->cols : sp->rows;
-        if (XLENGTH(p) != majors + 1) Rf_error("mojolearn: the sparse matrix's p slot does not hold %lld pointers",
-                                              (long long)(majors + 1));
-        sp->nnz = (int64_t)INTEGER(p)[majors];
+        /* nnz is the last pointer the p slot holds (indptr[-1]); the core refuses a p slot of another length than the
+         * shape says and an i / j or x slot shorter than nnz (src/core/sparse_counts.mojo sparse_counts_check) */
+        sp->nnz = XLENGTH(p) > 0 ? (int64_t)INTEGER(p)[XLENGTH(p) - 1] : 0;
         sp->indices = (const void *)INTEGER(minor);
         sp->pointers = (const void *)INTEGER(p);
         sp->flags = MOJOLEARN_SPARSE_CANONICAL;
@@ -399,7 +398,6 @@ static const void *ml_sparse(SEXP X, ml_sparse_counted *spc, int64_t *rows, int6
     }
     if (name[0] == 'd') {
         SEXP x = ml_slot(X, "x", REALSXP);
-        if (XLENGTH(x) != sp->nnz) Rf_error("mojolearn: the sparse matrix's x slot does not hold its stored entries");
         sp->data = (const void *)REAL(x);
         spc->data_count = (int64_t)XLENGTH(x);
     }
