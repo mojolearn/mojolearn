@@ -2,15 +2,16 @@
 """A METHOD'S ARRAY BLOCK (lane capi-root2, 2026-12-09; moved out of capi/mojolearn_core_capi.mojo `_array_block` /
 `_block_into` / `_ArrayBlock` and their helpers statement for statement, so the C root and a native check call ONE
 body). Building the block a member reads is a decision (which declared array each given entry is, a refusal in the
-method's words, a float32 cast of an array declared float32 only), so it lives in the core; the C root's
+method's words, a C-order copy of a column-major array declared float32 only; never a dtype cast of one: those
+are weights and state, refused by name, lane w65-f32-weights), so it lives in the core; the C root's
 `mojolearn_member_call_named` is a one-line call of it. Interface version 13 (lane wire-core;
 docs/plans/WIRE_WAVE1_CONTRACT.md A3, C54).
 
   member_array_block(method, est, n, keys, arrays, ranks, shapes, dtypes, device_ok)   -> MemberArrayBlock
       the caller's n arrays (C words: data addresses, int64 ranks, shape addresses, int64 dtype words; `keys` NULL =
-      the declared order, else a NUL-ended name each) matched to `method`'s declared arrays, each checked, a cast once
-      where declared float32 only. A block given in the declared order with no cast is the caller's own words
-      (`through`: no copy, no list built).
+      the declared order, else a NUL-ended name each) matched to `method`'s declared arrays, each checked, a layout
+      cast once where declared float32 only and given column-major. A block given in the declared order with no
+      cast is the caller's own words (`through`: no copy, no list built).
   member_array_block_into(block, call, n, arrays, ranks, shapes, dtypes)
       the block's words into the member's call (the appended MemberCall words; contract A2).
   member_array_device_method(family, query)
@@ -20,7 +21,7 @@ CARE: once per call given arrays; the common block (positional, declared order, 
 through with no list built (lane care-spine). No state; Python-free. The block's `held` casts live as long as the
 block (the caller keeps it alive past the member call, `_ = len(block.ptrs)`).
 """
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32
 from core.member_schema_types import SchemaMethod, SchemaArray, SCHEMA_ARRAY_INOUT, SCHEMA_ARRAY_SPARSE_BIT
 from core.member_host_door import member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR, MEMBER_LAYOUT_DEVICE
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -115,18 +116,22 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
     # bit 1 << 4, tools/ops/gen_member_schema.py ARRAY_DTYPE_BITS.)
     var bit = SCHEMA_ARRAY_SPARSE_BIT if sparse else (
         1 << 4 if code == _DTYPE_BOOL else (1 << code if code < 16 else 0))
-    # lane w64-r-misc-core (write-up C7; R box job cpc1-0006, the neural blocks' load_state_dict of R's doubles: "norm.weight
-    # must be a C-contiguous float32 buffer"): a READ-ONLY array declared float32 only and given as float64, int32 or
-    # int64 is the cast `member_array_block` makes ONCE below (member_host_cast takes exactly those), as its header and
-    # `SchemaArray.f32_only` promise for every language (R and MATLAB hold doubles); this check refused it first, so the
-    # cast was reached only by a column-major float32 array. An IN-PLACE array is never cast (w60-optim): its dtype is
-    # refused here as before, and a device array or a sparse one is not cast either. Two compares per given array, once
-    # per call
-    var castable = (spec.role != SCHEMA_ARRAY_INOUT and not sparse and (word & MEMBER_LAYOUT_DEVICE) == 0
-                    and spec.f32_only() and (code == MEMBER_F64 or code == MEMBER_I32 or code == MEMBER_I64))
-    if (spec.dtypes & bit) == 0 and not castable:
+    # lane w65-f32-weights (box job cpc1-0009 parity_c_transformer_check test_surface_refusals, "a float64
+    # up_proj.weight: not refused"): an array declared float32 ONLY is never given another dtype's values rounded to
+    # float32 here. Every such declaration in the schema is a model's weights or state (the blocks' load_state_dict
+    # weights, Mamba3State.set_input_states, the optimizers' grads / replica_grads, GradScaler.scale's outputs): their
+    # float32 bits are the model the caller gives, and rounding a float64 weight would change the model without
+    # saying so (the old door's test_transformer_surface: "a float64 weight is refused by its own name"; the rule of
+    # training/optim_member.mojo `_check_f32`, "MIXED PRECISION IS NOT COVERED"). A data input that takes doubles
+    # declares F64 among its dtypes and is converted where its member reads it. Lane w64-r-misc-core (dc0b34ccac) had
+    # let float64 / int32 / int64 reach the cast below; reverted to the refusal, by the array's name. Only the layout
+    # cast stays (a column-major float32: the same values in C order). One compare per given array, once per call; the
+    # text is built on a refusal only
+    if (spec.dtypes & bit) == 0:
         raise Error("TypeError: " + _what(est, method) + ": " + name + " has dtype " + String(code)
-            + (" (sparse)" if sparse else "") + ", not one this method takes")
+            + (" (sparse)" if sparse else "") + ", not one this method takes"
+            + ("; it takes float32 only (the core does not round a weight or a state to float32)"
+               if spec.f32_only() and not sparse else ""))
     if not sparse and (rank < spec.rank_lo or rank > spec.rank_hi):
         if spec.rank_text.byte_length() > 0:
             raise Error(spec.rank_text)  # lane leftovers-a (rt-classical Q): the reference's own words
@@ -187,17 +192,17 @@ def _any_described(n: Int, arrays: Int, dtypes: Int) -> Bool:
 
 @always_inline
 def _needs_f32_cast(word: Int) -> Bool:
-    """A dense host entry the float32 cast takes (`member_host_cast`): float64, int32 or int64, or a column-major
-    float32 (lane w64-r-misc-core, C7). A described, table, device or sparse entry is not one."""
+    """A dense host entry the layout cast takes (`member_host_cast`): a column-major float32, the same values in C
+    order (lane w64-r-misc-core, C7). Lane w65-f32-weights: a float64 / int32 / int64 entry is not one: a weight is
+    never rounded to float32 (`_array_check`), so on the named path it reaches the member, which refuses it by name.
+    A described, table, device or sparse entry is not one either."""
     if (word & (ADMIT_LAYOUT_STRIDED | TABLE_X | MEMBER_LAYOUT_DEVICE | MEMBER_LAYOUT_SPARSE)) != 0:
         return False
-    var code = word & 255
-    return (code == MEMBER_F64 or code == MEMBER_I32 or code == MEMBER_I64 or (
-        code == MEMBER_F32 and (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0))
+    return (word & 255) == MEMBER_F32 and (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0
 
 
 def _any_cast(n: Int, arrays: Int, dtypes: Int) -> Bool:
-    """Some given entry is one the float32 cast takes (`_needs_f32_cast`; one test per array, once per call)."""
+    """Some given entry is one the layout cast takes (`_needs_f32_cast`; one test per array, once per call)."""
     if dtypes == 0 or arrays == 0:
         return False
     var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
@@ -209,8 +214,8 @@ def _any_cast(n: Int, arrays: Int, dtypes: Int) -> Bool:
 
 def _named_f32_only(declared: List[SchemaArray], key: Int) -> Bool:
     """The caller's name `key` (a NUL-ended text, 0 none) is a declared READ-ONLY array of float32 only (lane
-    w64-r-misc-core, C7: a named block's weight, Mamba1Block.load_state_dict's "norm.weight"). Once per entry the cast
-    takes, over the method's few declared arrays."""
+    w64-r-misc-core, C7: a named block's weight, Mamba1Block.load_state_dict's "norm.weight", given column-major).
+    Once per entry the layout cast takes, over the method's few declared arrays."""
     if key == 0:
         return False
     var name = _key_text(key)
@@ -221,9 +226,10 @@ def _named_f32_only(declared: List[SchemaArray], key: Int) -> Bool:
 
 
 def _cast_f32(data: Int, rank: Int, shape_at: Int, word: Int, mut block: MemberArrayBlock) raises -> Int:
-    """THE ONE FLOAT32 CAST of a block entry declared float32 only (a 2-d view of the leading extents x the last;
-    column-major only at rank 2, as a caller can state it) into the block's own buffer (`held`), its address answered.
-    Once per such entry per call."""
+    """THE ONE LAYOUT CAST of a column-major float32 block entry declared float32 only (a 2-d view of the leading
+    extents x the last; column-major only at rank 2, as a caller can state it) into the block's own C-order buffer
+    (`held`), its address answered; the values are kept (lane w65-f32-weights: no other dtype reaches it). Once per
+    such entry per call."""
     var r = 1
     var c = 1
     if rank > 0 and shape_at != 0:
@@ -278,9 +284,18 @@ def _admit_entry(spec: SchemaArray, desc: Int, word: Int, mut block: MemberArray
     1 << MOJOLEARN_DTYPE_*, the BOOL declaration sharing the U8 bit; TEXT and sparse are not element types here),
     else converted once (straight to float32 for a float32-only declaration, which then needs no second cast). Lane
     caps-behind-c: an entry given as a table (`word` carries TABLE_X) is admitted as Arrow number columns in a dtype
-    the declaration lists (`_admit_table`)."""
+    the declaration lists (`_admit_table`). Lane w65-f32-weights: a READ-ONLY float32-only declaration (a weight or a
+    state, `_array_check`) given described with values of another dtype is refused by its name, never rounded; a
+    float32 one of another layout, stride or byte order is converted once, its values kept."""
     if (word & TABLE_X) != 0:
         return _admit_table(desc, spec.dtypes & ((1 << 16) - 1), spec.name, block)
+    if spec.f32_only() and spec.role != SCHEMA_ARRAY_INOUT:
+        # the descriptor's element dtype (word 1, MOJOLEARN_DTYPE_*): one load and one compare per described entry,
+        # once per call. (An in-place one keeps its refusal after the admission: "written in place", below.)
+        var source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[1])
+        if source != MEMBER_F32:
+            raise Error("TypeError: " + spec.name + " has dtype " + String(source) + ", not one this method takes; it "
+                + "takes float32 only (the core does not round a weight or a state to float32)")
     var accept = spec.dtypes & ((1 << 16) - 1) & ~(1 << 5)
     if (spec.dtypes & (1 << 4)) != 0:
         accept |= 1 << ADMIT_DTYPE_BOOL  # one byte a value, read as the BOOL / U8 declaration reads it
@@ -320,12 +335,13 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
                        dtypes: Int, device_ok: Bool) raises -> MemberArrayBlock:
     """The caller's array block matched to the method's declared arrays (C54; module note): `keys` NULL = the declared
     order (a variadic list last), else each array's name (a variadic list's name repeated); an unknown name refused in
-    the method's words; a required array not given refused in Python's words; each checked (`_array_check`); an array
-    declared float32 only and given in another numeric dtype or column-major cast ONCE into the block's own buffer. A
-    block given in the declared order with no cast is the caller's own words (`through`: no copy). A method whose arrays
-    the caller names with no declared names (`arrays_named`, a state_dict) gets the words as given and the names in
-    `keys` (an entry named as a declared float32-only read-only array cast once, as above). Once per call given
-    arrays."""
+    the method's words; a required array not given refused in Python's words; each checked (`_array_check`: an array
+    declared float32 only and given in another dtype refused by its name, never rounded); a float32-only array given
+    column-major cast ONCE into the block's own C-order buffer, its values kept. A block given in the declared order
+    with no cast is the caller's own words (`through`: no copy). A method whose arrays the caller names with no
+    declared names (`arrays_named`, a state_dict) gets the words as given and the names in `keys` (an entry named as a
+    declared float32-only read-only array given column-major cast once, as above; any other dtype reaches the member,
+    which refuses it by name). Once per call given arrays."""
     var block = MemberArrayBlock()
     ref declared = method.arrays
     if len(declared) == 0 or (method.arrays_named and keys != 0):
@@ -346,10 +362,12 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
         # lane w64-r-misc-core (write-up C7; R box job cpc1-0006, the neural blocks' load_state_dict of R's doubles:
         # "norm.weight must be a C-contiguous float32 buffer"): an entry the caller names as one of the method's
         # DECLARED read-only float32-only arrays (Mamba1Block.load_state_dict's weights: "named": true, so every call
-        # given keys took this path, where nothing was cast) given as float64 / int32 / int64 or column-major float32 is
-        # cast ONCE into the block's own float32 words (`_cast_f32`), as the declared path does. A block of float32 C
-        # order words pays one test per array (`_any_cast`) and is passed through as before; only an entry the cast
-        # takes pays the name scan of the few declared arrays
+        # given keys took this path, where nothing was cast) given as column-major float32 is cast ONCE into the
+        # block's own C-order float32 words (`_cast_f32`), as the declared path does. Lane w65-f32-weights: a float64 /
+        # int32 / int64 weight is NOT cast (a weight's float32 bits are the model the caller gives: `_array_check`); it
+        # passes through and the member refuses it by name (mamba/nn_block_member.mojo `_load_from`: "<name> must be a
+        # C-contiguous float32 buffer"). A block of float32 C order words pays one test per array (`_any_cast`) and is
+        # passed through as before; only an entry the cast takes pays the name scan of the few declared arrays
         var casts = len(declared) > 0 and _any_cast(n, arrays, dtypes)
         if casts or _any_described(n, arrays, dtypes):
             # lane core11 (py-thin R3): described arrays of a named block (state_dict-like) admitted once, in their own
@@ -487,7 +505,8 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
         if data != 0:
             _array_check(spec.name, spec, data, rank, word, est, method.name, device_ok)
         if data != 0 and spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
-            # declared float32 only: cast once (`_cast_f32`), the block's own buffer from here on
+            # declared float32 only, given column-major (another dtype was refused by `_array_check` above, lane
+            # w65-f32-weights): its C-order copy once (`_cast_f32`), the block's own buffer from here on
             var cast_at = _cast_f32(data, rank, shape_at, word, block)
             block.ptrs.append(cast_at)
             word = MEMBER_F32
