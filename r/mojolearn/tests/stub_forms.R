@@ -713,7 +713,7 @@ test_that("a tibble, a grouped data frame and a data.table are read as their col
   }
 })
 
-test_that("parsnip: the engine is registered for every model it serves, and its arguments are translated", {
+test_that("parsnip: the engine is registered for every model it serves, and its arguments are handed over as given", {
   needs("parsnip")
   for (model in c("rand_forest", "decision_tree", "linear_reg", "logistic_reg", "nearest_neighbor", "svm_rbf",
                   "svm_poly", "svm_linear", "mlp")) {
@@ -727,34 +727,27 @@ test_that("parsnip: the engine is registered for every model it serves, and its 
   spec <- function(s, mode, ...) parsnip::set_mode(parsnip::set_engine(s, "mojolearn", ...), mode)
   x <- mtcars[, c("wt", "hp", "disp")]
   y <- mtcars$mpg
-  ols <- parsnip::fit_xy(spec(parsnip::linear_reg(), "regression"), x = x, y = y)
-  expect_s3_class(ols$fit, "mojolearn_linear_regression")
+  # THE TRANSLATION IS THE CORE'S (mojolearn_estimator_new_framework, core/member_parsnip.mojo: the renames, penalty as
+  # 1 / C, the elastic net choice, every refusal in words; its native check core_params_check.mojo and the C program's
+  # smoke_core_params.h): R hands parsnip's model, mode and arguments by parsnip's names and set_engine()'s by the
+  # estimator's, as given. So this case reads what R handed over (stub.made, the stub's record of that call); the
+  # class the core chooses and its refusals are not R's and are not asserted here.
+  made <- function() stub_call("stub.made")$call
   enet <- parsnip::fit_xy(spec(parsnip::linear_reg(penalty = 0.1, mixture = 0.5), "regression"), x = x, y = y)
-  expect_s3_class(enet$fit, "mojolearn_elastic_net")
-  p <- get_params(enet$fit)
-  expect_equal(as.numeric(p$alpha), 0.1)
-  expect_equal(as.numeric(p$l1_ratio), 0.5)
-  zero <- parsnip::fit_xy(spec(parsnip::linear_reg(penalty = 0, mixture = 0.3), "regression"), x = x, y = y)
-  expect_s3_class(zero$fit, "mojolearn_linear_regression")
-  expect_error(parsnip::fit_xy(spec(parsnip::linear_reg(mixture = 0.5), "regression"), x = x, y = y),
-               "linear_reg(mixture = ) with engine \"mojolearn\" needs a penalty", fixed = TRUE)
-  by_alpha <- parsnip::fit_xy(spec(parsnip::linear_reg(mixture = 0.5), "regression", alpha = 0.1), x = x, y = y)
-  expect_equal(as.numeric(get_params(by_alpha$fit)$alpha), 0.1)
-  expect_error(parsnip::fit_xy(spec(parsnip::rand_forest(trees = 10), "regression", n_estimators = 20),
-                               x = mtcars[, -1], y = mtcars$mpg),
-               "give trees or the engine argument n_estimators, not both", fixed = TRUE)
-  rf <- parsnip::fit_xy(spec(parsnip::rand_forest(trees = 7), "regression", random_state = 9), x = x, y = y)
-  expect_equal(as.numeric(get_params(rf$fit)$n_estimators), 7)
-  expect_equal(as.numeric(get_params(rf$fit)$random_state), 9)
+  rec <- made()
+  expect_true(startsWith(rec, "framework parsnip model=linear_reg mode=regression"), info = rec)
+  expect_true(has(record_line(rec, "value penalty"), "0.1"), info = rec)
+  expect_true(has(record_line(rec, "value mixture"), "0.5"), info = rec)
+  invisible(parsnip::fit_xy(spec(parsnip::linear_reg(mixture = 0.5), "regression", alpha = 0.1), x = x, y = y))
+  rec <- made()
+  expect_true(has(record_line(rec, "value alpha"), "0.1") && has(record_line(rec, "value mixture"), "0.5"), info = rec)
+  invisible(parsnip::fit_xy(spec(parsnip::rand_forest(trees = 7), "regression", random_state = 9), x = x, y = y))
+  rec <- made()
+  expect_true(startsWith(rec, "framework parsnip model=rand_forest mode=regression"), info = rec)
+  expect_true(has(record_line(rec, "value trees"), "7") && has(record_line(rec, "value random_state"), "9"), info = rec)
+  # R's own refusal: the engine's fit function names the models it serves
   expect_error(mojolearn_parsnip_fit(x, y, parsnip_model = "boost_tree", parsnip_mode = "classification"),
                "mojolearn_parsnip_fit() serves parsnip's rand_forest", fixed = TRUE)
-  ix <- iris[, 1:4]
-  expect_error(parsnip::fit_xy(spec(parsnip::decision_tree(cost_complexity = 0.01), "classification"),
-                               x = ix, y = iris$Species), "the estimator has no cost-complexity pruning", fixed = TRUE)
-  expect_error(parsnip::fit_xy(spec(parsnip::mlp(dropout = 0.2), "classification"), x = ix, y = iris$Species),
-               "the estimator has no dropout", fixed = TRUE)
-  expect_error(parsnip::fit_xy(spec(parsnip::mlp(activation = "elu"), "classification"), x = ix, y = iris$Species),
-               "mlp(activation = ) with engine \"mojolearn\" is one of", fixed = TRUE)
   # a formula fit encodes factor predictors as indicator columns (parsnip's traditional encoding)
   d <- mtcars
   d$cyl <- factor(d$cyl)

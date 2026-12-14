@@ -328,6 +328,10 @@ static size_t g_member_len = 0;
  * call received them), answered by stub.form; stub.form's own sizing call does not replace it */
 static char *g_form = NULL;
 static size_t g_form_len = 0;
+/* the record of the last construction from another framework's description (mojolearn_estimator_new_framework), read
+ * through stub.made: a later fit replaces stub.last, never this */
+static char *g_made = NULL;
+static size_t g_made_len = 0;
 /* the frees of a handle that was not live (mojolearn_member_free) */
 static int64_t g_double_frees = 0;
 
@@ -1595,6 +1599,29 @@ int64_t mojolearn_estimator_new_with_block(const char *name, int64_t n, const ch
                      state);
 }
 
+/* A state from another framework's description (header mojolearn_estimator_new_framework): the stub translates
+ * nothing (the core's core/member_parsnip.mojo does: its native check src/checks/native_tests/core_params_check.mojo
+ * and the C program's src/capi/tests/smoke_core_params.h). It records "framework <f> model=<m> mode=<mode>" and the
+ * values as they arrived (stub.made: what the adapter handed over, by the framework's names) and makes a canned state
+ * of class LinearRegression (mode "regression") or LogisticRegression (any other), holding the values. */
+int64_t mojolearn_estimator_new_framework(const char *framework, const char *model, const char *mode, int64_t n,
+                                          const char *const *keys, const int64_t *kinds, const double *numbers,
+                                          const int64_t *integers, const char *const *texts,
+                                          const double *const *tuples, const int64_t *const *handles,
+                                          int64_t *family, int64_t *state) {
+    sbuf rec = {0};
+    sb_add(&rec, "framework %s model=%s mode=%s\n", framework != NULL ? framework : "", model != NULL ? model : "",
+           mode != NULL ? mode : "");
+    if (n > 0 && kinds != NULL && keys != NULL) {
+        for (int64_t i = 0; i < n; ++i) describe_value(&rec, i, keys, kinds, numbers, integers, texts, tuples, handles);
+    }
+    keep_text(&g_made, &g_made_len, &rec);
+    free(rec.p);
+    const char *cls = mode != NULL && strcmp(mode, "regression") == 0 ? "LinearRegression" : "LogisticRegression";
+    return construct("mojolearn_estimator_new_framework", cls, n, keys, kinds, numbers, integers, texts, tuples, handles,
+                     0, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, 0, family, state);
+}
+
 int64_t mojolearn_member_free(int64_t family, int64_t state) {
     (void)family;
     if (state == 0) return 0;
@@ -2318,12 +2345,14 @@ static const sout OUT_FORM[] = {{"call", K_DATA, MOJOLEARN_DTYPE_TEXT, -1, F_RES
  * the RESULT field "model", its double (another handle) in `values` */
 static const sout OUT_BIG_STATE[] = {{"model", K_SCALAR, MOJOLEARN_DTYPE_I64, 0, F_SCALAR, {0, 0}}};
 /* stub.counts: the live states and the frees of a handle that was not live (stub_live_states, stub_double_frees) */
+/* stub.made: the record of the last mojolearn_estimator_new_framework (the framework, model, mode and the values) */
+static const sout OUT_MADE[] = {{"call", K_DATA, MOJOLEARN_DTYPE_TEXT, -1, F_RES, {0, 0}}};
 static const sout OUT_COUNTS[] = {{"live", K_SCALAR, MOJOLEARN_DTYPE_I64, 0, F_SCALAR, {0, 0}},
                                   {"double_frees", K_SCALAR, MOJOLEARN_DTYPE_I64, 0, F_SCALAR, {0, 0}}};
 
 #define N_OF(a) ((int)(sizeof(a) / sizeof((a)[0])))
 enum { FN_ECHO, FN_DTYPES, FN_RANKS, FN_SPARSE, FN_NESTED, FN_STATE, FN_WARN, FN_REFUSE, FN_BYTES, FN_LABELS, FN_LAST,
-       FN_FORM, FN_BIG_STATE, FN_COUNTS, FN_COUNT };
+       FN_FORM, FN_BIG_STATE, FN_COUNTS, FN_MADE, FN_COUNT };
 static const sfunc FUNCS[FN_COUNT] = {
     {"stub.echo", 2, N_OF(OUT_ECHO), OUT_ECHO, NULL, NULL, 0},
     {"stub.dtypes", 0, N_OF(OUT_DTYPES), OUT_DTYPES, NULL, NULL, 0},
@@ -2339,6 +2368,7 @@ static const sfunc FUNCS[FN_COUNT] = {
     {"stub.form", 0, N_OF(OUT_FORM), OUT_FORM, NULL, NULL, 0},
     {"stub.big_state", 0, N_OF(OUT_BIG_STATE), OUT_BIG_STATE, NULL, NULL, 0},
     {"stub.counts", 0, N_OF(OUT_COUNTS), OUT_COUNTS, NULL, NULL, 0},
+    {"stub.made", 0, N_OF(OUT_MADE), OUT_MADE, NULL, NULL, 0},
 };
 
 /* the schema's functions, built once from the generated table (ids FN_COUNT ..) */
@@ -2685,6 +2715,17 @@ static int64_t answer(int64_t id, fieldlist *L, int64_t n, const char *const *ke
         pthread_mutex_unlock(&g_lock);
         fl_text1(L, "call", copy, n_form);
         free(copy);
+        return 0;
+    }
+    case FN_MADE: {
+        pthread_mutex_lock(&g_lock);
+        size_t n_made = g_made_len;
+        char *made = (char *)malloc(n_made + 1);
+        if (made == NULL) abort();
+        memcpy(made, g_made ? g_made : "", n_made);
+        pthread_mutex_unlock(&g_lock);
+        fl_text1(L, "call", made, n_made);
+        free(made);
         return 0;
     }
     case FN_BIG_STATE:
