@@ -3,7 +3,7 @@ function rc = run_stub_forms()
 %
 %   rc = run_stub_forms()   0 when every check passed, else 1; one PASS / FAIL line per test and a count line.
 %
-%   The MEX built against src/capi/tests/stub/mojolearn_stub.c (tools/ops/adapter_forms.sh builds the stub into a
+%   The MEX built against src/capi/tests/stand_in/, the Mojo stand-in (tools/ops/adapter_forms.sh builds the stub into a
 %   directory of its own and builds the MEX with build_mojolearn, MOJOLEARN_LIB_DIR naming that directory). No
 %   estimator math, no fixture: what the adapter SENDS is checked in the stub's record of the call (stub.echo's TEXT
 %   output: the MEX reaches no symbol outside the header), what it READS in the canned answers of the stub's functions.

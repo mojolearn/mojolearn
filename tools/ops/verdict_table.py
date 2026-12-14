@@ -361,8 +361,16 @@ def adapter_key(blobs: dict, adapter: str, library: str) -> str:
 # generator, the toolchain pin; never the core library (the forms test loads none) nor what runs it (FORMS_MACHINERY).
 FORMS_TABLE = "verdicts-forms.tsv"
 FORMS_LOGS = "logs/forms/"
-#: the stub library and the generator of its exports and schema table (tools/ops/gen_capi_stub.py)
-FORMS_SHARED = ("src/capi/tests/stub/", "tools/ops/gen_capi_stub.py")
+#: the stand-in library the forms tests load, its data and what builds it
+# (2026-12-14: the Mojo stand-in: under src/capi/tests/stand_in/ its engine stand_in.mojo, canned.json,
+# expected_calls.json, language_facts.json and forms_exclusions.json; the core files it imports; its generators and
+# build. The C stub and its export generator are deleted.)
+FORMS_SHARED = ("src/capi/tests/stand_in/", "tools/ops/gen_stand_in.py", "tools/ops/gen_expected_calls.py",
+                "tools/ops/stand_in_build.sh", "src/capi/result_c.mojo", "src/capi/capi_abi.mojo",
+                "src/capi/capi_error.mojo", "src/core/result_store.mojo", "src/core/result_array.mojo",
+                "src/core/refusal_result.mojo", "src/core/refusal_fields.mojo", "src/core/last_error.mojo",
+                "src/core/float_text.mojo", "src/core/member_dtypes.mojo", "src/core/member_convert.mojo",
+                "src/core/shared_slot.mojo", "src/core/member_schema_hash.mojo")
 #: what runs the forms (its scheduler, the toolchain installs): in no key
 FORMS_MACHINERY = ("tools/ops/adapter_forms.sh", "tools/ops/adapter_toolchains.sh", "tools/ops/adapter_tests_job.sh")
 
@@ -391,6 +399,54 @@ def write_forms(repo: Path, run: Path) -> tuple[int, str]:
     but the evidence directory's)."""
     return write_language_rows(repo, run, "forms", FORMS_TABLE, FORMS_LOGS, forms_key,
                                "the forms test over the stub library (tools/ops/adapter_forms.sh)")
+
+
+# THE DELIBERATE-MISTAKE ROWS (2026-12-14; Andrew: "Reuse successful deliberate-mistake evidence when its inputs have
+# not changed"). tools/ops/stand_in_sabotage.py's result per language, kind `sabotage`, one more row kind in the forms
+# table (verdicts-forms.tsv; the forms writer keeps them). Its KEY holds what decides it: everything the language's
+# forms key holds (its adapter files, generated and hand-written, its forms tests, its generator template, the
+# stand-in's sources and data, the headers) and the mistake tool with its list (SABOTAGE_TOOL), over the files AS ON
+# DISK (worktree_blobs: the local forms run is of the working tree). A row is reused (`--reuse`, adapter_forms.sh's
+# step 3) only when it passed at the key the files have now; a red row is recorded and never reused; the release
+# freeze runs every language (no --reuse).
+SABOTAGE_KIND = "sabotage"
+SABOTAGE_TOOL = ("tools/ops/stand_in_sabotage.py", "tools/ops/stand_in_sabotage.json")
+
+
+def sabotage_key(blobs: dict, adapter: str) -> str:
+    files = {p: b for p, b in blobs.items() if forms_reads(adapter, p) or p in SABOTAGE_TOOL}
+    return key_of({"schema": KEY_SCHEMA, "kind": SABOTAGE_KIND, "adapter": adapter, "files": files})
+
+
+def sabotage_reusable(repo: Path, keys: dict) -> dict:
+    """{language: its stored row} for each language of KEYS ({language: key now}) whose stored deliberate-mistake row
+    PASSED at that same key (THE DELIBERATE-MISTAKE ROWS); every other language is run."""
+    _head, rows = read_table(Path(repo) / LATEST, FORMS_TABLE)
+    out = {}
+    for lang, key in keys.items():
+        row = rows.get((SABOTAGE_KIND, lang))
+        if row is not None and row["verdict"] == "passed" and row["key"] == key:
+            out[lang] = row
+    return out
+
+
+def write_sabotage(repo: Path, results: dict) -> Path:
+    """The rows of the languages just run into the forms table, every other row kept: RESULTS {language: (caught
+    every mistake, key, seconds, log)}; a language that did not catch every mistake is recorded `failed`."""
+    repo = Path(repo)
+    dest = repo / LATEST
+    head, rows = read_table(dest, FORMS_TABLE)
+    sha = CT.git(repo, "rev-parse", "HEAD").strip()
+    date = time.strftime("%Y-%m-%d", time.gmtime())
+    for lang, (ok, key, seconds, log) in results.items():
+        rows[(SABOTAGE_KIND, lang)] = dict(
+            kind=SABOTAGE_KIND, name=lang, verdict="passed" if ok else "failed", key=key, ran_sha=sha, ran_date=date,
+            job="laptop", seconds=str(seconds), log=log,
+            detail="every deliberate mistake caught" if ok else "a deliberate mistake NOT caught (never reused)")
+    words = {k: v for k, v in head.items() if k != "format"} if head.get("format") == FORMAT else {}
+    words.setdefault("sha", sha)
+    words.setdefault("column", "forms")
+    return write_table(dest, rows, FORMS_TABLE, **words)
 
 
 # THE INSTALL ROWS (2026-12-14; AGENTS.md part 2: "One install check per language at the release"). Each language's
@@ -448,6 +504,9 @@ def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str,
     if problems:
         return 1, f"REFUSED: {len(problems)} languages are not green (nothing written): " + "; ".join(problems)
     dest = repo / LATEST
+    # the table's rows of another kind are kept (THE DELIBERATE-MISTAKE ROWS live in the forms table)
+    _old_head, old_rows = read_table(dest, table)
+    rows.update({k: r for k, r in old_rows.items() if k[0] != kind and k not in rows})
     _remove(dest / table)
     _remove(dest / logs.rstrip("/"))
     dropped = 0
@@ -471,8 +530,8 @@ def forms_section(dest: Path) -> str:
     return "\n".join([
         "## The adapters' forms tests", "",
         f"`{FORMS_TABLE}` shows that commit `{head.get('sha', '?')}` passes the forms test of every language adapter "
-        f"({', '.join(sorted(n for _k, n in rows))}): each adapter over the stub library, no core library; the logs "
-        f"are in `{FORMS_LOGS}`.", "",
+        f"({', '.join(sorted(n for k, n in rows if k == 'forms'))}): each adapter over the stub library, no core "
+        f"library; the logs are in `{FORMS_LOGS}`.", "",
         "- a row's key holds the adapter's files, its generator template, the headers and the manifest, the stub "
         "library and its generator: it is carried only while all of them are unchanged",
         "- reproduce: check out the commit, `bash tools/ops/adapter_forms.sh`, then "

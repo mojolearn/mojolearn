@@ -17,12 +17,13 @@ Callers: core/member_host_door.mojo `_out_close` (a call's or a fit's output) an
 tasks over the host's cores (core/host_predict_threads.mojo, its grain floor), the written words do not depend on
 the split.
 """
-from core.member_abi import (
+# (the dtype words from their leaf, core/member_dtypes.mojo, 2026-12-14: the same names core/member_abi.mojo re-exports)
+from core.member_dtypes import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_BF16, MEMBER_F16,
     MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U64,
 )
-from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
-from core.member_abi import MEMBER_DATETIME_NS  # w2-core: a datetime field read as its int64 nanoseconds
+from core.member_dtypes import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
+from core.member_dtypes import MEMBER_DATETIME_NS  # w2-core: a datetime field read as its int64 nanoseconds
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 

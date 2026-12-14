@@ -3753,36 +3753,36 @@ def identifiers(plans):
 
 
 def forms_typed_py(plans):
-    """THE TYPED ENTRIES OF THE FORMS TEST (python_capi/tests/test_stub_forms_typed.py): one generated function and one
-    generated class per distinct signature shape (plan.forms_cases, filtered by this language's offer), each called
-    with plain values over the stub library, its record checked for the name, the arrays in order with their ranks,
-    shapes and sums, and each value's kind and value."""
+    """THE TYPED ENTRIES OF THE FORMS TEST (python_capi/tests/test_stub_forms_typed.py): every case of the expected
+    calls (plan.forms_cases: src/capi/tests/stand_in/expected_calls.json, the schema's), each called with plain values
+    over the stand-in library, its record checked for the name, each array by its name with its rank, shape and sum,
+    and each value's kind and value. This template writes only how Python calls each case."""
     plans = _plans_of(plans)
     estimators, _ = python_offered(plans)
     functions, _ = python_functions(plans, package_names(estimators))
     paths = {f["path"]: f for f in functions if not f.get("class_method_of")}
     names = {e["name"] for e in estimators}
-    cases = plan.forms_cases(plans, lambda c: c["path"] in paths, lambda c: c["name"] in names)
+    cases = plan.forms_cases(plans, lambda c: c["path"] in paths, lambda c: c["name"] in names, language=LANG)
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, REGEN,
-           '"""THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): ONE generated function and ONE generated',
-           "class per distinct signature shape of the schema (tools/ops/adapter_templates/plan.py forms_cases), each",
-           "called with plain values over the stub library (src/capi/tests/stub/mojolearn_stub.c answers these functions",
-           "by their real paths and computes nothing); the stub's record of the call shows the name, the arrays in order",
-           "with their ranks, shapes and sums, and each value's kind and value. Runs only with MOJOLEARN_STUB_FORMS=1.\"\"\"",
-           "import ctypes", "import inspect", "import os", "", "import pytest", "",
+           '"""THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): every case of the expected calls',
+           "(src/capi/tests/stand_in/expected_calls.json, written from the schema alone), each called with plain values",
+           "over the stand-in library (src/capi/tests/stand_in/, which answers these functions by their real paths and",
+           "computes nothing); its record of the call shows the name, each array by its name with its rank, shape and sum,",
+           "and each value's kind and value. Runs only with MOJOLEARN_STUB_FORMS=1.\"\"\"",
+           "import ctypes", "import os", "", "import pytest", "",
            'if os.environ.get("MOJOLEARN_STUB_FORMS") != "1":',
            '    pytest.skip("the forms test runs over the stub library only", allow_module_level=True)', "",
            "import numpy as np  # noqa: E402 (required: a missing numpy fails the forms test, never skips it)", "",
            "import mojolearn_capi as ml  # noqa: E402",
            "from mojolearn_capi import _runtime as rt  # noqa: E402",
            "from mojolearn_capi._generated_functions import FUNCTIONS  # noqa: E402", "",
-           "#: (module, name, path, positional arrays [(name, rank)], keyword arrays, values [(name, kind, value)],",
+           "#: (module, name, path, positional arrays [(name, rank, offset)], keyword arrays, values [(name, kind, value)],",
            "#: expected record lines [(head, parts)])",
            "FUNCTION_CASES = ["]
     for c in cases["functions"]:
         f = paths[c["path"]]
-        pos = tuple((n, r) for n, form, r in c["arrays"] if form == "positional")
-        kws = tuple((n, r) for n, form, r in c["arrays"] if form == "keyword")
+        pos = tuple((n, r, c["offsets"][n]) for n, form, r in c["arrays"] if form == "positional")
+        kws = tuple((n, r, c["offsets"][n]) for n, form, r in c["arrays"] if form == "keyword")
         vals = tuple((n, k, v) for n, k, v, _r in c["values"])
         expect = tuple((h, tuple(p)) for h, p in c["expect"])
         out.append("    (%r, %r, %r, %r, %r, %r, %r)," % (f["module"], f["name"], c["path"], pos, kws, vals, expect))
@@ -3801,31 +3801,23 @@ def forms_typed_py(plans):
             "    buf = ctypes.create_string_buffer(n.value + 1)",
             "    assert fn(ctypes.addressof(buf), n.value + 1, ctypes.byref(n)) == 0",
             '    return buf.raw[:n.value].decode("utf-8")', "", "",
-            "def _array(rank):",
-            "    return np.array([[1.0, 2.0], [3.0, 4.0]]) if rank == 2 else np.array([1.0, 2.0, 3.0])", "", "",
-            "def _unsent(given, params):",
-            "    # a value given as its parameter's default OBJECT is not sent (the adapter's rule, _runtime._given: identity;",
-            "    # the core takes its own default), so its record line must be absent",
-            '    return {"value " + k for k, v in given.items() if k in params and v is params[k].default}', "", "",
-            "def _check(record, expect, unsent=frozenset()):",
+            "def _array(rank, offset):",
+            "    # (expected_calls.json \"array_data\": array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)",
+            "    return (np.array([[1.0, 2.0], [3.0, 4.0]]) if rank == 2 else np.array([1.0, 2.0, 3.0])) + offset", "", "",
+            "def _check(record, expect):",
+            "    # every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json",
+            "    # \"array_order\"); every value is sent away from its default, so every value line must be there",
             "    lines = record.splitlines()",
-            "    at = []",
             "    for head, parts in expect:",
             '        found = [k for k, text in enumerate(lines) if text == head or text.startswith(head + " ")]',
-            "        if head in unsent:",
-            '            assert not found, "%r was sent, though given as its default object:\\n%s" % (head, record)',
-            "            continue",
             '        assert found, "no line %r in the record:\\n%s" % (head, record)',
             "        for p in parts:",
-            '            assert p in lines[found[0]], "%r lacks %r" % (lines[found[0]], p)',
-            '        if head.startswith("array "):',
-            "            at.append(found[0])",
-            '    assert at == sorted(at), "the arrays arrived out of order:\\n%s" % record', "", "",
+            '            assert p in lines[found[0]], "%r lacks %r" % (lines[found[0]], p)', "", "",
             "@pytest.mark.parametrize(\"module, name, path, arrays, keyword_arrays, values, expect\", FUNCTION_CASES,",
             "                         ids=[c[2] for c in FUNCTION_CASES])",
             "def test_a_typed_function_entry_sends_its_forms(module, name, path, arrays, keyword_arrays, values, expect):",
             "    fn = FUNCTIONS[module][name]",
-            "    kw = {k: _array(r) for k, r in keyword_arrays}",
+            "    kw = {k: _array(r, o) for k, r, o in keyword_arrays}",
             "    made = []",
             "    for key, kind, v in values:",
             '        if kind == "estimator":',
@@ -3833,9 +3825,9 @@ def forms_typed_py(plans):
             "            made.append(v)",
             "        kw[key] = v",
             "    # (every argument by its name: a positional array after a required value keeps its place)",
-            "    kw.update({k: _array(r) for k, r in arrays})",
+            "    kw.update({k: _array(r, o) for k, r, o in arrays})",
             "    fn(**kw)",
-            "    _check(_last_call(), expect, _unsent(kw, inspect.signature(fn).parameters))",
+            "    _check(_last_call(), expect)",
             "    for m in made:",
             "        rt._Estimator.close(m)", "", "",
             "@pytest.mark.parametrize(\"name, values, expect\", ESTIMATOR_CASES, ids=[c[0] for c in ESTIMATOR_CASES])",
@@ -3843,7 +3835,7 @@ def forms_typed_py(plans):
             "    cls = getattr(ml, name)",
             "    given = {k: v for k, _kind, v in values}",
             "    est = cls(**given)",
-            "    _check(_last_call(), expect, _unsent(given, inspect.signature(cls).parameters))",
+            "    _check(_last_call(), expect)",
             "    # (the adapter's own free: a class whose schema has a method named close, SafetensorsFile, answers that method",
             "    # by its name)",
             "    rt._Estimator.close(est)", ""]

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // THE LIGHT FORMS TEST of the C++ adapter (lane w18-stub, 2026-12-12): the header-only adapter linked against the STUB
-// core library (src/capi/tests/stub/mojolearn_stub.c, built by tools/ops/adapter_forms.sh into a directory of its own).
+// core library (src/capi/tests/stand_in/, the Mojo stand-in, built by tools/ops/adapter_forms.sh into a directory of its own).
 // No estimator math, no fixture: what the adapter SENDS is checked in the stub's record of the call (stub_last_call,
 // declared below; it is the stub's symbol, not the header's), what it READS in the canned answers of the stub's
 // functions. Built by tools/ops/adapter_forms.sh alone (not a CMake target: the adapter's own build is unchanged):

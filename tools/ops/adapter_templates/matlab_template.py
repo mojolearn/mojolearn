@@ -1341,7 +1341,7 @@ def forms_typed_file(plans, estimators, functions):
     sum only."""
     by_path = {f["path"]: f for f in functions}
     offered = {e["name"] for e in estimators}
-    cases = plan.forms_cases(plans, lambda c: c["path"] in by_path, lambda c: c["name"] in offered)
+    cases = plan.forms_cases(plans, lambda c: c["path"] in by_path, lambda c: c["name"] in offered, language=LANG)
     tests, bodies = [], []
 
     def expect_m(expect, vectors=()):
@@ -1354,11 +1354,28 @@ def forms_typed_file(plans, estimators, functions):
 
     for k, c in enumerate(cases["functions"]):
         f = by_path[c["path"]]
-        args = []
+        # THE LEADING ARGUMENTS BY POSITION, as a MATLAB user writes them (Model.m call_function: the leading
+        # arguments that are not text fill the spec's 'positional' names in order), the rest name-value pairs: a
+        # positional name the generated spec maps wrongly then sends the data under another name, which the record
+        # shows (by name only, the spec's positional list was never read by this test). The prefix stops at the first
+        # name the case does not give and at the first text value (a text would read as a name).
+        given_arrays = {n: (rank, c["offsets"][n]) for n, _form, rank in c["arrays"]}
+        given_values = {n: (kind, v) for n, kind, v, _req in c["values"]}
+        args, by_position = [], set()
+        for n in f.get("signature_positional") or []:
+            if n in given_arrays:
+                args.append("typed_array(%d, %d)" % given_arrays[n])
+            elif n in given_values and given_values[n][0] != "str":
+                args.append(_m_value(*given_values[n]))
+            else:
+                break
+            by_position.add(n)
         for n, _form, rank in c["arrays"]:
-            args += [m_str(n), "typed_array(%d)" % rank]
+            if n not in by_position:
+                args += [m_str(n), "typed_array(%d, %d)" % (rank, c["offsets"][n])]
         for n, kind, v, _req in c["values"]:
-            args += [m_str(n), _m_value(kind, v)]
+            if n not in by_position:
+                args += [m_str(n), _m_value(kind, v)]
         name = "t_typed_function_%d" % (k + 1)
         tests.append("@" + name)
         vectors = {"array " + n for n, _form, rank in c["arrays"] if rank == 1}
@@ -1391,18 +1408,18 @@ def forms_typed_file(plans, estimators, functions):
             "              'array_ranks', zeros(1, 0), 'output_names', {{}});",
             "[names, outs] = mojolearn.Model.call_function_all('stub.last', spec);",
             "rec = outs{strcmp(names, 'call')};", "end", "",
-            "function a = typed_array(rank)", "if rank == 2", "    a = [1 2; 3 4];", "else", "    a = [1; 2; 3];", "end",
-            "end", "",
-            "function typed_check(rec, expect)", "lines = strsplit(rec, sprintf('\\n'));", "last = 0;",
+            "% (expected_calls.json array_data: array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)",
+            "function a = typed_array(rank, offset)", "if rank == 2", "    a = [1 2; 3 4] + offset;", "else",
+            "    a = [1; 2; 3] + offset;", "end", "end", "",
+            "% every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)",
+            "function typed_check(rec, expect)", "lines = strsplit(rec, sprintf('\\n'));",
             "for k = 1:numel(expect)", "    head = expect{k}{1};", "    at = 0;", "    for j = 1:numel(lines)",
             "        if strcmp(lines{j}, head) || strncmp(lines{j}, [head ' '], numel(head) + 1)", "            at = j;",
             "            break;", "        end", "    end", "    if at == 0",
             "        error('stub_forms:fail', 'no line \"%s\" in the record: %s', head, rec);", "    end",
             "    parts = expect{k}{2};", "    for p = 1:numel(parts)", "        if isempty(strfind(lines{at}, parts{p}))",
             "            error('stub_forms:fail', '\"%s\" lacks \"%s\"', lines{at}, parts{p});", "        end", "    end",
-            "    if strncmp(head, 'array ', 6)", "        if at < last",
-            "            error('stub_forms:fail', 'the arrays arrived out of order: %s', rec);", "        end",
-            "        last = at;", "    end", "end", "end", ""]
+            "end", "end", ""]
     return "\n".join(head + bodies)
 
 

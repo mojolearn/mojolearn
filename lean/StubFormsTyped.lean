@@ -20,20 +20,19 @@ def lastRecord : IO String := do
   | .fields fs => return (match fs.find? (·.1 == "call") with | some (_, .text s) => s | _ => "")
   | _ => return ""
 
-def typedArray (rank : Nat) : NDArray :=
-  if rank == 2 then NDArray.ofFloatArray ⟨#[1, 2, 3, 4]⟩ #[2, 2] else NDArray.ofFloatArray ⟨#[1, 2, 3]⟩ #[3]
+-- (expected_calls.json array_data: array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)
+def typedArray (rank : Nat) (offset : Float) : NDArray :=
+  if rank == 2 then NDArray.ofFloatArray ⟨#[1 + offset, 2 + offset, 3 + offset, 4 + offset]⟩ #[2, 2]
+  else NDArray.ofFloatArray ⟨#[1 + offset, 2 + offset, 3 + offset]⟩ #[3]
 
+-- every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)
 def checkRecord (record : String) (expect : List (String × List String)) : Bool := Id.run do
   let lines := record.splitOn "\n"
-  let mut last := 0
   for (head, parts) in expect do
     match lines.findIdx? (fun l => l == head || l.startsWith (head ++ " ")) with
     | none => return false
     | some idx =>
       if !parts.all (fun p => (lines[idx]!.splitOn p).length > 1) then return false
-      if head.startsWith "array " then
-        if idx < last then return false
-        last := idx
   return true
 
 def main : IO UInt32 := do
@@ -48,197 +47,197 @@ def main : IO UInt32 := do
       IO.println s!"FAIL {name}: {e}"
   let state ← KMeans.new {}
   case "refine" do
-    let _ ← Mojolearn.refine (dataset := (typedArray 2)) (queries := (typedArray 2)) (candidates := (typedArray 2)) (k := Arg.given (.int 2)) (metric := Arg.given (.text "sqeuclidean"))
-    return checkRecord (← lastRecord) [("function refine", []), ("array dataset", ["rank=2", "shape=2x2", "sum=10"]), ("array queries", ["rank=2", "shape=2x2", "sum=10"]), ("array candidates", ["rank=2", "shape=2x2", "sum=10"]), ("value k", ["kind=INT", "integer=2"]), ("value metric", ["kind=TEXT", "text=sqeuclidean"])]
+    let _ ← Mojolearn.refine (dataset := (typedArray 2 0)) (queries := (typedArray 2 10)) (candidates := (typedArray 2 20)) (k := Arg.given (.int 2)) (metric := Arg.given (.text "euclidean"))
+    return checkRecord (← lastRecord) [("function refine", []), ("array dataset", ["rank=2", "shape=2x2", "sum=10"]), ("array queries", ["rank=2", "shape=2x2", "sum=50"]), ("array candidates", ["rank=2", "shape=2x2", "sum=90"]), ("value k", ["kind=INT", "integer=2"]), ("value metric", ["kind=TEXT", "text=euclidean"])]
   case "neighbors_graph" do
-    let _ ← Mojolearn.neighborsGraph (X := (typedArray 2)) (nNeighbors := Arg.given (.int 2)) (method := Arg.given (.text "exact")) (setOpMixRatio := Arg.given (.float 0.5))
-    return checkRecord (← lastRecord) [("function neighbors_graph", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("value n_neighbors", ["kind=INT", "integer=2"]), ("value method", ["kind=TEXT", "text=exact"]), ("value set_op_mix_ratio", ["kind=FLOAT", "number=0.5"])]
+    let _ ← Mojolearn.neighborsGraph (X := (typedArray 2 0)) (nNeighbors := Arg.given (.int 2)) (method := Arg.given (.text "ivf")) (setOpMixRatio := Arg.given (.float 0.5))
+    return checkRecord (← lastRecord) [("function neighbors_graph", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("value n_neighbors", ["kind=INT", "integer=2"]), ("value method", ["kind=TEXT", "text=ivf"]), ("value set_op_mix_ratio", ["kind=FLOAT", "number=0.5"])]
   case "astro.quaternion_multiply" do
-    let _ ← Mojolearn.Astro.quaternionMultiply (p := (typedArray 1)) (q := (typedArray 1)) (scalarFirst := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function astro.quaternion_multiply", []), ("array p", ["rank=1", "shape=3", "sum=6"]), ("array q", ["rank=1", "shape=3", "sum=6"]), ("value scalar_first", ["kind=BOOL", "number=1"])]
+    let _ ← Mojolearn.Astro.quaternionMultiply (p := (typedArray 1 0)) (q := (typedArray 1 10)) (scalarFirst := Arg.given (.bool true))
+    return checkRecord (← lastRecord) [("function astro.quaternion_multiply", []), ("array p", ["rank=1", "shape=3", "sum=6"]), ("array q", ["rank=1", "shape=3", "sum=36"]), ("value scalar_first", ["kind=BOOL", "number=1"])]
   case "astro.quaternion_slerp" do
-    let _ ← Mojolearn.Astro.quaternionSlerp (q0 := (typedArray 1)) (q1 := (typedArray 1)) (t := (typedArray 1)) (scalarFirst := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function astro.quaternion_slerp", []), ("array q0", ["rank=1", "shape=3", "sum=6"]), ("array q1", ["rank=1", "shape=3", "sum=6"]), ("array t", ["rank=1", "shape=3", "sum=6"]), ("value scalar_first", ["kind=BOOL", "number=1"])]
+    let _ ← Mojolearn.Astro.quaternionSlerp (q0 := (typedArray 1 0)) (q1 := (typedArray 1 10)) (t := (typedArray 1 20)) (scalarFirst := Arg.given (.bool true))
+    return checkRecord (← lastRecord) [("function astro.quaternion_slerp", []), ("array q0", ["rank=1", "shape=3", "sum=6"]), ("array q1", ["rank=1", "shape=3", "sum=36"]), ("array t", ["rank=1", "shape=3", "sum=66"]), ("value scalar_first", ["kind=BOOL", "number=1"])]
   case "astro.quaternion_to_matrix" do
-    let _ ← Mojolearn.Astro.quaternionToMatrix (q := (typedArray 1)) (scalarFirst := Arg.given (.bool true))
+    let _ ← Mojolearn.Astro.quaternionToMatrix (q := (typedArray 1 0)) (scalarFirst := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function astro.quaternion_to_matrix", []), ("array q", ["rank=1", "shape=3", "sum=6"]), ("value scalar_first", ["kind=BOOL", "number=1"])]
   case "astro.quaternion_to_euler" do
-    let _ ← Mojolearn.Astro.quaternionToEuler (q := (typedArray 1)) (seq := Arg.given (.text "a")) (degrees := Arg.given (.bool true))
+    let _ ← Mojolearn.Astro.quaternionToEuler (q := (typedArray 1 0)) (seq := Arg.given (.text "a")) (degrees := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function astro.quaternion_to_euler", []), ("array q", ["rank=1", "shape=3", "sum=6"]), ("value seq", ["kind=TEXT", "text=a"]), ("value degrees", ["kind=BOOL", "number=1"])]
   case "astro.geodetic2ecef" do
-    let _ ← Mojolearn.Astro.geodetic2ecef (lat := (typedArray 1)) (lon := (typedArray 1)) (alt := (typedArray 1)) (deg := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function astro.geodetic2ecef", []), ("array lat", ["rank=1", "shape=3", "sum=6"]), ("array lon", ["rank=1", "shape=3", "sum=6"]), ("array alt", ["rank=1", "shape=3", "sum=6"]), ("value deg", ["kind=BOOL", "number=1"])]
+    let _ ← Mojolearn.Astro.geodetic2ecef (lat := (typedArray 1 0)) (lon := (typedArray 1 10)) (alt := (typedArray 1 20)) (deg := Arg.given (.bool false))
+    return checkRecord (← lastRecord) [("function astro.geodetic2ecef", []), ("array lat", ["rank=1", "shape=3", "sum=6"]), ("array lon", ["rank=1", "shape=3", "sum=36"]), ("array alt", ["rank=1", "shape=3", "sum=66"]), ("value deg", ["kind=BOOL", "number=0"])]
   case "astro.eci_to_ecef" do
-    let _ ← Mojolearn.Astro.eciToEcef (x := (typedArray 1)) (y := (typedArray 1)) (z := (typedArray 1)) (era := (typedArray 1))
-    return checkRecord (← lastRecord) [("function astro.eci_to_ecef", []), ("array x", ["rank=1", "shape=3", "sum=6"]), ("array y", ["rank=1", "shape=3", "sum=6"]), ("array z", ["rank=1", "shape=3", "sum=6"]), ("array era", ["rank=1", "shape=3", "sum=6"])]
+    let _ ← Mojolearn.Astro.eciToEcef (x := (typedArray 1 0)) (y := (typedArray 1 10)) (z := (typedArray 1 20)) (era := (typedArray 1 30))
+    return checkRecord (← lastRecord) [("function astro.eci_to_ecef", []), ("array x", ["rank=1", "shape=3", "sum=6"]), ("array y", ["rank=1", "shape=3", "sum=36"]), ("array z", ["rank=1", "shape=3", "sum=66"]), ("array era", ["rank=1", "shape=3", "sum=96"])]
   case "astro.earth_rotation_angle" do
-    let _ ← Mojolearn.Astro.earthRotationAngle (jdDay := (typedArray 1)) (jdFraction := (typedArray 1))
-    return checkRecord (← lastRecord) [("function astro.earth_rotation_angle", []), ("array jd_day", ["rank=1", "shape=3", "sum=6"]), ("array jd_fraction", ["rank=1", "shape=3", "sum=6"])]
+    let _ ← Mojolearn.Astro.earthRotationAngle (jdDay := (typedArray 1 0)) (jdFraction := (typedArray 1 10))
+    return checkRecord (← lastRecord) [("function astro.earth_rotation_angle", []), ("array jd_day", ["rank=1", "shape=3", "sum=6"]), ("array jd_fraction", ["rank=1", "shape=3", "sum=36"])]
   case "astro.haversine_distance" do
-    let _ ← Mojolearn.Astro.haversineDistance (lat1 := (typedArray 1)) (lon1 := (typedArray 1)) (lat2 := (typedArray 1)) (lon2 := (typedArray 1)) (radius := Arg.given (.float 0.5)) (deg := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function astro.haversine_distance", []), ("array lat1", ["rank=1", "shape=3", "sum=6"]), ("array lon1", ["rank=1", "shape=3", "sum=6"]), ("array lat2", ["rank=1", "shape=3", "sum=6"]), ("array lon2", ["rank=1", "shape=3", "sum=6"]), ("value radius", ["kind=FLOAT", "number=0.5"]), ("value deg", ["kind=BOOL", "number=1"])]
+    let _ ← Mojolearn.Astro.haversineDistance (lat1 := (typedArray 1 0)) (lon1 := (typedArray 1 10)) (lat2 := (typedArray 1 20)) (lon2 := (typedArray 1 30)) (radius := Arg.given (.float 0.5)) (deg := Arg.given (.bool false))
+    return checkRecord (← lastRecord) [("function astro.haversine_distance", []), ("array lat1", ["rank=1", "shape=3", "sum=6"]), ("array lon1", ["rank=1", "shape=3", "sum=36"]), ("array lat2", ["rank=1", "shape=3", "sum=66"]), ("array lon2", ["rank=1", "shape=3", "sum=96"]), ("value radius", ["kind=FLOAT", "number=0.5"]), ("value deg", ["kind=BOOL", "number=0"])]
   case "astro.vincenty_inverse" do
-    let _ ← Mojolearn.Astro.vincentyInverse (lat1 := (typedArray 1)) (lon1 := (typedArray 1)) (lat2 := (typedArray 1)) (lon2 := (typedArray 1)) (deg := Arg.given (.bool true)) (tol := Arg.given (.float 0.5)) (maxIter := Arg.given (.int 2))
-    return checkRecord (← lastRecord) [("function astro.vincenty_inverse", []), ("array lat1", ["rank=1", "shape=3", "sum=6"]), ("array lon1", ["rank=1", "shape=3", "sum=6"]), ("array lat2", ["rank=1", "shape=3", "sum=6"]), ("array lon2", ["rank=1", "shape=3", "sum=6"]), ("value deg", ["kind=BOOL", "number=1"]), ("value tol", ["kind=FLOAT", "number=0.5"]), ("value max_iter", ["kind=INT", "integer=2"])]
+    let _ ← Mojolearn.Astro.vincentyInverse (lat1 := (typedArray 1 0)) (lon1 := (typedArray 1 10)) (lat2 := (typedArray 1 20)) (lon2 := (typedArray 1 30)) (deg := Arg.given (.bool false)) (tol := Arg.given (.float 0.5)) (maxIter := Arg.given (.int 2))
+    return checkRecord (← lastRecord) [("function astro.vincenty_inverse", []), ("array lat1", ["rank=1", "shape=3", "sum=6"]), ("array lon1", ["rank=1", "shape=3", "sum=36"]), ("array lat2", ["rank=1", "shape=3", "sum=66"]), ("array lon2", ["rank=1", "shape=3", "sum=96"]), ("value deg", ["kind=BOOL", "number=0"]), ("value tol", ["kind=FLOAT", "number=0.5"]), ("value max_iter", ["kind=INT", "integer=2"])]
   case "astro.kepler_to_state" do
-    let _ ← Mojolearn.Astro.keplerToState (a := (typedArray 1)) (ecc := (typedArray 1)) (inc := (typedArray 1)) (raan := (typedArray 1)) (argp := (typedArray 1)) (nu := (typedArray 1)) (mu := Arg.given (.float 0.5)) (deg := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function astro.kepler_to_state", []), ("array a", ["rank=1", "shape=3", "sum=6"]), ("array ecc", ["rank=1", "shape=3", "sum=6"]), ("array inc", ["rank=1", "shape=3", "sum=6"]), ("array raan", ["rank=1", "shape=3", "sum=6"]), ("array argp", ["rank=1", "shape=3", "sum=6"]), ("array nu", ["rank=1", "shape=3", "sum=6"]), ("value mu", ["kind=FLOAT", "number=0.5"]), ("value deg", ["kind=BOOL", "number=1"])]
+    let _ ← Mojolearn.Astro.keplerToState (a := (typedArray 1 0)) (ecc := (typedArray 1 10)) (inc := (typedArray 1 20)) (raan := (typedArray 1 30)) (argp := (typedArray 1 40)) (nu := (typedArray 1 50)) (mu := Arg.given (.float 0.5)) (deg := Arg.given (.bool true))
+    return checkRecord (← lastRecord) [("function astro.kepler_to_state", []), ("array a", ["rank=1", "shape=3", "sum=6"]), ("array ecc", ["rank=1", "shape=3", "sum=36"]), ("array inc", ["rank=1", "shape=3", "sum=66"]), ("array raan", ["rank=1", "shape=3", "sum=96"]), ("array argp", ["rank=1", "shape=3", "sum=126"]), ("array nu", ["rank=1", "shape=3", "sum=156"]), ("value mu", ["kind=FLOAT", "number=0.5"]), ("value deg", ["kind=BOOL", "number=1"])]
   case "astro.state_to_kepler" do
-    let _ ← Mojolearn.Astro.stateToKepler (r := (typedArray 1)) (v := (typedArray 1)) (mu := Arg.given (.float 0.5)) (deg := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function astro.state_to_kepler", []), ("array r", ["rank=1", "shape=3", "sum=6"]), ("array v", ["rank=1", "shape=3", "sum=6"]), ("value mu", ["kind=FLOAT", "number=0.5"]), ("value deg", ["kind=BOOL", "number=1"])]
+    let _ ← Mojolearn.Astro.stateToKepler (r := (typedArray 1 0)) (v := (typedArray 1 10)) (mu := Arg.given (.float 0.5)) (deg := Arg.given (.bool true))
+    return checkRecord (← lastRecord) [("function astro.state_to_kepler", []), ("array r", ["rank=1", "shape=3", "sum=6"]), ("array v", ["rank=1", "shape=3", "sum=36"]), ("value mu", ["kind=FLOAT", "number=0.5"]), ("value deg", ["kind=BOOL", "number=1"])]
   case "astro.kepler_propagate" do
-    let _ ← Mojolearn.Astro.keplerPropagate (r0 := (typedArray 1)) (v0 := (typedArray 1)) (t := (typedArray 1)) (mu := Arg.given (.float 0.5)) (newtonIterations := Arg.given (.int 2))
-    return checkRecord (← lastRecord) [("function astro.kepler_propagate", []), ("array r0", ["rank=1", "shape=3", "sum=6"]), ("array v0", ["rank=1", "shape=3", "sum=6"]), ("array t", ["rank=1", "shape=3", "sum=6"]), ("value mu", ["kind=FLOAT", "number=0.5"]), ("value newton_iterations", ["kind=INT", "integer=2"])]
+    let _ ← Mojolearn.Astro.keplerPropagate (r0 := (typedArray 1 0)) (v0 := (typedArray 1 10)) (t := (typedArray 1 20)) (mu := Arg.given (.float 0.5)) (newtonIterations := Arg.given (.int 2))
+    return checkRecord (← lastRecord) [("function astro.kepler_propagate", []), ("array r0", ["rank=1", "shape=3", "sum=6"]), ("array v0", ["rank=1", "shape=3", "sum=36"]), ("array t", ["rank=1", "shape=3", "sum=66"]), ("value mu", ["kind=FLOAT", "number=0.5"]), ("value newton_iterations", ["kind=INT", "integer=2"])]
   case "astro.propagate_orbits" do
-    let _ ← Mojolearn.Astro.propagateOrbits (r0 := (typedArray 1)) (v0 := (typedArray 1)) (tEval := (typedArray 1)) (method := Arg.given (.text "a")) (t0 := Arg.given (.float 0.5)) (maxSteps := Arg.given (.int 2))
-    return checkRecord (← lastRecord) [("function astro.propagate_orbits", []), ("array r0", ["rank=1", "shape=3", "sum=6"]), ("array v0", ["rank=1", "shape=3", "sum=6"]), ("array t_eval", ["rank=1", "shape=3", "sum=6"]), ("value method", ["kind=TEXT", "text=a"]), ("value t0", ["kind=FLOAT", "number=0.5"]), ("value max_steps", ["kind=INT", "integer=2"])]
+    let _ ← Mojolearn.Astro.propagateOrbits (r0 := (typedArray 1 0)) (v0 := (typedArray 1 10)) (tEval := (typedArray 1 20)) (method := Arg.given (.text "a")) (t0 := Arg.given (.float 0.5)) (maxSteps := Arg.given (.int 2))
+    return checkRecord (← lastRecord) [("function astro.propagate_orbits", []), ("array r0", ["rank=1", "shape=3", "sum=6"]), ("array v0", ["rank=1", "shape=3", "sum=36"]), ("array t_eval", ["rank=1", "shape=3", "sum=66"]), ("value method", ["kind=TEXT", "text=a"]), ("value t0", ["kind=FLOAT", "number=0.5"]), ("value max_steps", ["kind=INT", "integer=2"])]
   case "bayes.rhat" do
-    let _ ← Mojolearn.Bayes.rhat (data := (typedArray 1)) (method := Arg.given (.text "rank"))
-    return checkRecord (← lastRecord) [("function bayes.rhat", []), ("array data", ["rank=1", "shape=3", "sum=6"]), ("value method", ["kind=TEXT", "text=rank"])]
+    let _ ← Mojolearn.Bayes.rhat (data := (typedArray 1 0)) (method := Arg.given (.text "split"))
+    return checkRecord (← lastRecord) [("function bayes.rhat", []), ("array data", ["rank=1", "shape=3", "sum=6"]), ("value method", ["kind=TEXT", "text=split"])]
   case "bayes.summary" do
-    let _ ← Mojolearn.Bayes.summary (data := (typedArray 1))
+    let _ ← Mojolearn.Bayes.summary (data := (typedArray 1 0))
     return checkRecord (← lastRecord) [("function bayes.summary", []), ("array data", ["rank=1", "shape=3", "sum=6"])]
   case "ecg.pan_tompkins_detect" do
-    let _ ← Mojolearn.Ecg.panTompkinsDetect (sig := (typedArray 2)) (fs := Arg.given (.float 0.5)) (lowcut := Arg.given (.float 0.5)) (order := Arg.given (.int 2))
+    let _ ← Mojolearn.Ecg.panTompkinsDetect (sig := (typedArray 2 0)) (fs := Arg.given (.float 0.5)) (lowcut := Arg.given (.float 0.5)) (order := Arg.given (.int 2))
     return checkRecord (← lastRecord) [("function ecg.pan_tompkins_detect", []), ("array sig", ["rank=2", "shape=2x2", "sum=10"]), ("value fs", ["kind=FLOAT", "number=0.5"]), ("value lowcut", ["kind=FLOAT", "number=0.5"]), ("value order", ["kind=INT", "integer=2"])]
   case "ecg.correct_peaks" do
-    let _ ← Mojolearn.Ecg.correctPeaks (sig := (typedArray 2)) (peakInds := (typedArray 2)) (searchRadius := Arg.given (.int 2)) (smoothWindowSize := Arg.given (.int 2)) (peakDir := Arg.given (.text "up"))
-    return checkRecord (← lastRecord) [("function ecg.correct_peaks", []), ("array sig", ["rank=2", "shape=2x2", "sum=10"]), ("array peak_inds", ["rank=2", "shape=2x2", "sum=10"]), ("value search_radius", ["kind=INT", "integer=2"]), ("value smooth_window_size", ["kind=INT", "integer=2"]), ("value peak_dir", ["kind=TEXT", "text=up"])]
+    let _ ← Mojolearn.Ecg.correctPeaks (sig := (typedArray 2 0)) (peakInds := (typedArray 2 10)) (searchRadius := Arg.given (.int 2)) (smoothWindowSize := Arg.given (.int 2)) (peakDir := Arg.given (.text "up"))
+    return checkRecord (← lastRecord) [("function ecg.correct_peaks", []), ("array sig", ["rank=2", "shape=2x2", "sum=10"]), ("array peak_inds", ["rank=2", "shape=2x2", "sum=50"]), ("value search_radius", ["kind=INT", "integer=2"]), ("value smooth_window_size", ["kind=INT", "integer=2"]), ("value peak_dir", ["kind=TEXT", "text=up"])]
   case "ecg.compare_annotations" do
-    let _ ← Mojolearn.Ecg.compareAnnotations (refSample := (typedArray 2)) (testSample := (typedArray 2)) (windowWidth := Arg.given (.int 2))
-    return checkRecord (← lastRecord) [("function ecg.compare_annotations", []), ("array ref_sample", ["rank=2", "shape=2x2", "sum=10"]), ("array test_sample", ["rank=2", "shape=2x2", "sum=10"]), ("value window_width", ["kind=INT", "integer=2"])]
+    let _ ← Mojolearn.Ecg.compareAnnotations (refSample := (typedArray 2 0)) (testSample := (typedArray 2 10)) (windowWidth := Arg.given (.int 2))
+    return checkRecord (← lastRecord) [("function ecg.compare_annotations", []), ("array ref_sample", ["rank=2", "shape=2x2", "sum=10"]), ("array test_sample", ["rank=2", "shape=2x2", "sum=50"]), ("value window_width", ["kind=INT", "integer=2"])]
   case "ecg.calc_rr" do
-    let _ ← Mojolearn.Ecg.calcRr (qrsLocs := (typedArray 2)) (fs := Arg.given (.float 0.5)) (qrsUnits := Arg.given (.text "samples"))
-    return checkRecord (← lastRecord) [("function ecg.calc_rr", []), ("array qrs_locs", ["rank=2", "shape=2x2", "sum=10"]), ("value fs", ["kind=FLOAT", "number=0.5"]), ("value qrs_units", ["kind=TEXT", "text=samples"])]
+    let _ ← Mojolearn.Ecg.calcRr (qrsLocs := (typedArray 2 0)) (fs := Arg.given (.float 0.5)) (qrsUnits := Arg.given (.text "seconds"))
+    return checkRecord (← lastRecord) [("function ecg.calc_rr", []), ("array qrs_locs", ["rank=2", "shape=2x2", "sum=10"]), ("value fs", ["kind=FLOAT", "number=0.5"]), ("value qrs_units", ["kind=TEXT", "text=seconds"])]
   case "ecg.calc_mean_hr" do
-    let _ ← Mojolearn.Ecg.calcMeanHr (rr := (typedArray 2)) (fs := Arg.given (.float 0.5)) (rrUnits := Arg.given (.text "samples"))
-    return checkRecord (← lastRecord) [("function ecg.calc_mean_hr", []), ("array rr", ["rank=2", "shape=2x2", "sum=10"]), ("value fs", ["kind=FLOAT", "number=0.5"]), ("value rr_units", ["kind=TEXT", "text=samples"])]
+    let _ ← Mojolearn.Ecg.calcMeanHr (rr := (typedArray 2 0)) (fs := Arg.given (.float 0.5)) (rrUnits := Arg.given (.text "seconds"))
+    return checkRecord (← lastRecord) [("function ecg.calc_mean_hr", []), ("array rr", ["rank=2", "shape=2x2", "sum=10"]), ("value fs", ["kind=FLOAT", "number=0.5"]), ("value rr_units", ["kind=TEXT", "text=seconds"])]
   case "ecg.hrv_time_domain" do
-    let _ ← Mojolearn.Ecg.hrvTimeDomain (qrsLocs := (typedArray 2)) (fs := Arg.given (.float 0.5))
+    let _ ← Mojolearn.Ecg.hrvTimeDomain (qrsLocs := (typedArray 2 0)) (fs := Arg.given (.float 0.5))
     return checkRecord (← lastRecord) [("function ecg.hrv_time_domain", []), ("array qrs_locs", ["rank=2", "shape=2x2", "sum=10"]), ("value fs", ["kind=FLOAT", "number=0.5"])]
   case "survival.add_covariate_to_timeline" do
-    let _ ← Mojolearn.Survival.addCovariateToTimeline (longForm := (typedArray 2)) (cvId := (typedArray 1)) (cvTime := (typedArray 1)) (cvValues := (typedArray 2)) (idCol := Arg.given (.int 2)) (eventCol := Arg.given (.int 2)) (startCol := Arg.given (.int 2)) (stopCol := Arg.given (.int 2)) (addEnum := Arg.given (.bool true)) (cumulativeSumPrefix := Arg.given (.text "a")) (delay := Arg.given (.float 0.5))
-    return checkRecord (← lastRecord) [("function survival.add_covariate_to_timeline", []), ("array long_form", ["rank=2", "shape=2x2", "sum=10"]), ("array cv_id", ["rank=1", "shape=3", "sum=6"]), ("array cv_time", ["rank=1", "shape=3", "sum=6"]), ("array cv_values", ["rank=2", "shape=2x2", "sum=10"]), ("value id_col", ["kind=INT", "integer=2"]), ("value event_col", ["kind=INT", "integer=2"]), ("value start_col", ["kind=INT", "integer=2"]), ("value stop_col", ["kind=INT", "integer=2"]), ("value add_enum", ["kind=BOOL", "number=1"]), ("value cumulative_sum_prefix", ["kind=TEXT", "text=a"]), ("value delay", ["kind=FLOAT", "number=0.5"])]
+    let _ ← Mojolearn.Survival.addCovariateToTimeline (longForm := (typedArray 2 0)) (cvId := (typedArray 1 10)) (cvTime := (typedArray 1 20)) (cvValues := (typedArray 2 30)) (idCol := Arg.given (.int 2)) (eventCol := Arg.given (.int 2)) (startCol := Arg.given (.int 2)) (stopCol := Arg.given (.int 2)) (addEnum := Arg.given (.bool true)) (cumulativeSumPrefix := Arg.given (.text "a")) (delay := Arg.given (.float 0.5))
+    return checkRecord (← lastRecord) [("function survival.add_covariate_to_timeline", []), ("array long_form", ["rank=2", "shape=2x2", "sum=10"]), ("array cv_id", ["rank=1", "shape=3", "sum=36"]), ("array cv_time", ["rank=1", "shape=3", "sum=66"]), ("array cv_values", ["rank=2", "shape=2x2", "sum=130"]), ("value id_col", ["kind=INT", "integer=2"]), ("value event_col", ["kind=INT", "integer=2"]), ("value start_col", ["kind=INT", "integer=2"]), ("value stop_col", ["kind=INT", "integer=2"]), ("value add_enum", ["kind=BOOL", "number=1"]), ("value cumulative_sum_prefix", ["kind=TEXT", "text=a"]), ("value delay", ["kind=FLOAT", "number=0.5"])]
   case "survival.schoenfeld_residuals" do
-    let _ ← Mojolearn.Survival.schoenfeldResiduals (X := (typedArray 2)) (start := (typedArray 1)) (stop := (typedArray 1)) (event := (typedArray 1)) (params := (typedArray 1)) (varianceMatrix := (typedArray 2)) (normMean := (typedArray 1)) (normStd := (typedArray 1)) (weights := (Option.some (typedArray 1))) (ties := Arg.given (.text "efron"))
-    return checkRecord (← lastRecord) [("function survival.schoenfeld_residuals", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array start", ["rank=1", "shape=3", "sum=6"]), ("array stop", ["rank=1", "shape=3", "sum=6"]), ("array event", ["rank=1", "shape=3", "sum=6"]), ("array params", ["rank=1", "shape=3", "sum=6"]), ("array variance_matrix", ["rank=2", "shape=2x2", "sum=10"]), ("array norm_mean", ["rank=1", "shape=3", "sum=6"]), ("array norm_std", ["rank=1", "shape=3", "sum=6"]), ("array weights", ["rank=1", "shape=3", "sum=6"]), ("value ties", ["kind=TEXT", "text=efron"])]
+    let _ ← Mojolearn.Survival.schoenfeldResiduals (X := (typedArray 2 0)) (start := (typedArray 1 10)) (stop := (typedArray 1 20)) (event := (typedArray 1 30)) (params := (typedArray 1 40)) (varianceMatrix := (typedArray 2 50)) (normMean := (typedArray 1 60)) (normStd := (typedArray 1 70)) (weights := (Option.some (typedArray 1 80))) (ties := Arg.given (.text "breslow"))
+    return checkRecord (← lastRecord) [("function survival.schoenfeld_residuals", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array start", ["rank=1", "shape=3", "sum=36"]), ("array stop", ["rank=1", "shape=3", "sum=66"]), ("array event", ["rank=1", "shape=3", "sum=96"]), ("array params", ["rank=1", "shape=3", "sum=126"]), ("array variance_matrix", ["rank=2", "shape=2x2", "sum=210"]), ("array norm_mean", ["rank=1", "shape=3", "sum=186"]), ("array norm_std", ["rank=1", "shape=3", "sum=216"]), ("array weights", ["rank=1", "shape=3", "sum=246"]), ("value ties", ["kind=TEXT", "text=breslow"])]
   case "survival.survival_along_path" do
-    let _ ← Mojolearn.Survival.survivalAlongPath (pathId := (typedArray 1)) (start := (typedArray 1)) (stop := (typedArray 1)) (X := (typedArray 2)) (normMean := (typedArray 1)) (params := (typedArray 1)) (baselineTimeline := (typedArray 1)) (baselineCumulativeHazard := (typedArray 2)) (times := (typedArray 1)) (strata := (Option.some (typedArray 1)))
-    return checkRecord (← lastRecord) [("function survival.survival_along_path", []), ("array path_id", ["rank=1", "shape=3", "sum=6"]), ("array start", ["rank=1", "shape=3", "sum=6"]), ("array stop", ["rank=1", "shape=3", "sum=6"]), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array norm_mean", ["rank=1", "shape=3", "sum=6"]), ("array params", ["rank=1", "shape=3", "sum=6"]), ("array baseline_timeline", ["rank=1", "shape=3", "sum=6"]), ("array baseline_cumulative_hazard", ["rank=2", "shape=2x2", "sum=10"]), ("array times", ["rank=1", "shape=3", "sum=6"]), ("array strata", ["rank=1", "shape=3", "sum=6"])]
+    let _ ← Mojolearn.Survival.survivalAlongPath (pathId := (typedArray 1 0)) (start := (typedArray 1 10)) (stop := (typedArray 1 20)) (X := (typedArray 2 30)) (normMean := (typedArray 1 40)) (params := (typedArray 1 50)) (baselineTimeline := (typedArray 1 60)) (baselineCumulativeHazard := (typedArray 2 70)) (times := (typedArray 1 80)) (strata := (Option.some (typedArray 1 90)))
+    return checkRecord (← lastRecord) [("function survival.survival_along_path", []), ("array path_id", ["rank=1", "shape=3", "sum=6"]), ("array start", ["rank=1", "shape=3", "sum=36"]), ("array stop", ["rank=1", "shape=3", "sum=66"]), ("array X", ["rank=2", "shape=2x2", "sum=130"]), ("array norm_mean", ["rank=1", "shape=3", "sum=126"]), ("array params", ["rank=1", "shape=3", "sum=156"]), ("array baseline_timeline", ["rank=1", "shape=3", "sum=186"]), ("array baseline_cumulative_hazard", ["rank=2", "shape=2x2", "sum=290"]), ("array times", ["rank=1", "shape=3", "sum=246"]), ("array strata", ["rank=1", "shape=3", "sum=276"])]
   case "survival.concordance_index_time_varying" do
-    let _ ← Mojolearn.Survival.concordanceIndexTimeVarying (start := (typedArray 1)) (stop := (typedArray 1)) (event := (typedArray 1)) (predictedScores := (typedArray 1)) (strata := (Option.some (typedArray 1)))
-    return checkRecord (← lastRecord) [("function survival.concordance_index_time_varying", []), ("array start", ["rank=1", "shape=3", "sum=6"]), ("array stop", ["rank=1", "shape=3", "sum=6"]), ("array event", ["rank=1", "shape=3", "sum=6"]), ("array predicted_scores", ["rank=1", "shape=3", "sum=6"]), ("array strata", ["rank=1", "shape=3", "sum=6"])]
+    let _ ← Mojolearn.Survival.concordanceIndexTimeVarying (start := (typedArray 1 0)) (stop := (typedArray 1 10)) (event := (typedArray 1 20)) (predictedScores := (typedArray 1 30)) (strata := (Option.some (typedArray 1 40)))
+    return checkRecord (← lastRecord) [("function survival.concordance_index_time_varying", []), ("array start", ["rank=1", "shape=3", "sum=6"]), ("array stop", ["rank=1", "shape=3", "sum=36"]), ("array event", ["rank=1", "shape=3", "sum=66"]), ("array predicted_scores", ["rank=1", "shape=3", "sum=96"]), ("array strata", ["rank=1", "shape=3", "sum=126"])]
   case "survival.cox_elastic_net_path" do
-    let _ ← Mojolearn.Survival.coxElasticNetPath (X := (typedArray 2)) (durations := (typedArray 1)) (eventObserved := (Option.some (typedArray 1))) (nAlphas := Arg.given (.int 2)) (alphaMinRatio := Arg.given (.float 0.5)) (normalize := Arg.given (.bool true)) (ties := Arg.given (.text "efron"))
-    return checkRecord (← lastRecord) [("function survival.cox_elastic_net_path", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array durations", ["rank=1", "shape=3", "sum=6"]), ("array event_observed", ["rank=1", "shape=3", "sum=6"]), ("value n_alphas", ["kind=INT", "integer=2"]), ("value alpha_min_ratio", ["kind=FLOAT", "number=0.5"]), ("value normalize", ["kind=BOOL", "number=1"]), ("value ties", ["kind=TEXT", "text=efron"])]
+    let _ ← Mojolearn.Survival.coxElasticNetPath (X := (typedArray 2 0)) (durations := (typedArray 1 10)) (eventObserved := (Option.some (typedArray 1 20))) (nAlphas := Arg.given (.int 2)) (alphaMinRatio := Arg.given (.float 0.5)) (normalize := Arg.given (.bool true)) (ties := Arg.given (.text "efron"))
+    return checkRecord (← lastRecord) [("function survival.cox_elastic_net_path", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array durations", ["rank=1", "shape=3", "sum=36"]), ("array event_observed", ["rank=1", "shape=3", "sum=66"]), ("value n_alphas", ["kind=INT", "integer=2"]), ("value alpha_min_ratio", ["kind=FLOAT", "number=0.5"]), ("value normalize", ["kind=BOOL", "number=1"]), ("value ties", ["kind=TEXT", "text=efron"])]
+  case "causal.trim_propensity" do
+    let _ ← Mojolearn.Causal.trimPropensity (propensity := (typedArray 1 0)) (method := Arg.given (.text "bounds"))
+    return checkRecord (← lastRecord) [("function causal.trim_propensity", []), ("array propensity", ["rank=1", "shape=3", "sum=6"]), ("value method", ["kind=TEXT", "text=bounds"])]
   case "causal.perfect_uplift_curve" do
-    let _ ← Mojolearn.Causal.perfectUpliftCurve (yTrue := (typedArray 1)) (treatment := (typedArray 1))
-    return checkRecord (← lastRecord) [("function causal.perfect_uplift_curve", []), ("array y_true", ["rank=1", "shape=3", "sum=6"]), ("array treatment", ["rank=1", "shape=3", "sum=6"])]
+    let _ ← Mojolearn.Causal.perfectUpliftCurve (yTrue := (typedArray 1 0)) (treatment := (typedArray 1 10))
+    return checkRecord (← lastRecord) [("function causal.perfect_uplift_curve", []), ("array y_true", ["rank=1", "shape=3", "sum=6"]), ("array treatment", ["rank=1", "shape=3", "sum=36"])]
   case "causal.perfect_qini_curve" do
-    let _ ← Mojolearn.Causal.perfectQiniCurve (yTrue := (typedArray 1)) (treatment := (typedArray 1)) (negativeEffect := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function causal.perfect_qini_curve", []), ("array y_true", ["rank=1", "shape=3", "sum=6"]), ("array treatment", ["rank=1", "shape=3", "sum=6"]), ("value negative_effect", ["kind=BOOL", "number=1"])]
+    let _ ← Mojolearn.Causal.perfectQiniCurve (yTrue := (typedArray 1 0)) (treatment := (typedArray 1 10)) (negativeEffect := Arg.given (.bool false))
+    return checkRecord (← lastRecord) [("function causal.perfect_qini_curve", []), ("array y_true", ["rank=1", "shape=3", "sum=6"]), ("array treatment", ["rank=1", "shape=3", "sum=36"]), ("value negative_effect", ["kind=BOOL", "number=0"])]
   case "causal.uplift_auc_score" do
-    let _ ← Mojolearn.Causal.upliftAucScore (yTrue := (typedArray 1)) (uplift := (typedArray 1)) (treatment := (typedArray 1))
-    return checkRecord (← lastRecord) [("function causal.uplift_auc_score", []), ("array y_true", ["rank=1", "shape=3", "sum=6"]), ("array uplift", ["rank=1", "shape=3", "sum=6"]), ("array treatment", ["rank=1", "shape=3", "sum=6"])]
+    let _ ← Mojolearn.Causal.upliftAucScore (yTrue := (typedArray 1 0)) (uplift := (typedArray 1 10)) (treatment := (typedArray 1 20))
+    return checkRecord (← lastRecord) [("function causal.uplift_auc_score", []), ("array y_true", ["rank=1", "shape=3", "sum=6"]), ("array uplift", ["rank=1", "shape=3", "sum=36"]), ("array treatment", ["rank=1", "shape=3", "sum=66"])]
   case "causal.qini_auc_score" do
-    let _ ← Mojolearn.Causal.qiniAucScore (yTrue := (typedArray 1)) (uplift := (typedArray 1)) (treatment := (typedArray 1)) (negativeEffect := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function causal.qini_auc_score", []), ("array y_true", ["rank=1", "shape=3", "sum=6"]), ("array uplift", ["rank=1", "shape=3", "sum=6"]), ("array treatment", ["rank=1", "shape=3", "sum=6"]), ("value negative_effect", ["kind=BOOL", "number=1"])]
+    let _ ← Mojolearn.Causal.qiniAucScore (yTrue := (typedArray 1 0)) (uplift := (typedArray 1 10)) (treatment := (typedArray 1 20)) (negativeEffect := Arg.given (.bool false))
+    return checkRecord (← lastRecord) [("function causal.qini_auc_score", []), ("array y_true", ["rank=1", "shape=3", "sum=6"]), ("array uplift", ["rank=1", "shape=3", "sum=36"]), ("array treatment", ["rank=1", "shape=3", "sum=66"]), ("value negative_effect", ["kind=BOOL", "number=0"])]
   case "chem.read_smiles" do
-    let _ ← Mojolearn.Chem.readSmiles (smiles := (typedArray 2))
+    let _ ← Mojolearn.Chem.readSmiles (smiles := (typedArray 2 0))
     return checkRecord (← lastRecord) [("function chem.read_smiles", []), ("array smiles", ["rank=2", "shape=2x2", "sum=10"])]
   case "conformal.split_conformal_interval" do
-    let _ ← Mojolearn.Conformal.splitConformalInterval (yPred := (typedArray 1)) (yConformalize := (typedArray 1)) (yPredConformalize := (typedArray 1)) (sigma := (Option.some (typedArray 1))) (conformityScore := Arg.given (.text "absolute")) (allowInfiniteBounds := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function conformal.split_conformal_interval", []), ("array y_pred", ["rank=1", "shape=3", "sum=6"]), ("array y_conformalize", ["rank=1", "shape=3", "sum=6"]), ("array y_pred_conformalize", ["rank=1", "shape=3", "sum=6"]), ("array sigma", ["rank=1", "shape=3", "sum=6"]), ("value conformity_score", ["kind=TEXT", "text=absolute"]), ("value allow_infinite_bounds", ["kind=BOOL", "number=1"])]
+    let _ ← Mojolearn.Conformal.splitConformalInterval (yPred := (typedArray 1 0)) (yConformalize := (typedArray 1 10)) (yPredConformalize := (typedArray 1 20)) (sigma := (Option.some (typedArray 1 30))) (conformityScore := Arg.given (.text "residual_normalized")) (allowInfiniteBounds := Arg.given (.bool true))
+    return checkRecord (← lastRecord) [("function conformal.split_conformal_interval", []), ("array y_pred", ["rank=1", "shape=3", "sum=6"]), ("array y_conformalize", ["rank=1", "shape=3", "sum=36"]), ("array y_pred_conformalize", ["rank=1", "shape=3", "sum=66"]), ("array sigma", ["rank=1", "shape=3", "sum=96"]), ("value conformity_score", ["kind=TEXT", "text=residual_normalized"]), ("value allow_infinite_bounds", ["kind=BOOL", "number=1"])]
   case "conformal.split_conformal_set" do
-    let _ ← Mojolearn.Conformal.splitConformalSet (yPredProba := (typedArray 2)) (yConformalize := (typedArray 1)) (yPredProbaConformalize := (typedArray 2)) (conformityScore := Arg.given (.text "lac")) (kReg := Arg.given (.int 2)) (lambdaReg := Arg.given (.float 0.5))
-    return checkRecord (← lastRecord) [("function conformal.split_conformal_set", []), ("array y_pred_proba", ["rank=2", "shape=2x2", "sum=10"]), ("array y_conformalize", ["rank=1", "shape=3", "sum=6"]), ("array y_pred_proba_conformalize", ["rank=2", "shape=2x2", "sum=10"]), ("value conformity_score", ["kind=TEXT", "text=lac"]), ("value k_reg", ["kind=INT", "integer=2"]), ("value lambda_reg", ["kind=FLOAT", "number=0.5"])]
+    let _ ← Mojolearn.Conformal.splitConformalSet (yPredProba := (typedArray 2 0)) (yConformalize := (typedArray 1 10)) (yPredProbaConformalize := (typedArray 2 20)) (conformityScore := Arg.given (.text "aps")) (kReg := Arg.given (.int 2)) (lambdaReg := Arg.given (.float 0.5))
+    return checkRecord (← lastRecord) [("function conformal.split_conformal_set", []), ("array y_pred_proba", ["rank=2", "shape=2x2", "sum=10"]), ("array y_conformalize", ["rank=1", "shape=3", "sum=36"]), ("array y_pred_proba_conformalize", ["rank=2", "shape=2x2", "sum=90"]), ("value conformity_score", ["kind=TEXT", "text=aps"]), ("value k_reg", ["kind=INT", "integer=2"]), ("value lambda_reg", ["kind=FLOAT", "number=0.5"])]
   case "conformal.regression_mean_width_score" do
-    let _ ← Mojolearn.Conformal.regressionMeanWidthScore (yIntervals := (typedArray 2))
+    let _ ← Mojolearn.Conformal.regressionMeanWidthScore (yIntervals := (typedArray 2 0))
     return checkRecord (← lastRecord) [("function conformal.regression_mean_width_score", []), ("array y_intervals", ["rank=2", "shape=2x2", "sum=10"])]
   case "conformal.conformal_folds" do
     let _ ← Mojolearn.Conformal.conformalFolds (nSamples := Arg.given (.int 2)) (nSplits := Arg.given (.int 2))
     return checkRecord (← lastRecord) [("function conformal.conformal_folds", []), ("value n_samples", ["kind=INT", "integer=2"]), ("value n_splits", ["kind=INT", "integer=2"])]
   case "conformal.adaptive_conformal_interval" do
-    let _ ← Mojolearn.Conformal.adaptiveConformalInterval (yTrue := (typedArray 1)) (yPred := (typedArray 1)) (gamma := Arg.given (.float 0.5)) (window := Arg.given (.int 2))
-    return checkRecord (← lastRecord) [("function conformal.adaptive_conformal_interval", []), ("array y_true", ["rank=1", "shape=3", "sum=6"]), ("array y_pred", ["rank=1", "shape=3", "sum=6"]), ("value gamma", ["kind=FLOAT", "number=0.5"]), ("value window", ["kind=INT", "integer=2"])]
+    let _ ← Mojolearn.Conformal.adaptiveConformalInterval (yTrue := (typedArray 1 0)) (yPred := (typedArray 1 10)) (gamma := Arg.given (.float 0.5)) (window := Arg.given (.int 2))
+    return checkRecord (← lastRecord) [("function conformal.adaptive_conformal_interval", []), ("array y_true", ["rank=1", "shape=3", "sum=6"]), ("array y_pred", ["rank=1", "shape=3", "sum=36"]), ("value gamma", ["kind=FLOAT", "number=0.5"]), ("value window", ["kind=INT", "integer=2"])]
   case "covariance.shrunk_covariance" do
-    let _ ← Mojolearn.Covariance.shrunkCovariance (empCov := (typedArray 2)) (shrinkage := Arg.given (.float 0.5))
+    let _ ← Mojolearn.Covariance.shrunkCovariance (empCov := (typedArray 2 0)) (shrinkage := Arg.given (.float 0.5))
     return checkRecord (← lastRecord) [("function covariance.shrunk_covariance", []), ("array emp_cov", ["rank=2", "shape=2x2", "sum=10"]), ("value shrinkage", ["kind=FLOAT", "number=0.5"])]
   case "covariance.ledoit_wolf" do
-    let _ ← Mojolearn.Covariance.ledoitWolf (X := (typedArray 2)) (assumeCentered := Arg.given (.bool true)) (blockSize := Arg.given (.int 2))
+    let _ ← Mojolearn.Covariance.ledoitWolf (X := (typedArray 2 0)) (assumeCentered := Arg.given (.bool true)) (blockSize := Arg.given (.int 2))
     return checkRecord (← lastRecord) [("function covariance.ledoit_wolf", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("value assume_centered", ["kind=BOOL", "number=1"]), ("value block_size", ["kind=INT", "integer=2"])]
   case "covariance.ledoit_wolf_shrinkage" do
-    let _ ← Mojolearn.Covariance.ledoitWolfShrinkage (X := (typedArray 2)) (assumeCentered := Arg.given (.bool true)) (blockSize := Arg.given (.int 2))
+    let _ ← Mojolearn.Covariance.ledoitWolfShrinkage (X := (typedArray 2 0)) (assumeCentered := Arg.given (.bool true)) (blockSize := Arg.given (.int 2))
     return checkRecord (← lastRecord) [("function covariance.ledoit_wolf_shrinkage", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("value assume_centered", ["kind=BOOL", "number=1"]), ("value block_size", ["kind=INT", "integer=2"])]
   case "covariance.oas" do
-    let _ ← Mojolearn.Covariance.oas (X := (typedArray 2)) (assumeCentered := Arg.given (.bool true))
+    let _ ← Mojolearn.Covariance.oas (X := (typedArray 2 0)) (assumeCentered := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function covariance.oas", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("value assume_centered", ["kind=BOOL", "number=1"])]
   case "covariance.log_likelihood" do
-    let _ ← Mojolearn.Covariance.logLikelihood (empCov := (typedArray 2)) (precision := (typedArray 2))
-    return checkRecord (← lastRecord) [("function covariance.log_likelihood", []), ("array emp_cov", ["rank=2", "shape=2x2", "sum=10"]), ("array precision", ["rank=2", "shape=2x2", "sum=10"])]
+    let _ ← Mojolearn.Covariance.logLikelihood (empCov := (typedArray 2 0)) (precision := (typedArray 2 10))
+    return checkRecord (← lastRecord) [("function covariance.log_likelihood", []), ("array emp_cov", ["rank=2", "shape=2x2", "sum=10"]), ("array precision", ["rank=2", "shape=2x2", "sum=50"])]
+  case "cross_vendor.ordered_fold" do
+    let _ ← Mojolearn.CrossVendor.orderedFold («prefix» := (Option.some (typedArray 1 0))) (gradients := #[])
+    return checkRecord (← lastRecord) [("function cross_vendor.ordered_fold", []), ("array prefix", ["rank=1", "shape=3", "sum=6"])]
   case "cross_vendor.trainer_state_hash" do
     let _ ← Mojolearn.CrossVendor.trainerStateHash (trainer := Arg.given (.estimator state.model))
     return checkRecord (← lastRecord) [("function cross_vendor.trainer_state_hash", []), ("value trainer", ["kind=ESTIMATOR"])]
-  case "lu_solve" do
-    let _ ← Mojolearn.luSolve (b := (typedArray 1)) (lu := (Option.some (typedArray 2))) (luAndPiv := Arg.given (.int 2))
-    return checkRecord (← lastRecord) [("function lu_solve", []), ("array b", ["rank=1", "shape=3", "sum=6"]), ("array lu", ["rank=2", "shape=2x2", "sum=10"]), ("value lu_and_piv", ["kind=INT", "integer=2"])]
   case "lstsq" do
-    let _ ← Mojolearn.lstsq (a := (typedArray 2)) (b := (typedArray 1)) (rcond := Arg.given (.float 0.5))
-    return checkRecord (← lastRecord) [("function lstsq", []), ("array a", ["rank=2", "shape=2x2", "sum=10"]), ("array b", ["rank=1", "shape=3", "sum=6"]), ("value rcond", ["kind=FLOAT", "number=0.5"])]
+    let _ ← Mojolearn.lstsq (a := (typedArray 2 0)) (b := (typedArray 1 10)) (rcond := Arg.given (.float 0.5))
+    return checkRecord (← lastRecord) [("function lstsq", []), ("array a", ["rank=2", "shape=2x2", "sum=10"]), ("array b", ["rank=1", "shape=3", "sum=36"]), ("value rcond", ["kind=FLOAT", "number=0.5"])]
   case "randomized_svd" do
-    let _ ← Mojolearn.randomizedSvd (M := (typedArray 2)) (nComponents := Arg.given (.int 2)) (nOversamples := Arg.given (.int 2)) (powerIterationNormalizer := Arg.given (.text "auto")) (flipSign := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function randomized_svd", []), ("array M", ["rank=2", "shape=2x2", "sum=10"]), ("value n_components", ["kind=INT", "integer=2"]), ("value n_oversamples", ["kind=INT", "integer=2"]), ("value power_iteration_normalizer", ["kind=TEXT", "text=auto"]), ("value flip_sign", ["kind=BOOL", "number=1"])]
+    let _ ← Mojolearn.randomizedSvd (M := (typedArray 2 0)) (nComponents := Arg.given (.int 2)) (nOversamples := Arg.given (.int 2)) (powerIterationNormalizer := Arg.given (.text "QR")) (flipSign := Arg.given (.bool false))
+    return checkRecord (← lastRecord) [("function randomized_svd", []), ("array M", ["rank=2", "shape=2x2", "sum=10"]), ("value n_components", ["kind=INT", "integer=2"]), ("value n_oversamples", ["kind=INT", "integer=2"]), ("value power_iteration_normalizer", ["kind=TEXT", "text=QR"]), ("value flip_sign", ["kind=BOOL", "number=0"])]
   case "sparse_encode" do
-    let _ ← Mojolearn.sparseEncode (X := (typedArray 2)) (dictionary := (typedArray 2)) (init := (Option.some (typedArray 2))) (algorithm := Arg.given (.text "lasso_lars")) (nNonzeroCoefs := Arg.given (.int 2)) (alpha := Arg.given (.float 0.5)) (copyCov := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function sparse_encode", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array dictionary", ["rank=2", "shape=2x2", "sum=10"]), ("array init", ["rank=2", "shape=2x2", "sum=10"]), ("value algorithm", ["kind=TEXT", "text=lasso_lars"]), ("value n_nonzero_coefs", ["kind=INT", "integer=2"]), ("value alpha", ["kind=FLOAT", "number=0.5"]), ("value copy_cov", ["kind=BOOL", "number=1"])]
+    let _ ← Mojolearn.sparseEncode (X := (typedArray 2 0)) (dictionary := (typedArray 2 10)) (init := (Option.some (typedArray 2 20))) (algorithm := Arg.given (.text "lasso_cd")) (nNonzeroCoefs := Arg.given (.int 2)) (alpha := Arg.given (.float 0.5)) (copyCov := Arg.given (.bool false))
+    return checkRecord (← lastRecord) [("function sparse_encode", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array dictionary", ["rank=2", "shape=2x2", "sum=50"]), ("array init", ["rank=2", "shape=2x2", "sum=90"]), ("value algorithm", ["kind=TEXT", "text=lasso_cd"]), ("value n_nonzero_coefs", ["kind=INT", "integer=2"]), ("value alpha", ["kind=FLOAT", "number=0.5"]), ("value copy_cov", ["kind=BOOL", "number=0"])]
   case "ensemble.catboost_auto_learning_rate" do
     let _ ← Mojolearn.Ensemble.catboostAutoLearningRate (loss := Arg.given (.text "a")) (nRows := Arg.given (.float 0.5)) (iterations := Arg.given (.float 0.5)) (useBestModel := Arg.given (.bool true)) (boostFromAverage := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function ensemble.catboost_auto_learning_rate", []), ("value loss", ["kind=TEXT", "text=a"]), ("value n_rows", ["kind=FLOAT", "number=0.5"]), ("value iterations", ["kind=FLOAT", "number=0.5"]), ("value use_best_model", ["kind=BOOL", "number=1"]), ("value boost_from_average", ["kind=BOOL", "number=1"])]
   case "fft.fft" do
-    let _ ← Mojolearn.Fft.fft (a := (typedArray 1)) (out := (Option.some (typedArray 1))) (n := Arg.given (.int 2)) (norm := Arg.given (.text "backward")) (pairs := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function fft.fft", []), ("array a", ["rank=1", "shape=3", "sum=6"]), ("array out", ["rank=1", "shape=3", "sum=6"]), ("value n", ["kind=INT", "integer=2"]), ("value norm", ["kind=TEXT", "text=backward"]), ("value pairs", ["kind=BOOL", "number=1"])]
+    let _ ← Mojolearn.Fft.fft (a := (typedArray 1 0)) (out := (Option.some (typedArray 1 10))) (n := Arg.given (.int 2)) (norm := Arg.given (.text "backward")) (pairs := Arg.given (.bool true))
+    return checkRecord (← lastRecord) [("function fft.fft", []), ("array a", ["rank=1", "shape=3", "sum=6"]), ("array out", ["rank=1", "shape=3", "sum=36"]), ("value n", ["kind=INT", "integer=2"]), ("value norm", ["kind=TEXT", "text=backward"]), ("value pairs", ["kind=BOOL", "number=1"])]
   case "fft.fftn" do
-    let _ ← Mojolearn.Fft.fftn (a := (typedArray 1)) (out := (Option.some (typedArray 1))) (norm := Arg.given (.text "backward")) (pairs := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function fft.fftn", []), ("array a", ["rank=1", "shape=3", "sum=6"]), ("array out", ["rank=1", "shape=3", "sum=6"]), ("value norm", ["kind=TEXT", "text=backward"]), ("value pairs", ["kind=BOOL", "number=1"])]
+    let _ ← Mojolearn.Fft.fftn (a := (typedArray 1 0)) (out := (Option.some (typedArray 1 10))) (norm := Arg.given (.text "backward")) (pairs := Arg.given (.bool true))
+    return checkRecord (← lastRecord) [("function fft.fftn", []), ("array a", ["rank=1", "shape=3", "sum=6"]), ("array out", ["rank=1", "shape=3", "sum=36"]), ("value norm", ["kind=TEXT", "text=backward"]), ("value pairs", ["kind=BOOL", "number=1"])]
   case "fft.fftfreq" do
     let _ ← Mojolearn.Fft.fftfreq (n := Arg.given (.int 2)) (d := Arg.given (.float 0.5))
     return checkRecord (← lastRecord) [("function fft.fftfreq", []), ("value n", ["kind=INT", "integer=2"]), ("value d", ["kind=FLOAT", "number=0.5"])]
   case "standard_bins" do
-    let _ ← Mojolearn.standardBins (pos := (Option.some (typedArray 2))) (dim := Arg.given (.int 2)) (latlon := Arg.given (.bool true)) (meshType := Arg.given (.text "a")) (maxDist := Arg.given (.float 0.5))
-    return checkRecord (← lastRecord) [("function standard_bins", []), ("array pos", ["rank=2", "shape=2x2", "sum=10"]), ("value dim", ["kind=INT", "integer=2"]), ("value latlon", ["kind=BOOL", "number=1"]), ("value mesh_type", ["kind=TEXT", "text=a"]), ("value max_dist", ["kind=FLOAT", "number=0.5"])]
+    let _ ← Mojolearn.standardBins (pos := (Option.some (typedArray 2 0))) (dim := Arg.given (.int 3)) (latlon := Arg.given (.bool true)) (meshType := Arg.given (.text "a")) (maxDist := Arg.given (.float 0.5))
+    return checkRecord (← lastRecord) [("function standard_bins", []), ("array pos", ["rank=2", "shape=2x2", "sum=10"]), ("value dim", ["kind=INT", "integer=3"]), ("value latlon", ["kind=BOOL", "number=1"]), ("value mesh_type", ["kind=TEXT", "text=a"]), ("value max_dist", ["kind=FLOAT", "number=0.5"])]
   case "connected_components" do
-    let _ ← Mojolearn.connectedComponents (A := (typedArray 2)) (connection := Arg.given (.text "weak"))
-    return checkRecord (← lastRecord) [("function connected_components", []), ("array A", ["rank=2", "shape=2x2", "sum=10"]), ("value connection", ["kind=TEXT", "text=weak"])]
+    let _ ← Mojolearn.connectedComponents (A := (typedArray 2 0)) (connection := Arg.given (.text "strong"))
+    return checkRecord (← lastRecord) [("function connected_components", []), ("array A", ["rank=2", "shape=2x2", "sum=10"]), ("value connection", ["kind=TEXT", "text=strong"])]
   case "tanimoto_similarity" do
-    let _ ← Mojolearn.tanimotoSimilarity (X := (typedArray 2)) (Y := (Option.some (typedArray 2)))
-    return checkRecord (← lastRecord) [("function tanimoto_similarity", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array Y", ["rank=2", "shape=2x2", "sum=10"])]
+    let _ ← Mojolearn.tanimotoSimilarity (X := (typedArray 2 0)) (Y := (Option.some (typedArray 2 10)))
+    return checkRecord (← lastRecord) [("function tanimoto_similarity", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array Y", ["rank=2", "shape=2x2", "sum=50"])]
   case "fingerprint_distances" do
-    let _ ← Mojolearn.fingerprintDistances (X := (typedArray 2)) (Y := (Option.some (typedArray 2))) (metric := Arg.given (.text "tanimoto"))
-    return checkRecord (← lastRecord) [("function fingerprint_distances", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array Y", ["rank=2", "shape=2x2", "sum=10"]), ("value metric", ["kind=TEXT", "text=tanimoto"])]
+    let _ ← Mojolearn.fingerprintDistances (X := (typedArray 2 0)) (Y := (Option.some (typedArray 2 10))) (metric := Arg.given (.text "jaccard"))
+    return checkRecord (← lastRecord) [("function fingerprint_distances", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array Y", ["rank=2", "shape=2x2", "sum=50"]), ("value metric", ["kind=TEXT", "text=jaccard"])]
   case "spatial_neighbors" do
-    let _ ← Mojolearn.spatialNeighbors (coords := (typedArray 2)) (coordType := Arg.given (.text "generic")) (nNeighs := Arg.given (.int 2)) (delaunay := Arg.given (.bool true)) (percentile := Arg.given (.float 0.5))
+    let _ ← Mojolearn.spatialNeighbors (coords := (typedArray 2 0)) (coordType := Arg.given (.text "generic")) (nNeighs := Arg.given (.int 2)) (delaunay := Arg.given (.bool true)) (percentile := Arg.given (.float 0.5))
     return checkRecord (← lastRecord) [("function spatial_neighbors", []), ("array coords", ["rank=2", "shape=2x2", "sum=10"]), ("value coord_type", ["kind=TEXT", "text=generic"]), ("value n_neighs", ["kind=INT", "integer=2"]), ("value delaunay", ["kind=BOOL", "number=1"]), ("value percentile", ["kind=FLOAT", "number=0.5"])]
   case "spatial_autocorr" do
-    let _ ← Mojolearn.spatialAutocorr (X := (typedArray 2)) (connectivities := (typedArray 2)) (genes := (Option.some (typedArray 1))) (transformation := Arg.given (.bool true)) (nPerms := Arg.given (.int 2)) (corrMethod := Arg.given (.text "fdr_bh"))
-    return checkRecord (← lastRecord) [("function spatial_autocorr", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array connectivities", ["rank=2", "shape=2x2", "sum=10"]), ("array genes", ["rank=1", "shape=3", "sum=6"]), ("value transformation", ["kind=BOOL", "number=1"]), ("value n_perms", ["kind=INT", "integer=2"]), ("value corr_method", ["kind=TEXT", "text=fdr_bh"])]
+    let _ ← Mojolearn.spatialAutocorr (X := (typedArray 2 0)) (connectivities := (typedArray 2 10)) (genes := (Option.some (typedArray 1 20))) (transformation := Arg.given (.bool false)) (nPerms := Arg.given (.int 2)) (corrMethod := Arg.given (.text "bonferroni"))
+    return checkRecord (← lastRecord) [("function spatial_autocorr", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array connectivities", ["rank=2", "shape=2x2", "sum=50"]), ("array genes", ["rank=1", "shape=3", "sum=66"]), ("value transformation", ["kind=BOOL", "number=0"]), ("value n_perms", ["kind=INT", "integer=2"]), ("value corr_method", ["kind=TEXT", "text=bonferroni"])]
   case "ripley" do
-    let _ ← Mojolearn.ripley (coords := (typedArray 2)) (clusters := (typedArray 1)) (support := (Option.some (typedArray 1))) (metric := Arg.given (.text "euclidean")) (nNeigh := Arg.given (.int 2)) (maxDist := Arg.given (.float 0.5))
-    return checkRecord (← lastRecord) [("function ripley", []), ("array coords", ["rank=2", "shape=2x2", "sum=10"]), ("array clusters", ["rank=1", "shape=3", "sum=6"]), ("array support", ["rank=1", "shape=3", "sum=6"]), ("value metric", ["kind=TEXT", "text=euclidean"]), ("value n_neigh", ["kind=INT", "integer=2"]), ("value max_dist", ["kind=FLOAT", "number=0.5"])]
+    let _ ← Mojolearn.ripley (coords := (typedArray 2 0)) (clusters := (typedArray 1 10)) (support := (Option.some (typedArray 1 20))) (nNeigh := Arg.given (.int 3)) (maxDist := Arg.given (.float 0.5)) (edgeCorrection := Arg.given (.text "none"))
+    return checkRecord (← lastRecord) [("function ripley", []), ("array coords", ["rank=2", "shape=2x2", "sum=10"]), ("array clusters", ["rank=1", "shape=3", "sum=36"]), ("array support", ["rank=1", "shape=3", "sum=66"]), ("value n_neigh", ["kind=INT", "integer=3"]), ("value max_dist", ["kind=FLOAT", "number=0.5"]), ("value edge_correction", ["kind=TEXT", "text=none"])]
   case "co_occurrence" do
-    let _ ← Mojolearn.coOccurrence (coords := (typedArray 2)) (clusters := (typedArray 1)) (nSplits := Arg.given (.int 2)) (backend := Arg.given (.text "a")) (showProgressBar := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function co_occurrence", []), ("array coords", ["rank=2", "shape=2x2", "sum=10"]), ("array clusters", ["rank=1", "shape=3", "sum=6"]), ("value n_splits", ["kind=INT", "integer=2"]), ("value backend", ["kind=TEXT", "text=a"]), ("value show_progress_bar", ["kind=BOOL", "number=1"])]
+    let _ ← Mojolearn.coOccurrence (coords := (typedArray 2 0)) (clusters := (typedArray 1 10)) (nSplits := Arg.given (.int 2)) (backend := Arg.given (.text "a")) (showProgressBar := Arg.given (.bool false))
+    return checkRecord (← lastRecord) [("function co_occurrence", []), ("array coords", ["rank=2", "shape=2x2", "sum=10"]), ("array clusters", ["rank=1", "shape=3", "sum=36"]), ("value n_splits", ["kind=INT", "integer=2"]), ("value backend", ["kind=TEXT", "text=a"]), ("value show_progress_bar", ["kind=BOOL", "number=0"])]
   case "host_model" do
     let _ ← Mojolearn.hostModel (path := Arg.given (.text "a"))
     return checkRecord (← lastRecord) [("function host_model", []), ("value path", ["kind=TEXT", "text=a"])]
   case "host_predict" do
-    let _ ← Mojolearn.hostPredict (X := (typedArray 2)) (path := Arg.given (.text "a"))
+    let _ ← Mojolearn.hostPredict (X := (typedArray 2 0)) (path := Arg.given (.text "a"))
     return checkRecord (← lastRecord) [("function host_predict", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("value path", ["kind=TEXT", "text=a"])]
   case "image.map_coordinates" do
-    let _ ← Mojolearn.Image.mapCoordinates (input := (typedArray 1)) (coordinates := (typedArray 1)) (order := Arg.given (.int 2)) (cval := Arg.given (.float 0.5)) (prefilter := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function image.map_coordinates", []), ("array input", ["rank=1", "shape=3", "sum=6"]), ("array coordinates", ["rank=1", "shape=3", "sum=6"]), ("value order", ["kind=INT", "integer=2"]), ("value cval", ["kind=FLOAT", "number=0.5"]), ("value prefilter", ["kind=BOOL", "number=1"])]
-  case "image.spline_filter" do
-    let _ ← Mojolearn.Image.splineFilter (input := (typedArray 1)) (order := Arg.given (.int 2))
-    return checkRecord (← lastRecord) [("function image.spline_filter", []), ("array input", ["rank=1", "shape=3", "sum=6"]), ("value order", ["kind=INT", "integer=2"])]
+    let _ ← Mojolearn.Image.mapCoordinates (input := (typedArray 1 0)) (coordinates := (typedArray 1 10)) (order := Arg.given (.int 2)) (cval := Arg.given (.float 0.5)) (prefilter := Arg.given (.bool false))
+    return checkRecord (← lastRecord) [("function image.map_coordinates", []), ("array input", ["rank=1", "shape=3", "sum=6"]), ("array coordinates", ["rank=1", "shape=3", "sum=36"]), ("value order", ["kind=INT", "integer=2"]), ("value cval", ["kind=FLOAT", "number=0.5"]), ("value prefilter", ["kind=BOOL", "number=0"])]
   case "IVFPQIndex" do
     let _ ← IVFPQIndex.new { nLists := Arg.given (.int 2), nProbes := Arg.given (.int 2), pqDim := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct IVFPQIndex", []), ("value n_lists", ["kind=INT", "integer=2"]), ("value n_probes", ["kind=INT", "integer=2"]), ("value pq_dim", ["kind=INT", "integer=2"])]
@@ -246,14 +245,14 @@ def main : IO UInt32 := do
     let _ ← CagraIndex.new { graphDegree := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct CagraIndex", []), ("value graph_degree", ["kind=INT", "integer=2"])]
   case "CoxTimeVaryingFitter" do
-    let _ ← CoxTimeVaryingFitter.new { alpha := Arg.given (.float 0.5), strata := Arg.given (.int 2), ties := Arg.given (.text "efron") }
-    return checkRecord (← lastRecord) [("construct CoxTimeVaryingFitter", []), ("value alpha", ["kind=FLOAT", "number=0.5"]), ("value strata", ["kind=INT", "integer=2"]), ("value ties", ["kind=TEXT", "text=efron"])]
+    let _ ← CoxTimeVaryingFitter.new { alpha := Arg.given (.float 0.5), strata := Arg.given (.int 2), ties := Arg.given (.text "breslow") }
+    return checkRecord (← lastRecord) [("construct CoxTimeVaryingFitter", []), ("value alpha", ["kind=FLOAT", "number=0.5"]), ("value strata", ["kind=INT", "integer=2"]), ("value ties", ["kind=TEXT", "text=breslow"])]
   case "ComBat" do
-    let _ ← ComBat.new { batchCol := Arg.given (.int 2), eb := Arg.given (.bool true), refBatch := Arg.given (.float 0.5) }
-    return checkRecord (← lastRecord) [("construct ComBat", []), ("value batch_col", ["kind=INT", "integer=2"]), ("value eb", ["kind=BOOL", "number=1"]), ("value ref_batch", ["kind=FLOAT", "number=0.5"])]
+    let _ ← ComBat.new { batchCol := Arg.given (.int 2), eb := Arg.given (.bool false), refBatch := Arg.given (.float 0.5) }
+    return checkRecord (← lastRecord) [("construct ComBat", []), ("value batch_col", ["kind=INT", "integer=2"]), ("value eb", ["kind=BOOL", "number=0"]), ("value ref_batch", ["kind=FLOAT", "number=0.5"])]
   case "LogisticRegressionPropensityModel" do
-    let _ ← LogisticRegressionPropensityModel.new { C := Arg.given (.float 0.5), penalty := Arg.given (.text "a"), maxIter := Arg.given (.int 2), fitIntercept := Arg.given (.bool true) }
-    return checkRecord (← lastRecord) [("construct LogisticRegressionPropensityModel", []), ("value C", ["kind=FLOAT", "number=0.5"]), ("value penalty", ["kind=TEXT", "text=a"]), ("value max_iter", ["kind=INT", "integer=2"]), ("value fit_intercept", ["kind=BOOL", "number=1"])]
+    let _ ← LogisticRegressionPropensityModel.new { C := Arg.given (.float 0.5), penalty := Arg.given (.text "a"), maxIter := Arg.given (.int 2), fitIntercept := Arg.given (.bool false) }
+    return checkRecord (← lastRecord) [("construct LogisticRegressionPropensityModel", []), ("value C", ["kind=FLOAT", "number=0.5"]), ("value penalty", ["kind=TEXT", "text=a"]), ("value max_iter", ["kind=INT", "integer=2"]), ("value fit_intercept", ["kind=BOOL", "number=0"])]
   case "IPWEstimator" do
     let _ ← IPWEstimator.new { estimand := Arg.given (.text "a"), alpha := Arg.given (.float 0.5) }
     return checkRecord (← lastRecord) [("construct IPWEstimator", []), ("value estimand", ["kind=TEXT", "text=a"]), ("value alpha", ["kind=FLOAT", "number=0.5"])]
@@ -267,35 +266,35 @@ def main : IO UInt32 := do
     let _ ← Cholesky.new { jitter := Arg.given (.float 0.5) }
     return checkRecord (← lastRecord) [("construct Cholesky", []), ("value jitter", ["kind=FLOAT", "number=0.5"])]
   case "TransformedTargetRegressor" do
-    let _ ← TransformedTargetRegressor.new { checkInverse := Arg.given (.bool true) }
-    return checkRecord (← lastRecord) [("construct TransformedTargetRegressor", []), ("value check_inverse", ["kind=BOOL", "number=1"])]
+    let _ ← TransformedTargetRegressor.new { checkInverse := Arg.given (.bool false) }
+    return checkRecord (← lastRecord) [("construct TransformedTargetRegressor", []), ("value check_inverse", ["kind=BOOL", "number=0"])]
   case "SplitConformalRegressor" do
-    let _ ← SplitConformalRegressor.new { conformityScore := Arg.given (.text "absolute"), prefit := Arg.given (.bool true), nJobs := Arg.given (.int 2) }
-    return checkRecord (← lastRecord) [("construct SplitConformalRegressor", []), ("value conformity_score", ["kind=TEXT", "text=absolute"]), ("value prefit", ["kind=BOOL", "number=1"]), ("value n_jobs", ["kind=INT", "integer=2"])]
+    let _ ← SplitConformalRegressor.new { conformityScore := Arg.given (.text "residual_normalized"), prefit := Arg.given (.bool false), nJobs := Arg.given (.int 2) }
+    return checkRecord (← lastRecord) [("construct SplitConformalRegressor", []), ("value conformity_score", ["kind=TEXT", "text=residual_normalized"]), ("value prefit", ["kind=BOOL", "number=0"]), ("value n_jobs", ["kind=INT", "integer=2"])]
   case "CrossConformalRegressor" do
-    let _ ← CrossConformalRegressor.new { conformityScore := Arg.given (.text "absolute"), cv := Arg.given (.int 2) }
-    return checkRecord (← lastRecord) [("construct CrossConformalRegressor", []), ("value conformity_score", ["kind=TEXT", "text=absolute"]), ("value cv", ["kind=INT", "integer=2"])]
+    let _ ← CrossConformalRegressor.new { conformityScore := Arg.given (.text "residual_normalized"), cv := Arg.given (.int 2) }
+    return checkRecord (← lastRecord) [("construct CrossConformalRegressor", []), ("value conformity_score", ["kind=TEXT", "text=residual_normalized"]), ("value cv", ["kind=INT", "integer=2"])]
   case "ConformalizedQuantileRegressor" do
     let _ ← ConformalizedQuantileRegressor.new { confidenceLevel := Arg.given (.float 0.5), prefit := Arg.given (.bool true) }
     return checkRecord (← lastRecord) [("construct ConformalizedQuantileRegressor", []), ("value confidence_level", ["kind=FLOAT", "number=0.5"]), ("value prefit", ["kind=BOOL", "number=1"])]
   case "StudentTCopula" do
-    let _ ← StudentTCopula.new { df := Arg.given (.float 0.5), kDim := Arg.given (.int 2) }
-    return checkRecord (← lastRecord) [("construct StudentTCopula", []), ("value df", ["kind=FLOAT", "number=0.5"]), ("value k_dim", ["kind=INT", "integer=2"])]
+    let _ ← StudentTCopula.new { df := Arg.given (.float 0.5), kDim := Arg.given (.int 3) }
+    return checkRecord (← lastRecord) [("construct StudentTCopula", []), ("value df", ["kind=FLOAT", "number=0.5"]), ("value k_dim", ["kind=INT", "integer=3"])]
   case "LedoitWolf" do
-    let _ ← LedoitWolf.new { storePrecision := Arg.given (.bool true), blockSize := Arg.given (.int 2) }
-    return checkRecord (← lastRecord) [("construct LedoitWolf", []), ("value store_precision", ["kind=BOOL", "number=1"]), ("value block_size", ["kind=INT", "integer=2"])]
+    let _ ← LedoitWolf.new { storePrecision := Arg.given (.bool false), blockSize := Arg.given (.int 2) }
+    return checkRecord (← lastRecord) [("construct LedoitWolf", []), ("value store_precision", ["kind=BOOL", "number=0"]), ("value block_size", ["kind=INT", "integer=2"])]
   case "Coordinator" do
     let _ ← Coordinator.new { port := Arg.given (.int 2), workers := Arg.given (.int 2), logicalShards := Arg.given (.int 2), steps := Arg.given (.int 2), host := Arg.given (.text "a"), timeout := Arg.given (.float 0.5), maxGradientBytes := Arg.given (.int 2), chained := Arg.given (.bool true) }
     return checkRecord (← lastRecord) [("construct Coordinator", []), ("value port", ["kind=INT", "integer=2"]), ("value workers", ["kind=INT", "integer=2"]), ("value logical_shards", ["kind=INT", "integer=2"]), ("value steps", ["kind=INT", "integer=2"]), ("value host", ["kind=TEXT", "text=a"]), ("value timeout", ["kind=FLOAT", "number=0.5"]), ("value max_gradient_bytes", ["kind=INT", "integer=2"]), ("value chained", ["kind=BOOL", "number=1"])]
   case "QuadraticDiscriminantAnalysis" do
-    let _ ← QuadraticDiscriminantAnalysis.new { solver := Arg.given (.text "svd"), regParam := Arg.given (.float 0.5), storeCovariance := Arg.given (.bool true) }
-    return checkRecord (← lastRecord) [("construct QuadraticDiscriminantAnalysis", []), ("value solver", ["kind=TEXT", "text=svd"]), ("value reg_param", ["kind=FLOAT", "number=0.5"]), ("value store_covariance", ["kind=BOOL", "number=1"])]
+    let _ ← QuadraticDiscriminantAnalysis.new { solver := Arg.given (.text "eigen"), regParam := Arg.given (.float 0.5), storeCovariance := Arg.given (.bool true) }
+    return checkRecord (← lastRecord) [("construct QuadraticDiscriminantAnalysis", []), ("value solver", ["kind=TEXT", "text=eigen"]), ("value reg_param", ["kind=FLOAT", "number=0.5"]), ("value store_covariance", ["kind=BOOL", "number=1"])]
   case "ImportedTreeModel" do
     let _ ← ImportedTreeModel.new { modelFile := Arg.given (.text "a") }
     return checkRecord (← lastRecord) [("construct ImportedTreeModel", []), ("value model_file", ["kind=TEXT", "text=a"])]
   case "RealSHT" do
-    let _ ← RealSHT.new { nlat := Arg.given (.int 2), nlon := Arg.given (.int 2), lmax := Arg.given (.int 2), grid := Arg.given (.text "equiangular"), csphase := Arg.given (.bool true) }
-    return checkRecord (← lastRecord) [("construct RealSHT", []), ("value nlat", ["kind=INT", "integer=2"]), ("value nlon", ["kind=INT", "integer=2"]), ("value lmax", ["kind=INT", "integer=2"]), ("value grid", ["kind=TEXT", "text=equiangular"]), ("value csphase", ["kind=BOOL", "number=1"])]
+    let _ ← RealSHT.new { nlat := Arg.given (.int 2), nlon := Arg.given (.int 2), lmax := Arg.given (.int 2), grid := Arg.given (.text "legendre-gauss"), csphase := Arg.given (.bool false) }
+    return checkRecord (← lastRecord) [("construct RealSHT", []), ("value nlat", ["kind=INT", "integer=2"]), ("value nlon", ["kind=INT", "integer=2"]), ("value lmax", ["kind=INT", "integer=2"]), ("value grid", ["kind=TEXT", "text=legendre-gauss"]), ("value csphase", ["kind=BOOL", "number=0"])]
   case "HostGBDT" do
     let _ ← HostGBDT.new { loss := Arg.given (.text "a"), text := Arg.given (.text "a"), nFeaturesIn := Arg.given (.int 2), approxDim := Arg.given (.int 2), nClasses := Arg.given (.int 2), bias := Arg.given (.float 0.5), estimator := Arg.given (.text "a") }
     return checkRecord (← lastRecord) [("construct HostGBDT", []), ("value loss", ["kind=TEXT", "text=a"]), ("value text", ["kind=TEXT", "text=a"]), ("value n_features_in", ["kind=INT", "integer=2"]), ("value approx_dim", ["kind=INT", "integer=2"]), ("value n_classes", ["kind=INT", "integer=2"]), ("value bias", ["kind=FLOAT", "number=0.5"]), ("value estimator", ["kind=TEXT", "text=a"])]
@@ -327,8 +326,8 @@ def main : IO UInt32 := do
     let _ ← ExponentialLR.new { baseLr := Arg.given (.float 0.5), gamma := Arg.given (.float 0.5) }
     return checkRecord (← lastRecord) [("construct ExponentialLR", []), ("value base_lr", ["kind=FLOAT", "number=0.5"]), ("value gamma", ["kind=FLOAT", "number=0.5"])]
   case "OneCycleLR" do
-    let _ ← OneCycleLR.new { maxLr := Arg.given (.float 0.5), totalSteps := Arg.given (.int 2), pctStart := Arg.given (.float 0.5), annealStrategy := Arg.given (.text "cos"), threePhase := Arg.given (.bool true) }
-    return checkRecord (← lastRecord) [("construct OneCycleLR", []), ("value max_lr", ["kind=FLOAT", "number=0.5"]), ("value total_steps", ["kind=INT", "integer=2"]), ("value pct_start", ["kind=FLOAT", "number=0.5"]), ("value anneal_strategy", ["kind=TEXT", "text=cos"]), ("value three_phase", ["kind=BOOL", "number=1"])]
+    let _ ← OneCycleLR.new { maxLr := Arg.given (.float 0.5), totalSteps := Arg.given (.int 2), pctStart := Arg.given (.float 0.5), annealStrategy := Arg.given (.text "linear"), threePhase := Arg.given (.bool true) }
+    return checkRecord (← lastRecord) [("construct OneCycleLR", []), ("value max_lr", ["kind=FLOAT", "number=0.5"]), ("value total_steps", ["kind=INT", "integer=2"]), ("value pct_start", ["kind=FLOAT", "number=0.5"]), ("value anneal_strategy", ["kind=TEXT", "text=linear"]), ("value three_phase", ["kind=BOOL", "number=1"])]
   case "ConstantLR" do
     let _ ← ConstantLR.new { peakLr := Arg.given (.float 0.5), warmupSteps := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct ConstantLR", []), ("value peak_lr", ["kind=FLOAT", "number=0.5"]), ("value warmup_steps", ["kind=INT", "integer=2"])]
@@ -336,14 +335,14 @@ def main : IO UInt32 := do
     let _ ← WarmupLinearLR.new { peakLr := Arg.given (.float 0.5), warmupSteps := Arg.given (.int 2), minLr := Arg.given (.float 0.5) }
     return checkRecord (← lastRecord) [("construct WarmupLinearLR", []), ("value peak_lr", ["kind=FLOAT", "number=0.5"]), ("value warmup_steps", ["kind=INT", "integer=2"]), ("value min_lr", ["kind=FLOAT", "number=0.5"])]
   case "BatchSource" do
-    let _ ← BatchSource.new { path := Arg.given (.text "a"), batchSize := Arg.given (.int 2), target := Arg.given (.text "a"), shuffle := Arg.given (.bool true), seed := Arg.given (.int 2) }
-    return checkRecord (← lastRecord) [("construct BatchSource", []), ("value path", ["kind=TEXT", "text=a"]), ("value batch_size", ["kind=INT", "integer=2"]), ("value target", ["kind=TEXT", "text=a"]), ("value shuffle", ["kind=BOOL", "number=1"]), ("value seed", ["kind=INT", "integer=2"])]
+    let _ ← BatchSource.new { path := Arg.given (.text "a"), batchSize := Arg.given (.int 2), target := Arg.given (.text "a"), shuffle := Arg.given (.bool false), seed := Arg.given (.int 2) }
+    return checkRecord (← lastRecord) [("construct BatchSource", []), ("value path", ["kind=TEXT", "text=a"]), ("value batch_size", ["kind=INT", "integer=2"]), ("value target", ["kind=TEXT", "text=a"]), ("value shuffle", ["kind=BOOL", "number=0"]), ("value seed", ["kind=INT", "integer=2"])]
   case "Sobol" do
-    let _ ← Sobol.new { d := Arg.given (.int 2), scramble := Arg.given (.bool true), bits := Arg.given (.int 2), optimization := Arg.given (.text "a") }
-    return checkRecord (← lastRecord) [("construct Sobol", []), ("value d", ["kind=INT", "integer=2"]), ("value scramble", ["kind=BOOL", "number=1"]), ("value bits", ["kind=INT", "integer=2"]), ("value optimization", ["kind=TEXT", "text=a"])]
+    let _ ← Sobol.new { d := Arg.given (.int 2), scramble := Arg.given (.bool false), bits := Arg.given (.int 2), optimization := Arg.given (.text "a") }
+    return checkRecord (← lastRecord) [("construct Sobol", []), ("value d", ["kind=INT", "integer=2"]), ("value scramble", ["kind=BOOL", "number=0"]), ("value bits", ["kind=INT", "integer=2"]), ("value optimization", ["kind=TEXT", "text=a"])]
   case "Halton" do
-    let _ ← Halton.new { d := Arg.given (.int 2), scramble := Arg.given (.bool true), optimization := Arg.given (.text "a") }
-    return checkRecord (← lastRecord) [("construct Halton", []), ("value d", ["kind=INT", "integer=2"]), ("value scramble", ["kind=BOOL", "number=1"]), ("value optimization", ["kind=TEXT", "text=a"])]
+    let _ ← Halton.new { d := Arg.given (.int 2), scramble := Arg.given (.bool false), optimization := Arg.given (.text "a") }
+    return checkRecord (← lastRecord) [("construct Halton", []), ("value d", ["kind=INT", "integer=2"]), ("value scramble", ["kind=BOOL", "number=0"]), ("value optimization", ["kind=TEXT", "text=a"])]
   case "LeavePOut" do
     let _ ← LeavePOut.new { p := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct LeavePOut", []), ("value p", ["kind=INT", "integer=2"])]

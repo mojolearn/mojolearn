@@ -2253,12 +2253,24 @@ def forms_typed_mojo(plans):
         for n, kind, _v, _r in c["values"]:
             ty = args.get(n, "")
             inner = ty[len("Optional["):-1] if ty.startswith("Optional[") else ty
-            if _MOJO_PLAIN.get(inner) != kind:
+            # (a setting the struct takes as a `Value` (a wider schema type: "float|int", "int|str"): the expected
+            # value is passed as one, Value.number / .integer / .boolean / .text; was refused here, so those classes
+            # were never a Mojo case)
+            if inner != "Value" and _MOJO_PLAIN.get(inner) != kind:
                 return False
         return True
 
-    cases = plan.forms_cases(plans, lambda c: c["path"] in paths and not any(
-        k == "estimator" for _n, k, _v, _r in c["values"]), ctor_ok)
+    def ctor_arg(name, n, kind, v):
+        ty = FORMS["estimators"][name].get(n, "")
+        inner = ty[len("Optional["):-1] if ty.startswith("Optional[") else ty
+        if inner == "Value":
+            return "Value.%s(%s)" % ({"int": "integer", "float": "number", "bool": "boolean", "str": "text"}[kind],
+                                     _mojo_literal(kind, v))
+        return _mojo_literal(kind, v)
+
+    # (a function taking an estimator setting: forms_exclusions.json "mojo" value_kinds, with its reason; a case
+    # this filter refuses is a gap gen_adapters.py names)
+    cases = plan.forms_cases(plans, lambda c: c["path"] in paths, ctor_ok, language=LANG)
     consts = [fn_constant(c["path"]) for c in cases["functions"]]
     structs = [mojo_name(c["name"], "estimator") for c in cases["estimators"]]
     out = ["# SPDX-License-Identifier: Apache-2.0",
@@ -2271,7 +2283,7 @@ def forms_typed_mojo(plans):
            'ranks, shapes and sums, and each value\'s kind and value."""',
            "from std.sys import exit",
            "from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call",
-           "from mojo_api.member import named_float, named_int, named_text, named_bool",
+           "from mojo_api.member import named_float, named_int, named_text, named_bool, Value",
            "from mojo_api.values import SchemaValue"]
     if consts:
         out.append("from mojo_api.functions_generated import %s" % ", ".join(sorted(set(consts))))
@@ -2283,12 +2295,17 @@ def forms_typed_mojo(plans):
             "                            List[FunctionArray]())",
             "    var texts = out.text(\"call\")",
             "    if len(texts) == 0:", "        return String(\"\")", "    return texts[0].copy()", "", "",
-            "def typed_array(rank: Int) raises -> FunctionArray:",
-            "    if rank == 2:", "        var m: List[Float64] = [1.0, 2.0, 3.0, 4.0]", "        return FunctionArray.f64(m^, 2, 2)",
-            "    var v: List[Float64] = [1.0, 2.0, 3.0]", "    return FunctionArray.f64(v^, 3, 0)", "", "",
+            "# (expected_calls.json array_data: array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)",
+            "def typed_array(rank: Int, offset: Float64) raises -> FunctionArray:",
+            "    if rank == 2:",
+            "        var m: List[Float64] = [1.0 + offset, 2.0 + offset, 3.0 + offset, 4.0 + offset]",
+            "        return FunctionArray.f64(m^, 2, 2)",
+            "    var v: List[Float64] = [1.0 + offset, 2.0 + offset, 3.0 + offset]", "    return FunctionArray.f64(v^, 3, 0)",
+            "", "",
             "def check(record: String, heads: List[String], parts: List[String]) raises -> Bool:",
-            "    # parts[k]: the parts of heads[k] joined by \"|\" (no part holds one); the array lines in order",
-            "    var lines = record.split(\"\\n\")", "    var last = 0",
+            "    # parts[k]: the parts of heads[k] joined by \"|\" (no part holds one); every line by its head (the arrays by",
+            "    # name: their order is no meaning, expected_calls.json)",
+            "    var lines = record.split(\"\\n\")",
             "    for k in range(len(heads)):", "        var at = -1",
             "        for j in range(len(lines)):", "            var candidate = String(lines[j])",
             "            if candidate == heads[k] or candidate.startswith(heads[k] + \" \"):", "                at = j",
@@ -2296,8 +2313,7 @@ def forms_typed_mojo(plans):
             "            return False", "        var found = String(lines[at])",
             "        if parts[k].byte_length() > 0:", "            for p in parts[k].split(\"|\"):",
             "                if not (String(p) in found):", "                    print(\"  \", found, \"lacks\", String(p))",
-            "                    return False", "        if heads[k].startswith(\"array \"):",
-            "            if at < last:", "                return False", "            last = at", "    return True", "", "",
+            "                    return False", "    return True", "", "",
             "def main() raises:", "    var failures = 0"]
 
     def expect_mojo(expect):
@@ -2313,7 +2329,7 @@ def forms_typed_mojo(plans):
         out += ["    values%d.append(%s)" % (k, _mojo_named(kind, v)) for _n, kind, v, _r in c["values"]]
         out += ["    var akeys%d: List[String] = [%s]" % (k, ", ".join(json.dumps(n) for n, _f, _r in c["arrays"])),
                 "    var arrays%d = List[FunctionArray]()" % k]
-        out += ["    arrays%d.append(typed_array(%d))" % (k, rank) for _n, _f, rank in c["arrays"]]
+        out += ["    arrays%d.append(typed_array(%d, %d.0))" % (k, rank, c["offsets"][n]) for n, _f, rank in c["arrays"]]
         out += ["    var heads%d: List[String] = %s" % (k, heads), "    var parts%d: List[String] = %s" % (k, parts),
                 "    try:",
                 "        _ = function_call(function_id(%s), keys%d, values%d, akeys%d, arrays%d)" % (
@@ -2325,7 +2341,7 @@ def forms_typed_mojo(plans):
                 "        print(\"FAIL\", %s, String(e))" % json.dumps(c["path"])]
     for k, c in enumerate(cases["estimators"]):
         heads, parts = expect_mojo(c["expect"])
-        args = ", ".join("%s=%s" % (n, _mojo_literal(kind, v)) for n, kind, v, _r in c["values"])
+        args = ", ".join("%s=%s" % (n, ctor_arg(c["name"], n, kind, v)) for n, kind, v, _r in c["values"])
         out += ["    # %s" % c["name"],
                 "    var eheads%d: List[String] = %s" % (k, heads), "    var eparts%d: List[String] = %s" % (k, parts),
                 "    try:", "        var made%d = %s(%s)" % (k, mojo_name(c["name"], "estimator"), args),

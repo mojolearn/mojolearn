@@ -12,203 +12,205 @@ library(mojolearn)
 
 last_record <- function() mojolearn:::.ml_function_outputs("stub.last", list(), list(), list())$call
 
-typed_array <- function(rank) if (rank == 2) matrix(c(1, 3, 2, 4), nrow = 2) else c(1, 2, 3)
+# (expected_calls.json "array_data": array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)
+typed_array <- function(rank, offset) (if (rank == 2) matrix(c(1, 3, 2, 4), nrow = 2) else c(1, 2, 3)) + offset
 
+# every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)
 check <- function(record, expect) {
   lines <- strsplit(record, "\n", fixed = TRUE)[[1L]]
-  last <- 0L
   for (e in expect) {
     at <- which(lines == e[[1L]] | startsWith(lines, paste0(e[[1L]], " ")))
     expect_true(length(at) > 0L, info = paste(e[[1L]], record))
     if (length(at) == 0L) next
     at <- at[[1L]]
     for (p in e[[2L]]) expect_true(grepl(p, lines[[at]], fixed = TRUE), info = paste(lines[[at]], p))
-    if (startsWith(e[[1L]], "array ")) {
-      expect_true(at >= last, info = record)
-      last <- at
-    }
   }
 }
 
 state <- mojolearn:::k_means()
 
 test_that("refine", {
-  mojolearn:::refine(dataset = typed_array(2), queries = typed_array(2), candidates = typed_array(2), k = 2L, metric = "sqeuclidean")
-  check(last_record(), list(list("function refine", character(0)), list("array dataset", c("rank=2", "shape=2x2", "sum=10")), list("array queries", c("rank=2", "shape=2x2", "sum=10")), list("array candidates", c("rank=2", "shape=2x2", "sum=10")), list("value k", c("kind=INT", "integer=2")), list("value metric", c("kind=TEXT", "text=sqeuclidean"))))
+  mojolearn:::refine(dataset = typed_array(2, 0), queries = typed_array(2, 10), candidates = typed_array(2, 20), k = 2L, metric = "euclidean")
+  check(last_record(), list(list("function refine", character(0)), list("array dataset", c("rank=2", "shape=2x2", "sum=10")), list("array queries", c("rank=2", "shape=2x2", "sum=50")), list("array candidates", c("rank=2", "shape=2x2", "sum=90")), list("value k", c("kind=INT", "integer=2")), list("value metric", c("kind=TEXT", "text=euclidean"))))
 })
 
 test_that("neighbors_graph", {
-  mojolearn:::neighbors_graph(X = typed_array(2), n_neighbors = 2L, method = "exact", set_op_mix_ratio = 0.5)
-  check(last_record(), list(list("function neighbors_graph", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("value n_neighbors", c("kind=INT", "integer=2")), list("value method", c("kind=TEXT", "text=exact")), list("value set_op_mix_ratio", c("kind=FLOAT", "number=0.5"))))
+  mojolearn:::neighbors_graph(X = typed_array(2, 0), n_neighbors = 2L, method = "ivf", set_op_mix_ratio = 0.5)
+  check(last_record(), list(list("function neighbors_graph", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("value n_neighbors", c("kind=INT", "integer=2")), list("value method", c("kind=TEXT", "text=ivf")), list("value set_op_mix_ratio", c("kind=FLOAT", "number=0.5"))))
 })
 
 test_that("astro.quaternion_multiply", {
-  mojolearn:::astro$quaternion_multiply(p = typed_array(1), q = typed_array(1), scalar_first = TRUE)
-  check(last_record(), list(list("function astro.quaternion_multiply", character(0)), list("array p", c("rank=1", "shape=3", "sum=6")), list("array q", c("rank=1", "shape=3", "sum=6")), list("value scalar_first", c("kind=BOOL", "number=1"))))
+  mojolearn:::astro$quaternion_multiply(p = typed_array(1, 0), q = typed_array(1, 10), scalar_first = TRUE)
+  check(last_record(), list(list("function astro.quaternion_multiply", character(0)), list("array p", c("rank=1", "shape=3", "sum=6")), list("array q", c("rank=1", "shape=3", "sum=36")), list("value scalar_first", c("kind=BOOL", "number=1"))))
 })
 
 test_that("astro.quaternion_slerp", {
-  mojolearn:::astro$quaternion_slerp(q0 = typed_array(1), q1 = typed_array(1), t = typed_array(1), scalar_first = TRUE)
-  check(last_record(), list(list("function astro.quaternion_slerp", character(0)), list("array q0", c("rank=1", "shape=3", "sum=6")), list("array q1", c("rank=1", "shape=3", "sum=6")), list("array t", c("rank=1", "shape=3", "sum=6")), list("value scalar_first", c("kind=BOOL", "number=1"))))
+  mojolearn:::astro$quaternion_slerp(q0 = typed_array(1, 0), q1 = typed_array(1, 10), t = typed_array(1, 20), scalar_first = TRUE)
+  check(last_record(), list(list("function astro.quaternion_slerp", character(0)), list("array q0", c("rank=1", "shape=3", "sum=6")), list("array q1", c("rank=1", "shape=3", "sum=36")), list("array t", c("rank=1", "shape=3", "sum=66")), list("value scalar_first", c("kind=BOOL", "number=1"))))
 })
 
 test_that("astro.quaternion_to_matrix", {
-  mojolearn:::astro$quaternion_to_matrix(q = typed_array(1), scalar_first = TRUE)
+  mojolearn:::astro$quaternion_to_matrix(q = typed_array(1, 0), scalar_first = TRUE)
   check(last_record(), list(list("function astro.quaternion_to_matrix", character(0)), list("array q", c("rank=1", "shape=3", "sum=6")), list("value scalar_first", c("kind=BOOL", "number=1"))))
 })
 
 test_that("astro.quaternion_to_euler", {
-  mojolearn:::astro$quaternion_to_euler(q = typed_array(1), seq = "a", degrees = TRUE)
+  mojolearn:::astro$quaternion_to_euler(q = typed_array(1, 0), seq = "a", degrees = TRUE)
   check(last_record(), list(list("function astro.quaternion_to_euler", character(0)), list("array q", c("rank=1", "shape=3", "sum=6")), list("value seq", c("kind=TEXT", "text=a")), list("value degrees", c("kind=BOOL", "number=1"))))
 })
 
 test_that("astro.geodetic2ecef", {
-  mojolearn:::astro$geodetic2ecef(lat = typed_array(1), lon = typed_array(1), alt = typed_array(1), deg = TRUE)
-  check(last_record(), list(list("function astro.geodetic2ecef", character(0)), list("array lat", c("rank=1", "shape=3", "sum=6")), list("array lon", c("rank=1", "shape=3", "sum=6")), list("array alt", c("rank=1", "shape=3", "sum=6")), list("value deg", c("kind=BOOL", "number=1"))))
+  mojolearn:::astro$geodetic2ecef(lat = typed_array(1, 0), lon = typed_array(1, 10), alt = typed_array(1, 20), deg = FALSE)
+  check(last_record(), list(list("function astro.geodetic2ecef", character(0)), list("array lat", c("rank=1", "shape=3", "sum=6")), list("array lon", c("rank=1", "shape=3", "sum=36")), list("array alt", c("rank=1", "shape=3", "sum=66")), list("value deg", c("kind=BOOL", "number=0"))))
 })
 
 test_that("astro.eci_to_ecef", {
-  mojolearn:::astro$eci_to_ecef(x = typed_array(1), y = typed_array(1), z = typed_array(1), era = typed_array(1))
-  check(last_record(), list(list("function astro.eci_to_ecef", character(0)), list("array x", c("rank=1", "shape=3", "sum=6")), list("array y", c("rank=1", "shape=3", "sum=6")), list("array z", c("rank=1", "shape=3", "sum=6")), list("array era", c("rank=1", "shape=3", "sum=6"))))
+  mojolearn:::astro$eci_to_ecef(x = typed_array(1, 0), y = typed_array(1, 10), z = typed_array(1, 20), era = typed_array(1, 30))
+  check(last_record(), list(list("function astro.eci_to_ecef", character(0)), list("array x", c("rank=1", "shape=3", "sum=6")), list("array y", c("rank=1", "shape=3", "sum=36")), list("array z", c("rank=1", "shape=3", "sum=66")), list("array era", c("rank=1", "shape=3", "sum=96"))))
 })
 
 test_that("astro.earth_rotation_angle", {
-  mojolearn:::astro$earth_rotation_angle(jd_day = typed_array(1), jd_fraction = typed_array(1))
-  check(last_record(), list(list("function astro.earth_rotation_angle", character(0)), list("array jd_day", c("rank=1", "shape=3", "sum=6")), list("array jd_fraction", c("rank=1", "shape=3", "sum=6"))))
+  mojolearn:::astro$earth_rotation_angle(jd_day = typed_array(1, 0), jd_fraction = typed_array(1, 10))
+  check(last_record(), list(list("function astro.earth_rotation_angle", character(0)), list("array jd_day", c("rank=1", "shape=3", "sum=6")), list("array jd_fraction", c("rank=1", "shape=3", "sum=36"))))
 })
 
 test_that("astro.haversine_distance", {
-  mojolearn:::astro$haversine_distance(lat1 = typed_array(1), lon1 = typed_array(1), lat2 = typed_array(1), lon2 = typed_array(1), radius = 0.5, deg = TRUE)
-  check(last_record(), list(list("function astro.haversine_distance", character(0)), list("array lat1", c("rank=1", "shape=3", "sum=6")), list("array lon1", c("rank=1", "shape=3", "sum=6")), list("array lat2", c("rank=1", "shape=3", "sum=6")), list("array lon2", c("rank=1", "shape=3", "sum=6")), list("value radius", c("kind=FLOAT", "number=0.5")), list("value deg", c("kind=BOOL", "number=1"))))
+  mojolearn:::astro$haversine_distance(lat1 = typed_array(1, 0), lon1 = typed_array(1, 10), lat2 = typed_array(1, 20), lon2 = typed_array(1, 30), radius = 0.5, deg = FALSE)
+  check(last_record(), list(list("function astro.haversine_distance", character(0)), list("array lat1", c("rank=1", "shape=3", "sum=6")), list("array lon1", c("rank=1", "shape=3", "sum=36")), list("array lat2", c("rank=1", "shape=3", "sum=66")), list("array lon2", c("rank=1", "shape=3", "sum=96")), list("value radius", c("kind=FLOAT", "number=0.5")), list("value deg", c("kind=BOOL", "number=0"))))
 })
 
 test_that("astro.vincenty_inverse", {
-  mojolearn:::astro$vincenty_inverse(lat1 = typed_array(1), lon1 = typed_array(1), lat2 = typed_array(1), lon2 = typed_array(1), deg = TRUE, tol = 0.5, max_iter = 2L)
-  check(last_record(), list(list("function astro.vincenty_inverse", character(0)), list("array lat1", c("rank=1", "shape=3", "sum=6")), list("array lon1", c("rank=1", "shape=3", "sum=6")), list("array lat2", c("rank=1", "shape=3", "sum=6")), list("array lon2", c("rank=1", "shape=3", "sum=6")), list("value deg", c("kind=BOOL", "number=1")), list("value tol", c("kind=FLOAT", "number=0.5")), list("value max_iter", c("kind=INT", "integer=2"))))
+  mojolearn:::astro$vincenty_inverse(lat1 = typed_array(1, 0), lon1 = typed_array(1, 10), lat2 = typed_array(1, 20), lon2 = typed_array(1, 30), deg = FALSE, tol = 0.5, max_iter = 2L)
+  check(last_record(), list(list("function astro.vincenty_inverse", character(0)), list("array lat1", c("rank=1", "shape=3", "sum=6")), list("array lon1", c("rank=1", "shape=3", "sum=36")), list("array lat2", c("rank=1", "shape=3", "sum=66")), list("array lon2", c("rank=1", "shape=3", "sum=96")), list("value deg", c("kind=BOOL", "number=0")), list("value tol", c("kind=FLOAT", "number=0.5")), list("value max_iter", c("kind=INT", "integer=2"))))
 })
 
 test_that("astro.kepler_to_state", {
-  mojolearn:::astro$kepler_to_state(a = typed_array(1), ecc = typed_array(1), inc = typed_array(1), raan = typed_array(1), argp = typed_array(1), nu = typed_array(1), mu = 0.5, deg = TRUE)
-  check(last_record(), list(list("function astro.kepler_to_state", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("array ecc", c("rank=1", "shape=3", "sum=6")), list("array inc", c("rank=1", "shape=3", "sum=6")), list("array raan", c("rank=1", "shape=3", "sum=6")), list("array argp", c("rank=1", "shape=3", "sum=6")), list("array nu", c("rank=1", "shape=3", "sum=6")), list("value mu", c("kind=FLOAT", "number=0.5")), list("value deg", c("kind=BOOL", "number=1"))))
+  mojolearn:::astro$kepler_to_state(a = typed_array(1, 0), ecc = typed_array(1, 10), inc = typed_array(1, 20), raan = typed_array(1, 30), argp = typed_array(1, 40), nu = typed_array(1, 50), mu = 0.5, deg = TRUE)
+  check(last_record(), list(list("function astro.kepler_to_state", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("array ecc", c("rank=1", "shape=3", "sum=36")), list("array inc", c("rank=1", "shape=3", "sum=66")), list("array raan", c("rank=1", "shape=3", "sum=96")), list("array argp", c("rank=1", "shape=3", "sum=126")), list("array nu", c("rank=1", "shape=3", "sum=156")), list("value mu", c("kind=FLOAT", "number=0.5")), list("value deg", c("kind=BOOL", "number=1"))))
 })
 
 test_that("astro.state_to_kepler", {
-  mojolearn:::astro$state_to_kepler(r = typed_array(1), v = typed_array(1), mu = 0.5, deg = TRUE)
-  check(last_record(), list(list("function astro.state_to_kepler", character(0)), list("array r", c("rank=1", "shape=3", "sum=6")), list("array v", c("rank=1", "shape=3", "sum=6")), list("value mu", c("kind=FLOAT", "number=0.5")), list("value deg", c("kind=BOOL", "number=1"))))
+  mojolearn:::astro$state_to_kepler(r = typed_array(1, 0), v = typed_array(1, 10), mu = 0.5, deg = TRUE)
+  check(last_record(), list(list("function astro.state_to_kepler", character(0)), list("array r", c("rank=1", "shape=3", "sum=6")), list("array v", c("rank=1", "shape=3", "sum=36")), list("value mu", c("kind=FLOAT", "number=0.5")), list("value deg", c("kind=BOOL", "number=1"))))
 })
 
 test_that("astro.kepler_propagate", {
-  mojolearn:::astro$kepler_propagate(r0 = typed_array(1), v0 = typed_array(1), t = typed_array(1), mu = 0.5, newton_iterations = 2L)
-  check(last_record(), list(list("function astro.kepler_propagate", character(0)), list("array r0", c("rank=1", "shape=3", "sum=6")), list("array v0", c("rank=1", "shape=3", "sum=6")), list("array t", c("rank=1", "shape=3", "sum=6")), list("value mu", c("kind=FLOAT", "number=0.5")), list("value newton_iterations", c("kind=INT", "integer=2"))))
+  mojolearn:::astro$kepler_propagate(r0 = typed_array(1, 0), v0 = typed_array(1, 10), t = typed_array(1, 20), mu = 0.5, newton_iterations = 2L)
+  check(last_record(), list(list("function astro.kepler_propagate", character(0)), list("array r0", c("rank=1", "shape=3", "sum=6")), list("array v0", c("rank=1", "shape=3", "sum=36")), list("array t", c("rank=1", "shape=3", "sum=66")), list("value mu", c("kind=FLOAT", "number=0.5")), list("value newton_iterations", c("kind=INT", "integer=2"))))
 })
 
 test_that("astro.propagate_orbits", {
-  mojolearn:::astro$propagate_orbits(r0 = typed_array(1), v0 = typed_array(1), t_eval = typed_array(1), method = "a", t0 = 0.5, max_steps = 2L)
-  check(last_record(), list(list("function astro.propagate_orbits", character(0)), list("array r0", c("rank=1", "shape=3", "sum=6")), list("array v0", c("rank=1", "shape=3", "sum=6")), list("array t_eval", c("rank=1", "shape=3", "sum=6")), list("value method", c("kind=TEXT", "text=a")), list("value t0", c("kind=FLOAT", "number=0.5")), list("value max_steps", c("kind=INT", "integer=2"))))
+  mojolearn:::astro$propagate_orbits(r0 = typed_array(1, 0), v0 = typed_array(1, 10), t_eval = typed_array(1, 20), method = "a", t0 = 0.5, max_steps = 2L)
+  check(last_record(), list(list("function astro.propagate_orbits", character(0)), list("array r0", c("rank=1", "shape=3", "sum=6")), list("array v0", c("rank=1", "shape=3", "sum=36")), list("array t_eval", c("rank=1", "shape=3", "sum=66")), list("value method", c("kind=TEXT", "text=a")), list("value t0", c("kind=FLOAT", "number=0.5")), list("value max_steps", c("kind=INT", "integer=2"))))
 })
 
 test_that("bayes.rhat", {
-  mojolearn:::bayes$rhat(data = typed_array(1), method = "rank")
-  check(last_record(), list(list("function bayes.rhat", character(0)), list("array data", c("rank=1", "shape=3", "sum=6")), list("value method", c("kind=TEXT", "text=rank"))))
+  mojolearn:::bayes$rhat(data = typed_array(1, 0), method = "split")
+  check(last_record(), list(list("function bayes.rhat", character(0)), list("array data", c("rank=1", "shape=3", "sum=6")), list("value method", c("kind=TEXT", "text=split"))))
 })
 
 test_that("bayes.summary", {
-  mojolearn:::bayes$summary(data = typed_array(1))
+  mojolearn:::bayes$summary(data = typed_array(1, 0))
   check(last_record(), list(list("function bayes.summary", character(0)), list("array data", c("rank=1", "shape=3", "sum=6"))))
 })
 
 test_that("ecg.pan_tompkins_detect", {
-  mojolearn:::ecg$pan_tompkins_detect(sig = typed_array(2), fs = 0.5, lowcut = 0.5, order = 2L)
+  mojolearn:::ecg$pan_tompkins_detect(sig = typed_array(2, 0), fs = 0.5, lowcut = 0.5, order = 2L)
   check(last_record(), list(list("function ecg.pan_tompkins_detect", character(0)), list("array sig", c("rank=2", "shape=2x2", "sum=10")), list("value fs", c("kind=FLOAT", "number=0.5")), list("value lowcut", c("kind=FLOAT", "number=0.5")), list("value order", c("kind=INT", "integer=2"))))
 })
 
 test_that("ecg.correct_peaks", {
-  mojolearn:::ecg$correct_peaks(sig = typed_array(2), peak_inds = typed_array(2), search_radius = 2L, smooth_window_size = 2L, peak_dir = "up")
-  check(last_record(), list(list("function ecg.correct_peaks", character(0)), list("array sig", c("rank=2", "shape=2x2", "sum=10")), list("array peak_inds", c("rank=2", "shape=2x2", "sum=10")), list("value search_radius", c("kind=INT", "integer=2")), list("value smooth_window_size", c("kind=INT", "integer=2")), list("value peak_dir", c("kind=TEXT", "text=up"))))
+  mojolearn:::ecg$correct_peaks(sig = typed_array(2, 0), peak_inds = typed_array(2, 10), search_radius = 2L, smooth_window_size = 2L, peak_dir = "up")
+  check(last_record(), list(list("function ecg.correct_peaks", character(0)), list("array sig", c("rank=2", "shape=2x2", "sum=10")), list("array peak_inds", c("rank=2", "shape=2x2", "sum=50")), list("value search_radius", c("kind=INT", "integer=2")), list("value smooth_window_size", c("kind=INT", "integer=2")), list("value peak_dir", c("kind=TEXT", "text=up"))))
 })
 
 test_that("ecg.compare_annotations", {
-  mojolearn:::ecg$compare_annotations(ref_sample = typed_array(2), test_sample = typed_array(2), window_width = 2L)
-  check(last_record(), list(list("function ecg.compare_annotations", character(0)), list("array ref_sample", c("rank=2", "shape=2x2", "sum=10")), list("array test_sample", c("rank=2", "shape=2x2", "sum=10")), list("value window_width", c("kind=INT", "integer=2"))))
+  mojolearn:::ecg$compare_annotations(ref_sample = typed_array(2, 0), test_sample = typed_array(2, 10), window_width = 2L)
+  check(last_record(), list(list("function ecg.compare_annotations", character(0)), list("array ref_sample", c("rank=2", "shape=2x2", "sum=10")), list("array test_sample", c("rank=2", "shape=2x2", "sum=50")), list("value window_width", c("kind=INT", "integer=2"))))
 })
 
 test_that("ecg.calc_rr", {
-  mojolearn:::ecg$calc_rr(qrs_locs = typed_array(2), fs = 0.5, qrs_units = "samples")
-  check(last_record(), list(list("function ecg.calc_rr", character(0)), list("array qrs_locs", c("rank=2", "shape=2x2", "sum=10")), list("value fs", c("kind=FLOAT", "number=0.5")), list("value qrs_units", c("kind=TEXT", "text=samples"))))
+  mojolearn:::ecg$calc_rr(qrs_locs = typed_array(2, 0), fs = 0.5, qrs_units = "seconds")
+  check(last_record(), list(list("function ecg.calc_rr", character(0)), list("array qrs_locs", c("rank=2", "shape=2x2", "sum=10")), list("value fs", c("kind=FLOAT", "number=0.5")), list("value qrs_units", c("kind=TEXT", "text=seconds"))))
 })
 
 test_that("ecg.calc_mean_hr", {
-  mojolearn:::ecg$calc_mean_hr(rr = typed_array(2), fs = 0.5, rr_units = "samples")
-  check(last_record(), list(list("function ecg.calc_mean_hr", character(0)), list("array rr", c("rank=2", "shape=2x2", "sum=10")), list("value fs", c("kind=FLOAT", "number=0.5")), list("value rr_units", c("kind=TEXT", "text=samples"))))
+  mojolearn:::ecg$calc_mean_hr(rr = typed_array(2, 0), fs = 0.5, rr_units = "seconds")
+  check(last_record(), list(list("function ecg.calc_mean_hr", character(0)), list("array rr", c("rank=2", "shape=2x2", "sum=10")), list("value fs", c("kind=FLOAT", "number=0.5")), list("value rr_units", c("kind=TEXT", "text=seconds"))))
 })
 
 test_that("ecg.hrv_time_domain", {
-  mojolearn:::ecg$hrv_time_domain(qrs_locs = typed_array(2), fs = 0.5)
+  mojolearn:::ecg$hrv_time_domain(qrs_locs = typed_array(2, 0), fs = 0.5)
   check(last_record(), list(list("function ecg.hrv_time_domain", character(0)), list("array qrs_locs", c("rank=2", "shape=2x2", "sum=10")), list("value fs", c("kind=FLOAT", "number=0.5"))))
 })
 
 test_that("survival.add_covariate_to_timeline", {
-  mojolearn:::survival$add_covariate_to_timeline(long_form = typed_array(2), cv_id = typed_array(1), cv_time = typed_array(1), cv_values = typed_array(2), id_col = 2L, event_col = 2L, start_col = 2L, stop_col = 2L, add_enum = TRUE, cumulative_sum_prefix = "a", delay = 0.5)
-  check(last_record(), list(list("function survival.add_covariate_to_timeline", character(0)), list("array long_form", c("rank=2", "shape=2x2", "sum=10")), list("array cv_id", c("rank=1", "shape=3", "sum=6")), list("array cv_time", c("rank=1", "shape=3", "sum=6")), list("array cv_values", c("rank=2", "shape=2x2", "sum=10")), list("value id_col", c("kind=INT", "integer=2")), list("value event_col", c("kind=INT", "integer=2")), list("value start_col", c("kind=INT", "integer=2")), list("value stop_col", c("kind=INT", "integer=2")), list("value add_enum", c("kind=BOOL", "number=1")), list("value cumulative_sum_prefix", c("kind=TEXT", "text=a")), list("value delay", c("kind=FLOAT", "number=0.5"))))
+  mojolearn:::survival$add_covariate_to_timeline(long_form = typed_array(2, 0), cv_id = typed_array(1, 10), cv_time = typed_array(1, 20), cv_values = typed_array(2, 30), id_col = 2L, event_col = 2L, start_col = 2L, stop_col = 2L, add_enum = TRUE, cumulative_sum_prefix = "a", delay = 0.5)
+  check(last_record(), list(list("function survival.add_covariate_to_timeline", character(0)), list("array long_form", c("rank=2", "shape=2x2", "sum=10")), list("array cv_id", c("rank=1", "shape=3", "sum=36")), list("array cv_time", c("rank=1", "shape=3", "sum=66")), list("array cv_values", c("rank=2", "shape=2x2", "sum=130")), list("value id_col", c("kind=INT", "integer=2")), list("value event_col", c("kind=INT", "integer=2")), list("value start_col", c("kind=INT", "integer=2")), list("value stop_col", c("kind=INT", "integer=2")), list("value add_enum", c("kind=BOOL", "number=1")), list("value cumulative_sum_prefix", c("kind=TEXT", "text=a")), list("value delay", c("kind=FLOAT", "number=0.5"))))
 })
 
 test_that("survival.schoenfeld_residuals", {
-  mojolearn:::survival$schoenfeld_residuals(X = typed_array(2), start = typed_array(1), stop = typed_array(1), event = typed_array(1), params = typed_array(1), variance_matrix = typed_array(2), norm_mean = typed_array(1), norm_std = typed_array(1), weights = typed_array(1), ties = "efron")
-  check(last_record(), list(list("function survival.schoenfeld_residuals", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array start", c("rank=1", "shape=3", "sum=6")), list("array stop", c("rank=1", "shape=3", "sum=6")), list("array event", c("rank=1", "shape=3", "sum=6")), list("array params", c("rank=1", "shape=3", "sum=6")), list("array variance_matrix", c("rank=2", "shape=2x2", "sum=10")), list("array norm_mean", c("rank=1", "shape=3", "sum=6")), list("array norm_std", c("rank=1", "shape=3", "sum=6")), list("array weights", c("rank=1", "shape=3", "sum=6")), list("value ties", c("kind=TEXT", "text=efron"))))
+  mojolearn:::survival$schoenfeld_residuals(X = typed_array(2, 0), start = typed_array(1, 10), stop = typed_array(1, 20), event = typed_array(1, 30), params = typed_array(1, 40), variance_matrix = typed_array(2, 50), norm_mean = typed_array(1, 60), norm_std = typed_array(1, 70), weights = typed_array(1, 80), ties = "breslow")
+  check(last_record(), list(list("function survival.schoenfeld_residuals", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array start", c("rank=1", "shape=3", "sum=36")), list("array stop", c("rank=1", "shape=3", "sum=66")), list("array event", c("rank=1", "shape=3", "sum=96")), list("array params", c("rank=1", "shape=3", "sum=126")), list("array variance_matrix", c("rank=2", "shape=2x2", "sum=210")), list("array norm_mean", c("rank=1", "shape=3", "sum=186")), list("array norm_std", c("rank=1", "shape=3", "sum=216")), list("array weights", c("rank=1", "shape=3", "sum=246")), list("value ties", c("kind=TEXT", "text=breslow"))))
 })
 
 test_that("survival.survival_along_path", {
-  mojolearn:::survival$survival_along_path(path_id = typed_array(1), start = typed_array(1), stop = typed_array(1), X = typed_array(2), norm_mean = typed_array(1), params = typed_array(1), baseline_timeline = typed_array(1), baseline_cumulative_hazard = typed_array(2), times = typed_array(1), strata = typed_array(1))
-  check(last_record(), list(list("function survival.survival_along_path", character(0)), list("array path_id", c("rank=1", "shape=3", "sum=6")), list("array start", c("rank=1", "shape=3", "sum=6")), list("array stop", c("rank=1", "shape=3", "sum=6")), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array norm_mean", c("rank=1", "shape=3", "sum=6")), list("array params", c("rank=1", "shape=3", "sum=6")), list("array baseline_timeline", c("rank=1", "shape=3", "sum=6")), list("array baseline_cumulative_hazard", c("rank=2", "shape=2x2", "sum=10")), list("array times", c("rank=1", "shape=3", "sum=6")), list("array strata", c("rank=1", "shape=3", "sum=6"))))
+  mojolearn:::survival$survival_along_path(path_id = typed_array(1, 0), start = typed_array(1, 10), stop = typed_array(1, 20), X = typed_array(2, 30), norm_mean = typed_array(1, 40), params = typed_array(1, 50), baseline_timeline = typed_array(1, 60), baseline_cumulative_hazard = typed_array(2, 70), times = typed_array(1, 80), strata = typed_array(1, 90))
+  check(last_record(), list(list("function survival.survival_along_path", character(0)), list("array path_id", c("rank=1", "shape=3", "sum=6")), list("array start", c("rank=1", "shape=3", "sum=36")), list("array stop", c("rank=1", "shape=3", "sum=66")), list("array X", c("rank=2", "shape=2x2", "sum=130")), list("array norm_mean", c("rank=1", "shape=3", "sum=126")), list("array params", c("rank=1", "shape=3", "sum=156")), list("array baseline_timeline", c("rank=1", "shape=3", "sum=186")), list("array baseline_cumulative_hazard", c("rank=2", "shape=2x2", "sum=290")), list("array times", c("rank=1", "shape=3", "sum=246")), list("array strata", c("rank=1", "shape=3", "sum=276"))))
 })
 
 test_that("survival.concordance_index_time_varying", {
-  mojolearn:::survival$concordance_index_time_varying(start = typed_array(1), stop = typed_array(1), event = typed_array(1), predicted_scores = typed_array(1), strata = typed_array(1))
-  check(last_record(), list(list("function survival.concordance_index_time_varying", character(0)), list("array start", c("rank=1", "shape=3", "sum=6")), list("array stop", c("rank=1", "shape=3", "sum=6")), list("array event", c("rank=1", "shape=3", "sum=6")), list("array predicted_scores", c("rank=1", "shape=3", "sum=6")), list("array strata", c("rank=1", "shape=3", "sum=6"))))
+  mojolearn:::survival$concordance_index_time_varying(start = typed_array(1, 0), stop = typed_array(1, 10), event = typed_array(1, 20), predicted_scores = typed_array(1, 30), strata = typed_array(1, 40))
+  check(last_record(), list(list("function survival.concordance_index_time_varying", character(0)), list("array start", c("rank=1", "shape=3", "sum=6")), list("array stop", c("rank=1", "shape=3", "sum=36")), list("array event", c("rank=1", "shape=3", "sum=66")), list("array predicted_scores", c("rank=1", "shape=3", "sum=96")), list("array strata", c("rank=1", "shape=3", "sum=126"))))
 })
 
 test_that("survival.cox_elastic_net_path", {
-  mojolearn:::survival$cox_elastic_net_path(X = typed_array(2), durations = typed_array(1), event_observed = typed_array(1), n_alphas = 2L, alpha_min_ratio = 0.5, normalize = TRUE, ties = "efron")
-  check(last_record(), list(list("function survival.cox_elastic_net_path", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array durations", c("rank=1", "shape=3", "sum=6")), list("array event_observed", c("rank=1", "shape=3", "sum=6")), list("value n_alphas", c("kind=INT", "integer=2")), list("value alpha_min_ratio", c("kind=FLOAT", "number=0.5")), list("value normalize", c("kind=BOOL", "number=1")), list("value ties", c("kind=TEXT", "text=efron"))))
+  mojolearn:::survival$cox_elastic_net_path(X = typed_array(2, 0), durations = typed_array(1, 10), event_observed = typed_array(1, 20), n_alphas = 2L, alpha_min_ratio = 0.5, normalize = TRUE, ties = "efron")
+  check(last_record(), list(list("function survival.cox_elastic_net_path", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array durations", c("rank=1", "shape=3", "sum=36")), list("array event_observed", c("rank=1", "shape=3", "sum=66")), list("value n_alphas", c("kind=INT", "integer=2")), list("value alpha_min_ratio", c("kind=FLOAT", "number=0.5")), list("value normalize", c("kind=BOOL", "number=1")), list("value ties", c("kind=TEXT", "text=efron"))))
+})
+
+test_that("causal.trim_propensity", {
+  mojolearn:::causal$trim_propensity(propensity = typed_array(1, 0), method = "bounds")
+  check(last_record(), list(list("function causal.trim_propensity", character(0)), list("array propensity", c("rank=1", "shape=3", "sum=6")), list("value method", c("kind=TEXT", "text=bounds"))))
 })
 
 test_that("causal.perfect_uplift_curve", {
-  mojolearn:::causal$perfect_uplift_curve(y_true = typed_array(1), treatment = typed_array(1))
-  check(last_record(), list(list("function causal.perfect_uplift_curve", character(0)), list("array y_true", c("rank=1", "shape=3", "sum=6")), list("array treatment", c("rank=1", "shape=3", "sum=6"))))
+  mojolearn:::causal$perfect_uplift_curve(y_true = typed_array(1, 0), treatment = typed_array(1, 10))
+  check(last_record(), list(list("function causal.perfect_uplift_curve", character(0)), list("array y_true", c("rank=1", "shape=3", "sum=6")), list("array treatment", c("rank=1", "shape=3", "sum=36"))))
 })
 
 test_that("causal.perfect_qini_curve", {
-  mojolearn:::causal$perfect_qini_curve(y_true = typed_array(1), treatment = typed_array(1), negative_effect = TRUE)
-  check(last_record(), list(list("function causal.perfect_qini_curve", character(0)), list("array y_true", c("rank=1", "shape=3", "sum=6")), list("array treatment", c("rank=1", "shape=3", "sum=6")), list("value negative_effect", c("kind=BOOL", "number=1"))))
+  mojolearn:::causal$perfect_qini_curve(y_true = typed_array(1, 0), treatment = typed_array(1, 10), negative_effect = FALSE)
+  check(last_record(), list(list("function causal.perfect_qini_curve", character(0)), list("array y_true", c("rank=1", "shape=3", "sum=6")), list("array treatment", c("rank=1", "shape=3", "sum=36")), list("value negative_effect", c("kind=BOOL", "number=0"))))
 })
 
 test_that("causal.uplift_auc_score", {
-  mojolearn:::causal$uplift_auc_score(y_true = typed_array(1), uplift = typed_array(1), treatment = typed_array(1))
-  check(last_record(), list(list("function causal.uplift_auc_score", character(0)), list("array y_true", c("rank=1", "shape=3", "sum=6")), list("array uplift", c("rank=1", "shape=3", "sum=6")), list("array treatment", c("rank=1", "shape=3", "sum=6"))))
+  mojolearn:::causal$uplift_auc_score(y_true = typed_array(1, 0), uplift = typed_array(1, 10), treatment = typed_array(1, 20))
+  check(last_record(), list(list("function causal.uplift_auc_score", character(0)), list("array y_true", c("rank=1", "shape=3", "sum=6")), list("array uplift", c("rank=1", "shape=3", "sum=36")), list("array treatment", c("rank=1", "shape=3", "sum=66"))))
 })
 
 test_that("causal.qini_auc_score", {
-  mojolearn:::causal$qini_auc_score(y_true = typed_array(1), uplift = typed_array(1), treatment = typed_array(1), negative_effect = TRUE)
-  check(last_record(), list(list("function causal.qini_auc_score", character(0)), list("array y_true", c("rank=1", "shape=3", "sum=6")), list("array uplift", c("rank=1", "shape=3", "sum=6")), list("array treatment", c("rank=1", "shape=3", "sum=6")), list("value negative_effect", c("kind=BOOL", "number=1"))))
+  mojolearn:::causal$qini_auc_score(y_true = typed_array(1, 0), uplift = typed_array(1, 10), treatment = typed_array(1, 20), negative_effect = FALSE)
+  check(last_record(), list(list("function causal.qini_auc_score", character(0)), list("array y_true", c("rank=1", "shape=3", "sum=6")), list("array uplift", c("rank=1", "shape=3", "sum=36")), list("array treatment", c("rank=1", "shape=3", "sum=66")), list("value negative_effect", c("kind=BOOL", "number=0"))))
 })
 
 test_that("chem.read_smiles", {
-  mojolearn:::chem$read_smiles(smiles = typed_array(2))
+  mojolearn:::chem$read_smiles(smiles = typed_array(2, 0))
   check(last_record(), list(list("function chem.read_smiles", character(0)), list("array smiles", c("rank=2", "shape=2x2", "sum=10"))))
 })
 
 test_that("conformal.split_conformal_interval", {
-  mojolearn:::conformal$split_conformal_interval(y_pred = typed_array(1), y_conformalize = typed_array(1), y_pred_conformalize = typed_array(1), sigma = typed_array(1), conformity_score = "absolute", allow_infinite_bounds = TRUE)
-  check(last_record(), list(list("function conformal.split_conformal_interval", character(0)), list("array y_pred", c("rank=1", "shape=3", "sum=6")), list("array y_conformalize", c("rank=1", "shape=3", "sum=6")), list("array y_pred_conformalize", c("rank=1", "shape=3", "sum=6")), list("array sigma", c("rank=1", "shape=3", "sum=6")), list("value conformity_score", c("kind=TEXT", "text=absolute")), list("value allow_infinite_bounds", c("kind=BOOL", "number=1"))))
+  mojolearn:::conformal$split_conformal_interval(y_pred = typed_array(1, 0), y_conformalize = typed_array(1, 10), y_pred_conformalize = typed_array(1, 20), sigma = typed_array(1, 30), conformity_score = "residual_normalized", allow_infinite_bounds = TRUE)
+  check(last_record(), list(list("function conformal.split_conformal_interval", character(0)), list("array y_pred", c("rank=1", "shape=3", "sum=6")), list("array y_conformalize", c("rank=1", "shape=3", "sum=36")), list("array y_pred_conformalize", c("rank=1", "shape=3", "sum=66")), list("array sigma", c("rank=1", "shape=3", "sum=96")), list("value conformity_score", c("kind=TEXT", "text=residual_normalized")), list("value allow_infinite_bounds", c("kind=BOOL", "number=1"))))
 })
 
 test_that("conformal.split_conformal_set", {
-  mojolearn:::conformal$split_conformal_set(y_pred_proba = typed_array(2), y_conformalize = typed_array(1), y_pred_proba_conformalize = typed_array(2), conformity_score = "lac", k_reg = 2L, lambda_reg = 0.5)
-  check(last_record(), list(list("function conformal.split_conformal_set", character(0)), list("array y_pred_proba", c("rank=2", "shape=2x2", "sum=10")), list("array y_conformalize", c("rank=1", "shape=3", "sum=6")), list("array y_pred_proba_conformalize", c("rank=2", "shape=2x2", "sum=10")), list("value conformity_score", c("kind=TEXT", "text=lac")), list("value k_reg", c("kind=INT", "integer=2")), list("value lambda_reg", c("kind=FLOAT", "number=0.5"))))
+  mojolearn:::conformal$split_conformal_set(y_pred_proba = typed_array(2, 0), y_conformalize = typed_array(1, 10), y_pred_proba_conformalize = typed_array(2, 20), conformity_score = "aps", k_reg = 2L, lambda_reg = 0.5)
+  check(last_record(), list(list("function conformal.split_conformal_set", character(0)), list("array y_pred_proba", c("rank=2", "shape=2x2", "sum=10")), list("array y_conformalize", c("rank=1", "shape=3", "sum=36")), list("array y_pred_proba_conformalize", c("rank=2", "shape=2x2", "sum=90")), list("value conformity_score", c("kind=TEXT", "text=aps")), list("value k_reg", c("kind=INT", "integer=2")), list("value lambda_reg", c("kind=FLOAT", "number=0.5"))))
 })
 
 test_that("conformal.regression_mean_width_score", {
-  mojolearn:::conformal$regression_mean_width_score(y_intervals = typed_array(2))
+  mojolearn:::conformal$regression_mean_width_score(y_intervals = typed_array(2, 0))
   check(last_record(), list(list("function conformal.regression_mean_width_score", character(0)), list("array y_intervals", c("rank=2", "shape=2x2", "sum=10"))))
 })
 
@@ -218,37 +220,37 @@ test_that("conformal.conformal_folds", {
 })
 
 test_that("conformal.adaptive_conformal_interval", {
-  mojolearn:::conformal$adaptive_conformal_interval(y_true = typed_array(1), y_pred = typed_array(1), gamma = 0.5, window = 2L)
-  check(last_record(), list(list("function conformal.adaptive_conformal_interval", character(0)), list("array y_true", c("rank=1", "shape=3", "sum=6")), list("array y_pred", c("rank=1", "shape=3", "sum=6")), list("value gamma", c("kind=FLOAT", "number=0.5")), list("value window", c("kind=INT", "integer=2"))))
+  mojolearn:::conformal$adaptive_conformal_interval(y_true = typed_array(1, 0), y_pred = typed_array(1, 10), gamma = 0.5, window = 2L)
+  check(last_record(), list(list("function conformal.adaptive_conformal_interval", character(0)), list("array y_true", c("rank=1", "shape=3", "sum=6")), list("array y_pred", c("rank=1", "shape=3", "sum=36")), list("value gamma", c("kind=FLOAT", "number=0.5")), list("value window", c("kind=INT", "integer=2"))))
 })
 
 test_that("covariance.shrunk_covariance", {
-  mojolearn:::covariance$shrunk_covariance(emp_cov = typed_array(2), shrinkage = 0.5)
+  mojolearn:::covariance$shrunk_covariance(emp_cov = typed_array(2, 0), shrinkage = 0.5)
   check(last_record(), list(list("function covariance.shrunk_covariance", character(0)), list("array emp_cov", c("rank=2", "shape=2x2", "sum=10")), list("value shrinkage", c("kind=FLOAT", "number=0.5"))))
 })
 
 test_that("covariance.ledoit_wolf", {
-  mojolearn:::covariance$ledoit_wolf(X = typed_array(2), assume_centered = TRUE, block_size = 2L)
+  mojolearn:::covariance$ledoit_wolf(X = typed_array(2, 0), assume_centered = TRUE, block_size = 2L)
   check(last_record(), list(list("function covariance.ledoit_wolf", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("value assume_centered", c("kind=BOOL", "number=1")), list("value block_size", c("kind=INT", "integer=2"))))
 })
 
 test_that("covariance.ledoit_wolf_shrinkage", {
-  mojolearn:::covariance$ledoit_wolf_shrinkage(X = typed_array(2), assume_centered = TRUE, block_size = 2L)
+  mojolearn:::covariance$ledoit_wolf_shrinkage(X = typed_array(2, 0), assume_centered = TRUE, block_size = 2L)
   check(last_record(), list(list("function covariance.ledoit_wolf_shrinkage", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("value assume_centered", c("kind=BOOL", "number=1")), list("value block_size", c("kind=INT", "integer=2"))))
 })
 
 test_that("covariance.oas", {
-  mojolearn:::covariance$oas(X = typed_array(2), assume_centered = TRUE)
+  mojolearn:::covariance$oas(X = typed_array(2, 0), assume_centered = TRUE)
   check(last_record(), list(list("function covariance.oas", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("value assume_centered", c("kind=BOOL", "number=1"))))
 })
 
 test_that("covariance.log_likelihood", {
-  mojolearn:::covariance$log_likelihood(emp_cov = typed_array(2), precision = typed_array(2))
-  check(last_record(), list(list("function covariance.log_likelihood", character(0)), list("array emp_cov", c("rank=2", "shape=2x2", "sum=10")), list("array precision", c("rank=2", "shape=2x2", "sum=10"))))
+  mojolearn:::covariance$log_likelihood(emp_cov = typed_array(2, 0), precision = typed_array(2, 10))
+  check(last_record(), list(list("function covariance.log_likelihood", character(0)), list("array emp_cov", c("rank=2", "shape=2x2", "sum=10")), list("array precision", c("rank=2", "shape=2x2", "sum=50"))))
 })
 
 test_that("cross_vendor.ordered_fold", {
-  mojolearn:::cross_vendor$ordered_fold(prefix = typed_array(1))
+  mojolearn:::cross_vendor$ordered_fold(prefix = typed_array(1, 0))
   check(last_record(), list(list("function cross_vendor.ordered_fold", character(0)), list("array prefix", c("rank=1", "shape=3", "sum=6"))))
 })
 
@@ -257,24 +259,19 @@ test_that("cross_vendor.trainer_state_hash", {
   check(last_record(), list(list("function cross_vendor.trainer_state_hash", character(0)), list("value trainer", c("kind=ESTIMATOR"))))
 })
 
-test_that("lu_solve", {
-  mojolearn:::lu_solve(b = typed_array(1), lu = typed_array(2), lu_and_piv = 2L)
-  check(last_record(), list(list("function lu_solve", character(0)), list("array lu", c("rank=2", "shape=2x2", "sum=10")), list("array b", c("rank=1", "shape=3", "sum=6")), list("value lu_and_piv", c("kind=INT", "integer=2"))))
-})
-
 test_that("lstsq", {
-  mojolearn:::lstsq(a = typed_array(2), b = typed_array(1), rcond = 0.5)
-  check(last_record(), list(list("function lstsq", character(0)), list("array a", c("rank=2", "shape=2x2", "sum=10")), list("array b", c("rank=1", "shape=3", "sum=6")), list("value rcond", c("kind=FLOAT", "number=0.5"))))
+  mojolearn:::lstsq(a = typed_array(2, 0), b = typed_array(1, 10), rcond = 0.5)
+  check(last_record(), list(list("function lstsq", character(0)), list("array a", c("rank=2", "shape=2x2", "sum=10")), list("array b", c("rank=1", "shape=3", "sum=36")), list("value rcond", c("kind=FLOAT", "number=0.5"))))
 })
 
 test_that("randomized_svd", {
-  mojolearn:::randomized_svd(M = typed_array(2), n_components = 2L, n_oversamples = 2L, power_iteration_normalizer = "auto", flip_sign = TRUE)
-  check(last_record(), list(list("function randomized_svd", character(0)), list("array M", c("rank=2", "shape=2x2", "sum=10")), list("value n_components", c("kind=INT", "integer=2")), list("value n_oversamples", c("kind=INT", "integer=2")), list("value power_iteration_normalizer", c("kind=TEXT", "text=auto")), list("value flip_sign", c("kind=BOOL", "number=1"))))
+  mojolearn:::randomized_svd(M = typed_array(2, 0), n_components = 2L, n_oversamples = 2L, power_iteration_normalizer = "QR", flip_sign = FALSE)
+  check(last_record(), list(list("function randomized_svd", character(0)), list("array M", c("rank=2", "shape=2x2", "sum=10")), list("value n_components", c("kind=INT", "integer=2")), list("value n_oversamples", c("kind=INT", "integer=2")), list("value power_iteration_normalizer", c("kind=TEXT", "text=QR")), list("value flip_sign", c("kind=BOOL", "number=0"))))
 })
 
 test_that("sparse_encode", {
-  mojolearn:::sparse_encode(X = typed_array(2), dictionary = typed_array(2), init = typed_array(2), algorithm = "lasso_lars", n_nonzero_coefs = 2L, alpha = 0.5, copy_cov = TRUE)
-  check(last_record(), list(list("function sparse_encode", character(0)), list("array init", c("rank=2", "shape=2x2", "sum=10")), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array dictionary", c("rank=2", "shape=2x2", "sum=10")), list("value algorithm", c("kind=TEXT", "text=lasso_lars")), list("value n_nonzero_coefs", c("kind=INT", "integer=2")), list("value alpha", c("kind=FLOAT", "number=0.5")), list("value copy_cov", c("kind=BOOL", "number=1"))))
+  mojolearn:::sparse_encode(X = typed_array(2, 0), dictionary = typed_array(2, 10), init = typed_array(2, 20), algorithm = "lasso_cd", n_nonzero_coefs = 2L, alpha = 0.5, copy_cov = FALSE)
+  check(last_record(), list(list("function sparse_encode", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array dictionary", c("rank=2", "shape=2x2", "sum=50")), list("array init", c("rank=2", "shape=2x2", "sum=90")), list("value algorithm", c("kind=TEXT", "text=lasso_cd")), list("value n_nonzero_coefs", c("kind=INT", "integer=2")), list("value alpha", c("kind=FLOAT", "number=0.5")), list("value copy_cov", c("kind=BOOL", "number=0"))))
 })
 
 test_that("ensemble.catboost_auto_learning_rate", {
@@ -283,13 +280,13 @@ test_that("ensemble.catboost_auto_learning_rate", {
 })
 
 test_that("fft.fft", {
-  mojolearn:::fft_fns$fft(a = typed_array(1), out = typed_array(1), n = 2L, norm = "backward", pairs = TRUE)
-  check(last_record(), list(list("function fft.fft", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("array out", c("rank=1", "shape=3", "sum=6")), list("value n", c("kind=INT", "integer=2")), list("value norm", c("kind=TEXT", "text=backward")), list("value pairs", c("kind=BOOL", "number=1"))))
+  mojolearn:::fft_fns$fft(a = typed_array(1, 0), out = typed_array(1, 10), n = 2L, norm = "backward", pairs = TRUE)
+  check(last_record(), list(list("function fft.fft", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("array out", c("rank=1", "shape=3", "sum=36")), list("value n", c("kind=INT", "integer=2")), list("value norm", c("kind=TEXT", "text=backward")), list("value pairs", c("kind=BOOL", "number=1"))))
 })
 
 test_that("fft.fftn", {
-  mojolearn:::fft_fns$fftn(a = typed_array(1), out = typed_array(1), norm = "backward", pairs = TRUE)
-  check(last_record(), list(list("function fft.fftn", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("array out", c("rank=1", "shape=3", "sum=6")), list("value norm", c("kind=TEXT", "text=backward")), list("value pairs", c("kind=BOOL", "number=1"))))
+  mojolearn:::fft_fns$fftn(a = typed_array(1, 0), out = typed_array(1, 10), norm = "backward", pairs = TRUE)
+  check(last_record(), list(list("function fft.fftn", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("array out", c("rank=1", "shape=3", "sum=36")), list("value norm", c("kind=TEXT", "text=backward")), list("value pairs", c("kind=BOOL", "number=1"))))
 })
 
 test_that("fft.fftfreq", {
@@ -298,43 +295,43 @@ test_that("fft.fftfreq", {
 })
 
 test_that("standard_bins", {
-  mojolearn:::standard_bins(pos = typed_array(2), dim = 2L, latlon = TRUE, mesh_type = "a", max_dist = 0.5)
-  check(last_record(), list(list("function standard_bins", character(0)), list("array pos", c("rank=2", "shape=2x2", "sum=10")), list("value dim", c("kind=INT", "integer=2")), list("value latlon", c("kind=BOOL", "number=1")), list("value mesh_type", c("kind=TEXT", "text=a")), list("value max_dist", c("kind=FLOAT", "number=0.5"))))
+  mojolearn:::standard_bins(pos = typed_array(2, 0), dim = 3L, latlon = TRUE, mesh_type = "a", max_dist = 0.5)
+  check(last_record(), list(list("function standard_bins", character(0)), list("array pos", c("rank=2", "shape=2x2", "sum=10")), list("value dim", c("kind=INT", "integer=3")), list("value latlon", c("kind=BOOL", "number=1")), list("value mesh_type", c("kind=TEXT", "text=a")), list("value max_dist", c("kind=FLOAT", "number=0.5"))))
 })
 
 test_that("connected_components", {
-  mojolearn:::connected_components(A = typed_array(2), connection = "weak")
-  check(last_record(), list(list("function connected_components", character(0)), list("array A", c("rank=2", "shape=2x2", "sum=10")), list("value connection", c("kind=TEXT", "text=weak"))))
+  mojolearn:::connected_components(A = typed_array(2, 0), connection = "strong")
+  check(last_record(), list(list("function connected_components", character(0)), list("array A", c("rank=2", "shape=2x2", "sum=10")), list("value connection", c("kind=TEXT", "text=strong"))))
 })
 
 test_that("tanimoto_similarity", {
-  mojolearn:::tanimoto_similarity(X = typed_array(2), Y = typed_array(2))
-  check(last_record(), list(list("function tanimoto_similarity", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array Y", c("rank=2", "shape=2x2", "sum=10"))))
+  mojolearn:::tanimoto_similarity(X = typed_array(2, 0), Y = typed_array(2, 10))
+  check(last_record(), list(list("function tanimoto_similarity", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array Y", c("rank=2", "shape=2x2", "sum=50"))))
 })
 
 test_that("fingerprint_distances", {
-  mojolearn:::fingerprint_distances(X = typed_array(2), Y = typed_array(2), metric = "tanimoto")
-  check(last_record(), list(list("function fingerprint_distances", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array Y", c("rank=2", "shape=2x2", "sum=10")), list("value metric", c("kind=TEXT", "text=tanimoto"))))
+  mojolearn:::fingerprint_distances(X = typed_array(2, 0), Y = typed_array(2, 10), metric = "jaccard")
+  check(last_record(), list(list("function fingerprint_distances", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array Y", c("rank=2", "shape=2x2", "sum=50")), list("value metric", c("kind=TEXT", "text=jaccard"))))
 })
 
 test_that("spatial_neighbors", {
-  mojolearn:::spatial_neighbors(coords = typed_array(2), coord_type = "generic", n_neighs = 2L, delaunay = TRUE, percentile = 0.5)
+  mojolearn:::spatial_neighbors(coords = typed_array(2, 0), coord_type = "generic", n_neighs = 2L, delaunay = TRUE, percentile = 0.5)
   check(last_record(), list(list("function spatial_neighbors", character(0)), list("array coords", c("rank=2", "shape=2x2", "sum=10")), list("value coord_type", c("kind=TEXT", "text=generic")), list("value n_neighs", c("kind=INT", "integer=2")), list("value delaunay", c("kind=BOOL", "number=1")), list("value percentile", c("kind=FLOAT", "number=0.5"))))
 })
 
 test_that("spatial_autocorr", {
-  mojolearn:::spatial_autocorr(X = typed_array(2), connectivities = typed_array(2), genes = typed_array(1), transformation = TRUE, n_perms = 2L, corr_method = "fdr_bh")
-  check(last_record(), list(list("function spatial_autocorr", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array connectivities", c("rank=2", "shape=2x2", "sum=10")), list("array genes", c("rank=1", "shape=3", "sum=6")), list("value transformation", c("kind=BOOL", "number=1")), list("value n_perms", c("kind=INT", "integer=2")), list("value corr_method", c("kind=TEXT", "text=fdr_bh"))))
+  mojolearn:::spatial_autocorr(X = typed_array(2, 0), connectivities = typed_array(2, 10), genes = typed_array(1, 20), transformation = FALSE, n_perms = 2L, corr_method = "bonferroni")
+  check(last_record(), list(list("function spatial_autocorr", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array connectivities", c("rank=2", "shape=2x2", "sum=50")), list("array genes", c("rank=1", "shape=3", "sum=66")), list("value transformation", c("kind=BOOL", "number=0")), list("value n_perms", c("kind=INT", "integer=2")), list("value corr_method", c("kind=TEXT", "text=bonferroni"))))
 })
 
 test_that("ripley", {
-  mojolearn:::ripley(coords = typed_array(2), clusters = typed_array(1), support = typed_array(1), metric = "euclidean", n_neigh = 2L, max_dist = 0.5)
-  check(last_record(), list(list("function ripley", character(0)), list("array coords", c("rank=2", "shape=2x2", "sum=10")), list("array clusters", c("rank=1", "shape=3", "sum=6")), list("array support", c("rank=1", "shape=3", "sum=6")), list("value metric", c("kind=TEXT", "text=euclidean")), list("value n_neigh", c("kind=INT", "integer=2")), list("value max_dist", c("kind=FLOAT", "number=0.5"))))
+  mojolearn:::ripley(coords = typed_array(2, 0), clusters = typed_array(1, 10), support = typed_array(1, 20), n_neigh = 3L, max_dist = 0.5, edge_correction = "none")
+  check(last_record(), list(list("function ripley", character(0)), list("array coords", c("rank=2", "shape=2x2", "sum=10")), list("array clusters", c("rank=1", "shape=3", "sum=36")), list("array support", c("rank=1", "shape=3", "sum=66")), list("value n_neigh", c("kind=INT", "integer=3")), list("value max_dist", c("kind=FLOAT", "number=0.5")), list("value edge_correction", c("kind=TEXT", "text=none"))))
 })
 
 test_that("co_occurrence", {
-  mojolearn:::co_occurrence(coords = typed_array(2), clusters = typed_array(1), n_splits = 2L, backend = "a", show_progress_bar = TRUE)
-  check(last_record(), list(list("function co_occurrence", character(0)), list("array coords", c("rank=2", "shape=2x2", "sum=10")), list("array clusters", c("rank=1", "shape=3", "sum=6")), list("value n_splits", c("kind=INT", "integer=2")), list("value backend", c("kind=TEXT", "text=a")), list("value show_progress_bar", c("kind=BOOL", "number=1"))))
+  mojolearn:::co_occurrence(coords = typed_array(2, 0), clusters = typed_array(1, 10), n_splits = 2L, backend = "a", show_progress_bar = FALSE)
+  check(last_record(), list(list("function co_occurrence", character(0)), list("array coords", c("rank=2", "shape=2x2", "sum=10")), list("array clusters", c("rank=1", "shape=3", "sum=36")), list("value n_splits", c("kind=INT", "integer=2")), list("value backend", c("kind=TEXT", "text=a")), list("value show_progress_bar", c("kind=BOOL", "number=0"))))
 })
 
 test_that("host_model", {
@@ -343,13 +340,13 @@ test_that("host_model", {
 })
 
 test_that("host_predict", {
-  mojolearn:::host_predict(X = typed_array(2), path = "a")
+  mojolearn:::host_predict(X = typed_array(2, 0), path = "a")
   check(last_record(), list(list("function host_predict", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("value path", c("kind=TEXT", "text=a"))))
 })
 
 test_that("image.map_coordinates", {
-  mojolearn:::image_fns$map_coordinates(input = typed_array(1), coordinates = typed_array(1), order = 2L, cval = 0.5, prefilter = TRUE)
-  check(last_record(), list(list("function image.map_coordinates", character(0)), list("array input", c("rank=1", "shape=3", "sum=6")), list("array coordinates", c("rank=1", "shape=3", "sum=6")), list("value order", c("kind=INT", "integer=2")), list("value cval", c("kind=FLOAT", "number=0.5")), list("value prefilter", c("kind=BOOL", "number=1"))))
+  mojolearn:::image_fns$map_coordinates(input = typed_array(1, 0), coordinates = typed_array(1, 10), order = 2L, cval = 0.5, prefilter = FALSE)
+  check(last_record(), list(list("function image.map_coordinates", character(0)), list("array input", c("rank=1", "shape=3", "sum=6")), list("array coordinates", c("rank=1", "shape=3", "sum=36")), list("value order", c("kind=INT", "integer=2")), list("value cval", c("kind=FLOAT", "number=0.5")), list("value prefilter", c("kind=BOOL", "number=0"))))
 })
 
 test_that("IVFPQIndex", {
@@ -363,18 +360,18 @@ test_that("CagraIndex", {
 })
 
 test_that("CoxTimeVaryingFitter", {
-  m <- mojolearn:::cox_time_varying_fitter(alpha = 0.5, strata = 2L, ties = "efron")
-  check(last_record(), list(list("construct CoxTimeVaryingFitter", character(0)), list("value alpha", c("kind=FLOAT", "number=0.5")), list("value strata", c("kind=INT", "integer=2")), list("value ties", c("kind=TEXT", "text=efron"))))
+  m <- mojolearn:::cox_time_varying_fitter(alpha = 0.5, strata = 2L, ties = "breslow")
+  check(last_record(), list(list("construct CoxTimeVaryingFitter", character(0)), list("value alpha", c("kind=FLOAT", "number=0.5")), list("value strata", c("kind=INT", "integer=2")), list("value ties", c("kind=TEXT", "text=breslow"))))
 })
 
 test_that("ComBat", {
-  m <- mojolearn:::com_bat(batch_col = 2L, eb = TRUE, ref_batch = 0.5)
-  check(last_record(), list(list("construct ComBat", character(0)), list("value batch_col", c("kind=INT", "integer=2")), list("value eb", c("kind=BOOL", "number=1")), list("value ref_batch", c("kind=FLOAT", "number=0.5"))))
+  m <- mojolearn:::com_bat(batch_col = 2L, eb = FALSE, ref_batch = 0.5)
+  check(last_record(), list(list("construct ComBat", character(0)), list("value batch_col", c("kind=INT", "integer=2")), list("value eb", c("kind=BOOL", "number=0")), list("value ref_batch", c("kind=FLOAT", "number=0.5"))))
 })
 
 test_that("LogisticRegressionPropensityModel", {
-  m <- mojolearn:::logistic_regression_propensity_model(C = 0.5, penalty = "a", max_iter = 2L, fit_intercept = TRUE)
-  check(last_record(), list(list("construct LogisticRegressionPropensityModel", character(0)), list("value C", c("kind=FLOAT", "number=0.5")), list("value penalty", c("kind=TEXT", "text=a")), list("value max_iter", c("kind=INT", "integer=2")), list("value fit_intercept", c("kind=BOOL", "number=1"))))
+  m <- mojolearn:::logistic_regression_propensity_model(C = 0.5, penalty = "a", max_iter = 2L, fit_intercept = FALSE)
+  check(last_record(), list(list("construct LogisticRegressionPropensityModel", character(0)), list("value C", c("kind=FLOAT", "number=0.5")), list("value penalty", c("kind=TEXT", "text=a")), list("value max_iter", c("kind=INT", "integer=2")), list("value fit_intercept", c("kind=BOOL", "number=0"))))
 })
 
 test_that("IPWEstimator", {
@@ -398,18 +395,18 @@ test_that("Cholesky", {
 })
 
 test_that("TransformedTargetRegressor", {
-  m <- mojolearn:::transformed_target_regressor(check_inverse = TRUE)
-  check(last_record(), list(list("construct TransformedTargetRegressor", character(0)), list("value check_inverse", c("kind=BOOL", "number=1"))))
+  m <- mojolearn:::transformed_target_regressor(check_inverse = FALSE)
+  check(last_record(), list(list("construct TransformedTargetRegressor", character(0)), list("value check_inverse", c("kind=BOOL", "number=0"))))
 })
 
 test_that("SplitConformalRegressor", {
-  m <- mojolearn:::split_conformal_regressor(conformity_score = "absolute", prefit = TRUE, n_jobs = 2L)
-  check(last_record(), list(list("construct SplitConformalRegressor", character(0)), list("value conformity_score", c("kind=TEXT", "text=absolute")), list("value prefit", c("kind=BOOL", "number=1")), list("value n_jobs", c("kind=INT", "integer=2"))))
+  m <- mojolearn:::split_conformal_regressor(conformity_score = "residual_normalized", prefit = FALSE, n_jobs = 2L)
+  check(last_record(), list(list("construct SplitConformalRegressor", character(0)), list("value conformity_score", c("kind=TEXT", "text=residual_normalized")), list("value prefit", c("kind=BOOL", "number=0")), list("value n_jobs", c("kind=INT", "integer=2"))))
 })
 
 test_that("CrossConformalRegressor", {
-  m <- mojolearn:::cross_conformal_regressor(conformity_score = "absolute", cv = 2L)
-  check(last_record(), list(list("construct CrossConformalRegressor", character(0)), list("value conformity_score", c("kind=TEXT", "text=absolute")), list("value cv", c("kind=INT", "integer=2"))))
+  m <- mojolearn:::cross_conformal_regressor(conformity_score = "residual_normalized", cv = 2L)
+  check(last_record(), list(list("construct CrossConformalRegressor", character(0)), list("value conformity_score", c("kind=TEXT", "text=residual_normalized")), list("value cv", c("kind=INT", "integer=2"))))
 })
 
 test_that("ConformalizedQuantileRegressor", {
@@ -418,13 +415,13 @@ test_that("ConformalizedQuantileRegressor", {
 })
 
 test_that("StudentTCopula", {
-  m <- mojolearn:::student_t_copula(df = 0.5, k_dim = 2L)
-  check(last_record(), list(list("construct StudentTCopula", character(0)), list("value df", c("kind=FLOAT", "number=0.5")), list("value k_dim", c("kind=INT", "integer=2"))))
+  m <- mojolearn:::student_t_copula(df = 0.5, k_dim = 3L)
+  check(last_record(), list(list("construct StudentTCopula", character(0)), list("value df", c("kind=FLOAT", "number=0.5")), list("value k_dim", c("kind=INT", "integer=3"))))
 })
 
 test_that("LedoitWolf", {
-  m <- mojolearn:::ledoit_wolf(store_precision = TRUE, block_size = 2L)
-  check(last_record(), list(list("construct LedoitWolf", character(0)), list("value store_precision", c("kind=BOOL", "number=1")), list("value block_size", c("kind=INT", "integer=2"))))
+  m <- mojolearn:::ledoit_wolf(store_precision = FALSE, block_size = 2L)
+  check(last_record(), list(list("construct LedoitWolf", character(0)), list("value store_precision", c("kind=BOOL", "number=0")), list("value block_size", c("kind=INT", "integer=2"))))
 })
 
 test_that("Coordinator", {
@@ -433,8 +430,8 @@ test_that("Coordinator", {
 })
 
 test_that("QuadraticDiscriminantAnalysis", {
-  m <- mojolearn:::quadratic_discriminant_analysis(solver = "svd", reg_param = 0.5, store_covariance = TRUE)
-  check(last_record(), list(list("construct QuadraticDiscriminantAnalysis", character(0)), list("value solver", c("kind=TEXT", "text=svd")), list("value reg_param", c("kind=FLOAT", "number=0.5")), list("value store_covariance", c("kind=BOOL", "number=1"))))
+  m <- mojolearn:::quadratic_discriminant_analysis(solver = "eigen", reg_param = 0.5, store_covariance = TRUE)
+  check(last_record(), list(list("construct QuadraticDiscriminantAnalysis", character(0)), list("value solver", c("kind=TEXT", "text=eigen")), list("value reg_param", c("kind=FLOAT", "number=0.5")), list("value store_covariance", c("kind=BOOL", "number=1"))))
 })
 
 test_that("ImportedTreeModel", {
@@ -443,8 +440,8 @@ test_that("ImportedTreeModel", {
 })
 
 test_that("RealSHT", {
-  m <- mojolearn:::real_sht(nlat = 2L, nlon = 2L, lmax = 2L, grid = "equiangular", csphase = TRUE)
-  check(last_record(), list(list("construct RealSHT", character(0)), list("value nlat", c("kind=INT", "integer=2")), list("value nlon", c("kind=INT", "integer=2")), list("value lmax", c("kind=INT", "integer=2")), list("value grid", c("kind=TEXT", "text=equiangular")), list("value csphase", c("kind=BOOL", "number=1"))))
+  m <- mojolearn:::real_sht(nlat = 2L, nlon = 2L, lmax = 2L, grid = "legendre-gauss", csphase = FALSE)
+  check(last_record(), list(list("construct RealSHT", character(0)), list("value nlat", c("kind=INT", "integer=2")), list("value nlon", c("kind=INT", "integer=2")), list("value lmax", c("kind=INT", "integer=2")), list("value grid", c("kind=TEXT", "text=legendre-gauss")), list("value csphase", c("kind=BOOL", "number=0"))))
 })
 
 test_that("HostGBDT", {
@@ -498,8 +495,8 @@ test_that("ExponentialLR", {
 })
 
 test_that("OneCycleLR", {
-  m <- mojolearn:::one_cycle_lr(max_lr = 0.5, total_steps = 2L, pct_start = 0.5, anneal_strategy = "cos", three_phase = TRUE)
-  check(last_record(), list(list("construct OneCycleLR", character(0)), list("value max_lr", c("kind=FLOAT", "number=0.5")), list("value total_steps", c("kind=INT", "integer=2")), list("value pct_start", c("kind=FLOAT", "number=0.5")), list("value anneal_strategy", c("kind=TEXT", "text=cos")), list("value three_phase", c("kind=BOOL", "number=1"))))
+  m <- mojolearn:::one_cycle_lr(max_lr = 0.5, total_steps = 2L, pct_start = 0.5, anneal_strategy = "linear", three_phase = TRUE)
+  check(last_record(), list(list("construct OneCycleLR", character(0)), list("value max_lr", c("kind=FLOAT", "number=0.5")), list("value total_steps", c("kind=INT", "integer=2")), list("value pct_start", c("kind=FLOAT", "number=0.5")), list("value anneal_strategy", c("kind=TEXT", "text=linear")), list("value three_phase", c("kind=BOOL", "number=1"))))
 })
 
 test_that("ConstantLR", {
@@ -513,18 +510,18 @@ test_that("WarmupLinearLR", {
 })
 
 test_that("BatchSource", {
-  m <- mojolearn:::batch_source(path = "a", batch_size = 2L, target = "a", shuffle = TRUE, seed = 2L)
-  check(last_record(), list(list("construct BatchSource", character(0)), list("value path", c("kind=TEXT", "text=a")), list("value batch_size", c("kind=INT", "integer=2")), list("value target", c("kind=TEXT", "text=a")), list("value shuffle", c("kind=BOOL", "number=1")), list("value seed", c("kind=INT", "integer=2"))))
+  m <- mojolearn:::batch_source(path = "a", batch_size = 2L, target = "a", shuffle = FALSE, seed = 2L)
+  check(last_record(), list(list("construct BatchSource", character(0)), list("value path", c("kind=TEXT", "text=a")), list("value batch_size", c("kind=INT", "integer=2")), list("value target", c("kind=TEXT", "text=a")), list("value shuffle", c("kind=BOOL", "number=0")), list("value seed", c("kind=INT", "integer=2"))))
 })
 
 test_that("Sobol", {
-  m <- mojolearn:::sobol(d = 2L, scramble = TRUE, bits = 2L, optimization = "a")
-  check(last_record(), list(list("construct Sobol", character(0)), list("value d", c("kind=INT", "integer=2")), list("value scramble", c("kind=BOOL", "number=1")), list("value bits", c("kind=INT", "integer=2")), list("value optimization", c("kind=TEXT", "text=a"))))
+  m <- mojolearn:::sobol(d = 2L, scramble = FALSE, bits = 2L, optimization = "a")
+  check(last_record(), list(list("construct Sobol", character(0)), list("value d", c("kind=INT", "integer=2")), list("value scramble", c("kind=BOOL", "number=0")), list("value bits", c("kind=INT", "integer=2")), list("value optimization", c("kind=TEXT", "text=a"))))
 })
 
 test_that("Halton", {
-  m <- mojolearn:::halton(d = 2L, scramble = TRUE, optimization = "a")
-  check(last_record(), list(list("construct Halton", character(0)), list("value d", c("kind=INT", "integer=2")), list("value scramble", c("kind=BOOL", "number=1")), list("value optimization", c("kind=TEXT", "text=a"))))
+  m <- mojolearn:::halton(d = 2L, scramble = FALSE, optimization = "a")
+  check(last_record(), list(list("construct Halton", character(0)), list("value d", c("kind=INT", "integer=2")), list("value scramble", c("kind=BOOL", "number=0")), list("value optimization", c("kind=TEXT", "text=a"))))
 })
 
 test_that("LeavePOut", {

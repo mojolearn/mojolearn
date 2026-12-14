@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // THE LIGHT FORMS TEST of the Go adapter (lane w18-stub, 2026-12-12): the adapter linked against the STUB core library
-// (src/capi/tests/stub/mojolearn_stub.c, built by tools/ops/adapter_forms.sh into a directory of its own; the link goes
+// (src/capi/tests/stand_in/, the Mojo stand-in, built by tools/ops/adapter_forms.sh into a directory of its own; the link goes
 // through mojolearn_env.sh's MOJOLEARN_LIB_DIR as for the real library). No estimator math, no fixture: what the adapter
 // SENDS is checked in the stub's record of the call (stub.echo's TEXT output; cgo is not available in a test file, so
 // the record is read through the adapter's own function path), what it READS in the canned answers of the stub's

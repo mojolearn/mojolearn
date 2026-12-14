@@ -54,11 +54,13 @@ named-slot fetch and three compares. Serial by nature (one result per call); the
 from std.memory import alloc, unsafe_memcpy
 from std.atomic import Atomic  # lane interchange: the result's holders word (`result_hold` / `result_drop`)
 from std.sys.info import size_of
-from core.member_abi import (
+# (the dtype words from their leaf, core/member_dtypes.mojo, 2026-12-14: the same names core/member_abi.mojo re-exports;
+# this store then compiles none of the member ABI's tables)
+from core.member_dtypes import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_C64, MEMBER_C128, MEMBER_ESTIMATOR,
 )
-from core.member_abi import MEMBER_BOOL  # lane thin3-core: a bool field read column-major
-from core.member_abi import MEMBER_DATETIME, MEMBER_TIMEDELTA  # lane w8-core: tick fields read as their int64 ticks
+from core.member_dtypes import MEMBER_BOOL  # lane thin3-core: a bool field read column-major
+from core.member_dtypes import MEMBER_DATETIME, MEMBER_TIMEDELTA  # lane w8-core: tick fields read as their int64 ticks
 from core.member_convert import member_convert
 from core.host_parallel import host_parallelize  # lane thin2-core (row 37): the column-major N-d read
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk

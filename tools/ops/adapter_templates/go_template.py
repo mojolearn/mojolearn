@@ -75,6 +75,7 @@ import re
 
 from adapter_templates import names as naming
 from adapter_templates import plan
+from adapter_templates import forms_expect
 
 LANG = "go"
 PKG = "go/mojolearn"
@@ -2940,7 +2941,7 @@ def forms_typed_go(plans):
     generated constructor per distinct signature shape (plan.forms_cases, of what this template wrote: FORMS), each
     called with plain values over the stub library and its record (stub.last) checked."""
     cases = plan.forms_cases(plans, lambda c: c["path"] in FORMS["functions"],
-                             lambda c: c["name"] in FORMS["estimators"])
+                             lambda c: c["name"] in FORMS["estimators"], language=LANG)
     state = FORMS["estimators"].get(plan.FORMS_STATE_CLASS)
     out = ["//go:build mojolearn_stub_forms", "",
            "// SPDX-License-Identifier: Apache-2.0", "//",
@@ -2952,19 +2953,19 @@ def forms_typed_go(plans):
            "// shapes and sums, and each value's kind and value.",
            "package mojolearn", "", 'import (', '\t"strings"', '\t"testing"', ')', "",
            "type typedLine struct {", "\thead  string", "\tparts []string", "}", "",
-           "func typedArray(rank int) Array {", "\tif rank == 2 {", "\t\tm := NewMatrix[float64](2, 2)",
-           "\t\tcopy(m.Data, []float64{1, 2, 3, 4})", "\t\treturn m", "\t}",
-           "\treturn Vector([]float64{1, 2, 3})", "}", "",
+           "// (expected_calls.json \"array_data\": array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)",
+           "func typedArray(rank int, offset float64) Array {", "\tif rank == 2 {", "\t\tm := NewMatrix[float64](2, 2)",
+           "\t\tcopy(m.Data, []float64{1 + offset, 2 + offset, 3 + offset, 4 + offset})", "\t\treturn m", "\t}",
+           "\treturn Vector([]float64{1 + offset, 2 + offset, 3 + offset})", "}", "",
+           "// every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)",
            "func typedCheck(t *testing.T, record string, expect []typedLine) {", "\tt.Helper()",
-           '\tlines := strings.Split(record, "\\n")', "\tlast := -1",
+           '\tlines := strings.Split(record, "\\n")',
            "\tfor _, e := range expect {", "\t\tat := -1", "\t\tfor k, l := range lines {",
            '\t\t\tif l == e.head || strings.HasPrefix(l, e.head+" ") {', "\t\t\t\tat = k", "\t\t\t\tbreak", "\t\t\t}",
            "\t\t}", "\t\tif at < 0 {", '\t\t\tt.Errorf("no line %q in the record:\\n%s", e.head, record)',
            "\t\t\tcontinue", "\t\t}", "\t\tfor _, p := range e.parts {",
            "\t\t\tif !strings.Contains(lines[at], p) {", '\t\t\t\tt.Errorf("%q lacks %q", lines[at], p)', "\t\t\t}",
-           "\t\t}", '\t\tif strings.HasPrefix(e.head, "array ") {', "\t\t\tif at < last {",
-           '\t\t\t\tt.Errorf("the arrays arrived out of order:\\n%s", record)', "\t\t\t}", "\t\t\tlast = at", "\t\t}",
-           "\t}", "}", "",
+           "\t\t}", "\t}", "}", "",
            "func TestStubFormsTypedEntries(t *testing.T) {",
            "\tcases := []struct {", "\t\tname   string", "\t\tcall   func() error", "\t\texpect []typedLine",
            "\t}{"]
@@ -2977,7 +2978,11 @@ def forms_typed_go(plans):
     for c in cases["functions"]:
         r = FORMS["functions"][c["path"]]
         sent = {n: rank for n, _form, rank in c["arrays"]}
-        args = ["typedArray(%d)" % sent[n] if n in sent else "nil" for n in r["arrays"]]
+        args = ["typedArray(%d, %d)" % (sent[n], c["offsets"][n]) if n in sent else "nil" for n in r["arrays"]]
+        if any(n not in r["params"] for n, _k, _v, _r in c["values"]):
+            # a value of the expected call the wrapper has no option for: a gap, named by gen_adapters.py
+            forms_expect.GAPS.append((LANG, "function", c["path"]))
+            continue
         body = []
         if any(k == "estimator" for _n, k, _v, _r in c["values"]):
             if state is None or state["struct"] is None or state["required"]:

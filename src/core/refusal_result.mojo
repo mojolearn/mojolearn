@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: Apache-2.0
+"""A REFUSAL AS A RESULT'S FIELDS, THE CORE'S ONE RULE (moved unchanged out of capi/mojolearn_core_capi.mojo
+`mojolearn_core_last_error_result`, 2026-12-14): the fields a refusal text is answered as, so the C library and the
+forms test's stand-in library (src/capi/tests/stand_in/stand_in.mojo) mint the same RESULT from the same text, with
+one copy of the rule. The C library's export keeps its NULL check and the thread's text read; it mints these fields.
+
+  refusal_result_fields(text)   "kind" TEXT rank 0 (the class word: the text before the first ": " when it is a
+                                capitalised identifier, else "Error"), "message" TEXT rank 0 (the text before its first
+                                field line, core/refusal_fields.mojo `refusal_message`), "text" TEXT rank 0 (the whole
+                                text), one TEXT rank-0 field per "@<name>" line but "problem" (its value), and "problems":
+                                a LIST in "@nesting" of TUPLE items (name, op, why) from the "@problem: <name>\\t<op>\\t
+                                <why>" lines, op None (dtype NONE) for a value.
+
+Refusal path only: once per read of a refusal; nothing here runs on a call that succeeds.
+"""
+from core.result_array import ResultArray, ResultNesting, RESULT_DTYPE_TEXT
+from core.refusal_fields import refusal_message
+from core.member_dtypes import MEMBER_NONE
+
+
+def refusal_text_field(var name: String, value: String) -> ResultArray:
+    """A rank-0 TEXT field of one value (its UTF-8 bytes and a NUL). Refusal path only."""
+    var bytes = List[UInt8](capacity=value.byte_length() + 1)
+    var src = value.as_bytes()
+    for b in range(len(src)):  # small-loop(the bytes of one refusal part, on the refusal path)
+        bytes.append(src[b])
+    bytes.append(UInt8(0))
+    return ResultArray(name^, RESULT_DTYPE_TEXT, 0, 1, 0, bytes^)
+
+
+def refusal_result_fields(text: String) raises -> List[ResultArray]:
+    """The RESULT fields of refusal `text` (module note), in the order the C library has always minted them."""
+    var message = refusal_message(text)
+    var kind = String("Error")
+    var colon = message.find(": ")
+    if colon > 0:
+        var word = String(message[byte=0:colon])
+        var b = word.as_bytes()
+        var ok = b[0] >= 65 and b[0] <= 90
+        for i in range(len(b)):  # small-loop(the bytes of the class word)
+            var c = b[i]
+            ok = ok and ((c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 95)
+        if ok:
+            kind = word^
+    var fields = List[ResultArray]()
+    fields.append(refusal_text_field(String("kind"), kind))
+    fields.append(refusal_text_field(String("message"), message))
+    fields.append(refusal_text_field(String("text"), text))
+    var nesting = ResultNesting()
+    var problems = 0
+    var at = text.find("\n@")
+    while at >= 0:  # small-loop(the refusal's field lines: a few)
+        var end = text.find("\n@", at + 2)
+        var line = String(text[byte=at + 2:end]) if end >= 0 else String(text[byte=at + 2:])
+        var sep = line.find(": ")
+        if sep > 0:
+            var name = String(line[byte=0:sep])
+            var value = String(line[byte=sep + 2:])
+            if name == "problem":
+                var parts = value.split("\t")
+                var base = "problems." + String(problems)
+                for p in range(3):  # small-loop(a problem's name, op and why)
+                    var part = String(parts[p]) if p < len(parts) else String("")
+                    if p == 1 and part.byte_length() == 0:
+                        fields.append(ResultArray(base + "." + String(p), MEMBER_NONE, 0, 0, 0, List[UInt8]()))
+                    else:
+                        fields.append(refusal_text_field(base + "." + String(p), part))
+                nesting.as_tuple(base, 3)
+                problems += 1
+            else:
+                fields.append(refusal_text_field(name^, value))
+        at = end
+    if problems > 0:
+        nesting.as_list(String("problems"), problems)
+    var reserved = nesting.fields()
+    for i in range(len(reserved)):  # small-loop(the three nesting fields)
+        fields.append(reserved[i].copy())
+    return fields^

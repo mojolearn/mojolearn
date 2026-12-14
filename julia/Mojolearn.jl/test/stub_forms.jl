@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # THE LIGHT FORMS TEST of the Julia adapter (lane w18-stub, 2026-12-12): the package over the STUB core library
-# (src/capi/tests/stub/mojolearn_stub.c, built by tools/ops/adapter_forms.sh into a directory of its own and named by
+# (src/capi/tests/stand_in/, the Mojo stand-in, built by tools/ops/adapter_forms.sh into a directory of its own and named by
 # MOJOLEARN_LIB_DIR, the variable the package already reads). No estimator math, no fixture: what the adapter SENDS is
 # checked in the stub's record of the call (stub_last_call by ccall, and stub.echo's TEXT output), what it READS in the
 # canned answers of the stub's functions. Not part of Pkg.test() (test/runtests.jl does not include it):

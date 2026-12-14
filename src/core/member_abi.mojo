@@ -159,6 +159,14 @@ from core.member_families import (
     MEMBER_OPERATION_COUNT, MEMBER_FAMILY_COUNT, member_table, member_table_resolve, member_family_name,
 )
 from core.native_descriptor_abi import NativeDescriptorCall
+# THE DTYPE WORDS (moved unchanged to the leaf core/member_dtypes.mojo, 2026-12-14), imported back so every importer of
+# this module finds them here as before
+from core.member_dtypes import (
+    MEMBER_COLS_ZERO_WIDTH, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_U32,
+    MEMBER_I8, MEMBER_C64, MEMBER_C128, MEMBER_ESTIMATOR, MEMBER_NONE, MEMBER_DATETIME_NS, MEMBER_DTYPE_MASK,
+    MEMBER_F16, MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U64, MEMBER_BOOL32, MEMBER_DATETIME, MEMBER_TIMEDELTA,
+    member_dtype_bytes,
+)
 
 #: The layout of `MemberCall` / `MemberMatrix`. Bump it, and the schema
 #: `MEMBER_ABI` (core/member_families.mojo), on any change of `MemberCall`,
@@ -192,13 +200,7 @@ comptime MEMBER_OP_IMPORT = 15            # call.block, call.x = its words -> co
 #: get_feature_names_out (decision (a); audit-a3-rust SN3): answered by the core (core/member_names.mojo), NEVER
 #: dispatched to a member; the same word as core/member_schema_types.mojo SCHEMA_OP_NAMES (capi MOJOLEARN_OP_NAMES)
 comptime MEMBER_OP_NAMES = 64
-#: parity-api (2026-12-09; capi MOJOLEARN_COLS_ZERO_WIDTH, an addition under the unreleased ABI 15): an OUTPUTS answer
-#: of ZERO columns (`call.out_cols`): the output is rows x 0, scikit-learn's (n, 0) (LinearDiscriminantAnalysis.transform
-#: of a fit whose projection has rank 0). 0 stays "this member does not size it" (MemberCall.out_cols' default), so a
-#: member that sizes nothing is still refused in words, never read as an empty result; a member writes nothing into a
-#: zero-width output. The door keeps it as a RESULT field of rank 2, rows x 0 (core/result_store.mojo ResultArray
-#: `is_zero_width`).
-comptime MEMBER_COLS_ZERO_WIDTH = -2
+#: MEMBER_COLS_ZERO_WIDTH (an OUTPUTS answer of zero columns) is in core/member_dtypes.mojo, imported back below.
 
 comptime MEMBER_CAN_FIT = 1
 comptime MEMBER_CAN_PREDICT = 2
@@ -751,46 +753,8 @@ comptime MEMBER_X_COO = 288230376151711744
 #: family are read by that member only. A C caller sets none of them: capi/mojolearn_core_capi.mojo refuses a
 #: nonzero fit `flags` in words, and a call's flags are its query field only (ABI 8). Next free: 2^59.
 
-#: Element types of a `MemberMatrix`.
-comptime MEMBER_F32 = 0
-comptime MEMBER_F64 = 1
-comptime MEMBER_I32 = 2
-comptime MEMBER_I64 = 3
-comptime MEMBER_U8 = 4   # appended (lane typed-core-L1 wave 4c): only with MEMBER_EXPORT_BYTES
-# ---- THE ONE DTYPE TABLE (audit-p3-n-prophet; audit-p3-f3a D1; lane W2-CORE): MOJOLEARN_DTYPE_<N> == MEMBER_<N>. 5 is
-# TEXT (core/member_schema_types.mojo SCHEMA_DTYPE_TEXT), 6 / 7 float16 / bfloat16 bits, 8 reserved (never assigned:
-# sparse input is the layout bit MEMBER_LAYOUT_SPARSE 1024). Taken as given or written by the members and entries that
-# name them; the core's casts and conversions read U8 / U32 / I8 sources (core/member_convert.mojo), never BF16.
-comptime MEMBER_BF16 = 7          # bfloat16 bits (Python's uint16 buffers): taken as given, never cast
-comptime MEMBER_U32 = 9           # uint32 (chem's counts: audit-p3-f6b SN-U32)
-comptime MEMBER_I8 = 10           # int8 codes (lowbit: audit-p3-f3a N1)
-comptime MEMBER_C64 = 11          # complex64: interleaved float32 (re, im) pairs; extents count elements (audit-p3-f3b SN4)
-comptime MEMBER_C128 = 12         # complex128: interleaved float64 pairs (cast once to C64 where a function computes float32)
-comptime MEMBER_ESTIMATOR = 13    # an attribute answer that is a state handle (audit-p3-e1d): no element bytes
-comptime MEMBER_NONE = 14         # Python's None as an attribute answer (audit-p3-n-rand N-1): rows 0, cols 0
-comptime MEMBER_DATETIME_NS = 15  # int64 nanoseconds since 1970 (numpy datetime64[ns]): an X taken as given (MEMBER_X_AS_GIVEN) only; the ONE dtype table (audit-p3-n-prophet)
-#: The dtype part of a dtype WORD (the bits above it: MEMBER_LAYOUT_COLUMN_MAJOR 256, the ARRAY_INOUT 512 and
-#: MEMBER_LAYOUT_SPARSE 1024 layout bits)
-comptime MEMBER_DTYPE_MASK = 255
-# lane doors-data (D1, the deleted door gp_labels_native_door.mojo:246 kept a classifier's label dtype): the label
-# dtypes a classifier's classes_ and predict answer in as the fit's y had them. The same numbers as capi
-# MOJOLEARN_DTYPE_F16 6, _BOOL 16, _I16 17, _U16 18, _U64 19 (core/admission_array.mojo ADMIT_DTYPE_*): an output
-# dst of these dtypes is written by the label decode and the one output converter (core/member_convert.mojo)
-comptime MEMBER_F16 = 6
-comptime MEMBER_BOOL = 16
-comptime MEMBER_I16 = 17
-comptime MEMBER_U16 = 18
-comptime MEMBER_U64 = 19
-#: lane thin4-core (D2, R's logical labels; capi/mojolearn_core.h MOJOLEARN_DTYPE_BOOL32 22, 20 / 21 being the
-#: admission's DATETIME words): a 4-byte logical, 0 false and 1 true (R's LGLSXP storage; its NA, INT32_MIN, refused
-#: as a label). Taken as labels (widened once to int64 0 / 1, as BOOL is) and as a regressor's targets (cast to
-#: float32), and the dtype a classifier's classes_ and predict answer in after a fit on such labels
-comptime MEMBER_BOOL32 = 22
-#: lane w8-core (capi MOJOLEARN_DTYPE_DATETIME 20 / MOJOLEARN_DTYPE_TIMEDELTA 23): int64 ticks of a unit kept as given,
-#: a date-time since 1970 (NaT INT64_MIN) or a duration; the unit travels beside the dtype (FunctionView.unit,
-#: ResultArray.unit), never folded into it. Taken by a function array whose "dtypes" lists "DATETIME" (resample)
-comptime MEMBER_DATETIME = 20
-comptime MEMBER_TIMEDELTA = 23
+#: Element types of a `MemberMatrix`: THE ONE DTYPE TABLE (MEMBER_F32 .. MEMBER_TIMEDELTA, MEMBER_DTYPE_MASK and
+#: `member_dtype_bytes`) is in core/member_dtypes.mojo, imported back at the top of this module.
 #: lane doors-data D2: an export view's `steps` word below this, for a RESULT output whose rank the member decides
 #: ("rank": "call", out_ranks -2; core/member_result.mojo `member_result_array`), is a RANK-4 field with square trailing
 #: axes: (rows, T, s, s) with T = MEMBER_STEPS_RANK4_BASE - steps and s * s = cols / T (a filter's covariances per
@@ -806,30 +770,6 @@ def member_keeps_label_dtype(d: Int) -> Bool:
     return (d == MEMBER_BOOL or d == MEMBER_I8 or d == MEMBER_I16 or d == MEMBER_U8 or d == MEMBER_U16
             or d == MEMBER_U32 or d == MEMBER_U64 or d == MEMBER_F16 or d == MEMBER_BOOL32)
 
-
-@always_inline
-def member_dtype_bytes(dtype: Int) -> Int:
-    """The bytes of one element of a MEMBER dtype code (its layout bits ignored): U8 / I8 / TEXT / BOOL 1, F16 / BF16 /
-    I16 / U16 2, F32 / I32 / U32 4, F64 / I64 / C64 / DATETIME_NS / U64 8, C128 16; 0 for one with no element bytes
-    (ESTIMATOR, NONE, the reserved 8). Once per view per call."""
-    var code = dtype & MEMBER_DTYPE_MASK
-    if code == MEMBER_F32 or code == MEMBER_I32 or code == MEMBER_U32 or code == MEMBER_BOOL32:
-        return 4
-    if code == MEMBER_F64 or code == MEMBER_I64 or code == MEMBER_C64 or code == MEMBER_DATETIME_NS:
-        return 8
-    if code == MEMBER_U8 or code == MEMBER_I8 or code == 5:
-        return 1
-    if code == 6 or code == MEMBER_BF16:
-        return 2
-    if code == MEMBER_BOOL:
-        return 1
-    if code == MEMBER_I16 or code == MEMBER_U16:
-        return 2
-    if code == MEMBER_U64 or code == MEMBER_DATETIME or code == MEMBER_TIMEDELTA:
-        return 8
-    if code == MEMBER_C128:
-        return 16
-    return 0
 
 #: Where a view's words live. HOST: `data` is an address. DEVICE: `data` is
 #: the id of a resident store of the route's device holding `rows` x `cols`

@@ -21,11 +21,12 @@ function last_call()
     return String(buf[1:n[]])
 end
 
-typed_array(rank) = rank == 2 ? [1.0 2.0; 3.0 4.0] : [1.0, 2.0, 3.0]
+# (expected_calls.json "array_data": array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)
+typed_array(rank, offset) = (rank == 2 ? [1.0 2.0; 3.0 4.0] : [1.0, 2.0, 3.0]) .+ offset
 
+# every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)
 function check(record, expect)
     lines = split(record, '\n')
-    last = 0
     for (head, parts) in expect
         at = findfirst(l -> l == head || startswith(l, head * " "), lines)
         @test at !== nothing
@@ -33,157 +34,157 @@ function check(record, expect)
         for p in parts
             @test occursin(p, lines[at])
         end
-        if startswith(head, "array ")
-            @test at >= last
-            last = at
-        end
     end
 end
 
 @testset "Mojolearn.jl typed entries (stub library)" begin
     state = ML.KMeans()
     @testset "refine" begin
-        ML.refine(typed_array(2), typed_array(2), typed_array(2); k = 2, metric = "sqeuclidean")
-        check(last_call(), [("function refine", String[]), ("array dataset", String["rank=2", "shape=2x2", "sum=10"]), ("array queries", String["rank=2", "shape=2x2", "sum=10"]), ("array candidates", String["rank=2", "shape=2x2", "sum=10"]), ("value k", String["kind=INT", "integer=2"]), ("value metric", String["kind=TEXT", "text=sqeuclidean"])])
+        ML.refine(typed_array(2, 0), typed_array(2, 10), typed_array(2, 20); k = 2, metric = "euclidean")
+        check(last_call(), [("function refine", String[]), ("array dataset", String["rank=2", "shape=2x2", "sum=10"]), ("array queries", String["rank=2", "shape=2x2", "sum=50"]), ("array candidates", String["rank=2", "shape=2x2", "sum=90"]), ("value k", String["kind=INT", "integer=2"]), ("value metric", String["kind=TEXT", "text=euclidean"])])
     end
     @testset "neighbors_graph" begin
-        ML.neighbors_graph(typed_array(2); n_neighbors = 2, method = "exact", set_op_mix_ratio = 0.5)
-        check(last_call(), [("function neighbors_graph", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value n_neighbors", String["kind=INT", "integer=2"]), ("value method", String["kind=TEXT", "text=exact"]), ("value set_op_mix_ratio", String["kind=FLOAT", "number=0.5"])])
+        ML.neighbors_graph(typed_array(2, 0); n_neighbors = 2, method = "ivf", set_op_mix_ratio = 0.5)
+        check(last_call(), [("function neighbors_graph", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value n_neighbors", String["kind=INT", "integer=2"]), ("value method", String["kind=TEXT", "text=ivf"]), ("value set_op_mix_ratio", String["kind=FLOAT", "number=0.5"])])
     end
     @testset "astro.quaternion_multiply" begin
-        ML.Astro.quaternion_multiply(typed_array(1), typed_array(1); scalar_first = true)
-        check(last_call(), [("function astro.quaternion_multiply", String[]), ("array p", String["rank=1", "shape=3", "sum=6"]), ("array q", String["rank=1", "shape=3", "sum=6"]), ("value scalar_first", String["kind=BOOL", "number=1"])])
+        ML.Astro.quaternion_multiply(typed_array(1, 0), typed_array(1, 10); scalar_first = true)
+        check(last_call(), [("function astro.quaternion_multiply", String[]), ("array p", String["rank=1", "shape=3", "sum=6"]), ("array q", String["rank=1", "shape=3", "sum=36"]), ("value scalar_first", String["kind=BOOL", "number=1"])])
     end
     @testset "astro.quaternion_slerp" begin
-        ML.Astro.quaternion_slerp(typed_array(1), typed_array(1), typed_array(1); scalar_first = true)
-        check(last_call(), [("function astro.quaternion_slerp", String[]), ("array q0", String["rank=1", "shape=3", "sum=6"]), ("array q1", String["rank=1", "shape=3", "sum=6"]), ("array t", String["rank=1", "shape=3", "sum=6"]), ("value scalar_first", String["kind=BOOL", "number=1"])])
+        ML.Astro.quaternion_slerp(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); scalar_first = true)
+        check(last_call(), [("function astro.quaternion_slerp", String[]), ("array q0", String["rank=1", "shape=3", "sum=6"]), ("array q1", String["rank=1", "shape=3", "sum=36"]), ("array t", String["rank=1", "shape=3", "sum=66"]), ("value scalar_first", String["kind=BOOL", "number=1"])])
     end
     @testset "astro.quaternion_to_matrix" begin
-        ML.Astro.quaternion_to_matrix(typed_array(1); scalar_first = true)
+        ML.Astro.quaternion_to_matrix(typed_array(1, 0); scalar_first = true)
         check(last_call(), [("function astro.quaternion_to_matrix", String[]), ("array q", String["rank=1", "shape=3", "sum=6"]), ("value scalar_first", String["kind=BOOL", "number=1"])])
     end
     @testset "astro.quaternion_to_euler" begin
-        ML.Astro.quaternion_to_euler(typed_array(1); seq = "a", degrees = true)
+        ML.Astro.quaternion_to_euler(typed_array(1, 0); seq = "a", degrees = true)
         check(last_call(), [("function astro.quaternion_to_euler", String[]), ("array q", String["rank=1", "shape=3", "sum=6"]), ("value seq", String["kind=TEXT", "text=a"]), ("value degrees", String["kind=BOOL", "number=1"])])
     end
     @testset "astro.geodetic2ecef" begin
-        ML.Astro.geodetic2ecef(typed_array(1), typed_array(1), typed_array(1); deg = true)
-        check(last_call(), [("function astro.geodetic2ecef", String[]), ("array lat", String["rank=1", "shape=3", "sum=6"]), ("array lon", String["rank=1", "shape=3", "sum=6"]), ("array alt", String["rank=1", "shape=3", "sum=6"]), ("value deg", String["kind=BOOL", "number=1"])])
+        ML.Astro.geodetic2ecef(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); deg = false)
+        check(last_call(), [("function astro.geodetic2ecef", String[]), ("array lat", String["rank=1", "shape=3", "sum=6"]), ("array lon", String["rank=1", "shape=3", "sum=36"]), ("array alt", String["rank=1", "shape=3", "sum=66"]), ("value deg", String["kind=BOOL", "number=0"])])
     end
     @testset "astro.eci_to_ecef" begin
-        ML.Astro.eci_to_ecef(typed_array(1), typed_array(1), typed_array(1), typed_array(1))
-        check(last_call(), [("function astro.eci_to_ecef", String[]), ("array x", String["rank=1", "shape=3", "sum=6"]), ("array y", String["rank=1", "shape=3", "sum=6"]), ("array z", String["rank=1", "shape=3", "sum=6"]), ("array era", String["rank=1", "shape=3", "sum=6"])])
+        ML.Astro.eci_to_ecef(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30))
+        check(last_call(), [("function astro.eci_to_ecef", String[]), ("array x", String["rank=1", "shape=3", "sum=6"]), ("array y", String["rank=1", "shape=3", "sum=36"]), ("array z", String["rank=1", "shape=3", "sum=66"]), ("array era", String["rank=1", "shape=3", "sum=96"])])
     end
     @testset "astro.earth_rotation_angle" begin
-        ML.Astro.earth_rotation_angle(typed_array(1), typed_array(1))
-        check(last_call(), [("function astro.earth_rotation_angle", String[]), ("array jd_day", String["rank=1", "shape=3", "sum=6"]), ("array jd_fraction", String["rank=1", "shape=3", "sum=6"])])
+        ML.Astro.earth_rotation_angle(typed_array(1, 0), typed_array(1, 10))
+        check(last_call(), [("function astro.earth_rotation_angle", String[]), ("array jd_day", String["rank=1", "shape=3", "sum=6"]), ("array jd_fraction", String["rank=1", "shape=3", "sum=36"])])
     end
     @testset "astro.haversine_distance" begin
-        ML.Astro.haversine_distance(typed_array(1), typed_array(1), typed_array(1), typed_array(1); radius = 0.5, deg = true)
-        check(last_call(), [("function astro.haversine_distance", String[]), ("array lat1", String["rank=1", "shape=3", "sum=6"]), ("array lon1", String["rank=1", "shape=3", "sum=6"]), ("array lat2", String["rank=1", "shape=3", "sum=6"]), ("array lon2", String["rank=1", "shape=3", "sum=6"]), ("value radius", String["kind=FLOAT", "number=0.5"]), ("value deg", String["kind=BOOL", "number=1"])])
+        ML.Astro.haversine_distance(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30); radius = 0.5, deg = false)
+        check(last_call(), [("function astro.haversine_distance", String[]), ("array lat1", String["rank=1", "shape=3", "sum=6"]), ("array lon1", String["rank=1", "shape=3", "sum=36"]), ("array lat2", String["rank=1", "shape=3", "sum=66"]), ("array lon2", String["rank=1", "shape=3", "sum=96"]), ("value radius", String["kind=FLOAT", "number=0.5"]), ("value deg", String["kind=BOOL", "number=0"])])
     end
     @testset "astro.vincenty_inverse" begin
-        ML.Astro.vincenty_inverse(typed_array(1), typed_array(1), typed_array(1), typed_array(1); deg = true, tol = 0.5, max_iter = 2)
-        check(last_call(), [("function astro.vincenty_inverse", String[]), ("array lat1", String["rank=1", "shape=3", "sum=6"]), ("array lon1", String["rank=1", "shape=3", "sum=6"]), ("array lat2", String["rank=1", "shape=3", "sum=6"]), ("array lon2", String["rank=1", "shape=3", "sum=6"]), ("value deg", String["kind=BOOL", "number=1"]), ("value tol", String["kind=FLOAT", "number=0.5"]), ("value max_iter", String["kind=INT", "integer=2"])])
+        ML.Astro.vincenty_inverse(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30); deg = false, tol = 0.5, max_iter = 2)
+        check(last_call(), [("function astro.vincenty_inverse", String[]), ("array lat1", String["rank=1", "shape=3", "sum=6"]), ("array lon1", String["rank=1", "shape=3", "sum=36"]), ("array lat2", String["rank=1", "shape=3", "sum=66"]), ("array lon2", String["rank=1", "shape=3", "sum=96"]), ("value deg", String["kind=BOOL", "number=0"]), ("value tol", String["kind=FLOAT", "number=0.5"]), ("value max_iter", String["kind=INT", "integer=2"])])
     end
     @testset "astro.kepler_to_state" begin
-        ML.Astro.kepler_to_state(typed_array(1), typed_array(1), typed_array(1), typed_array(1), typed_array(1), typed_array(1); mu = 0.5, deg = true)
-        check(last_call(), [("function astro.kepler_to_state", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array ecc", String["rank=1", "shape=3", "sum=6"]), ("array inc", String["rank=1", "shape=3", "sum=6"]), ("array raan", String["rank=1", "shape=3", "sum=6"]), ("array argp", String["rank=1", "shape=3", "sum=6"]), ("array nu", String["rank=1", "shape=3", "sum=6"]), ("value mu", String["kind=FLOAT", "number=0.5"]), ("value deg", String["kind=BOOL", "number=1"])])
+        ML.Astro.kepler_to_state(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), typed_array(1, 40), typed_array(1, 50); mu = 0.5, deg = true)
+        check(last_call(), [("function astro.kepler_to_state", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array ecc", String["rank=1", "shape=3", "sum=36"]), ("array inc", String["rank=1", "shape=3", "sum=66"]), ("array raan", String["rank=1", "shape=3", "sum=96"]), ("array argp", String["rank=1", "shape=3", "sum=126"]), ("array nu", String["rank=1", "shape=3", "sum=156"]), ("value mu", String["kind=FLOAT", "number=0.5"]), ("value deg", String["kind=BOOL", "number=1"])])
     end
     @testset "astro.state_to_kepler" begin
-        ML.Astro.state_to_kepler(typed_array(1), typed_array(1); mu = 0.5, deg = true)
-        check(last_call(), [("function astro.state_to_kepler", String[]), ("array r", String["rank=1", "shape=3", "sum=6"]), ("array v", String["rank=1", "shape=3", "sum=6"]), ("value mu", String["kind=FLOAT", "number=0.5"]), ("value deg", String["kind=BOOL", "number=1"])])
+        ML.Astro.state_to_kepler(typed_array(1, 0), typed_array(1, 10); mu = 0.5, deg = true)
+        check(last_call(), [("function astro.state_to_kepler", String[]), ("array r", String["rank=1", "shape=3", "sum=6"]), ("array v", String["rank=1", "shape=3", "sum=36"]), ("value mu", String["kind=FLOAT", "number=0.5"]), ("value deg", String["kind=BOOL", "number=1"])])
     end
     @testset "astro.kepler_propagate" begin
-        ML.Astro.kepler_propagate(typed_array(1), typed_array(1), typed_array(1); mu = 0.5, newton_iterations = 2)
-        check(last_call(), [("function astro.kepler_propagate", String[]), ("array r0", String["rank=1", "shape=3", "sum=6"]), ("array v0", String["rank=1", "shape=3", "sum=6"]), ("array t", String["rank=1", "shape=3", "sum=6"]), ("value mu", String["kind=FLOAT", "number=0.5"]), ("value newton_iterations", String["kind=INT", "integer=2"])])
+        ML.Astro.kepler_propagate(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); mu = 0.5, newton_iterations = 2)
+        check(last_call(), [("function astro.kepler_propagate", String[]), ("array r0", String["rank=1", "shape=3", "sum=6"]), ("array v0", String["rank=1", "shape=3", "sum=36"]), ("array t", String["rank=1", "shape=3", "sum=66"]), ("value mu", String["kind=FLOAT", "number=0.5"]), ("value newton_iterations", String["kind=INT", "integer=2"])])
     end
     @testset "astro.propagate_orbits" begin
-        ML.Astro.propagate_orbits(typed_array(1), typed_array(1), typed_array(1); method = "a", t0 = 0.5, max_steps = 2)
-        check(last_call(), [("function astro.propagate_orbits", String[]), ("array r0", String["rank=1", "shape=3", "sum=6"]), ("array v0", String["rank=1", "shape=3", "sum=6"]), ("array t_eval", String["rank=1", "shape=3", "sum=6"]), ("value method", String["kind=TEXT", "text=a"]), ("value t0", String["kind=FLOAT", "number=0.5"]), ("value max_steps", String["kind=INT", "integer=2"])])
+        ML.Astro.propagate_orbits(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); method = "a", t0 = 0.5, max_steps = 2)
+        check(last_call(), [("function astro.propagate_orbits", String[]), ("array r0", String["rank=1", "shape=3", "sum=6"]), ("array v0", String["rank=1", "shape=3", "sum=36"]), ("array t_eval", String["rank=1", "shape=3", "sum=66"]), ("value method", String["kind=TEXT", "text=a"]), ("value t0", String["kind=FLOAT", "number=0.5"]), ("value max_steps", String["kind=INT", "integer=2"])])
     end
     @testset "bayes.rhat" begin
-        ML.Bayes.rhat(typed_array(1); method = "rank")
-        check(last_call(), [("function bayes.rhat", String[]), ("array data", String["rank=1", "shape=3", "sum=6"]), ("value method", String["kind=TEXT", "text=rank"])])
+        ML.Bayes.rhat(typed_array(1, 0); method = "split")
+        check(last_call(), [("function bayes.rhat", String[]), ("array data", String["rank=1", "shape=3", "sum=6"]), ("value method", String["kind=TEXT", "text=split"])])
     end
     @testset "bayes.summary" begin
-        ML.Bayes.summary(typed_array(1))
+        ML.Bayes.summary(typed_array(1, 0))
         check(last_call(), [("function bayes.summary", String[]), ("array data", String["rank=1", "shape=3", "sum=6"])])
     end
     @testset "ecg.pan_tompkins_detect" begin
-        ML.Ecg.pan_tompkins_detect(typed_array(2); fs = 0.5, lowcut = 0.5, order = 2)
+        ML.Ecg.pan_tompkins_detect(typed_array(2, 0); fs = 0.5, lowcut = 0.5, order = 2)
         check(last_call(), [("function ecg.pan_tompkins_detect", String[]), ("array sig", String["rank=2", "shape=2x2", "sum=10"]), ("value fs", String["kind=FLOAT", "number=0.5"]), ("value lowcut", String["kind=FLOAT", "number=0.5"]), ("value order", String["kind=INT", "integer=2"])])
     end
     @testset "ecg.correct_peaks" begin
-        ML.Ecg.correct_peaks(typed_array(2), typed_array(2); search_radius = 2, smooth_window_size = 2, peak_dir = "up")
-        check(last_call(), [("function ecg.correct_peaks", String[]), ("array sig", String["rank=2", "shape=2x2", "sum=10"]), ("array peak_inds", String["rank=2", "shape=2x2", "sum=10"]), ("value search_radius", String["kind=INT", "integer=2"]), ("value smooth_window_size", String["kind=INT", "integer=2"]), ("value peak_dir", String["kind=TEXT", "text=up"])])
+        ML.Ecg.correct_peaks(typed_array(2, 0), typed_array(2, 10); search_radius = 2, smooth_window_size = 2, peak_dir = "up")
+        check(last_call(), [("function ecg.correct_peaks", String[]), ("array sig", String["rank=2", "shape=2x2", "sum=10"]), ("array peak_inds", String["rank=2", "shape=2x2", "sum=50"]), ("value search_radius", String["kind=INT", "integer=2"]), ("value smooth_window_size", String["kind=INT", "integer=2"]), ("value peak_dir", String["kind=TEXT", "text=up"])])
     end
     @testset "ecg.compare_annotations" begin
-        ML.Ecg.compare_annotations(typed_array(2), typed_array(2); window_width = 2)
-        check(last_call(), [("function ecg.compare_annotations", String[]), ("array ref_sample", String["rank=2", "shape=2x2", "sum=10"]), ("array test_sample", String["rank=2", "shape=2x2", "sum=10"]), ("value window_width", String["kind=INT", "integer=2"])])
+        ML.Ecg.compare_annotations(typed_array(2, 0), typed_array(2, 10); window_width = 2)
+        check(last_call(), [("function ecg.compare_annotations", String[]), ("array ref_sample", String["rank=2", "shape=2x2", "sum=10"]), ("array test_sample", String["rank=2", "shape=2x2", "sum=50"]), ("value window_width", String["kind=INT", "integer=2"])])
     end
     @testset "ecg.calc_rr" begin
-        ML.Ecg.calc_rr(typed_array(2); fs = 0.5, qrs_units = "samples")
-        check(last_call(), [("function ecg.calc_rr", String[]), ("array qrs_locs", String["rank=2", "shape=2x2", "sum=10"]), ("value fs", String["kind=FLOAT", "number=0.5"]), ("value qrs_units", String["kind=TEXT", "text=samples"])])
+        ML.Ecg.calc_rr(typed_array(2, 0); fs = 0.5, qrs_units = "seconds")
+        check(last_call(), [("function ecg.calc_rr", String[]), ("array qrs_locs", String["rank=2", "shape=2x2", "sum=10"]), ("value fs", String["kind=FLOAT", "number=0.5"]), ("value qrs_units", String["kind=TEXT", "text=seconds"])])
     end
     @testset "ecg.calc_mean_hr" begin
-        ML.Ecg.calc_mean_hr(typed_array(2); fs = 0.5, rr_units = "samples")
-        check(last_call(), [("function ecg.calc_mean_hr", String[]), ("array rr", String["rank=2", "shape=2x2", "sum=10"]), ("value fs", String["kind=FLOAT", "number=0.5"]), ("value rr_units", String["kind=TEXT", "text=samples"])])
+        ML.Ecg.calc_mean_hr(typed_array(2, 0); fs = 0.5, rr_units = "seconds")
+        check(last_call(), [("function ecg.calc_mean_hr", String[]), ("array rr", String["rank=2", "shape=2x2", "sum=10"]), ("value fs", String["kind=FLOAT", "number=0.5"]), ("value rr_units", String["kind=TEXT", "text=seconds"])])
     end
     @testset "ecg.hrv_time_domain" begin
-        ML.Ecg.hrv_time_domain(typed_array(2); fs = 0.5)
+        ML.Ecg.hrv_time_domain(typed_array(2, 0); fs = 0.5)
         check(last_call(), [("function ecg.hrv_time_domain", String[]), ("array qrs_locs", String["rank=2", "shape=2x2", "sum=10"]), ("value fs", String["kind=FLOAT", "number=0.5"])])
     end
     @testset "survival.add_covariate_to_timeline" begin
-        ML.Survival.add_covariate_to_timeline(typed_array(2), typed_array(1), typed_array(1), typed_array(2); id_col = 2, event_col = 2, start_col = 2, stop_col = 2, add_enum = true, cumulative_sum_prefix = "a", delay = 0.5)
-        check(last_call(), [("function survival.add_covariate_to_timeline", String[]), ("array long_form", String["rank=2", "shape=2x2", "sum=10"]), ("array cv_id", String["rank=1", "shape=3", "sum=6"]), ("array cv_time", String["rank=1", "shape=3", "sum=6"]), ("array cv_values", String["rank=2", "shape=2x2", "sum=10"]), ("value id_col", String["kind=INT", "integer=2"]), ("value event_col", String["kind=INT", "integer=2"]), ("value start_col", String["kind=INT", "integer=2"]), ("value stop_col", String["kind=INT", "integer=2"]), ("value add_enum", String["kind=BOOL", "number=1"]), ("value cumulative_sum_prefix", String["kind=TEXT", "text=a"]), ("value delay", String["kind=FLOAT", "number=0.5"])])
+        ML.Survival.add_covariate_to_timeline(typed_array(2, 0), typed_array(1, 10), typed_array(1, 20), typed_array(2, 30); id_col = 2, event_col = 2, start_col = 2, stop_col = 2, add_enum = true, cumulative_sum_prefix = "a", delay = 0.5)
+        check(last_call(), [("function survival.add_covariate_to_timeline", String[]), ("array long_form", String["rank=2", "shape=2x2", "sum=10"]), ("array cv_id", String["rank=1", "shape=3", "sum=36"]), ("array cv_time", String["rank=1", "shape=3", "sum=66"]), ("array cv_values", String["rank=2", "shape=2x2", "sum=130"]), ("value id_col", String["kind=INT", "integer=2"]), ("value event_col", String["kind=INT", "integer=2"]), ("value start_col", String["kind=INT", "integer=2"]), ("value stop_col", String["kind=INT", "integer=2"]), ("value add_enum", String["kind=BOOL", "number=1"]), ("value cumulative_sum_prefix", String["kind=TEXT", "text=a"]), ("value delay", String["kind=FLOAT", "number=0.5"])])
     end
     @testset "survival.schoenfeld_residuals" begin
-        ML.Survival.schoenfeld_residuals(typed_array(2), typed_array(1), typed_array(1), typed_array(1), typed_array(1), typed_array(2), typed_array(1), typed_array(1); weights = typed_array(1), ties = "efron")
-        check(last_call(), [("function survival.schoenfeld_residuals", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array start", String["rank=1", "shape=3", "sum=6"]), ("array stop", String["rank=1", "shape=3", "sum=6"]), ("array event", String["rank=1", "shape=3", "sum=6"]), ("array params", String["rank=1", "shape=3", "sum=6"]), ("array variance_matrix", String["rank=2", "shape=2x2", "sum=10"]), ("array norm_mean", String["rank=1", "shape=3", "sum=6"]), ("array norm_std", String["rank=1", "shape=3", "sum=6"]), ("array weights", String["rank=1", "shape=3", "sum=6"]), ("value ties", String["kind=TEXT", "text=efron"])])
+        ML.Survival.schoenfeld_residuals(typed_array(2, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), typed_array(1, 40), typed_array(2, 50), typed_array(1, 60), typed_array(1, 70); weights = typed_array(1, 80), ties = "breslow")
+        check(last_call(), [("function survival.schoenfeld_residuals", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array start", String["rank=1", "shape=3", "sum=36"]), ("array stop", String["rank=1", "shape=3", "sum=66"]), ("array event", String["rank=1", "shape=3", "sum=96"]), ("array params", String["rank=1", "shape=3", "sum=126"]), ("array variance_matrix", String["rank=2", "shape=2x2", "sum=210"]), ("array norm_mean", String["rank=1", "shape=3", "sum=186"]), ("array norm_std", String["rank=1", "shape=3", "sum=216"]), ("array weights", String["rank=1", "shape=3", "sum=246"]), ("value ties", String["kind=TEXT", "text=breslow"])])
     end
     @testset "survival.survival_along_path" begin
-        ML.Survival.survival_along_path(typed_array(1), typed_array(1), typed_array(1), typed_array(2), typed_array(1), typed_array(1), typed_array(1), typed_array(2), typed_array(1); strata = typed_array(1))
-        check(last_call(), [("function survival.survival_along_path", String[]), ("array path_id", String["rank=1", "shape=3", "sum=6"]), ("array start", String["rank=1", "shape=3", "sum=6"]), ("array stop", String["rank=1", "shape=3", "sum=6"]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array norm_mean", String["rank=1", "shape=3", "sum=6"]), ("array params", String["rank=1", "shape=3", "sum=6"]), ("array baseline_timeline", String["rank=1", "shape=3", "sum=6"]), ("array baseline_cumulative_hazard", String["rank=2", "shape=2x2", "sum=10"]), ("array times", String["rank=1", "shape=3", "sum=6"]), ("array strata", String["rank=1", "shape=3", "sum=6"])])
+        ML.Survival.survival_along_path(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(2, 30), typed_array(1, 40), typed_array(1, 50), typed_array(1, 60), typed_array(2, 70), typed_array(1, 80); strata = typed_array(1, 90))
+        check(last_call(), [("function survival.survival_along_path", String[]), ("array path_id", String["rank=1", "shape=3", "sum=6"]), ("array start", String["rank=1", "shape=3", "sum=36"]), ("array stop", String["rank=1", "shape=3", "sum=66"]), ("array X", String["rank=2", "shape=2x2", "sum=130"]), ("array norm_mean", String["rank=1", "shape=3", "sum=126"]), ("array params", String["rank=1", "shape=3", "sum=156"]), ("array baseline_timeline", String["rank=1", "shape=3", "sum=186"]), ("array baseline_cumulative_hazard", String["rank=2", "shape=2x2", "sum=290"]), ("array times", String["rank=1", "shape=3", "sum=246"]), ("array strata", String["rank=1", "shape=3", "sum=276"])])
     end
     @testset "survival.concordance_index_time_varying" begin
-        ML.Survival.concordance_index_time_varying(typed_array(1), typed_array(1), typed_array(1), typed_array(1); strata = typed_array(1))
-        check(last_call(), [("function survival.concordance_index_time_varying", String[]), ("array start", String["rank=1", "shape=3", "sum=6"]), ("array stop", String["rank=1", "shape=3", "sum=6"]), ("array event", String["rank=1", "shape=3", "sum=6"]), ("array predicted_scores", String["rank=1", "shape=3", "sum=6"]), ("array strata", String["rank=1", "shape=3", "sum=6"])])
+        ML.Survival.concordance_index_time_varying(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30); strata = typed_array(1, 40))
+        check(last_call(), [("function survival.concordance_index_time_varying", String[]), ("array start", String["rank=1", "shape=3", "sum=6"]), ("array stop", String["rank=1", "shape=3", "sum=36"]), ("array event", String["rank=1", "shape=3", "sum=66"]), ("array predicted_scores", String["rank=1", "shape=3", "sum=96"]), ("array strata", String["rank=1", "shape=3", "sum=126"])])
     end
     @testset "survival.cox_elastic_net_path" begin
-        ML.Survival.cox_elastic_net_path(typed_array(2), typed_array(1); event_observed = typed_array(1), n_alphas = 2, alpha_min_ratio = 0.5, normalize = true, ties = "efron")
-        check(last_call(), [("function survival.cox_elastic_net_path", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array durations", String["rank=1", "shape=3", "sum=6"]), ("array event_observed", String["rank=1", "shape=3", "sum=6"]), ("value n_alphas", String["kind=INT", "integer=2"]), ("value alpha_min_ratio", String["kind=FLOAT", "number=0.5"]), ("value normalize", String["kind=BOOL", "number=1"]), ("value ties", String["kind=TEXT", "text=efron"])])
+        ML.Survival.cox_elastic_net_path(typed_array(2, 0), typed_array(1, 10); event_observed = typed_array(1, 20), n_alphas = 2, alpha_min_ratio = 0.5, normalize = true, ties = "efron")
+        check(last_call(), [("function survival.cox_elastic_net_path", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array durations", String["rank=1", "shape=3", "sum=36"]), ("array event_observed", String["rank=1", "shape=3", "sum=66"]), ("value n_alphas", String["kind=INT", "integer=2"]), ("value alpha_min_ratio", String["kind=FLOAT", "number=0.5"]), ("value normalize", String["kind=BOOL", "number=1"]), ("value ties", String["kind=TEXT", "text=efron"])])
+    end
+    @testset "causal.trim_propensity" begin
+        ML.Causal.trim_propensity(typed_array(1, 0); method = "bounds")
+        check(last_call(), [("function causal.trim_propensity", String[]), ("array propensity", String["rank=1", "shape=3", "sum=6"]), ("value method", String["kind=TEXT", "text=bounds"])])
     end
     @testset "causal.perfect_uplift_curve" begin
-        ML.Causal.perfect_uplift_curve(typed_array(1), typed_array(1))
-        check(last_call(), [("function causal.perfect_uplift_curve", String[]), ("array y_true", String["rank=1", "shape=3", "sum=6"]), ("array treatment", String["rank=1", "shape=3", "sum=6"])])
+        ML.Causal.perfect_uplift_curve(typed_array(1, 0), typed_array(1, 10))
+        check(last_call(), [("function causal.perfect_uplift_curve", String[]), ("array y_true", String["rank=1", "shape=3", "sum=6"]), ("array treatment", String["rank=1", "shape=3", "sum=36"])])
     end
     @testset "causal.perfect_qini_curve" begin
-        ML.Causal.perfect_qini_curve(typed_array(1), typed_array(1); negative_effect = true)
-        check(last_call(), [("function causal.perfect_qini_curve", String[]), ("array y_true", String["rank=1", "shape=3", "sum=6"]), ("array treatment", String["rank=1", "shape=3", "sum=6"]), ("value negative_effect", String["kind=BOOL", "number=1"])])
+        ML.Causal.perfect_qini_curve(typed_array(1, 0), typed_array(1, 10); negative_effect = false)
+        check(last_call(), [("function causal.perfect_qini_curve", String[]), ("array y_true", String["rank=1", "shape=3", "sum=6"]), ("array treatment", String["rank=1", "shape=3", "sum=36"]), ("value negative_effect", String["kind=BOOL", "number=0"])])
     end
     @testset "causal.uplift_auc_score" begin
-        ML.Causal.uplift_auc_score(typed_array(1), typed_array(1), typed_array(1))
-        check(last_call(), [("function causal.uplift_auc_score", String[]), ("array y_true", String["rank=1", "shape=3", "sum=6"]), ("array uplift", String["rank=1", "shape=3", "sum=6"]), ("array treatment", String["rank=1", "shape=3", "sum=6"])])
+        ML.Causal.uplift_auc_score(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20))
+        check(last_call(), [("function causal.uplift_auc_score", String[]), ("array y_true", String["rank=1", "shape=3", "sum=6"]), ("array uplift", String["rank=1", "shape=3", "sum=36"]), ("array treatment", String["rank=1", "shape=3", "sum=66"])])
     end
     @testset "causal.qini_auc_score" begin
-        ML.Causal.qini_auc_score(typed_array(1), typed_array(1), typed_array(1); negative_effect = true)
-        check(last_call(), [("function causal.qini_auc_score", String[]), ("array y_true", String["rank=1", "shape=3", "sum=6"]), ("array uplift", String["rank=1", "shape=3", "sum=6"]), ("array treatment", String["rank=1", "shape=3", "sum=6"]), ("value negative_effect", String["kind=BOOL", "number=1"])])
+        ML.Causal.qini_auc_score(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); negative_effect = false)
+        check(last_call(), [("function causal.qini_auc_score", String[]), ("array y_true", String["rank=1", "shape=3", "sum=6"]), ("array uplift", String["rank=1", "shape=3", "sum=36"]), ("array treatment", String["rank=1", "shape=3", "sum=66"]), ("value negative_effect", String["kind=BOOL", "number=0"])])
     end
     @testset "chem.read_smiles" begin
-        ML.Chem.read_smiles(typed_array(2))
+        ML.Chem.read_smiles(typed_array(2, 0))
         check(last_call(), [("function chem.read_smiles", String[]), ("array smiles", String["rank=2", "shape=2x2", "sum=10"])])
     end
     @testset "conformal.split_conformal_interval" begin
-        ML.Conformal.split_conformal_interval(typed_array(1), typed_array(1), typed_array(1); sigma = typed_array(1), conformity_score = "absolute", allow_infinite_bounds = true)
-        check(last_call(), [("function conformal.split_conformal_interval", String[]), ("array y_pred", String["rank=1", "shape=3", "sum=6"]), ("array y_conformalize", String["rank=1", "shape=3", "sum=6"]), ("array y_pred_conformalize", String["rank=1", "shape=3", "sum=6"]), ("array sigma", String["rank=1", "shape=3", "sum=6"]), ("value conformity_score", String["kind=TEXT", "text=absolute"]), ("value allow_infinite_bounds", String["kind=BOOL", "number=1"])])
+        ML.Conformal.split_conformal_interval(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); sigma = typed_array(1, 30), conformity_score = "residual_normalized", allow_infinite_bounds = true)
+        check(last_call(), [("function conformal.split_conformal_interval", String[]), ("array y_pred", String["rank=1", "shape=3", "sum=6"]), ("array y_conformalize", String["rank=1", "shape=3", "sum=36"]), ("array y_pred_conformalize", String["rank=1", "shape=3", "sum=66"]), ("array sigma", String["rank=1", "shape=3", "sum=96"]), ("value conformity_score", String["kind=TEXT", "text=residual_normalized"]), ("value allow_infinite_bounds", String["kind=BOOL", "number=1"])])
     end
     @testset "conformal.split_conformal_set" begin
-        ML.Conformal.split_conformal_set(typed_array(2), typed_array(1), typed_array(2); conformity_score = "lac", k_reg = 2, lambda_reg = 0.5)
-        check(last_call(), [("function conformal.split_conformal_set", String[]), ("array y_pred_proba", String["rank=2", "shape=2x2", "sum=10"]), ("array y_conformalize", String["rank=1", "shape=3", "sum=6"]), ("array y_pred_proba_conformalize", String["rank=2", "shape=2x2", "sum=10"]), ("value conformity_score", String["kind=TEXT", "text=lac"]), ("value k_reg", String["kind=INT", "integer=2"]), ("value lambda_reg", String["kind=FLOAT", "number=0.5"])])
+        ML.Conformal.split_conformal_set(typed_array(2, 0), typed_array(1, 10), typed_array(2, 20); conformity_score = "aps", k_reg = 2, lambda_reg = 0.5)
+        check(last_call(), [("function conformal.split_conformal_set", String[]), ("array y_pred_proba", String["rank=2", "shape=2x2", "sum=10"]), ("array y_conformalize", String["rank=1", "shape=3", "sum=36"]), ("array y_pred_proba_conformalize", String["rank=2", "shape=2x2", "sum=90"]), ("value conformity_score", String["kind=TEXT", "text=aps"]), ("value k_reg", String["kind=INT", "integer=2"]), ("value lambda_reg", String["kind=FLOAT", "number=0.5"])])
     end
     @testset "conformal.regression_mean_width_score" begin
-        ML.Conformal.regression_mean_width_score(typed_array(2))
+        ML.Conformal.regression_mean_width_score(typed_array(2, 0))
         check(last_call(), [("function conformal.regression_mean_width_score", String[]), ("array y_intervals", String["rank=2", "shape=2x2", "sum=10"])])
     end
     @testset "conformal.conformal_folds" begin
@@ -191,112 +192,108 @@ end
         check(last_call(), [("function conformal.conformal_folds", String[]), ("value n_samples", String["kind=INT", "integer=2"]), ("value n_splits", String["kind=INT", "integer=2"])])
     end
     @testset "conformal.adaptive_conformal_interval" begin
-        ML.Conformal.adaptive_conformal_interval(typed_array(1), typed_array(1); gamma = 0.5, window = 2)
-        check(last_call(), [("function conformal.adaptive_conformal_interval", String[]), ("array y_true", String["rank=1", "shape=3", "sum=6"]), ("array y_pred", String["rank=1", "shape=3", "sum=6"]), ("value gamma", String["kind=FLOAT", "number=0.5"]), ("value window", String["kind=INT", "integer=2"])])
+        ML.Conformal.adaptive_conformal_interval(typed_array(1, 0), typed_array(1, 10); gamma = 0.5, window = 2)
+        check(last_call(), [("function conformal.adaptive_conformal_interval", String[]), ("array y_true", String["rank=1", "shape=3", "sum=6"]), ("array y_pred", String["rank=1", "shape=3", "sum=36"]), ("value gamma", String["kind=FLOAT", "number=0.5"]), ("value window", String["kind=INT", "integer=2"])])
     end
     @testset "covariance.shrunk_covariance" begin
-        ML.Covariance.shrunk_covariance(typed_array(2); shrinkage = 0.5)
+        ML.Covariance.shrunk_covariance(typed_array(2, 0); shrinkage = 0.5)
         check(last_call(), [("function covariance.shrunk_covariance", String[]), ("array emp_cov", String["rank=2", "shape=2x2", "sum=10"]), ("value shrinkage", String["kind=FLOAT", "number=0.5"])])
     end
     @testset "covariance.ledoit_wolf" begin
-        ML.Covariance.ledoit_wolf(typed_array(2); assume_centered = true, block_size = 2)
+        ML.Covariance.ledoit_wolf(typed_array(2, 0); assume_centered = true, block_size = 2)
         check(last_call(), [("function covariance.ledoit_wolf", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value assume_centered", String["kind=BOOL", "number=1"]), ("value block_size", String["kind=INT", "integer=2"])])
     end
     @testset "covariance.ledoit_wolf_shrinkage" begin
-        ML.Covariance.ledoit_wolf_shrinkage(typed_array(2); assume_centered = true, block_size = 2)
+        ML.Covariance.ledoit_wolf_shrinkage(typed_array(2, 0); assume_centered = true, block_size = 2)
         check(last_call(), [("function covariance.ledoit_wolf_shrinkage", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value assume_centered", String["kind=BOOL", "number=1"]), ("value block_size", String["kind=INT", "integer=2"])])
     end
     @testset "covariance.oas" begin
-        ML.Covariance.oas(typed_array(2); assume_centered = true)
+        ML.Covariance.oas(typed_array(2, 0); assume_centered = true)
         check(last_call(), [("function covariance.oas", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value assume_centered", String["kind=BOOL", "number=1"])])
     end
     @testset "covariance.log_likelihood" begin
-        ML.Covariance.log_likelihood(typed_array(2), typed_array(2))
-        check(last_call(), [("function covariance.log_likelihood", String[]), ("array emp_cov", String["rank=2", "shape=2x2", "sum=10"]), ("array precision", String["rank=2", "shape=2x2", "sum=10"])])
+        ML.Covariance.log_likelihood(typed_array(2, 0), typed_array(2, 10))
+        check(last_call(), [("function covariance.log_likelihood", String[]), ("array emp_cov", String["rank=2", "shape=2x2", "sum=10"]), ("array precision", String["rank=2", "shape=2x2", "sum=50"])])
     end
     @testset "cross_vendor.ordered_fold" begin
-        ML.CrossVendor.ordered_fold(; prefix = typed_array(1))
+        ML.CrossVendor.ordered_fold(; prefix = typed_array(1, 0))
         check(last_call(), [("function cross_vendor.ordered_fold", String[]), ("array prefix", String["rank=1", "shape=3", "sum=6"])])
     end
     @testset "cross_vendor.trainer_state_hash" begin
         ML.CrossVendor.trainer_state_hash(; trainer = state)
         check(last_call(), [("function cross_vendor.trainer_state_hash", String[]), ("value trainer", String["kind=ESTIMATOR"])])
     end
-    @testset "lu_solve" begin
-        ML.lu_solve(typed_array(1); lu = typed_array(2), lu_and_piv = 2)
-        check(last_call(), [("function lu_solve", String[]), ("array lu", String["rank=2", "shape=2x2", "sum=10"]), ("array b", String["rank=1", "shape=3", "sum=6"]), ("value lu_and_piv", String["kind=INT", "integer=2"])])
-    end
     @testset "lstsq" begin
-        ML.lstsq(typed_array(2), typed_array(1); rcond = 0.5)
-        check(last_call(), [("function lstsq", String[]), ("array a", String["rank=2", "shape=2x2", "sum=10"]), ("array b", String["rank=1", "shape=3", "sum=6"]), ("value rcond", String["kind=FLOAT", "number=0.5"])])
+        ML.lstsq(typed_array(2, 0), typed_array(1, 10); rcond = 0.5)
+        check(last_call(), [("function lstsq", String[]), ("array a", String["rank=2", "shape=2x2", "sum=10"]), ("array b", String["rank=1", "shape=3", "sum=36"]), ("value rcond", String["kind=FLOAT", "number=0.5"])])
     end
     @testset "randomized_svd" begin
-        ML.randomized_svd(typed_array(2); n_components = 2, n_oversamples = 2, power_iteration_normalizer = "auto", flip_sign = true)
-        check(last_call(), [("function randomized_svd", String[]), ("array M", String["rank=2", "shape=2x2", "sum=10"]), ("value n_components", String["kind=INT", "integer=2"]), ("value n_oversamples", String["kind=INT", "integer=2"]), ("value power_iteration_normalizer", String["kind=TEXT", "text=auto"]), ("value flip_sign", String["kind=BOOL", "number=1"])])
+        ML.randomized_svd(typed_array(2, 0); n_components = 2, n_oversamples = 2, power_iteration_normalizer = "QR", flip_sign = false)
+        check(last_call(), [("function randomized_svd", String[]), ("array M", String["rank=2", "shape=2x2", "sum=10"]), ("value n_components", String["kind=INT", "integer=2"]), ("value n_oversamples", String["kind=INT", "integer=2"]), ("value power_iteration_normalizer", String["kind=TEXT", "text=QR"]), ("value flip_sign", String["kind=BOOL", "number=0"])])
     end
     @testset "sparse_encode" begin
-        ML.sparse_encode(typed_array(2), typed_array(2); init = typed_array(2), algorithm = "lasso_lars", n_nonzero_coefs = 2, alpha = 0.5, copy_cov = true)
-        check(last_call(), [("function sparse_encode", String[]), ("array init", String["rank=2", "shape=2x2", "sum=10"]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array dictionary", String["rank=2", "shape=2x2", "sum=10"]), ("value algorithm", String["kind=TEXT", "text=lasso_lars"]), ("value n_nonzero_coefs", String["kind=INT", "integer=2"]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value copy_cov", String["kind=BOOL", "number=1"])])
+        ML.sparse_encode(typed_array(2, 0), typed_array(2, 10); init = typed_array(2, 20), algorithm = "lasso_cd", n_nonzero_coefs = 2, alpha = 0.5, copy_cov = false)
+        check(last_call(), [("function sparse_encode", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array dictionary", String["rank=2", "shape=2x2", "sum=50"]), ("array init", String["rank=2", "shape=2x2", "sum=90"]), ("value algorithm", String["kind=TEXT", "text=lasso_cd"]), ("value n_nonzero_coefs", String["kind=INT", "integer=2"]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value copy_cov", String["kind=BOOL", "number=0"])])
     end
     @testset "ensemble.catboost_auto_learning_rate" begin
         ML.Ensemble.catboost_auto_learning_rate(; loss = "a", n_rows = 0.5, iterations = 0.5, use_best_model = true, boost_from_average = true)
         check(last_call(), [("function ensemble.catboost_auto_learning_rate", String[]), ("value loss", String["kind=TEXT", "text=a"]), ("value n_rows", String["kind=FLOAT", "number=0.5"]), ("value iterations", String["kind=FLOAT", "number=0.5"]), ("value use_best_model", String["kind=BOOL", "number=1"]), ("value boost_from_average", String["kind=BOOL", "number=1"])])
     end
     @testset "fft.fft" begin
-        ML.Fft.fft(typed_array(1); out = typed_array(1), n = 2, norm = "backward", pairs = true)
-        check(last_call(), [("function fft.fft", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array out", String["rank=1", "shape=3", "sum=6"]), ("value n", String["kind=INT", "integer=2"]), ("value norm", String["kind=TEXT", "text=backward"]), ("value pairs", String["kind=BOOL", "number=1"])])
+        ML.Fft.fft(typed_array(1, 0); out = typed_array(1, 10), n = 2, norm = "backward", pairs = true)
+        check(last_call(), [("function fft.fft", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array out", String["rank=1", "shape=3", "sum=36"]), ("value n", String["kind=INT", "integer=2"]), ("value norm", String["kind=TEXT", "text=backward"]), ("value pairs", String["kind=BOOL", "number=1"])])
     end
     @testset "fft.fftn" begin
-        ML.Fft.fftn(typed_array(1); out = typed_array(1), norm = "backward", pairs = true)
-        check(last_call(), [("function fft.fftn", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array out", String["rank=1", "shape=3", "sum=6"]), ("value norm", String["kind=TEXT", "text=backward"]), ("value pairs", String["kind=BOOL", "number=1"])])
+        ML.Fft.fftn(typed_array(1, 0); out = typed_array(1, 10), norm = "backward", pairs = true)
+        check(last_call(), [("function fft.fftn", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array out", String["rank=1", "shape=3", "sum=36"]), ("value norm", String["kind=TEXT", "text=backward"]), ("value pairs", String["kind=BOOL", "number=1"])])
     end
     @testset "fft.fftfreq" begin
         ML.Fft.fftfreq(; n = 2, d = 0.5)
         check(last_call(), [("function fft.fftfreq", String[]), ("value n", String["kind=INT", "integer=2"]), ("value d", String["kind=FLOAT", "number=0.5"])])
     end
     @testset "standard_bins" begin
-        ML.standard_bins(; pos = typed_array(2), dim = 2, latlon = true, mesh_type = "a", max_dist = 0.5)
-        check(last_call(), [("function standard_bins", String[]), ("array pos", String["rank=2", "shape=2x2", "sum=10"]), ("value dim", String["kind=INT", "integer=2"]), ("value latlon", String["kind=BOOL", "number=1"]), ("value mesh_type", String["kind=TEXT", "text=a"]), ("value max_dist", String["kind=FLOAT", "number=0.5"])])
+        ML.standard_bins(; pos = typed_array(2, 0), dim = 3, latlon = true, mesh_type = "a", max_dist = 0.5)
+        check(last_call(), [("function standard_bins", String[]), ("array pos", String["rank=2", "shape=2x2", "sum=10"]), ("value dim", String["kind=INT", "integer=3"]), ("value latlon", String["kind=BOOL", "number=1"]), ("value mesh_type", String["kind=TEXT", "text=a"]), ("value max_dist", String["kind=FLOAT", "number=0.5"])])
     end
     @testset "connected_components" begin
-        ML.connected_components(typed_array(2); connection = "weak")
-        check(last_call(), [("function connected_components", String[]), ("array A", String["rank=2", "shape=2x2", "sum=10"]), ("value connection", String["kind=TEXT", "text=weak"])])
+        ML.connected_components(typed_array(2, 0); connection = "strong")
+        check(last_call(), [("function connected_components", String[]), ("array A", String["rank=2", "shape=2x2", "sum=10"]), ("value connection", String["kind=TEXT", "text=strong"])])
     end
     @testset "tanimoto_similarity" begin
-        ML.tanimoto_similarity(typed_array(2); Y = typed_array(2))
-        check(last_call(), [("function tanimoto_similarity", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array Y", String["rank=2", "shape=2x2", "sum=10"])])
+        ML.tanimoto_similarity(typed_array(2, 0); Y = typed_array(2, 10))
+        check(last_call(), [("function tanimoto_similarity", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array Y", String["rank=2", "shape=2x2", "sum=50"])])
     end
     @testset "fingerprint_distances" begin
-        ML.fingerprint_distances(typed_array(2); Y = typed_array(2), metric = "tanimoto")
-        check(last_call(), [("function fingerprint_distances", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array Y", String["rank=2", "shape=2x2", "sum=10"]), ("value metric", String["kind=TEXT", "text=tanimoto"])])
+        ML.fingerprint_distances(typed_array(2, 0); Y = typed_array(2, 10), metric = "jaccard")
+        check(last_call(), [("function fingerprint_distances", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array Y", String["rank=2", "shape=2x2", "sum=50"]), ("value metric", String["kind=TEXT", "text=jaccard"])])
     end
     @testset "spatial_neighbors" begin
-        ML.spatial_neighbors(typed_array(2); coord_type = "generic", n_neighs = 2, delaunay = true, percentile = 0.5)
+        ML.spatial_neighbors(typed_array(2, 0); coord_type = "generic", n_neighs = 2, delaunay = true, percentile = 0.5)
         check(last_call(), [("function spatial_neighbors", String[]), ("array coords", String["rank=2", "shape=2x2", "sum=10"]), ("value coord_type", String["kind=TEXT", "text=generic"]), ("value n_neighs", String["kind=INT", "integer=2"]), ("value delaunay", String["kind=BOOL", "number=1"]), ("value percentile", String["kind=FLOAT", "number=0.5"])])
     end
     @testset "spatial_autocorr" begin
-        ML.spatial_autocorr(typed_array(2), typed_array(2); genes = typed_array(1), transformation = true, n_perms = 2, corr_method = "fdr_bh")
-        check(last_call(), [("function spatial_autocorr", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array connectivities", String["rank=2", "shape=2x2", "sum=10"]), ("array genes", String["rank=1", "shape=3", "sum=6"]), ("value transformation", String["kind=BOOL", "number=1"]), ("value n_perms", String["kind=INT", "integer=2"]), ("value corr_method", String["kind=TEXT", "text=fdr_bh"])])
+        ML.spatial_autocorr(typed_array(2, 0), typed_array(2, 10); genes = typed_array(1, 20), transformation = false, n_perms = 2, corr_method = "bonferroni")
+        check(last_call(), [("function spatial_autocorr", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array connectivities", String["rank=2", "shape=2x2", "sum=50"]), ("array genes", String["rank=1", "shape=3", "sum=66"]), ("value transformation", String["kind=BOOL", "number=0"]), ("value n_perms", String["kind=INT", "integer=2"]), ("value corr_method", String["kind=TEXT", "text=bonferroni"])])
     end
     @testset "ripley" begin
-        ML.ripley(typed_array(2), typed_array(1); support = typed_array(1), metric = "euclidean", n_neigh = 2, max_dist = 0.5)
-        check(last_call(), [("function ripley", String[]), ("array coords", String["rank=2", "shape=2x2", "sum=10"]), ("array clusters", String["rank=1", "shape=3", "sum=6"]), ("array support", String["rank=1", "shape=3", "sum=6"]), ("value metric", String["kind=TEXT", "text=euclidean"]), ("value n_neigh", String["kind=INT", "integer=2"]), ("value max_dist", String["kind=FLOAT", "number=0.5"])])
+        ML.ripley(typed_array(2, 0), typed_array(1, 10); support = typed_array(1, 20), n_neigh = 3, max_dist = 0.5, edge_correction = "none")
+        check(last_call(), [("function ripley", String[]), ("array coords", String["rank=2", "shape=2x2", "sum=10"]), ("array clusters", String["rank=1", "shape=3", "sum=36"]), ("array support", String["rank=1", "shape=3", "sum=66"]), ("value n_neigh", String["kind=INT", "integer=3"]), ("value max_dist", String["kind=FLOAT", "number=0.5"]), ("value edge_correction", String["kind=TEXT", "text=none"])])
     end
     @testset "co_occurrence" begin
-        ML.co_occurrence(typed_array(2), typed_array(1); n_splits = 2, backend = "a", show_progress_bar = true)
-        check(last_call(), [("function co_occurrence", String[]), ("array coords", String["rank=2", "shape=2x2", "sum=10"]), ("array clusters", String["rank=1", "shape=3", "sum=6"]), ("value n_splits", String["kind=INT", "integer=2"]), ("value backend", String["kind=TEXT", "text=a"]), ("value show_progress_bar", String["kind=BOOL", "number=1"])])
+        ML.co_occurrence(typed_array(2, 0), typed_array(1, 10); n_splits = 2, backend = "a", show_progress_bar = false)
+        check(last_call(), [("function co_occurrence", String[]), ("array coords", String["rank=2", "shape=2x2", "sum=10"]), ("array clusters", String["rank=1", "shape=3", "sum=36"]), ("value n_splits", String["kind=INT", "integer=2"]), ("value backend", String["kind=TEXT", "text=a"]), ("value show_progress_bar", String["kind=BOOL", "number=0"])])
     end
     @testset "host_model" begin
         ML.host_model(; path = "a")
         check(last_call(), [("function host_model", String[]), ("value path", String["kind=TEXT", "text=a"])])
     end
     @testset "host_predict" begin
-        ML.host_predict(typed_array(2); path = "a")
+        ML.host_predict(typed_array(2, 0); path = "a")
         check(last_call(), [("function host_predict", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value path", String["kind=TEXT", "text=a"])])
     end
     @testset "image.map_coordinates" begin
-        ML.Image.map_coordinates(typed_array(1), typed_array(1); order = 2, cval = 0.5, prefilter = true)
-        check(last_call(), [("function image.map_coordinates", String[]), ("array input", String["rank=1", "shape=3", "sum=6"]), ("array coordinates", String["rank=1", "shape=3", "sum=6"]), ("value order", String["kind=INT", "integer=2"]), ("value cval", String["kind=FLOAT", "number=0.5"]), ("value prefilter", String["kind=BOOL", "number=1"])])
+        ML.Image.map_coordinates(typed_array(1, 0), typed_array(1, 10); order = 2, cval = 0.5, prefilter = false)
+        check(last_call(), [("function image.map_coordinates", String[]), ("array input", String["rank=1", "shape=3", "sum=6"]), ("array coordinates", String["rank=1", "shape=3", "sum=36"]), ("value order", String["kind=INT", "integer=2"]), ("value cval", String["kind=FLOAT", "number=0.5"]), ("value prefilter", String["kind=BOOL", "number=0"])])
     end
     @testset "IVFPQIndex" begin
         m = ML.IVFPQIndex(; n_lists = 2, n_probes = 2, pq_dim = 2)
@@ -309,18 +306,18 @@ end
         close(m)
     end
     @testset "CoxTimeVaryingFitter" begin
-        m = ML.CoxTimeVaryingFitter(; alpha = 0.5, strata = 2, ties = "efron")
-        check(last_call(), [("construct CoxTimeVaryingFitter", String[]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value strata", String["kind=INT", "integer=2"]), ("value ties", String["kind=TEXT", "text=efron"])])
+        m = ML.CoxTimeVaryingFitter(; alpha = 0.5, strata = 2, ties = "breslow")
+        check(last_call(), [("construct CoxTimeVaryingFitter", String[]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value strata", String["kind=INT", "integer=2"]), ("value ties", String["kind=TEXT", "text=breslow"])])
         close(m)
     end
     @testset "ComBat" begin
-        m = ML.ComBat(; batch_col = 2, eb = true, ref_batch = 0.5)
-        check(last_call(), [("construct ComBat", String[]), ("value batch_col", String["kind=INT", "integer=2"]), ("value eb", String["kind=BOOL", "number=1"]), ("value ref_batch", String["kind=FLOAT", "number=0.5"])])
+        m = ML.ComBat(; batch_col = 2, eb = false, ref_batch = 0.5)
+        check(last_call(), [("construct ComBat", String[]), ("value batch_col", String["kind=INT", "integer=2"]), ("value eb", String["kind=BOOL", "number=0"]), ("value ref_batch", String["kind=FLOAT", "number=0.5"])])
         close(m)
     end
     @testset "LogisticRegressionPropensityModel" begin
-        m = ML.LogisticRegressionPropensityModel(; C = 0.5, penalty = "a", max_iter = 2, fit_intercept = true)
-        check(last_call(), [("construct LogisticRegressionPropensityModel", String[]), ("value C", String["kind=FLOAT", "number=0.5"]), ("value penalty", String["kind=TEXT", "text=a"]), ("value max_iter", String["kind=INT", "integer=2"]), ("value fit_intercept", String["kind=BOOL", "number=1"])])
+        m = ML.LogisticRegressionPropensityModel(; C = 0.5, penalty = "a", max_iter = 2, fit_intercept = false)
+        check(last_call(), [("construct LogisticRegressionPropensityModel", String[]), ("value C", String["kind=FLOAT", "number=0.5"]), ("value penalty", String["kind=TEXT", "text=a"]), ("value max_iter", String["kind=INT", "integer=2"]), ("value fit_intercept", String["kind=BOOL", "number=0"])])
         close(m)
     end
     @testset "IPWEstimator" begin
@@ -344,18 +341,18 @@ end
         close(m)
     end
     @testset "TransformedTargetRegressor" begin
-        m = ML.TransformedTargetRegressor(; check_inverse = true)
-        check(last_call(), [("construct TransformedTargetRegressor", String[]), ("value check_inverse", String["kind=BOOL", "number=1"])])
+        m = ML.TransformedTargetRegressor(; check_inverse = false)
+        check(last_call(), [("construct TransformedTargetRegressor", String[]), ("value check_inverse", String["kind=BOOL", "number=0"])])
         close(m)
     end
     @testset "SplitConformalRegressor" begin
-        m = ML.SplitConformalRegressor(; conformity_score = "absolute", prefit = true, n_jobs = 2)
-        check(last_call(), [("construct SplitConformalRegressor", String[]), ("value conformity_score", String["kind=TEXT", "text=absolute"]), ("value prefit", String["kind=BOOL", "number=1"]), ("value n_jobs", String["kind=INT", "integer=2"])])
+        m = ML.SplitConformalRegressor(; conformity_score = "residual_normalized", prefit = false, n_jobs = 2)
+        check(last_call(), [("construct SplitConformalRegressor", String[]), ("value conformity_score", String["kind=TEXT", "text=residual_normalized"]), ("value prefit", String["kind=BOOL", "number=0"]), ("value n_jobs", String["kind=INT", "integer=2"])])
         close(m)
     end
     @testset "CrossConformalRegressor" begin
-        m = ML.CrossConformalRegressor(; conformity_score = "absolute", cv = 2)
-        check(last_call(), [("construct CrossConformalRegressor", String[]), ("value conformity_score", String["kind=TEXT", "text=absolute"]), ("value cv", String["kind=INT", "integer=2"])])
+        m = ML.CrossConformalRegressor(; conformity_score = "residual_normalized", cv = 2)
+        check(last_call(), [("construct CrossConformalRegressor", String[]), ("value conformity_score", String["kind=TEXT", "text=residual_normalized"]), ("value cv", String["kind=INT", "integer=2"])])
         close(m)
     end
     @testset "ConformalizedQuantileRegressor" begin
@@ -364,13 +361,13 @@ end
         close(m)
     end
     @testset "StudentTCopula" begin
-        m = ML.StudentTCopula(; df = 0.5, k_dim = 2)
-        check(last_call(), [("construct StudentTCopula", String[]), ("value df", String["kind=FLOAT", "number=0.5"]), ("value k_dim", String["kind=INT", "integer=2"])])
+        m = ML.StudentTCopula(; df = 0.5, k_dim = 3)
+        check(last_call(), [("construct StudentTCopula", String[]), ("value df", String["kind=FLOAT", "number=0.5"]), ("value k_dim", String["kind=INT", "integer=3"])])
         close(m)
     end
     @testset "LedoitWolf" begin
-        m = ML.LedoitWolf(; store_precision = true, block_size = 2)
-        check(last_call(), [("construct LedoitWolf", String[]), ("value store_precision", String["kind=BOOL", "number=1"]), ("value block_size", String["kind=INT", "integer=2"])])
+        m = ML.LedoitWolf(; store_precision = false, block_size = 2)
+        check(last_call(), [("construct LedoitWolf", String[]), ("value store_precision", String["kind=BOOL", "number=0"]), ("value block_size", String["kind=INT", "integer=2"])])
         close(m)
     end
     @testset "Coordinator" begin
@@ -379,8 +376,8 @@ end
         close(m)
     end
     @testset "QuadraticDiscriminantAnalysis" begin
-        m = ML.QuadraticDiscriminantAnalysis(; solver = "svd", reg_param = 0.5, store_covariance = true)
-        check(last_call(), [("construct QuadraticDiscriminantAnalysis", String[]), ("value solver", String["kind=TEXT", "text=svd"]), ("value reg_param", String["kind=FLOAT", "number=0.5"]), ("value store_covariance", String["kind=BOOL", "number=1"])])
+        m = ML.QuadraticDiscriminantAnalysis(; solver = "eigen", reg_param = 0.5, store_covariance = true)
+        check(last_call(), [("construct QuadraticDiscriminantAnalysis", String[]), ("value solver", String["kind=TEXT", "text=eigen"]), ("value reg_param", String["kind=FLOAT", "number=0.5"]), ("value store_covariance", String["kind=BOOL", "number=1"])])
         close(m)
     end
     @testset "ImportedTreeModel" begin
@@ -389,8 +386,8 @@ end
         close(m)
     end
     @testset "RealSHT" begin
-        m = ML.RealSHT(; nlat = 2, nlon = 2, lmax = 2, grid = "equiangular", csphase = true)
-        check(last_call(), [("construct RealSHT", String[]), ("value nlat", String["kind=INT", "integer=2"]), ("value nlon", String["kind=INT", "integer=2"]), ("value lmax", String["kind=INT", "integer=2"]), ("value grid", String["kind=TEXT", "text=equiangular"]), ("value csphase", String["kind=BOOL", "number=1"])])
+        m = ML.RealSHT(; nlat = 2, nlon = 2, lmax = 2, grid = "legendre-gauss", csphase = false)
+        check(last_call(), [("construct RealSHT", String[]), ("value nlat", String["kind=INT", "integer=2"]), ("value nlon", String["kind=INT", "integer=2"]), ("value lmax", String["kind=INT", "integer=2"]), ("value grid", String["kind=TEXT", "text=legendre-gauss"]), ("value csphase", String["kind=BOOL", "number=0"])])
         close(m)
     end
     @testset "HostGBDT" begin
@@ -444,8 +441,8 @@ end
         close(m)
     end
     @testset "OneCycleLR" begin
-        m = ML.OneCycleLR(; max_lr = 0.5, total_steps = 2, pct_start = 0.5, anneal_strategy = "cos", three_phase = true)
-        check(last_call(), [("construct OneCycleLR", String[]), ("value max_lr", String["kind=FLOAT", "number=0.5"]), ("value total_steps", String["kind=INT", "integer=2"]), ("value pct_start", String["kind=FLOAT", "number=0.5"]), ("value anneal_strategy", String["kind=TEXT", "text=cos"]), ("value three_phase", String["kind=BOOL", "number=1"])])
+        m = ML.OneCycleLR(; max_lr = 0.5, total_steps = 2, pct_start = 0.5, anneal_strategy = "linear", three_phase = true)
+        check(last_call(), [("construct OneCycleLR", String[]), ("value max_lr", String["kind=FLOAT", "number=0.5"]), ("value total_steps", String["kind=INT", "integer=2"]), ("value pct_start", String["kind=FLOAT", "number=0.5"]), ("value anneal_strategy", String["kind=TEXT", "text=linear"]), ("value three_phase", String["kind=BOOL", "number=1"])])
         close(m)
     end
     @testset "ConstantLR" begin
@@ -459,18 +456,18 @@ end
         close(m)
     end
     @testset "BatchSource" begin
-        m = ML.BatchSource(; path = "a", batch_size = 2, target = "a", shuffle = true, seed = 2)
-        check(last_call(), [("construct BatchSource", String[]), ("value path", String["kind=TEXT", "text=a"]), ("value batch_size", String["kind=INT", "integer=2"]), ("value target", String["kind=TEXT", "text=a"]), ("value shuffle", String["kind=BOOL", "number=1"]), ("value seed", String["kind=INT", "integer=2"])])
+        m = ML.BatchSource(; path = "a", batch_size = 2, target = "a", shuffle = false, seed = 2)
+        check(last_call(), [("construct BatchSource", String[]), ("value path", String["kind=TEXT", "text=a"]), ("value batch_size", String["kind=INT", "integer=2"]), ("value target", String["kind=TEXT", "text=a"]), ("value shuffle", String["kind=BOOL", "number=0"]), ("value seed", String["kind=INT", "integer=2"])])
         close(m)
     end
     @testset "Sobol" begin
-        m = ML.Sobol(; d = 2, scramble = true, bits = 2, optimization = "a")
-        check(last_call(), [("construct Sobol", String[]), ("value d", String["kind=INT", "integer=2"]), ("value scramble", String["kind=BOOL", "number=1"]), ("value bits", String["kind=INT", "integer=2"]), ("value optimization", String["kind=TEXT", "text=a"])])
+        m = ML.Sobol(; d = 2, scramble = false, bits = 2, optimization = "a")
+        check(last_call(), [("construct Sobol", String[]), ("value d", String["kind=INT", "integer=2"]), ("value scramble", String["kind=BOOL", "number=0"]), ("value bits", String["kind=INT", "integer=2"]), ("value optimization", String["kind=TEXT", "text=a"])])
         close(m)
     end
     @testset "Halton" begin
-        m = ML.Halton(; d = 2, scramble = true, optimization = "a")
-        check(last_call(), [("construct Halton", String[]), ("value d", String["kind=INT", "integer=2"]), ("value scramble", String["kind=BOOL", "number=1"]), ("value optimization", String["kind=TEXT", "text=a"])])
+        m = ML.Halton(; d = 2, scramble = false, optimization = "a")
+        check(last_call(), [("construct Halton", String[]), ("value d", String["kind=INT", "integer=2"]), ("value scramble", String["kind=BOOL", "number=0"]), ("value optimization", String["kind=TEXT", "text=a"])])
         close(m)
     end
     @testset "LeavePOut" begin
