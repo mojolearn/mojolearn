@@ -254,6 +254,20 @@ def main : IO UInt32 := do
     if got.isEmpty then IO.println "  an unknown handle was adopted"
     let (_, doubles2) ← counts
     return !got.isEmpty && doubles2 == doubles
+  -- THE VERIFY'S FORMS: the verify entry (Runtime.verify, the generated verify's one call) sends every lane and the
+  -- tamper flag as given and reads every row of the report and of the coverage (the stub's canned two-lane report)
+  for flags in [(0 : UInt32), 1] do
+    case s!"the verify call with flags {flags} and its rows" do
+      let v ← Runtime.verify 0 flags
+      let rec_ := textOf (output (← stub "stub.last") "call")
+      let ok := rec_.startsWith s!"verify_run lane=-1 flags={flags}"
+        && Runtime.columnTexts v "lane" == #["StubEstimator", "stub.function"]
+      if !ok then IO.println s!"  {rec_}"
+      return ok
+  case "the verify coverage and its rows" do
+    let v ← Runtime.verify 1 0
+    let rec_ := textOf (output (← stub "stub.last") "call")
+    return rec_.startsWith "verify_coverage" && Runtime.columnTexts v "name" == #["StubEstimator"]
   -- THE TABLE X as the C file lays it out (capi/mojolearn_core.h "A TABLE X"), read back without a core call: the
   -- table words, each column piece, the text cells' tags, offsets and bytes, a CODES column and its categories (moved
   -- from the deleted Tests/Main.lean, which ran over the real library only)
