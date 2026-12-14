@@ -181,6 +181,13 @@ static char *ml_keep_name(char *old, const char *name) {
     return kept;
 }
 
+/* A char array's text, whole: into `buf` (cap bytes) when it fits, else an mxArrayToString copy (reclaimed by MATLAB
+ * when the command returns); NULL when it is no text. One copy, no heap use for a text that fits. */
+static char *ml_field_name(const mxArray *a, char *buf, size_t cap) {
+    if (mxGetString(a, buf, (mwSize)cap) == 0) return buf;
+    return mxArrayToString(a);
+}
+
 /* lane adopt-r-matlab: the pairs live in malloc'd memory kept across commands (was mxMalloc'd per command): a command
  * that leaves the MEX without returning and without this file's error path (an mxMalloc / mxCreate* that fails aborts
  * the MEX; a Ctrl-C) leaves its held handles here, and the next command frees them first (mexFunction), so they are
@@ -3973,19 +3980,22 @@ static void cmd_present(ML_ARGS) {
     }
     /* (lane fields-form: "@handles" / "@names", the names field and both word fields from the one read: no call; was
      * two calls each, a sizing and a get per word field) */
-    char *hname = NULL; /* (the field names held whole, mxArrayToString: no cap of the gateway's own) */
+    /* (the field names held whole: on the stack when they fit, as before, mxArrayToString only past it: no cap of the
+     * gateway's own) */
+    char hbuf[ML_NAME_FIRST], nbuf[ML_NAME_FIRST];
+    char *hname = NULL;
     mxArray *hf = ml_dir_field(result, &d, "@handles");
     /* (wave 17, matlab.log estimators_ / estimator_ x6: "@handles" / "@names" are ONE TEXT value the core writes rank 1
      * (core/member_result.mojo), which the directory read answers as a one-cell column of texts, not a char row: its
      * one text is the name, as Julia's `_one_text` reads it) */
     if (mxIsCell(hf) && mxGetNumberOfElements(hf) == 1) hf = mxGetCell(hf, 0);
-    if (hf == NULL || !mxIsChar(hf) || (hname = mxArrayToString(hf)) == NULL) ml_fail("mojolearn: an answer of states names no handle field");
+    if (hf == NULL || !mxIsChar(hf) || (hname = ml_field_name(hf, hbuf, sizeof hbuf)) == NULL) ml_fail("mojolearn: an answer of states names no handle field");
     mxArray *names = mxCreateCellMatrix(0, 0);
     if (form[0] == MOJOLEARN_RESULT_FORM_NAMED_STATES) {
         char *nname = NULL;
         mxArray *nf = ml_dir_field(result, &d, "@names");
         if (mxIsCell(nf) && mxGetNumberOfElements(nf) == 1) nf = mxGetCell(nf, 0);
-        if (nf == NULL || !mxIsChar(nf) || (nname = mxArrayToString(nf)) == NULL) ml_fail("mojolearn: named states name no names");
+        if (nf == NULL || !mxIsChar(nf) || (nname = ml_field_name(nf, nbuf, sizeof nbuf)) == NULL) ml_fail("mojolearn: named states name no names");
         names = ml_dir_field(result, &d, nname);  /* (a TEXT field: a column cell of the keys as texts) */
         if (mxIsChar(names)) {
             mxArray *one = mxCreateCellMatrix(1, 1);
