@@ -762,14 +762,14 @@ def verify_c_saved_bytes(family: Int, state: Int, blob: Bool) raises -> List[UIn
     bytes and keeps them on the state; the second call copies them): its MODEL FILE (mojolearn_model_save: a fitted
     state), or with `blob` its STATE BLOB (mojolearn_state_save: every language's saved state). Refused in the caller's
     words (an unfitted state, a class with no model file). Once per saved state."""
-    var which = VERIFY_C_STATE_SAVE if blob else VERIFY_C_MODEL_SAVE
+    var entry = _entry(VERIFY_C_STATE_SAVE if blob else VERIFY_C_MODEL_SAVE)  # read once for both calls (lane w110a)
     var length = List[Int64](length=1, fill=Int64(0))
-    _check(column_call5(_entry(which), family, state, 0, 0, Int(length.unsafe_ptr())))
+    _check(column_call5(entry, family, state, 0, 0, Int(length.unsafe_ptr())))
     var n = Int(length[0])
     if n <= 0:
         raise Error("RuntimeError: " + _WORDS + "the save answered " + String(n) + " bytes")
     var bytes = List[UInt8](length=n, fill=UInt8(0))
-    _check(column_call5(_entry(which), family, state, Int(bytes.unsafe_ptr()), n, Int(length.unsafe_ptr())))
+    _check(column_call5(entry, family, state, Int(bytes.unsafe_ptr()), n, Int(length.unsafe_ptr())))
     if Int(length[0]) != n:
         raise Error("RuntimeError: " + _WORDS + "the save answered " + String(Int(length[0]))
             + " bytes at its copy call, " + String(n) + " at its sizing call")
@@ -855,10 +855,11 @@ def verify_c_param_names(state: Int) raises -> String:
     caller reads them: "<count>" then each key on its own line. Refused in the caller's words. Once per such read."""
     var words = List[Int64](length=2, fill=Int64(0))  # *length, *count
     var at = Int(words.unsafe_ptr())
-    _check(column_call6(_entry(VERIFY_C_PARAM_NAMES), state, 0, 0, 0, at, at + 8))
+    var entry = _entry(VERIFY_C_PARAM_NAMES)  # read once for both calls (lane w110a)
+    _check(column_call6(entry, state, 0, 0, 0, at, at + 8))
     var n = Int(words[0])
     var buf = List[UInt8](length=n + 1, fill=UInt8(0))
-    _check(column_call6(_entry(VERIFY_C_PARAM_NAMES), state, 0, Int(buf.unsafe_ptr()), len(buf), at, at + 8))
+    _check(column_call6(entry, state, 0, Int(buf.unsafe_ptr()), len(buf), at, at + 8))
     var count = Int(words[1])
     _ = len(words)  # written through its address above
     var joined = _text_of(buf, n)
@@ -879,13 +880,13 @@ def verify_c_param_text(state: Int, key: String) raises -> String:
     #  8 texts length again]
     var words = List[Int64](length=9, fill=Int64(0))
     var at = Int(words.unsafe_ptr())
-    _check(column_call9(_entry(VERIFY_C_GET_PARAM), state, name_at, at, at + 8, at + 16, 0, 0, at + 24, 0))
+    var get_param = _entry(VERIFY_C_GET_PARAM)  # read once for both calls (lane w110a)
+    _check(column_call9(get_param, state, name_at, at, at + 8, at + 16, 0, 0, at + 24, 0))
     var kind = Int(words[0])
     var text_length = Int(words[3])
     var text = List[UInt8](length=text_length + 1, fill=UInt8(0))
     if text_length > 0:
-        _check(column_call9(_entry(VERIFY_C_GET_PARAM), state, name_at, 0, 0, 0, Int(text.unsafe_ptr()), len(text), 0,
-                            0))
+        _check(column_call9(get_param, state, name_at, 0, 0, 0, Int(text.unsafe_ptr()), len(text), 0, 0))
     var written = String(kind)
     if kind == SCHEMA_VALUE_ESTIMATOR:
         _ = len(name)
@@ -935,15 +936,15 @@ def verify_c_attribute_text(class_name: String, state: Int, attribute: String) r
     var name = _c_text(attribute)
     var words = List[Int64](length=3, fill=Int64(0))  # *rows, *cols (a TEXT's byte count), *dtype
     var at = Int(words.unsafe_ptr())
-    _check(column_call9(_entry(VERIFY_C_ATTRIBUTE), Int(cls.unsafe_ptr()), state, Int(name.unsafe_ptr()), 0, 0, -1, at,
-                        at + 8, at + 16))
+    var entry = _entry(VERIFY_C_ATTRIBUTE)  # read once for both calls (lane w110a)
+    _check(column_call9(entry, Int(cls.unsafe_ptr()), state, Int(name.unsafe_ptr()), 0, 0, -1, at, at + 8, at + 16))
     var n = Int(words[1])
     if Int(words[2]) != VERIFY_C_DTYPE_TEXT or n <= 0:
         raise Error("RuntimeError: " + _WORDS + class_name + "." + attribute + " is no TEXT attribute a lane value "
             + "can name (dtype " + String(Int(words[2])) + ", " + String(n) + " bytes)")
     var bytes = List[UInt8](length=n + 1, fill=UInt8(0))
-    _check(column_call9(_entry(VERIFY_C_ATTRIBUTE), Int(cls.unsafe_ptr()), state, Int(name.unsafe_ptr()),
-                        Int(bytes.unsafe_ptr()), n, -1, at, at + 8, at + 16))
+    _check(column_call9(entry, Int(cls.unsafe_ptr()), state, Int(name.unsafe_ptr()), Int(bytes.unsafe_ptr()), n, -1,
+                        at, at + 8, at + 16))
     _ = len(cls)  # read through their addresses during the calls
     _ = len(name)
     _ = len(words)  # written through its address above
