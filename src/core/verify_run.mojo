@@ -87,8 +87,8 @@ C entry its kind still needs: one method call's outputs or several calls (mojole
 (its thread calls no C entry: core/process_lock.mojo R1), a BatchSource fit, a fill by a method call, set_params, a fit
 on the lane's own arrays with a fit output, a fit's keyword array block, a make that is a call's or a function's state
 output, a make saved to a model file, a state output digested through after calls, a value with no C form.
-THE Y OF A GENERIC CASE (`_case_y`): a lane that is its conformance case's own fit (an estimator lane with no makes and
-no grid) hands y as the case does (capi/tests/capi_smoke.c `case_fit_of`): the class codes with their count where the
+THE Y OF A GENERIC CASE (`_case_y`): a lane that is its conformance case's own fit (an estimator lane named by its own
+class, with no makes and no grid) hands y as the case does (capi/tests/capi_smoke.c `case_fit_of`): the class codes with their count where the
 fit's schema says codes, else the float column, and a Y_PAIRS y unmarked. `_fixture_y_codes` and the Y_PAIRS matrix mark
 stay for the lanes with their own setup (a META over a classifier, a regressor search, MultiOutput*), whose y no case
 gives. Bits change for the generic lanes where the two rules differ (module note of core/core_verify.mojo).
@@ -324,13 +324,15 @@ def _through_c(lane: VerifyLane) -> Bool:
 
 def _case_y(lane: VerifyLane) -> Bool:
     """Whether a lane through the C functions hands y AS ITS CONFORMANCE CASE DOES (capi/tests/capi_smoke.c
-    `case_fit_of`, every C caller's form of the generic case): an estimator lane that makes no other state and gives
-    no grid, the generic case's own fit. Such a lane's y is the class codes with their count where the fit's schema
-    says codes (MOJOLEARN_INPUT_Y_CODES), else the float column, and a Y_PAIRS y unmarked; `_fixture_y_codes` and the
-    Y_PAIRS matrix mark stay for the lanes with their own setup (a META over a classifier given the codes, a regressor
-    search the float y, MultiOutput* the marked 2-D y), whose y no conformance case gives."""
-    return (lane.kind == VERIFY_KIND_ESTIMATOR and len(lane.makes) == 0 and len(lane.refs) == 0
-            and len(lane.grid) == 0)
+    `case_fit_of`, every C caller's form of the generic case): an estimator lane named by its own class (no
+    `lane.estimator`: tools/ops/gen_verify_table.py writes one only for a lane of another name, the verify_lanes.json
+    lanes) that makes no other state and gives no grid, the generic case's own fit. Such a lane's y is the class codes
+    with their count where the fit's schema says codes (MOJOLEARN_INPUT_Y_CODES), else the float column, and a Y_PAIRS
+    y unmarked; `_fixture_y_codes` and the Y_PAIRS matrix mark stay for the lanes with their own setup (a META over a
+    classifier given the codes, a regressor search the float y, MultiOutput* the marked 2-D y, the verify_lanes.json
+    lanes), whose y no conformance case gives."""
+    return (lane.kind == VERIFY_KIND_ESTIMATOR and lane.estimator.byte_length() == 0 and len(lane.makes) == 0
+            and len(lane.refs) == 0 and len(lane.grid) == 0)
 
 
 def _class_index(index: Int) raises -> Int:
