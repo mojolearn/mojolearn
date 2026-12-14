@@ -2770,7 +2770,7 @@ def member_host_no_method(index: Int, operation: Int, query: Int) raises -> Stri
 
 def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
                      keys: List[String], values: List[SchemaValue], second: MemberMatrix,
-                     mut result: List[ResultArray], x_inout: Bool = False) raises:
+                     mut result: List[ResultArray], x_inout: Bool = False, outputs_decided: Bool = False) raises:
     """A non-fit call of ABI 9 (C_LIBRARY_PASS3_SPEC.md 2.6: `mojolearn_member_call_named`; lane R1 READER-3):
     `member_host_apply` plus the METHOD'S KEYWORDS (`keys` / `values`: checked by the method's keyword view, Python's
     words for an unknown one, packed into its option words with the record's call words: the generator gives the two
@@ -2847,11 +2847,15 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         raise Error(member_host_no_method(record.index, operation, query))
     var options =split_grid_words(record.grid_dicts, record.grid_keys, record.grid_counts) if grid else (
         record.call_words.copy())
-    # a RESULT method's outputs that do not exist in this call (the schema's "when": radius_neighbors' distances under
-    # return_distance=False), decided on the keywords' finals read below: not exported (no copy), and the C call marks
-    # them absent ("@present"). One length test for a method without the mark
+    # a method's outputs that do not exist in this call (the schema's "when": kneighbors' and radius_neighbors'
+    # distances under return_distance=False), decided on the keywords' finals read below. A RESULT method's are not
+    # exported (no copy); a caller's dst for one is left untouched (not written, as a function's dst for an absent
+    # output is: core/function_call.mojo gives such an output no buffer). Either way the call's RESULT marks them
+    # absent ("@present", `member_present_mark`). `outputs_decided`: the caller (`member_host_call_result`) decided
+    # them already and gave the member no buffer for them. One length test for a method without the mark
     var absent = 0
-    if len(keys) > 0 or defaults or (wants_result and len(e.methods[m].out_when) > 0 and not e.methods[m].admit):
+    var marks = len(e.methods[m].out_when) > 0 and not e.methods[m].admit and not outputs_decided
+    if len(keys) > 0 or defaults or marks:
         # the method's keyword view: an unknown keyword is refused first (Python's call), then every check of its
         # keywords at this call (they are the call's own arguments), then their option words
         ref view = schema_method_view_ref(record.index, m)[]  # kept once per binary (lane LOOP-SPINE: built per call)
@@ -2864,7 +2868,7 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         schema_check_missing(view, read)
         schema_check_given(view, read, -1, True, at)
         var packed = schema_words_read(view, read, True)  # packed as checked (the C path: lane SFIX-BIO)
-        if wants_result and len(e.methods[m].out_when) > 0 and not e.methods[m].admit:
+        if marks:
             absent = schema_outputs_absent(e.methods[m].out_when, read.finals)
         var words = List[Float64]()
         swap(words, packed.words)  # moved out, not copied
@@ -2879,7 +2883,15 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
                 options[k] = words[k]
     var second_dtype = -1
     var second_in_weights = False
-    if second.given():
+    var second_used = second
+    if absent != 0 and not wants_result:
+        # the dst form: a caller's buffer for an output this call does not have is left untouched (the member then
+        # keeps that output in its own scratch, or on the device: kneighbors' distances under return_distance=False)
+        if (absent & 1) != 0:
+            call.dst = MemberMatrix()
+        if (absent & 2) != 0:
+            second_used = MemberMatrix()
+    if second_used.given():
         ref method = e.methods[m]
         if len(method.out_dtypes) < 2:
             raise Error("TypeError: mojolearn core: " + e.name + "." + method.name + " has one output")
@@ -2890,13 +2902,17 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         # MEMBER_PAIRED, so y keeps `call.y`
         second_in_weights = method.second_in_weights
         second_dtype = method.out_dtypes[1]
-    _apply(plan, record, operation, call, options, second, second_dtype, True, second_in_weights,
+    _apply(plan, record, operation, call, options, second_used, second_dtype, True, second_in_weights,
            x_inout and _copy_false(plan, record, operation, keys, values))  # P9: one Bool otherwise (audit F)
     call.result_sink = 0  # audit-misc (sparse2 D): set above for a sparse X only; never left naming `result`
     _ = len(options)  # read by the member through call.params
     if wants_result:
         var left_out = _result_exports(plan, record.labels, call.state, e.methods[m], result, record, absent)
         member_present_mark(e.methods[m], left_out, result)  # the outputs left out, marked absent ("@present")
+    else:
+        # the dst form: the outputs this call does not have, marked as a function's are (the C call keeps a RESULT for
+        # the mark when the caller asked one). One compare when none
+        member_present_mark(e.methods[m], absent, result)
 
 
 #: the RESULT form field naming which outputs of the call exist: a function's (capi `_function_present`) and a
@@ -3388,10 +3404,10 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     var options = record.call_words.copy()
     # the outputs that do not exist in this call (the schema's "when" on a method output, SchemaMethod.out_when:
     # kneighbors' distances under return_distance=False), decided on the keywords' finals read once below; such an
-    # output gets no buffer and no RESULT field, and the C call marks it absent ("@present", capi
-    # `_member_present`). A method without the mark pays one length test
+    # output gets no buffer and no RESULT field, and the RESULT marks it absent ("@present", `member_present_mark`,
+    # below). A method without the mark pays one length test
     var absent = 0
-    var marked = len(method.out_when) > 0
+    var marked = len(method.out_when) > 0 and not method.admit
     if len(keys) > 0 or marked or (len(record.keyword_ops) > 0 and record.takes_keywords(operation, query)):
         ref view = schema_method_view_ref(record.index, m)[]
         var read = schema_given(view, keys, values)
@@ -3547,7 +3563,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), ignored)
         _ = len(room)  # lent as call.dst above
         var name_z = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
-        kept.append(result_zero_width(name_z^, dtype, rows))
+        if (absent & 1) == 0:
+            kept.append(result_zero_width(name_z^, dtype, rows))
+        member_present_mark(method, absent, kept)  # output 0 absent by its "when": no field, marked (one compare)
         return
     if empty_x:
         # lane fix-csmoke (above): the call runs on a 0-row dst (a few bytes, written by no row); an answer is the
@@ -3559,7 +3577,10 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         _ = len(none)  # lent as call.dst above
         var name_e = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
         var vector = ask.dst.steps == -1 and ask.out_cols == 1
-        kept.append(ResultArray(name_e^, dtype, 1 if vector else 2, 0, 0 if vector else ask.out_cols, List[UInt8]()))
+        if (absent & 1) == 0:
+            kept.append(ResultArray(name_e^, dtype, 1 if vector else 2, 0, 0 if vector else ask.out_cols,
+                                    List[UInt8]()))
+        member_present_mark(method, absent, kept)  # output 0 absent by its "when": no field, marked (one compare)
         return
     var cols = ask.out_cols
     # output 0 absent in this call ("when"): no buffer; the member gets no dst (kneighbors then keeps its distances in
@@ -3584,7 +3605,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         second_bytes = List[UInt8](length=max(rows * second_cols * member_dtype_bytes(second_dtype), 8), fill=UInt8(0))
         second = MemberMatrix(Int(second_bytes.unsafe_ptr()), rows, second_cols, second_dtype)
     var unused = List[ResultArray]()
-    member_host_call(plan, record, operation, call, keys, values, second, unused)
+    # (the outputs' "when" decided above, once: `outputs_decided`, so the call does not read them again)
+    member_host_call(plan, record, operation, call, keys, values, second, unused, False, True)
     var name0 = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
     # lane w22-core (C2 of wave23-core-causes-w23-python): a keyword-sized method's one column is a vector only when the
     # member asked for it (ask.dst.steps -1: ImportedTreeModel.predict without strict_shape), else (strict_shape=True)
