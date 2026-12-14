@@ -601,9 +601,9 @@ def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bo
     values the saved state held. `device` is never sent (the load's `device` argument decides it). A nested estimator
     value is sent only for a waiting replacement (a model file's own estimator values come back from the file; their
     handles always differ). The nested estimators' states the settings made are freed after (the remake holds clones,
-    as `_construct` frees them), except those a holding state names (kept and owned, as `_construct` keeps them). A refused set_params leaves the state as the inner bytes made it (the form before this
-    section). Never raises. CARE: once per load; one compare per saved value, and a remake with one carry of the
-    fitted blocks only when a value differs (a setting the class's model file cannot hold)."""
+    as `_construct` frees them), except those a holding state names (kept and owned, as `_construct` keeps them). A
+    refused set_params leaves the state as the inner bytes made it (the form before this section). Never raises.
+    CARE: once per load; one compare per saved value, and a remake with one carry of the fitted blocks only when a value differs (a setting the class's model file cannot hold)."""
     var keys = List[String]()
     var values = List[SchemaValue]()
     if saved.index == made.record.index and made.record.named():
