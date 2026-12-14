@@ -48,6 +48,8 @@ check drives the route itself, which on a GPU column answers device='cpu' in the
   check_scaler_cpu_bytes          GPU column: the four scalers with device='cpu', and moved there and back by
                                   set_params, transform the same bytes as device=None on the GPU (the CPU column's bits
                                   are the GPU column's)
+  check_select_cpu_device         GPU column: RFE and IterativeImputer with device='cpu' read back 'cpu' and are made
+                                  and fitted on the CPU; set_params(device='cpu') moves a device=None one there
 
 Not written: [837] the member-device conflict refusal on a GPU column (the lane brief: never pin a GPU build refusing
 device='cpu'); [839] `_check_both.on_device` (a Python helper; its core form is check_fitted_on_other_device); [850] the
@@ -674,6 +676,68 @@ def check_scaler_cpu_bytes() raises:
     failures.raise_if_any(String("scaler bytes on the two columns"))
 
 
+def _select_name(k: Int) -> String:
+    var names: List[String] = ["RFE", "IterativeImputer"]
+    return names[k]
+
+
+def _select_kw(k: Int, base: Int) raises -> Kw:
+    """RFE over the given tree, three of the six features kept; IterativeImputer with its default estimator."""
+    var kw = Kw()
+    if k == 0:
+        kw.put_estimator(String("estimator"), base)
+        kw.put_int(String("n_features_to_select"), 3)
+    return kw^
+
+
+def _select_fit(h: Int, k: Int) raises:
+    if k == 0:
+        pb_fit_labels(h, _ex(), 240, 6, _ey(True), 1)
+    else:
+        pb_fit(h, _ex(), 240, 6, List[Float32]())
+
+
+def check_select_cpu_device() raises:
+    """GPU column (lane w73a-devices, the sibling of the Bagging / AdaBoost fix): RFE and IterativeImputer made with
+    device='cpu' (model_selection/meta_admit_select.mojo now asks the estimator's own device of this column, as the
+    vote and boost kinds do, so the C entries forward it) read back 'cpu' and run on the CPU, before and after a fit;
+    one made with device None runs on the GPU and set_params(device='cpu') moves it to the CPU. Before the fix both
+    were made and fitted on the GPU with device='cpu' read back."""
+    if not _gpu_column():
+        return  # a CPU column: device='cpu' is the column itself
+    var failures = Failures()
+    for k in range(2):  # small-loop(two classes)
+        failures.ran += 1
+        var mkw = Kw()
+        mkw.put_int(String("max_depth"), 3)
+        var base = pb_new(String("DecisionTreeClassifier"), mkw)
+        try:
+            var kw = _select_kw(k, base)
+            kw.put_text(String("device"), String("cpu"))
+            var h = pb_new(_select_name(k), kw)
+            try:
+                var got = pb_param(h, String("device"))
+                require(got.kind == SCHEMA_VALUE_TEXT and got.text == "cpu",
+                        "get_params device after device='cpu' is '" + got.text + "'")
+                require(pb_used(h)[1] == 0, "device='cpu' is made off the CPU")
+                _select_fit(h, k)
+                require(pb_used(h)[1] == 0, "device='cpu' fits off the CPU")
+            finally:
+                pb_free(h)
+            var moved = pb_new(_select_name(k), _select_kw(k, base))
+            try:
+                require(pb_used(moved)[1] != 0, "device=None runs off the GPU")
+                pb_set_params(moved, _cpu_kw())
+                require(pb_used(moved)[1] == 0, "set_params(device='cpu') did not move it to the CPU")
+                _select_fit(moved, k)
+            finally:
+                pb_free(moved)
+        except error:
+            failures.note(_select_name(k), error)
+        pb_free(base)
+    failures.raise_if_any(String("RFE / IterativeImputer device='cpu' on a GPU column"))
+
+
 def run_checks() raises:
     var failures = Failures()
     var names: List[String] = [
@@ -681,9 +745,10 @@ def run_checks() raises:
         "later_cpu_device", "two_devices_same_bits", "set_params_moves_fit", "explainer_cpu_model", "arima_cpu",
         "autoarima_cpu", "fitted_on_other_device", "hw_cpu_device", "hw_default_device", "hw_explicit_gpu",
         "hw_interleave", "hw_construct_again", "hw_saved_model", "column_cpu_words", "scaler_cpu_bytes",
+        "select_cpu_device",
     ]
     failures.ran = len(names)
-    for k in range(len(names)):  # small-loop(19 checks)
+    for k in range(len(names)):  # small-loop(20 checks)
         try:
             if k == 0:
                 check_ensemble_default_device()
@@ -721,8 +786,10 @@ def run_checks() raises:
                 check_hw_saved_model()
             elif k == 17:
                 check_column_cpu_words()
-            else:
+            elif k == 18:
                 check_scaler_cpu_bytes()
+            else:
+                check_select_cpu_device()
         except error:
             failures.note(names[k], error)
     failures.raise_if_any(String("parity_b devices2"))
@@ -802,6 +869,10 @@ def test_column_cpu_words() raises:
 
 def test_scaler_cpu_bytes() raises:
     check_scaler_cpu_bytes()
+
+
+def test_select_cpu_device() raises:
+    check_select_cpu_device()
 
 
 def main() raises:
