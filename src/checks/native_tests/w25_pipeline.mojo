@@ -66,7 +66,8 @@ from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_PASSTHROUGH,
 )
 from core.device_route import DEVICE_CPU
-from core.member_notice_text import member_notices_render
+from core.member_notice_text import member_notices_render_named
+from core.member_abi import MEMBER_CAN_NOTICES
 from core.resident_upload_count import handoff_crossings, handoff_slots
 
 comptime _ROWS = 12
@@ -380,16 +381,50 @@ def _case_ttr() raises -> Bool:
     return ok
 
 
-def _host_step_texts(handle: Int) raises -> Int:
-    """How many of the state's fit notices name a host step (MEMBER_NOTICE_HOST_STEP's words, core/member_notice_text
-    .mojo)."""
+def _state_notices(handle: Int) raises -> List[String]:
+    """The state's warnings as a C caller reads them (capi/mojolearn_core_capi.mojo `_estimator_notice_locked`, the
+    public reader, in its order): the last call's notice channel when it holds any, else nothing for a kind without
+    MEMBER_CAN_NOTICES in its record's kind-exact mask, else the fit notices rendered with that mask on a copy of the
+    plan. WAS (lane w90-w25-case8): `member_notices_render(entry.plan, ...)` on the kept plan, whose member carries
+    capabilities 0 (core/member_route_resolve.mojo: resolved with no probe), so `member_notices_take` asked nothing
+    and every state read no notice: case 8 failed on every GPU column and case 7's "no host step" read nothing."""
     var entry = member_state_find(handle)
-    var texts = member_notices_render(entry[].plan, entry[].state)
-    var count = 0
+    var out = List[String]()
+    if len(entry[].record.call_notice_texts) > 0:
+        for i in range(len(entry[].record.call_notice_texts)):  # small-loop(a call's notices)
+            out.append(entry[].record.call_notice_texts[i].copy())
+        return out^
+    if (entry[].record.mask & MEMBER_CAN_NOTICES) == 0:
+        return out^
+    var plan = entry[].plan.copy()
+    plan.member.capabilities = entry[].record.mask
+    var texts = member_notices_render_named(plan, entry[].state, entry[].record)
     for i in range(texts.count()):  # small-loop(a fit's notices)
-        if texts.texts[i].find("on host views") >= 0:
+        out.append(texts.texts[i].copy())
+    return out^
+
+
+def _host_step_count(texts: List[String]) -> Int:
+    """How many of `texts` name a host step (MEMBER_NOTICE_HOST_STEP's words, core/member_notice_text.mojo)."""
+    var count = 0
+    for i in range(len(texts)):  # small-loop(a fit's notices)
+        if texts[i].find("on host views") >= 0:
             count += 1
     return count
+
+
+def _host_step_texts(handle: Int) raises -> Int:
+    """How many of the state's warnings, read as the C library's reader reads them (`_state_notices`), name a host
+    step."""
+    return _host_step_count(_state_notices(handle))
+
+
+def _joined(texts: List[String]) -> String:
+    """`texts` as one line for a failure's words."""
+    var line = String("[")
+    for i in range(len(texts)):  # small-loop(a fit's notices)
+        line += (" | " if i > 0 else "") + texts[i]
+    return line + "]"
 
 
 def _on_device(handle: Int) raises -> Bool:
@@ -441,7 +476,9 @@ def _case_device() raises -> Bool:
     var host_steps = 0
     var gpu = False
     var got = _ridge_pipe(x, y, String(""), host_steps, gpu)
-    if len(got) != _ROWS + 1 or host_steps != 0:
+    if host_steps != 0:
+        raise Error("the device chain names " + String(host_steps) + " host-step notices (expected none)")
+    if len(got) != _ROWS + 1:
         return False
     var predicted = List[Float64](capacity=_ROWS)
     for r in range(_ROWS):  # small-loop(the rows' predictions)
@@ -488,10 +525,22 @@ def _case_host_step() raises -> Bool:
         _steps(kw, names, handles)
         pipe = pb_new(String("Pipeline"), kw)
         pb_fit_labels(pipe, x, _ROWS, _COLS, _groups(), 1)
-        var named = _host_step_texts(pipe)
+        var texts = _state_notices(pipe)
+        var named = _host_step_count(texts)
         var gpu = _on_device(scaler)
-        ok = named >= 1 if gpu else named == 0
-        ok = ok and _same(f64s(pb_call(pipe, String("predict_proba"), x, _ROWS, _COLS)[0]), expected)
+        var nb_gpu = _on_device(clf)
+        if (named < 1) if gpu else (named != 0):
+            # the failure names what was expected and what the public reader gave (lane w90-w25-case8)
+            raise Error("expected " + (String(">= 1 host-step notice (a GPU column)") if gpu
+                        else String("no host-step notice (the host column)")) + ", read " + String(named)
+                        + " of " + String(len(texts)) + " warnings " + _joined(texts) + "; steps on a GPU route: "
+                        + "scaler " + String(gpu) + ", nb " + String(nb_gpu) + "; Pipeline mask has MEMBER_CAN_NOTICES "
+                        + String((member_state_find(pipe)[].record.mask & MEMBER_CAN_NOTICES) != 0))
+        var got = f64s(pb_call(pipe, String("predict_proba"), x, _ROWS, _COLS)[0])
+        if not _same(got, expected):
+            raise Error("predict_proba differs from the steps by hand (" + String(len(got)) + " values, "
+                        + String(len(expected)) + " expected)")
+        ok = True
     finally:
         if pipe != 0:
             pb_free(pipe)
