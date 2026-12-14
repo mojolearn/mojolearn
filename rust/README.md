@@ -9,7 +9,7 @@ adapter computes nothing: every default, check, refusal text, algorithm and rout
 | | `build.rs`: finds the library and emits the link lines | hand-written |
 | `mojolearn` | `src/runtime.rs`: values, views, handles with `Drop`, errors, the threads rule, functions | hand-written (the only `unsafe` besides the sys crate, each block with a `SAFETY` comment citing the header) |
 | | `src/estimators.rs`, `src/functions.rs`, `src/constants.rs` | GENERATED from `src/capi/mojolearn_api.json` |
-| | `tests/stub_forms.rs`, `tests/runtime.rs`, `tests/abi10.rs`, `tests/text_buffer.rs` | hand-written (`tests/stub_forms.rs` is the forms test over the stub library) |
+| | `tests/stub_forms.rs` | hand-written: the forms test over the stub library |
 | | `tests/stub_forms_typed.rs` | GENERATED: the forms test's typed entries |
 
 The template is `tools/ops/adapter_templates/rust_template.py`; its docstring states the naming rule.
