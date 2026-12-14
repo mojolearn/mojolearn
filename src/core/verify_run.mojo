@@ -1682,7 +1682,7 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         _ = len(own)  # the call read these bytes through their addresses
         _keep_result(vc, len(outs), done, fields)
         outs.append(-done.made[0] if len(done.made) > 0 else _first_word(done.kept))
-        _keep_picks(lane, c, done, outs)
+        _picks_or_free(lane, c, done, outs)
         return done^
     if not tampered and len(lane.peer) > 0 and len(vc.arrays) > 0:
         # lane leftovers3: a loopback lane's inputs are token ids (a BatchFeed's int32 batches, no float32 word): its
@@ -1694,7 +1694,7 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         _ = len(own)  # the call read these bytes through its words
         _keep_result(vc, len(outs), bumped, fields)
         outs.append(-bumped.made[0] if len(bumped.made) > 0 else _first_word(bumped.kept))
-        _keep_picks(lane, c, bumped, outs)
+        _picks_or_free(lane, c, bumped, outs)
         return bumped^
     if len(vc.array_ref_calls) > 0:
         # lane verify-in-core round 2 (sub-lane P): THE ARRAY REFS: the call's arrays with each ref array replaced by
@@ -1706,7 +1706,7 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         _ = len(own)  # the call read these bytes through its words
         _keep_result(vc, len(outs), resolved, fields)
         outs.append(-resolved.made[0] if len(resolved.made) > 0 else _first_word(resolved.kept))
-        _keep_picks(lane, c, resolved, outs)
+        _picks_or_free(lane, c, resolved, outs)
         return resolved^
     var done = _run_method(target, vc.method, keys, values, vc.arrays, tampered, lane.bump, vc.tamper, vc.keep_inout,
                            vc.named_arrays, digested)
@@ -1714,7 +1714,7 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
     # a state a call made is kept NEGATED (its handle), a tensor id as it is: `_product_value` gives the one an
     # ESTIMATOR value (a Program handed to Session.run / gradcheck), the other an INT (lane nn1b)
     outs.append(-done.made[0] if len(done.made) > 0 else _first_word(done.kept))
-    _keep_picks(lane, c, done, outs)
+    _picks_or_free(lane, c, done, outs)
     return done^
 
 
@@ -1729,6 +1729,18 @@ def _keep_result(vc: VerifyCall, product: Int, done: _CallDone, mut fields: List
         var kept = ResultArray(String(product) + ":" + f.name, f.dtype, f.rank, f.rows, f.cols, f.data.copy())
         kept.shape = f.shape.copy()
         fields.append(kept^)
+
+
+def _picks_or_free(lane: VerifyLane, c: Int, done: _CallDone, mut outs: List[Int]) raises:
+    """`_keep_picks` of call `c`, and on its refusal the states the call made freed (`_free_handle`) before the refusal
+    is raised: they are not yet in the caller's minted list (lane w110a, audit of w110f: a refused pick left them in
+    the table until the process ended; the load call's own form, `_load_call`'s caller, already freed them). One call
+    per lane call; nothing more on the passing path."""
+    try:
+        _keep_picks(lane, c, done, outs)
+    except error:
+        _free_held(done.made)
+        raise error^
 
 
 def _field_array(key: String, f: ResultArray) -> VerifyArray:
