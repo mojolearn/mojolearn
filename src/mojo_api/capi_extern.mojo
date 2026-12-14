@@ -449,3 +449,8 @@ def mojolearn_verify_run(lane: Int, flags: Int, result: Int) -> Int:
 @always_inline
 def mojolearn_verify_coverage(result: Int) -> Int:
     return external_call["mojolearn_verify_coverage", Int](result)
+
+
+@always_inline
+def mojolearn_verify_find(name: Int, lane: Int) -> Int:
+    return external_call["mojolearn_verify_find", Int](name, lane)

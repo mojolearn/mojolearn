@@ -2731,7 +2731,7 @@ EXTERN_CALLS = (
     "mojolearn_result_get", "mojolearn_result_shape", "mojolearn_result_count", "mojolearn_result_name",
     "mojolearn_result_notice", "mojolearn_result_read", "mojolearn_result_free",
     "mojolearn_function_find", "mojolearn_function_describe", "mojolearn_function_output", "mojolearn_function_call",
-    "mojolearn_verify_run", "mojolearn_verify_coverage",
+    "mojolearn_verify_run", "mojolearn_verify_coverage", "mojolearn_verify_find",
 )
 #: (the adapter's word, the header's #define): every dtype, operation, value-kind, layout, table, column and notice word
 #: the adapter names, written with the header's value (no number copied by hand). The adapter keeps its words (the
@@ -2914,12 +2914,20 @@ def verify_text(verify):
            "(mojo_api/capi_pack.mojo). THREADS: the core takes the process-wide lock for the whole run.",
            "Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang mojo.",
            '"""',
-           "from mojo_api.capi_extern import mojolearn_verify_run, mojolearn_verify_coverage",
-           "from mojo_api.capi_pack import capi_check, capi_handshake, result_text_bytes, result_i64, result_free",
+           "from mojo_api.capi_extern import mojolearn_verify_run, mojolearn_verify_coverage, mojolearn_verify_find",
+           "from mojo_api.capi_pack import capi_check, capi_handshake, result_text_bytes, result_i64, result_free, c_text",
            "from mojo_api.member import text_values", "",
            "comptime VERIFY_TAMPER = %d" % verify["tamper"],
-           "#: capi/mojolearn_core.h MOJOLEARN_VERIFY_ALL (every lane)",
-           "comptime VERIFY_ALL = -1", "", "",
+           "#: the lane word of every verify test (the manifest's verify_all)",
+           "comptime VERIFY_ALL = %d" % verify["all"], "", "",
+           "def _verify_lane(test: String) raises -> Int:",
+           '    """The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the',
+           "    core's words).\"\"\"",
+           "    var name = c_text(test)",
+           "    var lane = Array[Int64, 1](fill=Int64(0))",
+           "    capi_check(mojolearn_verify_find(Int(name.unsafe_ptr()), Int(lane.unsafe_ptr())))",
+           "    _ = len(name)  # (alive past the call)",
+           "    return Int(lane[0])", "", "",
            "def _verify_texts(handle: Int, name: String) raises -> List[String]:",
            '    """A TEXT field of the report, split at its NULs."""',
            "    return text_values(result_text_bytes(handle, name))", "", "",
@@ -2936,7 +2944,8 @@ def verify_text(verify):
              "fixture, and the core compares its digest with the one reference recorded for the lane (the same on "
              "every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in "
              "its last place first. Only \"matched\" is a pass: an \"owed\" lane has no recorded reference yet, so it "
-             "is not verified."),
+             "is not verified. `%s` names one lane to run (an estimator's class name or a function's path); empty "
+             "runs every lane." % verify["test"]),
             ("verify_coverage", "VerifyCoverageRow", verify["coverage"], True,
              "Which estimators and functions the verify covers: one row per estimator and function, whether it has a "
              "verify lane, a fixture, a digest and a recorded reference, and why it has no lane.")):
@@ -2955,10 +2964,13 @@ def verify_text(verify):
                     "    capi_check(mojolearn_verify_coverage(Int(made.unsafe_ptr())))",
                     "    var handle = Int(made[0])"]
         else:
-            out += ["def %s(tamper: Bool = False) raises -> List[%s]:" % (func, struct), '    """%s"""' % doc,
+            test = verify["test"]
+            out += ["def %s(tamper: Bool = False, %s: String = String(\"\")) raises -> List[%s]:" % (func, test, struct),
+                    '    """%s"""' % doc,
                     "    capi_handshake()  # the C handshake: the linked library's ABI and schema, the core's setup",
+                    "    var lane = Int(VERIFY_ALL) if %s.byte_length() == 0 else _verify_lane(%s)" % (test, test),
                     "    var made = Array[Int64, 1](fill=Int64(0))",
-                    "    capi_check(mojolearn_verify_run(VERIFY_ALL, VERIFY_TAMPER if tamper else 0, "
+                    "    capi_check(mojolearn_verify_run(lane, VERIFY_TAMPER if tamper else 0, "
                     "Int(made.unsafe_ptr())))",
                     "    var handle = Int(made[0])"]
         out += ["    var outcomes: List[String] = %s" % words(verify["outcomes"]),

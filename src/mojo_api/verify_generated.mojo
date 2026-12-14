@@ -7,13 +7,23 @@ estimators and functions it covers. The core compares and hashes; this reads the
 (mojo_api/capi_pack.mojo). THREADS: the core takes the process-wide lock for the whole run.
 Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang mojo.
 """
-from mojo_api.capi_extern import mojolearn_verify_run, mojolearn_verify_coverage
-from mojo_api.capi_pack import capi_check, capi_handshake, result_text_bytes, result_i64, result_free
+from mojo_api.capi_extern import mojolearn_verify_run, mojolearn_verify_coverage, mojolearn_verify_find
+from mojo_api.capi_pack import capi_check, capi_handshake, result_text_bytes, result_i64, result_free, c_text
 from mojo_api.member import text_values
 
 comptime VERIFY_TAMPER = 1
-#: capi/mojolearn_core.h MOJOLEARN_VERIFY_ALL (every lane)
+#: the lane word of every verify test (the manifest's verify_all)
 comptime VERIFY_ALL = -1
+
+
+def _verify_lane(test: String) raises -> Int:
+    """The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the
+    core's words)."""
+    var name = c_text(test)
+    var lane = Array[Int64, 1](fill=Int64(0))
+    capi_check(mojolearn_verify_find(Int(name.unsafe_ptr()), Int(lane.unsafe_ptr())))
+    _ = len(name)  # (alive past the call)
+    return Int(lane[0])
 
 
 def _verify_texts(handle: Int, name: String) raises -> List[String]:
@@ -50,11 +60,12 @@ struct VerifyRow(Copyable, Movable):
         self.text = String("")
 
 
-def verify(tamper: Bool = False) raises -> List[VerifyRow]:
-    """Verify this library's bits: every estimator and function lane of the core's verify runs on its small fixture, and the core compares its digest with the one reference recorded for the lane (the same on every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in its last place first. Only "matched" is a pass: an "owed" lane has no recorded reference yet, so it is not verified."""
+def verify(tamper: Bool = False, test: String = String("")) raises -> List[VerifyRow]:
+    """Verify this library's bits: every estimator and function lane of the core's verify runs on its small fixture, and the core compares its digest with the one reference recorded for the lane (the same on every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in its last place first. Only "matched" is a pass: an "owed" lane has no recorded reference yet, so it is not verified. `test` names one lane to run (an estimator's class name or a function's path); empty runs every lane."""
     capi_handshake()  # the C handshake: the linked library's ABI and schema, the core's setup
+    var lane = Int(VERIFY_ALL) if test.byte_length() == 0 else _verify_lane(test)
     var made = Array[Int64, 1](fill=Int64(0))
-    capi_check(mojolearn_verify_run(VERIFY_ALL, VERIFY_TAMPER if tamper else 0, Int(made.unsafe_ptr())))
+    capi_check(mojolearn_verify_run(lane, VERIFY_TAMPER if tamper else 0, Int(made.unsafe_ptr())))
     var handle = Int(made[0])
     var outcomes: List[String] = [String("matched"), String("differs"), String("owed"), String("refused"), String("not_on_column"), String("unstable")]
     var kinds: List[String] = [String("estimator"), String("function")]
