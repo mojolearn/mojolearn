@@ -1223,3 +1223,16 @@ def test_the_build_written_sources_exist_before_the_box_job_keys_the_closure():
     for gen in ("tools/tokenizer/gen_unicode_table.sh", "tools/ops/embed_model_catalog.py",
                 "tools/ops/embed_framework_tables.py", "tools/gen_archive_unicode.py"):
         assert gen in one, gen
+
+
+def test_a_library_copied_from_the_store_names_this_checkouts_runtime():
+    # box job cpc1-0007 (2026-12-14): the first job to carry libmojolearn_core.so from the store; its DT_RUNPATH named
+    # the runtime directory of the job that built it, deleted with that job's worktree: the C, C++, Go and R adapters
+    # could not link or load. The job's copy is repointed right after the copy; the store's bytes are not touched.
+    import check_tiers
+    src = (ROOT / "tools/ops/check_tiers.py").read_text()
+    copy = src.index("shutil.copytree(store, out, symlinks=True)")
+    assert 0 < copy < src.index("repoint_runtime(out, repo)", copy) < src.index('(out / "changed-units.txt")', copy)
+    assert '"/.pixi/envs/default/lib"' in check_tiers._REPOINT and "binary.write(path)" in check_tiers._REPOINT
+    compile(check_tiers._REPOINT, "repoint", "exec")   # the script the LIEF Python runs is valid Python
+

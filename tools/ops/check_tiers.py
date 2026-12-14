@@ -709,6 +709,69 @@ def run_claiming(cmd: list[str], repo: Path, env: dict[str, str], need_kb: dict[
             claim.close()
 
 
+#: The Mojo compiler writes the absolute directory of ITS environment's runtime libraries into each library it builds
+#: (DT_RUNPATH `<worktree>/.pixi/envs/default/lib`). The box's store keeps units across jobs and each job has its own
+#: worktree, deleted when the job ends: a unit carried from the store names a directory that no longer exists. Box job
+#: cpc1-0007 (2026-12-14, fb3812923c) was the first to carry the front (`libmojolearn_core.so`): the C, C++, Go and R
+#: adapters could not link or load ("libKGENCompilerRTShared.so ... not found"; glibc ignores the loading program's
+#: DT_RPATH for a library that has a DT_RUNPATH: tools/ops/host_math.py `_ensure_origin_elf`). The job's COPY of the
+#: store is repointed at this checkout's runtime directory; the store's bytes are not changed (their keys stand).
+_REPOINT = r"""
+import sys, lief
+new, path = sys.argv[1], sys.argv[2]
+SUFFIX = "/.pixi/envs/default/lib"
+binary = lief.parse(path)
+changed = 0
+if binary is not None and isinstance(binary, lief.ELF.Binary):
+    tags = lief.ELF.DynamicEntry.TAG
+    for tag in (tags.RUNPATH, tags.RPATH):
+        if binary.has(tag):
+            entry = binary.get(tag)
+            paths = list(entry.paths)
+            want = [new if p.endswith(SUFFIX) and p != new else p for p in paths]
+            if want != paths:
+                entry.paths = want
+                changed = 1
+    if changed:
+        binary.write(path)
+print(changed)
+"""
+
+
+def repoint_runtime(out: Path, repo: Path) -> None:
+    """Point the copied libraries' runtime search path at this checkout's Mojo runtime (module note above `_REPOINT`).
+    Linux ELF only (a Mach-O library names its runtime by @rpath and is not touched). One LIEF process per library,
+    side by side on a thread pool sized from the allocation's cores (each is one parse and one write of a 2 to 40 MB
+    file; separate processes, because Python 3.14's default process pool cannot run a `-c` script's functions).
+    A missing LIEF Python is said and the libraries are left as built; a library that fails is named."""
+    if not sys.platform.startswith("linux"):
+        return
+    import concurrent.futures
+    runtime = repo / ".pixi" / "envs" / "default" / "lib"
+    libs = sorted(str(f) for f in out.glob("*.so") if f.is_file() and not f.is_symlink())
+    if not libs or not runtime.is_dir():
+        return
+    found = subprocess.run([sys.executable, str(repo / "tools" / "ops" / "host_math.py"), "require"],
+                           cwd=repo, capture_output=True, text=True)
+    python = found.stdout.strip().splitlines()[-1] if found.returncode == 0 and found.stdout.strip() else ""
+    if not python:
+        print("check_tiers lib: WARNING: no Python with LIEF (tools/ops/host_math.py require): the copied libraries "
+              "keep the runtime directory of the job that built them")
+        return
+
+    def one(path: str) -> tuple[str, str]:
+        done = subprocess.run([python, "-c", _REPOINT, str(runtime), path], capture_output=True, text=True)
+        return path, (done.stdout.strip() if done.returncode == 0 else "failed: " + done.stderr.strip()[-200:])
+
+    workers = max(1, min(len(libs), len(os.sched_getaffinity(0))))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(one, libs))
+    failed = [f"{Path(path).name}: {said}" for path, said in results if said not in ("0", "1")]
+    print("check_tiers lib: runtime directory repointed in %d of %d copied libraries (%s)%s"
+          % (sum(said == "1" for _, said in results), len(results), runtime,
+             "; FAILED " + "; ".join(failed) if failed else ""))
+
+
 def cmd_lib(a) -> int:
     repo = Path(a.repo).resolve()
     store, out = Path(a.store), Path(a.out_dir)
@@ -766,6 +829,7 @@ def cmd_lib(a) -> int:
     if out.resolve() != store.resolve():
         shutil.rmtree(out, ignore_errors=True)
         shutil.copytree(store, out, symlinks=True)
+        repoint_runtime(out, repo)
     (out / "changed-units.txt").write_text(changed_scope(plan) + "\n")
     print(f"check_tiers lib: ready in {out} after {int(time.time() - t0)}s (rebuilt: {plan}; scope of the verify lanes "
           f"and C records that follow: {changed_scope(plan)})")
