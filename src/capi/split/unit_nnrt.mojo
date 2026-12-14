@@ -32,6 +32,11 @@ from training.byte_lm_door_run import byte_lm_schedule_v1, byte_lm_schedule_cell
 from core.seam_ids_nnrt import SEAM_NNRT_BYTE_SCHEDULE_RELEASE
 from core.byte_lm_schedule_cell_words import ByteScheduleRelease
 from training.byte_lm_door_run import byte_lm_schedule_session_release_v1
+# lane w75-seq-rows (2026-12-14): the x_sequence member device store of a GPU column, asked once per MLP / Sequence /
+# CNN route by the nnmodels unit's rows (sequence/member_route_rows_fam2g.mojo `fifth`); the store lives on this
+# unit's shared sequence context, the one its model_native_v1 resolves a slot word on
+from core.seam_ids_nnrt import NNRT_ENTRY_SEQ_MEMBER_STORE
+from sequence.seq_member_store import seq_member_store_v1
 from autograd.model_verify_entry import model_verify_fn_entry_v1
 from sequence.model_host_dispatch import model_native_v1 as _seq_model_host_v1
 from sequence.model_device_dispatch import model_native_v1 as _seq_model_device_v1
@@ -164,6 +169,9 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
             return byte_lm_schedule_v1
         if which == NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL:
             return byte_lm_schedule_cell_v1
+        # the member device store: a GPU column only (device_store / sequence_ctx), as the schedule entries
+        if which == NNRT_ENTRY_SEQ_MEMBER_STORE:
+            return seq_member_store_v1
     raise split_not_here("nnrt", "entry " + String(which))
 
 

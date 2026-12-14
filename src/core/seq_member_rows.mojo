@@ -2,9 +2,9 @@
 """THE RESIDENT ROUTE of the x_sequence members (lane vdf-scope-neural, 2026-11-24; core/member_abi.mojo
 MEMBER_CAN_ROW_INDEX / MEMBER_CAN_SCOPE): where one member operation's X rows are.
 
-A GPU image publishes its member device store (sequence/seq_member_store.mojo, core/xseq_entry_table.mojo
-`xseq_store_ref`); the member's UNPACK puts that entry in `route.fifth` and sets `SEQ_ROUTE_STORE` in
-`route.flags`. On such a route an operation reads:
+A GPU column's route rows put its member device store (sequence/seq_member_store.mojo) in `route.fifth` and set
+`SEQ_ROUTE_STORE` in `route.flags` (sequence/member_route_rows_fam2g.mojo `seq_route_store_row`, lane w75-seq-rows;
+the Python doors' UNPACK did it from the image's table before bindings/ went). On such a route an operation reads:
 
   * no row index: the caller's X. With a scope and a pin (THE PIN RULE) and X at the scope's floor or above, X is
     put ONCE in the scope's "x_sequence" cache (bindings/arena_cache_run.mojo `arena_scope_store_put`) and the
@@ -25,7 +25,6 @@ X on the host as before.
 from std.memory import unsafe_memcpy
 from core.admitted_refusals import admitted_rows_range_refusal
 from core.device_route import DeviceRoute
-from core.xseq_entry_table import XseqEntryKey, xseq_store_ref
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_I32, MEMBER_I64
 from core.host_parallel import host_parallelize, host_widen_index_i64
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -225,17 +224,8 @@ def seq_rows_target(call: _CallP, view: MemberMatrix, cols: Int) raises -> List[
     return out^
 
 
-def seq_rows_admit(mut route: DeviceRoute):
-    """A member's UNPACK, once: the route's image's member device store
-    (core/xseq_entry_table.mojo `xseq_store_ref`) into `route.fifth` with
-    `SEQ_ROUTE_STORE`, on a GPU image that publishes it; any other image
-    (the host image publishes none) keeps the route as it was, so its kind
-    answers no row index."""
-    if route.vendor <= 0:
-        return
-    try:
-        route.fifth = xseq_store_ref(XseqEntryKey(route.mode, route.vendor))
-        route.has_fifth = True
-        route.flags |= SEQ_ROUTE_STORE
-    except:
-        pass
+# REMOVED (lane w75-seq-rows, 2026-12-14): `seq_rows_admit`, the Python doors' UNPACK step that put the x_sequence
+# image's published store (core/xseq_entry_table.mojo `xseq_store_ref`) into `route.fifth`. Its callers went with
+# bindings/ (e8b04101e1) and the C library never called it; the GPU column's route rows now carry the store
+# (sequence/member_route_rows_fam2g.mojo `seq_route_store_row`), so the decision it made at run time is made once in
+# the row. Recoverable at e8b04101e1.

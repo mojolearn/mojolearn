@@ -15,7 +15,7 @@ from core.seam_ids_nnrt import (
     NNRT_ENTRY_BYTE_LM_SESSIONS, NNRT_ENTRY_BYTE_LM_TRAINER, NNRT_ENTRY_BYTE_LM_GLUE, NNRT_ENTRY_TRAIN_PRIMITIVE,
     NNRT_ENTRY_OPTIMIZER, NNRT_ENTRY_NN2B_FN, NNRT_ENTRY_NN2B2_IMPORT, NNRT_ENTRY_HF_CATALOG,
     NNRT_ENTRY_SESSION_MEMBER, NNRT_ENTRY_NN1_GRADCHECK, NNRT_ENTRY_NN1_SEAL, NNRT_ENTRY_MODEL_VERIFY,
-    NNRT_ENTRY_COUNT,
+    NNRT_ENTRY_SEQ_MEMBER_STORE, NNRT_ENTRY_COUNT,
 )
 
 
@@ -64,6 +64,12 @@ def nnrt_entry_seq_model() raises -> NativeDescriptorCall:
 
 def nnrt_entry_xseq_glue() raises -> NativeDescriptorCall:
     return _nnrt_entry(NNRT_ENTRY_XSEQ_GLUE)
+
+
+def nnrt_entry_seq_member_store() raises -> NativeDescriptorCall:
+    # a GPU column's x_sequence member device store (lane w75-seq-rows); the host column's unit refuses, its rows
+    # never ask
+    return _nnrt_entry(NNRT_ENTRY_SEQ_MEMBER_STORE)
 
 
 def nnrt_entry_xcnn() raises -> NativeDescriptorCall:

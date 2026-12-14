@@ -13,10 +13,12 @@ image launches on, so a kernel reads a slot's buffer directly and a free (which 
 for every queued launch that reads it.
 
 `seq_member_store_v1` is a transport entry with the x_prep numbering and signature (x_prep/transport_abi.mojo;
-bindings/arena_cache_run.mojo ARENA_STORE_PUT / FREE / TAKE_ROWS / LIVE), published as entry 1 of the image's
-x_sequence table (core/xseq_entry_table.mojo `xseq_store_ref`). The program operations (XP_RUN*) are refused: this
-store runs no x_prep program. Device image only; the host image publishes no store and its members answer no
-row index.
+bindings/arena_cache_run.mojo ARENA_STORE_PUT / FREE / TAKE_ROWS / LIVE). In the C library a GPU column's MLP /
+Sequence / CNN route rows name it directly in `fifth` (sequence/member_route_rows_fam2g.mojo `seq_route_store_row`,
+through autograd/seam_nnrt_entries.mojo `nnrt_entry_seq_member_store`; lane w75-seq-rows); the Python image published
+it as entry 1 of its x_sequence table (core/xseq_entry_table.mojo `xseq_store_ref`) before bindings/ went. The program
+operations (XP_RUN*) are refused: this store runs no x_prep program. Device column only; the host column names no
+store and its members answer no row index.
 
 Serial by nature: each operation is one slot bookkeeping update or one device gather on one context.
 """

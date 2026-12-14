@@ -38,6 +38,8 @@ from autograd.import_entry_nn2b2 import nn2b2_import_entry_v1
 from autograd.hf_catalog_verify import hf_catalog_verify_v1
 from autograd.session_member import session_member_v2, nn1_gradcheck_entry_v1, nn1_seal_entry_v1
 from autograd.model_verify_entry import model_verify_fn_entry_v1
+# the x_sequence member device store (lane w75-seq-rows): a GPU column's MLP / Sequence / CNN route `fifth`
+from sequence.seq_member_store import seq_member_store_v1
 
 
 @always_inline
@@ -56,6 +58,17 @@ def nnrt_entry_xseq_glue() raises -> NativeDescriptorCall:
         return x_sequence_glue_host_v1
     else:
         return x_sequence_glue_device_v1
+
+
+@always_inline
+def nnrt_entry_seq_member_store() raises -> NativeDescriptorCall:
+    """The x_sequence member device store of a GPU column (sequence/seq_member_store.mojo `seq_member_store_v1`,
+    lane w75-seq-rows): the `fifth` slot of the MLP / Sequence / CNN route rows. The host column has no store (its
+    rows never ask): named only in a GPU build, so the CPU column elaborates no device store."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: the CPU column has no x_sequence member device store")
+    else:
+        return seq_member_store_v1
 
 
 @always_inline

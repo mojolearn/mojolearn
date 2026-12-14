@@ -86,4 +86,9 @@ comptime NNRT_ENTRY_BYTE_LM_SCHEDULE = 16
 #: training/byte_lm_door_run.mojo `byte_lm_schedule_cell_v1` (lane w57-trainer: the schedule session's NEW, once per
 #: trainer construction; its destruction is SEAM_NNRT_BYTE_SCHEDULE_RELEASE above)
 comptime NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL = 17
-comptime NNRT_ENTRY_COUNT = 18
+#: sequence/seq_member_store.mojo `seq_member_store_v1` (lane w75-seq-rows, 2026-12-14: the x_sequence member device
+#: store of a GPU column, the `fifth` slot of the MLP / Sequence / CNN route rows, sequence/member_route_rows_fam2g.mojo;
+#: what bindings/_mojolearn_x_sequence.mojo published as entry 1 of its table before e8b04101e1). GPU column only: the
+#: host column refuses (split_not_here); its rows never ask.
+comptime NNRT_ENTRY_SEQ_MEMBER_STORE = 18
+comptime NNRT_ENTRY_COUNT = 19
