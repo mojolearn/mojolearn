@@ -23,7 +23,20 @@ column-major fit, the estimator's host-input route):
 The host-gather fit is the estimator's own route, whose device and CPU columns the release's one verification
 compares; equal bytes here put the fold routes in that same column.
 
-FAIL-PROOF EDITS (each must fail the named case): in gbdt/train.mojo `_rows_to_device_columns` skip the transpose
+DEFAULT IMAGE. The fits of the fold word above (every case's "fit of the fold word == of the host gather") are the
+device quantizer's route, `-D MOJOLEARN_GBDT_QUANT_DEVICE` (gbdt/gpu_data/sym_feat_switches.mojo), opt-in again
+since df186b87a8 with its L40S A/B owed (docs/apple-fast/EXPERIMENTS.md row MOJOLEARN_GBDT_QUANT_DEVICE). This
+check was written at ffaba2c0b2, while e293de35bd had the quantizer on by default; df186b87a8 did not update
+it. The default GPU image answers no XG_CAP_FIT_SLOT_X (gbdt/gbdt_entry.mojo XG_CAPS), so no member hands its
+fit a fold word: the member takes the host fold gather (gbdt/gbdt_member.mojo), which is the column-major
+host-gather fit each case still runs. On the default image each case therefore asserts that the fit of the
+fold word is refused in the quantizer's words, never computed from, and keeps every part every GPU image
+serves: case 0's importances of the fold word, and case 3's device category map and importances.
+The quantizer's arm is run with the define added to the device column (as vdf_scope_trees4_fold's case 0):
+`bash tools/ops/native_testsuite.sh one gpu -D MOJOLEARN_GBDT_QUANT_DEVICE vdf2_gbdtcat_fold`.
+
+FAIL-PROOF EDITS (each must fail the named case; the train.mojo edits under the define, the rest on either
+image): in gbdt/train.mojo `_rows_to_device_columns` skip the transpose
 (cases 0, 1, 2); in `train` leave the one-hot columns unregistered as resident under `x_on_device` (cases 0, 2: the
 staging ring then memcpys from a device address); in core/gbdt_member.mojo pass `row_major` alone to the importances
 (case 0); in gbdt/data/category_map_device.mojo sort LABEL_KIND_I64 instead of LABEL_KIND_U64, or skip
@@ -43,6 +56,7 @@ from gbdt.gbdt_entry import GbdtImage
 from gbdt.mojolearn_gbdt_run import gbdt_fit_native_run
 from gbdt.gpu_importance import gbdt_feature_importances_device
 from gbdt.gbdt_importance import gbdt_feature_importances_host
+from gbdt.gpu_data.sym_feat_switches import GBDT_QUANT_DEVICE
 from checks.native_tests.gbdt_public_fits import GbdtOpts, GbdtInputs, fit, _DeviceFit
 
 comptime N = 240
@@ -232,33 +246,66 @@ def _case(which: Int, slot: Int, gathered: List[Float32], n: Int) raises:
             on_word.eval_y = ey.copy()
             on_rows.eval_x = ecm.copy()
             on_rows.eval_y = ey.copy()
-        _FIT_WORD.get_or_create_ptr()[].word = fold_x_word(slot)
-        var from_slot: GbdtFitOutcome
-        if hot:
-            # flags: the column-major fit, the trainer's device column copy of the slot
-            from_slot = fit[_WordFit[False]](o, on_word^)
+        comptime if GBDT_QUANT_DEVICE:
+            _FIT_WORD.get_or_create_ptr()[].word = fold_x_word(slot)
+            var from_slot: GbdtFitOutcome
+            if hot:
+                # flags: the column-major fit, the trainer's device column copy of the slot
+                from_slot = fit[_WordFit[False]](o, on_word^)
+            else:
+                from_slot = fit[_WordFit[True]](o, on_word^)
+            _FIT_WORD.get_or_create_ptr()[].word = 0
+            var from_rows = fit[_DeviceFit](o, on_rows^)
+            _same_outcome(from_slot, from_rows, "case " + String(which))
+            if which == 0:
+                _word_importances(slot, from_rows.text, gathered, n)
         else:
-            from_slot = fit[_WordFit[True]](o, on_word^)
-        _FIT_WORD.get_or_create_ptr()[].word = 0
-        var from_rows = fit[_DeviceFit](o, on_rows^)
-        _same_outcome(from_slot, from_rows, "case " + String(which))
-        if which == 0:
-            var cm = _columns(gathered, n)
-            var ctx = process_ctx["MojolearnEstimatorsContextIdenticalV3"]()
-            var imp_a = List[Float32](length=D, fill=0.0)
-            var imp_b = List[Float32](length=D, fill=0.0)
-            _ = gbdt_feature_importances_device(ctx, from_rows.text, fold_x_word(slot), n, D, True, 0, 0,
-                                                Int(imp_a.unsafe_ptr()))
-            _ = gbdt_feature_importances_device(ctx, from_rows.text, Int(cm.unsafe_ptr()), n, D, False, 0, 0,
-                                                Int(imp_b.unsafe_ptr()))
-            for k in range(D):  # small-loop(fixture columns)
-                require(imp_a[k] == imp_b[k], "case 0 importances: column " + String(k) + " differs")
-            _ = imp_a^
-            _ = imp_b^
-            _ = cm^
+            # The default image (module docstring, DEFAULT IMAGE): the fit of the fold word is refused in words,
+            # never computed from; the host gather's fit (the route the member takes) still runs.
+            _refused_word_fit(which, hot, o, on_word, slot)
+            var from_rows = fit[_DeviceFit](o, on_rows^)
+            if which == 0:
+                _word_importances(slot, from_rows.text, gathered, n)
         _ = ecm^
         _ = ey^
         _ = ex^
+
+
+def _refused_word_fit(which: Int, hot: Bool, o: GbdtOpts, on_word: GbdtInputs, slot: Int) raises:
+    """The default image's fit of the fold word: refused with the device quantizer's words."""
+    comptime if not CPU_COLUMN_BUILD:
+        _FIT_WORD.get_or_create_ptr()[].word = fold_x_word(slot)
+        var refusal = String("")
+        try:
+            if hot:
+                _ = fit[_WordFit[False]](o, on_word)
+            else:
+                _ = fit[_WordFit[True]](o, on_word)
+        except error:
+            refusal = String(error)
+        _FIT_WORD.get_or_create_ptr()[].word = 0
+        require("served only by the device quantizer" in refusal,
+                "case " + String(which) + ": the default image's fit of the fold word was not refused in words: '"
+                + refusal + "'")
+
+
+def _word_importances(slot: Int, text: String, gathered: List[Float32], n: Int) raises:
+    """Case 0's importances: the device importances of the fold word (C-order rows) == of the host gather
+    (column-major), on every GPU image (gbdt/gpu_importance.mojo reads the fold word)."""
+    comptime if not CPU_COLUMN_BUILD:
+        var cm = _columns(gathered, n)
+        var ctx = process_ctx["MojolearnEstimatorsContextIdenticalV3"]()
+        var imp_a = List[Float32](length=D, fill=0.0)
+        var imp_b = List[Float32](length=D, fill=0.0)
+        _ = gbdt_feature_importances_device(ctx, text, fold_x_word(slot), n, D, True, 0, 0,
+                                            Int(imp_a.unsafe_ptr()))
+        _ = gbdt_feature_importances_device(ctx, text, Int(cm.unsafe_ptr()), n, D, False, 0, 0,
+                                            Int(imp_b.unsafe_ptr()))
+        for k in range(D):  # small-loop(fixture columns)
+            require(imp_a[k] == imp_b[k], "case 0 importances: column " + String(k) + " differs")
+        _ = imp_a^
+        _ = imp_b^
+        _ = cm^
 
 
 def _cat_case(slot: Int, gathered: List[Float32], n: Int) raises:
@@ -293,11 +340,17 @@ def _cat_case(slot: Int, gathered: List[Float32], n: Int) raises:
                 + String(Int(host_map[3])))
         var on_word = GbdtInputs(gathered.copy(), n, D, y.copy())
         var on_rows = GbdtInputs(cm.copy(), n, D, y.copy())
-        _FIT_WORD.get_or_create_ptr()[].word = fold_x_word(slot)
-        var from_slot = fit[_WordFit[False]](o, on_word^)
-        _FIT_WORD.get_or_create_ptr()[].word = 0
-        var from_rows = fit[_DeviceFit](o, on_rows^)
-        _same_outcome(from_slot, from_rows, "case 3")
+        var from_rows: GbdtFitOutcome
+        comptime if GBDT_QUANT_DEVICE:
+            _FIT_WORD.get_or_create_ptr()[].word = fold_x_word(slot)
+            var from_slot = fit[_WordFit[False]](o, on_word^)
+            _FIT_WORD.get_or_create_ptr()[].word = 0
+            from_rows = fit[_DeviceFit](o, on_rows^)
+            _same_outcome(from_slot, from_rows, "case 3")
+        else:
+            # the default image (module docstring, DEFAULT IMAGE): the fold word's fit is refused in words
+            _refused_word_fit(3, True, o, on_word, slot)
+            from_rows = fit[_DeviceFit](o, on_rows^)
         var imp_a = List[Float32](length=D, fill=0.0)
         var imp_b = List[Float32](length=D, fill=0.0)
         _ = gbdt_feature_importances_device(ctx, from_rows.text, fold_x_word(slot), n, D, True, 0, 0,
