@@ -64,7 +64,8 @@ kept with the state (the design above); nothing here runs per call, per fit or p
 THE GPU PATH: the device entries upload the caller's host buffers themselves, once per call, on their process-lifetime
 contexts, as under the Python doors; no host step is added; a family is never routed to a CPU entry on a GPU column.
 The model-selection stores a GPU door puts in `route.second` (Mixture, Density: `family_store_route`) serve a fold
-scope only, which the C API has no form for: not filled (as core/member_route_resolve.mojo's doubt D2 for the scaler).
+scope only; the C library's searches open one (ensemble/ensemble_member.mojo `_fit_search`, core/resident_scope.mojo),
+so a GPU column's Mixture and Density rows carry them (lane w76-route-sweep, 2026-12-14; `_device_slots`).
 
 `fast`: a fast library compiles these same entries in fast mode (the fast tier is compile-time relaxations inside
 the same kernels: docs/plans/FAST_PASS_CLASSICAL_2026-12-02.tsv rows kmeans, dbscan, spectral, optics, bgmm, lof,
@@ -160,12 +161,20 @@ from mixture.mixture_member import mixture_member_v2
 from mixture.mixture_native_api import GmmDriver, MIXTURE_NATIVE_CAPABILITIES, MIXTURE_NATIVE_COUNT
 from mixture.host.gmm_native_host import gmm_native_host_v1
 from mixture.gmm_native_device import gmm_native_device_v1
+# THE RESIDENT STORES of a GPU column's Mixture and Density rows (`route.second`; lane w76-route-sweep): named only in
+# the GPU branch (`_device_slots`)
+from mixture.mixture_native_api import MIXTURE_CAP_DEV_STORE
+from mixture.mixture_store import mixture_store_v1
+from glm.estimators_store import estimators_store_v1
+from core.transport_abi import XP_OP_COUNT
 # Density (27) and the Hierarchy's labeled reference
 from dbscan.density_member import density_member_v2
 from dbscan.dbscan_native_api import DBSCANNativeDriver, dbscan_native_v1, DBSCAN_CAPABILITIES, DBSCAN_NATIVE_COUNT
+from dbscan.dbscan_native_api import DBSCAN_CAP_DEV_STORE
 from dbscan.dbscan_native_host import DBSCANHostKernels
 from dbscan.dbscan_native_device import DBSCANDeviceKernels
 from kde.kde_native_api import KDENativeDriver, kde_native_v1, KDE_CAPABILITIES, KDE_NATIVE_COUNT
+from kde.kde_native_api import KDE_CAP_DEV_STORE
 from kde.kde_native_host import KDEHostKernels
 from kde.kde_native_device import KDEDeviceKernels
 # Hdbscan (28)
@@ -424,6 +433,14 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         route.has_third = True
         route.fourth = EntryRef(xcluster_member_v2, 0)
         route.has_fourth = True
+        # THE RESIDENT STORE (lane w76-route-sweep, 2026-12-14): the GMM image's store as a scope transport in
+        # `second` when the entry answers MIXTURE_CAP_DEV_STORE, what the Python door's `family_store_route` put there
+        # (bindings/member_mixture_boundary_door.mojo:102-103 at e8b04101e1^). Read only under a scope
+        # (mixture/mixture_member.mojo `_has_store`: MEMBER_CAN_SCOPE and the device take of a fold), which the C
+        # library's searches carry; without it a search's folds were gathered on the host cores inside the GPU fit.
+        if (route.flags & MIXTURE_CAP_DEV_STORE) != 0:
+            route.second = EntryRef(mixture_store_v1, entry_ref_word(m, v, XP_OP_COUNT))
+            route.has_second = True
     elif family == MEMBER_FAMILY_DENSITY:
         if kind == _DENSITY_KIND_KDE:
             route.entry = EntryRef(kde_native_v1[KDEDeviceKernels], entry_ref_word(m, v, KDE_NATIVE_COUNT))
@@ -431,6 +448,15 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         else:
             route.entry = EntryRef(dbscan_native_v1[DBSCANDeviceKernels], entry_ref_word(m, v, DBSCAN_NATIVE_COUNT))
             route.flags = DBSCANNativeDriver(route.entry.call).metadata(DBSCAN_CAPABILITIES)
+        # THE RESIDENT STORE (lane w76-route-sweep, 2026-12-14): the estimators image's store as a scope transport in
+        # `second` when the kind's entry answers its DEV_STORE bit, what the Python door's `family_store_route` put
+        # there (bindings/member_density_boundary_door.mojo:194-195 KDE, :255-256 DBSCAN, at e8b04101e1^). Read only
+        # under a scope (dbscan/density_member.mojo `_dbscan_store_ok`, the KDE store test: MEMBER_CAN_SCOPE and the
+        # device take of a fold); without it a search's folds were gathered on the host cores inside the GPU fit.
+        var dev_store = KDE_CAP_DEV_STORE if kind == _DENSITY_KIND_KDE else DBSCAN_CAP_DEV_STORE
+        if (route.flags & dev_store) != 0:
+            route.second = EntryRef(estimators_store_v1, entry_ref_word(m, v, XP_OP_COUNT))
+            route.has_second = True
     elif family == MEMBER_FAMILY_HDBSCAN:
         route.entry = EntryRef(hdbscan_fit_device_v1, entry_ref_word(m, v, HDBSCAN_FIT_COUNT))
         route.flags = HDB_ROUTE_HOST if HdbscanFitDriver(route.entry.call).metadata(HDBSCAN_FIT_HOST) != 0 else 0
