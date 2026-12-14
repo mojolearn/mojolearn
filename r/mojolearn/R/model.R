@@ -2106,7 +2106,14 @@ get_params <- function(model) {
 #'
 #' Returns a NEW model; `model` is unchanged. A fitted model's copy keeps its fit, as scikit-learn's does (the core
 #' carries the fitted blocks into the new settings, or refuses in words where the new values change what they mean).
-set_params <- function(model, ...) {
+set_params <- function(.model, ...) {
+  # lane w65-r-last2 (box job cpc1-0009, csmoke_a.w22_wavelet_packet_set_params_axis_needs_a_new_fit call 2:
+  # "set_params refused: model must be a mojolearn model"): `...` is the ESTIMATOR'S parameters, and R matches a named
+  # argument to a formal before `...` exactly or by PREFIX, so WaveletPacket's `mode = "zero"` (a prefix of `model`)
+  # took the model formal and the model went into `...`; a parameter named `model` itself (Pelt's, the explainers')
+  # could never be set. The first formal is `.model`, as `.ml_apply_any`'s and the generated generics': no
+  # parameter's name is a prefix of a dotted name. Called positionally as before; one assignment per call
+  model <- .model
   if (!inherits(model, "mojolearn_model")) stop("model must be a mojolearn model", call. = FALSE)
   new <- list(...)
   nm <- names(new)

@@ -1625,7 +1625,9 @@ RUNTIME_DOCS = [
     ("set_params", "A model with some parameters changed",
      "scikit-learn's set_params(): a new model; a fitted model's copy keeps its fit where the new values allow it "
      "(else the core refuses in words).",
-     [("set_params", None, "model, ...")], [("model", "a model."), ("...", "the parameters, by name.")],
+     # (lane w65-r-last2: the first formal is `.model`, so a parameter named `mode`, `m` or `model` reaches `...`
+     # instead of matching the model formal by prefix; R/model.R set_params)
+     [("set_params", None, ".model, ...")], [(".model", "a model."), ("...", "the parameters, by name.")],
      "the new model."),
     # lane thin8-g2 (core8, mrun-g2's R skip): scikit-learn's clone over mojolearn_estimator_clone (R/model.R)
     ("clone_model", "An unfitted copy of a model",
