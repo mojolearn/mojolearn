@@ -185,6 +185,37 @@ def test_main_and_affected_keys_hold_the_verify_smoke_and_no_unit_row_the_releas
     assert [(k, n, key) for k, n, key, _ in rows if k.startswith("verify")] == [(*VT.SMOKE, VT.NO_KEY)]
 
 
+def test_the_smoke_is_the_smallest_unit_with_a_recorded_reference(tmp_path):
+    """audit w99a-verify-release-only (THE SMOKE'S UNIT): a unit whose lanes are all owed never compares a digest with
+    a reference, so the smoke is the smallest unit HAVING a recorded reference (src/core/verify_references/<unit>.json),
+    the smallest unit with a lane only when none has one; a references file with no digest counts as none. The smoke's
+    key moves when a reference recorded elsewhere moves the smoke to another unit."""
+    root = tmp_path / "r"
+
+    def refs(n):
+        return json.dumps({"unit": "x", "lanes": {f"estimator:E{i}": "ab" * 32 for i in range(n)}})
+    edits = {**_tables({"cluster": 7, "linear": 3, "linalg": 0}),
+             "src/core/verify_references/linear.json": refs(0), "src/core/verify_references/linalg.json": refs(2)}
+    sha = _tree(root, edits)
+    units = dict(UNITS, linalg="u-linalg")
+    assert VT.reference_counts(root, units) == {"linear": 0, "linalg": 2}
+    assert VT.smoke_unit(root, units) == ("linear", 3)        # no unit with a lane has a reference: the smallest
+
+    def smoke_row(at):   # (key, note) of the smoke at AT (the lane and reference counts are read in the checkout)
+        rows = VT.compute_keys(root.resolve(), at, ["ta"], FLAGS, "900", ("c",), dict(units), ENV, tier="main")
+        return next((key, note) for kind, n, key, note in rows if (kind, n) == VT.SMOKE)
+    before = smoke_row(sha)
+    assert before[1] == "smoke unit linear (3 lanes)"
+    edits["src/core/verify_references/cluster.json"] = refs(1)
+    s2 = _tree(root, edits)
+    assert VT.smoke_unit(root, units) == ("cluster", 7)       # the smallest with a reference, not the smallest
+    after = smoke_row(s2)
+    assert after[1] == "smoke unit cluster (7 lanes)" and after[0] != before[0]
+    edits["src/core/verify_references/linear.json"] = refs(1)
+    _tree(root, edits)
+    assert VT.smoke_unit(root, units) == ("linear", 3)        # the smaller unit gets a reference: the smoke moves back
+
+
 def test_a_key_that_cannot_be_computed_is_named_never_dropped(tmp_path):
     root = tmp_path / "r"
     sha = _tree(root)
@@ -297,7 +328,7 @@ def test_the_affected_tier_plans_only_what_it_selected(tmp_path):
     assert VT.main(["plan", "--keys", str(keys), "--table", str(table), "--out", str(out), "--native",
                     str(tmp_path / "sel.txt"), "--adapters", ""]) == 0
     assert (out / "run-native.txt").read_text() == "" and (out / "run-adapters.txt").read_text().strip() == ""
-    assert (out / "run-units.txt").read_text().strip() == "none"   # no verify row in these keys: no verify lane
+    assert (out / "run-units.txt").read_text().strip() == "none"   # no --units: the verify unit rows are not considered
 
 
 def _smoke_keyset():
@@ -584,7 +615,7 @@ def test_the_merge_gate_writes_without_unit_verify_rows_and_the_release_still_ne
     assert VT.SMOKE in written and not any(k == "verify" for k, _n in written)
     readme = (repo / "docs/tests/latest/README.md").read_text()
     assert "verification is recorded once, at the release" in readme and "(`verify-smoke cpu`)" in readme
-    assert "one unit (`linear` with the fewest lanes)" in readme and "tamper check" in readme
+    assert "one unit (`linear`: the smallest unit with a recorded reference" in readme and "tamper check" in readme
     # a failed smoke refuses the merge gate's write like any red row
     rows[VT.SMOKE]["verdict"] = "failed"
     rc, line = VT.write_latest(repo, _job(tmp_path, rows=rows, keys=keys, name="m2"))
@@ -663,7 +694,13 @@ def test_the_merge_gate_is_main_plus_the_evidence_write():
     # the C runner replays every case in the merge gate, and the strict verify stays the release's
     tiers = (ROOT / "tools/ops/check_tiers.py").read_text()
     assert 'a.tier in ("release", "main") or not a.since' in tiers
-    assert '"$([ "$TIER" = release ] && echo 1)"' in job
+    # audit w99a-verify-release-only (THE RELEASE'S VERIFY SCOPE): the C runner refuses the strict word with a unit list
+    # or `none` (smoke_verify.h smoke_verify), so the release passes it only with every lane, and with no lane none
+    assert 'none) VERIFY_UNITS=none; VERIFY_STRICT=""' in job and "*) VERIFY_UNITS=all; VERIFY_STRICT=1" in job
+    assert 'VERIFY_UNITS=${PLAN_UNITS:-none}; VERIFY_STRICT=""' in job
+    assert '"$VERIFY_STRICT" "$CASE_UNITS") ;;' in job and '"$([ "$TIER" = release ] && echo 1)"' not in job
+    smoke_h = (ROOT / "src/capi/tests/smoke_verify.h").read_text()
+    assert 'CHECK(!verify_strict(), "MOJOLEARN_VERIFY_STRICT=1 with MOJOLEARN_VERIFY_UNITS=%s' in smoke_h
 
 
 def test_a_check_no_runner_plans_is_listed_under_the_table_never_a_row(tmp_path):
