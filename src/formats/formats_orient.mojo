@@ -22,6 +22,12 @@ by the polar decomposition P Qs of its SVD, the quaternion nibabel's mat2quat) a
 eigen-solver (`_jacobi`, n = 3 for the SVD, n = 4 for mat2quat's eigh) serves all of them."""
 # lane mathlint (2026-12-09): the owned float64 sqrt (IEEE on the host, the same words), never std.math's raw call
 from core.d64_words import dsqrt64
+# CONTRACTION CENSUS (lane w95-census-d, 2026-12-14; box job cpc1-0018: _jacobi 6/0, mi_polar3 3/0, mi_axcodes 1/0,
+# and every reader / writer that inlines mi_zooms): every product that feeds an add or a subtract below is the pinned
+# product (two roundings, as numpy's own float64 arithmetic), so an affine's words, its zooms and its orientation no
+# longer rest on what the x86-64 or arm64 host compiler fuses. Bits change on every column together (host code only).
+# Once per image: a 3 x 3 / 4 x 4 matrix, no voxel loop.
+from checks.numerics import pinned_mul_f64
 
 
 def _jacobi(mut a: List[Float64], mut v: List[Float64], n: Int):
@@ -31,7 +37,7 @@ def _jacobi(mut a: List[Float64], mut v: List[Float64], n: Int):
         var off = 0.0
         for p in range(n):  # small-loop(the upper triangle)
             for q in range(p + 1, n):  # small-loop(the upper triangle)
-                off += a[n * p + q] * a[n * p + q]
+                off += pinned_mul_f64(a[n * p + q], a[n * p + q])
         if off <= 1e-300:
             return
         for p in range(n):  # small-loop(the off-diagonal positions, cyclic order)
@@ -40,10 +46,10 @@ def _jacobi(mut a: List[Float64], mut v: List[Float64], n: Int):
                 if apq == 0.0:
                     continue
                 var theta = (a[n * q + q] - a[n * p + p]) / (2.0 * apq)
-                var t = 1.0 / (abs(theta) + dsqrt64(theta * theta + 1.0))
+                var t = 1.0 / (abs(theta) + dsqrt64(pinned_mul_f64(theta, theta) + 1.0))
                 if theta < 0.0:
                     t = -t
-                var c = 1.0 / dsqrt64(t * t + 1.0)
+                var c = 1.0 / dsqrt64(pinned_mul_f64(t, t) + 1.0)
                 var s = t * c
                 # a <- P^T a P and v <- v P, P the identity with P[p][p] = P[q][q] = c, P[p][q] = s, P[q][p] = -s
                 var rot = List[Float64](length=n * n, fill=0.0)
@@ -58,13 +64,13 @@ def _jacobi(mut a: List[Float64], mut v: List[Float64], n: Int):
                     for j in range(n):  # small-loop(n x n product)
                         var acc = 0.0
                         for k in range(n):  # small-loop(n x n product)
-                            acc += a[n * i + k] * rot[n * k + j]
+                            acc += pinned_mul_f64(a[n * i + k], rot[n * k + j])
                         ap[n * i + j] = acc
                 for i in range(n):  # small-loop(n x n product)
                     for j in range(n):  # small-loop(n x n product)
                         var acc = 0.0
                         for k in range(n):  # small-loop(n x n product)
-                            acc += rot[n * k + i] * ap[n * k + j]
+                            acc += pinned_mul_f64(rot[n * k + i], ap[n * k + j])
                         a[n * i + j] = acc
                 a[n * p + q] = 0.0
                 a[n * q + p] = 0.0
@@ -73,7 +79,7 @@ def _jacobi(mut a: List[Float64], mut v: List[Float64], n: Int):
                     for j in range(n):  # small-loop(n x n product)
                         var acc = 0.0
                         for k in range(n):  # small-loop(n x n product)
-                            acc += v[n * i + k] * rot[n * k + j]
+                            acc += pinned_mul_f64(v[n * i + k], rot[n * k + j])
                         vp[n * i + j] = acc
                 for k in range(n * n):  # small-loop(n x n copy)
                     v[k] = vp[k]
@@ -85,7 +91,7 @@ def mi_zooms(affine: List[Float64]) -> List[Float64]:
     for j in range(3):  # small-loop(the three columns)
         var norm = 0.0
         for i in range(3):  # small-loop(a column's three entries)
-            norm += affine[4 * i + j] * affine[4 * i + j]
+            norm += pinned_mul_f64(affine[4 * i + j], affine[4 * i + j])
         out[j] = dsqrt64(norm)
     return out^
 
@@ -100,7 +106,7 @@ def mi_polar3(rs: List[Float64], drop_small: Bool) -> List[Float64]:
         for j in range(3):  # small-loop(3 x 3 product)
             var acc = 0.0
             for k in range(3):  # small-loop(3 x 3 product)
-                acc += rs[3 * k + i] * rs[3 * k + j]
+                acc += pinned_mul_f64(rs[3 * k + i], rs[3 * k + j])
             a[3 * i + j] = acc
     var v = List[Float64](length=9, fill=0.0)
     v[0] = 1.0
@@ -121,10 +127,10 @@ def mi_polar3(rs: List[Float64], drop_small: Bool) -> List[Float64]:
         for i in range(3):  # small-loop(3 x 3 outer product)
             var u = 0.0
             for m in range(3):  # small-loop(RS v_k)
-                u += rs[3 * i + m] * v[3 * m + k]
+                u += pinned_mul_f64(rs[3 * i + m], v[3 * m + k])
             u /= s[k]
             for j in range(3):  # small-loop(3 x 3 outer product)
-                r[3 * i + j] += u * v[3 * j + k]
+                r[3 * i + j] += pinned_mul_f64(u, v[3 * j + k])
     return r^
 
 
@@ -172,8 +178,10 @@ def mi_mat2quat(m: List[Float64]) -> List[Float64]:
 
 
 def mi_det3(m: List[Float64]) -> Float64:
-    return (m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6])
-            + m[2] * (m[3] * m[7] - m[4] * m[6]))
+    var c0 = pinned_mul_f64(m[4], m[8]) - pinned_mul_f64(m[5], m[7])
+    var c1 = pinned_mul_f64(m[3], m[8]) - pinned_mul_f64(m[5], m[6])
+    var c2 = pinned_mul_f64(m[3], m[7]) - pinned_mul_f64(m[4], m[6])
+    return pinned_mul_f64(m[0], c0) - pinned_mul_f64(m[1], c1) + pinned_mul_f64(m[2], c2)
 
 
 def mi_qform_words(affine: List[Float64]) -> List[Float64]:
@@ -202,7 +210,7 @@ def mi_io_orientation(affine: List[Float64]) -> List[Int]:
     for j in range(3):  # small-loop(the three columns)
         var norm = 0.0
         for i in range(3):  # small-loop(a column's three entries)
-            norm += affine[4 * i + j] * affine[4 * i + j]
+            norm += pinned_mul_f64(affine[4 * i + j], affine[4 * i + j])
         var zoom = dsqrt64(norm)
         if zoom == 0.0:
             zoom = 1.0
@@ -277,6 +285,6 @@ def mi_minc_affine(cosines: List[Float64], steps: List[Float64], starts: List[Fl
         for i in range(3):  # small-loop(the spatial dimensions)
             var c = cosines[3 * i + r]
             a[4 * r + i] = c * steps[i]
-            origin += c * starts[i]
+            origin += pinned_mul_f64(c, starts[i])
         a[4 * r + 3] = origin
     return a^
