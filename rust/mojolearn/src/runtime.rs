@@ -809,9 +809,9 @@ impl SparseIndex for i64 {}
 /// slices handed to the core by one descriptor, passed where X goes (`View::from(&sparse)`, x_dtype
 /// MOJOLEARN_LAYOUT_SPARSE) or as a function's array (`ArrayRef::from(&sparse)`). Nothing is copied. The logical matrix
 /// is rows x cols (samples x features). Which methods take it is the core's (the manifest's MOJOLEARN_INPUT_SPARSE;
-/// UMAP's fit with metric='precomputed' today); any other refuses in its words. The lengths are checked here (the
-/// core reads `nnz` values and `rows + 1` / `cols + 1` / `nnz` pointer words through the descriptor, so a shorter
-/// slice would be read past: the one check only the adapter can make); every index's bounds and order are the core's.
+/// UMAP's fit with metric='precomputed' today); any other refuses in its words. The slices' lengths travel in the
+/// descriptor (MOJOLEARN_SPARSE_COUNTED), so the core refuses a slice shorter than the shape and nnz say before it
+/// reads it; every length, index bound and order is the core's to check.
 /// Rust's ecosystem has no sparse type in std; `sprs` is not integrated (no build here to check its API against).
 #[derive(Clone, Copy, Debug)]
 #[repr(C)]
@@ -825,29 +825,17 @@ pub struct SparseMatrix<'a> {
 }
 
 impl<'a> SparseMatrix<'a> {
-    #[allow(clippy::too_many_arguments)] // the descriptor's fields, each checked once
     fn make<I: SparseIndex, P: SparseIndex, D: Element>(
         layout: i64,
         rows: usize,
         cols: usize,
         pointers: &'a [P],
-        pointers_len: usize,
         indices: &'a [I],
         data: Option<&'a [D]>,
-        what: &str,
     ) -> Result<Self> {
+        // the slices' lengths go over as the three counts (MOJOLEARN_SPARSE_COUNTED): the core refuses a part whose
+        // length disagrees with the shape and nnz (src/core/sparse_counts.mojo); Rust decides nothing
         let nnz = indices.len();
-        if pointers.len() != pointers_len {
-            return Err(Error::adapter(
-                "ValueError",
-                format!("{what}: {} pointer words given, {pointers_len} needed", pointers.len()),
-            ));
-        }
-        if let Some(d) = data {
-            if d.len() != nnz {
-                return Err(Error::adapter("ValueError", format!("{what}: {} values for {nnz} stored entries", d.len())));
-            }
-        }
         Ok(SparseMatrix {
             desc: sys::mojolearn_sparse {
                 layout,
@@ -881,8 +869,7 @@ impl<'a> SparseMatrix<'a> {
         indices: &'a [I],
         data: Option<&'a [D]>,
     ) -> Result<Self> {
-        let n = rows.checked_add(1).ok_or_else(|| Error::adapter("ValueError", "SparseMatrix::csr: rows overflow"))?;
-        Self::make(sys::MOJOLEARN_SPARSE_CSR, rows, cols, indptr, n, indices, data, "SparseMatrix::csr")
+        Self::make(sys::MOJOLEARN_SPARSE_CSR, rows, cols, indptr, indices, data)
     }
 
     /// CSC: `indptr` cols + 1 offsets, `indices` the row of each stored entry, `data` its value (None: all 1).
@@ -893,8 +880,7 @@ impl<'a> SparseMatrix<'a> {
         indices: &'a [I],
         data: Option<&'a [D]>,
     ) -> Result<Self> {
-        let n = cols.checked_add(1).ok_or_else(|| Error::adapter("ValueError", "SparseMatrix::csc: cols overflow"))?;
-        Self::make(sys::MOJOLEARN_SPARSE_CSC, rows, cols, indptr, n, indices, data, "SparseMatrix::csc")
+        Self::make(sys::MOJOLEARN_SPARSE_CSC, rows, cols, indptr, indices, data)
     }
 
     /// COO: the row and the column of each stored entry, `data` its value (None: all 1).
@@ -905,7 +891,7 @@ impl<'a> SparseMatrix<'a> {
         col: &'a [I],
         data: Option<&'a [D]>,
     ) -> Result<Self> {
-        Self::make(sys::MOJOLEARN_SPARSE_COO, rows, cols, row, col.len(), col, data, "SparseMatrix::coo")
+        Self::make(sys::MOJOLEARN_SPARSE_COO, rows, cols, row, col, data)
     }
 
     /// Indices and pointers count from 1 (MOJOLEARN_SPARSE_ONE_BASED: Julia's, Fortran's).
