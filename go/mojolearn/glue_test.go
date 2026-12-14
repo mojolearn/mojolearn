@@ -10,7 +10,8 @@
 // against the C runner's record and answers what the real library answered: no fit runs. This file replays the
 // conformance cases (src/capi/tests/conformance.cases: the function cases X, the member cases M, the estimator
 // constructions E) through the package's own API (the generated function wrappers by path, NewModel, CallMethod,
-// Attribute, SetParams, MarshalBinary / Load, CloneEstimator, the digests, Present, GetParams), checks what comes back
+// Attribute, SetParams, MarshalBinary / Load, CloneEstimator, the digests, Present, GetParams), and again through the
+// generated typed entries (New<T>(<T>Params) and the typed methods, glue_typed_test.go), checks what comes back
 // in Go's types against the case (refusal texts, values, texts, dtypes, shapes), releases every model it made, checks
 // the package's own surface (a nil model, a text holding NUL, models on several goroutines), and ends with the
 // stand-in's report (glue.report: every mismatching call, every state or RESULT not freed).
@@ -28,6 +29,8 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -978,9 +981,30 @@ func glueFunctionCases(t *testing.T, x glueNode) {
 	}
 }
 
-// one member case (M), as src/capi/tests/member_cases_run.h replays it, through this package's API
-func glueMemberCase(t *testing.T, mc glueNode) {
+// glueMake: a construction through the dynamic API, or (typed) through the class's New<T> when it carries the values
+// (glueTypedNew); `typedOf` keeps the typed value of each state made so (its typed methods' receiver)
+func glueMake(name string, opts []Option, typed bool, as string, typedOf map[string]reflect.Value) (*Model, error) {
+	if typed {
+		m, tv, err, why := glueTypedNew(name, opts)
+		if why == "" {
+			if tv.IsValid() && as != "" {
+				typedOf[as] = tv
+			}
+			return m, err
+		}
+		glueTypedCount(glueTypedNot, "construction: "+why)
+	}
+	return NewModel(name, opts...)
+}
+
+// one member case (M), as src/capi/tests/member_cases_run.h replays it, through this package's API (typed: its
+// constructions and method calls through the generated typed entries where they carry the case's values)
+func glueMemberCase(t *testing.T, mc glueNode, typed bool) {
 	what := mc.get("lane").str() + "." + mc.get("name").str()
+	if typed {
+		what += " (typed)"
+	}
+	typedOf := map[string]reflect.Value{}
 	if !glueServed(mc.get("column").str()) {
 		t.Skipf("%s: a case of column %s", what, mc.get("column").str())
 	}
@@ -1001,7 +1025,7 @@ func glueMemberCase(t *testing.T, mc glueNode) {
 			glueEnded.Add(1)
 			return
 		}
-		m, err := NewModel(est, opts...)
+		m, err := glueMake(est, opts, typed, "$self", typedOf)
 		if m != nil {
 			states["$self"] = m
 		}
@@ -1066,6 +1090,33 @@ func glueMemberCase(t *testing.T, mc glueNode) {
 			if n := c.get("classes").int(); n > 0 && glueFitTakesClasses(on, c, nBlock) {
 				opts = append(opts, Keyword("__classes__", Int(n)))
 			}
+			onName := c.get("on").str()
+			if onName == "" {
+				onName = "$self"
+			}
+			if tv, ok := typedOf[onName]; ok {
+				// typed: the call through the type's typed method; its one answer named as the case's expectations
+				// name it (glueTypedNamed)
+				var why string
+				got, err, why = glueTypedMethod(tv, on.EstimatorName(), c.get("name").str(), x, y, opts)
+				if why == "" {
+					var expect glueNode
+					got, expect = glueTypedNamed(got, c.get("expect"))
+					if !glueCheck(t, at, got, err, c.get("refusal"), expect) {
+						if glueRefusal(c.get("refusal")) == nil {
+							return
+						}
+						continue
+					}
+					if as != "" && got != nil {
+						outs[as] = got
+					}
+					continue
+				}
+				glueTypedCount(glueTypedNot, "method "+c.get("name").str()+": "+why)
+			} else if typed {
+				glueTypedCount(glueTypedNot, "a method of a state no typed constructor made")
+			}
 			var v float64
 			got, v, err = on.CallMethod(c.get("name").str(), x, y, opts...)
 			if err == nil && !math.IsNaN(v) {
@@ -1110,7 +1161,7 @@ func glueMemberCase(t *testing.T, mc glueNode) {
 					m = e.base()
 				}
 			} else {
-				m, err = NewModel(c.get("name").str(), values...)
+				m, err = glueMake(c.get("name").str(), values, typed, as, typedOf)
 			}
 			if m != nil && as != "" {
 				states[as] = m
@@ -1181,16 +1232,17 @@ func glueMemberCase(t *testing.T, mc glueNode) {
 }
 
 // an estimator record (E): made with its construct values, and its stated construction refusal
-func glueEstimator(t *testing.T, e glueNode) {
+func glueEstimator(t *testing.T, e glueNode, typed bool) {
 	name := e.get("name").str()
 	opts, err := glueOptions(e.get("construct"), true, nil, nil)
 	if err != nil {
 		glueEnded.Add(1)
 		return
 	}
+	scratch := map[string]reflect.Value{}
 	if e.get("construct_defaults").truthy() {
-		m, err := NewModel(name, opts...)
-		if err == nil {
+		m, err := glueMake(name, opts, typed, "", scratch)
+		if err == nil && m != nil {
 			_ = m.Release()
 		}
 	}
@@ -1209,11 +1261,337 @@ func glueEstimator(t *testing.T, e glueNode) {
 			kept = append(kept, o)
 		}
 	}
-	m, err := NewModel(name, append(kept, bad...)...)
-	if err == nil {
+	m, err := glueMake(name, append(kept, bad...), typed, "", scratch)
+	if err == nil && m != nil {
 		_ = m.Release()
 	}
 	glueCheck(t, name+" construct refusal", nil, err, glueNode{kind: 's', s: r.get("text").str()}, glueNode{})
+}
+
+// ---- the typed entries (glue_typed_test.go; docs/ADAPTERS_GLUE_TESTS.md "Typed entries") ----------------------------
+//
+// The replays above call the dynamic API (NewModel, CallMethod). The generated typed API (New<T>(<T>Params), the typed
+// methods) is a second path to the same C calls, and each generated entry can send another name, order or type than the
+// C runner: the cases are replayed again through it, over the stand-in, so such an entry is a mismatch. The struct is
+// filled from the case's construct values by its fields' `ml` tags, the required parameters by their core names in New's
+// order, the rest given by name (New's `more`). A case value the typed entry cannot carry (a float where the field is
+// an int, a value of a kind the field's Go type does not hold, a constructor that also takes data) is not sent through
+// it: the reason is counted on the GLUE typed line and the call goes through the dynamic API, so the case goes on.
+
+// glueTypedEntry: one generated estimator type's typed entries (a row of glueTyped, glue_typed_test.go)
+type glueTypedEntry struct {
+	Name     string   // the core's class name
+	New      any      // its New<T>
+	Params   bool     // New takes <T>Params after the required parameters
+	Required []string // the required parameters' core names, in New's order
+	Methods  []string // its typed methods: core name, Go name, ...
+	Why      string   // a constructor a case's values cannot call (it also takes data, an array map, held arrays)
+}
+
+var glueTypedIndex = sync.OnceValue(func() map[string]*glueTypedEntry {
+	out := make(map[string]*glueTypedEntry, len(glueTyped))
+	for k := range glueTyped {
+		out[glueTyped[k].Name] = &glueTyped[k]
+	}
+	return out
+})
+
+var (
+	glueTypedMu     sync.Mutex
+	glueTypedMade   = map[string]int{} // estimator: constructions through New<T>
+	glueTypedCalled = map[string]int{} // "estimator.method": calls through the typed method
+	glueTypedNot    = map[string]int{} // why a construction or call did not go through a typed entry
+)
+
+func glueTypedCount(m map[string]int, key string) {
+	glueTypedMu.Lock()
+	m[key]++
+	glueTypedMu.Unlock()
+}
+
+var (
+	glueArrayType    = reflect.TypeOf((*Array)(nil)).Elem()
+	glueEstType      = reflect.TypeOf((*Estimator)(nil)).Elem()
+	glueValueType    = reflect.TypeOf(Value{})
+	glueOptionsType  = reflect.TypeOf([]Option(nil))
+	glueCallOptsType = reflect.TypeOf([]CallOption(nil))
+	glueErrorType    = reflect.TypeOf((*error)(nil)).Elem()
+)
+
+// the core's value kinds (mojolearn_core.h MOJOLEARN_VALUE_*; a test file cannot import "C")
+var glueKindWords = map[int64]string{0: "INT", 1: "FLOAT", 2: "BOOL", 3: "TEXT", 4: "NONE", 5: "NUMBERS", 6: "ARRAY",
+	7: "DICT", 8: "ESTIMATOR", 9: "ESTIMATOR_LIST", 11: "INTEGERS", 12: "TEXTS"}
+
+// glueGo: a case's value as the Go type t of a typed parameter, or why it cannot be one (the kind the C runner sent
+// must be the kind the typed entry sends: an INT is never given to a float64 field, nor a FLOAT to an int one)
+func glueGo(v Value, t reflect.Type) (reflect.Value, string) {
+	base := v.kind & 0xff
+	if t == glueValueType {
+		return reflect.ValueOf(v), ""
+	}
+	if t == glueEstType {
+		if base == 8 && v.model != nil {
+			var e Estimator = v.model
+			return reflect.ValueOf(&e).Elem(), ""
+		}
+	} else {
+		switch t.Kind() {
+		case reflect.Int, reflect.Int64:
+			if base == 0 {
+				return reflect.ValueOf(v.integer).Convert(t), ""
+			}
+		case reflect.Float64:
+			if base == 1 {
+				return reflect.ValueOf(v.number), ""
+			}
+		case reflect.String:
+			if base == 3 && v.hasText {
+				return reflect.ValueOf(v.text), ""
+			}
+		case reflect.Bool:
+			if base == 2 {
+				return reflect.ValueOf(v.integer != 0), ""
+			}
+		case reflect.Slice:
+			switch {
+			case t.Elem().Kind() == reflect.Float64 && base == 5:
+				return reflect.ValueOf(v.tuple), ""
+			case t.Elem().Kind() == reflect.Int64 && base == 11:
+				return reflect.ValueOf(v.ints), ""
+			case t.Elem().Kind() == reflect.String && base == 12:
+				return reflect.ValueOf(v.texts), ""
+			case t.Elem() == reflect.TypeOf(ListItem{}) && base == 9:
+				return reflect.ValueOf(v.items), ""
+			}
+		case reflect.Pointer:
+			if t == reflect.TypeOf((*Matrix[float64])(nil)) && base == 6 && v.number > 0 {
+				cols := int(v.number)
+				return reflect.ValueOf(&Matrix[float64]{Rows: len(v.tuple) / cols, Cols: cols, Data: v.tuple}), ""
+			}
+		}
+	}
+	word := glueKindWords[base]
+	if word == "" {
+		word = "kind " + strconv.FormatInt(base, 10)
+	}
+	return reflect.Value{}, "a " + word + " value where the typed parameter is a " + t.String()
+}
+
+// glueUnexported: a settable view of an unexported field (an Opt's value and state; this file is the package's own)
+func glueUnexported(f reflect.Value) reflect.Value {
+	return reflect.NewAt(f.Type(), unsafe.Pointer(f.UnsafeAddr())).Elem()
+}
+
+// glueSetOpt: an Opt[T] field given the case's value (None: NoneOf), or why not
+func glueSetOpt(f reflect.Value, v Value) string {
+	if !strings.HasPrefix(f.Type().Name(), "Opt[") {
+		return "a struct field of type " + f.Type().String()
+	}
+	if v.kind&0xff == 4 {
+		glueUnexported(f.Field(optState)).SetUint(2)
+		return ""
+	}
+	g, why := glueGo(v, f.Field(0).Type())
+	if why != "" {
+		return why
+	}
+	glueUnexported(f.Field(0)).Set(g)
+	glueUnexported(f.Field(optState)).SetUint(1)
+	return ""
+}
+
+// glueTypedNew: a construction through the class's New<T>, its required parameters and struct from the case's values;
+// why is not "" when the typed entry cannot carry them (then nothing was called)
+func glueTypedNew(name string, opts []Option) (m *Model, typed reflect.Value, err error, why string) {
+	entry := glueTypedIndex()[name]
+	switch {
+	case entry == nil:
+		return nil, typed, nil, "no generated type " + name
+	case entry.Why != "":
+		return nil, typed, nil, entry.Why
+	}
+	fn := reflect.ValueOf(entry.New)
+	ft := fn.Type()
+	if !ft.IsVariadic() || ft.In(ft.NumIn()-1) != glueOptionsType || ft.NumOut() != 2 {
+		return nil, typed, nil, "a constructor of another form " + ft.String()
+	}
+	used := make([]bool, len(opts))
+	var args []reflect.Value
+	for i, req := range entry.Required {
+		k := -1
+		for j, o := range opts {
+			if !used[j] && o.key == req && o.grid == nil {
+				k = j
+				break
+			}
+		}
+		if k < 0 {
+			return nil, typed, nil, "a required parameter the case does not give"
+		}
+		used[k] = true
+		g, w := glueGo(opts[k].value, ft.In(i))
+		if w != "" {
+			return nil, typed, nil, w
+		}
+		args = append(args, g)
+	}
+	if entry.Params {
+		p := reflect.New(ft.In(len(entry.Required))).Elem()
+		pt := p.Type()
+		for j, o := range opts {
+			if used[j] || o.grid != nil {
+				continue
+			}
+			for f := 0; f < pt.NumField(); f++ {
+				if strings.Split(pt.Field(f).Tag.Get("ml"), ",")[0] == o.key {
+					if w := glueSetOpt(p.Field(f), o.value); w != "" {
+						return nil, typed, nil, w
+					}
+					used[j] = true
+					break
+				}
+			}
+		}
+		args = append(args, p)
+	}
+	var more []Option
+	for j, o := range opts {
+		if !used[j] {
+			more = append(more, o) // (not a field: given by name, as New's `more` takes it)
+		}
+	}
+	out := fn.CallSlice(append(args, reflect.ValueOf(more)))
+	if e, ok := out[1].Interface().(error); ok && e != nil {
+		err = e
+	}
+	if !out[0].IsNil() {
+		typed = out[0]
+		m = out[0].Interface().(Estimator).base()
+	}
+	glueTypedCount(glueTypedMade, name)
+	return m, typed, err, ""
+}
+
+// glueTypedMethod: a method call through the type's typed method: x and y as its Array parameters, the keywords and
+// weights as its CallOptions; why is not "" when it has no such method or one the case's arrays do not fit
+func glueTypedMethod(typed reflect.Value, est, method string, x, y Array, opts []CallOption) (Outputs, error, string) {
+	entry := glueTypedIndex()[est]
+	goName := ""
+	for k := 0; entry != nil && k+1 < len(entry.Methods); k += 2 {
+		if entry.Methods[k] == method {
+			goName = entry.Methods[k+1]
+		}
+	}
+	mv := reflect.Value{}
+	if goName != "" {
+		mv = typed.MethodByName(goName)
+	}
+	if !mv.IsValid() {
+		return nil, nil, "no typed method"
+	}
+	mt := mv.Type()
+	if !mt.IsVariadic() || mt.In(mt.NumIn()-1) != glueCallOptsType || mt.NumOut() < 1 || mt.NumOut() > 2 ||
+		mt.Out(mt.NumOut()-1) != glueErrorType {
+		return nil, nil, "a typed method of another form"
+	}
+	var arrays []Array
+	switch mt.NumIn() - 1 {
+	case 0:
+		if x != nil || y != nil {
+			return nil, nil, "a typed method of no array where the case gives one"
+		}
+	case 1:
+		switch {
+		case x != nil && y != nil:
+			return nil, nil, "a typed method of one array where the case gives x and y"
+		case x != nil:
+			arrays = []Array{x}
+		default:
+			arrays = []Array{y}
+		}
+	case 2:
+		arrays = []Array{x, y}
+	default:
+		return nil, nil, "a typed method of positional parameters"
+	}
+	var args []reflect.Value
+	for k, a := range arrays {
+		if mt.In(k) != glueArrayType {
+			return nil, nil, "a typed method of a positional " + mt.In(k).String()
+		}
+		if a == nil {
+			args = append(args, reflect.Zero(glueArrayType))
+		} else {
+			args = append(args, reflect.ValueOf(&a).Elem())
+		}
+	}
+	out := mv.CallSlice(append(args, reflect.ValueOf(opts)))
+	var err error
+	if e, ok := out[len(out)-1].Interface().(error); ok && e != nil {
+		err = e
+	}
+	glueTypedCount(glueTypedCalled, est+"."+method)
+	if len(out) == 1 || err != nil {
+		return nil, err, ""
+	}
+	r := out[0]
+	switch {
+	case r.Type().Implements(glueArrayType) && !(r.Kind() == reflect.Pointer && r.IsNil()):
+		return Outputs{{Array: r.Interface().(Array)}}, nil, ""
+	case r.Kind() == reflect.Float64:
+		return Outputs{{Scalar: r.Float()}}, nil, ""
+	case r.Kind() == reflect.Int || r.Kind() == reflect.Int64:
+		return Outputs{{Scalar: float64(r.Int())}}, nil, ""
+	}
+	glueTypedCount(glueTypedNot, "a typed answer of type "+r.Type().String()+" (its outputs not compared)")
+	return nil, nil, ""
+}
+
+// glueTypedNamed: a typed method's one output named as the case's expectations name it, when they all name one
+// output; else the expectations are not compared (counted) and only the refusal is
+func glueTypedNamed(got Outputs, expect glueNode) (Outputs, glueNode) {
+	if len(got) != 1 {
+		return got, glueNode{}
+	}
+	name := ""
+	for _, x := range expect.items {
+		n := x.get("of").str()
+		if x.has("name") {
+			n = x.get("name").str()
+		}
+		if name != "" && n != name {
+			glueTypedCount(glueTypedNot, "a typed method's several outputs (not compared)")
+			return got, glueNode{}
+		}
+		name = n
+	}
+	got[0].Name = name
+	return got, expect
+}
+
+// glueTypedReport: the GLUE typed line (what went through the typed entries, and why the rest did not)
+func glueTypedReport() string {
+	glueTypedMu.Lock()
+	defer glueTypedMu.Unlock()
+	made, calls := 0, 0
+	for _, n := range glueTypedMade {
+		made += n
+	}
+	for _, n := range glueTypedCalled {
+		calls += n
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "GLUE go typed: %d constructions of %d estimators (of %d typed) through New<T>, %d calls of %d "+
+		"methods through the typed methods\n", made, len(glueTypedMade), len(glueTyped), calls, len(glueTypedCalled))
+	whys := make([]string, 0, len(glueTypedNot))
+	for w := range glueTypedNot {
+		whys = append(whys, w)
+	}
+	sort.Strings(whys)
+	for _, w := range whys {
+		fmt.Fprintf(&b, "GLUE go typed: not through a typed entry, %d: %s\n", glueTypedNot[w], w)
+	}
+	return b.String()
 }
 
 // ---- the adapter's own surface (audit w120a; was go/mojolearn/runtime_test.go, recoverable at 145f8439d1) ----------
@@ -1296,7 +1674,7 @@ func glueGoroutines(t *testing.T, es []glueNode) {
 			defer wg.Done()
 			for round := 0; round < 10; round++ {
 				for _, e := range sent {
-					glueEstimator(t, e)
+					glueEstimator(t, e, false)
 				}
 			}
 		}()
@@ -1322,7 +1700,7 @@ func TestGlue(t *testing.T) {
 			mc := mc
 			t.Run(mc.get("lane").str()+"."+mc.get("name").str(), func(t *testing.T) {
 				t.Parallel()
-				glueMemberCase(t, mc)
+				glueMemberCase(t, mc, false)
 			})
 		}
 	})
@@ -1331,7 +1709,27 @@ func TestGlue(t *testing.T) {
 			e := e
 			t.Run(e.get("name").str(), func(t *testing.T) {
 				t.Parallel()
-				glueEstimator(t, e)
+				glueEstimator(t, e, false)
+			})
+		}
+	})
+	// the typed entries (glue_typed_test.go): every case again, its constructions and method calls through the
+	// generated New<T> and typed methods where they carry the case's values (the rest counted on the GLUE typed line).
+	// After the dynamic replays: a construction made again is an alias twin of the record's (the stand-in), bound by its
+	// next call
+	t.Run("typed", func(t *testing.T) {
+		for _, mc := range recs['M'] {
+			mc := mc
+			t.Run(mc.get("lane").str()+"."+mc.get("name").str(), func(t *testing.T) {
+				t.Parallel()
+				glueMemberCase(t, mc, true)
+			})
+		}
+		for _, e := range recs['E'] {
+			e := e
+			t.Run("E."+e.get("name").str(), func(t *testing.T) {
+				t.Parallel()
+				glueEstimator(t, e, true)
 			})
 		}
 	})
@@ -1352,7 +1750,8 @@ func TestGlue(t *testing.T) {
 			report = string(text)
 		}
 	}
-	fmt.Printf("GLUE go: %d cases ended at a form this runner does not send\n%s", glueEnded.Load(), report)
+	fmt.Printf("GLUE go: %d cases ended at a form this runner does not send\n%s%s", glueEnded.Load(), glueTypedReport(),
+		report)
 	if !strings.HasPrefix(report, "glue: clean") {
 		t.Errorf("the stand-in's report:\n%s", report)
 	}
