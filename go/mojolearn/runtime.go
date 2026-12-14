@@ -6209,6 +6209,24 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		// parameter's name; one read per such output, only for a function whose manifest names one)
 		var given map[string]string
 		for _, form := range f.forms { // small-loop(the function's output forms, a handful)
+			if form.handle && rd != nil {
+				// a handle output is the EXACT int64 word of its RESULT field, as the C runner reads it
+				// (member_cases_run.h mc_take_states: "only that exact int64 word is a handle"), never the double of
+				// the values buffer: a handle above 2^53 does not survive a float64 (a handle is its index plus its
+				// generation << 32). From the RESULT's one read, no call. (Go glue test, second execution: the handle
+				// came from the values buffer; the stand-in answers a handle's symbol in the RESULT field.)
+				if _, ok := rd.index[form.name]; ok {
+					if a, ferr := rd.field(form.name); ferr == nil {
+						if w, isInt := int64Words(a); isInt && len(w) == 1 {
+							for k := range out { // small-loop(the function's outputs, a handful)
+								if out[k].Name == form.name && !out[k].Absent {
+									out[k].Array = a
+								}
+							}
+						}
+					}
+				}
+			}
 			if form.handle && form.given != "" && rd != nil {
 				if name := rd.text("@given." + form.name); name != "" {
 					if given == nil {
