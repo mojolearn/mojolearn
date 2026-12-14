@@ -85,7 +85,7 @@ shards). Their two `_OFF` build arms (`MOJOLEARN_MSEL_MEMBER_UNITS_OFF`, `MOJOLE
   The tool checks those rows also named (tools/test_arena_rows_connection.py, test_qualify_native_runtime_installed.py,
   byte_lm_session_check.py, pool_spawn_cost_probe.py) are deleted too.
 - digest, causal-doors, fx-audit: `python tools/gen_digest_fields.py` then commit `docs/api/DIGEST_FIELDS.md`;
-  `python tools/test_generation_metadata_boundary.py`; `python -m pytest -q tools/test_causal_model_native.py`
+  `python -m pytest -q tools/test_causal_model_native.py`
 - verify (every lane that touched what verify imports): `bash tools/ops/wheel_verify_smoke.sh`
 
 ## Native-only and box items (NOT ported: they are Mojo checks, box jobs or tool tests, not the Python boundary)
