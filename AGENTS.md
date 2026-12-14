@@ -382,12 +382,14 @@ operation's math, on any column or in any kernel, is a defect.
   for shipped features are folded into verify lanes and removed.
 - **The digest never hashes the device.** Nothing of the device, the vendor, the route or the binary enters a
   digest; which device a run was on is recorded beside it. No change may make a CPU digest differ from a GPU one.
-- **The separate replay of the conformance cases through the C functions ("Mojo to C" tests) is deprecated** and is
-  removed when verify at the C interface carries its cases; nothing new is added to it.
+- **The replay of the conformance cases through the C functions (the "Mojo to C" test) stays while it is light**
+  (146 s on the CPU box for 2,486 cases, measured 2026-12-14): it is the Mojo core's own special case, on CPU, with
+  no rented GPU. It is not grown into a second verify: if it becomes time consuming, or verify at the C interface
+  carries all of its cases, it is cut back or removed.
 - **Adapters are tested by glue tests only:** for each language, that the values it passes become exactly the right
   C calls and that what comes back converts correctly. No fits, no verify, no library. Mojo is covered twice: as an
-  adapter like the others, and by verify at the C interface, which is the Mojo core's own way out. One install
-  smoke per language at the release.
+  adapter like the others (C to Mojo), and by the "Mojo to C" replay above. One install smoke per language at the
+  release.
 - **Mojo test programs outside verify are being moved into verify lanes.** What cannot be seen through the public
   functions (a counter of host crossings, a sabotage arm, an internal lifetime) stays a small internal check and is
   listed as such. No new test is written outside verify when a verify lane can express it.
