@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_pca_whitening.mojo 
-    PASS [ 13.355 ] test_pca_whitening
+    PASS [ 7.782 ] test_pca_whitening
 --------
-Summary [ 13.355 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.782 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

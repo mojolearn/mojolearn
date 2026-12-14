@@ -1,7 +1,7 @@
 check: survival_device_check
 own_sha256: 05c90c4ad83f86ed4d860dbea7e3c9f3f7c1bf49ece62669962eee56550ca54b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
@@ -9,12 +9,12 @@ maxrss_kb: 29184
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_survival_device_check.mojo 
-    PASS [ 5.303 ] test_cox_fit_columns
-    PASS [ 29.739 ] test_entry_zero_is_untruncated
-    PASS [ 0.040 ] test_entry_by_hand
-    PASS [ 0.594 ] test_rank_counts_against_pairs
-    PASS [ 0.832 ] test_metric_columns
-    PASS [ 0.588 ] test_predict_columns
+    PASS [ 15.563 ] test_cox_fit_columns
+    PASS [ 14.599 ] test_entry_zero_is_untruncated
+    PASS [ 0.031 ] test_entry_by_hand
+    PASS [ 0.596 ] test_rank_counts_against_pairs
+    PASS [ 0.506 ] test_metric_columns
+    PASS [ 0.545 ] test_predict_columns
 --------
-Summary [ 37.098 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 31.842 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

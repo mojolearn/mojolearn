@@ -1,24 +1,24 @@
 check: medimage_formats_check
 own_sha256: f1f739eca686a01c9750c8c63614602eee8846b5fda7706f8f295e78b1766437
 rc: 0
-seconds: 1
+seconds: 0
 cases: 17
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32256
+maxrss_kb: 30720
 --- first error ---
-    PASS [ 8.752 ] test_analyze_read_mat_write
-    PASS [ 0.600 ] test_parrec_read
-    PASS [ 0.490 ] test_write_scaling
-    PASS [ 20.681 ] test_dicom_rle_deflated
-    PASS [ 0.062 ] test_jpeg_baseline_and_extended
-    PASS [ 0.007 ] test_jpeg_lossless
-    PASS [ 0.021 ] test_jpeg_ls
-    PASS [ 0.005 ] test_encapsulated_frames
-    PASS [ 12.011 ] test_dicom_jpeg_series
+    PASS [ 2.686 ] test_analyze_read_mat_write
+    PASS [ 1.139 ] test_parrec_read
+    PASS [ 1.109 ] test_write_scaling
+    PASS [ 4.040 ] test_dicom_rle_deflated
+    PASS [ 0.068 ] test_jpeg_baseline_and_extended
+    PASS [ 0.009 ] test_jpeg_lossless
+    PASS [ 0.025 ] test_jpeg_ls
+    PASS [ 0.006 ] test_encapsulated_frames
+    PASS [ 2.468 ] test_dicom_jpeg_series
     PASS [ 0.002 ] test_qform_words
-    PASS [ 0.913 ] test_afni_read
-    PASS [ 1.677 ] test_cifti_gifti_refused
+    PASS [ 0.914 ] test_afni_read
+    PASS [ 0.420 ] test_cifti_gifti_refused
 --------
-Summary [ 59.985 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
+Summary [ 20.881 ] 17 tests run: 17 passed , 0 failed , 0 skipped 
 

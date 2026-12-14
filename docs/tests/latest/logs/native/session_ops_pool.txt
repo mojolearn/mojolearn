@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27988
+maxrss_kb: 31104
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_session_ops_pool.mojo 
-    PASS [ 21.532 ] test_session_ops_pool_cases
-    PASS [ 0.033 ] test_session_ops_pool_refusals
+    PASS [ 87.739 ] test_session_ops_pool_cases
+    PASS [ 0.045 ] test_session_ops_pool_refusals
 --------
-Summary [ 21.566 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 87.784 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

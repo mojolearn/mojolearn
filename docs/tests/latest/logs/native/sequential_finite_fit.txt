@@ -1,24 +1,24 @@
 check: sequential_finite_fit
 own_sha256: d7a10e199cfb69490879950cc45c3dfd8217c4fb01117a2a3a872ff9240f865c
 rc: 0
-seconds: 4
+seconds: 6
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 163988
+maxrss_kb: 144080
 --- first error ---
-SEQ_FINITE trapezoid_scan loss 1.7870159 7.7832346 max|param| 0.9935158 max|pred| 1.4930357
-SEQ_FINITE lstm_lengths loss 0.9345783 0.9295802 max|param| 0.501688 max|pred| 0.10084014
+SEQ_FINITE lm_head loss 2.3177703 1.8071418 max|param| 0.7710379 max|pred| 1.3238977
 SEQ_FINITE rnn_lengths loss 2.2673476 2.1226618 max|param| 0.9350802 max|pred| 1.8121145
+SEQ_FINITE lstm_lengths loss 0.9345783 0.9295802 max|param| 0.501688 max|pred| 0.10084014
 SEQ_FINITE gru_lengths loss 1.0984504 1.0957791 max|param| 0.7254442 max|pred| 0.5206329
-SEQ_FINITE ssd_scan_h1_rms_adam loss 0.9900763 0.83287245 max|param| 1.0024985 max|pred| 0.8862265
-SEQ_FINITE ssd_scan_h1_adam loss 3788.0913 219.95059 max|param| 0.9968917 max|pred| 28.778387
 SEQ_FINITE ssd_scan_h1 loss 1.7330809 1.3571903 max|param| 1.0003672 max|pred| 0.13469121
 SEQ_FINITE ssd_scan_h2 loss 1.3555772 1.3917785 max|param| 1.0002561 max|pred| 0.36393073
+SEQ_FINITE ssd_scan_h1_adam loss 3788.0913 219.95059 max|param| 0.9968917 max|pred| 28.778387
+SEQ_FINITE ssd_scan_h1_rms_adam loss 0.9900763 0.83287245 max|param| 1.0024985 max|pred| 0.8862265
 PASS SEQ_FINITE 21
 
 Running 1 tests for bin/tsgen/ts_sequential_finite_fit.mojo 
-    PASS [ 3111.143 ] test_sequential_finite_fit
+    PASS [ 4297.986 ] test_sequential_finite_fit
 --------
-Summary [ 3111.143 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4297.986 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

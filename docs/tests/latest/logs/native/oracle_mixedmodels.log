@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_mixedmodels.mojo 
-    PASS [ 81.258 ] test_mixedmodels_oracle
+    PASS [ 30.390 ] test_mixedmodels_oracle
 --------
-Summary [ 81.258 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 30.390 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

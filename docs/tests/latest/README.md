@@ -1,6 +1,6 @@
 # Test evidence
 
-This directory shows that commit `8d7f272a496c4d778b0eb47a024fd96a307f2aaf` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
+This directory shows that commit `c489d5abc753646024646f9d695c9c338165e480` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for
 the exact code of that commit; the table is written only when every row passes, and it replaces this directory
 whole (older tables are not kept here).
 
@@ -11,7 +11,7 @@ whole (older tables are not kept here).
   refusals and
   the tamper check (a lane with one input value moved must differ), so the verify command is shown to
   work and to be able to fail (unit kernel: 48 lanes: 3 matched, 2 differ (RECORD OWED), 43 owed, 0 refused, 0 unstable; tamper differs (untampered differs))
-- written for: the merge to main of `8d7f272a496c4d778b0eb47a024fd96a307f2aaf`
+- written for: the merge to main of `c489d5abc753646024646f9d695c9c338165e480`
 - the rows were proven at 5 commits
 
 ## How to read a row

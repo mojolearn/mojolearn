@@ -9,7 +9,7 @@ maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_ordered_gradient_sum_cpu.mojo 
-    PASS [ 6.625 ] test_ordered_gradient_sum_cpu
+    PASS [ 5.772 ] test_ordered_gradient_sum_cpu
 --------
-Summary [ 6.625 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.772 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

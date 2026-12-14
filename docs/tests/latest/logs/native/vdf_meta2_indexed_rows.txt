@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_vdf_meta2_indexed_rows.mojo 
-    PASS [ 45.252 ] test_vdf_meta2_indexed_rows
+    PASS [ 29.949 ] test_vdf_meta2_indexed_rows
 --------
-Summary [ 45.252 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 29.949 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: oracle_classify
 own_sha256: 31ad1994f3d9d65a602be8a0c3890d30dc260d159c15080bbba8ffdd359bd97e
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_classify.mojo 
-    PASS [ 28.094 ] test_classify_oracle
+    PASS [ 9.342 ] test_classify_oracle
 --------
-Summary [ 28.094 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.342 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,20 +5,20 @@ seconds: 1
 cases: 11
 failed_cases: 0
 skipped: 0
-maxrss_kb: 48384
+maxrss_kb: 48000
 --- first error ---
 Running 11 tests for bin/tslink-inc/native/parity_b_meta_check.mojo 
-    PASS [ 38.466 ] test_recurrent_classifier_score
-    PASS [ 40.867 ] test_recurrent_regressor_score
-    PASS [ 18.674 ] test_stacking_fit_transform
-    PASS [ 22.233 ] test_stacking_n_jobs
-    PASS [ 2.100 ] test_meta_device_default
-    PASS [ 5.603 ] test_meta_device_words
-    PASS [ 0.816 ] test_meta_device_cpu
-    PASS [ 17.705 ] test_search_hands_device
-    PASS [ 30.502 ] test_iterimp_one_step
-    PASS [ 315.817 ] test_iterimp_transform_repeats
-    PASS [ 58.581 ] test_iterimp_classifier_step
+    PASS [ 22.195 ] test_recurrent_classifier_score
+    PASS [ 19.380 ] test_recurrent_regressor_score
+    PASS [ 11.249 ] test_stacking_fit_transform
+    PASS [ 10.230 ] test_stacking_n_jobs
+    PASS [ 4.903 ] test_meta_device_default
+    PASS [ 0.620 ] test_meta_device_words
+    PASS [ 0.534 ] test_meta_device_cpu
+    PASS [ 5.981 ] test_search_hands_device
+    PASS [ 36.045 ] test_iterimp_one_step
+    PASS [ 370.340 ] test_iterimp_transform_repeats
+    PASS [ 97.358 ] test_iterimp_classifier_step
 --------
-Summary [ 551.368 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
+Summary [ 578.839 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
 

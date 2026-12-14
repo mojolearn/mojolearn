@@ -5,17 +5,17 @@ seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26360
+maxrss_kb: 27020
 --- first error ---
 
 Running 7 tests for bin/tsgen/ts_spectral_dpt_check.mojo 
-    PASS [ 17.487 ] test_hand_case_every_root
-    PASS [ 2.579 ] test_n_dcs_uses_the_first_components
-    PASS [ 1.378 ] test_stationary_split
-    PASS [ 1.532 ] test_all_distances_zero
+    PASS [ 8.898 ] test_hand_case_every_root
+    PASS [ 5.691 ] test_n_dcs_uses_the_first_components
+    PASS [ 3.701 ] test_stationary_split
+    PASS [ 0.264 ] test_all_distances_zero
     PASS [ 0.001 ] test_non_finite_words
-    PASS [ 12.611 ] test_many_cells_match_a_serial_loop
-    PASS [ 0.018 ] test_image_refusals
+    PASS [ 7.817 ] test_many_cells_match_a_serial_loop
+    PASS [ 0.010 ] test_image_refusals
 --------
-Summary [ 35.607 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 26.384 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

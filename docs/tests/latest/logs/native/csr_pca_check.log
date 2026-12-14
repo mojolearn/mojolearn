@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_csr_pca_check.mojo 
-    PASS [ 33.594 ] test_csr_pca_check
+    PASS [ 21.005 ] test_csr_pca_check
 --------
-Summary [ 33.594 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 21.005 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

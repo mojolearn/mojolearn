@@ -14,8 +14,8 @@ NN_ATTENTION copy host loss 1.6571403 -> 0.00040081586 held-out token accuracy 1
 PASS NN_ATTENTION copy
 
 Running 2 tests for bin/tsgen/ts_nn_attention.mojo 
-    PASS [ 78.890 ] test_nn_attention_layers
-    PASS [ 11971.595 ] test_nn_attention_copy
+    PASS [ 147.706 ] test_nn_attention_layers
+    PASS [ 11837.800 ] test_nn_attention_copy
 --------
-Summary [ 12050.486 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 11985.506 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

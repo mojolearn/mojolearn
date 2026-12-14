@@ -5,17 +5,17 @@ seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 28800
 --- first error ---
 
 Running 7 tests for bin/tsgen/ts_runtime_misc_b2.mojo 
-    PASS [ 0.087 ] test_digest_array_leaf
-    PASS [ 0.037 ] test_digest_scalars
-    PASS [ 0.455 ] test_digest_containers
-    PASS [ 0.020 ] test_digest_refusals
+    PASS [ 0.093 ] test_digest_array_leaf
+    PASS [ 0.054 ] test_digest_scalars
+    PASS [ 0.947 ] test_digest_containers
+    PASS [ 0.019 ] test_digest_refusals
     PASS [ 0.003 ] test_set_numeric_mode_empty
-    PASS [ 0.026 ] test_recipe_layout
+    PASS [ 0.021 ] test_recipe_layout
     PASS [ 0.001 ] test_check_shape
 --------
-Summary [ 0.631 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 1.139 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

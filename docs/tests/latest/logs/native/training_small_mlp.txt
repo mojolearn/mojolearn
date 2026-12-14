@@ -5,15 +5,15 @@ seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 30336
 --- first error ---
 
 Running 5 tests for bin/tsstage/checks/native_tests/training_small_mlp.mojo 
-    PASS [ 0.655 ] test_adamw
-    PASS [ 0.080 ] test_loss_and_grads
-    PASS [ 0.096 ] test_sessions
-    PASS [ 0.043 ] test_parallel_gradient
-    PASS [ 0.048 ] test_parallel_apply
+    PASS [ 0.611 ] test_adamw
+    PASS [ 0.074 ] test_loss_and_grads
+    PASS [ 0.089 ] test_sessions
+    PASS [ 0.042 ] test_parallel_gradient
+    PASS [ 0.047 ] test_parallel_apply
 --------
-Summary [ 0.925 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.865 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

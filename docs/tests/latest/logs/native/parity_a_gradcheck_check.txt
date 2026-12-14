@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 28800
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_gradcheck_check.mojo 
-    PASS [ 5.439 ] test_parity_gradcheck
+    PASS [ 19.100 ] test_parity_gradcheck
 --------
-Summary [ 5.439 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 19.100 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

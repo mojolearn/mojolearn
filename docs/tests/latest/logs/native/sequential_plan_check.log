@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_sequential_plan_check.mojo 
-    PASS [ 35.259 ] test_sequential_plan
+    PASS [ 42.252 ] test_sequential_plan
 --------
-Summary [ 35.259 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 42.252 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

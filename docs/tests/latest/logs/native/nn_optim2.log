@@ -3,9 +3,9 @@ PASS NN_OPTIM2 accumulation and clip
 PASS NN_OPTIM2 schedules 101 values
 
 Running 3 tests for bin/tsgen/ts_nn_optim2.mojo 
-    PASS [ 1.257 ] test_nn_optim2_steps
-    PASS [ 0.045 ] test_nn_optim2_train_lane
-    PASS [ 0.065 ] test_nn_optim2_schedules
+    PASS [ 14.263 ] test_nn_optim2_steps
+    PASS [ 0.054 ] test_nn_optim2_train_lane
+    PASS [ 0.069 ] test_nn_optim2_schedules
 --------
-Summary [ 1.369 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 14.387 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

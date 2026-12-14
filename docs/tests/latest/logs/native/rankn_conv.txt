@@ -1,7 +1,7 @@
 check: rankn_conv
 own_sha256: 1998ef6ad8e14acd2da13044efd8567c55ea07d4c9b77d3889b05365e7500a60
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_rankn_conv.mojo 
-    PASS [ 1.513 ] test_fixture
+    PASS [ 1.632 ] test_fixture
 --------
-Summary [ 1.513 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.632 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

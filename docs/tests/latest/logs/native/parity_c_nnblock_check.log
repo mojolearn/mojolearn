@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tslink-inc/native/parity_c_nnblock_check.mojo 
-    PASS [ 11.986 ] test_transformer_options
-    PASS [ 0.091 ] test_transformer_backward
-    PASS [ 7.619 ] test_transformer_cpu
-    PASS [ 22.281 ] test_mamba1
-    PASS [ 0.769 ] test_dtypes_and_repeats
-    PASS [ 13.106 ] test_sequential_device
+    PASS [ 6.049 ] test_transformer_options
+    PASS [ 3.035 ] test_transformer_backward
+    PASS [ 14.820 ] test_transformer_cpu
+    PASS [ 41.456 ] test_mamba1
+    PASS [ 2.065 ] test_dtypes_and_repeats
+    PASS [ 26.286 ] test_sequential_device
 --------
-Summary [ 55.853 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 93.714 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

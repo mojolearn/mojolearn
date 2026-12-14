@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_fast_kernels2_check.mojo 
-    PASS [ 0.034 ] test_haversine
-    PASS [ 0.011 ] test_minkowski_subnormal
-    PASS [ 0.001 ] test_amsgrad_element
-    PASS [ 0.233 ] test_aft_initial_point
+    PASS [ 0.036 ] test_haversine
+    PASS [ 0.012 ] test_minkowski_subnormal
+    PASS [ 0.002 ] test_amsgrad_element
+    PASS [ 0.252 ] test_aft_initial_point
     PASS [ 0.001 ] test_bootstrap_nan
 --------
-Summary [ 0.281 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.303 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

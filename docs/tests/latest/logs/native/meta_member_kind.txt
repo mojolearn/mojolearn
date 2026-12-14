@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 27108
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_meta_member_kind.mojo 
-    PASS [ 30.921 ] test_meta_member_kind
+    PASS [ 75.640 ] test_meta_member_kind
 --------
-Summary [ 30.921 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 75.640 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

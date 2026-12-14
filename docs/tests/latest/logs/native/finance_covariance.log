@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_finance_covariance.mojo 
-    PASS [ 0.025 ] test_bodies
-    PASS [ 21.378 ] test_ledoit_wolf
-    PASS [ 8.210 ] test_oas
-    PASS [ 9.899 ] test_shrunk_and_empirical
-    PASS [ 16.637 ] test_queries
-    PASS [ 1.108 ] test_functions
+    PASS [ 0.026 ] test_bodies
+    PASS [ 40.699 ] test_ledoit_wolf
+    PASS [ 18.126 ] test_oas
+    PASS [ 4.650 ] test_shrunk_and_empirical
+    PASS [ 54.584 ] test_queries
+    PASS [ 1.750 ] test_functions
 --------
-Summary [ 57.259 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 119.837 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

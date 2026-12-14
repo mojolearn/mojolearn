@@ -1,20 +1,20 @@
 check: usermodel_check
 own_sha256: 1b5537f6e8040ff4e2735d15178ec365db19179d4db580c8ab26b9eff55e2671
 rc: 0
-seconds: 1
+seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 30720
 --- first error ---
 usermodel language: all checks passed
 bayes user model: all checks passed
 optimize user objective: all checks passed
 
 Running 3 tests for bin/tsgen/ts_usermodel_check.mojo 
-    PASS [ 0.229 ] test_usermodel_language
-    PASS [ 27.473 ] test_usermodel_bayes
-    PASS [ 0.109 ] test_usermodel_optimize
+    PASS [ 0.866 ] test_usermodel_language
+    PASS [ 32.145 ] test_usermodel_bayes
+    PASS [ 0.089 ] test_usermodel_optimize
 --------
-Summary [ 27.812 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 33.102 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: rankn_graph
 own_sha256: 9f127a4b9e07586e954ace873a3eb5a2ef9df272215eab1723a7fa4026b0e264
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_rankn_graph.mojo 
-    PASS [ 7.895 ] test_fixture
+    PASS [ 18.631 ] test_fixture
 --------
-Summary [ 7.895 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.631 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

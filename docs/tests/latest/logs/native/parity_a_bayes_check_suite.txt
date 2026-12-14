@@ -1,15 +1,15 @@
 check: parity_a_bayes_check_suite
 own_sha256: 84c602e69aef27eb09e9de8607dfcf829df8cf46d7638f29f4fba045b5b44fe1
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 30336
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_bayes_check_suite.mojo 
-    PASS [ 88.480 ] test_mcmc_samplers_and_user_models
+    PASS [ 144.002 ] test_mcmc_samplers_and_user_models
 --------
-Summary [ 88.480 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 144.002 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

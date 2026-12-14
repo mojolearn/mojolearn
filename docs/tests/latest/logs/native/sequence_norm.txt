@@ -1,15 +1,15 @@
 check: sequence_norm
 own_sha256: 2e0913482f02f573a7f0328be5bc87840bbdd75ceb9280de8eb46f6923413524
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_sequence_norm.mojo 
-    PASS [ 9.925 ] test_norm
+    PASS [ 3.580 ] test_norm
 --------
-Summary [ 9.925 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.580 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

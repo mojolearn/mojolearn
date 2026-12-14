@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mf_score6_scorers.mojo 
-    PASS [ 4.318 ] test_mf_score6_scorers
+    PASS [ 2.542 ] test_mf_score6_scorers
 --------
-Summary [ 4.318 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.542 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

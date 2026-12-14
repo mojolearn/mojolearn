@@ -1,15 +1,15 @@
 check: seq_opt_entry
 own_sha256: 8a86221afc97f136659905efb0d491b405a7a30a8096c4a401b0b2807a515090
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_seq_opt_entry.mojo 
-    PASS [ 5.501 ] test_run_case
+    PASS [ 4.566 ] test_run_case
 --------
-Summary [ 5.501 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.566 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

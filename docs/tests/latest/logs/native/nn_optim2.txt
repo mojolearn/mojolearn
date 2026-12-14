@@ -1,20 +1,20 @@
 check: nn_optim2
 own_sha256: ee78557e8cd7b5e47975dffe12ea312e48d5e9f6186b8c1e6fa11b7f50b27510
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 26616
 --- first error ---
 PASS NN_OPTIM2 steps 6
 PASS NN_OPTIM2 accumulation and clip
 PASS NN_OPTIM2 schedules 101 values
 
 Running 3 tests for bin/tsgen/ts_nn_optim2.mojo 
-    PASS [ 1.257 ] test_nn_optim2_steps
-    PASS [ 0.045 ] test_nn_optim2_train_lane
-    PASS [ 0.065 ] test_nn_optim2_schedules
+    PASS [ 14.263 ] test_nn_optim2_steps
+    PASS [ 0.054 ] test_nn_optim2_train_lane
+    PASS [ 0.069 ] test_nn_optim2_schedules
 --------
-Summary [ 1.369 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 14.387 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

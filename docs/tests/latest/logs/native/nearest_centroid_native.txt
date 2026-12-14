@@ -1,7 +1,7 @@
 check: nearest_centroid_native
 own_sha256: 5e2f9f22e2977723fed7a39c2fbf8289a0cd6aed9399201ff7e13ba68492d7e2
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
@@ -9,8 +9,8 @@ maxrss_kb: 30336
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_nearest_centroid_native.mojo 
-    PASS [ 11.449 ] test_fit_query
-    PASS [ 1.016 ] test_empty
+    PASS [ 11.212 ] test_fit_query
+    PASS [ 3.190 ] test_empty
 --------
-Summary [ 12.465 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 14.403 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -5,16 +5,16 @@ seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 29568
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_survival_check.mojo 
-    PASS [ 0.003 ] test_normal_quantile
-    PASS [ 0.289 ] test_km_estimate_and_band
+    PASS [ 0.001 ] test_normal_quantile
+    PASS [ 0.264 ] test_km_estimate_and_band
     PASS [ 0.005 ] test_km_left_truncation
-    PASS [ 12.647 ] test_logrank_two_groups
-    PASS [ 0.180 ] test_logrank_three_groups
-    PASS [ 61.697 ] test_blocked_scans_many_times
+    PASS [ 4.338 ] test_logrank_two_groups
+    PASS [ 7.527 ] test_logrank_three_groups
+    PASS [ 20.044 ] test_blocked_scans_many_times
 --------
-Summary [ 74.824 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 32.182 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

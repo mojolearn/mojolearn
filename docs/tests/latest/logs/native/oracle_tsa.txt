@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 25676
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_tsa.mojo 
-    PASS [ 20.751 ] test_tsa_oracle
+    PASS [ 45.981 ] test_tsa_oracle
 --------
-Summary [ 20.751 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 45.981 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

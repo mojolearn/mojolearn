@@ -5,20 +5,20 @@ seconds: 1
 cases: 22
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 31872
 --- first error ---
-    PASS [ 24.121 ] test_gbdt_symmetric
-    PASS [ 14.485 ] test_gbdt_needs_data
-    PASS [ 25.078 ] test_gbdt_depthwise
-    PASS [ 23.030 ] test_gbdt_multiclass
-    PASS [ 35.576 ] test_gbdt_adapters
-    PASS [ 53.007 ] test_gbdt_missing
-    PASS [ 11.286 ] test_gbdt_refusals_close
-    PASS [ 12.273 ] test_forest_interactions
-    PASS [ 1.724 ] test_forest_classifier_axis
-    PASS [ 4.120 ] test_forest_refusals_close
-    PASS [ 0.358 ] test_imported_background
-    PASS [ 0.151 ] test_imported_lightgbm
+    PASS [ 18.858 ] test_gbdt_symmetric
+    PASS [ 17.388 ] test_gbdt_needs_data
+    PASS [ 26.057 ] test_gbdt_depthwise
+    PASS [ 18.577 ] test_gbdt_multiclass
+    PASS [ 39.472 ] test_gbdt_adapters
+    PASS [ 40.456 ] test_gbdt_missing
+    PASS [ 15.479 ] test_gbdt_refusals_close
+    PASS [ 10.217 ] test_forest_interactions
+    PASS [ 5.602 ] test_forest_classifier_axis
+    PASS [ 9.205 ] test_forest_refusals_close
+    PASS [ 0.397 ] test_imported_background
+    PASS [ 0.186 ] test_imported_lightgbm
 --------
-Summary [ 212.619 ] 22 tests run: 22 passed , 0 failed , 0 skipped 
+Summary [ 206.094 ] 22 tests run: 22 passed , 0 failed , 0 skipped 
 

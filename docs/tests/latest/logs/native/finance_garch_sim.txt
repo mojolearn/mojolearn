@@ -5,14 +5,14 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 30720
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_finance_garch_sim.mojo 
-    PASS [ 81.291 ] test_normal_moments
-    PASS [ 173.469 ] test_student_t_moments
-    PASS [ 20.639 ] test_forecast_mode
-    PASS [ 0.064 ] test_seed
+    PASS [ 101.924 ] test_normal_moments
+    PASS [ 156.239 ] test_student_t_moments
+    PASS [ 34.026 ] test_forecast_mode
+    PASS [ 0.065 ] test_seed
 --------
-Summary [ 275.465 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 292.256 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

@@ -5,20 +5,20 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 28416
 --- first error ---
-NN_ACTIVATIONS fit hardswish loss 0.56390774 -> 0.020500781 held-out accuracy 0.98046875
 NN_ACTIVATIONS fit identity loss 0.54643834 -> 0.022959392 held-out accuracy 0.94140625
 NN_ACTIVATIONS fit elu loss 0.67625695 -> 0.033044968 held-out accuracy 0.9609375
 NN_ACTIVATIONS fit leaky_relu loss 0.52199245 -> 0.13444005 held-out accuracy 0.953125
 NN_ACTIVATIONS fit hardsigmoid loss 0.79416287 -> 0.06380092 held-out accuracy 0.92578125
+NN_ACTIVATIONS fit hardswish loss 0.56390774 -> 0.020500781 held-out accuracy 0.98046875
 NN_ACTIVATIONS fit prelu_channels loss 0.59475 -> 0.06564875 held-out accuracy 0.9296875
 NN_ACTIVATIONS fit mish loss 0.485728 -> 0.054319203 held-out accuracy 0.953125
 PASS NN_ACTIVATIONS fits 7
 
 Running 2 tests for bin/tsgen/ts_nn_activations.mojo 
-    PASS [ 5.724 ] test_nn_activations
-    PASS [ 510.051 ] test_nn_activation_fits
+    PASS [ 12.292 ] test_nn_activations
+    PASS [ 532.445 ] test_nn_activation_fits
 --------
-Summary [ 515.775 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 544.738 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

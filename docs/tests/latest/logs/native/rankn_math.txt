@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 29184
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_rankn_math.mojo 
-    PASS [ 4.976 ] test_fixture
+    PASS [ 2.627 ] test_fixture
 --------
-Summary [ 4.976 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.627 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

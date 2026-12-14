@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_survx.mojo 
-    PASS [ 2.401 ] test_survx_oracle
+    PASS [ 6.125 ] test_survx_oracle
 --------
-Summary [ 2.401 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.125 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 30336
 --- first error ---
 
 Running 2 tests for bin/tslink-inc/native/lock_device_forecast_x_check.mojo 
-    PASS [ 10.399 ] test_croston_classic_threads
-    PASS [ 4.943 ] test_croston_sba_threads
+    PASS [ 7.736 ] test_croston_classic_threads
+    PASS [ 4.452 ] test_croston_sba_threads
 --------
-Summary [ 15.343 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 12.189 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

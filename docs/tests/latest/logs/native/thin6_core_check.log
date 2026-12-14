@@ -1,13 +1,13 @@
 
 Running 8 tests for bin/tsgen/ts_thin6_core_check.mojo 
-    PASS [ 0.546 ] test_fold_sizes_rows
+    PASS [ 3.532 ] test_fold_sizes_rows
     PASS [ 0.031 ] test_fold_sizes_not_whole_rows_refused
-    PASS [ 0.250 ] test_band_tuple_leaf
-    PASS [ 0.033 ] test_butina_parts_are_tuples
-    PASS [ 0.106 ] test_npde_tests_named
-    PASS [ 0.344 ] test_scalar_flag_is_bool
+    PASS [ 0.210 ] test_band_tuple_leaf
+    PASS [ 0.037 ] test_butina_parts_are_tuples
+    PASS [ 0.627 ] test_npde_tests_named
+    PASS [ 0.348 ] test_scalar_flag_is_bool
     PASS [ 0.138 ] test_empty_and_one_containers
     PASS [ 0.003 ] test_index_base_none_stays
 --------
-Summary [ 1.455 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 4.930 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

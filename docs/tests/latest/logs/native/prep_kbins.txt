@@ -5,14 +5,14 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 29952
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_prep_kbins.mojo 
-    PASS [ 20.921 ] test_strategies
-    PASS [ 2.923 ] test_onehot
-    PASS [ 8.984 ] test_kbins_quantile_methods
-    PASS [ 11.225 ] test_kbins_sample_weight
+    PASS [ 13.099 ] test_strategies
+    PASS [ 4.498 ] test_onehot
+    PASS [ 10.497 ] test_kbins_quantile_methods
+    PASS [ 7.548 ] test_kbins_sample_weight
 --------
-Summary [ 44.054 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 35.644 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

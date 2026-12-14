@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 30336
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mixture_gmm_sample.mojo 
-    PASS [ 49.497 ] test_cases
+    PASS [ 102.767 ] test_cases
 --------
-Summary [ 49.497 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 102.767 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

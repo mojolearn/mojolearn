@@ -1,20 +1,20 @@
 check: parity_b_nmtran_check
 own_sha256: d9d0a531bfb968fa35ddee927bf3932819ee5bd46bed687901985d6a971465dc
 rc: 0
-seconds: 1
+seconds: 2
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 30336
 --- first error ---
 
 Running 6 tests for bin/tslink-inc/native/parity_b_nmtran_check.mojo 
-    PASS [ 3.079 ] test_from_nmtran_values
-    PASS [ 0.201 ] test_fixed_keyword_refused
-    PASS [ 7.037 ] test_read_from_a_file
-    PASS [ 0.085 ] test_lag_time_refused
-    PASS [ 499.647 ] test_same_fit_as_by_hand
-    PASS [ 0.593 ] test_to_nmtran_before_fit
+    PASS [ 6.249 ] test_from_nmtran_values
+    PASS [ 0.190 ] test_fixed_keyword_refused
+    PASS [ 0.907 ] test_read_from_a_file
+    PASS [ 0.083 ] test_lag_time_refused
+    PASS [ 651.241 ] test_same_fit_as_by_hand
+    PASS [ 0.690 ] test_to_nmtran_before_fit
 --------
-Summary [ 510.645 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 659.363 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

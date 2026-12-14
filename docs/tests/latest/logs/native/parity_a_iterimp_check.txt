@@ -5,14 +5,14 @@ seconds: 2
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32640
+maxrss_kb: 31488
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_parity_a_iterimp_check.mojo 
-    PASS [ 13.549 ] test_iterimp_orders
-    PASS [ 28.646 ] test_iterimp_max_iter_zero
-    PASS [ 472.368 ] test_iterimp_skip_complete
-    PASS [ 865.239 ] test_iterimp_missing_zero
+    PASS [ 21.290 ] test_iterimp_orders
+    PASS [ 18.677 ] test_iterimp_max_iter_zero
+    PASS [ 412.671 ] test_iterimp_skip_complete
+    PASS [ 1342.085 ] test_iterimp_missing_zero
 --------
-Summary [ 1379.803 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 1794.724 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

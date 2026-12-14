@@ -1,22 +1,22 @@
 check: parity_b_names_check
 own_sha256: 4758054c44488f6a6420e70a554de72a2eec4bc616ebccb86ec99abb9cf5ad24
 rc: 0
-seconds: 1
+seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27064
+maxrss_kb: 31488
 --- first error ---
 
 Running 8 tests for bin/tslink-inc/native/parity_b_names_check.mojo 
-    PASS [ 1.696 ] test_one_to_one_names
-    PASS [ 2.065 ] test_class_prefixed_names
-    PASS [ 0.405 ] test_polynomial_names
-    PASS [ 11.219 ] test_selected_names
-    PASS [ 0.233 ] test_spline_names
-    PASS [ 0.217 ] test_isotonic_name
-    PASS [ 8.899 ] test_imputer_drops_empty
-    PASS [ 0.210 ] test_not_fitted
+    PASS [ 1.854 ] test_one_to_one_names
+    PASS [ 9.414 ] test_class_prefixed_names
+    PASS [ 0.461 ] test_polynomial_names
+    PASS [ 13.317 ] test_selected_names
+    PASS [ 0.357 ] test_spline_names
+    PASS [ 0.234 ] test_isotonic_name
+    PASS [ 5.652 ] test_imputer_drops_empty
+    PASS [ 0.305 ] test_not_fitted
 --------
-Summary [ 24.948 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 31.598 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

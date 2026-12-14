@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_prep_discriminant.mojo 
-    PASS [ 31.071 ] test_lda
-    PASS [ 14.924 ] test_qda
-    PASS [ 11.718 ] test_priors
-    PASS [ 47.597 ] test_solvers_and_shrinkage
+    PASS [ 21.245 ] test_lda
+    PASS [ 10.573 ] test_qda
+    PASS [ 10.606 ] test_priors
+    PASS [ 44.871 ] test_solvers_and_shrinkage
 --------
-Summary [ 105.311 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 87.296 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

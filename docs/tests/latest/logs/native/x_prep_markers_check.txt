@@ -1,22 +1,22 @@
 check: x_prep_markers_check
 own_sha256: 57082ce6a4db32aff5e59a2b9679e34b0e7550ccf79774513981500546c9ddec
 rc: 0
-seconds: 2
+seconds: 1
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 29568
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_x_prep_markers_check.mojo 
-    PASS [ 0.032 ] test_float64_adjust
-    PASS [ 29.843 ] test_wilcoxon_hand_case
-    PASS [ 23.574 ] test_wilcoxon_tie_correction
-    PASS [ 20.238 ] test_wilcoxon_reference_group
-    PASS [ 26.380 ] test_welch_hand_case
-    PASS [ 5.422 ] test_benjamini_hochberg_and_bonferroni
-    PASS [ 3.080 ] test_sorted_layout
-    PASS [ 46.085 ] test_sorted_layout_total_order_on_ties
+    PASS [ 0.034 ] test_float64_adjust
+    PASS [ 13.924 ] test_wilcoxon_hand_case
+    PASS [ 10.934 ] test_wilcoxon_tie_correction
+    PASS [ 5.125 ] test_wilcoxon_reference_group
+    PASS [ 6.561 ] test_welch_hand_case
+    PASS [ 2.841 ] test_benjamini_hochberg_and_bonferroni
+    PASS [ 1.321 ] test_sorted_layout
+    PASS [ 18.800 ] test_sorted_layout_total_order_on_ties
 --------
-Summary [ 154.657 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 59.544 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: mf_rows8b_multi_output
 own_sha256: d759d7e9bf58bf05874f6063b66d66c92d675217464b0f75b13bd19ce74a533b
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_rows8b_multi_output.mojo 
-    PASS [ 12.956 ] test_mf_rows8b_multi_output
+    PASS [ 2.207 ] test_mf_rows8b_multi_output
 --------
-Summary [ 12.956 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.207 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/verify_check_model_check.mojo 
-    PASS [ 12.805 ] test_check_model_integrity
+    PASS [ 16.107 ] test_check_model_integrity
 --------
-Summary [ 12.805 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 16.107 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

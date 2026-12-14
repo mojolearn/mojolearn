@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 46080
+maxrss_kb: 48000
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_pca_concurrent_fits.mojo 
-    PASS [ 112.716 ] test_randomized_concurrent
-    PASS [ 273.510 ] test_exact_concurrent
+    PASS [ 138.855 ] test_randomized_concurrent
+    PASS [ 272.366 ] test_exact_concurrent
 --------
-Summary [ 386.226 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 411.222 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

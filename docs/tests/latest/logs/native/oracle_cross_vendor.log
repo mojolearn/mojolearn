@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_oracle_cross_vendor.mojo 
-    PASS [ 0.564 ] test_cross_vendor_oracle
+    PASS [ 0.457 ] test_cross_vendor_oracle
     PASS [ 0.001 ] test_protocol_constant
 --------
-Summary [ 0.564 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.457 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

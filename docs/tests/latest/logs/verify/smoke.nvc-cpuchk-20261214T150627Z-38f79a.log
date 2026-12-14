@@ -1972,7 +1972,7 @@ capi_smoke: index_base OPTICS.ordering_ (as stored): 12 positions plus one at ba
 capi_smoke: index_base OPTICS.predecessor_ (as stored): 12 positions plus one at base 1 (1 none kept -1)
 capi_smoke: index_base OPTICS.ordering_ (I64): 12 positions plus one at base 1 (0 none kept -1)
 capi_smoke: index_base OPTICS.predecessor_ (I64): 12 positions plus one at base 1 (1 none kept -1)
-capi_smoke: refused as expected (index base 2): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 270582939660, 2
+capi_smoke: refused as expected (index base 2): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 274877906970, 2
 capi_smoke: refused as expected (index base of state 0): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 0, 1
 capi_smoke: refused as expected (device_array cpu library): TypeError: numeric program input: a device array cannot be read by this library, the CPU library (it reads host arrays only); copy it to the host first (a PyTorch tensor: .cpu())
 capi_smoke: refused as expected (a dst call of a two-output fit's predict_proba): ValueError: KNeighborsClassifier.predict_proba: this fit has 2 outputs, so the answer is one array per output: give 2 dsts (their columns: mojolearn_member_list_counts), or ask its form (MOJOLEARN_CALL_FORM_LIST) and read the list from the RESULT

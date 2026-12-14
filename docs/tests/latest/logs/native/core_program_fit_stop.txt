@@ -1,16 +1,16 @@
 check: core_program_fit_stop
 own_sha256: c2fd2a6a1e1034affc9e063d0e80f9407d812828653ef2a7fe75d1b18f94c6f7
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27332
+maxrss_kb: 29184
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_core_program_fit_stop.mojo 
-    PASS [ 0.767 ] test_tol_stop
-    PASS [ 0.217 ] test_every_epoch
+    PASS [ 8.928 ] test_tol_stop
+    PASS [ 0.210 ] test_every_epoch
 --------
-Summary [ 0.985 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 9.139 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

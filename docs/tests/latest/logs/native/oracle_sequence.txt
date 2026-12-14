@@ -1,15 +1,15 @@
 check: oracle_sequence
 own_sha256: a80dbe31548800f118b5444308c6de7f33b7299e60099aa4a26fc9923a6c834e
 rc: 0
-seconds: 2
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26512
+maxrss_kb: 30336
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_sequence.mojo 
-    PASS [ 16.394 ] test_sequence_oracle
+    PASS [ 8.780 ] test_sequence_oracle
 --------
-Summary [ 16.394 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.780 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

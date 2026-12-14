@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 27540
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_causal_lm_core_check.mojo 
-    PASS [ 12.290 ] test_causal_lm_core
+    PASS [ 11.050 ] test_causal_lm_core
 --------
-Summary [ 12.290 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.050 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

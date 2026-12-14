@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_numeric_profile_default_check.mojo 
-    PASS [ 1.733 ] test_default_selects_the_profile
+    PASS [ 5.272 ] test_default_selects_the_profile
 --------
-Summary [ 1.733 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.272 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

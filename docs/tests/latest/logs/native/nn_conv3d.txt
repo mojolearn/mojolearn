@@ -5,20 +5,20 @@ seconds: 3
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 88320
+maxrss_kb: 102528
 --- first error ---
 PASS NN_CONV3D ops 13
-NN_CONV3D baseline cnn3d-avg loss 0.7147536 -> 0.06368245 held-out accuracy 1.0
-NN_CONV3D baseline cnn3d-avg digest 6998214839747103841
 NN_CONV3D baseline cnn3d-max loss 0.6991387 -> 0.002087717 held-out accuracy 1.0
 NN_CONV3D baseline cnn3d-max digest 10566298565401579510
+NN_CONV3D baseline cnn3d-avg loss 0.7147536 -> 0.06368245 held-out accuracy 1.0
+NN_CONV3D baseline cnn3d-avg digest 6998214839747103841
 PASS NN_CONV3D baselines 2
 PASS NN_CONV3D state_dict round trip 6 tensors 1002 parameters
 
 Running 3 tests for bin/tsgen/ts_nn_conv3d.mojo 
-    PASS [ 1046.314 ] test_nn_conv3d_ops
-    PASS [ 1315.038 ] test_nn_conv3d_baselines
-    PASS [ 0.091 ] test_nn_conv3d_state_dict_round_trip
+    PASS [ 1023.333 ] test_nn_conv3d_ops
+    PASS [ 1321.996 ] test_nn_conv3d_baselines
+    PASS [ 0.082 ] test_nn_conv3d_state_dict_round_trip
 --------
-Summary [ 2361.443 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 2345.412 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

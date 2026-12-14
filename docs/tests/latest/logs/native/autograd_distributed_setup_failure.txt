@@ -5,12 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 30336
 --- first error ---
 PASS distributed setup exception ownership 21 fault cases
 
 Running 1 tests for bin/tsgen/ts_autograd_distributed_setup_failure.mojo 
-    PASS [ 0.570 ] test_distributed_setup_failure
+    PASS [ 22.683 ] test_distributed_setup_failure
 --------
-Summary [ 0.570 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 22.683 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

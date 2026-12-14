@@ -5,13 +5,13 @@ seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 27648
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_lock_foreign_threads_check.mojo 
-    PASS [ 0.028 ] test_cpu_route_work_address
-    PASS [ 104.548 ] test_measured_shape
-    PASS [ 251.404 ] test_foreign_threads
+    PASS [ 0.049 ] test_cpu_route_work_address
+    PASS [ 76.341 ] test_measured_shape
+    PASS [ 114.188 ] test_foreign_threads
 --------
-Summary [ 355.981 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 190.579 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

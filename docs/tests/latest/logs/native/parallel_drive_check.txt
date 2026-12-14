@@ -1,15 +1,15 @@
 check: parallel_drive_check
 own_sha256: 6a8e5eea0c30cdd86a091dc8977c674e446eca68b4be080fd26ef4a2bcc6f031
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 30336
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parallel_drive_check.mojo 
-    PASS [ 0.098 ] test_parallel_drive_check
+    PASS [ 0.119 ] test_parallel_drive_check
 --------
-Summary [ 0.098 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.119 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

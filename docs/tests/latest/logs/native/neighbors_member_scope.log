@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_neighbors_member_scope.mojo 
-    PASS [ 2.850 ] test_neighbors_member_scope
+    PASS [ 6.050 ] test_neighbors_member_scope
 --------
-Summary [ 2.850 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.050 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

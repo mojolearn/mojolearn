@@ -5,20 +5,20 @@ seconds: 2
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27752
+maxrss_kb: 30336
 --- first error ---
 PASS SEQ_BLOCKS baselines 5
-SEQ_BLOCKS batch_norm1d train digest 10347775092219191595
 SEQ_BLOCKS batch_norm2d train digest 16106471892570844223
 SEQ_BLOCKS batch_norm1d eval digest 16551766422186235175
 SEQ_BLOCKS batch_norm1d (N, C) train digest 11518039701544384063
 SEQ_BLOCKS batch-norm state: running statistics restored around every optimizer step, eval predictions
+SEQ_BLOCKS batch_norm1d train digest 10347775092219191595
 PASS SEQ_BLOCKS batch norm 5
 
 Running 3 tests for bin/tsgen/ts_sequence_blocks.mojo 
-    PASS [ 16.694 ] test_sequence_blocks
-    PASS [ 572.893 ] test_sequence_baselines
-    PASS [ 3.486 ] test_sequence_batch_norm
+    PASS [ 19.650 ] test_sequence_blocks
+    PASS [ 1100.277 ] test_sequence_baselines
+    PASS [ 9.271 ] test_sequence_batch_norm
 --------
-Summary [ 593.073 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 1129.198 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

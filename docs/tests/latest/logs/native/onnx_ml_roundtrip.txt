@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 30336
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/onnx_ml_roundtrip.mojo 
-    PASS [ 324.791 ] test_onnx_ml_roundtrip
+    PASS [ 319.857 ] test_onnx_ml_roundtrip
 --------
-Summary [ 324.791 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 319.857 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

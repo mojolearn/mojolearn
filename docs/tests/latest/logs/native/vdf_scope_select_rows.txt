@@ -1,15 +1,15 @@
 check: vdf_scope_select_rows
 own_sha256: 53ad8a9e3d59ab043790d4e8a0a5b59a8e6d1b71553f20357083c91f1897f74a
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 31488
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_vdf_scope_select_rows.mojo 
-    PASS [ 120.299 ] test_vdf_scope_select_rows
+    PASS [ 203.092 ] test_vdf_scope_select_rows
 --------
-Summary [ 120.299 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 203.092 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 
