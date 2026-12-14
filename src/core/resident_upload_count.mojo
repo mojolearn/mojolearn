@@ -5,11 +5,26 @@ check "a second identical call uploads nothing"
 (checks/native_tests/resident_second_call.mojo; lane fx-missing-checks,
 2026-11-19).
 
-EVERYTHING HERE IS COMPILED ONLY UNDER `-D MOJOLEARN_RESIDENT_UPLOAD_COUNT=1`,
+THE FAMILIES' COUNTS ARE COMPILED ONLY UNDER `-D MOJOLEARN_RESIDENT_UPLOAD_COUNT=1`,
 the define of the native checks' GPU build (pixi `check-native-gpu`,
 tools/ops/native_checks_gpu_job.sh). In every other build, the wheels
 included, `resident_upload_note` is an empty inline function and the readers
 return 0: no counter, no slot, no lock, no instruction at the call site.
+
+THE DEVICE HAND-OFF's two counts (RUC_HANDOFF, RUC_HANDOFF_SLOTS) are the
+exception: they are counted in EVERY build (`handoff_crossing_note`,
+`handoff_slot_note`; read by `handoff_crossings`, `handoff_slots`), so the
+check "no host crossing between device steps" (checks/native_tests/
+w25_pipeline.mojo) reads them in the unit front too, where the Pipeline's
+steps run in the built library units, which never take the define (lane
+w80-handoff-count, 2026-12-14). The slot is the process-wide SharedSlot below,
+one value for the front, every unit and a check program that opens them
+(core/split_unit.mojo ONE PROCESS-WIDE STATE), so a unit's note is the
+program's count. Cost: one slot lookup and one atomic add per hand-off made by
+the helper (core/member_device_io.mojo), which is once per carrier step and
+operation (a slot made, or a block moved across the bus), never per row; the
+slot is created at the first hand-off, so a product process that makes none
+(the host column) never creates it.
 
 A family calls `resident_upload_note(RUC_<FAMILY>, cells)` at the one place
 where a fitted operand (training rows, centers, an index, knots, a weight
@@ -40,8 +55,9 @@ comptime RUC_DECOMP_KIT = 6
 #: THE DEVICE HAND-OFF's crossings (lane w29-device-io, core/member_device_io.mojo): a block between two members of
 #: one carrier (a Pipeline step's output, a union's part) moved host to device or device to host by the carrier's
 #: helper (`member_handoff_put` / `member_handoff_read`), never a fitted operand. The check of "no host step between
-#: device steps" (checks/native_tests/w25_pipeline.mojo, GPU build) reads it around a call. The struct's two lists
-#: only grew (their length is this count), so the slot keeps its name and layout word.
+#: device steps" (checks/native_tests/w25_pipeline.mojo, every build and form) reads it around a call. Counted in
+#: every build (`handoff_crossing_note`, module note). The struct's two lists only grew (their length is this count),
+#: so the slot keeps its name and layout word.
 comptime RUC_HANDOFF = 7
 #: The hand-off slots a carrier made for a step's device output (`member_handoff_new`): the same check reads it to
 #: know the device route was taken (a chain whose every block stayed on the host also crosses nothing).
@@ -64,8 +80,9 @@ def _ruc_word(mut words: List[Int64], family: Int) -> MutPointer[Int64, MutUntra
     return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())) + family
 
 
-# Referenced only inside the comptime branches below, so a build without the
-# define never creates the slot.
+# Without the define only the hand-off's notes below create the slot (the
+# struct and the name are the same in every build, so a check program built
+# with the define and units built without it meet one value).
 comptime _RUC_SLOT = SharedSlot[_ResidentUploadCounts, "MojolearnResidentUploadCountsV2"]
 
 
@@ -85,4 +102,38 @@ def resident_upload_copies(family: Int) raises -> Int:
         var slot = _RUC_SLOT.get_or_create_ptr()
         return Int(Atomic.load[ordering=Ordering.ACQUIRE](_ruc_word(slot[].copies, family)))
     return 0
+
+
+@always_inline
+def _handoff_note(family: Int) raises:
+    """One hand-off event of `family` (RUC_HANDOFF or RUC_HANDOFF_SLOTS), in EVERY build (module note)."""
+    var slot = _RUC_SLOT.get_or_create_ptr()
+    _ = Atomic[Int64].fetch_add(_ruc_word(slot[].copies, family), Int64(1))
+
+
+@always_inline
+def handoff_crossing_note() raises:
+    """One block moved host to device or device to host by the hand-off helper (RUC_HANDOFF)."""
+    _handoff_note(RUC_HANDOFF)
+
+
+@always_inline
+def handoff_slot_note() raises:
+    """One hand-off slot made for a step's device output (RUC_HANDOFF_SLOTS)."""
+    _handoff_note(RUC_HANDOFF_SLOTS)
+
+
+def _handoff_count(family: Int) raises -> Int:
+    var slot = _RUC_SLOT.get_or_create_ptr()
+    return Int(Atomic.load[ordering=Ordering.ACQUIRE](_ruc_word(slot[].copies, family)))
+
+
+def handoff_crossings() raises -> Int:
+    """The hand-off helper's host <-> device crossings since process start, every unit of the process included."""
+    return _handoff_count(RUC_HANDOFF)
+
+
+def handoff_slots() raises -> Int:
+    """The hand-off slots made since process start, every unit of the process included."""
+    return _handoff_count(RUC_HANDOFF_SLOTS)
 

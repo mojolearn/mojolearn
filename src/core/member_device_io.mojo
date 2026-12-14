@@ -48,7 +48,10 @@ from core.transport_abi import (
     XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE, XP_DEV_WRITE, XP_DEV_FINITE, XP_DEV_COLUMNS,
 )
 from core.fold_x_word import fold_x_word
-from core.resident_upload_count import resident_upload_note, RUC_HANDOFF, RUC_HANDOFF_SLOTS
+# THE HAND-OFF COUNTS (RUC_HANDOFF crossings, RUC_HANDOFF_SLOTS slots made): counted in every build, the shipped units
+# included (one slot lookup and one atomic add per note; a note is once per hand-off, never per row), so
+# checks/native_tests/w25_pipeline.mojo asserts "no host crossing between device steps" in the unit front too.
+from core.resident_upload_count import handoff_crossing_note, handoff_slot_note
 
 
 @always_inline
@@ -189,7 +192,7 @@ def member_handoff_new(route: DeviceRoute, rows: Int, cols: Int) raises -> Membe
     h.rows = rows
     h.cols = cols
     h.slot = xp_transport_call(h.store, XP_DEV_CREATE, List[Int](), [max(rows * cols, 1)])
-    resident_upload_note(RUC_HANDOFF_SLOTS, rows * cols)
+    handoff_slot_note()
     return h^
 
 
@@ -198,7 +201,7 @@ def member_handoff_put(route: DeviceRoute, address: Int, rows: Int, cols: Int) r
     counted as a crossing, RUC_HANDOFF). For a host step's output read by a device step. `member_handoff_input`'s
     upload (the one body), counted."""
     var h = member_handoff_input(route, address, rows, cols)
-    resident_upload_note(RUC_HANDOFF, rows * cols)
+    handoff_crossing_note()
     return h^
 
 
@@ -210,7 +213,7 @@ def member_handoff_read(h: MemberHandoff, address: Int) raises:
         return
     var dst: List[Int] = [address]
     _ = xp_transport_call(h.store, XP_DEV_READ, dst, [h.slot, h.rows * h.cols])
-    resident_upload_note(RUC_HANDOFF, h.rows * h.cols)
+    handoff_crossing_note()
 
 
 def member_handoff_input(route: DeviceRoute, address: Int, rows: Int, cols: Int) raises -> MemberHandoff:
@@ -260,7 +263,7 @@ def member_handoff_write_view(route: DeviceRoute, view: MemberMatrix, address: I
     var store = xp_store_ref(route.mode, route.vendor)
     var source: List[Int] = [address]
     _ = xp_transport_call(store, XP_DEV_WRITE, source, [view.data, view.rows * view.cols])
-    resident_upload_note(RUC_HANDOFF, view.rows * view.cols)
+    handoff_crossing_note()
 
 
 def member_handoff_read_view(route: DeviceRoute, view: MemberMatrix, address: Int) raises:

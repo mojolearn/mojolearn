@@ -148,25 +148,17 @@ def test_the_fault_runner_takes_the_checks_flags_and_library_names(monkeypatch):
     assert 'if rebuilt == ["front"]:' in text and "--workers {len(rebuilt)}" in text
 
 
-def test_the_check_tree_writes_the_check_form_word_true(tmp_path):
-    # lane w72-w25: checks/native_tests/check_form.mojo holds CHECK_UNIT_FRONT False in the checkout; the check tree's
-    # copy says True (a counter reader then reports NOT ASSERTED in the unit front), the rest of its text unchanged
-    word = check_overlay.CHECK_FORM_WORD
-    real = (ROOT / "src" / check_overlay.CHECK_FORM_MODULE).read_text()
-    assert real.count(word) == 1
-    src = tmp_path / "src"
-    (src / "checks/native_tests").mkdir(parents=True)
-    (src / check_overlay.CHECK_FORM_MODULE).write_text('"""note"""\n' + word + "\n")
-    tree = tmp_path / "tree"
-    check_overlay.write_check_form(tree, src)
-    assert (tree / check_overlay.CHECK_FORM_MODULE).read_text() == '"""note"""\ncomptime CHECK_UNIT_FRONT = True\n'
-    assert "write_check_form(dest)" in (ROOT / "tools/ops/check_overlay.py").read_text()
-    (src / check_overlay.CHECK_FORM_MODULE).write_text("comptime CHECK_UNIT_FRONT = True\n")
-    try:
-        check_overlay.write_check_form(tree, src)
-        raise AssertionError("a module without the word must be refused")
-    except ValueError as exc:
-        assert "exactly one line" in str(exc)
+def test_the_handoff_counts_are_read_in_the_unit_front():
+    # lane w80-handoff-count: the device hand-off's counts are kept in every build (the units included) in the
+    # process-wide slot, so w25_pipeline asserts them in the unit front and the check tree writes no form word (lane
+    # w72-w25's checks/native_tests/check_form.mojo, which only let it print NOT ASSERTED there, is removed)
+    assert not hasattr(check_overlay, "write_check_form")
+    assert not (ROOT / "src/checks/native_tests/check_form.mojo").exists()
+    counts = (ROOT / "src/core/resident_upload_count.mojo").read_text()
+    body = counts.split("def _handoff_note", 1)[1].split("\ndef ", 1)[0]
+    assert "comptime if" not in body and "fetch_add" in body   # counted in every build, not under the define
+    w25 = (ROOT / "src/checks/native_tests/w25_pipeline.mojo").read_text()
+    assert "handoff_crossings()" in w25 and "handoff_slots()" in w25 and "resident_upload_copies" not in w25
 
 
 def test_the_library_build_is_not_edited_by_the_check_tree():
