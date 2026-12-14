@@ -104,6 +104,34 @@ reuse stays tools/release_changed.py's, through tools/ops/core_verify_column.sh 
 release passes (none under --record-all): this table never stands in for a device column; it only records what the
 release admitted. `check <sha> release --all` carries nothing.
 
+THE DEVICE COLUMNS (lane w100-gpu-evidence, 2026-12-14; Andrew: a GPU run must not redo checks whose inputs did not
+change, and its evidence belongs in the repository, the latest only, overwritten, as the CPU column's). The table has a
+COLUMN: `cpu` (everything above: one table, docs/tests/latest/verdicts.tsv) and one table per device column, named by
+its library target (tools/ops/native_testsuite.sh lib gpu: `sm_89` the L40S, `gfx942` the MI300X, `metal` Apple;
+DEVICE_COLUMN). A device table holds `native <check>` rows only, the device column's TestSuite checks
+(native_checks_report.py list --column gpu), and its header names the column, the GPU model and the driver. A row's
+DEVICE KEY (compute_device_keys) is over: the check program's verdict key on the device column
+(native_testsuite_cache.check_fields, column gpu: its sources and data, the flags, the toolchain, the device
+architecture and ptxas), the BUILT LIBRARIES it can run in (device_library_keys: the device library's build keys, front
+and every unit, AND the CPU column's, which a device library opens for device='cpu'; a linked check holds the whole
+pair, a unit-front check the units' pair: every unit, since the units a front program opens are chosen at run time,
+native_testsuite_cache._check_rows, so a changed unit makes stale every check that can run in it, the seam reach of
+check_tiers.unit_reach included), and the GPU model (gpu_word). Without the library keys (a staging that failed) a linked
+or unit-front check has no key and always runs. The device job (tools/ops/native_checks_gpu_job.sh, the same script on
+NVIDIA, AMD and Apple) keys, PLANS (the same `plan`: a passed row of the same key is carried) and builds and runs only
+the rest, then UPDATES (the same `update`, --native-dir: its results/ and logs/ sit at the top of its results). Its
+table lives on the machine ($NC_TABLE_HOME/<column>/table), starts from the merge (`merge`) of the committed repository
+copy and of the Mac's copy that tools/nvidia_central.sh submit stages with the job (rows taken by their run's time,
+stamp), and goes to R2 with every job's results (verdict-table/). `write` of a device job's results writes
+docs/tests/latest/verdicts-<column>.tsv and logs/<column>/ only (refused, every row named, unless every planned row is
+present, of its key and passed, and the job was not filtered); the CPU write keeps every device column's files and the
+device write the CPU's; README.md states each column's sha, GPU model, driver and counts. `import` takes a finished
+device job's results into a table as the rows it really ran at its sha, keyed by a keys file of that sha (the seed).
+
+    keys --column C --gpu MODEL [--filter F] ...   a device column's keys (native rows only)
+    merge --table DIR (--from DIR | --from-repo) [--column C]   rows of the other table newer than this one's
+    import --keys FILE --run DIR --table DIR --job TAG [--date D]   a finished device job's rows at the keys' sha
+
 Parallel: the native keys are one parse of the import graph across the cores (check_sources.SourceGraph), the unit
 keys' closure walks run on a thread pool (capi_split.verify_keys), the adapter keys read one `git ls-tree`; the rest
 reads and writes small files. Python is a testing tool here (no product logic).
@@ -178,6 +206,29 @@ _SECRET = re.compile(
     r"|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY")
 #: a box's worktree path of a run (`/root/cpu-checks/wt/<tag>/`): made repository-relative
 _BOX_PATH = re.compile(r"/root/cpu-checks/wt/[^/\s'\"]+/")
+#: a DEVICE COLUMN's name (module note THE DEVICE COLUMNS): its library target (NVIDIA sm_NN, AMD gfxNNN, Apple metal).
+#: Never a word the CPU column's logs use (native, adapter, verify)
+DEVICE_COLUMN = re.compile(r"^(sm_[0-9]+[a-z]?|gfx[0-9a-z]+|metal)$")
+#: the UTC time a box job's results tag carries (tools/box_persist_lib.sh: <prefix>-YYYYMMDDTHHMMSSZ-<hex>)
+_STAMP = re.compile(r"\d{8}T\d{6}Z")
+#: the device job's host line (tools/ops/native_checks_gpu_job.sh notes.txt): `host: <hostname> <GPU model>, <driver>`
+_HOST_LINE = re.compile(r"^(?:- )?host: \S+ (.+), (\S+)\s*$", re.M)
+
+
+def gpu_word(text) -> str:
+    """A GPU model or driver as one header word (spaces and punctuation as `_`): `NVIDIA L40S` -> `NVIDIA_L40S`;
+    `unknown` when empty."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", str(text or "").strip()).strip("_") or "unknown"
+
+
+def column_table(column: str) -> str:
+    """The repository copy's table file of COLUMN: verdicts.tsv for cpu, verdicts-<column>.tsv for a device column."""
+    return TABLE if column == "cpu" else f"verdicts-{column}.tsv"
+
+
+def column_logs(column: str) -> str:
+    """The repository copy's log prefix of COLUMN (a box table's is always `logs/`)."""
+    return "logs/" if column == "cpu" else f"logs/{column}/"
 
 
 def key_of(fields) -> str:
@@ -202,10 +253,11 @@ def clean_text(text: str) -> tuple[str, int]:
 
 # ---- the table ------------------------------------------------------------------------------------------------------
 
-def read_table(directory) -> tuple[dict, dict]:
-    """({format, sha, ...} of line 1, {(kind, name): row}) of DIRECTORY/verdicts.tsv; ({}, {}) when absent. A table of
-    another format carries no row (its keys are not these keys)."""
-    path = Path(directory) / TABLE
+def read_table(directory, table_name: str = TABLE) -> tuple[dict, dict]:
+    """({format, sha, ...} of line 1, {(kind, name): row}) of DIRECTORY/TABLE_NAME (verdicts.tsv; a device column's in
+    the repository copy: column_table); ({}, {}) when absent. A table of another format carries no row (its keys are not
+    these keys)."""
+    path = Path(directory) / table_name
     if not path.is_file():
         return {}, {}
     lines = path.read_text(errors="replace").splitlines()
@@ -223,17 +275,17 @@ def read_table(directory) -> tuple[dict, dict]:
     return head, rows
 
 
-def write_table(directory, rows: dict, **head) -> Path:
-    """DIRECTORY/verdicts.tsv, rows sorted, written whole (a temporary file renamed over it)."""
+def write_table(directory, rows: dict, table_name: str = TABLE, **head) -> Path:
+    """DIRECTORY/TABLE_NAME (verdicts.tsv), rows sorted, written whole (a temporary file renamed over it)."""
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     words = " ".join(f"{k} {v}" for k, v in head.items())
     body = ["\t".join(_cell(row.get(c), 240 if c == "detail" else None) for c in COLUMNS)
             for _, row in sorted(rows.items())]
-    tmp = directory / f".{TABLE}.{os.getpid()}.part"
+    tmp = directory / f".{table_name}.{os.getpid()}.part"
     tmp.write_text("\n".join([f"# {FORMAT} {words}".rstrip(), "\t".join(COLUMNS)] + body) + "\n")
-    os.replace(tmp, directory / TABLE)
-    return directory / TABLE
+    os.replace(tmp, directory / table_name)
+    return directory / table_name
 
 
 # ---- the keys -------------------------------------------------------------------------------------------------------
@@ -397,6 +449,47 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
     return out
 
 
+# ---- THE DEVICE COLUMNS' keys (module note) --------------------------------------------------------------------------
+
+def device_library_keys(device_build: dict | None, host_build: dict | None) -> tuple[str | None, str | None]:
+    """(the key of the libraries a LINKED check runs in, the key of the units a UNIT-FRONT check runs beside) on a device
+    column: the device library's build keys (library_build_key, units_build_key: the front left out of the second) and
+    the CPU column's whole library (a device library opens libmojolearn_core from its own directory for device='cpu',
+    src/core/column_forward.mojo, and so does a front program's run directory, tools/ops/check_overlay.py run_dir). Both
+    None unless BOTH build key sets are known: a key missing the CPU library would carry a pass over a change to it."""
+    if not device_build or not host_build:
+        return None, None
+    cpu = library_build_key(host_build)
+    return (key_of({"schema": KEY_SCHEMA, "kind": "device-library", "device": library_build_key(device_build),
+                    "cpu": cpu}),
+            key_of({"schema": KEY_SCHEMA, "kind": "device-units", "device": units_build_key(device_build), "cpu": cpu}))
+
+
+def compute_device_keys(repo: Path, column: str, gpu: str, names: list[str], flags: list[str], timeout: str = "900",
+                        library: str | None = None, units: str | None = None, environ=None,
+                        check_tree: Path | None = None) -> list[tuple[str, str, str, str]]:
+    """[(kind, name, key, note)] of the device COLUMN's rows: one `native <check>` per name (module note THE DEVICE
+    COLUMNS). The key is over the check's verdict key on the device column (native_testsuite_cache.check_fields, column
+    gpu, with LIBRARY and UNITS from device_library_keys), the column and the GPU model (gpu_word). NO_KEY when the check
+    cannot be keyed (no compiler, a fault in the environment, a linked or unit-front check without the library keys, a
+    name that is no check): it always runs, and `write` refuses it."""
+    import native_testsuite_cache as ntc
+    model = gpu_word(gpu)
+    keyed = {n: f for n, f in ntc.check_fields(repo, "gpu", names, flags, timeout, environ, library=library,
+                                               units=units, check_tree=check_tree)}
+    out = []
+    for n in names:
+        if n not in keyed:
+            out.append(("native", n, NO_KEY, "no key: no compiler in the checkout, a fault in the environment, a linked "
+                                             "or unit-front check without the library keys, or not a check"))
+            continue
+        unresolved = keyed[n].get("unresolved") or []
+        note = ("tree-hash fallback: " + "; ".join(unresolved[:3])) if unresolved else ""
+        out.append(("native", n, key_of({"schema": KEY_SCHEMA, "kind": "native-device", "column": column,
+                                         "gpu": model, "check": ntc.key_of(keyed[n])}), note))
+    return out
+
+
 #: the smoke row's note in a keys file: its unit and lane count (smoke_of reads the unit back)
 _SMOKE_NOTE = re.compile(r"^smoke unit (\S+) \((\d+) lanes\)")
 
@@ -411,13 +504,17 @@ def smoke_of(notes: dict) -> str:
     return m.group(1) if m else ""
 
 
-def write_keys(path: Path, sha: str, tier: str, rows) -> None:
+def write_keys(path: Path, sha: str, tier: str, rows, **extra) -> None:
+    """The keys file: its header `# <format> sha S tier T` and EXTRA words (a device column's `column C gpu G filter
+    F`), then one row a line."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"# {KEYS_FORMAT} sha {sha} tier {tier}\n" + "".join("\t".join(r) + "\n" for r in rows))
+    words = "".join(f" {k} {v}" for k, v in extra.items())
+    path.write_text(f"# {KEYS_FORMAT} sha {sha} tier {tier}{words}\n" + "".join("\t".join(r) + "\n" for r in rows))
 
 
 def read_keys(path: Path) -> tuple[dict, dict, dict]:
-    """({sha, tier}, {(kind, name): key}, {(kind, name): note}) of a keys file; empties when absent."""
+    """({sha, tier, and a device column's column, gpu, filter}, {(kind, name): key}, {(kind, name): note}) of a keys
+    file; empties when absent."""
     path = Path(path)
     if not path.is_file():
         return {}, {}, {}
@@ -615,7 +712,7 @@ def with_own(text: str, sha: str) -> str:
 
 
 def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str, repo: Path | None = None,
-             smoke: str = "") -> dict:
+             smoke: str = "", native_dir: Path | None = None, date: str | None = None, own_of=None) -> dict:
     """{(kind, name): row} of every row RUN really ran (the module note THE ACCUMULATION), their logs copied beside
     TABLE.
     CASE COUNTS (lane w46-plan, 2026-12-13): a native check that passed while really running FEWER cases (its summary's
@@ -623,9 +720,12 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
     carries OWN_LINE, the sha256 of the check's file under REPO), is FAILED: a check whose code did not move cannot
     lose cases on its own (a refusal turned skip, a device path that stopped running), and a passed row must not hide
     it. The stored result is then kept as the reference, so the row stays red until the count returns or the check's
-    own file changes (a case removed on purpose: the new count is then taken, named in the row's detail)."""
+    own file changes (a case removed on purpose: the new count is then taken, named in the row's detail).
+    NATIVE_DIR: where the native results/ and logs/ are (default RUN/native; a device job's are at the top of its
+    results, THE DEVICE COLUMNS). DATE: the rows' ran_date (default today; `import` gives the run's). OWN_OF(name, path):
+    the sha256 of a check's own file (default read in REPO; `import` reads it at the run's sha)."""
     import native_checks_report as ncr
-    date = time.strftime("%Y-%m-%d", time.gmtime())
+    date = date or time.strftime("%Y-%m-%d", time.gmtime())
     out = {}
     _, before = read_table(table)
     try:   # (a name in two directories is refused by the discovery: no own-file shas, every drop then only named)
@@ -636,7 +736,7 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
     def row(kind, name, verdict, seconds, log, detail):
         out[(kind, name)] = dict(kind=kind, name=name, verdict=verdict, key=keys[(kind, name)], ran_sha=sha,
                                  ran_date=date, job=job, seconds=str(seconds or ""), log=log, detail=detail)
-    native = run / "native"
+    native = Path(native_dir) if native_dir is not None else run / "native"
     for r in (ncr.read_results(native) if native.is_dir() else []):
         name = r["task"]
         if r.get("reused") or keys.get(("native", name), NO_KEY) == NO_KEY:
@@ -651,7 +751,8 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
         stored = table / "logs" / "native" / f"{name}.txt"
         old_text = stored.read_text(errors="replace") if stored.is_file() else ""
         old = ncr.parse_result(stored) if old_text else None
-        own = bincache_sha(Path(repo) / paths[name]) if name in paths else ""
+        own = ((own_of(name, paths[name]) if own_of is not None else bincache_sha(Path(repo) / paths[name]))
+               if name in paths else "")
         now_n, old_n = executed_cases(r), executed_cases(old)
         dropped = (r["rc"] == 0 and old is not None and old["rc"] == 0 and now_n is not None and old_n is not None
                    and now_n < old_n)
@@ -718,21 +819,34 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
     return out
 
 
-def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = "none",
-           repo: Path | None = None, smoke: str = "") -> tuple[int, int]:
-    """Merge the rows RUN really ran into TABLE (every other row kept as it is); the logs no row names any more are
-    deleted. (rows updated, rows in the table). REPO: the checkout the run is of (ran_rows CASE COUNTS). SMOKE: the
-    verify smoke's unit (smoke_of the keys file's notes; ran_rows)."""
-    _, rows = read_table(table)
-    new = ran_rows(keys, run, table, sha, job, units, repo, smoke)
-    rows.update(new)
-    write_table(table, rows, sha=sha, job=job)
+def prune_logs(table: Path, rows: dict) -> None:
+    """Delete the files under TABLE/logs that no row names any more (overwritten in place, no pile-up)."""
     named = {r["log"] for r in rows.values() if r.get("log")} | {f"logs/native/{r['name']}.txt" for r in rows.values()
                                                                 if r["kind"] == "native"}
     for path in (table / "logs").rglob("*") if (table / "logs").is_dir() else []:
         if path.is_file() and str(path.relative_to(table)) not in named:
             path.unlink()
+
+
+def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = "none",
+           repo: Path | None = None, smoke: str = "", native_dir: Path | None = None, head: dict | None = None,
+           date: str | None = None, own_of=None) -> tuple[int, int]:
+    """Merge the rows RUN really ran into TABLE (every other row kept as it is); the logs no row names any more are
+    deleted. (rows updated, rows in the table). REPO: the checkout the run is of (ran_rows CASE COUNTS). SMOKE: the
+    verify smoke's unit (smoke_of the keys file's notes; ran_rows). NATIVE_DIR, DATE, OWN_OF: ran_rows'. HEAD: more
+    header words (a device column's `column`, `gpu`, `driver`: THE DEVICE COLUMNS)."""
+    table = Path(table)
+    _, rows = read_table(table)
+    new = ran_rows(keys, run, table, sha, job, units, repo, smoke, native_dir, date, own_of)
+    rows.update(new)
+    write_table(table, rows, sha=sha, job=job, **(head or {}))
+    prune_logs(table, rows)
     return len(new), len(rows)
+
+
+def device_head(column: str, gpu: str, driver: str) -> dict:
+    """The header words of a device column's table (THE DEVICE COLUMNS); {} on the CPU column (its header is unchanged)."""
+    return {} if column == "cpu" else {"column": column, "gpu": gpu_word(gpu), "driver": gpu_word(driver)}
 
 
 def cmd_update(a) -> int:
@@ -741,9 +855,126 @@ def cmd_update(a) -> int:
         print(f"verdict_table update: no keys in {a.keys}: the table is not updated")
         return 1
     n, total = update(Path(a.table), keys, Path(a.run), a.sha, a.job, a.units, Path(a.repo).resolve(),
-                      smoke_of(notes))
+                      smoke_of(notes), Path(a.native_dir) if a.native_dir else None,
+                      device_head(a.column, a.gpu, a.driver))
     print(f"verdict_table update: {n} rows really ran at {a.sha[:10]} ({a.job}); {total} rows in {a.table}")
     return 0
+
+
+# ---- THE DEVICE COLUMNS: the merge of two copies of a table, and the import of a finished job -----------------------
+
+def stamp(row: dict) -> str:
+    """When ROW's run happened, comparable as text: the UTC time its job's results tag carries, else its ran_date at
+    midnight; "" when neither is known."""
+    m = _STAMP.search(row.get("job") or "")
+    if m:
+        return m.group(0)
+    day = (row.get("ran_date") or "").replace("-", "")
+    return day + "T000000Z" if re.fullmatch(r"\d{8}", day) else ""
+
+
+def merge(table: Path, src: Path, src_name: str = TABLE, src_prefix: str = "logs/") -> tuple[int, int, str]:
+    """Take into TABLE every row of SRC/SRC_NAME (a table whose logs are under SRC_PREFIX: `logs/` on a box or the Mac,
+    `logs/<column>/` in the repository copy) that TABLE lacks or holds from an EARLIER run (stamp; the same time keeps
+    TABLE's), with its log and stored result. Carrying stays decided by `plan` (the key and the verdict), so taking a
+    row of either copy is safe; the newer one is the later run of that check. (rows taken, rows in TABLE, "" or why
+    nothing was taken). A table of another column is refused."""
+    table, src = Path(table), Path(src)
+    head_t, rows_t = read_table(table)
+    head_s, rows_s = read_table(src, src_name)
+    if head_s.get("format") != FORMAT:
+        return 0, len(rows_t), f"{src / src_name}: no table of {FORMAT}"
+    if head_t and head_t.get("column", "cpu") != head_s.get("column", "cpu"):
+        return 0, len(rows_t), (f"{src / src_name} is of column {head_s.get('column', 'cpu')}, {table / TABLE} of "
+                                f"{head_t.get('column', 'cpu')}")
+    taken = 0
+
+    def local(rel: str) -> str:
+        return "logs/" + rel[len(src_prefix):] if rel.startswith(src_prefix) else rel
+    for key, row in sorted(rows_s.items()):
+        cur = rows_t.get(key)
+        if cur is not None and stamp(row) <= stamp(cur):
+            continue
+        new = dict(row)
+        new["log"] = _copy_log(src / row["log"], table, local(row["log"])) if row.get("log") else ""
+        if row["kind"] == "native":
+            _copy_log(src / f"{src_prefix}native/{row['name']}.txt", table, f"logs/native/{row['name']}.txt")
+        rows_t[key] = new
+        taken += 1
+    if taken:
+        head = {k: v for k, v in (head_t or head_s).items() if k != "format"}
+        write_table(table, rows_t, **head)
+        prune_logs(table, rows_t)
+    return taken, len(rows_t), ""
+
+
+def cmd_merge(a) -> int:
+    repo = Path(a.repo).resolve()
+    if a.from_repo:
+        if not DEVICE_COLUMN.fullmatch(a.column or ""):
+            print(f"verdict_table merge: --from-repo needs a device --column (not {a.column or 'none'})")
+            return 2
+        src, name, prefix = repo / LATEST, column_table(a.column), column_logs(a.column)
+    else:
+        src, name, prefix = Path(a.from_dir), TABLE, "logs/"
+    if not (src / name).is_file():
+        print(f"verdict_table merge: no {src / name}: nothing taken")
+        return 0
+    n, total, why = merge(Path(a.table), src, name, prefix)
+    print(f"verdict_table merge: {n} rows taken from {src / name}; {total} rows in {a.table}" + (f" ({why})" if why else ""))
+    return 1 if why else 0
+
+
+def run_host(run: Path) -> tuple[str, str]:
+    """(GPU model, driver) of a device job's results (its notes.txt or SUMMARY.md `host:` line); ("", "") when absent."""
+    for name in ("notes.txt", "SUMMARY.md"):
+        try:
+            m = _HOST_LINE.search((Path(run) / name).read_text(errors="replace"))
+        except OSError:
+            continue
+        if m:
+            return m.group(1).strip(), m.group(2).strip()
+    return "", ""
+
+
+def import_run(repo: Path, keys_path: Path, run: Path, table: Path, job: str, date: str = "") -> tuple[int, str]:
+    """THE SEED (module note THE DEVICE COLUMNS): a FINISHED device job's results directory RUN into TABLE as the rows
+    it really ran, at its sha, with the keys of KEYS_PATH, a keys file computed AT THAT SHA (a job of the same column
+    with NC_KEYS_ONLY=1 on a tree of that commit: keys hold the toolchain, the device and the GPU model, so they are
+    computed on that machine). Refused when the keys are of another sha than RUN's source-commit.txt, or of another GPU
+    model than RUN's host line. Each row's ran_date is the run's (DATE, else its source-commit.txt's day); its own-file
+    sha (CASE COUNTS) is read at that sha in REPO's git. (0, what was taken) or (1, why nothing was)."""
+    head, keys, _ = read_keys(Path(keys_path))
+    sha = head.get("sha", "")
+    if not re.fullmatch(r"[0-9a-f]{40}", sha) or not keys:
+        return 1, f"REFUSED: {keys_path} names no full sha or no row"
+    run = Path(run)
+    rec = run / "source-commit.txt"
+    ran = rec.read_text(errors="replace").strip() if rec.is_file() else ""
+    if ran != sha:
+        return 1, (f"REFUSED: {run} ran {ran[:12] or 'an unrecorded commit (no source-commit.txt)'}, the keys are of "
+                   f"{sha[:12]}: a keys file of the run's own commit is needed")
+    column = head.get("column", "cpu")
+    model, driver = run_host(run)
+    if column != "cpu" and model and gpu_word(model) != head.get("gpu", gpu_word(model)):
+        return 1, f"REFUSED: {run} ran on {gpu_word(model)}, the keys are of {head.get('gpu')}"
+    native = run / "native" if (run / "native" / "results").is_dir() else run
+    if not date:
+        date = time.strftime("%Y-%m-%d", time.gmtime(rec.stat().st_mtime))
+
+    def own_of(_name: str, rel: str) -> str:
+        r = subprocess.run(["git", "-C", str(repo), "show", f"{sha}:{rel}"], stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL)
+        return hashlib.sha256(r.stdout).hexdigest() if r.returncode == 0 else ""
+    n, total = update(Path(table), keys, run, sha, job, "none", repo, "", native,
+                      device_head(column, head.get("gpu") or model, driver), date, own_of)
+    return 0, f"{n} rows of {job} at {sha[:10]} ({column}, {head.get('gpu') or gpu_word(model)}) taken; {total} rows in {table}"
+
+
+def cmd_import(a) -> int:
+    rc, line = import_run(Path(a.repo).resolve(), Path(a.keys), Path(a.run), Path(a.table), a.job, a.date)
+    print(f"verdict_table import: {line}")
+    return rc
 
 
 def cmd_last(a) -> int:
@@ -849,9 +1080,133 @@ def readme(sha: str, tier: str, rows: dict, elsewhere: dict[str, str] | None = N
         if elsewhere else [])) + "\n"
 
 
-def write_latest(repo: Path, run: Path, column_reports: dict | None = None) -> tuple[int, str]:
+def device_columns_in(dest: Path) -> list[str]:
+    """The device columns whose table the repository copy DEST holds (verdicts-<column>.tsv; THE DEVICE COLUMNS)."""
+    return sorted(p.name[len("verdicts-"):-len(".tsv")] for p in Path(dest).glob("verdicts-*.tsv")
+                  if DEVICE_COLUMN.fullmatch(p.name[len("verdicts-"):-len(".tsv")]))
+
+
+def _remove(path: Path) -> None:
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path, ignore_errors=True)
+    else:
+        path.unlink(missing_ok=True)
+
+
+def clear_cpu(dest: Path) -> None:
+    """The repository copy DEST emptied of everything but the device columns' files (verdicts-<column>.tsv and
+    logs/<column>/ of each device column it holds): the CPU write replaces its own files whole and never a device
+    column's (THE DEVICE COLUMNS)."""
+    dest = Path(dest)
+    if not dest.is_dir():
+        return
+    keep = set(device_columns_in(dest))
+    for p in dest.iterdir():
+        if p.name in {column_table(c) for c in keep}:
+            continue
+        if p.name == "logs" and p.is_dir() and not p.is_symlink():
+            for q in p.iterdir():
+                if not (q.is_dir() and q.name in keep):
+                    _remove(q)
+            continue
+        _remove(p)
+
+
+def device_sections(dest: Path) -> str:
+    """README.md's part of the device columns (THE DEVICE COLUMNS): per column its sha, GPU model, driver and counts;
+    "" when DEST holds none."""
+    out = []
+    for column in device_columns_in(dest):
+        head, rows = read_table(dest, column_table(column))
+        if head.get("format") != FORMAT:
+            continue
+        shas = {r["ran_sha"] for r in rows.values()}
+        native = sum(1 for r in rows.values() if r["kind"] == "native")
+        out += [f"## Device column `{column}`", "",
+                f"`{column_table(column)}` shows that commit `{head.get('sha', '?')}` passes every native check of the "
+                "device column:", "",
+                f"- GPU: `{head.get('gpu', 'unknown')}`, driver `{head.get('driver', 'unknown')}`",
+                f"- {native} native checks, every one passed for the exact code of that commit, proven at {len(shas)} "
+                f"commit{'s' if len(shas) != 1 else ''}; their logs are in `{column_logs(column)}`",
+                "- a row's key also holds the built device and CPU libraries the check can run in and the GPU model, so "
+                "a row is carried, not run again, only while all of them are unchanged",
+                "- reproduce: check out the commit, `tools/nvidia_central.sh submit <lane> tools/ops/native_checks_gpu_job.sh` "
+                "(NVIDIA; the same script on AMD and Apple), then `tools/nvidia_central.sh evidence <id>`", ""]
+    return "\n".join(out)
+
+
+def full_readme(text: str, dest: Path) -> str:
+    """TEXT (the CPU column's README, readme()) with the device columns' part after it, when DEST holds any."""
+    devices = device_sections(dest)
+    return text if not devices else text.rstrip("\n") + "\n\n" + devices.rstrip("\n") + "\n"
+
+
+def cpu_readme(repo: Path, dest: Path) -> str:
+    """README.md from what DEST holds: the CPU column's part from its verdicts.tsv (a short line when it has none),
+    then the device columns'."""
+    head, rows = read_table(dest)
+    if head.get("format") == FORMAT and head.get("sha"):
+        text = readme(head["sha"], head.get("tier", "main"), rows, not_planned(repo))
+    else:
+        text = ("# Test evidence\n\nThis directory holds the latest passing test evidence of Mojolearn, one table per "
+                "column. The CPU column's table is not written here yet.\n")
+    return full_readme(text, dest)
+
+
+def write_device(repo: Path, ev: Path, head: dict, keys: dict) -> tuple[int, str]:
+    """A device column's repository copy (THE DEVICE COLUMNS): docs/tests/latest/verdicts-<column>.tsv and
+    logs/<column>/ replaced whole, every other column's files kept; refused, with every row named, unless every row of
+    the keys is present, of its key and passed, and the job planned every check of the column (no filter)."""
+    column, sha, tier = head.get("column", ""), head.get("sha", ""), head.get("tier", "")
+    if not DEVICE_COLUMN.fullmatch(column):
+        return 1, f"REFUSED: {ev / 'keys.tsv'} names no device column ({column or 'none'})"
+    if tier != "main":
+        return 1, f"REFUSED: a {tier or '?'} job of the {column} column: the repository copy is written from a full job"
+    if head.get("filter") != "*":
+        return 1, (f"REFUSED: a job of the {column} column filtered to {head.get('filter') or 'an unrecorded filter'}: "
+                   "the repository copy holds every planned check of the column (submit it with no NC_FILTER)")
+    thead, rows = read_table(ev / "table")
+    out, problems = complete(keys, rows)
+    if problems:
+        return 1, (f"REFUSED: {len(problems)} rows of {sha[:12]} on {column} are not green (nothing written): "
+                   + "; ".join(problems[:30]) + (f"; and {len(problems) - 30} more" if len(problems) > 30 else ""))
+    for row in out.values():
+        src = ev / "table" / row["log"] if row["log"] else None
+        if src is not None and src.is_file() and src.stat().st_size > MAX_BYTES:
+            return 1, f"REFUSED: {row['log']} is {src.stat().st_size} bytes, over 20 MB: nothing written"
+    dest = Path(repo) / LATEST
+    prefix = column_logs(column)
+    (dest / column_table(column)).unlink(missing_ok=True)
+    shutil.rmtree(dest / prefix, ignore_errors=True)
+    dropped, written = 0, {}
+    for key, row in out.items():
+        new = dict(row, log="")
+        for rel in [row["log"]] + ([f"logs/native/{row['name']}.txt"] if row["kind"] == "native" else []):
+            src = ev / "table" / rel if rel else None
+            if src is None or not src.is_file():
+                continue
+            text, n = clean_text(src.read_text(errors="replace"))
+            dropped += n
+            to = prefix + rel[len("logs/"):] if rel.startswith("logs/") else prefix + rel
+            (dest / to).parent.mkdir(parents=True, exist_ok=True)
+            (dest / to).write_text(text)
+            if rel == row["log"]:
+                new["log"] = to
+        written[key] = new
+    write_table(dest, written, table_name=column_table(column), sha=sha, tier=tier, column=column,
+                gpu=gpu_word(head.get("gpu") or thead.get("gpu")), driver=gpu_word(thead.get("driver")))
+    (dest / "README.md").write_text(cpu_readme(Path(repo), dest))
+    return 0, (f"{LATEST / column_table(column)} rewritten for {sha[:12]} ({column}, {gpu_word(head.get('gpu'))}): "
+               f"{len(written)} rows, all green, proven at {len({r['ran_sha'] for r in written.values()})} commits; "
+               f"{dropped} credential lines dropped; the other columns' files kept")
+
+
+def write_latest(repo: Path, run: Path, column_reports: dict | None = None,
+                 table_copy: Path | None = None) -> tuple[int, str]:
     """docs/tests/latest/ from a fetched job (module note THE REPOSITORY COPY): (0, what was written) or (1, why
-    nothing was written)."""
+    nothing was written). A device job's results write only its column (write_device). TABLE_COPY: a device job's table
+    is first merged into TABLE_COPY/<column>/table (the Mac's copy, which tools/nvidia_central.sh submit stages with the
+    next job), red rows included, whether or not the repository copy is written."""
     repo = Path(repo).resolve()
     ev = find_evidence(Path(run))
     if ev is None:
@@ -860,6 +1215,14 @@ def write_latest(repo: Path, run: Path, column_reports: dict | None = None) -> t
     sha, tier = head.get("sha", ""), head.get("tier", "")
     if not re.fullmatch(r"[0-9a-f]{40}", sha) or not keys:
         return 1, f"REFUSED: {ev / 'keys.tsv'} names no full sha or no row"
+    if head.get("column", "cpu") != "cpu":
+        copied = ""
+        if table_copy is not None and DEVICE_COLUMN.fullmatch(head["column"]):
+            n, total, why = merge(Path(table_copy) / head["column"] / "table", ev / "table")
+            copied = f"; the Mac's copy {Path(table_copy) / head['column'] / 'table'}: " + (
+                why or f"{n} rows taken, {total} rows")
+        rc, line = write_device(repo, ev, head, keys)
+        return rc, line + copied
     if tier not in ("main", "release"):
         return 1, (f"REFUSED: a {tier or '?'} job: the repository copy is written from a `main` or `release` job (it "
                    "checks every row; an affected job checks only what the change reaches)")
@@ -873,7 +1236,8 @@ def write_latest(repo: Path, run: Path, column_reports: dict | None = None) -> t
         if src is not None and src.is_file() and src.stat().st_size > MAX_BYTES:
             return 1, f"REFUSED: {row['log']} is {src.stat().st_size} bytes, over 20 MB: nothing written"
     dest = repo / LATEST
-    shutil.rmtree(dest, ignore_errors=True)
+    # the CPU column's files replaced whole; the device columns' files stay (THE DEVICE COLUMNS)
+    clear_cpu(dest)
     dropped = 0
     for row in out.values():
         for rel in [row["log"]] + ([f"logs/native/{row['name']}.txt"] if row["kind"] == "native" else []):
@@ -885,7 +1249,7 @@ def write_latest(repo: Path, run: Path, column_reports: dict | None = None) -> t
             (dest / rel).parent.mkdir(parents=True, exist_ok=True)
             (dest / rel).write_text(text)
     write_table(dest, out, sha=sha, tier=tier)
-    (dest / "README.md").write_text(readme(sha, tier, out, not_planned(repo)))
+    (dest / "README.md").write_text(full_readme(readme(sha, tier, out, not_planned(repo)), dest))
     rc, line = (0, "")
     if column_reports:
         rc, line = add_columns(repo, column_reports, sha)
@@ -921,13 +1285,13 @@ def add_columns(repo: Path, reports: dict, sha: str) -> tuple[int, str]:
     for column, path in sorted(reports.items()):
         rows[("verify", column)] = column_row(column, Path(path), sha)
     write_table(dest, rows, sha=sha, tier="release")
-    (dest / "README.md").write_text(readme(sha, "release", rows, not_planned(repo)))
+    (dest / "README.md").write_text(full_readme(readme(sha, "release", rows, not_planned(repo)), dest))
     bad = [c for c in reports if rows[("verify", c)]["verdict"] != "passed"]
     return 0, f"device columns {','.join(sorted(reports))} joined ({len(bad)} not passed{': ' + ','.join(bad) if bad else ''})"
 
 
 def cmd_write(a) -> int:
-    rc, line = write_latest(Path(a.repo), Path(a.run))
+    rc, line = write_latest(Path(a.repo), Path(a.run), table_copy=Path(a.table_copy) if a.table_copy else None)
     print(f"verdict_table write: {line}")
     return rc
 
@@ -1005,10 +1369,48 @@ def cmd_gate(a) -> int:
     return 0 if ok else 1
 
 
+def cmd_device_keys(a, repo: Path, names: list[str]) -> int:
+    """`keys --column <device column>` (THE DEVICE COLUMNS): the native rows only, keyed with the device library's and
+    the CPU library's build keys (device_library_keys) and the GPU model; the header names the column, the GPU model
+    and the job's filter. The two library stagings run one after the other: each spreads its own walk over every core
+    (core_reach workers = the allocation's cores), so running them side by side would only oversubscribe the cores."""
+    import capi_split
+    import check_overlay
+    import tempfile
+    m = capi_split.load_map()
+
+    def build_keys(target):
+        try:
+            return CT.library_facts(m, target, "identical")[0]
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            print(f"verdict_table keys: WARNING: no {target} library build keys ({exc}): every linked and unit-front "
+                  "check of the column has no key and runs")
+            return None
+    library, units = device_library_keys(build_keys(a.column), build_keys("host"))
+    with tempfile.TemporaryDirectory(prefix="verdict_check_tree_") as tmp:
+        tree = check_overlay.stage_tree(Path(tmp) / "tree")
+        rows = compute_device_keys(repo, a.column, a.gpu, names, a.flags.split(), a.timeout, library, units,
+                                   check_tree=tree)
+    write_keys(Path(a.out), a.sha, a.tier, rows, column=a.column, gpu=gpu_word(a.gpu), filter=a.filter or "*")
+    falls = [r for r in rows if r[3].startswith("tree-hash fallback")]
+    print(f"verdict_table keys at {a.sha[:10]} on {a.column} ({gpu_word(a.gpu)}): {len(rows)} native rows, "
+          f"{sum(r[2] == NO_KEY for r in rows)} without a key; library keys "
+          f"{'device and CPU' if library else 'NONE (linked and unit-front checks run)'}; tree-hash fallbacks: "
+          f"{len(falls)}")
+    for r in falls:
+        print(f"  FALLBACK {r[0]} {r[1]}: {r[3]}")
+    return 0
+
+
 def cmd_keys(a) -> int:
     repo = Path(a.repo).resolve()
     names = [ln.strip() for ln in Path(a.names).read_text().splitlines() if ln.strip()] \
         if a.names and Path(a.names).is_file() else []
+    if a.column != "cpu":
+        if not DEVICE_COLUMN.fullmatch(a.column):
+            print(f"verdict_table keys: {a.column} is no device column (sm_NN, gfxNNN, metal)")
+            return 2
+        return cmd_device_keys(a, repo, names)
     adapters = CT.ADAPTERS if a.adapters == "all" else tuple(x for x in a.adapters.split(",") if x)
     facts = CT.unit_facts(repo, "host", "identical")
     units = {u: v["key"] for u, v in facts.items()}
@@ -1065,6 +1467,9 @@ def main(argv=None) -> int:
     s.add_argument("--unit-keys-out", default="", help="write the unit keys here (check_tiers.py lib --unit-keys)")
     s.add_argument("--unit-reach-out", default="",
                    help="write the seam reach here (check_tiers.py lib --unit-reach)")
+    s.add_argument("--column", default="cpu", help="cpu, or a device column (sm_89, gfx942, metal): its native rows")
+    s.add_argument("--gpu", default="", help="a device column's GPU model (in every row's key)")
+    s.add_argument("--filter", default="*", help="the job's check filter (NC_FILTER), named in the header")
     s.add_argument("--out", required=True)
     s = sub.add_parser("plan")
     s.add_argument("--keys", required=True)
@@ -1083,11 +1488,28 @@ def main(argv=None) -> int:
     s.add_argument("--sha", required=True)
     s.add_argument("--job", required=True)
     s.add_argument("--units", default="none", help="the verify units the C runner ran (all | none | a comma list)")
+    s.add_argument("--native-dir", default="", help="the native results/ and logs/ (default RUN/native)")
+    s.add_argument("--column", default="cpu")
+    s.add_argument("--gpu", default="")
+    s.add_argument("--driver", default="")
+    s = sub.add_parser("merge")
+    s.add_argument("--table", required=True)
+    g = s.add_mutually_exclusive_group(required=True)
+    g.add_argument("--from", dest="from_dir", default="", help="another copy of the table (a staged seed, a job's)")
+    g.add_argument("--from-repo", action="store_true", help="the committed repository copy of --column")
+    s.add_argument("--column", default="")
+    s = sub.add_parser("import")
+    s.add_argument("--keys", required=True, help="a keys file computed at the run's sha (NC_KEYS_ONLY=1)")
+    s.add_argument("--run", required=True, help="the finished job's results directory")
+    s.add_argument("--table", required=True)
+    s.add_argument("--job", required=True, help="the job's name or results tag")
+    s.add_argument("--date", default="", help="the run's day (default its source-commit.txt's)")
     s = sub.add_parser("last")
     s.add_argument("--table", required=True)
     s.add_argument("--names", required=True)
     s = sub.add_parser("write")
     s.add_argument("--run", required=True)
+    s.add_argument("--table-copy", default="", help="a device job's table merged into DIR/<column>/table first")
     s = sub.add_parser("add-columns")
     s.add_argument("--sha", required=True)
     s.add_argument("--column-report", action="append", default=[], metavar="COLUMN=FILE")
@@ -1096,7 +1518,7 @@ def main(argv=None) -> int:
     s.add_argument("--columns", default="cpu")
     a = p.parse_args(argv)
     return {"keys": cmd_keys, "plan": cmd_plan, "update": cmd_update, "last": cmd_last, "write": cmd_write,
-            "add-columns": cmd_add_columns, "gate": cmd_gate}[a.cmd](a)
+            "add-columns": cmd_add_columns, "gate": cmd_gate, "merge": cmd_merge, "import": cmd_import}[a.cmd](a)
 
 
 if __name__ == "__main__":

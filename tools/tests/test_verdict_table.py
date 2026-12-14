@@ -715,3 +715,250 @@ def test_a_check_no_runner_plans_is_listed_under_the_table_never_a_row(tmp_path)
     assert "## Not run on any column" in text and "- `gemm_int8_apple_chunk` (marked `apple`)" in text
     assert "plain_check" not in text
     assert "Not run on any column" not in VT.readme(SHA, "main", {})
+
+
+# ---- 5. THE DEVICE COLUMNS (lane w100-gpu-evidence): the device job's keys, plan, update and repository copy ----------
+
+#: ta (core-compiled, reaches no unit), tl (linked: runs in the built library), tu (reaches the split runtime: runs
+#: beside the built units)
+DEVICE_TREE = {"src/core/split_unit.mojo": "def s() -> Int:\n    return 3\n",
+               "src/checks/native_tests/tu.mojo": HEAD + "from core.split_unit import s\n"}
+DEV_BUILD = {"front": "f1", "cluster": "c1", "linear": "l1"}
+HOST_BUILD = {"front": "h1", "cluster": "hc1", "linear": "hl1"}
+L40S = "NVIDIA L40S"
+
+
+def _device_keys(root: Path, device=DEV_BUILD, host=HOST_BUILD, gpu=L40S, column="sm_89") -> dict:
+    library, units = VT.device_library_keys(dict(device) if device else None, dict(host) if host else None)
+    rows = VT.compute_device_keys(root.resolve(), column, gpu, ["ta", "tl", "tu"], FLAGS, "900", library, units, ENV)
+    return {(k, n): key for k, n, key, _ in rows}
+
+
+def test_a_device_key_moves_with_the_libraries_a_check_can_run_in_and_the_gpu_model(tmp_path):
+    """THE DEVICE COLUMNS: native rows only; a changed device unit or CPU library makes stale every check that can run
+    in it (the linked check and the unit-front one), never the core check that reaches none; the device front moves the
+    linked check only (a front program stands in the front's place); the GPU model and the column move every row.
+    Without both libraries' build keys a check that runs in them has no key (it always runs, and the write refuses it)."""
+    root = tmp_path / "r"
+    _tree(root, DEVICE_TREE)
+    k1 = _device_keys(root)
+    assert set(k1) == {("native", "ta"), ("native", "tl"), ("native", "tu")} and VT.NO_KEY not in k1.values()
+
+    def moved(k2):
+        return sorted(n for (_, n) in k1 if k1[("native", n)] != k2[("native", n)])
+    assert moved(_device_keys(root)) == []
+    assert moved(_device_keys(root, device=dict(DEV_BUILD, cluster="c2"))) == ["tl", "tu"]   # a device unit
+    assert moved(_device_keys(root, host=dict(HOST_BUILD, linear="hl2"))) == ["tl", "tu"]    # the CPU library
+    assert moved(_device_keys(root, device=dict(DEV_BUILD, front="f2"))) == ["tl"]           # the device front
+    assert moved(_device_keys(root, gpu="NVIDIA RTX 4090")) == ["ta", "tl", "tu"]            # another GPU model
+    assert moved(_device_keys(root, column="sm_90")) == ["ta", "tl", "tu"]
+    # one library's build keys missing: no library key at all (a key without the CPU library would carry a pass over
+    # a change to it); the linked and the unit-front checks get no key, the core check keeps its own
+    assert VT.device_library_keys(DEV_BUILD, None) == (None, None) == VT.device_library_keys(None, HOST_BUILD)
+    k3 = _device_keys(root, host=None)
+    assert k3[("native", "tl")] == k3[("native", "tu")] == VT.NO_KEY and k3[("native", "ta")] == k1[("native", "ta")]
+    assert VT.gpu_word(L40S) == "NVIDIA_L40S" and VT.gpu_word(" ") == "unknown"
+    # the CPU column's keys are not these: the same check, keyed for the CPU column, has another key
+    cpu = {n: key for k, n, key, _ in _keys(root, _git(root, "rev-parse", "HEAD")) if k == "native"}
+    assert cpu["ta"] != k1[("native", "ta")]
+
+
+def _device_table(path: Path, rows: dict, job="nvc-old-20261213T080000Z-aaaaaa") -> Path:
+    VT.write_table(path, rows, sha=OLD, job=job, column="sm_89", gpu="NVIDIA_L40S", driver="595.112.07")
+    for (_k, n), row in rows.items():
+        (path / "logs/native").mkdir(parents=True, exist_ok=True)
+        rc = 0 if row["verdict"] == "passed" else 1
+        (path / f"logs/native/{n}.txt").write_text(f"check: {n}\nrc: {rc}\nseconds: 10\n--- first error ---\n")
+        (path / f"logs/native/{n}.log").write_text(f"log of {n} on the device\n")
+    return path
+
+
+def test_a_device_plan_carries_a_passed_row_of_the_same_key_and_reruns_a_stale_one(tmp_path):
+    """The device job's plan (the same `plan`, --adapters ''): ta passed at its key is carried (its stored result
+    written, marked reused), tl's key moved (a unit of the library it runs in changed), tu has no row: both run. The
+    same pass on another GPU model is not carried."""
+    root = tmp_path / "r"
+    _tree(root, DEVICE_TREE)
+    keys = _device_keys(root)
+    moved = _device_keys(root, device=dict(DEV_BUILD, cluster="c2"))
+    table = _device_table(tmp_path / "table", {
+        ("native", "ta"): _row("native", "ta", keys[("native", "ta")], log="logs/native/ta.log"),
+        ("native", "tl"): _row("native", "tl", keys[("native", "tl")], log="logs/native/tl.log")})
+    (tmp_path / "planned.txt").write_text("ta\ntl\ntu\n")
+
+    def plan(tag, now):
+        path = tmp_path / f"keys-{tag}.tsv"
+        VT.write_keys(path, SHA, "main", [(k, n, key, "") for (k, n), key in sorted(now.items())], column="sm_89",
+                      gpu="NVIDIA_L40S", filter="*")
+        out, res = tmp_path / f"ev-{tag}", tmp_path / f"res-{tag}"
+        assert VT.main(["plan", "--keys", str(path), "--table", str(table), "--out", str(out), "--native",
+                        str(tmp_path / "planned.txt"), "--adapters", "", "--results", str(res / "results"),
+                        "--cores", "2"]) == 0
+        return out, res
+    out, res = plan("moved", moved)
+    assert (out / "run-native.txt").read_text() == "tl\ntu\n"
+    assert (out / "run-adapters.txt").read_text().strip() == "" and (out / "run-units.txt").read_text().strip() == "none"
+    r = ncr.parse_result(res / "results/ta.txt")
+    assert r["rc"] == 0 and r["reused"].startswith(OLD) and not (res / "results/tl.txt").exists()
+    assert "CARRIED native ta passed" in (out / "carried.txt").read_text()
+    out, _ = plan("other-gpu", _device_keys(root, gpu="NVIDIA RTX 4090"))
+    assert (out / "run-native.txt").read_text() == "ta\ntl\ntu\n"
+    # nothing stale: nothing runs (the job then builds nothing, no library and no program)
+    _device_table(table, {r: _row("native", r[1], k, log=f"logs/native/{r[1]}.log") for r, k in keys.items()})
+    out, _ = plan("same", keys)
+    assert (out / "run-native.txt").read_text() == ""
+
+
+def _device_run(path: Path, native: dict, reused=()) -> Path:
+    """A device job's results directory: results/ and logs/ at its top (tools/ops/native_checks_gpu_job.sh)."""
+    (path / "results").mkdir(parents=True, exist_ok=True)
+    (path / "logs").mkdir(parents=True, exist_ok=True)
+    for name, rc in native.items():
+        (path / f"results/{name}.txt").write_text(f"check: {name}\nrc: {rc}\nseconds: 4\n--- first error ---\n"
+                                                  f"{'FAIL [ 0.1 ] test_d' if rc else ''}\n")
+        (path / f"logs/{name}.log").write_text(f"{name} ran on the device\n")
+    for name in reused:
+        (path / f"results/{name}.txt").write_text(f"check: {name}\nreused: {OLD} 2026-12-13\nrc: 0\n--- first error ---\n")
+    (path / "results/build-gpu.txt").write_text("check: build-gpu\nrc: 0\nseconds: 300\n--- first error ---\n")
+    return path
+
+
+def test_a_filtered_device_run_updates_only_the_rows_it_really_ran(tmp_path):
+    """NC_FILTER: the job keys and plans only the filtered checks; `update` records only the rows that really ran
+    (a carried row keeps its old run, an unplanned or unrun one is not added, the build's result is no row), and the
+    table's header names the column, the GPU model and the driver."""
+    keys = {("native", "ta"): "K-ta", ("native", "tl"): "K-tl", ("native", "tu"): "K-tu"}
+    table = _device_table(tmp_path / "table", {("native", "tl"): _row("native", "tl", "K-tl", log="logs/native/tl.log")})
+    run = _device_run(tmp_path / "nvc-lane-20261214T100000Z-bbbbbb", {"ta": 0}, reused=("tl",))
+    n, total = VT.update(table, keys, run, SHA, run.name, native_dir=run, head=VT.device_head("sm_89", L40S, "595.1"))
+    head, rows = VT.read_table(table)
+    assert (n, total) == (1, 2) and set(rows) == {("native", "ta"), ("native", "tl")}
+    assert rows[("native", "ta")]["ran_sha"] == SHA and rows[("native", "ta")]["log"] == "logs/native/ta.log"
+    assert rows[("native", "tl")]["ran_sha"] == OLD                            # carried: untouched
+    assert (head["column"], head["gpu"], head["driver"]) == ("sm_89", "NVIDIA_L40S", "595.1")
+    assert (table / "logs/native/ta.txt").is_file() and (table / "logs/native/tl.txt").is_file()
+    assert VT.device_head("cpu", L40S, "1") == {}                              # the CPU table's header is unchanged
+
+
+def test_the_merge_takes_the_later_run_of_each_row_and_refuses_another_column(tmp_path):
+    early, late = "nvc-a-20261214T090000Z-aaaaaa", "nvc-b-20261214T120000Z-bbbbbb"
+    pod = _device_table(tmp_path / "pod", {("native", "ta"): _row("native", "ta", "K1", "failed",
+                                                                   log="logs/native/ta.log")}, job=early)
+    _, rows = VT.read_table(pod)
+    rows[("native", "ta")]["job"] = early
+    VT.write_table(pod, rows, sha=OLD, job=early, column="sm_89", gpu="NVIDIA_L40S", driver="1")
+    mac = _device_table(tmp_path / "mac", {r: dict(_row("native", r[1], "K1", log=f"logs/native/{r[1]}.log"), job=late)
+                                           for r in (("native", "ta"), ("native", "tl"))}, job=late)
+    assert VT.merge(pod, mac)[:2] == (2, 2)
+    _, rows = VT.read_table(pod)
+    assert rows[("native", "ta")]["verdict"] == "passed" and rows[("native", "ta")]["job"] == late
+    assert (pod / "logs/native/tl.txt").is_file() and (pod / "logs/native/tl.log").read_text() == "log of tl on the device\n"
+    assert VT.merge(pod, mac)[0] == 0                                          # the same runs: nothing taken
+    assert VT.merge(mac, pod)[0] == 0                                          # never an earlier run over a later one
+    other = tmp_path / "amd"
+    VT.write_table(other, {}, sha=OLD, job=late, column="gfx942", gpu="MI300X", driver="1")
+    n, _, why = VT.merge(other, mac)
+    assert n == 0 and "is of column sm_89" in why
+    assert VT.stamp({"job": "nvc1c-0001", "ran_date": "2026-12-14"}) == "20261214T000000Z"
+
+
+def _device_job(tmp_path: Path, keys: dict, rows: dict, name: str, filt="*") -> Path:
+    """A fetched device job: res/verdict-table/{keys.tsv (column sm_89), table/} as the pod leaves it."""
+    ev = tmp_path / name / "res" / "verdict-table"
+    VT.write_keys(ev / "keys.tsv", SHA, "main", [(k, n, key, "") for (k, n), key in sorted(keys.items())],
+                  column="sm_89", gpu="NVIDIA_L40S", filter=filt)
+    _device_table(ev / "table", rows, job=f"nvc-{name}-20261214T110000Z-cccccc")
+    for (_k, n) in rows:
+        (ev / f"table/logs/native/{n}.log").write_text(f"/root/cpu-checks/wt/x/src/a.mojo:2: ok\nAPI_TOKEN=s\n{n} gpu\n")
+    return tmp_path / name
+
+
+def test_the_device_write_refuses_a_failed_or_missing_row_and_keeps_the_other_columns_files(tmp_path):
+    """`write` of a device job: docs/tests/latest/verdicts-sm_89.tsv and logs/sm_89/ only when every planned row is
+    present, of its key and passed and the job was not filtered (else nothing written, every row named); the CPU
+    column's files stay; the CPU write keeps the device column's; README.md states each column; the Mac's copy takes
+    the job's table, red rows included; the committed copy seeds a new pod's table."""
+    repo = tmp_path / "repo"
+    assert VT.write_latest(repo, _job(tmp_path, name="cpu"))[0] == 0                      # the CPU column first
+    dest = repo / "docs/tests/latest"
+    cpu_files = {p: p.read_bytes() for p in dest.rglob("*") if p.is_file() and p.name != "README.md"}
+    keys = {("native", "ta"): "D-ta", ("native", "tb"): "D-tb", ("native", "tl"): "D-tl"}
+    rows = {r: _row("native", r[1], k, log=f"logs/native/{r[1]}.log") for r, k in keys.items()}
+    bad = dict(rows)
+    bad[("native", "tb")] = _row("native", "tb", "D-tb", "failed", detail="FAIL [ 0.1 ] test_d", log="logs/native/tb.log")
+    del bad[("native", "tl")]
+    copy = tmp_path / "mac-tables"
+    rc, line = VT.write_latest(repo, _device_job(tmp_path, keys, bad, "red"), table_copy=copy)
+    assert rc == 1 and "native tb: failed at 0000000000" in line and "native tl: missing" in line
+    assert not (dest / "verdicts-sm_89.tsv").exists() and not (dest / "logs/sm_89").exists()
+    assert VT.read_table(copy / "sm_89/table")[1][("native", "tb")]["verdict"] == "failed"   # the Mac's copy took it
+    rc, line = VT.write_latest(repo, _device_job(tmp_path, keys, rows, "filtered", filt="spectral_*"))
+    assert rc == 1 and "filtered to spectral_*" in line and not (dest / "verdicts-sm_89.tsv").exists()
+    # all green: the device column written, the CPU column's files untouched
+    assert VT.write_latest(repo, _device_job(tmp_path, keys, rows, "green"))[0] == 0
+    table = (dest / "verdicts-sm_89.tsv").read_text().splitlines()
+    assert table[0] == f"# {VT.FORMAT} sha {SHA} tier main column sm_89 gpu NVIDIA_L40S driver 595.112.07"
+    head, written = VT.read_table(dest, "verdicts-sm_89.tsv")
+    assert written[("native", "ta")]["log"] == "logs/sm_89/native/ta.log"
+    log = (dest / "logs/sm_89/native/ta.log").read_text()
+    assert "API_TOKEN" not in log and "/root/cpu-checks" not in log and "ta gpu" in log
+    assert (dest / "logs/sm_89/native/ta.txt").is_file()
+    assert {p: p.read_bytes() for p in cpu_files} == cpu_files
+    readme = (dest / "README.md").read_text()
+    assert f"This directory shows that commit `{SHA}`" in readme and "## Device column `sm_89`" in readme
+    assert "GPU: `NVIDIA_L40S`, driver `595.112.07`" in readme and "- 3 native checks, every one passed" in readme
+    # the CPU column written again: the device column's files stay, and the README still states them
+    assert VT.write_latest(repo, _job(tmp_path, name="cpu2"))[0] == 0
+    assert (dest / "verdicts-sm_89.tsv").is_file() and (dest / "logs/sm_89/native/ta.log").is_file()
+    assert "## Device column `sm_89`" in (dest / "README.md").read_text()
+    # the committed copy seeds a new pod's table (logs back under logs/), and plans carry from it
+    assert VT.main(["--repo", str(repo), "merge", "--table", str(tmp_path / "new-pod"), "--from-repo", "--column",
+                    "sm_89"]) == 0
+    _, seeded = VT.read_table(tmp_path / "new-pod")
+    assert seeded[("native", "ta")]["log"] == "logs/native/ta.log" and (tmp_path / "new-pod/logs/native/ta.txt").is_file()
+    assert VT.main(["--repo", str(repo), "merge", "--table", str(tmp_path / "x"), "--from-repo", "--column",
+                    "native"]) == 2
+
+
+def test_the_import_takes_a_finished_device_job_as_the_rows_it_ran_at_its_sha(tmp_path):
+    """THE SEED: a finished job's results (job-nvc1c-0001 had no table) become rows at its sha with a keys file of that
+    sha; the build's result is no row; a keys file of another sha, or of another GPU model, is refused."""
+    root = tmp_path / "r"
+    sha = _tree(root, DEVICE_TREE)
+    run = _device_run(tmp_path / "job-nvc1c-0001/final", {"ta": 0, "tl": 1})
+    (run / "source-commit.txt").write_text(sha + "\n")
+    (run / "notes.txt").write_text("host: a7c44e0533b7 NVIDIA L40S, 595.112.07\nsource: x\n")
+    keys = tmp_path / "keys.tsv"
+    rows = [("native", "ta", "K-ta", ""), ("native", "tl", "K-tl", ""), ("native", "tu", "K-tu", "")]
+    VT.write_keys(keys, sha, "main", rows, column="sm_89", gpu="NVIDIA_L40S", filter="*")
+    table = tmp_path / "mac/sm_89/table"
+    assert VT.main(["--repo", str(root), "import", "--keys", str(keys), "--run", str(run), "--table", str(table),
+                    "--job", "nvc1c-0001", "--date", "2026-12-14"]) == 0
+    head, got = VT.read_table(table)
+    assert set(got) == {("native", "ta"), ("native", "tl")}                       # tu never ran: no row
+    assert got[("native", "ta")]["verdict"] == "passed" and got[("native", "tl")]["verdict"] == "failed"
+    assert {(r["ran_sha"], r["ran_date"], r["job"]) for r in got.values()} == {(sha, "2026-12-14", "nvc1c-0001")}
+    assert (head["column"], head["gpu"], head["driver"]) == ("sm_89", "NVIDIA_L40S", "595.112.07")
+    # the case-count reference names the check's own file AT THE RUN'S SHA
+    assert VT.own_sha((table / "logs/native/ta.txt").read_text()) == VT.bincache_sha(root / "src/checks/native_tests/ta.mojo")
+    VT.write_keys(keys, OLD, "main", rows, column="sm_89", gpu="NVIDIA_L40S", filter="*")
+    rc, line = VT.import_run(root, keys, run, tmp_path / "t2", "nvc1c-0001")
+    assert rc == 1 and "a keys file of the run's own commit is needed" in line
+    VT.write_keys(keys, sha, "main", rows, column="sm_89", gpu="NVIDIA_RTX_4090", filter="*")
+    rc, line = VT.import_run(root, keys, run, tmp_path / "t3", "nvc1c-0001")
+    assert rc == 1 and "ran on NVIDIA_L40S" in line and not (tmp_path / "t3").exists()
+
+
+def test_the_device_job_keys_and_plans_before_it_builds_and_updates_only_after_its_runs():
+    job = (ROOT / "tools/ops/native_checks_gpu_job.sh").read_text()
+    at = [job.index(s) for s in ("verdict_table.py keys --sha", 'if [ "${NC_KEYS_ONLY:-0}" = 1 ]',
+                                 "verdict_table.py plan --keys", "bash tools/ops/native_testsuite.sh build gpu",
+                                 'xargs -a "$RUN_LIST"', "verdict_table.py update --table")]
+    assert at == sorted(at)
+    assert 'if [ "$nrun" -gt 0 ]; then' in job          # nothing stale: no build, no library
+    assert 'IN_FILTER_FILE="$([ "$RUN_LIST" = "$RES/planned.txt" ] || echo "$RUN_LIST")"' in job
+    assert '--native-dir "$RES"' in job and "printf '%s\\n' 'verdict-table/*' >> \"$RES/persist-keep.txt\"" in job
+    assert 'merge --table "$TABLE" --from-repo --column "$COLUMN"' in job and 'merge --table "$TABLE" --from "$NC_TABLE_SEED"' in job
+    assert 'read -r COLUMN LIBDIR LIBFRONT < <(bash tools/ops/native_testsuite.sh lib gpu)' in job   # column-generic
+    central = (ROOT / "tools/nvidia_central.sh").read_text()
+    assert 'write --run "$src" --table-copy "$NVC_HOME/tables"' in central and 'NC_TABLE_SEED=$seed/table' in central

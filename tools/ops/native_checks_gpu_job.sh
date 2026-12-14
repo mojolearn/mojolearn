@@ -8,7 +8,27 @@
 #   tools/nvidia_central.sh submit measure --note native-checks-gpu tools/ops/native_checks_gpu_job.sh
 #   [--env NC_FILTER=spectral_%]   (`%` reads as `*`: submit --env refuses `*`; comma list of globs over names)
 #   [--env NC_TIMEOUT=900] [--env NC_JOBS=K] [--env NC_EXPECT_COMMIT=<sha>]  (refuse a tree synced from another commit)
+#   [--env NC_CARRY=0]  (carry nothing: every planned check runs)   [--env NC_KEYS_ONLY=1]  (the keys, then stop)
 # Read:  tools/box_persist.py fetch --tag <tag>; python3 tools/ops/native_checks_report.py report <dir>
+# Evidence:  tools/nvidia_central.sh evidence <id>  (docs/tests/latest/verdicts-<column>.tsv, only all green)
+# AMD (the steward's droplet) and Apple (the laptop, orchestrator only) run the same script:
+#   NC_TREE=<the tree> [NC_LIB_TARGET=gfx942] [NC_TABLE_HOME=<dir>] MOJOLEARN_RESULTS_DIR=<dir> bash tools/ops/native_checks_gpu_job.sh
+#
+# THE EVIDENCE TABLE OF THE DEVICE COLUMN (lane w100-gpu-evidence, 2026-12-14; tools/ops/verdict_table.py THE DEVICE
+# COLUMNS; Andrew: a GPU run must not redo checks whose inputs did not change). The column is the library target
+# (native_testsuite.sh lib gpu: sm_89 on the L40S, gfx942 with NC_LIB_TARGET=gfx942, metal on macOS). Before any build
+# the job keys every planned check (`verdict_table.py keys --column`: the check's program inputs, the device and CPU
+# libraries' build keys, the GPU model) and PLANS from the column's table: a check that PASSED at its key on the same
+# GPU model is CARRIED (its stored result written, marked `reused:`), the rest really runs. The plan is printed first
+# (EVIDENCE PLAN: rows really run, carried, the estimated wall time). Only the rows to run are built
+# (native_testsuite.sh build IN_FILTER_FILE), so the libraries are built only when a row to run needs them, and when no
+# row is stale the job ends without building anything. After the runs, `update` records exactly the rows that ran (a
+# filtered job: only its rows; a carried row is never marked run). The table lives on the machine
+# ($NC_TABLE_HOME/<column>/table, default $HOME/gpu-checks/tables) and starts each job from the merge of the
+# committed repository copy (docs/tests/latest/verdicts-<column>.tsv) and of the Mac's copy tools/nvidia_central.sh
+# submit stages with the job (NC_TABLE_SEED); its copy goes into the results (verdict-table/: keys.tsv, the plan,
+# table/), which tools/box_persist_run.sh takes to R2. NC_KEYS_ONLY=1 stops after the keys (THE SEED: a tree synced at
+# a finished job's commit gives the keys `verdict_table.py import` takes that job's results with).
 #
 # Parallel plan (AGENTS.md hard rules on parallelism): the build is G group compiles at once (G = min(cgroup cores,
 # memory / one group's peak), native_testsuite.sh build), timed with its peak RSS as the row build-gpu. The checks are
@@ -119,12 +139,99 @@ $PY tools/ops/embed_framework_tables.py < /dev/null >> "$RES/logs/generated-sour
 # the allocation's cores and memory: tools/ops/box_cores_lib.sh (busy_sampler, busy_of, alloc_cores, alloc_mem_kb).
 . "$(dirname "$SELF")/box_cores_lib.sh"
 
+# ---- THE EVIDENCE TABLE OF THE DEVICE COLUMN (header): the keys, the plan; RUN_LIST is what this job builds and runs ----
+# the column (the library target), the library the front programs and linked checks open (its directory and front)
+read -r COLUMN LIBDIR LIBFRONT < <(bash tools/ops/native_testsuite.sh lib gpu)
+[ -n "${COLUMN:-}" ] || { say "no device column (tools/ops/native_testsuite.sh lib gpu)"; exit 2; }
+gpu_probe() {  # "<GPU model>|<driver>" of this machine's device: nvidia-smi, rocm-smi, or system_profiler on macOS
+    local m="" d=""
+    if command -v nvidia-smi > /dev/null 2>&1; then
+        IFS=, read -r m d < <(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2> /dev/null | head -n 1)
+    elif command -v rocm-smi > /dev/null 2>&1; then
+        m=$(rocm-smi --showproductname 2> /dev/null | sed -n 's/.*Card [Ss]eries:[[:space:]]*//p' | head -n 1)
+        d=$(cat /sys/module/amdgpu/version 2> /dev/null \
+            || rocm-smi --showdriverversion 2> /dev/null | sed -n 's/.*[Dd]river version:[[:space:]]*//p' | head -n 1)
+    elif [ "$(uname -s)" = Darwin ]; then
+        m=$(system_profiler SPDisplaysDataType 2> /dev/null | sed -n 's/^ *Chipset Model: //p' | head -n 1)
+        d="macOS-$(sw_vers -productVersion 2> /dev/null)"
+    fi
+    m=$(printf '%s' "$m" | sed 's/^ *//; s/ *$//'); d=$(printf '%s' "$d" | sed 's/^ *//; s/ *$//')
+    echo "${m:-unknown}|${d:-unknown}"
+}
+probe=$(gpu_probe); GPU_MODEL=${probe%%|*}; GPU_DRIVER=${probe#*|}
+say "device column $COLUMN: $GPU_MODEL, driver $GPU_DRIVER (the GPU model is in every row's key)"
+# THE FORM OF THE CHECK PROGRAMS, DECIDED ONCE, BEFORE THE KEYS (as tools/ops/cpu_box_checks_job.sh: the keys and the
+# build both read NC_TS_FORM): the unit front when the column's library is there or this job builds it
+# (NC_LINK_BUILD_LIB=1, the default), else whole-core, the build's own fallback
+if [ -z "${NC_TS_FORM:-}" ]; then
+    if [ "$NC_LINK_BUILD_LIB" = 1 ] || [ -f "${LIBDIR:-}/${LIBFRONT:-}" ]; then NC_TS_FORM=front; else NC_TS_FORM=core; fi
+fi
+case "$NC_TS_FORM" in front|core) ;; *) say "NC_TS_FORM=$NC_TS_FORM is neither front nor core"; exit 2 ;; esac
+export NC_TS_FORM
+TABLE_HOME=${NC_TABLE_HOME:-$HOME/gpu-checks/tables}
+TABLE=$TABLE_HOME/$COLUMN/table; TLOCK=$TABLE_HOME/$COLUMN/table.lock
+EV=$RES/verdict-table; RUN_LIST="$RES/planned.txt"; KEYED=0; TAG=$(basename "$RES")
+mkdir -p "$EV" "$TABLE_HOME/$COLUMN"
+cores=$(alloc_cores)
+# the table starts from the committed repository copy and the Mac's copy staged with the job, row by row the later run
+# (verdict_table.py merge; one job at a time writes the machine's table: the lock)
+( flock 9
+  $PY tools/ops/verdict_table.py merge --table "$TABLE" --from-repo --column "$COLUMN"
+  if [ -n "${NC_TABLE_SEED:-}" ] && [ -f "$NC_TABLE_SEED/verdicts.tsv" ]; then
+      $PY tools/ops/verdict_table.py merge --table "$TABLE" --from "$NC_TABLE_SEED"
+  fi ) 9> "$TLOCK" > "$RES/logs/evidence-seed.log" 2>&1
+grep '^verdict_table merge' "$RES/logs/evidence-seed.log" | while IFS= read -r l; do say "$l"; done
+# the sources a build writes exist before the keys stage the closure (as the CPU job: tools/ops/write_build_sources.sh)
+if [ -f tools/ops/write_build_sources.sh ]; then
+    bash tools/ops/write_build_sources.sh native_checks_gpu_job > "$RES/logs/build-sources.log" 2>&1 \
+        || say "the build-written sources failed (logs/build-sources.log)"
+fi
+ts_flags=$(bash tools/ops/native_testsuite.sh flags gpu)
+if $PY tools/ops/verdict_table.py keys --sha "$SOURCE" --tier main --column "$COLUMN" --gpu "$GPU_MODEL" \
+        --filter "$FILTER" --names "$RES/planned.txt" --flags "$ts_flags" --timeout "${NC_TIMEOUT:-900}" \
+        --out "$EV/keys.tsv" > "$RES/logs/keys.log" 2>&1; then
+    KEYED=1
+    say "$(grep -m 1 '^verdict_table keys' "$RES/logs/keys.log")"
+else
+    rm -f "$EV/keys.tsv"
+    say "the evidence keys failed (logs/keys.log: $(tail -n 1 "$RES/logs/keys.log")): every planned check runs and the table is not updated"
+fi
+printf '%s\n' 'verdict-table/*' >> "$RES/persist-keep.txt"
+if [ "${NC_KEYS_ONLY:-0}" = 1 ]; then
+    # THE SEED (header): the keys of this tree's commit, for `verdict_table.py import` of a finished job of it
+    {
+        echo "# Device column keys ${SOURCE:0:10} ($COLUMN)"
+        echo
+        if [ "$KEYED" = 1 ]; then echo "keys: $(grep -vc '^#' "$EV/keys.tsv") rows in verdict-table/keys.tsv"
+        else echo "keys: FAILED (logs/keys.log)"; fi
+        echo "- host: $(hostname) $GPU_MODEL, $GPU_DRIVER"
+        echo "- source: $SOURCE ($SOURCE_NOTE)"
+        echo "- NC_KEYS_ONLY=1: the keys only, no build and no check run"
+    } > "$RES/SUMMARY.md"
+    cat "$RES/SUMMARY.md"
+    [ "$KEYED" = 1 ]
+    exit $?
+fi
+if [ "$KEYED" = 1 ]; then
+    # a passed row of the same key on the same GPU model is carried, its stored result written marked `reused:`;
+    # NC_CARRY=0 carries nothing (every planned check runs; the table is still updated with what ran)
+    if ( flock 9; $PY tools/ops/verdict_table.py plan --keys "$EV/keys.tsv" --table "$TABLE" --out "$EV" \
+             --native "$RES/planned.txt" --adapters "" --cores "$cores" --results "$RES/results" \
+             $([ "${NC_CARRY:-1}" = 0 ] && echo --all) ) 9> "$TLOCK" > "$RES/logs/evidence-plan.log" 2>&1; then
+        RUN_LIST="$EV/run-native.txt"
+    else
+        say "the evidence plan failed (logs/evidence-plan.log): every planned check runs"
+    fi
+    grep '^EVIDENCE' "$RES/logs/evidence-plan.log" 2> /dev/null | while IFS= read -r l; do say "$l"; done
+fi
+nrun=$(grep -c . "$RUN_LIST")
+
 # The build: the device column's TestSuite files as group programs. The binaries are built OUTSIDE the results dir
 # (2026-11-21: the nvc-measure job persisted a 144 MB bin/run_gpu to R2 and the Mac; a job with only our own arms keeps
 # no binaries, AGENTS.md "What a measurement keeps"): tools/box_persist_run.sh tars only $RES.
 BIN_DIR=${NC_BIN_DIR:-$RES.work/bin}
 mkdir -p "$BIN_DIR"
-say "building the device column ($n checks planned)"
+say "building the device column: $nrun checks to run of $n planned ($(( n - nrun )) carried at their key)"
 bsampler=$(busy_sampler "$RES/busy_cores_build.txt")
 bstart=$(date +%s)
 # NC_TS_CACHE: a group program whose inputs did not change since an earlier job on this pod is copied, not compiled
@@ -145,20 +252,28 @@ export NC_TS_UPLOADS="$RES/ts-uploads"
 # compile, at least as many programs as the pod's cores while there are that many checks, compiled side by side, each
 # admitted by its measured peak (the pod's record of compiles beside NC_TS_CACHE); one program per unit left the box
 # at one busy core. A pod of another size plans other programs, so its R2 programs hit only for equal member sets.
-say "device column: each library unit's checks in one program against the check tree (the unit front; NC_TS_FORM=core: programs sized for wall time, whole-core) on $(alloc_cores 2> /dev/null || echo '?') cores"
-IN_FILTER="$FILTER" bash tools/ops/native_testsuite.sh build gpu "$BIN_DIR" "$RES" > "$RES/logs/build-gpu.log" 2>&1
-brc=$?
-say "$(grep -m 1 '^testsuite: .* files built' "$RES/logs/build-gpu.log")"
-say "$(grep -m 1 '^testsuite link: .*linked checks built\|^testsuite link: no lib\|^testsuite link: no linked' "$RES/logs/build-gpu.log" || echo 'testsuite link: no line (see logs/build-gpu.log)')"
-say "$(grep -m 1 '^testsuite cache:' "$RES/logs/build-gpu.log" || echo 'testsuite cache: no reuse (no NC_TS_CACHE or no keys)')"
-# a miss names the nearest stored key and the first key field that differs (tools/ops/native_testsuite_cache.py nearest)
-grep -m 3 ' R2 miss report: ' "$RES/logs/build-gpu.log" | while IFS= read -r line; do say "$line"; done
+brc=0; brss=""
+if [ "$nrun" -gt 0 ]; then
+    say "device column: each library unit's checks in one program against the check tree (the unit front; NC_TS_FORM=core: programs sized for wall time, whole-core) on $(alloc_cores 2> /dev/null || echo '?') cores"
+    # only the checks to run are planned and built (IN_FILTER_FILE: the evidence plan's run-native.txt), so the
+    # libraries are built only when one of them needs them (native_testsuite.sh link_prepare)
+    IN_FILTER="$FILTER" IN_FILTER_FILE="$([ "$RUN_LIST" = "$RES/planned.txt" ] || echo "$RUN_LIST")" \
+        bash tools/ops/native_testsuite.sh build gpu "$BIN_DIR" "$RES" > "$RES/logs/build-gpu.log" 2>&1
+    brc=$?
+    say "$(grep -m 1 '^testsuite: .* files built' "$RES/logs/build-gpu.log")"
+    say "$(grep -m 1 '^testsuite link: .*linked checks built\|^testsuite link: no lib\|^testsuite link: no linked' "$RES/logs/build-gpu.log" || echo 'testsuite link: no line (see logs/build-gpu.log)')"
+    say "$(grep -m 1 '^testsuite cache:' "$RES/logs/build-gpu.log" || echo 'testsuite cache: no reuse (no NC_TS_CACHE or no keys)')"
+    # a miss names the nearest stored key and the first key field that differs (tools/ops/native_testsuite_cache.py nearest)
+    grep -m 3 ' R2 miss report: ' "$RES/logs/build-gpu.log" | while IFS= read -r line; do say "$line"; done
+    # the largest single compile's peak RSS (a group program's), from the build's /usr/bin/time records
+    brss=$(cat "$RES"/logs/build-ts-*.log.time 2>/dev/null | awk -F': *' '/Maximum resident set size/ {if ($2>m) m=$2} END {if (m) print m}')
+    $PY tools/ops/native_checks_report.py result build-gpu --log "$RES/logs/build-gpu.log" --rc "$brc" \
+        --seconds "$(( $(date +%s) - bstart ))" ${brss:+--maxrss-kb "$brss"} --out-dir "$RES/results"
+    say "build rc=$brc in $(( $(date +%s) - bstart ))s"
+else
+    say "every planned check is carried at its key (verdict-table/carried.txt): nothing is built, no library and no program"
+fi
 kill "$bsampler" 2>/dev/null
-# the largest single compile's peak RSS (a group program's), from the build's /usr/bin/time records
-brss=$(cat "$RES"/logs/build-ts-*.log.time 2>/dev/null | awk -F': *' '/Maximum resident set size/ {if ($2>m) m=$2} END {if (m) print m}')
-$PY tools/ops/native_checks_report.py result build-gpu --log "$RES/logs/build-gpu.log" --rc "$brc" \
-    --seconds "$(( $(date +%s) - bstart ))" ${brss:+--maxrss-kb "$brss"} --out-dir "$RES/results"
-say "build rc=$brc in $(( $(date +%s) - bstart ))s"
 
 # Cores of the allocation (cgroup quota, affinity), not the host's visible CPUs.
 cores=$(alloc_cores)
@@ -174,8 +289,10 @@ sampler=$(busy_sampler "$RES/busy_cores.txt")
 
 
 started=$(date +%s)
-if [ "$brc" -eq 0 ]; then
-    xargs -a "$RES/planned.txt" -P "$K" -I{} bash "$SELF" --one {} "$RES" "$BIN_DIR" > "$RES/progress.log" 2>&1
+if [ "$nrun" -eq 0 ]; then
+    say "no check to run: every planned check's result is its carried run's (marked reused)"
+elif [ "$brc" -eq 0 ]; then
+    xargs -a "$RUN_LIST" -P "$K" -I{} bash "$SELF" --one {} "$RES" "$BIN_DIR" > "$RES/progress.log" 2>&1
 else
     say "build could not start: no check runs (every planned check reads MISSING); $RES/results/build-gpu.txt, full log $RES/logs/build-gpu.log"
 fi
@@ -190,9 +307,11 @@ busy=$(busy_of "$RES/busy_cores.txt")
 bbusy=$(busy_of "$RES/busy_cores_build.txt")
 say "BUSY build: $bbusy of $cores cores; checks: $busy of $cores cores"
 {
-    echo "host: $(hostname) $(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>/dev/null | head -n 1)"
-    echo "source: $SOURCE ($SOURCE_NOTE) compiler: $(head -n 1 "$RES/compiler-version.log")"
+    echo "host: $(hostname) $GPU_MODEL, $GPU_DRIVER"
+    # the compiler's version line (the log's first line can be an allocator warning: job nvc1c-0001)
+    echo "source: $SOURCE ($SOURCE_NOTE) compiler: $(grep -m 1 '^Mojo ' "$RES/compiler-version.log" || head -n 1 "$RES/compiler-version.log")"
     echo "filter: $FILTER; checks: $n; build rc $brc; wall: ${wall}s; timeout per check: ${NC_TIMEOUT:-900}s"
+    echo "evidence: column $COLUMN; $nrun checks really run, $(( n - nrun )) carried at their key ($([ "$KEYED" = 1 ] && echo 'verdict-table/plan.txt' || echo 'no keys: logs/keys.log'))"
     echo "parallel: K=$K concurrent checks on $cores cores (K = min(cores, memory / ${NC_CHECK_PEAK_MB:-2048} MB) unless NC_JOBS); busy cores of $cores: checks $busy, build $bbusy"
     if [ -n "${brss:-}" ]; then echo "build: largest compile's peak RSS $(( brss / 1024 )) MB (a group program; not a check's)"
     else echo "build: peak RSS not recorded"; fi
@@ -206,6 +325,15 @@ say "BUSY build: $bbusy of $cores cores; checks: $busy of $cores cores"
 $PY tools/ops/native_checks_report.py summary "$RES/results" --planned "$RES/planned.txt" --notes "$RES/notes.txt" \
     --column gpu --out "$RES/SUMMARY.md"
 rc=$?
+# THE EVIDENCE TABLE's update: the rows this job really ran, nothing else (a carried or unrun check keeps its row); the
+# job's copy (verdict-table/table/) goes to R2 with the results
+if [ "$KEYED" = 1 ]; then
+    ( flock 9; $PY tools/ops/verdict_table.py update --table "$TABLE" --keys "$EV/keys.tsv" --run "$RES" --native-dir "$RES" \
+          --sha "$SOURCE" --job "$TAG" --column "$COLUMN" --gpu "$GPU_MODEL" --driver "$GPU_DRIVER"
+      rm -rf "$EV/table"; cp -R "$TABLE" "$EV/table" ) 9> "$TLOCK" > "$RES/logs/evidence-update.log" 2>&1
+    say "$(grep -m 1 '^verdict_table update' "$RES/logs/evidence-update.log" || echo 'the evidence table was not updated (logs/evidence-update.log)')"
+    echo "- $(grep -m 1 '^verdict_table update' "$RES/logs/evidence-update.log" || echo 'the evidence table was not updated')" >> "$RES/SUMMARY.md"
+fi
 $PY tools/ops/native_checks_report.py report "$RES/results" > "$RES/REPORT.txt"
 cat "$RES/notes.txt"; head -n 40 "$RES/REPORT.txt"
 exit "$rc"
