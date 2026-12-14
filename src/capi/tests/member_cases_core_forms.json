@@ -44,6 +44,41 @@
        {"attribute": "seasonal", "expect": [{"of": "seasonal", "same_as": "$fit.seasonal"}]},
        {"attribute": "trend", "expect": [{"of": "trend", "same_as": "$fit.trend"}]},
        {"attribute": "resid", "expect": [{"of": "resid", "same_as": "$fit.resid"}]}
+     ]},
+    {"name": "core_forms_state_blob_keeps_a_construction_value_the_file_drops",
+     "fixture": "lane w80-state-tail (FOLLOWUPS w66-py99 doubt): RandomForestClassifier(n_estimators=2, max_depth=3, random_state=0, numeric_mode='identical') fitted on the py99 forests' 40 x 4 lcg rows. Its model file (the sequential engine's, the state blob's inner bytes) holds no numeric_mode (xtrees/archive_member_trees.mojo: load.mode -1, so the load puts none), and a value given at construction is in no set_keys, so the state save + load (R's copy before every set_params, every adapter's pickle) answered numeric_mode None. Now the blob's OWN tail value the file left out is sent to the loaded state (core/member_meta_archive.mojo `_saved_values_apply`: the file gives the class's values back, `_file_gives_values`): get_params answers 'identical', the values the file gives back (max_depth 3) stay, and the loaded state predicts the saved state's labels word for word (the fit carried).",
+     "estimator": "RandomForestClassifier",
+     "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_depth", "kind": "int", "value": 3},
+                   {"param": "random_state", "kind": "int", "value": 0}, {"param": "numeric_mode", "kind": "str", "value": "identical"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                                    {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}]},
+       {"method": "predict", "as": "$w", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}]},
+       {"get_param": "numeric_mode", "expect": [{"of": "kind", "values": [3]}, {"of": "text", "text": "identical"}]},
+       {"state_save": true, "as": "$blob", "expect": [{"of": "class", "text": "RandomForestClassifier"}]},
+       {"state_load": "$blob", "as": "$back"},
+       {"get_param": "numeric_mode", "on": "$back", "expect": [{"of": "kind", "values": [3]}, {"of": "text", "text": "identical"}]},
+       {"get_param": "max_depth", "on": "$back", "expect": [{"of": "integer", "values": [3]}]},
+       {"method": "predict", "on": "$back", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}],
+        "expect": [{"same_as": "$w"}]}
+     ]},
+    {"name": "core_forms_state_blob_keeps_a_set_value_across_a_refit",
+     "fixture": "lane w80-state-tail (FOLLOWUPS w66-py99 doubt, the same loss after a fit): RandomForestClassifier(n_estimators=2, max_depth=3, random_state=0) fitted, set_params(numeric_mode='identical') (carried: set_keys names it), fitted AGAIN (the fit clears set_keys: core/member_schema_state.mojo `keep_fit`), then state save + load: the sequential file holds no numeric_mode, so the load answered None; now the value the file left out is sent (core/member_meta_archive.mojo `_saved_values_apply`) and the loaded state answers 'identical' and predicts the saved state's labels word for word.",
+     "estimator": "RandomForestClassifier",
+     "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_depth", "kind": "int", "value": 3},
+                   {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                                    {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}]},
+       {"set_params": [{"key": "numeric_mode", "kind": "str", "text": "identical"}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                                    {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}]},
+       {"method": "predict", "as": "$w", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}]},
+       {"state_save": true, "as": "$blob", "expect": [{"of": "class", "text": "RandomForestClassifier"}]},
+       {"state_load": "$blob", "as": "$back"},
+       {"get_param": "numeric_mode", "on": "$back", "expect": [{"of": "kind", "values": [3]}, {"of": "text", "text": "identical"}]},
+       {"method": "predict", "on": "$back", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}],
+        "expect": [{"same_as": "$w"}]}
      ]}
   ]
 }
