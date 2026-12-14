@@ -367,27 +367,8 @@ static const char *ml_load_error(const char *why) {
                    "see lean/README.md", why);
 }
 
-/* mojolearn_core, or mojolearn_core_<target>_<identical|fast>, target metal | sm_<digits> | gfx<digits> (the names
- * tools/ops/capi_build.sh writes; the rule of the MATLAB, Julia and ctypes adapters) */
-static int ml_valid_name(const char *name) {
-    const char *base = "mojolearn_core";
-    size_t nb = strlen(base);
-    if (strncmp(name, base, nb) != 0) return 0;
-    const char *p = name + nb;
-    if (*p == '\0') return 1;
-    if (*p++ != '_') return 0;
-    if (!strncmp(p, "metal_", 6)) {
-        p += 6;
-    } else if (!strncmp(p, "sm_", 3) || !strncmp(p, "gfx", 3)) {
-        p += 3;
-        const char *d = p;
-        while (*p >= '0' && *p <= '9') p++;
-        if (p == d || *p++ != '_') return 0;
-    } else {
-        return 0;
-    }
-    return !strcmp(p, "identical") || !strcmp(p, "fast");
-}
+/* (the library-name pattern `ml_valid_name` and its 256-byte cap are deleted: the selector refuses a name that is no
+ * installed library, naming the installed ones, adapters/select/mojolearn_select.c `sel_choose` rule 1) */
 
 /* THE LOAD (once per process, under g_load_lock): the two Mojo runtime libraries first by full path, then the core
  * library of the column, every entry resolved, the interface version and both schema hashes compared. NULL on success,
@@ -395,12 +376,6 @@ static int ml_valid_name(const char *name) {
 static const char *ml_load_locked(void) {
     if (g_lib != NULL) return NULL;
     const char *explicit_name = getenv("MOJOLEARN_LIB_NAME");
-    if (explicit_name && explicit_name[0] && (strlen(explicit_name) >= ML_NAME_CAP || !ml_valid_name(explicit_name))) {
-        char why[ML_NAME_CAP + 128];
-        snprintf(why, sizeof why, "MOJOLEARN_LIB_NAME '%.200s' is not a core library name (mojolearn_core, or "
-                 "mojolearn_core_<target>_<identical|fast>)", explicit_name);
-        return ml_load_error(why);
-    }
     const char *libdir = getenv("MOJOLEARN_LIB_DIR");
     if (libdir == NULL || libdir[0] == '\0') return ml_load_error("MOJOLEARN_LIB_DIR is not set");
     /* WHICH LIBRARY: adapters/select/mojolearn_select.c, the one place the rule lives for every adapter (an explicit
