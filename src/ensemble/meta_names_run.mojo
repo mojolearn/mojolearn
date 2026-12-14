@@ -29,7 +29,7 @@ from core.member_schema_types import (
     SCHEMA_OP_NAMES,
 )
 from core.member_schema_cache import schema_estimator_ref
-from core.member_state_entry import member_state_find
+from core.member_state_entry import member_state_find, MemberStatePtr
 from core.member_host_door import member_host_feature_names
 from core.member_host_surface import member_host_shape
 from core.member_names_rules import _pack, _input_names
@@ -189,6 +189,19 @@ def _prefixed(record: MemberSchemaRecord, names: List[String], parts: List[List[
     return out^
 
 
+def _entry_width(made: MemberStatePtr, width: Int):
+    """(lane w62a-audit) A nested COMPOSITION's clone (`_clone_unit`) read for its names here keeps no fitted shape when
+    its input was transformed by the outer one (a Pipeline's later step, a ColumnTransformer's entry:
+    ensemble/meta_admit_result.mojo `_unit_shape` gives none there), and `meta_names_list` reads its n_features_in_ to
+    check the names it is handed: it refused "no fitted-shape reading for the Ensemble member family" (a
+    ColumnTransformer over a Pipeline). The width it was fitted on is the count of those names (the outer
+    composition hands exactly its entry's input), so the temporary clone (freed after this read) keeps that width; a
+    kept shape stands. One length test per nested composition, once per names call."""
+    if len(made[].record.fitted_shape) != 3:
+        var shape: List[Int] = [width, 0, 0]
+        made[].record.fitted_shape = shape^
+
+
 def meta_names_list(plan: MemberPlan, record: MemberSchemaRecord, state: Int, given: List[String],
                     has_given: Bool) raises -> List[String]:
     """The output names of a fitted composition (module note) given its input names (`has_given` False: the fit's
@@ -221,6 +234,7 @@ def meta_names_list(plan: MemberPlan, record: MemberSchemaRecord, state: Int, gi
                 families.append(view.plans[code].family)
                 var made = member_state_find(h)
                 if meta_names_serves(made[].plan):
+                    _entry_width(made, len(current))  # lane w62a-audit (helper note)
                     current = meta_names_list(made[].plan, made[].record, made[].state, current, True)
                 else:
                     current = _leaf_names(h, current, steps.keys[s] if s < len(steps.keys) else String(""), True)
@@ -254,6 +268,7 @@ def meta_names_list(plan: MemberPlan, record: MemberSchemaRecord, state: Int, gi
                     families.append(view.plans[code].family)
                     var made = member_state_find(h)
                     if meta_names_serves(made[].plan):
+                        _entry_width(made, len(cols_in))  # lane w62a-audit (helper note)
                         got = meta_names_list(made[].plan, made[].record, made[].state, cols_in, True)
                     else:
                         got = _leaf_names(h, cols_in, name, False)

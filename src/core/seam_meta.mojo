@@ -21,7 +21,7 @@ from ensemble.meta_admit_named import meta_admit_named, meta_admit_renew, meta_a
 from ensemble.meta_admit import meta_admit_release
 from ensemble.meta_admit import meta_admit_carry  # lane w37-audit: THE CARRIED FIT'S ENTRY
 from ensemble.meta_admit_causal import meta_admit_causal_release
-from ensemble.meta_admit_result import meta_fitted_clone
+from ensemble.meta_admit_result import meta_fitted_clone_shaped  # lane w62a-audit: the source's fitted shape kept
 from model_selection.meta_admit_search import meta_search_notices_keep
 from ensemble.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
 from ensemble.meta_names_run import meta_names_out  # lane w28-compose
@@ -88,9 +88,12 @@ def seam_meta_admit_causal_release(plan: MemberPlan):
 
 @always_inline
 def seam_meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaValue], src: MemberPlan, src_state: Int,
-                           labels: List[MemberLabels], y_dtype: Int) raises -> Int:
-    """core/meta_admit_result.mojo `meta_fitted_clone` (once per handle read of a fitted nested estimator)."""
-    return meta_fitted_clone(index, keys, values, src, src_state, labels, y_dtype)
+                           labels: List[MemberLabels], fitted_shape: List[Int], y_dtype: Int) raises -> Int:
+    """core/meta_admit_result.mojo `meta_fitted_clone_shaped` (once per handle read of a fitted nested estimator).
+    `fitted_shape` (lane w62a-audit): the source state's own `record.fitted_shape`, kept by a META clone (an Ensemble
+    state has no shape reading of its own, so a clone of a fitted nested meta-estimator refused n_features_in_); a
+    leaf clone ignores it."""
+    return meta_fitted_clone_shaped(index, keys, values, src, src_state, labels, fitted_shape, y_dtype)
 
 
 @always_inline

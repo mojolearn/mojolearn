@@ -336,8 +336,10 @@ def _nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             var handle: Int
             if prefit:
                 try:
+                    # (lane w62a-audit: the source's fitted shape, kept by a META copy: it answers n_features_in_)
                     handle = seam_meta_fitted_clone(src[].record.index, src[].record.keys, src[].record.values, src[].plan,
-                                               src[].state, src[].record.labels, src[].record.y_dtype)
+                                               src[].state, src[].record.labels, src[].record.fitted_shape,
+                                               src[].record.y_dtype)
                 except error:
                     if e.family != MEMBER_FAMILY_EXPLAIN or e.kind > 2:
                         raise error^

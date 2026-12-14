@@ -66,7 +66,7 @@ from ensemble.meta_admit import meta_admit_release
 from ensemble.meta_admit import meta_admit_carry  # lane w37-audit
 from core.seam_ids_a import SEAM_META_ADMIT_CARRY  # lane w37-audit
 from ensemble.meta_admit_causal import meta_admit_causal_release
-from ensemble.meta_admit_result import meta_fitted_clone
+from ensemble.meta_admit_result import meta_fitted_clone_shaped  # lane w62a-audit: SEAM_META_FITTED_CLONE's shape
 from model_selection.meta_admit_search import meta_search_notices_keep
 from model_selection.meta_admit_search import meta_iterimp_renew_v1  # lane w42-compile-fix: published at HELLO
 from core.meta_iterimp_words import II_RENEW_LATE_KEY  # lane w42-compile-fix
@@ -143,8 +143,10 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         var values = _ValuesAt(unsafe_from_address=split_int(aa, na, 1))
         var src = _PlanAt(unsafe_from_address=split_int(aa, na, 2))
         var labels = MutPointer[List[MemberLabels], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
-        _IntAt(unsafe_from_address=split_int(aa, na, 4))[] = meta_fitted_clone(split_int(pp, np, 1), keys[], values[],
-            src[], split_int(pp, np, 2), labels[], split_int(pp, np, 3))
+        # lane w62a-audit: address 5 the source's fitted shape (core/seam_ids_a.mojo SEAM_META_FITTED_CLONE)
+        var shape = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 5))
+        _IntAt(unsafe_from_address=split_int(aa, na, 4))[] = meta_fitted_clone_shaped(split_int(pp, np, 1), keys[],
+            values[], src[], split_int(pp, np, 2), labels[], shape[], split_int(pp, np, 3))
     elif seam == SEAM_META_STATE_VIEW:
         MutPointer[MetaStateView, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = meta_state_view(
             split_int(pp, np, 1))

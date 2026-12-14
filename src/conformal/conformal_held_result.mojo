@@ -54,8 +54,10 @@ def conformal_held_result(plan: MemberPlan, state: Int, name: String) raises -> 
     try:
         for i in range(count):  # small-loop(the held models: one copy each, once per read)
             var src = member_state_find(held[i])
+            # (lane w62a-audit: the held model's fitted shape, kept by a META copy: it answers n_features_in_)
             var copy = seam_meta_fitted_clone(src[].record.index, src[].record.keys, src[].record.values, src[].plan,
-                                         src[].state, src[].record.labels, src[].record.y_dtype)
+                                         src[].state, src[].record.labels, src[].record.fitted_shape,
+                                         src[].record.y_dtype)
             handles.append(Int64(copy))
             families.append(Int64(src[].plan.family))
     except error:
