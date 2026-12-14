@@ -1,0 +1,19 @@
+{
+  "doc": "The stand-in's export shells that are only a call: tools/ops/gen_stand_in.py writes each one's @export signature from the header (its argument count). forward: every argument passed in order to that function (the C library's own bodies, capi/result_c.mojo, core/last_error.mojo); constant: the word answered.",
+  "forward": {
+    "mojolearn_core_last_error": "last_error_get",
+    "mojolearn_result_get": "result_c_get",
+    "mojolearn_result_shape": "result_c_shape",
+    "mojolearn_result_count": "result_c_count",
+    "mojolearn_result_name": "result_c_name",
+    "mojolearn_result_form": "result_c_form",
+    "mojolearn_result_fields": "result_c_fields",
+    "mojolearn_result_read": "result_c_read",
+    "mojolearn_result_notice": "result_c_notice"
+  },
+  "constant": {
+    "mojolearn_core_abi_version": "CAPI_ABI_VERSION",
+    "mojolearn_core_schema_hash": "SCHEMA_HASH",
+    "mojolearn_estimator_count": "0"
+  }
+}

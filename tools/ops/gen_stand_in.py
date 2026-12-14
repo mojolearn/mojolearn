@@ -11,7 +11,11 @@ Writes ONE Mojo library root: the hand-written engine src/capi/tests/stand_in/st
   * at its end: `_stand_in_table_fill`, the stand-in's tables as rows (the canned words, the method table, the stub.*
     functions with their outputs and canned RESULT fields, the named groups and the sized answers, all from
     src/capi/tests/stand_in/canned.json; then every schema function the stand-in answers, with its arrays and declared
-    outputs, from src/capi/tests/stand_in/expected_calls.json), and one refusing export per header function the engine
+    outputs, from src/capi/tests/stand_in/expected_calls.json); THE EXPORT SHELLS from the header's argument counts
+    (a header function the engine answers by `def _raising_<name>(...) raises -> Int` gets the `@export` shell that
+    calls it and keeps a raised text as the refusal; src/capi/tests/stand_in/shells.json names the ones that forward
+    every argument to a core function, "forward", or answer a word, "constant"); and one refusing export per header
+    function the engine
     does not define (its exact argument count; it answers the canned "unanswered" words naming it), so a C function
     added to the header is never missing from the library.
 Nothing here is checked in: the file is written into the build's staging directory each build, so there is no copy to
@@ -35,6 +39,7 @@ HEADER = os.path.join(ROOT, "src", "capi", "mojolearn_core.h")
 ENGINE = os.path.join(ROOT, "src", "capi", "tests", "stand_in", "stand_in.mojo")
 CANNED = os.path.join(ROOT, "src", "capi", "tests", "stand_in", "canned.json")
 EXPECTED = os.path.join(ROOT, "src", "capi", "tests", "stand_in", "expected_calls.json")
+SHELLS = os.path.join(ROOT, "src", "capi", "tests", "stand_in", "shells.json")
 WORDS_MARK = "# @stand-in-generated-header-words"
 TABLES_MARK = "# @stand-in-generated-tables"
 
@@ -43,6 +48,7 @@ _DEFINE = re.compile(r"^#define[ \t]+MOJOLEARN_(\w+)[ \t]+(-?\d+)\b(?!\.)", re.M
 _DECL = re.compile(r"^int64_t\s+(mojolearn_\w+)\s*\(([^;{]*?)\)\s*;", re.M | re.S)
 _INCLUDE = re.compile(r'^#include\s+"([\w.]+\.h)"', re.M)
 _DEFINED = re.compile(r"^def\s+((?:mojolearn|stub)_\w+)\s*\(", re.M)
+_RAISING = re.compile(r"^def\s+_raising_(mojolearn_\w+)\s*\(", re.M)
 _H_USED = re.compile(r"\bH_([A-Z0-9_]+)\b")
 #: the value kind flag words (not kinds)
 KIND_FLAGS = ("VALUE_STRIDED", "VALUE_BOOLS", "VALUE_LENT", "VALUE_BASE1", "VALUE_UNTYPED")
@@ -279,6 +285,35 @@ def word_lines(words):
     return out
 
 
+def shell_lines(headers, raising, shells):
+    """THE EXPORT SHELLS, from the header: each C function's `@export` signature (its argument count) and body, so no
+    shell is hand-written. A function the engine answers by `def _raising_<name>(...) raises -> Int` gets the shell
+    that calls it and keeps a raised text as the thread's refusal; one of shells.json's "forward" calls that core
+    function with every argument; one of its "constant" answers that word."""
+    count = dict(headers)
+    out = ["", "", "# ---- GENERATED: the export shells of the header functions the engine answers (shells.json and the"
+           " _raising_ bodies)"]
+    for name in [n for n, _c in headers if n in raising or n in shells["forward"] or n in shells["constant"]]:
+        n = count[name]
+        params = ", ".join("a%d: Int" % k for k in range(n))
+        args = ", ".join("a%d" % k for k in range(n))
+        out += ["", "", "@export", "def %s(%s) abi(\"C\") -> Int:" % (name, params)]
+        if name in raising:
+            out += ["    try:", "        return _raising_%s(%s)" % (name, args), "    except error:",
+                    "        return _fail(CAPI_REFUSED, String(error))"]
+        elif name in shells["forward"]:
+            out += ["    return %s(%s)" % (shells["forward"][name], args)]
+        else:
+            out += ["    return %s" % shells["constant"][name]]
+    return out
+
+
+def load_shells(path):
+    with open(path, encoding="utf-8") as fh:
+        data = json.load(fh)
+    return {"forward": dict(data.get("forward") or {}), "constant": dict(data.get("constant") or {})}
+
+
 def export_lines(headers, defined):
     out = ["", "", "# ---- GENERATED: every header function the engine does not answer, refused by name", "",
            "def _unanswered(name: String) -> Int:",
@@ -295,7 +330,8 @@ def export_lines(headers, defined):
     return out + [""]
 
 
-def build(header, engine, canned_path, expected_path):
+def build(header, engine, canned_path, expected_path, shells_path=None):
+    shells = load_shells(shells_path or SHELLS)
     words = defines(header)
     rows = Rows(words)
     with open(engine, encoding="utf-8") as fh:
@@ -315,13 +351,25 @@ def build(header, engine, canned_path, expected_path):
     stray = sorted(d for d in defined if d.startswith("mojolearn_") and d not in declared)
     if stray:
         raise Problem("the engine exports functions the header does not declare: " + ", ".join(stray))
+    raising = set(_RAISING.findall(text))
+    shelled = raising | set(shells["forward"]) | set(shells["constant"])
+    unknown = sorted(shelled - declared)
+    if unknown:
+        raise Problem("a shell (shells.json or a _raising_ body) for functions the header does not declare: "
+                      + ", ".join(unknown))
+    twice = sorted((defined & shelled) | (raising & (set(shells["forward"]) | set(shells["constant"])))
+                   | (set(shells["forward"]) & set(shells["constant"])))
+    if twice:
+        raise Problem("functions answered twice (an engine export, a _raising_ body, shells.json): " + ", ".join(twice))
+    defined = defined | shelled
     lines = text.split("\n")
     out = []
     for line in lines:
         if line.startswith(WORDS_MARK):
             out += word_lines(words)
         elif line.startswith(TABLES_MARK):
-            out += table_rows(rows, canned, expected) + export_lines(headers, defined)
+            out += (table_rows(rows, canned, expected) + shell_lines(headers, raising, shells)
+                    + export_lines(headers, defined))
         else:
             out.append(line)
     summary = ("%d header words, %d header functions (%d answered by the engine, %d refused by name), %d canned "
@@ -337,11 +385,12 @@ def main(argv=None):
     ap.add_argument("--engine", default=ENGINE)
     ap.add_argument("--canned", default=CANNED)
     ap.add_argument("--expected", default=EXPECTED)
+    ap.add_argument("--shells", default=SHELLS)
     ap.add_argument("--out")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
     try:
-        text, summary = build(a.header, a.engine, a.canned, a.expected)
+        text, summary = build(a.header, a.engine, a.canned, a.expected, a.shells)
     except (Problem, OSError, ValueError, KeyError) as e:
         print("gen_stand_in: FAIL: %s" % e)
         return 1

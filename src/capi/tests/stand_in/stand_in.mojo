@@ -1215,30 +1215,17 @@ def _construct(what: String, name: Int, cls_in: String, n: Int, keys: Int, kinds
 # ---- info
 
 
-@export
-def mojolearn_core_abi_version() abi("C") -> Int:
-    return CAPI_ABI_VERSION
+# (the export shells, `@export def mojolearn_<name>(...) abi("C") -> Int`, are written by tools/ops/gen_stand_in.py from
+# the header: a `_raising_mojolearn_<name>` body below gets the shell that keeps a raised text as the refusal; the
+# shells that are only a call or a word are named in shells.json)
 
 
-@export
-def mojolearn_core_schema_hash() abi("C") -> Int:
-    return SCHEMA_HASH
+def _raising_mojolearn_core_version(buf: Int, cap: Int, length: Int) raises -> Int:
+    return _text_out("mojolearn_core_version", _words("version"), buf, cap, length)
 
 
-@export
-def mojolearn_core_version(buf: Int, cap: Int, length: Int) abi("C") -> Int:
-    try:
-        return _text_out("mojolearn_core_version", _words("version"), buf, cap, length)
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
-
-
-@export
-def mojolearn_core_citation(buf: Int, cap: Int, length: Int) abi("C") -> Int:
-    try:
-        return _text_out("mojolearn_core_citation", _words("citation"), buf, cap, length)
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+def _raising_mojolearn_core_citation(buf: Int, cap: Int, length: Int) raises -> Int:
+    return _text_out("mojolearn_core_citation", _words("citation"), buf, cap, length)
 
 
 @export
@@ -1260,11 +1247,6 @@ def mojolearn_member_route_check(family: Int, device: Int, mode: Int) abi("C") -
 
 
 @export
-def mojolearn_estimator_count() abi("C") -> Int:
-    return 0
-
-
-@export
 def mojolearn_estimator_describe(name: Int, family: Int, kind: Int, n_params: Int) abi("C") -> Int:
     """Any class name: the stand-in's one family, kind 0, no described parameters."""
     if name == 0:
@@ -1275,13 +1257,7 @@ def mojolearn_estimator_describe(name: Int, family: Int, kind: Int, n_params: In
     return CAPI_OK
 
 
-@export
-def mojolearn_core_last_error(buf: Int, cap: Int) abi("C") -> Int:
-    return last_error_get(buf, cap)
-
-
-@export
-def mojolearn_core_last_error_result(result: Int) abi("C") -> Int:
+def _raising_mojolearn_core_last_error_result(result: Int) raises -> Int:
     """The calling thread's last refusal as a RESULT, by the core's one rule (core/refusal_result.mojo)."""
     if result == 0:
         return CAPI_ARGUMENTS  # (no text stored: the thread's refusal stays the one asked about)
@@ -1293,11 +1269,8 @@ def mojolearn_core_last_error_result(result: Int) abi("C") -> Int:
     _ = last_error_get(Int(buf.unsafe_ptr()), length + 1)
     var text = _c_text(Int(buf.unsafe_ptr()))
     _ = len(buf)  # read through its address above (AGENTS.md part 6)
-    try:
-        _put(result, result_mint(-1, refusal_result_fields(text)))
-        return CAPI_OK
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+    _put(result, result_mint(-1, refusal_result_fields(text)))
+    return CAPI_OK
 
 
 # ---- the records a test reads by name (not header functions)
@@ -1410,114 +1383,82 @@ def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
     return CAPI_OK
 
 
-@export
-def mojolearn_member_held(state: Int, held: Int) abi("C") -> Int:
+def _raising_mojolearn_member_held(state: Int, held: Int) raises -> Int:
     if held == 0:
         return _fail(CAPI_ARGUMENTS, "mojolearn_member_held: held must not be NULL")
-    try:
-        _put(held, 1 if _live(state) else 0)
-        return CAPI_OK
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+    _put(held, 1 if _live(state) else 0)
+    return CAPI_OK
 
 
-@export
-def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: Int, modes: Int) abi("C") -> Int:
+def _raising_mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: Int, modes: Int) raises -> Int:
     if mask == 0 and devices == 0 and modes == 0:
         return _fail(CAPI_ARGUMENTS, "mojolearn_member_capabilities: mask, devices and modes must not all be NULL")
-    try:
-        if state != 0 and not _live(state):
-            return _dead_state(state)
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+    if state != 0 and not _live(state):
+        return _dead_state(state)
     _put_if(mask, 0)
     _put_if(devices, 1 << H_DEVICE_CPU)
     _put_if(modes, (1 << H_MODE_IDENTICAL) | (1 << H_MODE_FAST))
     return CAPI_OK
 
 
-@export
-def mojolearn_member_used(family: Int, state: Int, device: Int, vendor: Int, mode: Int) abi("C") -> Int:
-    try:
-        if not _live(state):
-            return _dead_state(state)
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+def _raising_mojolearn_member_used(family: Int, state: Int, device: Int, vendor: Int, mode: Int) raises -> Int:
+    if not _live(state):
+        return _dead_state(state)
     return mojolearn_core_column(device, vendor, mode)
 
 
-@export
-def mojolearn_member_shape(family: Int, state: Int, features: Int, outputs: Int, classes: Int) abi("C") -> Int:
+def _raising_mojolearn_member_shape(family: Int, state: Int, features: Int, outputs: Int, classes: Int) raises -> Int:
     """A fitted state's shape: the last fit's X columns, y's columns (1 for a vector), no classes; an unfitted state
     refused in the canned NotFittedError words. A canned form: nothing is learned."""
-    try:
-        var slot = _stand_in()
-        var word = _lock_word(slot)
-        shared_slot_lock(word)
-        var s = _state_live(slot, state)
-        var fitted = s >= 0 and slot[].states[s].fitted
-        var f = slot[].states[s].features if s >= 0 else 0
-        var o = slot[].states[s].outputs if s >= 0 else 0
-        var cls = slot[].states[s].cls.copy() if s >= 0 else String("")
-        shared_slot_unlock(word)
-        if s < 0:
-            return _dead_state(state)
-        if not fitted:
-            return _fail(CAPI_REFUSED, _words("not_fitted").replace("{class}", cls))
-        _put_if(features, f)
-        _put_if(outputs, o)
-        _put_if(classes, 0)
-        return CAPI_OK
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+    var slot = _stand_in()
+    var word = _lock_word(slot)
+    shared_slot_lock(word)
+    var s = _state_live(slot, state)
+    var fitted = s >= 0 and slot[].states[s].fitted
+    var f = slot[].states[s].features if s >= 0 else 0
+    var o = slot[].states[s].outputs if s >= 0 else 0
+    var cls = slot[].states[s].cls.copy() if s >= 0 else String("")
+    shared_slot_unlock(word)
+    if s < 0:
+        return _dead_state(state)
+    if not fitted:
+        return _fail(CAPI_REFUSED, _words("not_fitted").replace("{class}", cls))
+    _put_if(features, f)
+    _put_if(outputs, o)
+    _put_if(classes, 0)
+    return CAPI_OK
 
 
-@export
-def mojolearn_estimator_class(state: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
-    try:
-        return _text_out("mojolearn_estimator_class", _state_class(state), buf, cap, length)
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+def _raising_mojolearn_estimator_class(state: Int, buf: Int, cap: Int, length: Int) raises -> Int:
+    return _text_out("mojolearn_estimator_class", _state_class(state), buf, cap, length)
 
 
-@export
-def mojolearn_estimator_index_base(state: Int, base: Int) abi("C") -> Int:
+def _raising_mojolearn_estimator_index_base(state: Int, base: Int) raises -> Int:
     """A live state's index base, 0 or 1 (the stand-in writes no positions, so it keeps nothing)."""
-    try:
-        if not _live(state):
-            return _dead_state(state)
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+    if not _live(state):
+        return _dead_state(state)
     if base != 0 and base != 1:
         return _fail(CAPI_REFUSED, "ValueError: mojolearn_estimator_index_base: base must be 0 or 1, got " + String(base))
     return CAPI_OK
 
 
-@export
-def mojolearn_estimator_closed_text(estimator: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
-    try:
-        var text = _words("closed").replace("{class}", _c_text(estimator) if estimator != 0 else String("estimator"))
-        if buf == 0 and cap == -1:
-            _put_if(length, text.byte_length())
-            return _fail(CAPI_REFUSED, text^)
-        return _text_out("mojolearn_estimator_closed_text", text, buf, cap, length)
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+def _raising_mojolearn_estimator_closed_text(estimator: Int, buf: Int, cap: Int, length: Int) raises -> Int:
+    var text = _words("closed").replace("{class}", _c_text(estimator) if estimator != 0 else String("estimator"))
+    if buf == 0 and cap == -1:
+        _put_if(length, text.byte_length())
+        return _fail(CAPI_REFUSED, text^)
+    return _text_out("mojolearn_estimator_closed_text", text, buf, cap, length)
 
 
-@export
-def mojolearn_estimator_notice(family: Int, state: Int, index: Int, buf: Int, cap: Int, length: Int, category: Int,
-                               count: Int) abi("C") -> Int:
+def _raising_mojolearn_estimator_notice(family: Int, state: Int, index: Int, buf: Int, cap: Int, length: Int,
+                                        category: Int, count: Int) raises -> Int:
     """The warnings a fit left: the stand-in fits nothing, so a state has none (index -1 answers *count 0)."""
     _put_if(count, 0)
     _put_if(length, 0)
     _put_if(category, 0)
     if index < 0:
         return CAPI_OK
-    try:
-        return _fail(CAPI_REFUSED, _words("no_warning").replace("{index}", String(index)))
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+    return _fail(CAPI_REFUSED, _words("no_warning").replace("{index}", String(index)))
 
 
 @export
@@ -2075,25 +2016,16 @@ def mojolearn_state_load(bytes: Int, length: Int, device: Int, expected: Int, fa
     return _file_load(String("state_load"), bytes, length, expected, family, state)
 
 
-@export
-def mojolearn_model_format(bytes: Int, length: Int, buf: Int, cap: Int, len_out: Int) abi("C") -> Int:
-    try:
-        _ = _file_class(bytes, length)
-        return _text_out("mojolearn_model_format", _words("file_format"), buf, cap, len_out)
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+def _raising_mojolearn_model_format(bytes: Int, length: Int, buf: Int, cap: Int, len_out: Int) raises -> Int:
+    _ = _file_class(bytes, length)
+    return _text_out("mojolearn_model_format", _words("file_format"), buf, cap, len_out)
 
 
-@export
-def mojolearn_state_class(bytes: Int, length: Int, buf: Int, cap: Int, length_out: Int) abi("C") -> Int:
-    try:
-        return _text_out("mojolearn_state_class", _file_class(bytes, length), buf, cap, length_out)
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+def _raising_mojolearn_state_class(bytes: Int, length: Int, buf: Int, cap: Int, length_out: Int) raises -> Int:
+    return _text_out("mojolearn_state_class", _file_class(bytes, length), buf, cap, length_out)
 
 
-@export
-def mojolearn_device_word(device: Int, is_text: Int, word: Int) abi("C") -> Int:
+def _raising_mojolearn_device_word(device: Int, is_text: Int, word: Int) raises -> Int:
     """`device` as the core's device word (NULL: DEFAULT; 'gpu', 'cpu'); any other refused in the canned words."""
     if word == 0:
         return _fail(CAPI_REFUSED, "ValueError: mojolearn_device_word: word is NULL")
@@ -2110,113 +2042,57 @@ def mojolearn_device_word(device: Int, is_text: Int, word: Int) abi("C") -> Int:
     var shown = text.copy()
     if is_text != 0:
         shown = "'" + text + "'"
-    try:
-        return _fail(CAPI_REFUSED, _words("device_refused").replace("{device}", shown))
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+    return _fail(CAPI_REFUSED, _words("device_refused").replace("{device}", shown))
 
 
 # ---- the verify's forms: a canned two-lane report (its second lane DIFFERS under the tamper flag), one coverage row
 
 
-@export
-def mojolearn_verify_find(name: Int, lane: Int) abi("C") -> Int:
+def _raising_mojolearn_verify_find(name: Int, lane: Int) raises -> Int:
     """The lane of a verify test by name, as the canned report names them (words verify_lane_0, verify_lane_1); any
     other name refused in the core's KeyError form. Records 'verify_find <name>', so a forms case checks that an
     adapter's verify passes the test's name as given."""
     if name == 0 or lane == 0:
         return _fail(CAPI_ARGUMENTS, "mojolearn_verify_find: name and lane must not be NULL")
-    try:
-        var text = _c_text(name)
-        var record = "verify_find " + text + "\n"
-        _keep(_LAST, record)
-        _keep(_MEMBER, record)
-        if text == _words("verify_lane_0"):
-            _put(lane, 0)
-        elif text == _words("verify_lane_1"):
-            _put(lane, 1)
-        else:
-            return _fail(CAPI_REFUSED, _words("verify_no_test").replace("{name}", text))
-        return CAPI_OK
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+    var text = _c_text(name)
+    var record = "verify_find " + text + "\n"
+    _keep(_LAST, record)
+    _keep(_MEMBER, record)
+    if text == _words("verify_lane_0"):
+        _put(lane, 0)
+    elif text == _words("verify_lane_1"):
+        _put(lane, 1)
+    else:
+        return _fail(CAPI_REFUSED, _words("verify_no_test").replace("{name}", text))
+    return CAPI_OK
 
 
-@export
-def mojolearn_verify_run(lane: Int, flags: Int, result: Int) abi("C") -> Int:
+def _raising_mojolearn_verify_run(lane: Int, flags: Int, result: Int) raises -> Int:
     if result == 0:
         return _fail(CAPI_ARGUMENTS, "mojolearn_verify_run: result must not be NULL")
     _put(result, 0)
-    try:
-        var record = "verify_run lane=" + String(lane) + " flags=" + String(flags) + "\n"
-        _keep(_LAST, record)
-        _keep(_MEMBER, record)
-        if flags != 0 and flags != H_VERIFY_FLAG_TAMPER:
-            return _fail(CAPI_REFUSED, _words("verify_bad_flag").replace("{flags}", String(flags)))
-        _put(result, result_mint(-1, _group(String("verify_run_tamper") if flags == H_VERIFY_FLAG_TAMPER
-                                            else String("verify_run"))))
-        return CAPI_OK
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+    var record = "verify_run lane=" + String(lane) + " flags=" + String(flags) + "\n"
+    _keep(_LAST, record)
+    _keep(_MEMBER, record)
+    if flags != 0 and flags != H_VERIFY_FLAG_TAMPER:
+        return _fail(CAPI_REFUSED, _words("verify_bad_flag").replace("{flags}", String(flags)))
+    _put(result, result_mint(-1, _group(String("verify_run_tamper") if flags == H_VERIFY_FLAG_TAMPER
+                                        else String("verify_run"))))
+    return CAPI_OK
 
 
-@export
-def mojolearn_verify_coverage(result: Int) abi("C") -> Int:
+def _raising_mojolearn_verify_coverage(result: Int) raises -> Int:
     if result == 0:
         return _fail(CAPI_ARGUMENTS, "mojolearn_verify_coverage: result must not be NULL")
     _put(result, 0)
-    try:
-        _keep(_LAST, String("verify_coverage\n"))
-        _keep(_MEMBER, String("verify_coverage\n"))
-        _put(result, result_mint(-1, _group(String("verify_coverage"))))
-        return CAPI_OK
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+    _keep(_LAST, String("verify_coverage\n"))
+    _keep(_MEMBER, String("verify_coverage\n"))
+    _put(result, result_mint(-1, _group(String("verify_coverage"))))
+    return CAPI_OK
 
 
-# ---- the RESULT readers: the C library's own bodies (capi/result_c.mojo) over the core's store
-
-
-@export
-def mojolearn_result_get(result: Int, name: Int, dst: Int, dst_bytes: Int, dst_dtype: Int, rows: Int, cols: Int,
-                         dtype: Int) abi("C") -> Int:
-    return result_c_get(result, name, dst, dst_bytes, dst_dtype, rows, cols, dtype)
-
-
-@export
-def mojolearn_result_shape(result: Int, name: Int, rank: Int, shape: Int) abi("C") -> Int:
-    return result_c_shape(result, name, rank, shape)
-
-
-@export
-def mojolearn_result_count(result: Int, count: Int) abi("C") -> Int:
-    return result_c_count(result, count)
-
-
-@export
-def mojolearn_result_name(result: Int, index: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
-    return result_c_name(result, index, buf, cap, length)
-
-
-@export
-def mojolearn_result_form(result: Int, form: Int) abi("C") -> Int:
-    return result_c_form(result, form)
-
-
-@export
-def mojolearn_result_fields(result: Int, words: Int, n_fields: Int, names: Int, names_cap: Int,
-                            names_length: Int) abi("C") -> Int:
-    return result_c_fields(result, words, n_fields, names, names_cap, names_length)
-
-
-@export
-def mojolearn_result_read(result: Int, form: Int, words: Int, n_fields: Int, names: Int, names_cap: Int) abi("C") -> Int:
-    return result_c_read(result, form, words, n_fields, names, names_cap)
-
-
-@export
-def mojolearn_result_notice(result: Int, index: Int, category: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
-    return result_c_notice(result, index, category, buf, cap, length)
+# ---- the RESULT readers: the C library's own bodies (capi/result_c.mojo) over the core's store, their shells
+# generated (shells.json "forward")
 
 
 @export
@@ -2273,91 +2149,71 @@ def mojolearn_function_count() abi("C") -> Int:
         return 0
 
 
-@export
-def mojolearn_function_name(index: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
-    try:
-        var slot = _stand_in()
-        if index < 0 or index >= len(slot[].table.functions):
-            return _bad_function(index, len(slot[].table.functions))
-        return _text_out("mojolearn_function_name", slot[].table.functions[index].path, buf, cap, length)
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+def _raising_mojolearn_function_name(index: Int, buf: Int, cap: Int, length: Int) raises -> Int:
+    var slot = _stand_in()
+    if index < 0 or index >= len(slot[].table.functions):
+        return _bad_function(index, len(slot[].table.functions))
+    return _text_out("mojolearn_function_name", slot[].table.functions[index].path, buf, cap, length)
 
 
-@export
-def mojolearn_function_find(name: Int, function: Int) abi("C") -> Int:
+def _raising_mojolearn_function_find(name: Int, function: Int) raises -> Int:
     if name == 0 or function == 0:
         return _fail(CAPI_ARGUMENTS, "mojolearn_function_find: name and function must not be NULL")
-    try:
-        var slot = _stand_in()
-        var path = _c_text(name)
-        for i in range(len(slot[].table.functions)):  # small-loop(the directory: the stub's and the typed cases')
-            if slot[].table.functions[i].path == path:
-                _put(function, i)
-                return CAPI_OK
-        return _fail(CAPI_REFUSED, _words("no_function").replace("{name}", path))
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+    var slot = _stand_in()
+    var path = _c_text(name)
+    for i in range(len(slot[].table.functions)):  # small-loop(the directory: the stub's and the typed cases')
+        if slot[].table.functions[i].path == path:
+            _put(function, i)
+            return CAPI_OK
+    return _fail(CAPI_REFUSED, _words("no_function").replace("{name}", path))
 
 
-@export
-def mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_outputs: Int, devices: Int, modes: Int,
-                                flags: Int) abi("C") -> Int:
-    try:
-        var slot = _stand_in()
-        if function < 0 or function >= len(slot[].table.functions):
-            return _bad_function(function, len(slot[].table.functions))
-        ref f = slot[].table.functions[function]
-        _put_if(n_params, 0)
-        _put_if(n_arrays, len(f.array_names))
-        _put_if(n_outputs, len(f.outputs))
-        _put_if(devices, 1 << H_DEVICE_CPU)
-        _put_if(modes, (1 << H_MODE_IDENTICAL) | (1 << H_MODE_FAST))
-        _put_if(flags, 0)
-        return CAPI_OK
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+def _raising_mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_outputs: Int, devices: Int,
+                                         modes: Int, flags: Int) raises -> Int:
+    var slot = _stand_in()
+    if function < 0 or function >= len(slot[].table.functions):
+        return _bad_function(function, len(slot[].table.functions))
+    ref f = slot[].table.functions[function]
+    _put_if(n_params, 0)
+    _put_if(n_arrays, len(f.array_names))
+    _put_if(n_outputs, len(f.outputs))
+    _put_if(devices, 1 << H_DEVICE_CPU)
+    _put_if(modes, (1 << H_MODE_IDENTICAL) | (1 << H_MODE_FAST))
+    _put_if(flags, 0)
+    return CAPI_OK
 
 
-@export
-def mojolearn_function_array(function: Int, index: Int, name_buf: Int, cap: Int, dtypes: Int, rank: Int,
-                             optional: Int) abi("C") -> Int:
-    try:
-        var slot = _stand_in()
-        if function < 0 or function >= len(slot[].table.functions):
-            return _bad_function(function, len(slot[].table.functions))
-        ref f = slot[].table.functions[function]
-        if index < 0 or index >= len(f.array_names):
-            return _fail(CAPI_ARGUMENTS, "mojolearn_function_array: index " + String(index) + " is not an array of "
-                + f.path)
-        _put_if(dtypes, 0x7FFFFFFF)
-        _put_if(rank, H_FUNCTION_RANK_ANY)
-        _put_if(optional, 1 if f.array_optional[index] else 0)
-        if name_buf != 0 and cap > f.array_names[index].byte_length():
-            _ = _text_out("mojolearn_function_array", f.array_names[index], name_buf, cap, 0)
-        return CAPI_OK
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+def _raising_mojolearn_function_array(function: Int, index: Int, name_buf: Int, cap: Int, dtypes: Int, rank: Int,
+                                      optional: Int) raises -> Int:
+    var slot = _stand_in()
+    if function < 0 or function >= len(slot[].table.functions):
+        return _bad_function(function, len(slot[].table.functions))
+    ref f = slot[].table.functions[function]
+    if index < 0 or index >= len(f.array_names):
+        return _fail(CAPI_ARGUMENTS, "mojolearn_function_array: index " + String(index) + " is not an array of "
+            + f.path)
+    _put_if(dtypes, 0x7FFFFFFF)
+    _put_if(rank, H_FUNCTION_RANK_ANY)
+    _put_if(optional, 1 if f.array_optional[index] else 0)
+    if name_buf != 0 and cap > f.array_names[index].byte_length():
+        _ = _text_out("mojolearn_function_array", f.array_names[index], name_buf, cap, 0)
+    return CAPI_OK
 
 
-@export
-def mojolearn_function_output(function: Int, index: Int, name_buf: Int, cap: Int, length: Int, kind: Int, dtype: Int,
-                              rank: Int) abi("C") -> Int:
-    try:
-        var slot = _stand_in()
-        if function < 0 or function >= len(slot[].table.functions):
-            return _bad_function(function, len(slot[].table.functions))
-        ref f = slot[].table.functions[function]
-        if index < 0 or index >= len(f.outputs):
-            return _fail(CAPI_ARGUMENTS, "mojolearn_function_output: index " + String(index) + " is not an output of "
-                + f.path)
-        ref o = f.outputs[index]
-        _put_if(kind, o.kind)
-        _put_if(dtype, o.dtype)
-        _put_if(rank, o.rank)
-        return _text_out("mojolearn_function_output", o.name, name_buf, cap, length)
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+def _raising_mojolearn_function_output(function: Int, index: Int, name_buf: Int, cap: Int, length: Int, kind: Int,
+                                       dtype: Int, rank: Int) raises -> Int:
+    var slot = _stand_in()
+    if function < 0 or function >= len(slot[].table.functions):
+        return _bad_function(function, len(slot[].table.functions))
+    ref f = slot[].table.functions[function]
+    if index < 0 or index >= len(f.outputs):
+        return _fail(CAPI_ARGUMENTS, "mojolearn_function_output: index " + String(index) + " is not an output of "
+            + f.path)
+    ref o = f.outputs[index]
+    _put_if(kind, o.kind)
+    _put_if(dtype, o.dtype)
+    _put_if(rank, o.rank)
+    return _text_out("mojolearn_function_output", o.name, name_buf, cap, length)
 
 
 def _size_outputs(f: _Function, dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int, dst_forms: Int):
@@ -2381,33 +2237,26 @@ def _size_outputs(f: _Function, dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int
                 s[8 * k + a] = Int64(e)
 
 
-@export
-def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
-                               tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, ranks: Int, shapes: Int,
-                               dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int) abi("C") -> Int:
-    try:
-        var slot = _stand_in()
-        if function < 0 or function >= len(slot[].table.functions):
-            return _bad_function(function, len(slot[].table.functions))
-        if dst_ranks == 0 or dst_shapes == 0 or dst_dtypes == 0:
-            return _fail(CAPI_ARGUMENTS, "mojolearn_function_outputs: dst_ranks, dst_shapes and dst_dtypes must not be "
-                + "NULL")
-        _size_outputs(slot[].table.functions[function], dst_ranks, dst_shapes, dst_dtypes, 0)
-        return CAPI_OK
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+def _raising_mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int,
+                                        texts: Int, tuples: Int, handles: Int, n_arrays: Int, array_keys: Int,
+                                        ranks: Int, shapes: Int, dst_ranks: Int, dst_shapes: Int,
+                                        dst_dtypes: Int) raises -> Int:
+    var slot = _stand_in()
+    if function < 0 or function >= len(slot[].table.functions):
+        return _bad_function(function, len(slot[].table.functions))
+    if dst_ranks == 0 or dst_shapes == 0 or dst_dtypes == 0:
+        return _fail(CAPI_ARGUMENTS, "mojolearn_function_outputs: dst_ranks, dst_shapes and dst_dtypes must not be "
+            + "NULL")
+    _size_outputs(slot[].table.functions[function], dst_ranks, dst_shapes, dst_dtypes, 0)
+    return CAPI_OK
 
 
-@export
-def mojolearn_function_output_dtypes(function: Int, n_arrays: Int, array_keys: Int, array_dtypes: Int, n_dst: Int,
-                                     dst_dtypes: Int) abi("C") -> Int:
-    try:
-        var slot = _stand_in()
-        if function < 0 or function >= len(slot[].table.functions):
-            return _bad_function(function, len(slot[].table.functions))
-        return CAPI_OK
-    except error:
-        return _fail(CAPI_REFUSED, String(error))
+def _raising_mojolearn_function_output_dtypes(function: Int, n_arrays: Int, array_keys: Int, array_dtypes: Int,
+                                              n_dst: Int, dst_dtypes: Int) raises -> Int:
+    var slot = _stand_in()
+    if function < 0 or function >= len(slot[].table.functions):
+        return _bad_function(function, len(slot[].table.functions))
+    return CAPI_OK
 
 
 @export
