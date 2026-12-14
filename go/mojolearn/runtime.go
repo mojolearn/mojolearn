@@ -4483,7 +4483,8 @@ func (m *Model) RuntimeNumericMode() (string, error) {
 	return "fast", nil
 }
 
-// RuntimeVendor returns the vendor the model runs on, "cpu", "metal", "cuda" or "hip" (Python's vendor_used();
+// RuntimeVendor returns the vendor the model runs on, "cpu", "metal", "cuda" or "hip" ("unknown" for a code this
+// package's manifest does not name) (Python's vendor_used();
 // mojolearn_member_used, ABI 10). It needs no fit.
 func (m *Model) RuntimeVendor() (string, error) {
 	vendor, _, err := m.used()
