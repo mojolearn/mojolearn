@@ -617,7 +617,7 @@ def portable_powf(x: Float32, p: Float32) -> Float32:
 
 
 def portable_exp64(x: Float64) -> Float64:
-    """HOST-ONLY (no float64 on device, `mojolearn-hardware-limits`): `exp` for Float64 as one arithmetic, for the PROBABILITY LINKS -- the sigmoid/softmax CatBoost computes in double (`eval_processing.h:186-226`) and this implementation's `one_vs_all_probabilities` / `multiclass_probabilities` / the Python wrapper's Logloss sigmoid mirror."""
+    """Host and NVIDIA / AMD device (explicit fma and pinned products only; Metal has no float64, so never in an Apple kernel: there `sf64_exp`): `exp` for Float64 as one arithmetic, for the PROBABILITY LINKS -- the sigmoid/softmax CatBoost computes in double (`eval_processing.h:186-226`) and this implementation's `one_vs_all_probabilities` / `multiclass_probabilities` / the Python wrapper's Logloss sigmoid mirror."""
     from std.math import floor, fma
     from std.memory import bitcast
 
@@ -631,10 +631,18 @@ def portable_exp64(x: Float64) -> Float64:
     var k = floor(fma(x, 1.4426950408889634, 0.5))
     var r = fma(k, -6.93145751953125e-1, x)
     r = fma(k, -1.42860682030941723212e-6, r)
-    var xx = r * r
+    # EVERY PRODUCT PINNED (contraction census, lane w96-numerics, 2026-12-14; box job cpc1-0018). The bare
+    # `px * r` fed `qx - px` and the final power-of-two scalings fed every caller's `exp(..) + c`: the x86-64 /
+    # arm64 compiler could fuse them (host sites glmm_eval, nlme_free_*, cox_*, AftSteps.sums, PlattHost.value, the
+    # seq_wide float64 closures), so the host column's exp rested on the compiler while the device twin
+    # (core/d64_words.mojo `_dev_exp64`, now this function) pinned every product. This is that sequence of
+    # correctly rounded operations, operation for operation, on every column. (libMojolearnMath's `mojolearn_exp`,
+    # tools/ops/portable_math/portable_math.c, is NOT this function: its first step `x*log2e + 0.5` rounds twice.)
+    # Bits change on the host column (onto the device columns' words).
+    var xx = pinned_mul_f64(r, r)
     var px = fma(1.26177193074810590878e-4, xx, 3.02994407707441961300e-2)
     px = fma(px, xx, 9.99999999999999999910e-1)
-    px = px * r
+    px = pinned_mul_f64(px, r)
     var qx = fma(3.00198505138664455042e-6, xx, 2.52448340349684104192e-3)
     qx = fma(qx, xx, 2.27265548208155028766e-1)
     qx = fma(qx, xx, 2.00000000000000000009e0)
@@ -643,8 +651,8 @@ def portable_exp64(x: Float64) -> Float64:
     var ki = Int(k)
     var k1 = ki >> 1
     var k2 = ki - k1
-    y = y * bitcast[DType.float64](UInt64(k1 + 1023) << 52)
-    y = y * bitcast[DType.float64](UInt64(k2 + 1023) << 52)
+    y = pinned_mul_f64(y, bitcast[DType.float64](UInt64(k1 + 1023) << 52))
+    y = pinned_mul_f64(y, bitcast[DType.float64](UInt64(k2 + 1023) << 52))
     return y
 
 
@@ -672,9 +680,15 @@ def portable_log64(x_in: Float64) -> Float64:
     var bits = bitcast[DType.uint64](x)
     if bits == UInt64(0x7FF0000000000000):
         return x  # +inf
+    # EVERY PRODUCT PINNED (contraction census, lane w96-numerics, 2026-12-14): `xm * xm` fed `z + c`, and
+    # `xm * (z*r / sq)` / `xm * (z*pp / qq)` fed the fma-then-add tail (LLVM folds `fma(a, b, x*q) + c` into
+    # `fma(a, b, fma(x, q, c))`), so the host column rested on the compiler's fusion while the device twin
+    # (core/d64_words.mojo `_dev_log64`, now this function) pinned every product. Same operations, same order, same
+    # constants as that twin and as libMojolearnMath's `mojolearn_log` (built -ffp-contract=off, every product
+    # rounded alone). Bits change on the host column (onto the device columns' words).
     var e = 0
     if (bits >> 52) == UInt64(0):
-        x = x * 18014398509481984.0
+        x = pinned_mul_f64(x, 18014398509481984.0)
         bits = bitcast[DType.uint64](x)
         e = -54
     e += Int((bits >> 52) & UInt64(0x7FF)) - 1022
@@ -693,13 +707,13 @@ def portable_log64(x_in: Float64) -> Float64:
             z = z - 0.5
             y = fma(0.5, m, 0.5)
         xm = z / y
-        z = xm * xm
+        z = pinned_mul_f64(xm, xm)
         var r = fma(-7.89580278884799154124e-1, z, 1.63866645699558079767e1)
         r = fma(r, z, -6.41409952958715622951e1)
         var sq = z + -3.56722798256324312549e1
         sq = fma(sq, z, 3.12093766372244180303e2)
         sq = fma(sq, z, -7.69691943550460008604e2)
-        z = xm * (z * r / sq)
+        z = pinned_mul_f64(xm, pinned_mul_f64(z, r) / sq)
         var ye = Float64(e)
         z = fma(ye, -2.121944400546905827679e-4, z)
         z = z + xm
@@ -710,7 +724,7 @@ def portable_log64(x_in: Float64) -> Float64:
         xm = fma(2.0, m, -1.0)
     else:
         xm = m - 1.0
-    z = xm * xm
+    z = pinned_mul_f64(xm, xm)
     var pp = fma(1.01875663804580931796e-4, xm, 4.97494994976747001425e-1)
     pp = fma(pp, xm, 4.70579119878881725854e0)
     pp = fma(pp, xm, 1.44989225341610930846e1)
@@ -721,7 +735,7 @@ def portable_log64(x_in: Float64) -> Float64:
     qq = fma(qq, xm, 8.29875266912776603211e1)
     qq = fma(qq, xm, 7.11544750618563894466e1)
     qq = fma(qq, xm, 2.31251620126765340583e1)
-    y = xm * (z * pp / qq)
+    y = pinned_mul_f64(xm, pinned_mul_f64(z, pp) / qq)
     var ye2 = Float64(e)
     y = fma(ye2, -2.121944400546905827679e-4, y)
     y = fma(z, -0.5, y)
@@ -755,8 +769,12 @@ def portable_log2_64(x_in: Float64) -> Float64:
     if bits == UInt64(0x7FF0000000000000):
         return x  # +inf
     var e = 0
+    # EVERY PRODUCT PINNED (contraction census, lane w96-numerics, 2026-12-14): `portable_log64`'s products, pinned
+    # the same way, and `y * LOG2EA` (it fed the fma-then-add tail). Same words as libMojolearnMath's
+    # `mojolearn_log2` (contraction off); the host column no longer rests on the compiler's fusion. Bits change on
+    # the host column wherever a product used to fuse.
     if (bits >> 52) == UInt64(0):
-        x = x * 18014398509481984.0
+        x = pinned_mul_f64(x, 18014398509481984.0)
         bits = bitcast[DType.uint64](x)
         e = -54
     e += Int((bits >> 52) & UInt64(0x7FF)) - 1022
@@ -779,13 +797,13 @@ def portable_log2_64(x_in: Float64) -> Float64:
             z = z - 0.5
             y = fma(0.5, m, 0.5)
         xm = z / y
-        z = xm * xm
+        z = pinned_mul_f64(xm, xm)
         var r = fma(-7.89580278884799154124e-1, z, 1.63866645699558079767e1)
         r = fma(r, z, -6.41409952958715622951e1)
         var sq = z + -3.56722798256324312549e1
         sq = fma(sq, z, 3.12093766372244180303e2)
         sq = fma(sq, z, -7.69691943550460008604e2)
-        y = xm * (z * r / sq)
+        y = pinned_mul_f64(xm, pinned_mul_f64(z, r) / sq)
     else:
         # `log2.c:190-215` -- log(1+xm) = xm - xm^2/2 + xm^3 P(xm)/Q(xm)
         if m < SQRTH:
@@ -793,7 +811,7 @@ def portable_log2_64(x_in: Float64) -> Float64:
             xm = fma(2.0, m, -1.0)
         else:
             xm = m - 1.0
-        z = xm * xm
+        z = pinned_mul_f64(xm, xm)
         var pp = fma(1.01875663804580931796e-4, xm, 4.97494994976747001425e-1)
         pp = fma(pp, xm, 4.70579119878881725854e0)
         pp = fma(pp, xm, 1.44989225341610930846e1)
@@ -804,13 +822,13 @@ def portable_log2_64(x_in: Float64) -> Float64:
         qq = fma(qq, xm, 8.29875266912776603211e1)
         qq = fma(qq, xm, 7.11544750618563894466e1)
         qq = fma(qq, xm, 2.31251620126765340583e1)
-        y = xm * (z * pp / qq)
+        y = pinned_mul_f64(xm, pinned_mul_f64(z, pp) / qq)
         y = fma(z, -0.5, y)
     # `log2.c:217-224` -- multiply the fraction's log by log2(e) as
     # (1 + LOG2EA), then add the base-2 exponent as an exact integer:
     #     z = y*LOG2EA; z += x*LOG2EA; z += y; z += x; z += e;
     # At a power of two xm == y == 0, so the result is exactly `e`.
-    var out = y * LOG2EA
+    var out = pinned_mul_f64(y, LOG2EA)
     out = fma(xm, LOG2EA, out)
     out = out + y
     out = out + xm
@@ -887,7 +905,8 @@ def portable_pow64(x: Float64, p: Float64) -> Float64:
     if p == Float64(-1):
         return Float64(1) / x
     if p == Float64(2):
-        return x * x
+        # pinned (lane w96-numerics, 2026-12-14): an inlined `x * x` would otherwise fuse into the caller's add
+        return pinned_mul_f64(x, x)
 
     # Integer powers of binary powers are exact, including overflow and
     # subnormal ties. This also avoids exp(log(2)*1024) rounding below inf.
@@ -911,7 +930,8 @@ def portable_pow64(x: Float64, p: Float64) -> Float64:
         return bitcast[DType.float64](sign | result_bits)
 
     var ax = bitcast[DType.float64](axb)
-    var power = p * portable_log64(ax)
+    # pinned (lane w96-numerics, 2026-12-14): `power` is the addend of the scaled branch's fma chain
+    var power = pinned_mul_f64(p, portable_log64(ax))
     var magnitude: Float64
     if power < Float64(-708):
         if power < Float64(-746):
@@ -922,7 +942,7 @@ def portable_pow64(x: Float64, p: Float64) -> Float64:
             # subnormal. Split ln(2) preserves the existing exp reduction.
             var shifted = fma(Float64(512), Float64(6.93145751953125e-1), power)
             shifted = fma(Float64(512), Float64(1.42860682030941723212e-6), shifted)
-            magnitude = portable_exp64(shifted) * bitcast[DType.float64](UInt64(511) << 52)
+            magnitude = pinned_mul_f64(portable_exp64(shifted), bitcast[DType.float64](UInt64(511) << 52))
     else:
         magnitude = portable_exp64(power)
     return bitcast[DType.float64](bitcast[DType.uint64](magnitude) | sign)
@@ -1708,6 +1728,8 @@ def i32_to_f32_pinned(v: Int32) -> Float32:
     int-to-float instruction rounds the same way on every vendor this tree
     ships to, and this spelling is what makes that a construction rather
     than a survey."""
+    from std.math import fma
+
     var neg = v < Int32(0)
     var wide = Int64(v)
     if neg:
@@ -1715,7 +1737,10 @@ def i32_to_f32_pinned(v: Int32) -> Float32:
     var mag = UInt32(wide)
     var hi = Float32(Int(mag >> UInt32(12)))
     var lo = Float32(Int(mag & UInt32(0xFFF)))
-    var r = hi * Float32(4096.0) + lo
+    # CONTRACTION CENSUS (lane w96-numerics, 2026-12-14; cpc1-0018 site gemm_int8_mma_tune via gemm/int8_seams.mojo):
+    # hi < 2^20 is an integer, so hi * 2^12 is exact and fused or not rounds the same exact sum once; the explicit
+    # fma (numerics_int15 `i64_to_f32_pinned`'s form) is the same word on every column and no compiler's choice.
+    var r = fma(hi, Float32(4096.0), lo)
     if neg:
         return -r
     return r

@@ -28,6 +28,7 @@ block gives: no conversion trusts a backend's `cast`.
 """
 
 from std.memory import bitcast
+from std.math import fma
 
 from checks.numerics import (
     f32_exponent,
@@ -155,7 +156,12 @@ def i64_to_f32_pinned(v: Int64) -> Float32:
         reduced = True
     var hi = Float32(Int32(mag >> UInt64(24)))
     var lo = Float32(Int32(mag & UInt64(0xFFFFFF)))
-    var r = hi * Float32(16777216.0) + lo
+    # CONTRACTION CENSUS (lane w96-numerics, 2026-12-14; box job cpc1-0018): `hi * 2^24 + lo` written bare was a
+    # site in every unit that inlines this (identical_gemm_int15_mma_kernel, int15_heads_kernel, the int15 host
+    # oracles): fused or not was the compiler's choice. hi < 2^24 is an integer (mag < 2^48 after the reduction),
+    # so hi * 2^24 is exact and both forms round the same exact sum once: the explicit fma (x_prep/markers.mojo
+    # `_f32`'s form) is the same word on every column (bits unchanged) and leaves the choice to no compiler.
+    var r = fma(hi, Float32(16777216.0), lo)
     if reduced:
         r = r * Float32(65536.0)
     if neg:

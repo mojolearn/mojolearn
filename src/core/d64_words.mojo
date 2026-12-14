@@ -25,8 +25,8 @@ THE PINS.
   `dsub`, so a sum of two products rounded once on the device and twice on the host. `dadd` / `dsub` stay
   plain: with every product pinned there is no multiply left for them to fuse with.
 - `dexp` / `dlog` are `portable_exp64` / `portable_log64` on the host (through `identical_exp64` / `identical_log64`,
-  the `identical` tier), `_dev_exp64` / `_dev_log64` below on NVIDIA / AMD (those functions statement for statement,
-  every product pinned) and `sf64_exp` / `sf64_log` on Apple, which are those functions over the integer operations.
+  the `identical` tier), `_dev_exp64` / `_dev_log64` below on NVIDIA / AMD (forwards to those same functions, every
+  product pinned, one body since 2026-12-14) and `sf64_exp` / `sf64_log` on Apple, which are those functions over the integer operations.
 - `dsqrt` and `dpow` take the integer spelling in every kernel (`sf64_sqrt`, `sf64_pow`), IEEE `sqrt` and
   `portable_pow64` on the host.
 - Comparisons treat +0 and -0 as equal and are false for a NaN operand, as the host's `<` is.
@@ -59,7 +59,14 @@ from core.soft_f64 import (
     sf64_pow,
 )
 from checks.mode_policy import ROW_CONTRACT_FREE
-from checks.numerics import pinned_mul_f64, identical_exp64, identical_log64, portable_pow64
+from checks.numerics import (
+    pinned_mul_f64,
+    identical_exp64,
+    identical_log64,
+    portable_exp64,
+    portable_log64,
+    portable_pow64,
+)
 from core.d64_words_fast import CF_D64_DEVICE_NATIVE, d64f_mul, d64f_exp, d64f_log, d64f_sqrt, d64f_pow
 
 comptime D64 = UInt64
@@ -306,108 +313,26 @@ def dfrom_f32(x: Float32) -> D64:
 # and `z * r`). The host builds fuse a product into its add only when the add is its one use, so they round those
 # products on their own, as `sf64_exp` / `sf64_log` (the Apple column) do; the NVPTX and AMDGPU backends fuse
 # aggressively (a product with several uses still folds into the add it feeds), so the NVIDIA column formed
-# `qx - px * r` and `xm * xm + c` with one rounding: other words. These two are those functions statement for statement
-# with every product `pinned_mul_f64` (never fused on any device), so the device words are the host's. The host column
-# keeps `portable_exp64` / `portable_log64` unchanged (its words do not move). They moved here from survival/w64.mojo
-# (lane one-body, 2026-12-02) with the rest of the double; the other device callers of
-# `portable_exp64` / `portable_log64` carry the same hazard (lane report, doubts).
+# `qx - px * r` and `xm * xm + c` with one rounding: other words. These two were those functions statement for statement
+# with every product `pinned_mul_f64` (never fused on any device). They moved here from survival/w64.mojo
+# (lane one-body, 2026-12-02) with the rest of the double.
+# ONE BODY (lane w96-numerics, 2026-12-14, the contraction census, box job cpc1-0018): the host column was NOT safe
+# either: the host build does fuse a one-use product (`xm * (z*r / sq)` into the fma-then-add tail of log, the final
+# power-of-two scaling of exp into a caller's `exp(..) + c`), so host and device words could differ by one unit in the
+# last place (host sites glmm_eval, nlme_free_chain / _phi, cox_penalize, cox_fit_host, AftSteps.sums,
+# PlattHost.value, the seq_wide float64 closures). `portable_exp64` / `portable_log64` now pin every product
+# themselves, so they ARE these twins operation for operation and the twins forward to them: one body on the host,
+# NVIDIA and AMD (Apple: `sf64_exp` / `sf64_log`, the same function over the integer operations). Bits change on
+# the host column only, onto the device columns' words.
 
 
 @always_inline
 def _dev_exp64(x: Float64) -> Float64:
-    """`portable_exp64` on an NVIDIA or AMD device, every product pinned (see above)."""
-    if x != x:
-        return x
-    if x > 709.782712893384:
-        return bitcast[DType.float64](D64_INF)
-    if x < -708.3964185322641:
-        return Float64(0.0)
-    var k = floor(fma(x, 1.4426950408889634, 0.5))
-    var r = fma(k, -6.93145751953125e-1, x)
-    r = fma(k, -1.42860682030941723212e-6, r)
-    var xx = pinned_mul_f64(r, r)
-    var px = fma(1.26177193074810590878e-4, xx, 3.02994407707441961300e-2)
-    px = fma(px, xx, 9.99999999999999999910e-1)
-    px = pinned_mul_f64(px, r)
-    var qx = fma(3.00198505138664455042e-6, xx, 2.52448340349684104192e-3)
-    qx = fma(qx, xx, 2.27265548208155028766e-1)
-    qx = fma(qx, xx, 2.00000000000000000009e0)
-    var y = px / (qx - px)
-    y = fma(2.0, y, 1.0)
-    var ki = Int(k)
-    var k1 = ki >> 1
-    var k2 = ki - k1
-    y = pinned_mul_f64(y, bitcast[DType.float64](UInt64(k1 + 1023) << 52))
-    y = pinned_mul_f64(y, bitcast[DType.float64](UInt64(k2 + 1023) << 52))
-    return y
+    """`portable_exp64` on an NVIDIA or AMD device: that one body (see above)."""
+    return portable_exp64(x)
 
 
 @always_inline
 def _dev_log64(x_in: Float64) -> Float64:
-    """`portable_log64` on an NVIDIA or AMD device, every product pinned (see above)."""
-    var x = x_in
-    if x != x:
-        return x
-    if x == Float64(0.0):
-        return bitcast[DType.float64](UInt64(0xFFF0000000000000))  # -inf
-    if x < Float64(0.0):
-        return bitcast[DType.float64](UInt64(0x7FF8000000000000))  # nan
-    var bits = bitcast[DType.uint64](x)
-    if bits == D64_INF:
-        return x  # +inf
-    var e = 0
-    if (bits >> 52) == UInt64(0):
-        x = pinned_mul_f64(x, 18014398509481984.0)
-        bits = bitcast[DType.uint64](x)
-        e = -54
-    e += Int((bits >> 52) & UInt64(0x7FF)) - 1022
-    var m = bitcast[DType.float64]((bits & UInt64(0x000FFFFFFFFFFFFF)) | UInt64(0x3FE0000000000000))
-    comptime SQRTH = 0.70710678118654752440
-    var z: Float64
-    var y: Float64
-    var xm: Float64
-    if e > 2 or e < -2:
-        if m < SQRTH:
-            e -= 1
-            z = m - 0.5
-            y = fma(0.5, z, 0.5)
-        else:
-            z = m - 0.5
-            z = z - 0.5
-            y = fma(0.5, m, 0.5)
-        xm = z / y
-        z = pinned_mul_f64(xm, xm)
-        var r = fma(-7.89580278884799154124e-1, z, 1.63866645699558079767e1)
-        r = fma(r, z, -6.41409952958715622951e1)
-        var sq = z + -3.56722798256324312549e1
-        sq = fma(sq, z, 3.12093766372244180303e2)
-        sq = fma(sq, z, -7.69691943550460008604e2)
-        z = pinned_mul_f64(xm, pinned_mul_f64(z, r) / sq)
-        var ye = Float64(e)
-        z = fma(ye, -2.121944400546905827679e-4, z)
-        z = z + xm
-        z = fma(ye, 0.693359375, z)
-        return z
-    if m < SQRTH:
-        e -= 1
-        xm = fma(2.0, m, -1.0)
-    else:
-        xm = m - 1.0
-    z = pinned_mul_f64(xm, xm)
-    var pp = fma(1.01875663804580931796e-4, xm, 4.97494994976747001425e-1)
-    pp = fma(pp, xm, 4.70579119878881725854e0)
-    pp = fma(pp, xm, 1.44989225341610930846e1)
-    pp = fma(pp, xm, 1.79368678507819816313e1)
-    pp = fma(pp, xm, 7.70838733755885391666e0)
-    var qq = xm + 1.12873587189167450590e1
-    qq = fma(qq, xm, 4.52279145837532221105e1)
-    qq = fma(qq, xm, 8.29875266912776603211e1)
-    qq = fma(qq, xm, 7.11544750618563894466e1)
-    qq = fma(qq, xm, 2.31251620126765340583e1)
-    y = pinned_mul_f64(xm, pinned_mul_f64(z, pp) / qq)
-    var ye2 = Float64(e)
-    y = fma(ye2, -2.121944400546905827679e-4, y)
-    y = fma(z, -0.5, y)
-    z = xm + y
-    z = fma(ye2, 0.693359375, z)
-    return z
+    """`portable_log64` on an NVIDIA or AMD device: that one body (see above)."""
+    return portable_log64(x_in)
