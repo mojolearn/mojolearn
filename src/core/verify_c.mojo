@@ -204,8 +204,9 @@ def verify_c_publish(addresses: List[Int]) raises:
             raise Error("RuntimeError: " + _WORDS + "the C root published no address for entry " + String(j))
     var slot = _slot()
     if len(slot[].words) < VERIFY_C_ENTRIES:
-        raise Error("RuntimeError: " + _WORDS + "this process holds a verify entry table of " + String(len(slot[].words))
-            + " words, made by another build of the library (this one publishes " + String(VERIFY_C_ENTRIES) + ")")
+        raise Error("RuntimeError: " + _WORDS + "this process holds a verify entry table of "
+            + String(len(slot[].words)) + " words, made by another build of the library (this one publishes "
+            + String(VERIFY_C_ENTRIES) + ")")
     var words = _WordPtr(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var left = VERIFY_C_ENTRIES
     while left > 0:  # small-loop(the entries, the first word last)
@@ -611,8 +612,8 @@ def verify_c_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_dtype:
                  flags: Int, keys: List[String], values: List[SchemaValue]) raises:
     """mojolearn_member_fit of C state `state` as a caller fits it: X `rows` x `cols` of `x_dtype` at `x` (0: none), y
     `y_rows` x `y_cols` of `y_dtype` at `y` (0: none), `weights_len` weights of `weights_dtype` (float32 or float64)
-    at `weights` (0: none), `classes` the y role word (a code count, 0, MOJOLEARN_CLASSES_LABELS, MOJOLEARN_CLASSES_GIVEN),
-    `flags` 0 or MOJOLEARN_OP_PARTIAL_FIT with X's step count (MOJOLEARN_X_STEPS), the fit's keywords as named values
+    at `weights` (0: none), `classes` the y role word (a code count, 0, MOJOLEARN_CLASSES_LABELS or
+    MOJOLEARN_CLASSES_GIVEN), `flags` 0 or MOJOLEARN_OP_PARTIAL_FIT with X's step count, the fit's keywords as named values
     (no handles: the fit entry takes none; such a fit is `verify_c_call`'s); no fit output. Refused in the caller's
     words. Once per fit."""
     var named = _c_named(keys, values, False)

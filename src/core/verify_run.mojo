@@ -87,7 +87,7 @@ front's resolver and seams as a caller's call does). THE VERIFY HAS ONE PATH: th
   function call  mojolearn_function_call (`_function_c`: its arrays as the block, a RESULT asked; which scalars exist
                  read from the RESULT's "@present" field, which is never hashed)
   save, load     mojolearn_model_save / mojolearn_model_load_as (a saved make, a load call, the model round trip),
-                 mojolearn_state_save / mojolearn_state_load (the saved state's round trip of a class with no model file)
+                 mojolearn_state_save / mojolearn_state_load (the saved state of a class with no model file)
   reads          mojolearn_estimator_get_param / _param_names (a lane's get_params reads), mojolearn_estimator_attribute
                  (a TEXT attribute a lane's value names)
 ONE fit per lane, as before: the lane's one digest proves the C layer's decoding and the core together on the column,

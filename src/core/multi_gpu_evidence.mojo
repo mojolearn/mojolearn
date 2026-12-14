@@ -543,6 +543,21 @@ def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: S
         gate += "device's work lock (core/device_work_lock.mojo) while it waits on the Coordinator's round: run this "
         gate += "part on the CPU column (the same protocol and fold); the GPU column's case is the OS-process form "
         gate += "(tools/ops/multi_gpu_evidence.py unit processes_os: one process per worker, each its own lock)"
+    elif processes > 1:
+        # lane w110-verify-c-interface (2026-12-14): the lane run goes through the library's public functions now
+        # (core/verify_run.mojo THROUGH THE C FUNCTIONS), as a caller's does, and a worker's lane is a neural session's
+        # calls: the session is not thread-safe (autograd/session_member.mojo MEMBER_GIL_DOOR), so each of its calls
+        # holds the process lock (core/process_lock.mojo). A worker's joined fit holds it while it waits on the
+        # Coordinator's round, which waits on every other worker, whose calls wait for that lock: two in-process
+        # workers would wait on each other until the sockets time out (the same shape as the device-work gate above).
+        # No caller can run two joined workers in one process either: the form is the OS-process one. One in-process
+        # worker still runs here (the Coordinator's kind takes no lock)
+        skip = True
+        gate = String("the joined workers run in one process here, and each worker's calls go through the library's ")
+        gate += "public functions, which hold the process lock for a neural session's call (core/process_lock.mojo): "
+        gate += "a worker's joined fit holds it while it waits on the Coordinator's round, which waits on the other "
+        gate += "workers: run processes=1 here, or the OS-process form (tools/ops/multi_gpu_evidence.py unit "
+        gate += "processes_os: one process per worker, each its own lock)"
     elif host_in_region():
         gate = String("called inside a host split, whose tasks run one after another (core/host_parallel.mojo "
                       + "NESTED REGIONS): the Coordinator's run would wait on workers that never start")
