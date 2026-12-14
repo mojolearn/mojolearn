@@ -94,8 +94,24 @@ THE PROBES) or have the adapter ask what the C runner asks.
 ## Index bases
 
 The record is made twice (`glue_record.sh`): base 0 for python, cpp, go, rust, lean, mojo; base 1 for julia, r and
-matlab, with the base set on every state the C runner makes and `__index_base__` added to its named function calls.
-In the base-1 run the C runner's own expectations fail where positions are compared; that run's status is not read.
+matlab, with the base set on every state the C runner makes and `__index_base__` added to its named function calls
+(and to the recorder's own function probes). In the base-1 run the C runner's own expectations fail where positions
+are compared; that run's status is not read. The stand-in fails a run whose record is of another schema or another
+base than its own (`MOJOLEARN_GLUE_INDEX_BASE`).
+
+## The case directory
+
+A member case's `{case_dir}` (the files and caches it writes) is `build/glue-cases/b<base>` in the record of that
+base (`MOJOLEARN_CASE_DIR` of the C runner): the bases' runs and the plain C smoke no longer write the same files at
+once. The text is one of the recorded arguments, so a glue test replaces `{case_dir}` in every case text by the same
+words (`MOJOLEARN_GLUE_CASE_DIR`, set by `glue_tests.sh`).
+
+## The adapter's own surface
+
+Besides the replays, a glue test checks what its adapter refuses before the core (a nil model, a label or a text value
+holding NUL: the stand-in must see no call) and models used on several goroutines or threads at once (construction
+replays: each refusal read on its own thread, every model freed once). It runs after the replays and before the
+report, so its constructions take no twin a case still needs.
 
 ## Limits (stated, not hidden)
 
@@ -109,6 +125,12 @@ In the base-1 run the C runner's own expectations fail where positions are compa
 - A state handed out in a RESULT field is checked for double frees, not for leaks.
 - The record is made on Linux (the recorder opens the real library by path beside a library of the same name, which
   glibc keeps apart by file identity).
+- When an adapter asks an answer in another dtype or layout than the C runner asked, the stand-in writes the recorded
+  answer converted (`write_array`: a cast per element, column-major, split planes). That cast is the stand-in's, not
+  the core's: it is the one place this C goes past passing and comparing values (AGENTS.md "No logic is written in
+  C"), and a difference between its cast and the core's is not seen here.
+- A glue row is keyed by the record's inputs, not by the library: a core change that changes an answer's FORM (a
+  RESULT's fields, a dtype) without changing a case reruns no glue row until something it reads changes.
 
 ## The evidence rows
 
