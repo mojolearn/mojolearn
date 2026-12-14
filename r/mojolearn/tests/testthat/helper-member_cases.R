@@ -299,6 +299,15 @@ mc_read <- function(c, s, name, quiet = FALSE) {
         w <- mc_walk(v[[parts[[1L]]]], parts[-1L])
         if (!is.null(w)) return(mc_field(w$value))
       }
+      if (identical(name, "value")) {
+        # lane w64-r-int-arrays (cpc1-0006 conv_b.p3nn2a_train_step_case call 13: "no output value (the call answers
+        # loss, grads)"): "value" is the field so named, else the call's SCALAR (member_cases_run.h mc_read_quiet: the
+        # C call's *value; python_capi tests/test_conformance.py `read`: the one scalar among the outputs). Sequential's
+        # loss_and_grads answers loss and grads, so "value" is its loss, as in C and Python
+        scalars <- Filter(function(o) !is.null(o) && is.atomic(o) && length(o) == 1L && is.null(dim(o)) &&
+                            !is.character(o), v)
+        if (length(scalars) == 1L) return(mc_field(scalars[[1L]]))
+      }
       return(fail(sprintf("no output %s (the call answers %s)", name, paste(names(v), collapse = ", "))))
     }
     if (is.null(v)) return(fail(sprintf("the call answers no output %s", if (nzchar(name)) name else "(its one)")))

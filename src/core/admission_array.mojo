@@ -26,8 +26,11 @@ ADMIT_LAYOUT_STRIDED or-ed into the dtype word; borrowed for the call):
                      from 0000-12-31T00:00:00 (Rata Die day 0: Julia's DateTime milliseconds, Python's date ordinals),
                      not from 1970-01-01; the core shifts them once (`admission_epoch_shift_ticks`), no adapter does;
                      ADMIT_STRIDED_INT_NA 4 (lane old-python-core r3 NA): int32 elements whose INT32_MIN is the
-                     missing value (R's NA_integer_, and NA of R's logical, whose storage is the same int32 0 / 1): read
-                     as NaN, converted once into the argument's float dtype (`_admit_int_na`), no adapter does
+                     missing value (R's NA_integer_, and NA of R's logical, whose storage is the same int32 0 / 1; dtype
+                     I32, or BOOL32 for R's logical): read as NaN, converted once into the argument's float dtype
+                     (`_admit_int_na`), no adapter does; where the argument reads integers (lane w64-r-int-arrays) an
+                     array with no NA is taken as any int32 array (`_first_int_na`, one scan), an NA refused where
+                     only whole numbers are taken
   word 5   count     ADMIT_DTYPE_DATETIME's unit multiplier (numpy datetime64[10s]: 10); 0 or 1 for one unit
   words 6 .. 13      the extents (rank of them; the rest 0)
   words 14 .. 21     the BYTE strides (rank of them; any sign; the rest 0)
@@ -876,13 +879,56 @@ def _na_one(src: Int, swap: Bool, to_f32: Bool, dst: Int):
         )
 
 
+def _first_int_na(desc: Int, data: Int, rank: Int, swap: Bool, outer: Int, inner: Int) -> Int:
+    """The C-order index of the first INT32_MIN (R's NA_integer_ / NA) of an ADMIT_STRIDED_INT_NA array, -1 when it
+    holds none (lane w64-r-int-arrays). One read of each element, nothing written: row tasks over the host's cores, as
+    `_admit_int_na`, each task stopping at its first NA (its slot; the lowest task with one holds the first). Once per
+    such array per call, only where the argument reads integers (`admission_array`)."""
+    var total = outer * inner
+    if total <= 0:
+        return -1
+    var words = _WordsP(unsafe_from_address=desc)
+    var s0 = Int(words[14]) if rank >= 1 else 0
+    var s1 = Int(words[15]) if rank >= 2 else 0
+    var tasks = host_predict_task_count_work(outer, total * 4)
+    var chunk = host_predict_chunk(outer, tasks)
+    var first = List[Int](length=max(tasks, 1), fill=-1)  # one slot a task (a handful), never one an element
+    var first_at = Int(first.unsafe_ptr())
+
+    def _na_scan(t: Int) {imm desc, imm data, imm rank, imm swap, imm outer, imm inner, imm s0, imm s1, imm chunk, imm first_at}:
+        var w = _WordsP(unsafe_from_address=desc)
+        var slot = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=first_at + t * 8)
+        for r in range(t * chunk, min((t + 1) * chunk, outer)):  # native input marshaling: this task's rows
+            var base = data + r * s0
+            for j in range(inner):  # native input marshaling: one row's elements
+                var at = base + j * s1
+                if rank > 2:
+                    var rest = j
+                    at = base
+                    var axis = rank - 1
+                    while axis >= 1:  # small-loop(the array's trailing axes, at most seven)
+                        var extent = Int(w[6 + axis])
+                        at += (rest % extent) * Int(w[14 + axis])
+                        rest //= extent
+                        axis -= 1
+                if bitcast[DType.int32](UInt32(_load(at, 4, swap) & UInt64(0xFFFFFFFF))) == _INT_NA:
+                    slot[] = r * inner + j
+                    return
+
+    host_parallelize(_na_scan, tasks)
+    for t in range(len(first)):  # small-loop(the task slots, once per scanned array)
+        if first[t] >= 0:
+            return first[t]
+    return -1
+
+
 def _admit_int_na(desc: Int, data: Int, rank: Int, source: Int, swap: Bool, accept: Int, final_f32: Bool, outer: Int,
                   inner: Int, arg: String, mut held: List[UInt64]) raises -> AdmittedArray:
     """An array described with ADMIT_STRIDED_INT_NA (module note, word 4): int32 elements, INT32_MIN missing (R's
     integer and logical NA), converted ONCE, C order, into the argument's float dtype (float32 for a member X that is
     cast next, else float64 where taken), NA as NaN. Row tasks over the host's cores, as `_convert`. A caller without
     the flag never reaches this (one bit test per admitted array); R's adapter no longer makes a double copy first."""
-    if source != MEMBER_I32:
+    if source != MEMBER_I32 and source != MEMBER_BOOL32:  # (lane w64-r-int-arrays: R's logical, the same storage)
         raise Error("TypeError: " + arg + ": MOJOLEARN_STRIDED_INT_NA describes int32 elements; the array holds "
             + admission_dtype_name(source) + " values")
     var target = -1
@@ -1042,8 +1088,34 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
         raise Error("ValueError: " + arg + ": a negative extent")
     # lane old-python-core r3 NA: int32 with R's NA (word 4's ADMIT_STRIDED_INT_NA) is never taken by pointer (its NA
     # would read as INT32_MIN): one conversion to the argument's float dtype, NA as NaN
+    var bool_target = False
     if (Int(words[4]) & ADMIT_STRIDED_INT_NA) != 0:
-        return _admit_int_na(desc, data, rank, source, swap, accept, final_f32, outer, inner, arg, held)
+        if source != MEMBER_I32 and source != MEMBER_BOOL32:
+            raise Error("TypeError: " + arg + ": MOJOLEARN_STRIDED_INT_NA describes int32 elements (R's integer) or "
+                + "bool32 ones (R's logical); the array holds " + admission_dtype_name(source) + " values")
+        # lane w64-r-int-arrays (wave54 C2; box job cpc1-0006: conv_a.p3lm2_refusals "Byte-LM ids must be a int32 array",
+        # py110 / py111's jaccard fit "got an array of kind 'f'"): an argument that reads the integers THEMSELVES (not
+        # the member X the door casts to float32 next: `final_f32`) gets them as any caller's int32 array when the
+        # array holds no NA: one read-only scan (`_first_int_na`, row tasks), then the rule below (by pointer where
+        # int32 is taken, else converted once). R's logical (BOOL32) goes as one-byte bools wherever the argument takes
+        # bool words (the fingerprint metrics' X too, whose MinMax counts read bools as 0 / 1), else as the int32 it is
+        # stored as. An NA is NaN where the argument takes floats (as before), refused in words naming the argument
+        # where it takes whole numbers only. A float32-cast member X of any other kind keeps the one conversion with NA
+        # as NaN and pays no scan
+        if not final_f32 or (source == MEMBER_BOOL32 and _takes(accept, ADMIT_DTYPE_BOOL)):
+            var na = _first_int_na(desc, data, rank, swap, outer, inner)
+            if na >= 0:
+                if not _takes(accept, MEMBER_F32) and not _takes(accept, MEMBER_F64):
+                    raise Error("ValueError: " + arg + " holds NA (a missing integer) at element " + String(na + 1)
+                        + ", and " + arg + " takes whole numbers only: remove or replace the missing values")
+                return _admit_int_na(desc, data, rank, source, swap, accept, final_f32, outer, inner, arg, held)
+            if source == MEMBER_BOOL32 and not _takes(accept, MEMBER_BOOL32):
+                if _takes(accept, ADMIT_DTYPE_BOOL):
+                    bool_target = True  # one byte a value, written by the conversion below
+                else:
+                    source = MEMBER_I32  # R's logical storage: the int32 0 / 1 it is
+        else:
+            return _admit_int_na(desc, data, rank, source, swap, accept, final_f32, outer, inner, arg, held)
     # lane core-forms (B7): a complex array given as TWO PLANES (MATLAB / Octave's split complex) is never taken by
     # pointer: its pairs are read from the two planes once, C order. One bit test per admitted array
     if (Int(words[4]) & ADMIT_STRIDED_IMAG_PLANE) != 0:
@@ -1081,6 +1153,8 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
         target = admission_target_dtype(kind, accept, integer_to)
         if final_f32 and target == MEMBER_F64 and _takes(accept, MEMBER_F32) and kind != _KIND_COMPLEX:
             target = MEMBER_F32
+        if bool_target:
+            target = ADMIT_DTYPE_BOOL  # lane w64-r-int-arrays: R's logical (no NA) as one-byte bools, 0 / 1
     # 6. a converted value the argument still does not take (python_capi's "takes ... here" words)
     if not _takes(accept, target):
         var takes = String("")
