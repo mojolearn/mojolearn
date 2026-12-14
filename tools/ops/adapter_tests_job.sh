@@ -141,19 +141,17 @@ for p in "${pids[@]}"; do wait "$p"; done
 #   CONFORMANCE replayed <R> failed <F>
 # for the shared conformance cases (member, function and estimator records of the one case file) it replayed on this
 # column (a case of another column or a skipped one is not replayed) and how many of those failed (wave50-cross.md
-# names the line each runner owes). The summary sums the lines over the runner's processes (julia's shards, ctest's
-# tests, the C smoke's two programs) wherever a logger prefixes them; a runner that prints none is named as owing it.
+# names the line each runner owes). The summary sums the lines over the C smoke's two programs (function_smoke,
+# capi_smoke); a log that holds none is named as owing it.
 replay_of() {  # <log>
     awk 'match($0, /CONFORMANCE replayed [0-9]+ failed [0-9]+/) {
              split(substr($0, RSTART, RLENGTH), w, " "); r += w[3]; f += w[5]; n++ }
          END { if (n) printf "replayed %d failed %d", r, f; else printf "replayed ? (no CONFORMANCE line: the runner owes it)" }' "$1" 2> /dev/null
 }
-# ... and beside it the framework's own count (its own words: tests, testsets, assertions), one line, summed over its
-# processes where it prints one per process (rust's test binaries, julia's shards, go's packages)
+# ... and beside it the C program's own counts, one per program (function_smoke's, capi_smoke's)
 framework_of() {  # <adapter> <log>
     case "$1" in
         c) grep -a -o -E '(function_smoke|capi_smoke): (replayed [0-9]+ [a-z]+ cases|member cases: [0-9]+ replayed)' "$2" | paste -sd ';' - ;;
-        mojo) grep -a -m 1 -o '[0-9][0-9]* of [0-9][0-9]* cases passed, [0-9][0-9]* failed' "$2" ;;
     esac
 }
 GREEN=0; RED=0; SKIPPED=0; LINES=()
@@ -172,17 +170,14 @@ for a in "${AS[@]}"; do
         124|137) RED=$(( RED + 1 )); LINES+=("- $a: red: stopped at the ${TIMEOUT}s deadline (a hang or a deadlock$count; logs/$a.log)") ;;
         # 128 + a signal 1..31 (a crash: 139 is SIGSEGV; 124/137 above are the deadline's) leaves no error line to quote: name it
         129|1[3-5][0-9]) RED=$(( RED + 1 )); LINES+=("- $a: red: crashed (rc $rc, signal $(( rc - 128 )), ${secs}s$count; logs/$a.log)") ;;
-        # the reason quoted: the mojo link build's FAILED line, else each runner's own failure line (lane w49-adapters, job
-        # 0104: the first line holding error / fail quoted an Info's TypeError text for julia, a refusal the C smoke
-        # expected, R's gcc command, a passing rust test and a SKIP line, never the failure), else that first line.
-        # Lane w50-tools, each pattern read against job 0104's ten logs: first a failing CASE, the line every runner
-        # prints naming it (cpp/lean/matlab/mojo/go "FAIL member case", the C smoke "capi_smoke: FAIL member case",
-        # julia's @error "Error: member case", rust's list "member case ... call N"); then the runner's own failure line
-        # (the C smoke's "capi_smoke: FAIL" / "function_smoke: FAIL" were not matched; R's testthat prints
-        # "── Failure (" not at the line start; "[ FAIL 0 |" is no failure; pytest's "ERROR tests/x.py")
-        *) RED=$(( RED + 1 )); LINES+=("- $a: red (rc $rc, ${secs}s$count): $( { grep -m 1 -a -E '^FAILED: ' "$RES/logs/$a.log" \
-               || grep -m 1 -a -E 'FAIL member case |Error: member case |^member case [^ ]+ (call [0-9]+|\(the make\))' "$RES/logs/$a.log" \
-               || grep -m 1 -a -E '^(FAILED|FAIL|--- FAIL)[ :]|^(capi_smoke|function_smoke): FAIL|── ([0-9]+\. )?(Failure|Error) \(|^(Failure|Error) \(|^ERROR [^ :]+\.py|Some tests did not pass|^test result: FAILED|^\[ FAIL [1-9]|tests failed out of|smoke exited [1-9]|failing case' "$RES/logs/$a.log" \
+        # the reason quoted (lane w49-adapters, job 0104: the first line holding error / fail quoted a refusal the C
+        # smoke expected, never the failure): first the failing CASE, the line the C program prints naming it
+        # ("capi_smoke: FAIL member case <case> call N" / "(the make)", src/capi/tests/member_cases_run.h); then the C
+        # program's own failure line ("capi_smoke: FAIL" / "function_smoke: FAIL", the shell's "smoke exited N"); else
+        # the first line holding error / fail. (2026-12-14: the other runners' patterns, julia's @error, rust's list,
+        # go's "--- FAIL", R's testthat, pytest's ERROR and the mojo link build's FAILED line, went with their units.)
+        *) RED=$(( RED + 1 )); LINES+=("- $a: red (rc $rc, ${secs}s$count): $( { grep -m 1 -a -E 'FAIL member case ' "$RES/logs/$a.log" \
+               || grep -m 1 -a -E '^(capi_smoke|function_smoke): FAIL|smoke exited [1-9]' "$RES/logs/$a.log" \
                || grep -m 1 -a -i -E 'error|fail|panic' "$RES/logs/$a.log"; } | cut -c1-200)") ;;
     esac
 done
