@@ -1,0 +1,6 @@
+# THE REVIEWED CONTRACTION SITES of tools/ops/contraction_census.py compare (lane w77-census, 2026-12-14).
+# One line per site whose dependence on the contraction mode was read and found not to reach IDENTICAL bits:
+#   <function or kernel name, an fnmatch glob><TAB><reason: why the site is safe, and who read it, with the date>
+# A site named here is listed ALLOWED with its reason and does not fail the census; an entry with no reason is refused;
+# an entry that names no site of a compare is listed STALE (remove it). The goal is this file with no entry: a site is
+# fixed in the source (an explicit fma, or the pinned product of src/checks/numerics.mojo), not listed here.
