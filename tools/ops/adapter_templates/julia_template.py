@@ -1492,24 +1492,8 @@ def estimators_jl(plans):
     out += body
     out.append("# every slot, read once by __init__ (src/Mojolearn.jl)")
     out.append("const _METHODS = _Method[%s]" % ", ".join(slots))
-    # lane fix-julia-r audit: the Julia function of every offered method whose name is not its core name (+ "!" for a
-    # fit): MCMC's fit is `run!`, a reserved word's method takes "_", a Base name extends Base's function, a protocol
-    # is Base's (`:call`: the model itself). Data only (no call of the package reads it): the member-case runner
-    # (test/member_cases.jl `mc_method`) calls a case's method by this table, never skips it for its name
-    renamed = []
-    for e in estimators:
-        for m in e["offered_methods"]:
-            if m.get("julia_hidden"):
-                continue
-            if m.get("protocol"):
-                f = PROTOCOLS[m["protocol"]][0]
-                f = ":call" if f == "(model)" else f
-            else:
-                f = ("Base." if m.get("julia_base") else "") + method_name(m)
-                if f in (m["name"], m["name"] + "!"):
-                    continue
-            renamed.append("(%s, %s) => %s" % (jl_string(e["name"]), jl_string(m["name"]), f))
-    out.append("const _GENERIC_OF = Dict{Tuple{String,String},Any}(%s)" % ", ".join(renamed))
+    # (2026-12-14: `_GENERIC_OF`, the renamed methods' table only the member-case runner test/member_cases.jl read, is
+    # deleted with that runner: the Julia adapter's test is its forms test over the stub library)
     # (lane W2-GEN: no estimator-name list: the class of a model the core hands back is the core's answer,
     # mojolearn_estimator_class)
     out.append("# the model fields the name rule kept attributes off (MODEL_FIELDS); src/Mojolearn.jl compares them with")

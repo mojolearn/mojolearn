@@ -343,12 +343,7 @@ def test_positions_outputs_expected_with_the_index_base():
          "by_key_outputs": [], "outputs": [{"name": "members", "nested": False}], "sizes_outputs": [],
          "bool_outputs": [], "state_rows_outputs": [], "text_outputs": []}
     assert 'positions = String["members"]' in julia_template.function_slot(f)
-    runner = (ROOT / "julia" / "Mojolearn.jl" / "test" / "testsets.jl").read_text(encoding="utf-8")
-    assert 'Mojolearn._FUNCTIONS[slot_i].positions' in runner
-    # (thin6-g2, fixed at the merge: the core's "no position" is -1 in every base and is not shifted; wave 5: a nested
-    # item of a position output, members.1, is positions by its output's name before the first dot; -0.0 stays -0.0)
-    assert 'pos = String(first(split(x["name"], \'.\'))) in positions' in runner
-    assert "pos && e >= 0 ? e + 1 : e" in runner
+    # (the Julia runner's reading of the marks, test/testsets.jl, went 2026-12-14 with the Julia end-to-end suite)
 
 
 # ---- G12 W7: UserModel param_names name the samples
