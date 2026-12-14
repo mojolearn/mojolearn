@@ -1406,6 +1406,10 @@ typedef struct {
     char cls[96];
     int np;
     sparam p[64];
+    /* the shape a fit (member_call_named with an X) leaves, answered by mojolearn_member_shape: X's columns, y's
+     * columns (1 for a vector or no y), no classes; fitted 0 until then (a canned form: nothing is learned) */
+    int fitted;
+    int64_t features, outputs;
 } sstate;
 
 #define STUB_STATES 1024
@@ -1472,7 +1476,10 @@ static int64_t state_new_gen(const char *cls, int high) {
             }
             snprintf(st->cls, sizeof st->cls, "%s", cls);
             st->np = 0;
-            int64_t h = ((int64_t)st->gen << 32) | (s + 1);
+            st->fitted = 0;
+            st->features = 0;
+            st->outputs = 0;
+            int64_t h =((int64_t)st->gen << 32) | (s + 1);
             pthread_mutex_unlock(&g_lock);
             return h;
         }
@@ -1638,6 +1645,28 @@ int64_t mojolearn_member_used(int64_t family, int64_t state, int64_t *device, in
     return mojolearn_core_column(device, vendor, mode);
 }
 
+/* A fitted state's shape as the header states it: the last fit's X columns, y's columns (1 for a vector), no classes
+ * (the stub encodes no labels); an unfitted state refused as the core refuses it. A canned form: nothing learned. */
+int64_t mojolearn_member_shape(int64_t family, int64_t state, int64_t *features, int64_t *outputs, int64_t *classes) {
+    (void)family;
+    pthread_mutex_lock(&g_lock);
+    sstate *st = state_at(state);
+    int fitted = st != NULL && st->fitted;
+    int64_t f = st != NULL ? st->features : 0, o = st != NULL ? st->outputs : 0;
+    char cls[96] = "";
+    if (st != NULL) snprintf(cls, sizeof cls, "%s", st->cls);
+    pthread_mutex_unlock(&g_lock);
+    if (st == NULL) return dead_state(state);
+    if (!fitted) {
+        return stub_fail(1, "NotFittedError: This %s instance is not fitted yet. Call 'fit' with appropriate arguments "
+                            "before using this estimator.", cls);
+    }
+    if (features != NULL) *features = f;
+    if (outputs != NULL) *outputs = o;
+    if (classes != NULL) *classes = 0;
+    return 0;
+}
+
 /* THE FIT'S FORMS (lane w39-owners, 2026-12-12: a matrix sample_weight went from Rust and Go as rows * cols elements of
  * a plain vector): every class's method "fit" is a plain fit taking X, y and sample weights (OUTPUT_SELF), and
  * mojolearn_member_call_named RECORDS what it was sent ("member op=<op>" then "array X", "array y" and
@@ -1701,6 +1730,17 @@ int64_t mojolearn_member_call_named(int64_t family, int64_t state, int64_t op,
     }
     sbuf rec = {0};
     sb_add(&rec, "member op=%lld\n", (long long)op);
+    if (x != NULL) {
+        /* the shape mojolearn_member_shape answers after this call (a canned form of the call's own extents) */
+        pthread_mutex_lock(&g_lock);
+        sstate *fit_st = state_at(state);
+        if (fit_st != NULL) {
+            fit_st->fitted = 1;
+            fit_st->features = cols > 0 ? cols : 1;
+            fit_st->outputs = y_cols > 1 ? y_cols : 1;
+        }
+        pthread_mutex_unlock(&g_lock);
+    }
     const int64_t xs[2] = {rows, cols};
     const int64_t ys[2] = {y_rows, y_cols};
     const int64_t ws[1] = {weights_len};
