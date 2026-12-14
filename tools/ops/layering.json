@@ -37,6 +37,7 @@
    {"module": "core/transport_abi.mojo", "reason": "the transport words of a resident store: every unit's member stores name them (measured in all 25 units)"},
    {"module": "core/member_families.mojo", "reason": "the family numbers and names: a unit's route and its refusals name the family"},
    {"module": "core/member_abi.mojo", "reason": "MemberPlan, MemberCall and the member operations: the route a unit answers (core/split_unit.mojo SPLIT_OP_ROUTE) and every member entry's argument"},
+   {"module": "core/member_dtypes.mojo", "reason": "the element dtype words and member_dtype_bytes, moved unchanged out of core/member_abi.mojo (2026-12-14) into a leaf with no import so that the result fields and the forms test's stand-in library read them without the member ABI: core/member_abi.mojo imports them back, so every unit compiles it as before (no new lines in any unit)"},
    {"module": "core/member_schema_types.mojo", "reason": "SchemaEstimator and SchemaValue: the arguments of a unit's schema hook (core/split_unit.mojo split_unit_hook, SEAM_SCHEMA_HOOK)"},
    {"module": "core/split_unit.mojo", "reason": "the split library's runtime: opening a unit, the unit entry's operations and their request words"},
    {"module": "core/split_unit_names.mojo", "absent_ok": true, "reason": "the unit count, indexes and names, written into the split stage by tools/ops/capi_split.py (never committed): core/split_unit.mojo opens a unit by its name and every unit root answers HELLO with its index"}
