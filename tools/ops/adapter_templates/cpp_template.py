@@ -604,7 +604,9 @@ def method_form(e, m):
         # call keeps a RESULT, which holds only the outputs the call has, the absent one marked by the core in
         # "@present", read as a function's is; two caller dsts would have the core write both. It is sized by the core
         # with its keywords too, so n_neighbors= no longer has to match the constructor's)
-        conditional = any(isinstance(o, dict) and "when" in o for o in (m.get("outputs") or []))
+        # (the plan gives every output a "when" key, True or False: plan.py; testing the key's presence made EVERY
+        # two-output method lose its direct write, which tools/tests/test_gen_template_cpp.py caught)
+        conditional = any(isinstance(o, dict) and o.get("when") for o in (m.get("outputs") or []))
         if form == "rows" and op != "FIT" and x is not None and len(m.get("outputs") or []) == 2 \
                 and pair_shape(m) is not None and input_of(m, "sample_weight") is None and not conditional:
             return "pair", None
