@@ -24,6 +24,7 @@ host files and returned arrays, outside any fit or predict).
 """
 from core.identity_trace import FNV_OFFSET, _hex16, fnv1a64_bytes
 from core.philox import philox4x32_10
+from checks.numerics import identical_mul
 from core.sha256 import sha256_hex
 from sequence.ops import FP
 from autograd.model_checkpoint import _seq_record
@@ -180,7 +181,10 @@ def verify_fill(addr: Int, count: Int, s: Int, st: Int, id_range: Int = 0) raise
         if id_range > 0:
             p[i] = Float32((Int(u) * id_range) >> 24)
         else:
-            p[i] = Float32(Int(u)) * step - Float32(1.0)
+            # lane w102-census-rest (2026-12-14, census cpc1-0022 LINE :183, fused here and inlined in
+            # program_verify_report and sequential_member._probe_report): u < 2^24 times 2^-23 is exact, the same word
+            # fused or not; pinned so the census needs no allow entry. Bits unchanged.
+            p[i] = identical_mul(Float32(Int(u)), step) - Float32(1.0)
     return count
 
 
