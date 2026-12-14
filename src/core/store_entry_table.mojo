@@ -34,50 +34,13 @@ publication and lookup, separate slot names. Extending the layout requires a
 new V suffix, never a new loader. Publication and lookup are small metadata
 operations with no independent numerical work to split.
 """
-from core.entry_table import EntryRef, entry_ref_word, entry_table_publish, entry_table_resolve
-from core.native_descriptor_abi import NativeDescriptorCall
+from core.entry_table import EntryRef, entry_ref_word, entry_table_resolve
 from core.transport_abi import XP_OP_COUNT
-
-comptime STORE_TRANSPORT_ABI = "mojolearn.store.transport.v1"
-
-
-def _store_entry_key_check(mode: Int, vendor: Int) raises:
-    # The words of core/prep_entry_table.mojo `_prep_entry_key_check`: the
-    # callers' key was a PrepEntryKey before, and its refusal is unchanged.
-    if mode < 0 or mode > 1 or vendor < 0 or vendor > 3:
-        raise Error("native prep entries: invalid tier/vendor key")
-
-
-def store_table_publish(mode: Int, vendor: Int, publisher: Int,
-    schemas: List[String], operations: List[Int], entries: List[NativeDescriptorCall]) raises:
-    """Publish the store entry of the GPU image (`mode`, `vendor`). Vendor
-    word 0 (a host image) is refused: the host has no device store."""
-    _store_entry_key_check(mode, vendor)
-    if vendor == 1 and mode == 1:
-        comptime NAME = "MojolearnEntriesStoreIdenticalMetalV1"
-        entry_table_publish[NAME](mode, vendor, publisher, schemas, operations, entries)
-        return
-    if vendor == 1 and mode == 0:
-        comptime NAME = "MojolearnEntriesStoreFastMetalV1"
-        entry_table_publish[NAME](mode, vendor, publisher, schemas, operations, entries)
-        return
-    if vendor == 2 and mode == 1:
-        comptime NAME = "MojolearnEntriesStoreIdenticalCUDAV1"
-        entry_table_publish[NAME](mode, vendor, publisher, schemas, operations, entries)
-        return
-    if vendor == 2 and mode == 0:
-        comptime NAME = "MojolearnEntriesStoreFastCUDAV1"
-        entry_table_publish[NAME](mode, vendor, publisher, schemas, operations, entries)
-        return
-    if vendor == 3 and mode == 1:
-        comptime NAME = "MojolearnEntriesStoreIdenticalHIPV1"
-        entry_table_publish[NAME](mode, vendor, publisher, schemas, operations, entries)
-        return
-    if vendor == 3 and mode == 0:
-        comptime NAME = "MojolearnEntriesStoreFastHIPV1"
-        entry_table_publish[NAME](mode, vendor, publisher, schemas, operations, entries)
-        return
-    raise Error("native prep entries: unsupported execution key")
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.seam_store import seam_store_publish
+# the publication (`store_table_publish`) moved to core/store_entry_publish.mojo (lane w73-providers: its publisher,
+# x_prep/store_transport_device.mojo, no longer imports this reader); the schema and the key check the read uses
+from core.store_entry_publish import STORE_TRANSPORT_ABI, store_entry_key_check
 
 
 def xp_store_ref(mode: Int, vendor: Int) raises -> EntryRef:
@@ -85,8 +48,32 @@ def xp_store_ref(mode: Int, vendor: Int) raises -> EntryRef:
     once by its caller (per call, per run or per scope close, as the x_prep
     transport ref was); the table refusals raise here. A call through it is
     `xp_transport_call` (core/prep_entry_table.mojo) with an `XP_DEV_*`
-    operation: one indirect call."""
-    _store_entry_key_check(mode, vendor)
+    operation: one indirect call.
+
+    THE C LIBRARY PUBLISHES ON A MISS (lane w73-providers, 2026-12-14). The
+    Python base binding published this table at its init
+    (`publish_store_transport_device`); the C library loads no binding, so on a
+    GPU column nothing published it and every store caller refused "native
+    entry table: provider is not published: MojolearnEntriesStoreIdenticalCUDAV1"
+    (GPU job nvc1-0003, parity_a search row 18: the splitters' program slots).
+    Now a GPU column's first miss for its own key publishes this column's store
+    entry (core/seam_store.mojo: in a split build the prep unit's, the one copy
+    of the store bodies) and resolves again. A published table costs nothing
+    more: the first resolve answers. Another key, and the host column (whose
+    images keep no device store), still refuse in the table's words."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST and MEMBER_ROUTE_VENDOR > 0:
+        if mode == MEMBER_ROUTE_MODE and vendor == MEMBER_ROUTE_VENDOR:
+            try:
+                return _xp_store_resolve(mode, vendor)
+            except miss:
+                _ = miss
+            seam_store_publish()
+    return _xp_store_resolve(mode, vendor)
+
+
+def _xp_store_resolve(mode: Int, vendor: Int) raises -> EntryRef:
+    """The table read of `xp_store_ref` (its refusals unchanged)."""
+    store_entry_key_check(mode, vendor)
     if vendor == 1 and mode == 1:
         comptime NAME = "MojolearnEntriesStoreIdenticalMetalV1"
         return entry_table_resolve[NAME](mode, vendor, 0, String(STORE_TRANSPORT_ABI), XP_OP_COUNT)

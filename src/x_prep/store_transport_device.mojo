@@ -24,7 +24,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.store_entry_table import STORE_TRANSPORT_ABI, store_table_publish
+from core.store_entry_publish import STORE_TRANSPORT_ABI, store_table_publish  # lane w73-providers: not the reader
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 from core.input_device import device_buffer_all_finite
 from std.memory import bitcast
@@ -125,9 +125,12 @@ comptime STORE_TRANSPORT_DEVICE_OWNER = SharedSlot[StoreTransportDeviceOwner, _O
 
 
 def publish_store_transport_device() raises:
-    """Publish this image's store entry at module init. A build with no GPU
-    vendor ("none") publishes nothing: its callers refuse with the table's
-    "provider is not published"."""
+    """Publish this image's store entry. The Python base binding called it at
+    module init; the C library calls it on a GPU column's first store table
+    miss (core/store_entry_table.mojo `xp_store_ref` through core/seam_store.mojo;
+    lane w73-providers). Idempotent: a second publication of the same entry is
+    a no-op. A build with no GPU vendor ("none") publishes nothing: its callers
+    refuse with the table's "provider is not published"."""
     var word = xp_vendor_word(String(COMPILED_VENDOR))
     if word <= 0:
         return

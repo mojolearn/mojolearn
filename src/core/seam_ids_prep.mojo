@@ -24,6 +24,9 @@ comptime SEAM_PREP_SCALER_DIRECT = 251
 #: no arguments: publish this column's Scrublet operations table (x_prep/scrublet_table.mojo) unless published.
 #: Once per Scrublet construction.
 comptime SEAM_PREP_SCRUBLET_PUBLISH = 254
+#: no arguments: publish this GPU column's resident store entry (x_prep/store_transport_device.mojo
+#: `publish_store_transport_device`; idempotent). On a store table miss only (core/seam_store.mojo; lane w73-providers).
+comptime SEAM_PREP_STORE_PUBLISH = 255
 
 # the entries SEAM_PREP_ENTRY names (host entries on every column; device entries only on a GPU column)
 comptime PREP_ENTRY_XP_TRANSPORT_HOST = 0
