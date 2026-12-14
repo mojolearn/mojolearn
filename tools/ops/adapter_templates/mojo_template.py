@@ -2189,8 +2189,8 @@ def functions_text(plans):
 # (Deleted, lane adapters-thin Layer 3: THE FUNCTION CONFORMANCE REPLAY's emitters, FUNCTION_CASES_OUT, MOJO_ARRAY,
 # mojo_number, CASE_FILE_TOPS / CASE_DIR_TOPS, case_path_value, mojo_value, mojo_call_lines, left_print, case_lines and
 # function_cases_text, which wrote src/mojo_api/function_conformance_generated.mojo; and split_cases_text, which wrote
-# estimators_generated.mojo's run_split_conformance. src/mojo_api/tests/conformance_runner.mojo reads THE ONE CASE
-# FILE, src/capi/tests/conformance.cases, at run time.)
+# estimators_generated.mojo's run_split_conformance. The C program replays THE ONE CASE FILE,
+# src/capi/tests/conformance.cases.)
 
 
 def mojo_string(text):
@@ -2342,8 +2342,7 @@ def forms_typed_mojo(plans):
 
 def render(manifest, conformance, function_conformance=None):
     # `function_conformance` (lane P3-W1B): the X records of capi/tests/conformance.cases, handed over by
-    # gen_adapters.py (read by the plans only; lane adapters-thin: its cases are replayed from the one case file,
-    # conformance_runner.mojo)
+    # gen_adapters.py (read by the plans only; its cases are replayed from the one case file by the C program)
     # the manifest is read once (plan.build_plans); everything below renders plans
     plans = plan.build_plans(manifest, conformance, function_conformance)
     FORMS["estimators"].clear()
