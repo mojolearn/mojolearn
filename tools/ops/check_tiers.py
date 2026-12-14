@@ -14,19 +14,24 @@ through all ten adapters and ran every one of the ~3,600 verify lanes twice (C s
             the evidence table (tools/ops/verdict_table.py plan); the library units whose sources changed
             (`lib`: tools/ops/capi_split.py keys against this box's last build, only those rebuilt); the adapters
             whose own files, generator template or shared value-form code changed, and the C runner alone for a core
-            change (the core is tested once, not ten times); the verify lanes of the changed units and of the units
-            reaching them (THE SEAM REACH, changed_scope: a stack unit holds no lane), plus the tamper check
-            (MOJOLEARN_VERIFY_UNITS: src/capi/tests/smoke_verify.h, lean/Tests/Main.lean). Every check
+            change (the core is tested once, not ten times), replaying the cases of the changed units and of the units
+            reaching them (THE SEAM REACH, changed_scope); THE VERIFY SMOKE when its key moved, never the per-unit
+            verify lanes (VERIFICATION IS RECORDED ONCE, AT THE RELEASE: tools/ops/verdict_table.py; the C runner's
+            verify refusals and tamper check run whenever it runs: MOJOLEARN_VERIFY_UNITS, src/capi/tests/
+            smoke_verify.h, lean/Tests/Main.lean). Every check
             it skips is printed with the sha it last really ran at (verdict_table.py last), so staleness is visible.
             An adapter replaying a scope is not its suite: only its failure joins the table. FIRST, for every
             selected adapter (every adapter when the stub or its tier changed): its FORMS test over the stub core
             library (tools/ops/adapter_forms.sh, lane w18-stub: no library build, no Mojo toolchain), DIR/forms.txt.
   main      THE GATE FOR MERGING TO MAIN (tools/cpu_central.sh check <sha> main, lane w26-evidence): every native check,
-            every adapter replaying every case and every unit's verify lanes are CONSIDERED, and THE EVIDENCE TABLE
+            every adapter replaying every case and THE VERIFY SMOKE (one row, `verify-smoke cpu`: the verify lanes of
+            one unit, the refusals and the tamper check; the per-unit verify rows are the release's, lane
+            w99-verify-release-only) are CONSIDERED, and THE EVIDENCE TABLE
             (tools/ops/verdict_table.py) decides what really runs: only the rows whose key is stale or missing; every
             other row is carried with the sha it was proven at. Green, `tools/cpu_central.sh evidence <id>` writes
             docs/tests/latest/ for the orchestrator to commit with the merge.
-  release   once, on the frozen source (Andrew says when): `main` with the strict verify (MOJOLEARN_VERIFY_STRICT=1);
+  release   once, on the frozen source (Andrew says when): `main` with every unit's verify lanes (`verify cpu/<unit>`,
+            in place of the smoke) under the strict verify (MOJOLEARN_VERIFY_STRICT=1);
             rows proven at an earlier sha with the same key are carried, not rerun (`check <sha> release --all` carries
             nothing). Its record on the box is the next `affected` run's <since>; the evidence table it leaves,
             committed under docs/tests/latest/, is what the release tool's gate reads (verdict_table.py gate).
@@ -370,8 +375,10 @@ def cmd_select(a) -> int:
         lines.append(msg)
     if a.tier in ("release", "main"):
         # every row is considered; the evidence table (tools/ops/verdict_table.py plan) decides which really run
-        lines.append(f"TIER {a.tier} at {a.sha[:10]}: every native check, every adapter, every verify unit considered "
-                     "(the evidence table carries the rows whose key is unchanged)")
+        lines.append(f"TIER {a.tier} at {a.sha[:10]}: every native check, every adapter, "
+                     + ("every verify unit" if a.tier == "release" else "the verify smoke (the per-unit verify is the "
+                                                                         "release's)")
+                     + " considered (the evidence table carries the rows whose key is unchanged)")
         changed = None
     elif not since:
         lines.append(f"TIER affected at {a.sha[:10]}: no recorded release run on this box and no --since: everything is "

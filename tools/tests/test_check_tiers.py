@@ -304,6 +304,11 @@ def test_release_and_a_box_without_a_record_select_everything(tmp_path):
         assert tiers.main(["--repo", str(root), "select", "--sha", sha, "--out", str(out), *extra]) == 0
         assert (out / "native.txt").read_text().split() == ["ta", "tb", "tl"]
         assert (out / "adapters.txt").read_text().strip() == ",".join(tiers.ADAPTERS)
+    # lane w99-verify-release-only: the merge gate considers the verify smoke, the release every unit's verify lanes
+    assert "every adapter, every verify unit considered" in (tmp_path / "release/selection.txt").read_text()
+    main = (tmp_path / "main/selection.txt").read_text()
+    assert "the verify smoke (the per-unit verify is the release's) considered" in main
+    assert "every verify unit" not in main
 
 
 def test_only_the_changed_units_are_rebuilt():

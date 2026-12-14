@@ -16,11 +16,16 @@ same inputs have the same key):
                      (its own tree, its generator template, the shared value forms and ABI, the case file:
                      tools/ops/check_tiers.py ADAPTER_PATHS, TEMPLATE_ADAPTER, ALL_ADAPTERS, CASES, less
                      ADAPTER_MACHINERY, what runs them), pixi.toml and pixi.lock, and the library key
-  verify cpu/<unit>  the C runner's verify lanes of one library unit (MOJOLEARN_VERIFY_UNITS): the unit's verify key
+  verify cpu/<unit>  THE RELEASE TIER ONLY (lane w99-verify-release-only, below): the C runner's verify lanes of one
+                     library unit (MOJOLEARN_VERIFY_UNITS): the unit's verify key
                      (tools/ops/capi_split.py verify_keys: its closure, the front's, its references, flags, toolchain),
                      the C runner's files (src/capi/tests/, tools/ops/capi_smoke.sh) and the unit keys of the units its
                      lanes reach through a seam (tools/ops/check_tiers.py THE SEAM REACH: a stack unit's edit moves its
                      callers' rows)
+  verify-smoke cpu   THE AFFECTED AND MAIN TIERS, in place of the 25 rows above: THE VERIFY SMOKE, the verify lanes of
+                     ONE unit (smoke_unit: the unit with the fewest lanes among those with at least one) with the verify
+                     command's refusals and the tamper check, keyed by that unit's verify row key (its unit key, the C
+                     runner's files, its reach) and the unit's name
   verify <column>    the release only: a device column's core verify as the release admitted it (cpu, metal, cuda, ptx,
                      hip; tools/release_capi.py admit), keyed by the sha256 of its evidence document
 The LIBRARY KEY is the key over every library's BUILD key (the front and every unit: library_build_key, lane
@@ -31,10 +36,23 @@ A ROW holds: verdict (passed | failed | owed: a verify unit whose lanes match bu
 RECORD OWED in a round, AGENTS.md "RELEASE-ONLY WORK"), key, ran_sha and ran_date (the commit and day at which that
 exact code last really ran), job (the box job's results tag), seconds, log (its log beside the table) and detail.
 
+VERIFICATION IS RECORDED ONCE, AT THE RELEASE (lane w99-verify-release-only, 2026-12-14; Andrew: "do what you think is
+best"; AGENTS.md "Verify once, before the release, at the very end"). Outside the release no reference is recorded for
+most lanes (2,959 of 3,596 owed, 222 differing from a stale reference), so the 25 `verify cpu/<unit>` rows of every
+main job came back owed: minutes of every job on rows that could verify nothing. The affected and main tiers' keys
+therefore hold no `verify cpu/<unit>` row and one `verify-smoke cpu` row, which keeps verify WORKING and able to FAIL
+between releases (AGENTS.md "The verify command is protected"): it passes when the C runner's verify of the smoke unit
+answered (`verify units <unit>` line), refused nothing, gave one digest per lane twice (unstable is a failure), ran at
+least one lane, and the tamper check ran (its line) with no failed check of the verify part (src/capi/tests/
+smoke_verify.h: the verify refusals, the tamper's digest move). Owed lanes, and lanes the runner calls RECORD OWED (a
+reference older than the code: bits may change between versions), do not fail it. The release tier is unchanged: every
+unit's row, strict, required passed. A `verify cpu/<unit>` row a main job finds in the box's table is not in its keys,
+so it is neither planned, run, refused nor written: it stays on the box for the release to overwrite.
+
 THE ACCUMULATION. Every run, of any tier, UPDATES ONLY THE ROWS IT REALLY RAN (`update`): a native check that ran (not
 carried), an adapter that replayed every case (a scoped replay of the affected tier is not the suite; a failure is
 recorded whatever its scope), the verify units its C runner ran. A row whose key is unchanged keeps its verdict, sha
-and log. A run CARRIES, never reruns, every PASSED (or owed) row whose stored key equals its key now (`plan`): unchanged
+and log. A run CARRIES, never reruns, every PASSED row whose stored key equals its key now (`plan`): unchanged
 code gives the same answer (AGENTS.md "Every check runs once per content"). A FAILED row runs again in every run until
 it passes (lane w32-tools-audit, 2026-12-12): keys hold check inputs, compiler and flags only, never the tooling
 (tools/ops/native_testsuite_cache.py KEYS DEPEND ON CHECK INPUTS, COMPILER AND FLAGS ONLY), so a failure the
@@ -46,11 +64,11 @@ the complete history is there, never in the tree.
 
 THE REPOSITORY COPY, docs/tests/latest/ (verdicts.tsv, logs/, README.md), is written by `write` ONLY in the all-green
 state for one sha: every row that sha has (verdict-table/keys.tsv of a job at that sha) present, of the same key and passed
-(owed allowed for a verify unit outside the release). A red, missing or stale-key row refuses the whole write and is
-named; nothing is written. So main shows only passing evidence, each row naming the sha that proved it. The directory
-is deleted and written whole each time: no dated file, no second copy. `add-columns` joins the release's admitted
-device columns; `gate` is THE RELEASE GATE (tools/release_capi.py freeze-commit and publish,
-.github/workflows/release-provenance.yml).
+(an owed verify unit is refused: only the release's keys hold verify units; a main job's hold the smoke). A red,
+missing or stale-key row refuses the whole write and is named; nothing is written. So main shows only passing
+evidence, each row naming the sha that proved it. The directory is deleted and written whole each time: no dated
+file, no second copy. `add-columns` joins the release's admitted device columns; `gate` is THE RELEASE GATE
+(tools/release_capi.py freeze-commit and publish, .github/workflows/release-provenance.yml).
 
     keys --sha S --out FILE [--tier T] [--names FILE] [--adapters all|a,b] [--flags F] [--timeout T] [--unit-keys-out F]
          [--unit-reach-out F]
@@ -116,15 +134,24 @@ ADAPTER_MACHINERY = ("tools/ops/adapter_tests_job.sh", "tools/ops/adapter_toolch
 #: the largest single log the repository copy takes
 MAX_BYTES = 20 * 1024 * 1024
 #: a row never timed: the estimate, seconds
-DEFAULT_SECONDS = {"native": 120, "adapter": 900, "verify": 60}
+DEFAULT_SECONDS = {"native": 120, "adapter": 900, "verify": 60, "verify-smoke": 60}
 NO_KEY = "-"
+#: THE VERIFY SMOKE's row of the affected and main tiers (module note VERIFICATION IS RECORDED ONCE, AT THE RELEASE)
+SMOKE = ("verify-smoke", "cpu")
+#: a unit's lane count in its generated verify table (tools/ops/gen_verify_table.py: src/core/verify_table_<unit>.mojo)
+_LANE_COUNT = re.compile(r"^comptime VERIFY_([A-Z0-9_]+)_LANE_COUNT = (\d+)\s*$", re.M)
 _ADAPTER_LINE = re.compile(r"^- ([a-z]+): (green|red|skipped)\b(.*)$", re.M)
 _C_VERIFY = re.compile(r"capi_smoke: verify (\d+) lanes: (\d+) matched, (\d+) differ, (\d+) owed, (\d+) refused")
-#: the C runner's line when it ran named units (MOJOLEARN_VERIFY_UNITS a list: the main tier's stale or missing units;
-#: src/capi/tests/smoke_verify.h). Box job cpc1-0011 (2026-12-14): only the whole-run line above was read, so a green
-#: main job recorded no verify row and `write` refused all 25 as missing
-_C_VERIFY_UNITS = re.compile(r"capi_smoke: verify units \S+: exit -?\d+, (\d+) matched, (\d+) differ, (\d+) owed, "
+#: the C runner's line when it ran named units (MOJOLEARN_VERIFY_UNITS a list: the smoke's unit, or the units a run
+#: names; src/capi/tests/smoke_verify.h), the units first. Box job cpc1-0011 (2026-12-14): only the whole-run line above
+#: was read, so a green main job recorded no verify row and `write` refused all 25 as missing
+_C_VERIFY_UNITS = re.compile(r"capi_smoke: verify units (\S+): exit -?\d+, (\d+) matched, (\d+) differ, (\d+) owed, "
                              r"(\d+) refused, (\d+) unstable")
+#: the C runner's tamper line (smoke_verify.h verify_tamper: printed after its checks, whatever they found)
+_C_TAMPER = re.compile(r"capi_smoke: verify tamper \S+ outcome (\S+) \(untampered (\S+)\)")
+#: a failed check of the verify part (capi_smoke.c CHECK: `capi_smoke: FAIL <file>:<line>: `, to the log's stderr):
+#: the verify refusals, the twice-run and the tamper's digest move are all checks of smoke_verify.h
+_C_VERIFY_FAIL = re.compile(r"capi_smoke: FAIL \S*smoke_verify\.h:\d+")
 #: the C runner's own word that the lanes differing from a reference are RECORD OWED (a round, not the strict release
 #: verify: bits may change between versions, the reference is recorded at the release); without it a differ is a failure
 _C_RECORD_OWED = re.compile(r"^capi_smoke: verify RECORD OWED: ", re.M)
@@ -262,12 +289,48 @@ def verify_key(blobs: dict, unit_key: str, reached: dict | None = None) -> str:
     return key_of(fields)
 
 
+def lane_counts(repo: Path, units) -> dict[str, int]:
+    """{unit: its verify lane count} for each of UNITS with a generated verify table (src/core/verify_table_<unit>.mojo
+    `comptime VERIFY_<UNIT>_LANE_COUNT = N`); a unit with no table (a stack unit) is absent."""
+    out = {}
+    for u in units:
+        path = Path(repo) / "src" / "core" / f"verify_table_{u}.mojo"
+        try:
+            text = path.read_text(errors="replace")
+        except OSError:
+            continue
+        counts = {name: int(n) for name, n in _LANE_COUNT.findall(text)}
+        if u.upper() in counts:
+            out[u] = counts[u.upper()]
+    return out
+
+
+def smoke_unit(repo: Path, units) -> tuple[str, int] | None:
+    """THE VERIFY SMOKE's unit, by rule (module note VERIFICATION IS RECORDED ONCE, AT THE RELEASE): (the unit with the
+    fewest verify lanes among those with at least one, its lane count), the first by name on a tie; None when no unit
+    has a lane. (2026-12-14: nnscvi, 5 lanes.)"""
+    counts = {u: n for u, n in lane_counts(repo, units).items() if n > 0}
+    if not counts:
+        return None
+    u = min(sorted(counts), key=lambda x: counts[x])
+    return u, counts[u]
+
+
+def smoke_key(blobs: dict, unit: str, unit_key: str, reached: dict | None = None) -> str:
+    """The `verify-smoke cpu` row's key: the smoke unit's name and its verify row key (verify_key: the unit key, the C
+    runner's files, the unit keys of its reach), so it moves when they do, or when another unit becomes the smoke's."""
+    return key_of({"schema": KEY_SCHEMA, "kind": "verify-smoke", "column": "cpu", "unit": unit,
+                   "verify": verify_key(blobs, unit_key, reached)})
+
+
 def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeout: str = "900",
                  adapters=CT.ADAPTERS, units: dict | None = None, environ=None,
                  build: dict | None = None, check_tree: Path | None = None,
-                 reach: dict | None = None) -> list[tuple[str, str, str, str]]:
+                 reach: dict | None = None, tier: str = "release") -> list[tuple[str, str, str, str]]:
     """[(kind, name, key, note)] of every row at SHA: each named native check (NO_KEY when its key cannot be computed:
-    a checkout without a compiler, or a fault named in the environment), each adapter, each unit's verify. NOTE names
+    a checkout without a compiler, or a fault named in the environment), each adapter, and for the `release` TIER each
+    unit's verify, for any other tier the one `verify-smoke cpu` row (module note VERIFICATION IS RECORDED ONCE, AT THE
+    RELEASE; NO_KEY when no unit has a lane, its note naming the smoke's unit and lane count otherwise). NOTE names
     a tree-hash fallback (an import the walker could not resolve) or why a key is missing. BUILD: the library build
     keys (library_build_key); without them the library is keyed by the verify keys (library_key). CHECK_TREE: the check
     tree a unit-front check's source is read in (native_testsuite_cache.check_fields). REACH: {unit: the units its
@@ -290,9 +353,33 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
     blobs = tree_blobs(repo, sha)
     out += [("adapter", a, adapter_key(blobs, a, library), "") for a in adapters]
     reach = reach or {}
-    out += [("verify", f"cpu/{u}", verify_key(blobs, k, {v: units[v] for v in reach.get(u, ()) if v in units}), "")
-            for u, k in sorted(units.items())]
+
+    def reached(u):
+        return {v: units[v] for v in reach.get(u, ()) if v in units}
+    if tier == "release":
+        out += [("verify", f"cpu/{u}", verify_key(blobs, k, reached(u)), "") for u, k in sorted(units.items())]
+        return out
+    smoke = smoke_unit(repo, units)
+    if smoke is None:
+        out.append((*SMOKE, NO_KEY, "no key: no unit of the library has a verify lane (src/core/verify_table_*.mojo)"))
+    else:
+        u, n = smoke
+        out.append((*SMOKE, smoke_key(blobs, u, units[u], reached(u)), smoke_note(u, n)))
     return out
+
+
+#: the smoke row's note in a keys file: its unit and lane count (smoke_of reads the unit back)
+_SMOKE_NOTE = re.compile(r"^smoke unit (\S+) \((\d+) lanes\)")
+
+
+def smoke_note(unit: str, lanes: int) -> str:
+    return f"smoke unit {unit} ({lanes} lanes)"
+
+
+def smoke_of(notes: dict) -> str:
+    """The smoke's unit named by a keys file's notes (read_keys), "" when it has no smoke row (a release keys file)."""
+    m = _SMOKE_NOTE.match(notes.get(SMOKE, ""))
+    return m.group(1) if m else ""
 
 
 def write_keys(path: Path, sha: str, tier: str, rows) -> None:
@@ -325,16 +412,20 @@ def fallbacks(notes: dict) -> list[str]:
 # ---- the plan: what really runs, what is carried --------------------------------------------------------------------
 
 def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units: bool = False,
-         everything: bool = False, strict: bool = False) -> tuple[dict, list, dict]:
+         everything: bool = False, smoke: str = "") -> tuple[dict, list, dict]:
     """({"native": [...], "adapter": [...], "verify": [units]}, carried rows, {stale, missing, failed, for_verify}) over
     the rows KEYS has, restricted to the NATIVE checks and ADAPTERS given (None: every keyed one) and to the verify units
-    when UNITS. A row is carried when its stored key equals its key now and it PASSED, or, for a verify unit outside
-    the release, is owed (and, for a native check, its result text is beside the table: the reused result is written
-    from it); otherwise it runs. EVERYTHING carries nothing (`release --all`). STRICT (the release tier, its keys
-    file's `tier release`; lane w46-plan): an owed verify unit is never carried, it runs under the release's strict
-    verify, since the release's writer and gate refuse an owed row (`complete`, `release_gate`): carried, it could only
-    end the release red without having been run. Any verdict other than passed or owed (a blank or unknown cell) runs.
-    A verify unit to run makes the C runner run (its log is the verify's): then the C runner is not carried."""
+    when UNITS. A row is carried when its stored key equals its key now and it PASSED (and, for a native check, its
+    result text is beside the table: the reused result is written from it); otherwise it runs. EVERYTHING carries
+    nothing (`release --all`). An OWED verify unit is never carried (lane w46-plan): only a release keys file holds
+    verify units (compute_keys), and the release's writer and gate refuse an owed row (`complete`, `release_gate`), so
+    it runs under the release's strict verify. (Lane w99-verify-release-only removed the main tier's carry of an owed
+    unit, and the `strict` switch that turned it off for the release: a main keys file holds no verify unit.) Any
+    verdict other than passed (owed, a blank or unknown cell) runs.
+    A verify unit to run makes the C runner run (its log is the verify's): then the C runner is not carried.
+    THE VERIFY SMOKE (the `verify-smoke cpu` row of an affected or main keys file; SMOKE: its unit, smoke_of) is
+    considered in every tier whose keys hold it: run, it is its unit in the verify list (the C runner's
+    MOJOLEARN_VERIFY_UNITS), carried like any passed row."""
     run = {"native": [], "adapter": [], "verify": []}
     carried, stale, missing, failed, for_verify = [], 0, 0, 0, 0
     for (kind, name), key in sorted(keys.items()):
@@ -344,11 +435,12 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
             continue
         if kind == "verify" and not units:
             continue
+        if (kind, name) == SMOKE and not smoke:
+            continue   # no unit has a lane (its key is NO_KEY): nothing to run; `write` names the row
         row = rows.get((kind, name))
         # a FAILED row always runs again (module note THE ACCUMULATION): its key holds no tooling, so a fix to the
         # machinery that made it fail (an environment, a runner, a box) must be able to turn it green
-        good = row is not None and (row["verdict"] == "passed"
-                                    or (row["verdict"] == "owed" and kind == "verify" and not strict))
+        good = row is not None and row["verdict"] == "passed"
         usable = (good and key != NO_KEY and row["key"] == key
                   and (kind != "native" or (table / "logs" / "native" / f"{name}.txt").is_file()))
         if usable and not everything:
@@ -360,7 +452,10 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
             failed += 1
         else:
             stale += 1
-        run[kind].append(name.split("/", 1)[1] if kind == "verify" else name)
+        if (kind, name) == SMOKE:
+            run["verify"].append(smoke)
+        else:
+            run[kind].append(name.split("/", 1)[1] if kind == "verify" else name)
     # a considered check with no line in KEYS is missing, never silently dropped
     for name in sorted(set(native or ()) - {n for k, n in keys if k == "native"}):
         run["native"].append(name)
@@ -403,7 +498,7 @@ def estimate(run: dict, rows: dict, cores: int) -> int:
 def cmd_plan(a) -> int:
     table, out = Path(a.table), Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    head, keys, notes = read_keys(Path(a.keys))
+    _, keys, notes = read_keys(Path(a.keys))
     _, rows = read_table(table)
     native = None
     if a.native:
@@ -412,8 +507,7 @@ def cmd_plan(a) -> int:
     adapters = None if a.adapters in ("", "all") else {x for x in a.adapters.split(",") if x}
     if a.adapters == "":
         adapters = set()
-    run, carried, counts = plan(keys, rows, table, native, adapters, a.units == "all", a.all,
-                                strict=head.get("tier") == "release")
+    run, carried, counts = plan(keys, rows, table, native, adapters, a.units == "all", a.all, smoke=smoke_of(notes))
     if a.results:
         results = Path(a.results)
         results.mkdir(parents=True, exist_ok=True)
@@ -436,7 +530,9 @@ def cmd_plan(a) -> int:
     lines = [f"EVIDENCE PLAN: {n_run} rows really run ({why}), {len(carried)} carried; estimated wall time about "
              f"{max(1, round(secs / 60))} min on {cores} cores (the native compiles included, the library build not)",
              f"EVIDENCE run: {len(run['native'])} native checks, adapters {','.join(run['adapter']) or 'none'}, verify "
-             f"units {','.join(run['verify']) or 'none'}",
+             f"units {','.join(run['verify']) or 'none'}"
+             + (f" (the verify smoke, unit {smoke_of(notes)}; the per-unit verify is the release's)"
+                if SMOKE in keys else ""),
              f"EVIDENCE tree-hash fallbacks: {len(falls)}" + (f" ({'; '.join(falls[:5])})" if falls else ""),
              # the machine-readable estimate the job sets its own wall-clock cap from (tools/ops/cpu_box_checks_job.sh
              # THE CAP FROM THE PLAN)
@@ -489,7 +585,8 @@ def with_own(text: str, sha: str) -> str:
     return "\n".join(lines[:at] + ([f"{OWN_LINE} {sha}"] if sha else []) + lines[at:]) + "\n"
 
 
-def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str, repo: Path | None = None) -> dict:
+def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str, repo: Path | None = None,
+             smoke: str = "") -> dict:
     """{(kind, name): row} of every row RUN really ran (the module note THE ACCUMULATION), their logs copied beside
     TABLE.
     CASE COUNTS (lane w46-plan, 2026-12-13): a native check that passed while really running FEWER cases (its summary's
@@ -564,7 +661,7 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
             lanes, matched, differ, owed, refused = (int(x) for x in m.groups())
             unstable = 0
         else:
-            matched, differ, owed, refused, unstable = (int(x) for x in mu.groups())
+            matched, differ, owed, refused, unstable = (int(x) for x in mu.groups()[1:])
             lanes = matched + differ + owed + refused + unstable
         known = sorted(n.split("/", 1)[1] for k, n in keys if k == "verify")
         ran = known if units == "all" else [u for u in units.split(",") if u in known]
@@ -575,15 +672,30 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
         for u in ran:
             row("verify", f"cpu/{u}", verdict, "", log,
                 f"{lanes} lanes of units {units}: {matched} matched, {differ} differ, {owed} owed, {refused} refused")
+        # THE VERIFY SMOKE (module note VERIFICATION IS RECORDED ONCE, AT THE RELEASE): its row when the C runner ran
+        # exactly the smoke's unit. Owed and RECORD OWED lanes do not fail it; a refusal, an unstable lane, no lane, a
+        # differ the runner did not call RECORD OWED, no tamper line or a failed check of the verify part do
+        if SMOKE in keys and smoke and mu and mu.group(1) == smoke:
+            tamper = _C_TAMPER.search(c_text)
+            checks = len(_C_VERIFY_FAIL.findall(c_text))
+            ok = not (refused or unstable or lanes == 0 or (differ and not record_owed) or tamper is None or checks)
+            row(*SMOKE, "passed" if ok else "failed", "",
+                _copy_log(c_log, table, f"logs/verify/smoke.{job}.log"),
+                f"unit {smoke}: {lanes} lanes: {matched} matched, {differ} differ"
+                + (" (RECORD OWED)" if differ and record_owed else "")
+                + f", {owed} owed, {refused} refused, {unstable} unstable; tamper "
+                + (f"{tamper.group(1)} (untampered {tamper.group(2)})" if tamper else "not run")
+                + (f"; {checks} failed checks of the verify part" if checks else ""))
     return out
 
 
 def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = "none",
-           repo: Path | None = None) -> tuple[int, int]:
+           repo: Path | None = None, smoke: str = "") -> tuple[int, int]:
     """Merge the rows RUN really ran into TABLE (every other row kept as it is); the logs no row names any more are
-    deleted. (rows updated, rows in the table). REPO: the checkout the run is of (ran_rows CASE COUNTS)."""
+    deleted. (rows updated, rows in the table). REPO: the checkout the run is of (ran_rows CASE COUNTS). SMOKE: the
+    verify smoke's unit (smoke_of the keys file's notes; ran_rows)."""
     _, rows = read_table(table)
-    new = ran_rows(keys, run, table, sha, job, units, repo)
+    new = ran_rows(keys, run, table, sha, job, units, repo, smoke)
     rows.update(new)
     write_table(table, rows, sha=sha, job=job)
     named = {r["log"] for r in rows.values() if r.get("log")} | {f"logs/native/{r['name']}.txt" for r in rows.values()
@@ -595,11 +707,12 @@ def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = 
 
 
 def cmd_update(a) -> int:
-    _, keys, _ = read_keys(Path(a.keys))
+    _, keys, notes = read_keys(Path(a.keys))
     if not keys:
         print(f"verdict_table update: no keys in {a.keys}: the table is not updated")
         return 1
-    n, total = update(Path(a.table), keys, Path(a.run), a.sha, a.job, a.units, Path(a.repo).resolve())
+    n, total = update(Path(a.table), keys, Path(a.run), a.sha, a.job, a.units, Path(a.repo).resolve(),
+                      smoke_of(notes))
     print(f"verdict_table update: {n} rows really ran at {a.sha[:10]} ({a.job}); {total} rows in {a.table}")
     return 0
 
@@ -628,9 +741,10 @@ def find_evidence(run: Path) -> Path | None:
     return hits[0] if hits else None
 
 
-def complete(keys: dict, rows: dict, owed_ok: bool) -> tuple[dict, list[str]]:
-    """({(kind, name): row} of every row KEYS has, each present, of the same key and passed (owed allowed for a verify
-    unit when OWED_OK), [one line per row that is not])."""
+def complete(keys: dict, rows: dict) -> tuple[dict, list[str]]:
+    """({(kind, name): row} of every row KEYS has, each present, of the same key and passed, [one line per row that is
+    not]). An owed verify unit is refused: only a release keys file holds verify units, and the release verifies every
+    one (lane w99-verify-release-only removed the main tier's owed allowance with the main tier's unit rows)."""
     out, problems = {}, []
     for (kind, name), key in sorted(keys.items()):
         row = rows.get((kind, name))
@@ -640,7 +754,7 @@ def complete(keys: dict, rows: dict, owed_ok: bool) -> tuple[dict, list[str]]:
             problems.append(f"{kind} {name}: missing (no recorded run)")
         elif row["key"] != key:
             problems.append(f"{kind} {name}: stale (its last run, at {row['ran_sha'][:10]}, was of other code)")
-        elif row["verdict"] == "passed" or (owed_ok and kind == "verify" and row["verdict"] == "owed"):
+        elif row["verdict"] == "passed":
             out[(kind, name)] = row
         else:
             problems.append(f"{kind} {name}: {row['verdict']} at {row['ran_sha'][:10]} ({row['detail'][:120]})")
@@ -661,19 +775,32 @@ def readme(sha: str, tier: str, rows: dict, elsewhere: dict[str, str] | None = N
     elsewhere = elsewhere or {}
     count = {k: sum(1 for r in rows.values() if r["kind"] == k) for k in ("native", "adapter", "verify")}
     shas = sorted({r["ran_sha"] for r in rows.values()})
-    owed = sum(1 for r in rows.values() if r["verdict"] == "owed")
+    smoke = rows.get(SMOKE)
+    if tier == "release":
+        verify = [f"- {count['verify']} verify rows"]
+    else:
+        # VERIFICATION IS RECORDED ONCE, AT THE RELEASE (module note): said in words, the smoke named
+        unit = re.match(r"unit (\S+):", smoke["detail"]) if smoke else None
+        verify = [
+            "- verification is recorded once, at the release: the release's table holds one verify row per library",
+            "  unit, each passed against its recorded reference. Between releases this table holds the verify smoke",
+            f"  (`verify-smoke cpu`): the verify lanes of one unit ({'`' + unit.group(1) + '`' if unit else 'the unit'}"
+            " with the fewest lanes), the verify command's refusals and",
+            "  the tamper check (a lane with one input value moved must differ), so the verify command is shown to",
+            "  work and to be able to fail" + (f" ({smoke['detail']})" if smoke else "")]
     return "\n".join([
         "# Test evidence", "",
         f"This directory shows that commit `{sha}` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for",
         "the exact code of that commit; the table is written only when every row passes, and it replaces this directory",
         "whole (older tables are not kept here).", "",
-        f"- {count['native']} native checks, {count['adapter']} language adapters replaying every conformance case, "
-        f"{count['verify']} verify rows" + (f" ({owed} with a reference not yet recorded)" if owed else ""),
+        f"- {count['native']} native checks, {count['adapter']} language adapters replaying every conformance case"]
+        + verify + [
         f"- written for: the {'release' if tier == 'release' else 'merge to main'} of `{sha}`",
         f"- the rows were proven at {len(shas)} commit{'s' if len(shas) != 1 else ''}", "",
         "## How to read a row", "",
-        "`kind` and `name` say what ran: a native check, an adapter suite, or the verify lanes of one library unit",
-        "(`cpu/<unit>`; at a release also each device column). `verdict` is its result. `key` is a fingerprint of",
+        "`kind` and `name` say what ran: a native check, an adapter suite, the verify smoke (`verify-smoke cpu`), or",
+        "at a release the verify lanes of one library unit (`cpu/<unit>`) and each device column. `verdict` is its",
+        "result. `key` is a fingerprint of",
         "everything that decides the answer: the check's sources and data, the compiler and its flags, the library",
         "units it calls. A row's sha is the commit at which that exact code last ran. When a later commit leaves a",
         "row's inputs unchanged, its key is unchanged and the earlier run still holds, so it is not run again.",
@@ -707,7 +834,7 @@ def write_latest(repo: Path, run: Path, column_reports: dict | None = None) -> t
         return 1, (f"REFUSED: a {tier or '?'} job: the repository copy is written from a `main` or `release` job (it "
                    "checks every row; an affected job checks only what the change reaches)")
     _, rows = read_table(ev / "table")
-    out, problems = complete(keys, rows, owed_ok=tier != "release")
+    out, problems = complete(keys, rows)
     if problems:
         return 1, (f"REFUSED: {len(problems)} rows of {sha[:12]} are not green (nothing written): "
                    + "; ".join(problems[:30]) + (f"; and {len(problems) - 30} more" if len(problems) > 30 else ""))
@@ -877,15 +1004,18 @@ def cmd_keys(a) -> int:
     with tempfile.TemporaryDirectory(prefix="verdict_check_tree_") as tmp:
         tree = check_overlay.stage_tree(Path(tmp) / "tree")
         rows = compute_keys(repo, a.sha, names, a.flags.split(), a.timeout, adapters, units, build=build,
-                            check_tree=tree, reach=reach)
+                            check_tree=tree, reach=reach, tier=a.tier)
     write_keys(Path(a.out), a.sha, a.tier, rows)
     falls = [r for r in rows if r[3].startswith("tree-hash fallback")]
+    smoke = next((r[3] for r in rows if (r[0], r[1]) == SMOKE), "")
     print(f"verdict_table keys at {a.sha[:10]}: {len(rows)} rows ({sum(r[0] == 'native' for r in rows)} native, "
           f"{sum(r[2] == NO_KEY for r in rows)} without a key), {len(units)} units "
           f"({sum(bool(v) for v in reach.values())} reaching others, "
           f"{sum(len(v) for v in reach.values())} reach edges"
           f"{'' if closures is not None else ', by no closure: every unit reaches every unit'}); "
-          f"tree-hash fallbacks: {len(falls)}")
+          f"tree-hash fallbacks: {len(falls)}; verify: "
+          + (f"the per-unit rows of {len(units)} units (the release)" if a.tier == "release"
+             else f"the verify smoke ({smoke or 'no key'})"))
     for r in falls:
         print(f"  FALLBACK {r[0]} {r[1]}: {r[3]}")
     return 0

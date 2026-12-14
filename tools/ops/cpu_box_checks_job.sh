@@ -15,16 +15,23 @@
 #             since CPU_CHECK_SINCE or the box's last release record), less those THE EVIDENCE TABLE carries (their
 #             key unchanged: tools/ops/verdict_table.py plan); the library with only its changed units rebuilt
 #             (unit lib-cpu: check_tiers.py lib, the box's store $CPU_CHECKS_HOME/lib/<column>); the linked checks
-#             against it; the changed adapters (unit adapters: tools/ops/adapter_tests_job.sh) with the verify lanes of
-#             the rebuilt units only plus the tamper check (MOJOLEARN_VERIFY_UNITS); the tool test files that name a
+#             against it; the changed adapters (unit adapters: tools/ops/adapter_tests_job.sh), the C runner replaying
+#             the rebuilt units' cases; THE VERIFY SMOKE when its key moved (below); the tool test files that name a
 #             changed tool. Every check not run is listed with the sha it last really ran at (tiers/last.txt).
-#   main      THE GATE FOR MERGING TO MAIN (lane w26-evidence): every native check, adapter and verify unit is
+#   main      THE GATE FOR MERGING TO MAIN (lane w26-evidence): every native check, adapter and the verify smoke is
 #             considered and exactly the rows whose key is stale or missing in the evidence table really run (the
-#             adapters replaying every case, the C runner the verify lanes of those units); the rest is carried. Green,
-#             tools/cpu_central.sh evidence <id> writes docs/tests/latest/ from this job's verdict-table/.
-#   release   `main` with the strict verify (MOJOLEARN_VERIFY_STRICT=1); CPU_CHECK_ALL=1 (check <sha> release --all)
-#             carries nothing and rebuilds every unit. A release run that leaves nothing unrun is recorded on the box
-#             (tiers/last-release.json) as the next affected run's <since>.
+#             adapters replaying every case); the rest is carried. Green, tools/cpu_central.sh evidence <id> writes
+#             docs/tests/latest/ from this job's verdict-table/.
+#   release   every native check, adapter and EVERY UNIT'S VERIFY LANES (`verify cpu/<unit>`) with the strict verify
+#             (MOJOLEARN_VERIFY_STRICT=1); CPU_CHECK_ALL=1 (check <sha> release --all) carries nothing and rebuilds
+#             every unit. A release run that leaves nothing unrun is recorded on the box (tiers/last-release.json) as the
+#             next affected run's <since>.
+# VERIFICATION IS RECORDED ONCE, AT THE RELEASE (lane w99-verify-release-only, 2026-12-14; tools/ops/verdict_table.py
+# module note): the affected and main tiers plan no `verify cpu/<unit>` row (outside the release most lanes have no
+# reference, so every such row came back owed) and run THE VERIFY SMOKE instead, the one row `verify-smoke cpu`: the C
+# runner's MOJOLEARN_VERIFY_UNITS is the smoke's unit (verdict_table.py smoke_unit: the fewest lanes among the units
+# with any) when that row's key moved, else none; the verify command's refusals and the tamper check run whenever the C
+# runner runs (src/capi/tests/smoke_verify.h), so verify still works and can still fail between releases.
 # EVERY TIER prints its evidence plan before any unit starts (EVIDENCE PLAN: rows really run, stale and missing, rows
 # carried, the estimated wall time, the tree-hash fallbacks) and, after the units, updates the box's table with the
 # rows it really ran (verdict_table.py update). The tiers' box state: $CPU_CHECKS_HOME/tiers (last-release.json and
@@ -252,7 +259,8 @@ case "$SUITE" in native) DO_NATIVE=1 ;; tools) DO_TOOLS=1 ;; all) DO_NATIVE=1; D
 
 # ---- THE EVIDENCE TABLE (tools/ops/verdict_table.py): run.txt is what this job compiles and runs ----
 # Every tier keys the rows it considers (the planned native checks; the selected adapters, every adapter for main and
-# release; every verify unit for main and release) and runs only those whose key is stale or missing in the box's
+# release; every verify unit for the release, the verify smoke for affected and main) and runs only those whose key is
+# stale or missing in the box's
 # table; a carried native check's stored result is written, marked reused. The plan is printed before any unit starts.
 RUN_FILE=""
 # THE FORM OF THE CHECK PROGRAMS, DECIDED ONCE HERE (lane w48-finish, wave46-cross item 1): the verdict keys
@@ -269,8 +277,10 @@ TABLE=$TIERS/table; EV=$RES/verdict-table; PLAN_UNITS=""
 [ ! -f "$RES/plan/planned.txt" ] || cp "$RES/plan/planned.txt" "$RES/plan/run.txt"
 if [ "$TIER" != suite ]; then
     mkdir -p "$EV" "$RES/native/results"
-    # main and release: every unit's verify lanes, unless the plan carries them (a failed plan: every unit)
-    [ "$TIER" = affected ] || PLAN_UNITS=all
+    # release: every unit's verify lanes, unless the plan carries them (a failed plan: every unit); affected and main:
+    # the verify smoke's unit when the plan runs it (VERIFICATION IS RECORDED ONCE, AT THE RELEASE above; a failed plan:
+    # the smoke's unit, from the keys; no keys: no lane, the refusals and the tamper check still run)
+    if [ "$TIER" = release ]; then PLAN_UNITS=all; else PLAN_UNITS=none; fi
     # a new box: the table starts from the commit's committed copy (the last all-green state merged to main)
     ( flock 9; [ -f "$TABLE/verdicts.tsv" ] || [ ! -f docs/tests/latest/verdicts.tsv ] \
         || { mkdir -p "$TABLE" && cp -R docs/tests/latest/. "$TABLE/"; } ) 9> "$TIERS/table.lock"
@@ -284,14 +294,20 @@ if [ "$TIER" != suite ]; then
             --adapters all --flags "$ts_flags" --timeout "${NC_TIMEOUT:-900}" --unit-keys-out "$EV/unit-keys.json" \
             --unit-reach-out "$EV/unit-reach.json" --out "$EV/keys.tsv" > "$RES/logs/keys.log" 2>&1; then
         say "$(grep -m 1 '^verdict_table keys' "$RES/logs/keys.log")"
+        # the verify smoke's unit, named in its row's note (verdict_table.py smoke_note: `smoke unit <unit> (N lanes)`)
+        SMOKE_UNIT=$(awk -F'\t' '$1 == "verify-smoke" && $2 == "cpu" && $4 ~ /^smoke unit / {split($4, w, " "); print w[3]}' \
+            "$EV/keys.tsv" 2> /dev/null)
+        [ "$TIER" = release ] || PLAN_UNITS=${SMOKE_UNIT:-none}
         if python3 tools/ops/verdict_table.py plan --keys "$EV/keys.tsv" --table "$TABLE" --out "$EV" --cores "$CORES" \
                 --native "$RES/plan/planned.txt" --adapters "$([ "$TIER" = affected ] && echo "$ADAPTERS_SEL" || echo all)" \
                 $([ "$TIER" = affected ] || echo --units all) $([ "${CPU_CHECK_ALL:-0}" = 1 ] && echo --all) \
                 --results "$RES/native/results" > "$RES/logs/evidence-plan.log" 2>&1; then
             cp "$EV/run-native.txt" "$RES/plan/run.txt"
             ADAPTERS_SEL=$(tr -d ' \n' < "$EV/run-adapters.txt")
+            # the verify units that really run: the release's stale or missing units, or the verify smoke's unit
+            # (affected and main) when its row's key moved; none
+            PLAN_UNITS=$(tr -d ' \n' < "$EV/run-units.txt")
             if [ "$TIER" != affected ]; then
-                PLAN_UNITS=$(tr -d ' \n' < "$EV/run-units.txt")
                 FORMS_SEL=$(tr -d ' \n' < "$EV/run-forms.txt")   # the forms of the adapters that really run
             fi
         else
@@ -391,7 +407,8 @@ elif [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/planned.txt" ]; then
         [ "$LIBCORE_LINK_JOBS" -ge 1 ] || LIBCORE_LINK_JOBS=1
     fi
 fi
-VERIFY_UNITS=""   # set when lib-cpu is done: the rebuilt units (affected) or all (release)
+VERIFY_UNITS=""   # set when lib-cpu is done: the verify smoke's unit or none (affected, main), the plan's units (release)
+CASE_UNITS=""     # set when lib-cpu is done: the C runner's case scope (lib's changed-units.txt)
 AD_PEAK=$(peak_of adapters $(( 32 * GIB )))
 TT_PEAK=$(peak_of tool-test-file $(( GIB / 2 )))
 mkdir -p "$RES/notrun"
@@ -450,19 +467,20 @@ run_unit() {
                  $([ "${CPU_CHECK_ALL:-0}" = 1 ] && echo --all)) ;;
         adapters)
             # the selected adapters over this job's library (tools/ops/adapter_tests_job.sh: every one at once): the
-            # verify lanes of VERIFY_UNITS only, plus the tamper check (src/capi/tests/smoke_verify.h,
-            # lean/Tests/Main.lean); release: every lane, strictly. THE CASE SCOPE first (lane w11-release-gate,
-            # tools/ops/check_tiers.py cases): the C runner replays the rebuilt units' cases (and the changed records),
-            # another adapter the cases of the forms its changed files read; release and a box with no record: every
-            # case. A scope that cannot be computed is no scope: every case, said in the log
+            # verify lanes of VERIFY_UNITS only (affected and main: the verify smoke's unit or none), plus the verify
+            # refusals and the tamper check (src/capi/tests/smoke_verify.h, lean/Tests/Main.lean); release: every lane,
+            # strictly. THE CASE SCOPE first (lane w11-release-gate, tools/ops/check_tiers.py cases): the C runner
+            # replays the cases of CASE_UNITS (the rebuilt units and those reaching them) and the changed records,
+            # another adapter the cases of the forms its changed files read; main, release and a box with no record:
+            # every case. A scope that cannot be computed is no scope: every case, said in the log
             cmd=(bash -c 'cases=""
                  if python3 tools/ops/check_tiers.py cases --sha "$0" ${1:+--since "$1"} --tier "$2" --adapters "$3" \
-                        --units "${4:-none}" --out-dir "$5"; then cases=$5
+                        --units "${9:-none}" --out-dir "$5"; then cases=$5
                  else echo "the case scope failed: every adapter replays every case"; fi
                  exec env MOJOLEARN_RESULTS_DIR="$6" AT_ADAPTERS="$3" AT_LIB_DIR="$7" AT_CASES_DIR="$cases" \
                      MOJOLEARN_VERIFY_UNITS="$4" MOJOLEARN_VERIFY_STRICT="$8" bash tools/ops/adapter_tests_job.sh' \
                  "$SHA" "$SINCE" "$TIER" "$ADAPTERS_SEL" "$VERIFY_UNITS" "$RES/tiers/cases" "$RES/adapters" "$LINK_LIB_DIR" \
-                 "$([ "$TIER" = release ] && echo 1)") ;;
+                 "$([ "$TIER" = release ] && echo 1)" "$CASE_UNITS") ;;
         forms)
             # the light forms tier (QUEUE note): this job's own stub, logs and work trees ($BASE/forms/$TAG: jobs side by
             # side shared one directory, its rc files, its R library and its stub), the box's one cargo target kept
@@ -532,14 +550,17 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
             > "$RES/logs/compile-board.log" 2>&1 || say "the compilation board was not written (logs/compile-board.log)"
         # THE TIERS' LIBRARY is ready (or failed): the linked checks and the adapters follow it
         if [ "$rc" = 0 ]; then
-            VERIFY_UNITS=$(tr -d ' \n' < "$LINK_LIB_DIR/changed-units.txt" 2> /dev/null)
-            # main and release: the units whose verify row the evidence plan found stale or missing (none: no lane)
-            [ "$TIER" = affected ] || VERIFY_UNITS=${PLAN_UNITS:-all}
+            # the C runner's case scope (affected: the rebuilt units and the units reaching them; check_tiers.py cases)
+            CASE_UNITS=$(tr -d ' \n' < "$LINK_LIB_DIR/changed-units.txt" 2> /dev/null)
+            # the verify lanes: the release's units whose row the evidence plan found stale or missing; affected and
+            # main the verify smoke's unit when its row runs (VERIFICATION IS RECORDED ONCE, AT THE RELEASE); none: no
+            # lane (the refusals and the tamper check still run)
+            if [ "$TIER" = release ]; then VERIFY_UNITS=${PLAN_UNITS:-all}; else VERIFY_UNITS=${PLAN_UNITS:-none}; fi
             lines=()
             [ -z "$LINK_UNIT" ] || lines+=("link-cpu	link-cpu	$(( LINK_JOBS * LINK_PEAK ))")
             [ -z "$ADAPTERS_SEL" ] || lines+=("adapters	adapters	$AD_PEAK")
             [ ${#lines[@]} -eq 0 ] || sched_front "${lines[@]}"
-            say "library ready (units rebuilt: ${VERIFY_UNITS:-?}): ${LINK_UNIT:-no linked checks}; adapters ${ADAPTERS_SEL:-none} with the verify lanes of units ${VERIFY_UNITS:-none} and the tamper check"
+            say "library ready (units rebuilt and reaching them: ${CASE_UNITS:-?}): ${LINK_UNIT:-no linked checks}; adapters ${ADAPTERS_SEL:-none} with the verify lanes of units ${VERIFY_UNITS:-none}, the verify refusals and the tamper check"
         else
             say "the library did not build (rc $rc): the linked checks and the adapters are not run"
             mkdir -p "$RES/notrun"
@@ -877,7 +898,7 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
         if [ -s "$EV/plan.txt" ]; then grep -h -E '^EVIDENCE (PLAN|tree-hash)' "$EV/plan.txt" | sed 's/^/- /'
         else echo "- no evidence plan (logs/keys.log, logs/evidence-plan.log): every considered row ran"; fi
         echo "- $(grep -m 1 '^verdict_table update' "$RES/logs/evidence-update.log" 2> /dev/null || echo 'the evidence table was not updated')"
-        echo "- library: verify scope (the units rebuilt and the units reaching them)" \
+        echo "- library: the C runner's case scope (the units rebuilt and the units reaching them)" \
              "$(tr -d '\n' < "$LINK_LIB_DIR/changed-units.txt" 2> /dev/null || echo '-')"
     fi
     cat "$RES/tool-notes.txt"

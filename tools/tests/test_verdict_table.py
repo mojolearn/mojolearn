@@ -140,6 +140,51 @@ def test_a_stack_units_edit_moves_the_verify_rows_of_the_units_reaching_it(tmp_p
     assert verify(units, {"cluster": ["nosuch"]})["cpu/cluster"] == k3["cpu/cluster"]
 
 
+def _tables(counts: dict) -> dict:
+    """The generated verify tables' lane counts (src/core/verify_table_<unit>.mojo) as tree files."""
+    return {f"src/core/verify_table_{u}.mojo": f"# generated\ncomptime VERIFY_{u.upper()}_LANE_COUNT = {n}\n"
+            for u, n in counts.items()}
+
+
+def test_main_and_affected_keys_hold_the_verify_smoke_and_no_unit_row_the_release_every_unit(tmp_path):
+    """lane w99-verify-release-only (VERIFICATION IS RECORDED ONCE, AT THE RELEASE): a main or affected keys file has
+    no `verify cpu/<unit>` row and one `verify-smoke cpu` row, of the unit with the fewest lanes among those with any
+    (a unit with no lane, `evidence`, is never the smoke); the release's has every unit's row and no smoke. The smoke's
+    key moves with its unit's key and the C runner's files, never with another unit's."""
+    root = tmp_path / "r"
+    edits = _tables({"cluster": 7, "linear": 3, "evidence": 0})
+    sha = _tree(root, edits)
+    units = dict(UNITS, evidence="u-evidence")
+    assert VT.smoke_unit(root, units) == ("linear", 3)
+
+    def verify_rows(tier, units_now=units, at=sha):
+        rows = VT.compute_keys(root.resolve(), at, ["ta"], FLAGS, "900", ("c",), dict(units_now), ENV, tier=tier)
+        return {(k, n): (key, note) for k, n, key, note in rows if k.startswith("verify")}
+    for tier in ("main", "affected"):
+        got = verify_rows(tier)
+        assert list(got) == [VT.SMOKE], tier
+        assert got[VT.SMOKE][0] != VT.NO_KEY and got[VT.SMOKE][1] == "smoke unit linear (3 lanes)"
+        assert VT.smoke_of({VT.SMOKE: got[VT.SMOKE][1]}) == "linear"
+    assert sorted(verify_rows("release")) == [("verify", "cpu/cluster"), ("verify", "cpu/evidence"),
+                                              ("verify", "cpu/linear")]
+    k1 = verify_rows("main")[VT.SMOKE][0]
+    assert verify_rows("main", dict(units, cluster="u-cluster-2"))[VT.SMOKE][0] == k1        # another unit's code
+    assert verify_rows("main", dict(units, linear="u-linear-2"))[VT.SMOKE][0] != k1          # its unit's code
+    edits["src/capi/tests/smoke.c"] = "/* the C runner, edited */\n"
+    s2 = _tree(root, edits)
+    assert verify_rows("main", at=s2)[VT.SMOKE][0] != k1                                     # the C runner's files
+    # another unit becomes the smallest: the smoke moves to it, and so does its key
+    edits.update(_tables({"linear": 9}))
+    s3 = _tree(root, edits)
+    got = verify_rows("main", at=s3)
+    assert got[VT.SMOKE][1] == "smoke unit cluster (7 lanes)"
+    # no unit with a lane: the smoke has no key, and the merge gate's write will name it
+    bare = tmp_path / "bare"
+    s4 = _tree(bare)
+    rows = VT.compute_keys(bare.resolve(), s4, ["ta"], FLAGS, "900", ("c",), dict(UNITS), ENV, tier="main")
+    assert [(k, n, key) for k, n, key, _ in rows if k.startswith("verify")] == [(*VT.SMOKE, VT.NO_KEY)]
+
+
 def test_a_key_that_cannot_be_computed_is_named_never_dropped(tmp_path):
     root = tmp_path / "r"
     sha = _tree(root)
@@ -222,17 +267,18 @@ def test_the_plan_carries_unchanged_keys_and_runs_only_stale_or_missing_rows(tmp
     assert (tmp_path / "all/run-adapters.txt").read_text().strip() == ",".join(CT.ADAPTERS)
 
 
-def test_the_release_tier_never_carries_an_owed_verify_unit_or_an_unknown_verdict(tmp_path):
-    """lane w46-plan: the release's writer and gate refuse an owed verify row, so the release tier (its keys file's
-    `tier release`) runs an owed unit under its strict verify instead of carrying it; main still carries it. A row of
-    any verdict but passed or owed (a blank cell) is never carried."""
+def test_an_owed_verify_unit_or_an_unknown_verdict_is_never_carried(tmp_path):
+    """lane w46-plan: the release's writer and gate refuse an owed verify row, so the release tier runs an owed unit
+    under its strict verify instead of carrying it. Lane w99-verify-release-only: only a release keys file holds verify
+    units, so no tier carries an owed one (the main tier's carry went with its unit rows). A row of any verdict but
+    passed (a blank cell) is never carried."""
     table = _table(tmp_path)
     _, rows = VT.read_table(table)
     rows[("verify", "cpu/cluster")]["verdict"] = "owed"
     rows[("native", "ta")]["verdict"] = ""
     VT.write_table(table, rows, sha=OLD, job="cpuchk-old")
     (tmp_path / "planned.txt").write_text("ta\n")
-    for tier, units in (("main", "linear"), ("release", "cluster,linear")):
+    for tier, units in (("main", "cluster,linear"), ("release", "cluster,linear")):
         keys = tmp_path / f"keys-{tier}.tsv"
         _write_keys(keys, _keyset(), tier=tier)
         out = tmp_path / f"ev-{tier}"
@@ -251,7 +297,59 @@ def test_the_affected_tier_plans_only_what_it_selected(tmp_path):
     assert VT.main(["plan", "--keys", str(keys), "--table", str(table), "--out", str(out), "--native",
                     str(tmp_path / "sel.txt"), "--adapters", ""]) == 0
     assert (out / "run-native.txt").read_text() == "" and (out / "run-adapters.txt").read_text().strip() == ""
-    assert (out / "run-units.txt").read_text().strip() == "none"   # the affected tier keeps its changed units
+    assert (out / "run-units.txt").read_text().strip() == "none"   # no verify row in these keys: no verify lane
+
+
+def _smoke_keyset():
+    """A main keys file (lane w99-verify-release-only): the rows of _keyset less the units' verify rows, plus the smoke."""
+    keys = {r: k for r, k in _keyset().items() if r[0] != "verify"}
+    keys[VT.SMOKE] = "K-smoke"
+    return keys, {VT.SMOKE: VT.smoke_note("linear", 3)}
+
+
+def test_the_merge_gate_plans_the_verify_smoke_and_ignores_the_units_rows_the_box_holds(tmp_path):
+    """lane w99-verify-release-only: a main job plans no unit's verify lanes; the box table's `verify cpu/<unit>` rows
+    (owed, from the jobs before) are neither run nor carried. The smoke runs, as its unit's lanes and with the C
+    runner, when its key moved or it has no row; it is carried at its key like any passed row. The affected tier plans
+    it the same way."""
+    table = _table(tmp_path)     # holds verify cpu/cluster at its key and cpu/linear stale
+    _, rows = VT.read_table(table)
+    rows[("verify", "cpu/cluster")]["verdict"] = "owed"
+    VT.write_table(table, rows, sha=OLD, job="cpuchk-old")
+    keys, notes = _smoke_keyset()
+    (tmp_path / "planned.txt").write_text("ta\n")
+
+    def plan(tag, *extra, tier="main"):
+        path = tmp_path / f"keys-{tag}.tsv"
+        _write_keys(path, keys, tier=tier, notes=notes)
+        out = tmp_path / f"ev-{tag}"
+        assert VT.main(["plan", "--keys", str(path), "--table", str(table), "--out", str(out), "--native",
+                        str(tmp_path / "planned.txt"), *extra]) == 0
+        return out
+    out = plan("missing", "--adapters", "all", "--units", "all")
+    assert (out / "run-units.txt").read_text().strip() == "linear"            # the smoke's unit, nothing else
+    assert (out / "run-adapters.txt").read_text().strip() == "c,go"           # the C runner runs it
+    carried = (out / "carried.txt").read_text()
+    assert "verify cpu/" not in carried and "verify-smoke" not in carried
+    assert "(the verify smoke, unit linear; the per-unit verify is the release's)" in (out / "plan.txt").read_text()
+    # the affected tier (no --units): the smoke is planned the same way, the C runner joins the selected adapters
+    out = plan("affected", "--adapters", "go", tier="affected")
+    assert (out / "run-units.txt").read_text().strip() == "linear"
+    assert (out / "run-adapters.txt").read_text().strip() == "c,go"
+    # the smoke passed at its key: carried, no lane runs, the C runner is carried with it
+    rows[VT.SMOKE] = _row(*VT.SMOKE, "K-smoke", detail="unit linear: 3 lanes")
+    VT.write_table(table, rows, sha=OLD, job="cpuchk-old")
+    out = plan("carried", "--adapters", "all", "--units", "all")
+    assert (out / "run-units.txt").read_text().strip() == "none"
+    assert (out / "run-adapters.txt").read_text().strip() == "go"
+    assert "CARRIED verify-smoke cpu passed" in (out / "carried.txt").read_text()
+    # its key moved (its unit's code, the C runner's files): it runs again; a failed smoke runs again at its key
+    keys[VT.SMOKE] = "K-smoke-2"
+    assert (plan("moved", "--adapters", "all", "--units", "all") / "run-units.txt").read_text().strip() == "linear"
+    keys[VT.SMOKE] = "K-smoke"
+    rows[VT.SMOKE]["verdict"] = "failed"
+    VT.write_table(table, rows, sha=OLD, job="cpuchk-old")
+    assert (plan("red", "--adapters", "all", "--units", "all") / "run-units.txt").read_text().strip() == "linear"
 
 
 # ---- 1. the update: only what really ran -----------------------------------------------------------------------------
@@ -324,6 +422,45 @@ def test_the_units_form_of_the_c_runners_verify_line_records_its_units(tmp_path)
     assert verdicts("e", line.format(m=4, d=0, o=0, r=0, u=1))[0] == {"failed"}
     assert verdicts("f", line.format(m=4, d=0, o=0, r=1, u=0))[0] == {"failed"}
     assert verdicts("g", line.format(m=0, d=0, o=0, r=0, u=0))[0] == {"failed"}
+
+
+def test_the_verify_smoke_passes_only_when_verify_answered_refused_nothing_and_the_tamper_check_ran(tmp_path):
+    """lane w99-verify-release-only: the smoke's row is recorded when the C runner ran exactly its unit. Owed lanes and
+    lanes the runner calls RECORD OWED do not fail it; a refusal, an unstable lane, no lane, a differ the runner did not
+    call RECORD OWED, a missing tamper line or a failed check of the verify part (smoke_verify.h) do. No unit's
+    verify row is written by a main job."""
+    keys, _ = _smoke_keyset()
+    line = "capi_smoke: verify units {unit}: exit 5, {m} matched, {d} differ, {o} owed, {r} refused, {u} unstable\n"
+    tamper = "capi_smoke: verify tamper MinMaxScaler outcome owed (untampered owed)\n"
+    owed_word = "capi_smoke: verify RECORD OWED: 1 lanes of units linear DIFFER from a stale reference (not a pass)\n"
+    fail = ("capi_smoke: FAIL src/capi/tests/smoke_verify.h:321: MinMaxScaler's lane with its X[0] one ULP away gave "
+            "the untampered digest\n")
+
+    def smoke(tag, text, units="linear", smoke_unit="linear"):
+        table = _table(tmp_path / tag)
+        VT.update(table, keys, _run(tmp_path / tag / "run", {"c": "green (40s; cases all)"}, {}, text), SHA, tag,
+                  units, smoke=smoke_unit)
+        _, rows = VT.read_table(table)
+        assert {n for k, n in rows if k == "verify"} == {"cpu/cluster", "cpu/linear"}, tag   # the box's, untouched
+        assert all(r["ran_sha"] == OLD for (k, _n), r in rows.items() if k == "verify"), tag
+        return rows.get(VT.SMOKE)
+    row = smoke("a", line.format(unit="linear", m=0, d=0, o=3, r=0, u=0) + tamper)
+    assert row["verdict"] == "passed" and row["key"] == "K-smoke" and row["ran_sha"] == SHA
+    assert row["detail"] == ("unit linear: 3 lanes: 0 matched, 0 differ, 3 owed, 0 refused, 0 unstable; tamper owed "
+                             "(untampered owed)")
+    assert row["log"] == "logs/verify/smoke.a.log"
+    assert smoke("b", line.format(unit="linear", m=2, d=1, o=0, r=0, u=0) + owed_word + tamper)["verdict"] == "passed"
+    assert smoke("c", line.format(unit="linear", m=2, d=1, o=0, r=0, u=0) + tamper)["verdict"] == "failed"
+    assert smoke("d", line.format(unit="linear", m=2, d=0, o=0, r=1, u=0) + tamper)["verdict"] == "failed"
+    assert smoke("e", line.format(unit="linear", m=2, d=0, o=0, r=0, u=1) + tamper)["verdict"] == "failed"
+    assert smoke("f", line.format(unit="linear", m=0, d=0, o=0, r=0, u=0) + tamper)["verdict"] == "failed"
+    assert smoke("g", line.format(unit="linear", m=3, d=0, o=0, r=0, u=0))["verdict"] == "failed"   # no tamper line
+    row = smoke("h", line.format(unit="linear", m=3, d=0, o=0, r=0, u=0) + fail + tamper)
+    assert row["verdict"] == "failed" and "1 failed checks of the verify part" in row["detail"]
+    # the C runner ran no lane (the smoke carried: units none) or other units: no smoke row
+    assert smoke("i", "capi_smoke: verify scope none: no lane run (the tamper check below still runs)\n" + tamper,
+                 units="none") is None
+    assert smoke("j", line.format(unit="cluster", m=3, d=0, o=0, r=0, u=0) + tamper, units="cluster") is None
 
 
 def test_a_passed_run_of_fewer_cases_with_its_own_file_unchanged_is_a_failure(tmp_path):
@@ -419,14 +556,51 @@ def test_the_repository_copy_is_written_only_all_green_and_names_every_row_that_
     assert {p: p.read_bytes() for p in dest.rglob("*") if p.is_file()} == snapshot
 
 
-def test_an_owed_verify_unit_passes_the_merge_gate_never_the_release(tmp_path):
+def test_an_owed_verify_unit_never_passes_a_write(tmp_path):
+    # lane w99-verify-release-only: only a release keys file holds verify units (the merge gate holds the smoke), and
+    # the release verifies every unit strictly: an owed unit refuses the write whatever the tier says
     keys = _keyset()
     rows = {r: _row(r[0], r[1], key, detail="(3s; cases all)") for r, key in keys.items()}
     rows[("verify", "cpu/linear")]["verdict"] = "owed"
     repo = tmp_path / "repo"
-    assert VT.write_latest(repo, _job(tmp_path, rows=rows, name="m"))[0] == 0               # main: RECORD OWED
-    rc, line = VT.write_latest(repo, _job(tmp_path, tier="release", rows=rows, name="r"))
-    assert rc == 1 and "verify cpu/linear: owed" in line                                    # release: strict
+    for tier in ("main", "release"):
+        rc, line = VT.write_latest(repo, _job(tmp_path, tier=tier, rows=rows, name=tier))
+        assert rc == 1 and "verify cpu/linear: owed" in line, tier
+
+
+def test_the_merge_gate_writes_without_unit_verify_rows_and_the_release_still_needs_every_unit_passed(tmp_path):
+    """lane w99-verify-release-only: a main job's evidence is written with the smoke and no `verify cpu/<unit>` row
+    (the box table's owed unit rows are not in its keys: not refused, not copied), and its README says in words that
+    verification is recorded at the release and names the smoke. A release job still needs every unit's row present and
+    passed: a missing unit or an owed one refuses the write."""
+    repo = tmp_path / "repo"
+    keys, _ = _smoke_keyset()
+    rows = {r: _row(r[0], r[1], key, detail="(3s; cases all)" if r[0] == "adapter" else "") for r, key in keys.items()}
+    rows[VT.SMOKE]["detail"] = "unit linear: 3 lanes: 0 matched, 0 differ, 3 owed, 0 refused, 0 unstable; tamper owed"
+    rows[("verify", "cpu/cluster")] = _row("verify", "cpu/cluster", "K-vc", "owed")      # left by an older main job
+    rc, line = VT.write_latest(repo, _job(tmp_path, rows=rows, keys=keys, name="m"))
+    assert rc == 0, line
+    _, written = VT.read_table(repo / "docs/tests/latest")
+    assert VT.SMOKE in written and not any(k == "verify" for k, _n in written)
+    readme = (repo / "docs/tests/latest/README.md").read_text()
+    assert "verification is recorded once, at the release" in readme and "(`verify-smoke cpu`)" in readme
+    assert "one unit (`linear` with the fewest lanes)" in readme and "tamper check" in readme
+    # a failed smoke refuses the merge gate's write like any red row
+    rows[VT.SMOKE]["verdict"] = "failed"
+    rc, line = VT.write_latest(repo, _job(tmp_path, rows=rows, keys=keys, name="m2"))
+    assert rc == 1 and "verify-smoke cpu: failed" in line
+    # the release: every unit's row, passed; a missing unit is named, an owed one too
+    rkeys = _keyset()
+    rrows = {r: _row(r[0], r[1], key, detail="(3s; cases all)" if r[0] == "adapter" else "") for r, key in rkeys.items()}
+    del rrows[("verify", "cpu/linear")]
+    rrows[("verify", "cpu/cluster")]["verdict"] = "owed"
+    rc, line = VT.write_latest(repo, _job(tmp_path, tier="release", rows=rrows, keys=rkeys, name="r"))
+    assert rc == 1 and "verify cpu/linear: missing" in line and "verify cpu/cluster: owed" in line
+    rrows[("verify", "cpu/linear")] = _row("verify", "cpu/linear", "K-vl")
+    rrows[("verify", "cpu/cluster")]["verdict"] = "passed"
+    assert VT.write_latest(repo, _job(tmp_path, tier="release", rows=rrows, keys=rkeys, name="r2"))[0] == 0
+    readme = (repo / "docs/tests/latest/README.md").read_text()
+    assert "- 2 verify rows" in readme and "verification is recorded once" not in readme
 
 
 # ---- 3. THE RELEASE GATE over the accumulated table ------------------------------------------------------------------
