@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(341267995339510994LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(43858327954295855LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -6232,7 +6232,7 @@ struct roc_curve_params {
 };
 
 /// Receiver operating characteristic curve of a binary target (scikit-learn's roc_curve): fpr, tpr, thresholds (the first +inf).
-/// Python: roc_curve(y_true, y_score, *, pos_label=None, sample_weight=None, drop_intermediate=True, numeric_mode=None, device=None). Returns the outputs by name: fpr (data, when given), tpr (data, when given), thresholds (data, when given).
+/// Python: roc_curve(y_true, y_score, *, pos_label=None, sample_weight=None, drop_intermediate=True, numeric_mode=None, device=None). Returns the outputs by name: fpr (data), tpr (data), thresholds (data).
 inline Outputs roc_curve(const Input &y_true, const Input &y_score, const Input &sample_weight = Input(), const roc_curve_params &params = roc_curve_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.roc_curve");  // found once per process
     static const char *const names[] = {"y_true", "y_score", "sample_weight"};
@@ -6483,7 +6483,7 @@ struct precision_recall_curve_params {
 };
 
 /// Precision-recall pairs over thresholds (scikit-learn's precision_recall_curve).
-/// Python: precision_recall_curve(y_true, y_score, *, pos_label=None, sample_weight=None, drop_intermediate=False, numeric_mode=None, device=None). Returns the outputs by name: precision (data, when given), recall (data, when given), thresholds (data, when given).
+/// Python: precision_recall_curve(y_true, y_score, *, pos_label=None, sample_weight=None, drop_intermediate=False, numeric_mode=None, device=None). Returns the outputs by name: precision (data), recall (data), thresholds (data).
 inline Outputs precision_recall_curve(const Input &y_true, const Input &y_score, const Input &sample_weight = Input(), const precision_recall_curve_params &params = precision_recall_curve_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.precision_recall_curve");  // found once per process
     static const char *const names[] = {"y_true", "y_score", "sample_weight"};

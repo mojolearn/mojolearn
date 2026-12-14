@@ -7221,7 +7221,7 @@ def auc(x, y, *, device=_FD_F_metrics_auc[0]):
     """
     return _function_call(_F_metrics_auc, (('x', _flat(x)), ('y', _flat(y))), (('device', device, _FD_F_metrics_auc[0]),))
 
-_F_metrics_roc_curve = _Function('metrics.roc_curve', {}, omits=('fpr', 'tpr', 'thresholds'))
+_F_metrics_roc_curve = _Function('metrics.roc_curve', {})
 _FD_F_metrics_roc_curve = (None, True, None, None)
 
 
@@ -7503,7 +7503,7 @@ def roc_auc_score(y_true, y_score, *, average=_FD_F_metrics_roc_auc_score[0], sa
     """
     return _function_call(_F_metrics_roc_auc_score, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight), ('labels', labels)), (('average', average, _FD_F_metrics_roc_auc_score[0]), ('max_fpr', max_fpr, _FD_F_metrics_roc_auc_score[1]), ('multi_class', multi_class, _FD_F_metrics_roc_auc_score[2]), ('numeric_mode', numeric_mode, _FD_F_metrics_roc_auc_score[3]), ('device', device, _FD_F_metrics_roc_auc_score[4])))
 
-_F_metrics_precision_recall_curve = _Function('metrics.precision_recall_curve', {}, omits=('precision', 'recall', 'thresholds'))
+_F_metrics_precision_recall_curve = _Function('metrics.precision_recall_curve', {})
 _FD_F_metrics_precision_recall_curve = (None, False, None, None)
 
 
