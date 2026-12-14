@@ -2161,35 +2161,37 @@ def _peer_lock_free(lane: VerifyLane, held: List[Int]) raises:
             + "state-locked state")
 
 
-def _peer_run(lane: VerifyLane, held: List[Int], port: Int, mut leftover: Int) raises:
+def _peer_run(lane: VerifyLane, held: List[Int], port: Int) raises:
     """The lane's peer (`lane.peer[0]`) made with its VERIFY_PORT_MARK texts naming `port` and its references to the
     lane's makes, its `peer_method` called (no values, no arrays), every state it made and the peer freed: through the
     C entries (`_made_with`, `_run_method`, `_free_handle`), as a caller's second thread makes and runs its Worker;
     `_peer_lock_free` checked they take no lock. The made peer's OWN kind is checked here (its mask: MEMBER_GIL_FREE,
-    not MEMBER_STATE_LOCKED) before its call: a peer of any other kind is refused in words and handed back UNFREED in
-    `leftover` (its call and its free would wait for a lock the starter holds: the starter frees it after the join)."""
+    not MEMBER_STATE_LOCKED) before its call: a peer of any other kind is refused in words, its call never made.
+    Lane w110a (audit of w110f, doubt 2): every state is freed HERE, on the peer's thread, the refused peer and every
+    state its run made included: mojolearn_member_free takes no lock of level 1 or 2 for any kind (core/process_lock.mojo
+    "CONSTRUCTION ... and FREE (mojolearn_member_free): nothing"; capi `mojolearn_member_free` takes no hold), so no
+    state is handed back to the starter. Was: the first lock-kind state handed back in one word, a second one leaked."""
     ref mk = lane.peer[0]
     var values = _scratch_values(mk.values)
     for k in range(len(values)):  # small-loop(the peer's values: a few)
         if values[k].kind == SCHEMA_VALUE_TEXT:
             values[k].text = values[k].text.replace(VERIFY_PORT_MARK, String(port))
     var made = _made_with(mk.estimator, mk.keys, values, mk.refs, held)
-    var own_mask = member_state_find(made)[].record.mask
+    var own_mask = 0
+    try:
+        own_mask = member_state_find(made)[].record.mask
+    except error:
+        _free_handle(made)
+        raise error^
     if (own_mask & MEMBER_GIL_FREE) == 0 or (own_mask & MEMBER_STATE_LOCKED) != 0:
-        leftover = made
+        _free_handle(made)  # (a free takes no lock: docstring)
         raise Error("RuntimeError: " + _WORDS + lane.name + " peer " + mk.estimator + " is of a kind whose calls "
             + "through the C library wait for a lock this verify's thread holds while it waits for the peer "
             + "(core/process_lock.mojo R1): a loopback peer is of a MOJOLEARN_GIL_FREE kind")
     try:
         var none = True  # the peer is never tampered with: the lane's call's inputs are
         var done = _run_method(made, lane.peer_method, List[String](), List[SchemaValue](), List[VerifyArray](), none)
-        for s in range(len(done.made)):  # small-loop(the states the peer's run made: none for a Worker)
-            # a state of a kind whose free takes a lock is handed back to the starter (one word: the first such)
-            var its_mask = member_state_find(done.made[s])[].record.mask
-            if (its_mask & MEMBER_GIL_FREE) != 0 and (its_mask & MEMBER_STATE_LOCKED) == 0:
-                _free_handle(done.made[s])
-            elif leftover == 0:
-                leftover = done.made[s]
+        _free_held(done.made)  # every state the peer's run made (none for a Worker), whatever its kind (docstring)
     except error:
         _free_handle(made)
         raise error^
@@ -2237,16 +2239,13 @@ def _peer_side(job: _PeerJob):
     ref the_lane = MutPointer[VerifyLane, MutUntrackedOrigin](unsafe_from_address=job.lane_at)[]
     ref the_held = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=job.held_at)[]
     var port = -1
-    var leftover = 0
     try:
         port = _peer_port(job.server, job.stop_at)
-        _peer_run(the_lane, the_held, port, leftover)
+        _peer_run(the_lane, the_held, port)  # (every state it made freed on this thread, lane w110a)
     except error:
         said[1] = String(error)
         if port > 0:
             _peer_knock(port)
-    # a state this thread may not free (`_peer_run`): the stop list's second word, freed by the starter after the join
-    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=job.stop_at)[1] = Int64(leftover)
 
 
 def _peer_thread_main(arg: Int) abi("C") -> Int:
@@ -2278,7 +2277,7 @@ def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
     var got_kept = List[ResultArray]()
     var got_name = String("")
     var words = List[String](length=2, fill=String(""))
-    var stop = List[Int64](length=2, fill=Int64(0))  # [the stop word | a peer state the starter frees after the join]
+    var stop = List[Int64](length=1, fill=Int64(0))  # the stop word (the peer frees its own states: `_peer_run`)
     var words_at = Int(words.unsafe_ptr())
     var stop_at = Int(stop.unsafe_ptr())
     var lane_at = Int(UnsafePointer(to=lane))
@@ -2328,7 +2327,6 @@ def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
             MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=stop_at), Int64(1))
     _ = external_call["pthread_join", c_int](Int(tid[0]), 0)
     _ = peer.server  # read by the peer's thread until the join
-    _free_handle(Int(stop[1]))  # a peer its own thread could not free (`_peer_run`); 0: nothing
     _ = len(stop)  # polled through stop_at by the peer's thread
     _ = len(words)  # written through words_at by the peer's thread
     if words[0].byte_length() > 0:
