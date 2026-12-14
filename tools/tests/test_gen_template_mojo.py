@@ -495,8 +495,8 @@ def test_round2_method_keys():
 
 
 def test_no_generated_case_files():
-    # lane adapters-thin Layer 3: the function and split cases are replayed at run time from the one case file
-    # (src/mojo_api/tests/conformance_runner.mojo); the template writes no case code
+    # lane adapters-thin Layer 3: the function and split cases are replayed from the one case file by the C program;
+    # the template writes no case code
     f = {"name": "f", "module": "m", "path": "m.f", "doc": "F.", "c_pending": None,
          "arrays": [{"name": "a", "rank": 1, "dtypes": ["TEXT"]}], "outputs": [], "params": []}
     files = render(manifest(functions=[f]), {"functions": [{"function": "m.f", "cases": []}]})

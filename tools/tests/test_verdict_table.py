@@ -83,17 +83,17 @@ def test_every_row_has_a_key_that_moves_only_with_its_own_inputs(tmp_path):
                        | {("adapter", a) for a in CT.ADAPTERS})
     assert VT.NO_KEY not in k1.values()   # the linked check tl is keyed (with the library key)
     # an adapter file moves that adapter only; its template too; another adapter's template never (edits accumulate)
-    # (2026-12-14: the adapter rows are the two replays, the C program's and the Mojo adapter's; a language adapter's
-    # file moves its forms key only, VT.forms_key, never a row here)
+    # (2026-12-14: the adapter row is the one replay, the C program's; a language adapter's file, the Mojo adapter's
+    # included, and its template move its forms key only, VT.forms_key, never a row here)
     edits = {"src/mojo_api/x.mojo": "# edited\n", "go/mojolearn/x.go": "package mojolearn // edited\n"}
     s2 = _tree(root, edits)
     k2 = {(k, n): key for k, n, key, _ in _keys(root, s2)}
-    assert [r for r in k1 if k1[r] != k2[r]] == [("adapter", "mojo")]
+    assert [r for r in k1 if k1[r] != k2[r]] == []
     edits["tools/ops/adapter_templates/mojo_template.py"] = "# mojo edited\n"
     edits["tools/ops/adapter_templates/julia_template.py"] = "# julia edited\n"
     s3 = _tree(root, edits)
     k3 = {(k, n): key for k, n, key, _ in _keys(root, s3)}
-    assert [r for r in k2 if k2[r] != k3[r]] == [("adapter", "mojo")]
+    assert [r for r in k2 if k2[r] != k3[r]] == []
     # a shared adapter input moves every adapter and nothing native
     edits["src/capi/mojolearn_api.json"] = '{"x": 1}\n'
     s4 = _tree(root, edits)
@@ -104,7 +104,7 @@ def test_every_row_has_a_key_that_moves_only_with_its_own_inputs(tmp_path):
     k5 = {(k, n): key for k, n, key, _ in _keys(root, s4, dict(UNITS, cluster="u-cluster-2"))}
     moved = {r for r in k4 if k4[r] != k5[r]}
     assert ("verify", "cpu/cluster") in moved and ("verify", "cpu/linear") not in moved
-    assert ("native", "tl") in moved and ("native", "ta") not in moved and ("adapter", "mojo") in moved
+    assert ("native", "tl") in moved and ("native", "ta") not in moved and ("adapter", "c") in moved
     # the C runner's files move every verify row
     edits["src/capi/tests/smoke.c"] = "/* edited */\n"
     s6 = _tree(root, edits)
@@ -246,8 +246,8 @@ def _keyset():
 
 
 def _table(tmp_path: Path) -> Path:
-    """A box table holding ta (passed, same key), tb (failed, same key), tl (stale key), every adapter but mojo at its
-    key (mojo missing), verify cluster at its key, linear stale."""
+    """A box table holding ta (passed, same key), tb (failed, same key), tl (stale key), no adapter row (the C replay
+    missing), verify cluster at its key, linear stale."""
     table = tmp_path / "table"
     rows = {("native", "ta"): _row("native", "ta", "K-ta", log="logs/native/ta.log"),
             ("native", "tb"): _row("native", "tb", "K-tb", "failed", detail="FAIL [ 0.1 ] test_x",
@@ -256,7 +256,7 @@ def _table(tmp_path: Path) -> Path:
             ("verify", "cpu/cluster"): _row("verify", "cpu/cluster", "K-vc"),
             ("verify", "cpu/linear"): _row("verify", "cpu/linear", "K-old")}
     rows.update({("adapter", a): _row("adapter", a, "K-" + a, detail="(3s; cases all)", seconds="300")
-                 for a in CT.ADAPTERS if a != "mojo"})
+                 for a in CT.ADAPTERS if a != "c"})
     VT.write_table(table, rows, sha=OLD, job="cpuchk-old")
     for n, rc in (("ta", 0), ("tb", 1), ("tl", 0)):
         (table / "logs/native").mkdir(parents=True, exist_ok=True)
@@ -279,8 +279,8 @@ def test_the_plan_carries_unchanged_keys_and_runs_only_stale_or_missing_rows(tmp
     # tl's key moved; tb FAILED at the same key and runs again (lane w32-tools-audit: no key holds the tooling, so a
     # machinery fix must be able to turn a red row green); ta carried
     assert (out / "run-native.txt").read_text() == "tb\ntl\n"
-    # mojo is missing and verify linear stale: the C runner runs for the unit (its log is the verify's)
-    assert (out / "run-adapters.txt").read_text().strip() == "c,mojo"
+    # the C replay is missing and verify linear stale: the C runner runs (its log is the verify's too)
+    assert (out / "run-adapters.txt").read_text().strip() == "c"
     assert (out / "run-units.txt").read_text().strip() == "linear"
     # (no run-forms.txt: the forms run on the laptop, never on a rented box; lane w131-tools-off-box)
     assert not (out / "run-forms.txt").exists()
@@ -288,7 +288,7 @@ def test_the_plan_carries_unchanged_keys_and_runs_only_stale_or_missing_rows(tmp
             "2 carried;") in printed
     assert "estimated wall time about" in printed and "EVIDENCE tree-hash fallbacks: 1 (native tb: core/x.mojo" in printed
     # the estimate holds the compiles of the two checks that run (90 s each on 4 cores) and their last run times
-    assert "EVIDENCE seconds %d" % VT.estimate({"native": ["tb", "tl"], "adapter": ["c", "mojo"], "verify": []},
+    assert "EVIDENCE seconds %d" % VT.estimate({"native": ["tb", "tl"], "adapter": ["c"], "verify": []},
                                                VT.read_table(table)[1], 4) in printed
     assert VT.estimate({"native": ["tb", "tl"], "adapter": [], "verify": []}, {}, 4) == (2 * 120 + 2 * 90) // 4
     # a carried check's result is its stored run's, marked reused with that sha; a failed one is not carried
@@ -363,20 +363,22 @@ def test_the_merge_gate_plans_the_verify_smoke_and_ignores_the_units_rows_the_bo
         return out
     out = plan("missing", "--adapters", "all", "--units", "all")
     assert (out / "run-units.txt").read_text().strip() == "linear"            # the smoke's unit, nothing else
-    assert (out / "run-adapters.txt").read_text().strip() == "c,mojo"         # the C runner runs it
+    assert (out / "run-adapters.txt").read_text().strip() == "c"              # the C runner runs it
     carried = (out / "carried.txt").read_text()
     assert "verify cpu/" not in carried and "verify-smoke" not in carried
     assert "(the verify smoke, unit linear; the per-unit verify is the release's)" in (out / "plan.txt").read_text()
     # the affected tier (no --units): the smoke is planned the same way, the C runner joins the selected adapters
-    out = plan("affected", "--adapters", "mojo", tier="affected")
+    out = plan("affected", "--adapters", "c", tier="affected")
     assert (out / "run-units.txt").read_text().strip() == "linear"
-    assert (out / "run-adapters.txt").read_text().strip() == "c,mojo"
+    assert (out / "run-adapters.txt").read_text().strip() == "c"
     # the smoke passed at its key: carried, no lane runs, the C runner is carried with it
     rows[VT.SMOKE] = _row(*VT.SMOKE, "K-smoke", detail="unit linear: 3 lanes")
+    # (the C replay at its key too: the one adapter row; was the Mojo replay missing beside it, deleted 2026-12-14)
+    rows[("adapter", "c")] = _row("adapter", "c", "K-c", detail="(3s; cases all)", seconds="300")
     VT.write_table(table, rows, sha=OLD, job="cpuchk-old")
     out = plan("carried", "--adapters", "all", "--units", "all")
     assert (out / "run-units.txt").read_text().strip() == "none"
-    assert (out / "run-adapters.txt").read_text().strip() == "mojo"
+    assert "c" not in (out / "run-adapters.txt").read_text().strip().split(",")
     assert "CARRIED verify-smoke cpu passed" in (out / "carried.txt").read_text()
     # its key moved (its unit's code, the C runner's files): it runs again; a failed smoke runs again at its key
     keys[VT.SMOKE] = "K-smoke-2"
@@ -408,8 +410,7 @@ def _run(path: Path, adapters: dict, native: dict, c_verify: str | None) -> Path
 def test_an_update_records_only_the_rows_really_run_and_keeps_every_other(tmp_path):
     table = _table(tmp_path)
     keys = _keyset()
-    run = _run(tmp_path / "cpuchk-new", {"c": "green (40s; cases all)",
-                                         "mojo": "green (20s; cases 5 of 90 records: x)"},
+    run = _run(tmp_path / "cpuchk-new", {"c": "green (40s; cases all)"},
                {"tl": 0}, "capi_smoke: verify 4 lanes: 4 matched, 0 differ, 0 owed, 0 refused, 0 not on this column\n")
     (run / "native/results/ta.txt").write_text("check: ta\nreused: " + OLD + " 2026-12-01\nrc: 0\n--- first error ---\n")
     n, total = VT.update(table, keys, run, SHA, "cpuchk-new", "linear")
@@ -418,12 +419,16 @@ def test_an_update_records_only_the_rows_really_run_and_keeps_every_other(tmp_pa
     assert rows[("native", "tl")]["ran_sha"] == SHA and rows[("native", "tl")]["key"] == "K-tl"
     assert rows[("native", "ta")]["ran_sha"] == OLD                    # carried (reused): untouched
     assert rows[("adapter", "c")]["verdict"] == "passed" and rows[("adapter", "c")]["seconds"] == "40"
-    assert ("adapter", "mojo") not in rows                             # a scoped green replay is not the suite
+    # a scoped green replay is not the suite: the row keeps its full run
+    run_scoped = _run(tmp_path / "cpuchk-scoped", {"c": "green (20s; cases 5 of 90 records: x)"}, {}, None)
+    VT.update(table, keys, run_scoped, SHA, "cpuchk-scoped", "none")
+    _, rows = VT.read_table(table)
+    assert rows[("adapter", "c")]["seconds"] == "40"
     # a failure is recorded whatever its scope
-    run_red = _run(tmp_path / "cpuchk-red", {"mojo": "red (rc 1, 9s; cases 4 of 90 records: y): FAILED: z"}, {}, None)
+    run_red = _run(tmp_path / "cpuchk-red", {"c": "red (rc 1, 9s; cases 4 of 90 records: y): FAILED: z"}, {}, None)
     VT.update(table, keys, run_red, SHA, "cpuchk-red", "none")
     _, rows = VT.read_table(table)
-    assert rows[("adapter", "mojo")]["verdict"] == "failed" and rows[("adapter", "mojo")]["ran_sha"] == SHA
+    assert rows[("adapter", "c")]["verdict"] == "failed" and rows[("adapter", "c")]["ran_sha"] == SHA
     assert rows[("verify", "cpu/linear")]["verdict"] == "passed" and rows[("verify", "cpu/linear")]["key"] == "K-vl"
     assert rows[("verify", "cpu/cluster")]["ran_sha"] == OLD           # not in this run's units
     assert (table / rows[("native", "tl")]["log"]).read_text().startswith("/root/cpu-checks")   # raw on the box
@@ -566,11 +571,11 @@ def test_the_repository_copy_is_written_only_all_green_and_names_every_row_that_
     rows = {r: _row(r[0], r[1], key, detail="(3s; cases all)") for r, key in keys.items()}
     rows[("native", "tb")]["verdict"] = "failed"
     rows[("native", "tl")]["key"] = "K-older"
-    del rows[("adapter", "mojo")]
+    del rows[("adapter", "c")]
     bad = _job(tmp_path, rows=rows, name="bad")
     assert VT.main(["--repo", str(repo), "write", "--run", str(bad)]) == 1
     out = capsys.readouterr().out
-    assert "native tb: failed at 0000000000" in out and "native tl: stale" in out and "adapter mojo: missing" in out
+    assert "native tb: failed at 0000000000" in out and "native tl: stale" in out and "adapter c: missing" in out
     assert not (repo / "docs/tests").exists()                          # nothing written
     # an affected job is never the repository copy
     assert VT.main(["--repo", str(repo), "write", "--run", str(_job(tmp_path, tier="affected", name="aff"))]) == 1

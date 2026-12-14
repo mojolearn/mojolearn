@@ -8,13 +8,13 @@
 #
 #   MOJOLEARN_RESULTS_DIR=<dir> bash tools/ops/adapter_tests_job.sh
 #
-# THE TWO REPLAYS (2026-12-14; Andrew: "do what you think is best", the forms test is the adapter test): this job runs
-# the replays of the conformance cases over the built library, the C program's (c) and the Mojo adapter's (mojo,
-# AGENTS.md "the Mojo to C test stays while it is light"). The eight other languages' end-to-end suites are deleted:
-# each language adapter is tested by its forms test over the stub library (tools/ops/adapter_forms.sh, the laptop's),
-# recorded as the forms rows of the evidence table (tools/ops/verdict_table.py forms).
+# THE ONE REPLAY (2026-12-14; Andrew: the forms test is the adapter test, and the Mojo adapter is treated as every
+# other): this job runs the C program's replay of the conformance cases over the built library (c). Every language's
+# end-to-end suite, the Mojo adapter's included, is deleted: each language adapter is tested by its forms test over
+# the stub library (tools/ops/adapter_forms.sh, the laptop's), recorded as the forms rows of the evidence table
+# (tools/ops/verdict_table.py forms).
 #
-#   env AT_ADAPTERS         comma list (default both): c, mojo
+#   env AT_ADAPTERS         comma list (default c): c
 #       AT_LIB_DIR          the directory of libmojolearn_core.so (default <tree>/build/capi, where capi_build.sh writes)
 #       AT_RUNTIME_LIB_DIR  the Mojo runtime libraries (default <tree>/.pixi/envs/default/lib)
 #       AT_LIB_NAME         the column (default mojolearn_core, the CPU column; a GPU column on a GPU box)
@@ -45,14 +45,10 @@
 # THE ADAPTERS AND WHAT EACH RUNS (the core's variables MOJOLEARN_CAPI_DIR / MOJOLEARN_LIB_DIR /
 # MOJOLEARN_RUNTIME_LIB_DIR / MOJOLEARN_LIB_NAME exported to both):
 #   c       tools/ops/capi_smoke.sh (the plain C smoke; it reads build/capi, so it is skipped for another AT_LIB_DIR)
-#   mojo    src/mojo_api/LINKING.md's build: mojo_api_smoke.mojo linked against lib$AT_LIB_NAME in AT_LIB_DIR (one compiler
-#           thread; the adapter only, about a minute: the core is the library), then run: the typed API checks and the
-#           shared conformance cases, one PASS/FAIL line per case and a count line (in SUMMARY.md), exit 1 on any FAIL
+#           (2026-12-14: the mojo unit is deleted: the C program's is the ONE replay of the conformance cases)
 #
-# PARALLEL PLAN (AGENTS.md hard rules). The units are the two replays: independent processes, started at once, each in
-# its own process group (GNU timeout leads one), so one's crash, hang or deadlock never hides the other's. The C smoke
-# runs its two programs over the case file; the Mojo runner is serial inside (one process over the case file; its link
-# build is one compiler thread by the -j 1 rule). This job is small by design: the box it runs on is the CPU checks
+# PARALLEL PLAN (AGENTS.md hard rules). The unit is the one replay, in its own process group (GNU timeout leads it).
+# The C smoke runs its two programs over the case file. This job is small by design: the box it runs on is the CPU checks
 # job's (tools/ops/cpu_box_checks_job.sh), whose native checks fill the cores beside it. Busy cores of total are sampled
 # into busy_cores.txt. No unit takes the box's build lock or a memory-ledger entry: none compiles the core.
 set -u
@@ -61,7 +57,7 @@ RES=${MOJOLEARN_RESULTS_DIR:?adapter_tests_job.sh needs MOJOLEARN_RESULTS_DIR (t
 mkdir -p "$RES/logs" "$RES/rc" "$RES/seconds" "$RES/cases" && RES=$(cd "$RES" && pwd)
 CASES_DIR=${AT_CASES_DIR:-}
 [ -z "$CASES_DIR" ] || CASES_DIR=$(cd "$CASES_DIR" && pwd)
-ADAPTERS=${AT_ADAPTERS:-c,mojo}
+ADAPTERS=${AT_ADAPTERS:-c}
 LIB_DIR=${AT_LIB_DIR:-$TREE/build/capi}
 RT_DIR=${AT_RUNTIME_LIB_DIR:-$TREE/.pixi/envs/default/lib}
 LIB_NAME=${AT_LIB_NAME:-mojolearn_core}
@@ -108,14 +104,9 @@ unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
             echo "bash tools/ops/capi_smoke.sh" ;;
         # (2026-12-14: the python, cpp, go, rust, julia, r, lean and matlab units, each language's end-to-end suite over
         # the built library, are deleted: their adapters' test is the forms test, tools/ops/adapter_forms.sh)
-        # src/mojo_api/LINKING.md: the adapter linked against the library under test, no core define, no core compile.
-        # A failed link says so (the summary's reason); the run also names both directories in LD_LIBRARY_PATH like the
-        # rust unit (LINKING.md: the same as the rpaths), since ld's default DT_RUNPATH does not serve the library's own
-        # dependency on the Mojo runtime
-        mojo) echo "mkdir -p '$W/mojo' && { pixi run mojo build -j 1 -I src -o '$W/mojo/mojo_api_smoke'" \
-                   "-Xlinker -L'$LIB_DIR' -Xlinker -l'$LIB_NAME' -Xlinker -rpath -Xlinker '$LIB_DIR' -Xlinker -rpath -Xlinker '$RT_DIR'" \
-                   "src/mojo_api/tests/mojo_api_smoke.mojo || { rc=\$?; echo \"FAILED: the mojo link build (rc \$rc)\"; exit \$rc; }; }" \
-                   "&& LD_LIBRARY_PATH='$LIB_DIR:$RT_DIR'\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH} '$W/mojo/mojo_api_smoke'" ;;
+        # (2026-12-14, Andrew: the mojo unit, the Mojo adapter's replay over the built library
+        # (src/mojo_api/tests/mojo_api_smoke.mojo), is deleted too: the Mojo adapter's test is its forms test, and the
+        # C program's is the one replay of the conformance cases)
         *) echo "echo 'unknown adapter $1'; exit 2" ;;
     esac
 }

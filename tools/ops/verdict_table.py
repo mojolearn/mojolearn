@@ -12,8 +12,8 @@ same inputs have the same key):
                      data its literals name, the member copy it is compiled from, the flags, the compiler (never the
                      check machinery: KEYS DEPEND ON CHECK INPUTS, COMPILER AND FLAGS ONLY there); a LINKED check (it
                      imports mojo_api, so its answers are the C library's) also the library key
-  adapter <name>     the two replays of every conformance case over the built library, the C program's (`c`) and the
-                     Mojo adapter's (`mojo`; tools/ops/check_tiers.py ADAPTERS): the blobs of every file it reads
+  adapter <name>     the ONE replay of every conformance case over the built library, the C program's (`c`;
+                     tools/ops/check_tiers.py ADAPTERS; the Mojo adapter's went 2026-12-14): the blobs of every file it reads
                      (its own tree, its generator template, the shared value forms and ABI, the case file:
                      tools/ops/check_tiers.py ADAPTER_PATHS, TEMPLATE_ADAPTER, ALL_ADAPTERS, CASES, less
                      ADAPTER_MACHINERY, what runs them), pixi.toml and pixi.lock, and the library key

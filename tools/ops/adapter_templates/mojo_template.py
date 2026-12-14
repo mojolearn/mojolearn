@@ -17,9 +17,9 @@ keyword-only `Optional[...] = None` arguments (None: not given) of every fit for
 Lane A2-R (ABI 9 amended): a method whose y may be labels also takes TEXT labels (`y: List[String]`, fit and score:
 Member.fit_text / score_text; the core encodes them) and a predict of class codes gets `<name>_text` (the class index
 mapped through classes_); every output is sized by the core (Member.outputs: a query by its schema rule, a fit output
-asked of the unfitted state), so no width is guessed and no fit output is left out for its shape; the function
-conformance cases are replayed from Mojo at run time from the one case file (src/capi/tests/conformance.cases, read by
-src/mojo_api/tests/conformance_runner.mojo over mojo_api/functions.mojo; lane adapters-thin Layer 3).
+asked of the unfitted state), so no width is guessed and no fit output is left out for its shape. The conformance
+cases are replayed once, by the C program (2026-12-14: the Mojo adapter's replay, conformance_runner.mojo, is deleted;
+the adapter's test is its forms test over the stub library, src/mojo_api/tests/stub_forms.mojo).
 
 Lane mojo-link-c (2026-12-11): the Mojo adapter links the built C library like every other language. This template
 also writes mojo_api/capi_extern.mojo from the headers (`extern_text`: an `external_call` wrapper per C entry the adapter
@@ -2568,7 +2568,7 @@ def render(manifest, conformance, function_conformance=None):
     for cls in records:
         head += records[cls][1]
     # (lane adapters-thin Layer 3: no run_split_conformance and no function_conformance_generated.mojo: the cases are
-    # replayed by src/mojo_api/tests/conformance_runner.mojo from src/capi/tests/conformance.cases)
+    # replayed by the C program from src/capi/tests/conformance.cases)
     files = {OUT: "\n".join(head + out) + "\n", FUNCTIONS_OUT: functions_text(plans)}
     verify = verify_text(plans["verify"])
     if verify:

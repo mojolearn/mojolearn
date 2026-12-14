@@ -40,8 +40,8 @@ a rented box. They run on the laptop before every push."; lane w131-tools-off-bo
 and the forms over the stub library (tools/ops/adapter_forms.sh: no core library, no Mojo build) are the laptop's; the
 forms are the `forms` rows of the evidence table, recorded from the laptop's run (tools/ops/verdict_table.py forms),
 never a box's. `tools` below still selects tool test files for .github/workflows/tool-tests.yml.
-THE ADAPTERS A BOX RUNS (2026-12-14) are the two replays of the conformance cases over the built library, the C program
-and the Mojo adapter (ADAPTERS); every language's adapter is tested by its forms test (FORMS_ADAPTERS).
+THE ADAPTERS A BOX RUNS (2026-12-14) are the one replay of the conformance cases over the built library, the C
+program's (ADAPTERS); every language's adapter, Mojo's included, is tested by its forms test (FORMS_ADAPTERS).
 
 THE CASE SCOPE (affected only; `cases`). Every record of the case file names the estimators and functions it calls;
 THE ONE MAPPING of those names to library units is tools/ops/capi_split.py's (`_class_units`: the manifest's family ->
@@ -102,17 +102,16 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 
 TIERS = ("affected", "main", "release")
-#: THE REPLAYS OF THE CONFORMANCE CASES over the built library (2026-12-14, Andrew: "do what you think is best", the
-#: forms test is the adapter test): the C program (src/capi/tests/capi_smoke.c, function_smoke.c) and the Mojo adapter
-#: (src/mojo_api/tests/conformance_runner.mojo, AGENTS.md "the Mojo to C test stays while it is light"). The other
-#: eight languages' end-to-end suites are deleted: each adapter is tested by its FORMS test over the stub library
-#: (FORMS_ADAPTERS, tools/ops/adapter_forms.sh, on the laptop), recorded as the `forms` rows of the evidence table
-#: (tools/ops/verdict_table.py forms)
-ADAPTERS = ("c", "mojo")
+#: THE ONE REPLAY OF THE CONFORMANCE CASES over the built library (2026-12-14, Andrew: the forms test is the adapter
+#: test, the Mojo adapter as every other): the C program (src/capi/tests/capi_smoke.c, function_smoke.c). Every
+#: language's end-to-end suite, the Mojo adapter's replay included, is deleted: each adapter is tested by its FORMS test
+#: over the stub library (FORMS_ADAPTERS, tools/ops/adapter_forms.sh, on the laptop), recorded as the `forms` rows of
+#: the evidence table (tools/ops/verdict_table.py forms)
+ADAPTERS = ("c",)
 #: the languages whose forms test over the stub library is their adapter's test (tools/ops/adapter_forms.sh)
 FORMS_ADAPTERS = ("python", "go", "rust", "cpp", "julia", "r", "matlab", "lean", "mojo")
-#: an adapter's own files (its tree, its tests, its runner): the C runner's and the Mojo adapter's replay inputs, and
-#: every language's forms key (tools/ops/verdict_table.py forms_key)
+#: an adapter's own files (its tree, its tests, its runner): the C runner's replay inputs, and every language's forms
+#: key (tools/ops/verdict_table.py forms_key)
 ADAPTER_PATHS = {
     "c": ("src/capi/tests/", "tools/ops/capi_smoke.sh"),
     "python": ("python_capi/",),
