@@ -21,11 +21,9 @@ ndarray = { version = ">=0.15, <0.17", optional = true, default-features = false
 [features]
 default = []
 ndarray = ["dep:ndarray"]
-# test support only: `estimators::registry`, the conformance runner's table of the generated types (doc-hidden); off by
-# default so a user's build neither compiles it nor sees it. `cargo test --features conformance` runs the runner.
-conformance = []
+# (the test-only `conformance` feature and its runner, tests/conformance.rs, went 2026-12-14: the Rust adapter's test is
+# its forms test over the stub library, tests/stub_forms.rs and the generated tests/stub_forms_typed.rs)
 
-# no dev-dependency: tests/conformance.rs parses the one shared case file (src/capi/tests/conformance.cases) itself
 [dev-dependencies]
 
 # The light forms tier compiles tests/stub_forms.rs with RUSTFLAGS="--cfg mojolearn_stub_forms"
@@ -33,8 +31,3 @@ conformance = []
 # does not fail `cargo clippy --all-targets -- -D warnings` on that file's `#![cfg(...)]`.
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(mojolearn_stub_forms)"] }
-
-[[test]]
-name = "conformance"
-path = "tests/conformance.rs"
-required-features = ["conformance"]

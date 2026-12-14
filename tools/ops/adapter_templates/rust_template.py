@@ -15,10 +15,9 @@ P3-W1B) and the C header capi/mojolearn_core.h with the capi/mojolearn_estimator
                                          a call builder for the optional ones, one Rust module per public module
     rust/mojolearn/src/constants.rs      the public constants, typed where one Rust type holds them, else as the
                                          runtime's `ConstValue` table
-(lane thin2-g1, Layer 3: no case data is generated; tests/conformance.rs reads src/capi/tests/conformance.cases, and
-estimators.rs ends with the runner's `#[doc(hidden)] pub mod registry`: the types with a fit and the list-form calls
-by name; lane thin3-g1: compiled only with the crate's `conformance` feature, which the
-conformance test target requires.)
+(no case data is generated; 2026-12-14: the conformance runner tests/conformance.rs and its registry are deleted, the
+Rust adapter's test is its forms test over the stub library: tests/stub_forms.rs and the generated
+tests/stub_forms_typed.rs, FORMS_OUT.)
 
 The runtime (rust/mojolearn/src/runtime.rs) is hand-written and generic; this template knows Rust's IDIOM only.
 
@@ -183,9 +182,7 @@ HEADER_NAMING = [
 #: every emitted struct's Names (estimator_rs fills it): a named constructor (`impl <Class>` of estimators_text) takes
 #: a name none of its class's members has, since two inherent impls of one type may not define one name twice
 STRUCT_NAMES = {}
-#: (core class, core method) -> (the method's Rust name, its `_outputs` companion's) of every list-form method written
-#: (method_rs_lines fills it; registry_rs reads it, so its split call names what was written)
-SPLIT_NAMES = {}
+# (SPLIT_NAMES, the list-form methods' names for the conformance runner's registry, went 2026-12-14 with registry_rs)
 
 #: Python's protocol methods (the manifest's "protocol") in Rust's idiom: __len__ -> len (and is_empty, which clippy
 #: asks beside a len), __iter__ -> items, __getitem__ -> get, __call__ -> call (W2-GEN T-CR)
@@ -885,7 +882,7 @@ def method_kind(m):
         return (None, None, reason) if reason else ("admit", None, None)
     if m["label_sets"]:
         # lane mlb-fix: THE LABEL SETS (plan `label_sets`: no X, one variadic array "y"): Estimator::call_label_sets
-        # (method_rs_lines), whatever the output form; a plain fit keeps the kind "fit" (the registry's FITS lists it)
+        # (method_rs_lines), whatever the output form; a plain fit keeps the kind "fit"
         return ("fit" if m["op"] == "FIT" and m.get("fit_output") is None else "label_sets"), None, None
     form = m["output"]["form"]
     names = [i["name"] for i in m["inputs"]]
@@ -1527,11 +1524,6 @@ def rust_split_offered(m, kind, detail):
                 and any(i["name"] == "X" for i in m.get("inputs") or []) and not m.get("output_dtype_from_block"))
 
 
-def x_optional(m):
-    """True when the method's X is optional (Python's X=None: the training data)."""
-    return any(i["name"] == "X" and i.get("optional") for i in m.get("inputs") or [])
-
-
 def method_rs_lines(e, m, kind, detail, cell, names):
     """The method's forms; a method rule 3 of the names rule renamed (Names.take `core`) carries `fallback_doc`'s line
     in the doc of its first form (lane left-rust)."""
@@ -1672,8 +1664,6 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
         if not rust_split_offered(m, kind, detail):
             raise TemplateError("%s answers a list of outputs (list_form) but has no Rust companion form" % where)
         split = names.take(variant_name(name, "_outputs"), "method %s" % m["name"])
-        # (audit left-rust: the registry's split call uses the names written here, rule 3 included)
-        SPLIT_NAMES[(e["name"], m["name"])] = (name, split)
     if protocol == "len":
         # __len__: one number, the Python int (exact: a count the core answers as a float64 word)
         is_empty = names.take("is_empty", "method %s (protocol len)" % m["name"])
@@ -2283,7 +2273,6 @@ def estimators_text(plans):
     estimators = [e for e in estimators if not e["constructs"]]
     OFFERED_TYPES.clear()
     STRUCT_NAMES.clear()
-    SPLIT_NAMES.clear()
     # (lane adapt2: a type that borrows held arrays, plan "held", is not made from a bare state: Estimator there)
     OFFERED_TYPES.update((e["name"], rust_type(e["name"], e["name"])) for e in estimators
                          if not e["held"] and not e["constructs"])
@@ -2338,95 +2327,10 @@ def estimators_text(plans):
                     "        Ok(%s { inner: Estimator::make_static(%s, params)? })" % (structs[cls], c_lit(e["name"])),
                     "    }", ""]
         out += ["}", ""]
-    out += registry_rs(emitted, plans["functions"])
+    # (2026-12-14: `estimators::registry`, the conformance runner's table of the generated types behind the test-only
+    # `conformance` feature, is deleted with tests/conformance.rs: the Rust adapter's test is its forms test over the
+    # stub library, tests/stub_forms.rs and the generated tests/stub_forms_typed.rs)
     return "\n".join(out).rstrip("\n") + "\n"
-
-
-def registry_rs(emitted, functions=()):
-    """THE CONFORMANCE RUNNER'S REGISTRY (lane thin2-g1, adapters-dedup-PLAN.md Layer 3): `estimators::registry`, a
-    `#[doc(hidden)]` module (no documented API is added) holding what the generated types are, which the one case file
-    (src/capi/tests/conformance.cases, read by tests/conformance.rs) does not hold: FITS (the types offered with a fit)
-    and SPLITS (each list-form method's per-output call by (type, method): generic dispatch to the generated
-    `<method>_outputs`). Data only; the facts the core answers (a fit's inputs, has_method / has_attribute, a function's
-    arrays) are read from it by the runner. (Deleted, lane thin2-g1: rust/mojolearn/tests/generated/conformance_cases.rs
-    and its emitters cases_text, case_rs, case_value, stated_rs, fixture_rs, fn_case_value, fn_case_rs, function_cases,
-    split_cases_rs, before_fit_method, number_word, number_words, CASE_TYPES, CASE_ARRAY_DTYPES, CASE_EXPECT_DTYPES,
-    FIT_FORMS, REFUSED_BY_NAME, WHOLE_SKIPS, CASES_OUT; recoverable at c647e7a0cd. Deleted, lane last-g1: BEFORE_FIT,
-    this template's guess of a type's before-fit stage as "its one X-less PARTIAL_FIT method": the case file's entry
-    names it, before_fit_method, read by the runner.)"""
-    fits, splits, fns = [], [], []
-    for e in emitted:
-        if any(k == "fit" for _, k, _ in e["rust_methods"]):
-            fits.append(e["name"])
-        if e.get("held"):
-            continue  # (a type that borrows held arrays is built with them: no generic build here)
-        # (the call fits on (x, y): a type whose fit takes a required y, as every list-form case's rows x outputs y)
-        fit = next((m for m, k, _ in e["rust_methods"] if k == "fit" and m["name"] == "fit"), None)
-        fit_y = next((i for i in (fit or {}).get("inputs", []) if i["name"] == "y"), None)
-        if fit_y is None or fit_y.get("optional"):
-            continue
-        if any(i["name"] == "X" for i in fit.get("inputs", [])) and "X" not in (fit.get("positional") or []):
-            continue  # (audit left-rust: a keyword-only X's fit is fit(y, x), not the (x, y) this call makes)
-        for m, kind, detail in e["rust_methods"]:
-            if not rust_split_offered(m, kind, detail):
-                continue
-            if (e["name"], m["name"]) not in SPLIT_NAMES:
-                continue  # (no companion written: the method LEFT inside its type)
-            one, split = SPLIT_NAMES[(e["name"], m["name"])]  # (audit left-rust: the names written, rule 3 included)
-            # (lane left-rust: an optional X's forms take Option<View>)
-            xa = "Some(x.into())" if x_optional(m) else "x"
-            fn = "split_%d" % len(fns)
-            splits.append("        SplitCall { estimator: %s, method: %s, call: %s }," % (
-                rust_str(e["name"]), rust_str(m["name"]), fn))
-            fns += ["",
-                    "    fn %s(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) "
-                    "-> Result<(Vec<(usize, usize)>, bool)> {" % fn,
-                    "        let mut builder = super::%s::builder();" % rust_type(e["name"], e["name"]),
-                    "        for (key, value) in params {",
-                    "            builder = builder.set(key, value.clone());",
-                    "        }",
-                    "        let mut m = builder.build()?;",
-                    "        m.fit(x, y)?;",
-                    "        let parts = m.%s(%s)?;" % (split, xa),
-                    "        let refused = m.%s(%s).is_err();" % (one, xa),
-                    "        Ok((parts.iter().map(|p| (p.rows(), p.cols())).collect(), refused))",
-                    "    }"]
-    # (lane thin3-g1: behind the crate's `conformance` feature, which only the conformance test target requires, so a
-    # user's build neither compiles the module nor sees it in the crate's surface)
-    return ["",
-            "/// THE CONFORMANCE RUNNER'S REGISTRY (test support, not part of the documented API): what the generated types",
-            "/// are, which the one case file (src/capi/tests/conformance.cases) does not hold. Data and generic dispatch only.",
-            "/// Compiled only with the `conformance` feature (tests/conformance.rs requires it).",
-            "#[cfg(feature = \"conformance\")]",
-            "#[doc(hidden)]",
-            "pub mod registry {",
-            "    use crate::runtime::{MatrixView, Result, Value};",
-            "",
-            "    /// The estimators offered as types with a fit, by Python name.",
-            "    pub static FITS: &[&str] = &[%s];" % ", ".join(rust_str(n) for n in fits),
-            "",
-            # the state-handle outputs (the manifest's "handle_family"), the Mojo runner's FN_STATE_HANDLE_OUTPUTS and
-            # Lean's stateHandleOutputs: the runner's "same call twice" asks such an output only to be there in both
-            # calls (a NEW state each call; the dynamic call_function has no forms to say so)
-            "    /// The functions' state-handle outputs, as (path, output): each call answers a new state there.",
-            "    pub static STATE_HANDLE_OUTPUTS: &[(&str, &str)] = &[%s];" % ", ".join(
-                "(%s, %s)" % (rust_str(f["path"]), rust_str(o["name"]))
-                for f in functions for o in f.get("outputs") or [] if "handle_family" in o),
-            "",
-            "    /// A list-form method's per-output call (the generated `<method>_outputs`): the type built from `params`",
-            "    /// (each set by name), fitted on (x, y); each part's (rows, cols), and whether the one-array form refused.",
-            "    pub struct SplitCall {",
-            "        /// The estimator's Python name.",
-            "        pub estimator: &'static str,",
-            "        /// The method's Python name.",
-            "        pub method: &'static str,",
-            "        /// The call.",
-            "        #[allow(clippy::type_complexity)]",
-            "        pub call: fn(&[(&str, Value)], MatrixView<'_, f64>, MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)>,",
-            "    }",
-            "",
-            "    /// Every list-form method the types offer, by (estimator, method).",
-            "    pub static SPLITS: &[SplitCall] = &["] + splits + ["    ];"] + fns + ["}"]
 
 
 # ---- functions.rs and constants.rs: one Rust module per public module ---------------------------------------------
@@ -3002,10 +2906,9 @@ def forms_typed_rs(plans):
 
 
 def render(manifest, conformance, function_conformance=None):
-    """The four files. `function_conformance` is conformance.cases' X records, handed over by
-    tools/ops/gen_adapters.py, read by plan.build_plans only (lane thin2-g1, Layer 3: tests/conformance.rs reads the
-    cases from src/capi/tests/conformance.cases; the runner's registry is `estimators::registry`). The manifest is read
-    once (plan.build_plans); everything below renders plans."""
+    """The five files (the four of the crate and the forms test's typed entries). `function_conformance` is
+    conformance.cases' X records, handed over by tools/ops/gen_adapters.py, read by plan.build_plans only. The manifest
+    is read once (plan.build_plans); everything below renders plans."""
     plans = plan.build_plans(manifest, conformance, function_conformance)
     FORMS["functions"].clear()
     FORMS["estimators"].clear()
