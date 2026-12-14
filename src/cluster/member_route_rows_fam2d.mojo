@@ -134,6 +134,9 @@ from svm.ocsvm_resident_api import OCSVM_RESIDENT_COUNT
 # OneClassSVM's resident solve: its entry handed out by the nbr stack (neighbors/seam_entries.mojo, once per route), its
 # switch word from the leaf x_neighbors/ocsvm_words.mojo (lane untangle2-map)
 from x_neighbors.ocsvm_words import OCSVM_CLS2_RES
+# OneClassSVM's weighted support map (`route.third`, lane w81-logistic-fold): the GPU labels image's gather, named only in
+# the GPU branch (`_device_slots`)
+from core.labels_native_device import labels_device_native_v2
 # XCluster (25)
 from x_cluster.xcluster_member import xcluster_member_v2
 from cluster.kmeans_variants_api import KMeansVariantsDriver, VARIANTS_CAPABILITIES, KMEANS_VARIANTS_COUNT
@@ -408,6 +411,15 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
                 route.second = EntryRef(nbr_oc_resident_device_entry(),
                     entry_ref_word(m, v, OCSVM_RESIDENT_COUNT))
                 route.has_second = True
+            # THE WEIGHTED SUPPORT MAP (lane w81-logistic-fold, 2026-12-14): a weighted fit whose solve dropped rows
+            # maps its support prefix through the kept rows by the labels gather on `third`
+            # (cluster/xneighbors_member.mojo `_oc_fit`, LabelsNativeDriver(route.third).gather), else on the host
+            # kernels. The Python public door put the GPU estimator's labels image there for a weighted fit
+            # (bindings/xneighbors_public_door.mojo:1097-1103 at e8b04101e1^, `_labels_pin(labels_scope(...))`); no
+            # C-library row did, so every weighted OneClassSVM fit on a GPU column ran that gather on the host cores.
+            # The same int32 gather of the same words (bits unchanged); an unweighted fit never reads it. Once per route.
+            route.third = EntryRef(labels_device_native_v2, 0)
+            route.has_third = True
     elif family == MEMBER_FAMILY_XCLUSTER:
         route.entry = EntryRef(kmeans_variants_device_v1, entry_ref_word(m, v, KMEANS_VARIANTS_COUNT))
         route.flags = KMeansVariantsDriver(route.entry.call).metadata(VARIANTS_CAPABILITIES)
