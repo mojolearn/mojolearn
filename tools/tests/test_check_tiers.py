@@ -332,7 +332,7 @@ def test_the_library_is_rebuilt_by_its_build_keys_the_front_alone_when_only_it_m
 # through a split form in its closure, `s` calls the stack unit `t`, `b`'s table names a class of `a`; `prep` and
 # `prepsel` share a prefix (the word is whole)
 SEAM_MAP = {"front": {"overlay": {f"x/{n}.mojo": f"split/front/x/{n}.mojo"
-                                  for n in ("seam_s", "seam_t", "seam_ps", "plain")}},
+                                  for n in ("seam_s", "seam_t", "seam_ps", "seam_fam", "plain")}},
             "units": [{"unit": "a", "member_rows": ["a/rows.mojo"], "function_rows": [], "families": [1]},
                       {"unit": "b", "member_rows": ["b/rows.mojo"], "function_rows": [], "families": [2]},
                       {"unit": "prepsel", "member_rows": [], "function_rows": ["p/fn_rows.mojo"], "families": []},
@@ -343,14 +343,21 @@ SEAM_TEXT = {"split/front/x/seam_s.mojo": ("from core.split_unit_names import SP
                                            "_ = split_unit_seam(SPLIT_UNIT_S, 1)\n"),
              "split/front/x/seam_t.mojo": "_ = split_unit_seam(SPLIT_UNIT_T, 2)\n",
              "split/front/x/seam_ps.mojo": "_ = split_unit_seam(SPLIT_UNIT_PREPSEL, 3)  # SPLIT_UNIT_COUNT\n",
+             # audit w80a-tools: a call by a NAMED family reaches the family's unit; a family given by a variable
+             # (the member's own class: the class reach) and a family of no unit add none
+             "split/front/x/seam_fam.mojo": ("_ = split_unit_seam(split_unit_of_family(MEMBER_FAMILY_BEE), 4)\n"
+                                             "_ = split_unit_seam(split_unit_of_family(family), 5)\n"
+                                             "_ = split_unit_seam(split_unit_of_family(MEMBER_FAMILY_NOUNIT), 6)\n"),
              "split/front/x/plain.mojo": "def f() -> Int:\n    return 1\n"}
 SEAM_UNITS = ("a", "b", "prepsel", "s", "t", "prep")
 
 
 def test_a_stack_units_edit_reaches_the_units_whose_code_calls_it_through_a_seam():
-    callees = tiers.seam_callees(SEAM_MAP, read=lambda rel: SEAM_TEXT.get(rel, ""))
-    assert callees == {"x/seam_s.mojo": {"s"}, "x/seam_t.mojo": {"t"}, "x/seam_ps.mojo": {"prepsel"}}
-    assert tiers.stack_units(SEAM_MAP) == {"s", "t", "prep"}
+    callees = tiers.seam_callees(SEAM_MAP, read=lambda rel: SEAM_TEXT.get(rel, ""), families={"BEE": 2})
+    assert callees == {"x/seam_s.mojo": {"s"}, "x/seam_t.mojo": {"t"}, "x/seam_ps.mojo": {"prepsel"},
+                       "x/seam_fam.mojo": {"b"}}
+    # the stack units (s, t, prep) and the function-only unit (prepsel) hold no class
+    assert tiers.classless_units(SEAM_MAP) == {"prepsel", "s", "t", "prep"}
     closures = {"front": {"x/plain.mojo"}, "a": {"a/rows.mojo", "x/seam_s.mojo"}, "b": {"b/rows.mojo"},
                 "prepsel": {"x/seam_ps.mojo"}, "s": {"x/seam_t.mojo"}, "t": set(), "prep": set()}
     reach = tiers.unit_reach(SEAM_MAP, SEAM_UNITS, closures, {"b": ["a"]}, callees)
@@ -360,11 +367,21 @@ def test_a_stack_units_edit_reaches_the_units_whose_code_calls_it_through_a_seam
     front = dict(closures, front={"x/plain.mojo", "x/seam_t.mojo"})
     assert tiers.unit_reach(SEAM_MAP, SEAM_UNITS, front, {}, callees) == {
         "a": ["s", "t"], "b": ["t"], "prepsel": ["t"], "s": ["t"], "t": [], "prep": ["t"]}
-    # no closures (the staging failed) or a unit with no closure (its root not written): every stack unit
+    # audit w80a-tools: a FUNCTION-ONLY unit the front calls (metricsfn through the member door's score) is classless
+    # too: every unit; a unit WITH a family the front calls (its class dispatch) is not added to every unit
+    generic = dict(closures, front={"x/plain.mojo", "x/seam_ps.mojo", "x/seam_fam.mojo"})
+    assert tiers.unit_reach(SEAM_MAP, SEAM_UNITS, generic, {}, callees) == {
+        "a": ["prepsel", "s", "t"], "b": ["prepsel"], "prepsel": [], "s": ["prepsel", "t"], "t": ["prepsel"],
+        "prep": ["prepsel"]}
+    # a unit's split form calling a NAMED family reaches that family's unit (t -> b), and so do t's callers
+    named = tiers.unit_reach(SEAM_MAP, SEAM_UNITS, dict(closures, t={"x/seam_fam.mojo"}), {}, callees)
+    assert named["t"] == ["b"] and named["a"] == ["b", "s", "t"] and named["b"] == []
+    # no closures (the staging failed) or a unit with no closure (its root not written): every unit (its seams may
+    # call any unit; the lane took the stack units only)
     blind = tiers.unit_reach(SEAM_MAP, SEAM_UNITS, None, {}, callees)
-    assert blind["a"] == ["prep", "s", "t"] and blind["s"] == ["prep", "t"]
+    assert blind["a"] == ["b", "prep", "prepsel", "s", "t"] and blind["s"] == ["a", "b", "prep", "prepsel", "t"]
     assert tiers.unit_reach(SEAM_MAP, SEAM_UNITS, {k: v for k, v in closures.items() if k != "b"}, {},
-                            callees)["b"] == ["prep", "s", "t"]
+                            callees)["b"] == ["a", "prep", "prepsel", "s", "t"]
     # the affected tier: a rebuilt stack unit's scope is its callers (it holds no lane of its own); every unit: all
     assert tiers.changed_scope("t", reach) == "a,b,s,t"
     assert tiers.changed_scope("s", reach) == "a,b,s" and tiers.changed_scope("b", reach) == "b"
@@ -373,12 +390,18 @@ def test_a_stack_units_edit_reaches_the_units_whose_code_calls_it_through_a_seam
 
 
 def test_the_real_maps_stack_units_are_called_through_their_split_forms():
-    """The checkout's map: the four stack units, and the linalg stack's split form calls linalg (audit w60a)."""
+    """The checkout's map: the four stack units and four function-only units hold no class, and the linalg stack's
+    split form calls linalg (audit w60a)."""
     import capi_split
     m = capi_split.load_map()
-    assert tiers.stack_units(m) == {"linalg", "nnrt", "prep", "nbr"}
+    assert tiers.classless_units(m) == {"linalg", "nnrt", "prep", "nbr",
+                                        "metricsfn", "recipe", "evidence", "formats"}
     callees = tiers.seam_callees(m)
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
+    # audit w80a-tools: the calls by a named family (split_unit_of_family(MEMBER_FAMILY_<NAME>)) are edges too
+    assert callees["core/seam_door_family.mojo"] == {"cluster", "prepsel", "nnlayer"}
+    # and the front's score calls a function-only unit, classless: every unit's lanes may run it
+    assert callees["core/seam_metrics.mojo"] == {"metricsfn"} and "metricsfn" in tiers.classless_units(m)
     for stack in ("linalg", "nnrt", "prep", "nbr"):
         assert any(stack in units for units in callees.values()), stack
 

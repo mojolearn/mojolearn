@@ -648,17 +648,27 @@ def unit_keys(repo: Path, target: str, mode: str) -> dict[str, str]:
 # bytes are in every unit key: _common80.md).
 #: a split form's call into a unit (core/split_unit_names.mojo `SPLIT_UNIT_<NAME>`, capi_split.gen_names)
 _SPLIT_UNIT_WORD = re.compile(r"\bSPLIT_UNIT_([A-Z0-9_]+)\b")
+#: AUDIT w80a-tools (2026-12-14): a split form's call into the unit of a NAMED family (core/split_unit.mojo
+#: `split_unit_of_family(MEMBER_FAMILY_<NAME>)`: src/capi/split/front/core/seam_door_family.mojo:26 calls the neighbors'
+#: unit, seam_split.mojo:22 the split family's, seam_seq_steps.mojo:17, seam_capi_results.mojo:20, seam_admit.mojo:165).
+#: The lane read only SPLIT_UNIT_<NAME>, so these edges were missed: a caller of such a split form kept its verify row
+#: when the family's unit changed. A family given by a variable (`split_unit_of_family(family)`) is the member's own
+#: class, which the class reach covers.
+_SPLIT_FAMILY_CALL = re.compile(r"\bsplit_unit_of_family\(\s*MEMBER_FAMILY_([A-Z0-9_]+)\s*\)")
 
 
-def stack_units(m: dict) -> set[str]:
-    """The units no lane can name: no member family, no member rows, no function rows (capi_units.json STACK UNIT)."""
-    return {u["unit"] for u in m.get("units", [])
-            if not u.get("families") and not u.get("member_rows") and not u.get("function_rows")}
+def classless_units(m: dict) -> set[str]:
+    """The units that hold no member family (no class): the STACK units (no family and no rows: linalg, nnrt, prep,
+    nbr) and the function-only units (metricsfn, recipe, evidence, formats). The front never calls one of them to
+    serve a class, so any lane may run its code. (Audit w80a-tools: replaces the lane's `stack_units`, which only the
+    front's rule read.)"""
+    return {u["unit"] for u in m.get("units", []) if not u.get("families")}
 
 
-def seam_callees(m: dict, read=None) -> dict[str, set[str]]:
-    """{staged path of each front split form (front.overlay's key): the units it calls by name}. READ(source path
-    under src/) gives a split form's text (default: the checkout's file; a file that cannot be read calls nothing)."""
+def seam_callees(m: dict, read=None, families: dict | None = None) -> dict[str, set[str]]:
+    """{staged path of each front split form (front.overlay's key): the units it calls by name or by a named family}.
+    READ(source path under src/) gives a split form's text (default: the checkout's file; a file that cannot be read
+    calls nothing). FAMILIES: {family name: number} (default: core/member_families.mojo, capi_split.family_names)."""
     import capi_split
     if read is None:
         def read(rel):
@@ -666,10 +676,19 @@ def seam_callees(m: dict, read=None) -> dict[str, set[str]]:
                 return (capi_split.SRC / rel).read_text(errors="replace")
             except OSError:
                 return ""
+    if families is None:
+        try:
+            families = {name: n for n, name in capi_split.family_names().items()}
+        except OSError:
+            families = {}
     by_word = {u["unit"].upper(): u["unit"] for u in m.get("units", [])}
+    unit_of_family = {int(f): u["unit"] for u in m.get("units", []) for f in u.get("families") or []}
     out = {}
     for target, source in ((m.get("front") or {}).get("overlay") or {}).items():
-        called = {by_word[w] for w in _SPLIT_UNIT_WORD.findall(read(source)) if w in by_word}
+        text = read(source)
+        called = {by_word[w] for w in _SPLIT_UNIT_WORD.findall(text) if w in by_word}
+        called |= {unit_of_family[families[f]] for f in _SPLIT_FAMILY_CALL.findall(text)
+                   if f in families and families[f] in unit_of_family}
         if called:
             out[target] = called
     return out
@@ -679,24 +698,32 @@ def unit_reach(m: dict, units, closures: dict | None, class_reach: dict | None =
                callees: dict | None = None) -> dict[str, list[str]]:
     """{unit: the other units its verify lanes can run (sorted)}. DIRECT reach of a library: the units the split forms
     in its staged closure call (`closures`: {"front" and each unit: its files}, core_reach.key_walk). A unit reaches
-    its direct units, its table's class reach (`class_reach`, capi_split.verify_keys "reaches"), and every STACK unit
-    the front reaches (the front runs every lane, and no lane names a stack unit, so which lanes pass through it is not
-    known: all may); then, transitively, the direct units of each unit reached (their code runs inside the lane). A
-    unit missing from `closures` (its root not written), or every unit when `closures` is None (the staging failed),
-    takes every stack unit: a miss would carry a stale verdict, an extra only runs it."""
-    stack = stack_units(m)
+    its direct units, its table's class reach (`class_reach`, capi_split.verify_keys "reaches"), and every CLASSLESS
+    unit the front reaches (classless_units: the front runs every lane, core/verify_run.mojo, and calls such a unit for
+    no class, so which lanes pass through it is not known: all may); then, transitively, the direct units of each unit
+    reached (their code runs inside the lane). A unit missing from `closures` (its root not written), or every unit
+    when `closures` is None (the staging failed), reaches every unit: a miss would carry a stale verdict, an extra
+    only runs it.
+    AUDIT w80a-tools (2026-12-14): the lane took the front's STACK units only. A function-only unit is classless too:
+    the front's member door scores every estimator through metricsfn (src/core/member_host_door.mojo:4010
+    `seam_score_accuracy`, :4072 `seam_score_r2`; capi/split/front/core/seam_metrics.mojo calls SPLIT_UNIT_METRICSFN),
+    and the verify tables call `score` (src/core/verify_table_linear.mojo:158), so a metricsfn edit kept every score
+    lane's row. And a unit with no closure took the stack units only, though its seams may call any unit. The front's
+    calls into a unit WITH a family are the class dispatch of the lane's own or nested classes (the class reach)."""
+    every = {u["unit"] for u in m.get("units", [])} | set(units)
+    classless = classless_units(m)
     callees = seam_callees(m) if callees is None else callees
     class_reach = class_reach or {}
 
     def direct(lib: str) -> set[str]:
         if closures is None or lib not in closures:
-            return set(stack)
+            return every - {lib}
         return {v for p in closures[lib] for v in callees.get(p, ())} - {lib}
     edges = {lib: direct(lib) for lib in set(units) | {"front"}}
-    front_stack = edges["front"] & stack
+    front_generic = edges["front"] & classless
     out = {}
     for u in units:
-        seen, todo = set(), sorted(edges[u] | set(class_reach.get(u) or ()) | front_stack)
+        seen, todo = set(), sorted(edges[u] | set(class_reach.get(u) or ()) | front_generic)
         while todo:
             v = todo.pop()
             if v == u or v in seen:
@@ -721,6 +748,27 @@ def library_facts(m: dict, target: str, mode: str, workers: int | None = None) -
         return {n: v["key"] for n, v in keys.items()}, core_reach.key_walk(tree, roots, workers)
     finally:
         shutil.rmtree(tree, ignore_errors=True)
+
+
+def checkout_reach(class_reach: dict, m: dict | None = None, workers: int | None = None) -> dict[str, list[str]]:
+    """THE SEAM REACH of this checkout (unit_reach) for the units of CLASS_REACH ({unit: its class reach},
+    capi_split.verify_keys "reaches"), from one staging's closures read as library_facts reads them (no build keys
+    computed); a staging that fails reaches every unit. tools/release_changed.py takes it (audit w80a-tools)."""
+    import tempfile
+    import capi_split
+    import core_reach
+    m = m if m is not None else capi_split.load_map()
+    workers = workers or capi_split.fanout.cores_allowed()
+    closures = None
+    tree = Path(tempfile.mkdtemp(prefix="check_tiers_reach_")).resolve()
+    try:
+        roots = capi_split.stage(m, tree)
+        closures = core_reach.key_walk(tree, roots, workers)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"check_tiers: WARNING: no staged closures ({exc}): every unit reaches every unit", file=sys.stderr)
+    finally:
+        shutil.rmtree(tree, ignore_errors=True)
+    return unit_reach(m, sorted(class_reach), closures, {u: list(v or []) for u, v in class_reach.items()})
 
 
 def read_reach(path) -> dict | None:
