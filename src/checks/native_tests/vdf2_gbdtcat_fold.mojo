@@ -24,16 +24,16 @@ The host-gather fit is the estimator's own route, whose device and CPU columns t
 compares; equal bytes here put the fold routes in that same column.
 
 DEFAULT IMAGE. The fits of the fold word above (every case's "fit of the fold word == of the host gather") are the
-device quantizer's route, `-D MOJOLEARN_GBDT_QUANT_DEVICE` (gbdt/gpu_data/sym_feat_switches.mojo), opt-in again
-since df186b87a8 with its L40S A/B owed (docs/apple-fast/EXPERIMENTS.md row MOJOLEARN_GBDT_QUANT_DEVICE). This
-check was written at ffaba2c0b2, while e293de35bd had the quantizer on by default; df186b87a8 did not update
-it. The default GPU image answers no XG_CAP_FIT_SLOT_X (gbdt/gbdt_entry.mojo XG_CAPS), so no member hands its
-fit a fold word: the member takes the host fold gather (gbdt/gbdt_member.mojo), which is the column-major
-host-gather fit each case still runs. On the default image each case therefore asserts that the fit of the
-fold word is refused in the quantizer's words, never computed from, and keeps every part every GPU image
-serves: case 0's importances of the fold word, and case 3's device category map and importances.
-The quantizer's arm is run with the define added to the device column (as vdf_scope_trees4_fold's case 0):
-`bash tools/ops/native_testsuite.sh one gpu -D MOJOLEARN_GBDT_QUANT_DEVICE vdf2_gbdtcat_fold`.
+device quantizer's route (gbdt/gpu_data/sym_feat_switches.mojo GBDT_QUANT_DEVICE), the DEFAULT of every GPU image
+since its NVIDIA L40S A/B (lane w100-gbdt-ab; docs/apple-fast/EXPERIMENTS.md row MOJOLEARN_GBDT_QUANT_DEVICE): the
+default image answers XG_CAP_FIT_SLOT_X (gbdt/gbdt_entry.mojo XG_CAPS) and every case compares the fold word's fit
+with the host gather's. An image built with `-D MOJOLEARN_GBDT_QUANT_DEVICE_OFF` (the old staged path, kept until
+its deletion) answers no XG_CAP_FIT_SLOT_X, no member hands its fit a fold word (the member takes the host fold
+gather, gbdt/gbdt_member.mojo, the column-major host-gather fit each case still runs), and each case asserts that
+the fit of the fold word is refused in the quantizer's words, never computed from, keeping every part every GPU
+image serves: case 0's importances of the fold word, and case 3's device category map and importances.
+The staged arm is run with the define added to the device column (as vdf_scope_trees4_fold's case 0):
+`bash tools/ops/native_testsuite.sh one gpu -D MOJOLEARN_GBDT_QUANT_DEVICE_OFF vdf2_gbdtcat_fold`.
 
 FAIL-PROOF EDITS (each must fail the named case; the train.mojo edits under the define, the rest on either
 image): in gbdt/train.mojo `_rows_to_device_columns` skip the transpose
@@ -260,7 +260,8 @@ def _case(which: Int, slot: Int, gathered: List[Float32], n: Int) raises:
             if which == 0:
                 _word_importances(slot, from_rows.text, gathered, n)
         else:
-            # The default image (module docstring, DEFAULT IMAGE): the fit of the fold word is refused in words,
+            # An image built with -D MOJOLEARN_GBDT_QUANT_DEVICE_OFF (module docstring, DEFAULT IMAGE): the fit of the
+            # fold word is refused in words,
             # never computed from; the host gather's fit (the route the member takes) still runs.
             _refused_word_fit(which, hot, o, on_word, slot)
             var from_rows = fit[_DeviceFit](o, on_rows^)
@@ -272,7 +273,8 @@ def _case(which: Int, slot: Int, gathered: List[Float32], n: Int) raises:
 
 
 def _refused_word_fit(which: Int, hot: Bool, o: GbdtOpts, on_word: GbdtInputs, slot: Int) raises:
-    """The default image's fit of the fold word: refused with the device quantizer's words."""
+    """The fit of the fold word on an image built with -D MOJOLEARN_GBDT_QUANT_DEVICE_OFF: refused with the device
+    quantizer's words."""
     comptime if not CPU_COLUMN_BUILD:
         _FIT_WORD.get_or_create_ptr()[].word = fold_x_word(slot)
         var refusal = String("")
@@ -285,7 +287,7 @@ def _refused_word_fit(which: Int, hot: Bool, o: GbdtOpts, on_word: GbdtInputs, s
             refusal = String(error)
         _FIT_WORD.get_or_create_ptr()[].word = 0
         require("served only by the device quantizer" in refusal,
-                "case " + String(which) + ": the default image's fit of the fold word was not refused in words: '"
+                "case " + String(which) + ": the _OFF image's fit of the fold word was not refused in words: '"
                 + refusal + "'")
 
 
@@ -348,7 +350,8 @@ def _cat_case(slot: Int, gathered: List[Float32], n: Int) raises:
             from_rows = fit[_DeviceFit](o, on_rows^)
             _same_outcome(from_slot, from_rows, "case 3")
         else:
-            # the default image (module docstring, DEFAULT IMAGE): the fold word's fit is refused in words
+            # an image built with -D MOJOLEARN_GBDT_QUANT_DEVICE_OFF (module docstring, DEFAULT IMAGE): the fold
+            # word's fit is refused in words
             _refused_word_fit(3, True, o, on_word, slot)
             from_rows = fit[_DeviceFit](o, on_rows^)
         var imp_a = List[Float32](length=D, fill=0.0)

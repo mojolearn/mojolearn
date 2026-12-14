@@ -14,11 +14,12 @@ Host column (CPU_COLUMN_BUILD), the gbdt member's host bookkeeping of a fold (co
 
 Device column (X put once into the fold store, the fold's rows taken on the device; each entry handed
 `fold_x_word(slot)` and, separately, the host gather of the same rows):
-    case 0   gbdt FIT: under -D MOJOLEARN_GBDT_QUANT_DEVICE (opt-in again since df186b87a8, A/B owed) the GPU
-             image's ROW-MAJOR fit (the device quantizer) of the fold word == of the host gather, model text byte
-             for byte, == the COLUMN-MAJOR fit of the host gather (the estimator's other host-input route); on
-             the default image the row-major fit refuses the fold word in words; on both, the device importances
-             of the fold word == of the host gather
+    case 0   gbdt FIT: on the default GPU image (the device quantizer, GBDT_QUANT_DEVICE, the default since its
+             NVIDIA L40S A/B, lane w100-gbdt-ab) the GPU image's ROW-MAJOR fit of the fold word == of the host
+             gather, model text byte for byte, == the COLUMN-MAJOR fit of the host gather (the estimator's other
+             host-input route); on an image built with -D MOJOLEARN_GBDT_QUANT_DEVICE_OFF the row-major fit
+             refuses the fold word in words; on both, the device importances of the fold word == of the host
+             gather
     case 1   DART: the session open (`dart_open`) of the fold word holds the same session X words as the open of
              the host gather (read back from the session registry)
     case 2   IsolationForest: the fit's training upload (`_upload_rowmajor_as_colmajor_device`: the device copy,
@@ -324,10 +325,10 @@ def _gbdt_case(slot: Int, gathered: List[Float32], n: Int) raises:
             require(from_rows.text == from_columns.text,
                     "gbdt fit: the row-major model differs from the column-major model")
         else:
-            # The device quantizer is opt-in (df186b87a8, gbdt/gpu_data/sym_feat_switches.mojo GBDT_QUANT_DEVICE,
-            # A/B owed): the default GPU image answers no XG_CAP_FIT_SLOT_X (gbdt/gbdt_entry.mojo XG_CAPS), the
-            # member takes the host fold gather, and the row-major fit refuses the fold word in words, never
-            # computing from it.
+            # An image built with -D MOJOLEARN_GBDT_QUANT_DEVICE_OFF (gbdt/gpu_data/sym_feat_switches.mojo
+            # GBDT_QUANT_DEVICE, the default since the L40S A/B of lane w100-gbdt-ab) answers no XG_CAP_FIT_SLOT_X
+            # (gbdt/gbdt_entry.mojo XG_CAPS), the member takes the host fold gather, and the row-major fit refuses
+            # the fold word in words, never computing from it.
             _FIT_WORD.get_or_create_ptr()[].word = fold_x_word(slot)
             var refusal = String("")
             try:
@@ -336,7 +337,7 @@ def _gbdt_case(slot: Int, gathered: List[Float32], n: Int) raises:
                 refusal = String(error)
             _FIT_WORD.get_or_create_ptr()[].word = 0
             require("served only by the device quantizer" in refusal,
-                    "gbdt fit: the default image's row-major fit of the fold word was not refused in words: '"
+                    "gbdt fit: the _OFF image's row-major fit of the fold word was not refused in words: '"
                     + refusal + "'")
         _ = y^
         # the importances read the fold word on every GPU image (gbdt/gpu_importance.mojo fold_x_fill)
