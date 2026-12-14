@@ -83,7 +83,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_KINDS,
     SCHEMA_NONE_UNSET,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_DATETIMES, SCHEMA_VALUE_CALLABLE,
-    SCHEMA_VALUE_OBJECT,
+    SCHEMA_VALUE_OBJECT, SCHEMA_DICT_NAMES,
     SCHEMA_IGNORED, SCHEMA_TRUTHY, SCHEMA_NUMBER, SCHEMA_ENUM, SCHEMA_MODE, SCHEMA_DEVICE,
     SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_MAX_LEAVES, SCHEMA_MAX_FEATURES, SCHEMA_NUMBERS,
     SCHEMA_NUMBER_LIST, SCHEMA_INT_LIST, SCHEMA_ARRAY, SCHEMA_DICT, SCHEMA_UNION, SCHEMA_HOOK,
@@ -1030,6 +1030,12 @@ def _tree_dict(value: SchemaValue, name: String, mut dst: SchemaValue, tuples: B
     if any_text_value:
         dst.texts = texts^
     dst.text = value.text.copy()  # {repr} keeps the value the caller gave
+    # lane w80-r-adapter: the root DICT node's word 2 = 1 (capi/mojolearn_core.h "A DICT NODE'S KEYS": its text keys
+    # are the language's NAMES, an R named list) marks the DICT (member_schema_types.mojo SCHEMA_DICT_NAMES), so a
+    # name spelling a number names that numeric class; any other text-keyed dict's keys are str (scikit-learn's
+    # lookup). One compare per such value
+    if text_keys > 0 and n_nodes > 0 and value.exact[1] == 1:
+        dst.integer = SCHEMA_DICT_NAMES
     return String("")
 
 

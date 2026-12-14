@@ -23,6 +23,7 @@ No Python, no state. Serial by nature: a dict holds a handful of keys and a fit 
 """
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words, class_weight_text_key
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT
+from core.member_schema_types import SCHEMA_DICT_NAMES  # lane w80-r-adapter: a dict of the language's names
 from core.member_abi import MemberPlan, MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # nested-meta AUDIT C / H
 from core.member_schema_text import schema_float_repr  # nested-meta AUDIT H: a step value in the refusal words
 from core.member_class_weight import member_cw_given_wide  # lane core-owed-f: the GIVEN table's reading dtype
@@ -47,7 +48,13 @@ def member_plan_cw_spec(value: SchemaValue) -> List[Float64]:
     if len(value.keys) > 0:
         var pairs = List[Float64]()
         var texts = 0
+        # lane w80-r-adapter: only a dict of the language's names (an R named list, SCHEMA_DICT_NAMES) reads a str key
+        # as the code it spells; a str key the caller chose names no code (scikit-learn's lookup, as before w64)
+        var names = value.integer == SCHEMA_DICT_NAMES
         for key in range(len(value.keys)):  # small-loop(the dict's keys, once per construction)
+            if not names:
+                texts += 1
+                continue
             var spelled = Int64(0)
             var is_whole = False
             var ok = False

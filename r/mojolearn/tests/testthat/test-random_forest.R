@@ -99,6 +99,23 @@ test_that("a classifier fitted on numeric labels predicts them after save / rest
   expect_equal(score(back, x, y), score(m, x, y))
 })
 
+test_that("class_weight as a named list: R's names name the numeric labels they spell; an unweighted class is refused", {
+  # lane w80-r-adapter (FOLLOWUPS w64a-keys-runner): R's only map is a named list, so the package marks its dict node as
+  # the language's NAMES (capi/mojolearn_core.h "A DICT NODE'S KEYS") and the core reads the name "7" as the label 7
+  # (a Python str key '7' names no int class: scikit-learn). The weighted fit is the fit with each row's weight; keys
+  # naming no class while a class is left unweighted are scikit-learn's refusal, the labels printed as R prints them
+  # ([1, 7], never [1.0, 7.0]: core/member_host_door.mojo `_cw_class_repr`). Fail-proof: send the dict node's word 2 as
+  # 0 (`.ml_tree`): the weighted fit is then refused "The classes, [1, 7], are not in class_weight"
+  x <- matrix(c(-2, 1, -1, 2, 0, 0, 1, 0, 2, 1, 3, 0, 4, 2, 5, 1), ncol = 2L, byrow = TRUE)
+  y <- c(1, 1, 7, 7, 7, 7, 7, 7)
+  make <- function(...) random_forest_classifier(n_estimators = 3, max_depth = 2, bootstrap = FALSE, random_state = 7, ...)
+  weighted <- fit(make(class_weight = list("7" = 0.25)), x, y)
+  expected <- fit(make(), x, y, sample_weight = c(1, 1, rep(0.25, 6L)))
+  expect_identical(predict_proba(weighted, x), predict_proba(expected, x))
+  expect_error(fit(make(class_weight = list("3" = 1, "5" = 2)), x, y),
+               "The classes, [1, 7], are not in class_weight", fixed = TRUE)
+})
+
 test_that("RandomForest argument checks", {
   # criterion is checked by the constructor (as Python's), max_features at fit after the data (as Python's)
   expect_error(random_forest("classifier", criterion = "squared_error"),

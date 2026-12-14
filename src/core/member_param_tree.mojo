@@ -35,7 +35,7 @@ only). Nothing per row or per step. Serial by nature: one small value, its nodes
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
     SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
-    SCHEMA_VALUE_ESTIMATOR,
+    SCHEMA_VALUE_ESTIMATOR, SCHEMA_DICT_NAMES,
 )
 from core.native_json_value import (
     JsonDoc, json_add_null, json_add_bool, json_add_int, json_add_float, json_add_string, json_add_array,
@@ -640,6 +640,10 @@ def tree_node_value(value: SchemaValue, j: Int, what: String) raises -> SchemaVa
             var d = SchemaValue(SCHEMA_VALUE_DICT, vals^, 0, keys^)
             if any_text:
                 d.texts = texts^
+            # lane w80-r-adapter: a candidate dict of an R grid keeps its NAMES mark (the DICT node's word 2 = 1,
+            # core/member_schema.mojo `_tree_dict`'s rule; core/member_schema_types.mojo SCHEMA_DICT_NAMES)
+            if count > 0 and tree_word(value, j) == 1:
+                d.integer = SCHEMA_DICT_NAMES
             return d^
         if len(keys) > 0 or any_text:
             raise Error("TypeError: mojolearn core C API: " + what + " holds a dict mixing text and number keys, "

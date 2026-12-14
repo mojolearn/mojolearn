@@ -35,7 +35,7 @@ from core.member_schema import schema_find, _tree_dict
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_types import (
     schema_closed_text, SchemaValue, SCHEMA_VALUE_DICT, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT,
-    SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL,
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_DICT_NAMES,
 )
 from core.member_result import member_result_per_output_list
 from core.result_store import ResultArray
@@ -148,6 +148,22 @@ def test_dict_tree_read_as_a_dict() raises:
     require(len(text_value.texts) == 2 and text_value.texts[1] == "x", "the text value kept in `texts`")
     # lane core-audit3: a text value's number is NaN, as the C DICT's "\x1e" form decodes it (lean.c `ml_pack_dict`)
     require(text_value.numbers[1] != text_value.numbers[1], "a text value is NaN in the numbers")
+
+
+def test_dict_tree_names_mark() raises:
+    # lane w80-r-adapter (capi/mojolearn_core.h "A DICT NODE'S KEYS"): a dict node whose word 2 is 1 holds the
+    # language's NAMES (an R named list): the DICT is marked SCHEMA_DICT_NAMES, so a class_weight name spelling a number
+    # names that numeric class (core/member_host_door.mojo `_cw_key_is`); word 2 = 0 (a Python dict's str keys) leaves
+    # it unmarked, a str key naming no numeric class. Fail-proof: mark every text-keyed dict in `_tree_dict` (the
+    # unmarked read below fails), or none (the marked one fails)
+    var names = _dict_tree(False, False)
+    names.exact[1] = 1
+    var named = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    require(_tree_dict(names, String("class_weight"), named) == "" and named.kind == SCHEMA_VALUE_DICT
+            and named.integer == SCHEMA_DICT_NAMES, "a dict of R's names is marked")
+    var chosen = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    require(_tree_dict(_dict_tree(False, False), String("class_weight"), chosen) == ""
+            and chosen.kind == SCHEMA_VALUE_DICT and chosen.integer == 0, "a dict of str keys is not")
 
 
 def test_dict_tree_takes_bool_values() raises:
