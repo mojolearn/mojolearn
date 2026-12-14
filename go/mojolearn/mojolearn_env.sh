@@ -28,8 +28,10 @@ mojolearn_go_env() {
     # MOJOLEARN_LIB_NAME wins; else the installed identical GPU library whose device is present; else the CPU library;
     # else an error), run as the program tools/ops/capi_build.sh builds beside the libraries
     _ml_name="${MOJOLEARN_LIB_NAME:-}"
-    if [ -z "$_ml_name" ] && [ -n "${MOJOLEARN_LIB_DIR:-}" ] && [ -x "$MOJOLEARN_LIB_DIR/mojolearn_select" ]; then
-        _ml_name=$("$MOJOLEARN_LIB_DIR/mojolearn_select" "$MOJOLEARN_LIB_DIR") || return 1
+    # (an explicit name goes to the selector too, which refuses a name that is no installed library, as every
+    # adapter's load does)
+    if [ -n "${MOJOLEARN_LIB_DIR:-}" ] && [ -x "$MOJOLEARN_LIB_DIR/mojolearn_select" ]; then
+        _ml_name=$("$MOJOLEARN_LIB_DIR/mojolearn_select" "$MOJOLEARN_LIB_DIR" "$_ml_name") || return 1
     fi
     _ml_name="${_ml_name:-mojolearn_core}"
     if [ -z "${MOJOLEARN_CAPI_DIR:-}" ] || [ ! -f "$MOJOLEARN_CAPI_DIR/mojolearn_core.h" ]; then

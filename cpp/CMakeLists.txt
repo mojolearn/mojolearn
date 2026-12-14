@@ -29,15 +29,17 @@ set(MOJOLEARN_RUNTIME_LIB_DIR "$ENV{MOJOLEARN_RUNTIME_LIB_DIR}" CACHE PATH
 # WHICH LIBRARY: adapters/select/mojolearn_select.c, the one place the rule lives for every adapter (an explicit
 # MOJOLEARN_LIB_NAME wins; else the installed identical GPU library whose device is present; else the CPU library;
 # else an error), run here as the program tools/ops/capi_build.sh builds beside the libraries
-if(NOT "$ENV{MOJOLEARN_LIB_NAME}" STREQUAL "")
-  set(_mojolearn_lib_name "$ENV{MOJOLEARN_LIB_NAME}")
-elseif(NOT "${MOJOLEARN_LIB_DIR}" STREQUAL "" AND EXISTS "${MOJOLEARN_LIB_DIR}/mojolearn_select")
-  execute_process(COMMAND "${MOJOLEARN_LIB_DIR}/mojolearn_select" "${MOJOLEARN_LIB_DIR}"
+# An explicit name goes to the selector too, which refuses a name that is no installed library (naming the installed
+# ones): CMake has no name pattern of its own. Without the selector (a hand-made directory): the name as given.
+if(NOT "${MOJOLEARN_LIB_DIR}" STREQUAL "" AND EXISTS "${MOJOLEARN_LIB_DIR}/mojolearn_select")
+  execute_process(COMMAND "${MOJOLEARN_LIB_DIR}/mojolearn_select" "${MOJOLEARN_LIB_DIR}" "$ENV{MOJOLEARN_LIB_NAME}"
                   OUTPUT_VARIABLE _mojolearn_lib_name ERROR_VARIABLE _mojolearn_select_error
                   RESULT_VARIABLE _mojolearn_select_rc OUTPUT_STRIP_TRAILING_WHITESPACE)
   if(NOT _mojolearn_select_rc EQUAL 0)
     message(FATAL_ERROR "mojolearn C++: ${_mojolearn_select_error}")
   endif()
+elseif(NOT "$ENV{MOJOLEARN_LIB_NAME}" STREQUAL "")
+  set(_mojolearn_lib_name "$ENV{MOJOLEARN_LIB_NAME}")
 else()
   set(_mojolearn_lib_name "mojolearn_core")
 endif()
@@ -52,10 +54,6 @@ function(_mojolearn_fail what)
                       "variables; see cpp/README.md")
 endfunction()
 
-if(NOT MOJOLEARN_LIB_NAME MATCHES "^mojolearn_core(_(metal|sm_[0-9]+|gfx[0-9][0-9a-z]*)_(identical|fast))?$")
-  _mojolearn_fail("MOJOLEARN_LIB_NAME '${MOJOLEARN_LIB_NAME}' is not a core library name (mojolearn_core, or "
-                  "mojolearn_core_<target>_<identical|fast>)")
-endif()
 if(MOJOLEARN_CAPI_DIR STREQUAL "")
   _mojolearn_fail("MOJOLEARN_CAPI_DIR is not set")
 endif()
