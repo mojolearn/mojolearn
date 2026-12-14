@@ -30,9 +30,15 @@ FLAGS = ["--target-cpu", "x86-64-v3", "--target-accelerator", "sm_89", "-D", "MO
 VERIFY = {"alpha": "1" * 64, "beta": "2" * 64}
 
 
-def _keys(build=None, seams=None) -> us.Keys:
+#: the box a library is linked on (unit_store.system_fields), fixed so the tests do not read the machine they run on
+SYSTEM = {"os": {"id": "ubuntu", "version_id": "22.04", "glibc": "glibc 2.35", "machine": "x86_64",
+                 "ld": "GNU ld (GNU Binutils for Ubuntu) 2.38", "cc": "cc (Ubuntu 11.4.0-1ubuntu1~22.04) 11.4.0"},
+          "apple": {}, "build_env": {}}
+
+
+def _keys(build=None, seams=None, system=None) -> us.Keys:
     return us.Keys(TARGET, MODE, build or {"front": "a" * 64, "alpha": "b" * 64, "beta": "c" * 64},
-                   seams or {"alpha": "seam-alpha", "beta": "seam-beta"}, FLAGS)
+                   seams or {"alpha": "seam-alpha", "beta": "seam-beta"}, FLAGS, system or SYSTEM)
 
 
 def _sha(path: Path) -> str:
@@ -334,25 +340,91 @@ def test_a_fault_build_uses_no_store_and_the_stores_come_in_order(tmp_path):
     assert us.R2Map.from_env({us.URLS_VAR: str(tmp_path / "ts.tsv")}) is None
 
 
-def test_the_store_key_reads_an_unset_compile_jobs_as_the_builds_default_and_leaves_the_c_compiler_out(monkeypatch):
+def test_the_store_key_reads_an_unset_compile_jobs_as_the_builds_default_and_keeps_the_c_compiler(monkeypatch):
+    # audit w101a-unit-store: the lane left the C compiler out of the store key; `mojo build` links every unit with the
+    # box's system linker, so the compiler stays in, as in the library build key
     import core_reach
     monkeypatch.delenv("MOJOLEARN_COMPILE_JOBS", raising=False)
     monkeypatch.setattr(capi_split, "_cc_identity", lambda: "cc (Ubuntu 11.4.0) 11.4.0")
     unset = us.store_common(TARGET, MODE, FLAGS)
     assert "MOJOLEARN_COMPILE_JOBS" not in __import__("os").environ  # restored
     monkeypatch.setenv("MOJOLEARN_COMPILE_JOBS", "1")
-    assert us.store_common(TARGET, MODE, FLAGS) == unset
+    assert us.store_common(TARGET, MODE, FLAGS) == unset == core_reach.build_common(TARGET, MODE, FLAGS)
     monkeypatch.setattr(capi_split, "_cc_identity", lambda: "cc (Ubuntu 13.2.0) 13.2.0")
-    assert us.store_common(TARGET, MODE, FLAGS) == unset
-    assert capi_split._cc_identity() == "cc (Ubuntu 13.2.0) 13.2.0"  # restored
-    # the library build key itself keys both (check_tiers.py lib keeps deciding its own rebuilds by it)
-    assert core_reach.build_common(TARGET, MODE, FLAGS) != unset
+    assert us.store_common(TARGET, MODE, FLAGS) != unset
     monkeypatch.setenv("MOJOLEARN_COMPILE_JOBS", "4")
     assert us.store_common(TARGET, MODE, FLAGS) != unset
     # and the key moves with the library build key, the target and the flags
     a, b = _keys(), _keys(build={"front": "a" * 64, "alpha": "e" * 64, "beta": "c" * 64})
     assert a.key["front"] == b.key["front"] and a.key["alpha"] != b.key["alpha"]
-    assert us.Keys("sm_80", MODE, a.build, a.seams, FLAGS).key["front"] != a.key["front"]
+    assert us.Keys("sm_80", MODE, a.build, a.seams, FLAGS, SYSTEM).key["front"] != a.key["front"]
+
+
+def test_a_library_linked_on_another_box_is_a_miss_and_is_built(tmp_path):
+    # audit w101a-unit-store: the box's OS, glibc, linker, C compiler and MOJO_/MODULAR_ build environment are in the
+    # store key (unit_store.system_fields); a unit linked on another image is never fetched
+    store = us.DirStore(tmp_path / "store")
+    keys = _keys()
+    _assemble(tmp_path / "a", [store], keys)
+    for field, value in (("ld", "GNU ld (GNU Binutils for Ubuntu) 2.42"), ("glibc", "glibc 2.39"),
+                         ("cc", "cc (Ubuntu 13.2.0-23ubuntu4) 13.2.0")):
+        other = _keys(system=dict(SYSTEM, os=dict(SYSTEM["os"], **{field: value})))
+        assert all(other.key[n] != keys.key[n] for n in keys.names), field
+    other = _keys(system=dict(SYSTEM, build_env={"MODULAR_MOJO_MAX_DRIVER_PATH": "/x"}))
+    assert other.key["front"] != keys.key["front"]
+    other = _keys(system=dict(SYSTEM, os=dict(SYSTEM["os"], ld="GNU ld (GNU Binutils for Ubuntu) 2.42")))
+    rc, build, _ = _assemble(tmp_path / "b", [store], other)
+    assert rc == 0 and [plan for _c, plan in build.calls] == ["all"]
+    # the default fields are this box's own (bincache.os_fields, the program cache's ts_build_env)
+    import native_testsuite_cache
+    got = us.system_fields({"MODULAR_X": "1", "MOJOLEARN_RESULTS_DIR": "/r", "MODULAR_NVPTX_COMPILER_PATH": "/p"})
+    assert got["os"] == bincache.os_fields() and got["build_env"] == {"MODULAR_X": "1"}
+    # a stage variable that changes bytes and is not in capi_split.KEY_ENV (the fatbin flags) is keyed too
+    assert got["stage_env"] == {"MOJOLEARN_FATBIN_FLAGS": "-"}
+    assert us.system_fields({"MOJOLEARN_FATBIN_FLAGS": "--compress-all --compress-mode=size"})["stage_env"] == \
+        {"MOJOLEARN_FATBIN_FLAGS": "--compress-all --compress-mode=size"}
+    assert got["build_env"] == native_testsuite_cache.ts_build_env({"MODULAR_X": "1", "MODULAR_NVPTX_COMPILER_PATH": "/p"})
+
+
+def test_a_fetched_library_whose_runpath_was_not_repointed_is_a_miss_and_is_built(tmp_path):
+    # audit w101a-unit-store: check_tiers.repoint_runtime names what it could not repoint (no LIEF, no runtime
+    # directory, LIEF failed); the lane placed such a library anyway, naming the builder's worktree
+    store = us.DirStore(tmp_path / "store")
+    keys = _keys()
+    _assemble(tmp_path / "a", [store], keys)
+    hooks = Hooks()
+    alpha = keys.fields["alpha"]["file"]
+
+    def repoint(directory, repo):
+        Hooks.repoint(hooks, directory, repo)
+        (Path(directory) / alpha).write_bytes(b"\x7fELF built alpha RUNPATH=/root/builder/.pixi/envs/default/lib")
+        return [alpha]
+    hooks.repoint = repoint
+    out = tmp_path / "b"
+    rc, build, _ = _assemble(out, [store], keys, hooks=hooks)
+    assert rc == 0 and [plan for _c, plan in build.calls] == ["alpha"]
+    assert b"/root/builder/" in (out / alpha).read_bytes() and b"built alpha" in (out / alpha).read_bytes()
+    assert alpha not in us.read_fetched(out)
+    for n in ("front", "beta"):
+        assert b"/root/this-checkout/" in (out / keys.fields[n]["file"]).read_bytes()
+    # no repoint at all (every file named): nothing is placed, everything is built
+    hooks2 = Hooks()
+    hooks2.repoint = lambda d, r: sorted(p.name for p in Path(d).iterdir())
+    rc, build, _ = _assemble(tmp_path / "c", [store], keys, hooks=hooks2)
+    assert rc == 0 and [plan for _c, plan in build.calls] == ["all"]
+
+
+def test_more_split_arguments_use_no_store(tmp_path):
+    store = us.DirStore(tmp_path / "store")
+    keys = _keys()
+    _assemble(tmp_path / "a", [store], keys)
+    calls = []
+    run = lambda cmd, env, plan: calls.append((cmd, plan)) or 0  # noqa: E731
+    out = tmp_path / "b"
+    assert us.assemble(TARGET, MODE, out, stores=[store], keys=keys, run=run, split_args="--flags=-D X=1") == 0
+    assert calls == [(["bash", "tools/ops/capi_build.sh", "--target", TARGET, "--mode", MODE, "--split", "--out-dir",
+                       str(out.resolve()), "--split-args", "--flags=-D X=1"], "all")]
+    assert not any(out.glob("libmojolearn_*"))  # nothing fetched
 
 
 def test_put_refuses_a_directory_whose_key_record_is_not_this_checkouts(tmp_path, monkeypatch, capsys):
@@ -370,6 +442,9 @@ def test_the_callers_use_the_store_and_the_directory_steps_stay_in_step_with_cap
     assert 'python3 tools/ops/unit_store.py build --target "$target" --mode identical --out-dir "$LNK_DIR"' in body
     tiers = (ROOT / "tools/ops/check_tiers.py").read_text()
     assert "unit_store.assemble(a.target, a.mode, store" in tiers and "unit_store.put(stores, keys, store" in tiers
+    # audit w101a-unit-store: the store's KEPT libraries are put only when the library build keys judged them
+    assert 'put_all=by_build or plan == "all"' in tiers and "stores_from_env(env) if by_build else []" in tiers
+    assert 'by_build = built is not None and "build" in kept' in tiers
     job = (ROOT / "tools/ops/capi_release_build_job.sh").read_text()
     assert "env MOJOLEARN_COMPILE_JOBS=1 python3 tools/ops/unit_store.py put" in job
     central = (ROOT / "tools/nvidia_central.sh").read_text()

@@ -24,17 +24,28 @@ cpc1-0012: 1,028 s). Pods are deleted after 60 idle minutes, so nothing built on
 THE KEY. A library's store key is bincache.key_of of its fields: schema, target, mode, library name and file, platform,
 the column's flags, and its LIBRARY BUILD KEY (tools/ops/core_reach.py keys_from_tree: its own staged closure, a unit's
 seam with the front, the flags, the build environment, the toolchain pin and the byte-changing build steps, which hold
-capi_build.sh and capi_split.py: an edit of either moves every key), computed with two inputs read the way the build
-reads them, so the same bytes key the same on every box:
+capi_build.sh and capi_split.py: an edit of either moves every key), computed with ONE input read the way the build
+reads it, so the same bytes key the same on every box:
   - MOJOLEARN_COMPILE_JOBS unset is "1": the build's default (capi_split.py build `os.environ.get(..., "1")`,
     capi_build.sh `${MOJOLEARN_COMPILE_JOBS:-1}`). The release job and check_tiers build with it set to 1 and the GPU job
     builds with it unset (native_testsuite.sh link_build, GPU job nvc1-0002): keyed as written, no pod would ever hit.
-  - the C compiler's identity is not in it: cc builds only libMojolearnMath and the selector, which are never stored
-    (every assembled directory builds them here, with this box's compiler); a unit's bytes are the Mojo compiler's and
-    the pinned stages' (PTX .rn pin, the pinned ptxas, LIEF), all in the key. The CPU box and the pods need not share a
-    cc version. The verify keys (the key RECORD of the assembled directory, which check_overlay.py library_keys_problem
-    compares) are untouched: they are written by capi_split.py keys in the caller's own environment, as capi_build.sh
-    writes them.
+and, beside the build key, THE BOX THE LIBRARY WAS LINKED ON (`system_fields`; audit w101a-unit-store, 2026-12-14): the
+OS (os-release ID and VERSION_ID, glibc, machine), the first lines of `ld --version` and `cc --version`, the Mac's own
+compilers (bincache.darwin_toolchain, empty off macOS) and the MOJO_ / MODULAR_ build environment the compiler reads
+(native_testsuite_cache.ts_build_env, the program cache's own rule). AUDIT: the lane keyed none of it and also took the
+C compiler OUT of the build key ("cc builds only libMojolearnMath and the selector"), but `mojo build --emit shared-lib`
+LINKS every unit and the front with the box's system linker, its crt objects and its glibc's symbol versions, so a
+unit's bytes are also the box's; the program cache keys exactly these fields for the same reason (native_testsuite_cache
+THE KEY: "the OS, glibc, linker and C compiler"; bincache.py: the Sep 13 incident, DO 24.04 linked a different binary
+than RunPod 22.04 from one source). The CPU box (runpod/base ubuntu2204) and the NVIDIA pods (runpod/pytorch ubuntu22.04)
+hit each other when these read alike; when they do not, every library is a miss and is built, never a wrong reuse
+(`unit_store.py keys --json` on both names the field). The pinned ptxas of the native-cubin pass is in the key through
+tools/ops/cubin_contract.py (KEY_BUILD: the tools are pinned there by sha256); Mojo itself embeds PTX
+(cubin_contract.py WHY), so the pod's /usr/local/cuda ptxas (MODULAR_NVPTX_COMPILER_PATH, left out as ts_build_env
+leaves it out) decides no stored byte. The verify keys (the key RECORD of the assembled directory, which check_overlay.py
+library_keys_problem compares) are untouched: they are written by capi_split.py keys in the caller's own environment,
+as capi_build.sh writes them; the record proves the directory is whole, the store key and the sha256 stored with each
+file prove what a fetched file is.
 
 THE STORES (`stores_from_env`), tried in this order; a hit from a later one also fills an earlier one:
   1. a directory, MOJOLEARN_UNIT_STORE=<dir>: <dir>/<target>/<mode>/<library>/<key>/{<library file>, record.json,
@@ -66,7 +77,8 @@ ASSEMBLING A DIRECTORY FROM HITS (`assemble`): hits are fetched side by side (a 
 I/O), each verified (the manifest's key and fields are the ones this checkout computed, every byte matches its sha256, a
 unit's row names this unit, file, front and this checkout's seam with the front), then their RUNPATH is repointed at this
 checkout's runtime (tools/ops/check_tiers.py repoint_runtime: a stored .so names the building job's worktree, box job
-cpc1-0007 failed on exactly that), and only then placed into the directory, each row's sha256 the placed bytes. units.json
+cpc1-0007 failed on exactly that; a library it could not repoint is a miss, built here), and only then placed into the
+directory, each row's sha256 the placed bytes. units.json
 keeps every other front's rows and gets the fetched rows and, when the front was fetched, the front's seams of THIS tree
 (a unit's key holds its seam, so a fetched unit's seam is this tree's). The misses are built into the same directory by
 capi_split.py build --units (judge_kept_rows checks every fetched unit's bytes and seam beside the front, as for any kept
@@ -108,8 +120,10 @@ NAMESPACE = "lib"  # tools/bincache.py NAMESPACES
 UNITS_SCHEMA = "mojolearn.capi-units-built.v1"  # tools/ops/capi_split.py build's units.json
 #: build environment values the build reads the same as unset (module note THE KEY)
 ENV_DEFAULTS = {"MOJOLEARN_COMPILE_JOBS": "1"}
-#: the C compiler identity in a store key (module note THE KEY)
-STORE_CC = "-unit-store: the helper and the selector are built where the directory is assembled-"
+#: build-stage variables that change a library's bytes and are NOT in capi_split.KEY_ENV (audit w101a-unit-store):
+#: tools/ops/cubin_contract.py FATBIN_FLAGS (`--compress-all` unless set) decides every sm_89 identical unit's fatbins.
+#: Keyed here; the library build key and the verify key miss it too (capi_split.py is a KEY_BUILD file: owed there)
+STAGE_ENV = ("MOJOLEARN_FATBIN_FLAGS",)
 #: the variables naming the stores (module note THE STORES)
 URLS_VAR, UPLOADS_VAR, DIR_VAR = "MOJOLEARN_UNIT_STORE_URLS", "MOJOLEARN_UNIT_STORE_UPLOADS", "MOJOLEARN_UNIT_STORE"
 
@@ -140,37 +154,47 @@ def workers_default() -> int:
 # ---------------------------------------------------------------- THE KEY
 
 def store_common(target: str, mode: str, flags) -> bytes:
-    """core_reach.build_common read as module note THE KEY says: MOJOLEARN_COMPILE_JOBS unset as "1", and STORE_CC for
-    the C compiler's identity. Called once, before any thread (it sets and restores a process variable and one module
-    attribute)."""
+    """core_reach.build_common read as module note THE KEY says: MOJOLEARN_COMPILE_JOBS unset as "1" (the C compiler's
+    identity stays in it, as in the library build key: audit w101a-unit-store). Called once, before any thread (it sets
+    and restores a process variable)."""
     import core_reach
-    saved_cc = capi_split._cc_identity
     added = [k for k in ENV_DEFAULTS if k not in os.environ]
     for k in added:
         os.environ[k] = ENV_DEFAULTS[k]
-    capi_split._cc_identity = lambda: STORE_CC
     try:
         return core_reach.build_common(target, mode, flags)
     finally:
-        capi_split._cc_identity = saved_cc
         for k in added:
             os.environ.pop(k, None)
 
 
-def fields_of(target: str, mode: str, name: str, build_key: str, flags) -> dict:
+def system_fields(environ=None) -> dict:
+    """The box a library is linked on (module note THE KEY, audit w101a-unit-store): bincache.os_fields (os-release,
+    glibc, machine, `ld --version`, `cc --version`; the host CPU only where no --target-cpu is pinned), the Mac's own
+    compilers, and the MOJO_ / MODULAR_ build environment by the program cache's rule. A few `--version` calls: once
+    per Keys, before any thread."""
+    import native_testsuite_cache
+    environ = os.environ if environ is None else environ
+    return {"os": bincache.os_fields(), "apple": bincache.darwin_toolchain(),
+            "build_env": native_testsuite_cache.ts_build_env(environ),
+            "stage_env": {k: environ.get(k, "-") for k in STAGE_ENV}}
+
+
+def fields_of(target: str, mode: str, name: str, build_key: str, flags, system: dict) -> dict:
     return {"schema": SCHEMA, "target": target, "mode": mode, "library": name,
             "file": library_file(name, target, mode), "platform": platform_name(), "args": list(flags),
-            "build_key": build_key}
+            "build_key": build_key, "system": system}
 
 
 class Keys:
     """The store keys of one checkout's column: {library: fields} and {library: key}, and this tree's seam of every unit
-    with the front (a fetched unit's row must carry it)."""
+    with the front (a fetched unit's row must carry it). `system`: system_fields() of this box when not given."""
 
-    def __init__(self, target: str, mode: str, build: dict, seams: dict, flags):
+    def __init__(self, target: str, mode: str, build: dict, seams: dict, flags, system: dict | None = None):
         self.target, self.mode, self.flags = target, mode, list(flags)
         self.build, self.seams = dict(build), dict(seams)
-        self.fields = {n: fields_of(target, mode, n, k, self.flags) for n, k in self.build.items()}
+        self.system = dict(system) if system is not None else system_fields()
+        self.fields = {n: fields_of(target, mode, n, k, self.flags, self.system) for n, k in self.build.items()}
         self.key = {n: bincache.key_of(f) for n, f in self.fields.items()}
 
     @property
@@ -495,7 +519,17 @@ def fetch(stores: list, keys: Keys, names: list[str], out_dir: Path, repo: Path 
         lib.mkdir()
         for name in hits:
             os.replace(work / name / keys.fields[name]["file"], lib / keys.fields[name]["file"])
-        (repoint or _repoint_runtime)(lib, repo)
+        # a library whose runtime directory could not be repointed (no LIEF Python, no runtime directory in this
+        # checkout, LIEF failed on it) is a MISS and is built here, never placed naming the builder's worktree (audit
+        # w101a-unit-store: the lane placed it anyway, after check_tiers' WARNING line)
+        unpointed = set((repoint or _repoint_runtime)(lib, repo) or ())
+        for name in [n for n in hits if keys.fields[n]["file"] in unpointed]:
+            say("miss %s %s (fetched from %s, but its runtime directory was not repointed: built here)"
+                % (name, keys.key[name][:12], hits[name]["from"]))
+            (lib / keys.fields[name]["file"]).unlink(missing_ok=True)
+            del hits[name]
+        if not hits:
+            return {}
         placed = read_fetched(out_dir)
         for name, hit in hits.items():
             fname = keys.fields[name]["file"]
@@ -510,9 +544,10 @@ def fetch(stores: list, keys: Keys, names: list[str], out_dir: Path, repo: Path 
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _repoint_runtime(directory: Path, repo: Path) -> None:
+def _repoint_runtime(directory: Path, repo: Path) -> list[str]:
+    """check_tiers.repoint_runtime: the file names it could NOT repoint (each a miss in `fetch`)."""
     import check_tiers
-    check_tiers.repoint_runtime(directory, repo)
+    return check_tiers.repoint_runtime(directory, repo)
 
 
 def place_rows(out_dir: Path, keys: Keys, hits: dict[str, dict]) -> None:
@@ -694,6 +729,11 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
     env = dict(os.environ if env is None else env)
     out_dir = Path(out_dir).resolve()
     stores = stores_from_env(env) if stores is None else stores
+    if stores and split_args.strip():
+        # audit w101a-unit-store: more capi_split.py build arguments (--flags, a --define arm through them) can change
+        # what is built and are in no store key: such a build neither fetches nor puts
+        say("--split-args %r: no store (its arguments are not in the store key): building as before" % split_args)
+        stores = []
     run = run or (lambda cmd, e, plan: run_build(cmd, e, plan, repo))
     cmd = [*prefix, "bash", "tools/ops/capi_build.sh", "--target", target, "--mode", mode, "--split",
            "--out-dir", str(out_dir)]

@@ -908,26 +908,31 @@ print(changed)
 """
 
 
-def repoint_runtime(out: Path, repo: Path) -> None:
+def repoint_runtime(out: Path, repo: Path) -> list[str]:
     """Point the copied libraries' runtime search path at this checkout's Mojo runtime (module note above `_REPOINT`).
     Linux ELF only (a Mach-O library names its runtime by @rpath and is not touched). One LIEF process per library,
     side by side on a thread pool sized from the allocation's cores (each is one parse and one write of a 2 to 40 MB
     file; separate processes, because Python 3.14's default process pool cannot run a `-c` script's functions).
-    A missing LIEF Python is said and the libraries are left as built; a library that fails is named."""
+    A missing LIEF Python is said and the libraries are left as built; a library that fails is named.
+    Returns the file names NOT repointed (every library when this checkout has no runtime directory or no LIEF Python):
+    tools/ops/unit_store.py fetch treats each as a miss and builds it (audit w101a-unit-store); cmd_lib below keeps its
+    old behaviour (said, not refused)."""
     if not sys.platform.startswith("linux"):
-        return
+        return []
     import concurrent.futures
     runtime = repo / ".pixi" / "envs" / "default" / "lib"
     libs = sorted(str(f) for f in out.glob("*.so") if f.is_file() and not f.is_symlink())
-    if not libs or not runtime.is_dir():
-        return
+    if not libs:
+        return []
+    if not runtime.is_dir():
+        return [Path(p).name for p in libs]
     found = subprocess.run([sys.executable, str(repo / "tools" / "ops" / "host_math.py"), "require"],
                            cwd=repo, capture_output=True, text=True)
     python = found.stdout.strip().splitlines()[-1] if found.returncode == 0 and found.stdout.strip() else ""
     if not python:
         print("check_tiers lib: WARNING: no Python with LIEF (tools/ops/host_math.py require): the copied libraries "
               "keep the runtime directory of the job that built them")
-        return
+        return [Path(p).name for p in libs]
 
     def one(path: str) -> tuple[str, str]:
         done = subprocess.run([python, "-c", _REPOINT, str(runtime), path], capture_output=True, text=True)
@@ -940,6 +945,7 @@ def repoint_runtime(out: Path, repo: Path) -> None:
     print("check_tiers lib: runtime directory repointed in %d of %d copied libraries (%s)%s"
           % (sum(said == "1" for _, said in results), len(results), runtime,
              "; FAILED " + "; ".join(failed) if failed else ""))
+    return [Path(path).name for path, said in results if said not in ("0", "1")]
 
 
 def cmd_lib(a) -> int:
@@ -1000,9 +1006,16 @@ def cmd_lib(a) -> int:
     # (MOJOLEARN_UNIT_STORE_URLS, MOJOLEARN_UNIT_STORE) the build is exactly the one of before and nothing is put.
     import unit_store
     env = dict(os.environ, MOJOLEARN_COMPILE_JOBS="1")
+    # AUDIT w101a-unit-store: the libraries this store KEEPS (not rebuilt now) are put under this checkout's store keys
+    # only when they were judged by the library build keys, the store key's own input (`by_build`), or when every
+    # library is built now. Judged by the verify keys (a record written before the build keys), a kept library is not
+    # shown to hold this checkout's build inputs (the build key's closure is the wider one: THE REBUILD BY THE LIBRARY
+    # BUILD KEY), so only what this job built is put; the lane put every kept library in both cases.
+    by_build = built is not None and "build" in kept
     if plan != "none":
         record.unlink(missing_ok=True)  # a failed or partial build leaves no record: the next build is whole
-        rc = unit_store.assemble(a.target, a.mode, store, repo=repo, env=env, prefix=("pixi", "run"), put_all=True,
+        rc = unit_store.assemble(a.target, a.mode, store, repo=repo, env=env, prefix=("pixi", "run"),
+                                 put_all=by_build or plan == "all",
                                  wanted=None if plan == "all" else plan.split(","),
                                  run=lambda cmd, e, left: run_claiming(cmd, repo, e, library_need_kb(store, left, now)))
         if rc != 0:
@@ -1013,7 +1026,10 @@ def cmd_lib(a) -> int:
         if built is not None and "build" not in kept:
             # nothing rebuilt by the verify keys: the record gains the build keys (no build needed to know them)
             record.write_text(json.dumps(doc, sort_keys=True, indent=1))
-        stores = unit_store.stores_from_env(env)
+        stores = unit_store.stores_from_env(env) if by_build else []
+        if not by_build and unit_store.stores_from_env(env):
+            print("check_tiers lib: nothing put into the shared store (the store's libraries were judged by the verify "
+                  "keys, not the library build keys)")
         if stores:
             try:
                 keys = unit_store.checkout_keys(a.target, a.mode)
