@@ -513,6 +513,16 @@ func glueArray(a glueNode, outs map[string]Outputs) (Array, int, error) {
 	for _, e := range a.get("shape").items {
 		shape = append(shape, int(e.int()))
 	}
+	// a FUNCTION case's array (an X record) states rows / cols (cols 0: a vector), its shape only above rank 2;
+	// src/capi/tests/function_smoke.c `ranked` passes it rank 1 [rows] or rank 2 [rows, cols] (w120b: this runner read
+	// "shape" alone, so every such array went as rank 0 with no extents: 912 mismatches of the first execution)
+	if !a.has("shape") && a.has("rows") {
+		if cols := int(a.get("cols").int()); cols > 0 {
+			shape = []int{int(a.get("rows").int()), cols}
+		} else {
+			shape = []int{int(a.get("rows").int())}
+		}
+	}
 	data := a.get("data")
 	switch a.get("dtype").str() {
 	case "TEXT":
@@ -577,6 +587,45 @@ func glueArray(a glueNode, outs map[string]Outputs) (Array, int, error) {
 		return arr, r, nil
 	}
 	return nil, 0, glueUnsent{"an array of dtype " + a.get("dtype").str()}
+}
+
+// glueYColumn: a member call's y of shape [n, 1] as the vector the C runner sends (member_cases_run.h mc_method: y_rows
+// n, y_cols 1, no MOJOLEARN_LAYOUT_Y_MATRIX; the case files write a C fixture's y column as [n, 1]). A 1-column Matrix
+// y is a matrix to the core (yFitWord), another call (w120b: 19 mismatches "+bits4096" of the first execution).
+func glueYColumn(a glueNode) glueNode {
+	s := a.get("shape")
+	if a.kind != 'o' || len(s.items) != 2 || s.items[1].int() != 1 {
+		return a
+	}
+	out := glueNode{kind: 'o', keys: append([]string(nil), a.keys...), items: append([]glueNode(nil), a.items...)}
+	for k, name := range out.keys {
+		if name == "shape" {
+			out.items[k] = glueNode{kind: 'a', items: s.items[:1]}
+		}
+	}
+	return out
+}
+
+// glueFitTakesClasses: whether the C runner passes this call's class count (member_cases_run.h mc_method: `classes`
+// goes to mojolearn_member_fit, taken for a plain fit without block arrays or a partial fit, with no handle value and
+// no named_fit; its mojolearn_member_call_named path sends none). Where it does, this runner sends the same count as
+// the reserved keyword "__classes__" (mojolearn_core.h: one token with member_fit's `classes`). w120b: the count was
+// never sent, 38 mismatches "classes=2" and most of the 87 unbound-twin fits of the first execution.
+func glueFitTakesClasses(on *Model, c glueNode, nBlock int) bool {
+	if on == nil || c.get("named_fit").kind == 't' {
+		return false
+	}
+	for _, v := range c.get("values").items {
+		kind := v.get("kind").str()
+		if kind == "estimators" || (kind == "tensors" && v.has("from")) {
+			return false // a handle value: the C runner's call_named path
+		}
+	}
+	md, err := coreMethod(on.EstimatorName(), c.get("name").str())
+	if err != nil {
+		return false
+	}
+	return (md.op == opFit && md.fitOutput == 0 && nBlock == 0) || md.op == opPartialFit
 }
 
 // ---- what comes back, read in Go's types --------------------------------------------------------------------------
@@ -956,7 +1005,11 @@ func glueMemberCase(t *testing.T, mc glueNode) {
 			}
 			var x, y, w Array
 			var opts []CallOption
+			nBlock := 0
 			for _, a := range c.get("arrays").items {
+				if a.get("to").str() == "y" {
+					a = glueYColumn(a)
+				}
 				arr, _, aerr := glueArray(a, outs)
 				if aerr != nil {
 					glueEnded.Add(1)
@@ -971,6 +1024,7 @@ func glueMemberCase(t *testing.T, mc glueNode) {
 					w = arr
 				default:
 					opts = append(opts, KeywordArrays(a.get("key").str(), arr))
+					nBlock++
 				}
 			}
 			if w != nil {
@@ -978,6 +1032,9 @@ func glueMemberCase(t *testing.T, mc glueNode) {
 			}
 			for _, o := range values {
 				opts = append(opts, Keyword(o.key, o.value))
+			}
+			if n := c.get("classes").int(); n > 0 && glueFitTakesClasses(on, c, nBlock) {
+				opts = append(opts, Keyword("__classes__", Int(n)))
 			}
 			var v float64
 			got, v, err = on.CallMethod(c.get("name").str(), x, y, opts...)
