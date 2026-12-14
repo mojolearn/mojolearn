@@ -948,7 +948,8 @@ typedef struct mojolearn_device_array {
  * a model file) have each maximal invalid subpart replaced by U+FFFD when the RESULT is kept, and so has every TEXT
  * attribute read (mojolearn_estimator_attribute) (core/result_array.mojo `result_text_utf8`), so every adapter
  * decodes text strictly and no adapter has a policy of
- * its own. Bytes the caller must get back as they are travel as a byte string (MOJOLEARN_FIELD_BYTES). */
+ * its own; so has every node text of mojolearn_estimator_get_param_tree but a MOJOLEARN_TREE_BYTES node's raw bytes,
+ * which are kept as they are. Bytes the caller must get back as they are travel as a byte string (MOJOLEARN_FIELD_BYTES). */
 /* THE CORE'S RULE FOR int64 ANSWERS: an int64 field (MOJOLEARN_DTYPE_I64: a count, an index, a parameter's int) is
  * answered exactly, and no presentation rule is stated: every adapter returns its language's exact carrier of
  * int64 (Python numpy.int64 / int, Go int64, Rust i64, C++ std::int64_t, Julia Int64, MATLAB int64, Lean Int64 / an
