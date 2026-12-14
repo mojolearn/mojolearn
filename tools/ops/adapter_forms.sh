@@ -160,7 +160,9 @@ unit_cmd() {
                  "&& RUSTFLAGS='--cfg mojolearn_stub_forms' CARGO_TARGET_DIR='$RUST_TARGET' cargo test -p mojolearn --lib stub_forms_ -- --test-threads=1" ;;
         cpp)
             have "$CXX" || { echo "SKIP no $CXX"; return; }
-            echo "'$CXX' -std=c++17 -O0 -pthread -I cpp/include -I src/capi cpp/tests/stub_forms.cpp -L'$STUB' -lmojolearn_core $RPATH -o '$W/cpp_stub_forms' && '$W/cpp_stub_forms'" ;;
+            # the forms test and the typed entries (generated: cpp/tests/stub_forms_typed.cpp), two programs
+            echo "'$CXX' -std=c++17 -O0 -pthread -I cpp/include -I src/capi cpp/tests/stub_forms.cpp -L'$STUB' -lmojolearn_core $RPATH -o '$W/cpp_stub_forms' && '$W/cpp_stub_forms'" \
+                 "&& '$CXX' -std=c++17 -O0 -pthread -I cpp/include -I src/capi cpp/tests/stub_forms_typed.cpp -L'$STUB' -lmojolearn_core $RPATH -o '$W/cpp_stub_forms_typed' && '$W/cpp_stub_forms_typed'" ;;
         julia)
             have julia || { echo "SKIP no julia"; return; }
             echo "julia --project=julia/Mojolearn.jl -O0 -e 'using Pkg; Pkg.instantiate()' && julia --project=julia/Mojolearn.jl -O0 julia/Mojolearn.jl/test/stub_forms.jl" ;;

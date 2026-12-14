@@ -12,7 +12,12 @@
 #include <mojolearn/mojolearn.hpp>
 
 #include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <limits>
 #include <string>
+#include <thread>
 #include <vector>
 
 extern "C" std::int64_t stub_last_call(char *buf, std::int64_t cap, std::int64_t *length);
@@ -267,6 +272,120 @@ void a_matrix_sample_weight_keeps_its_shape() {
     CHECK(has(lv, "dtype=F64 layout=C") && has(lv, "rank=1 shape=2") && has(lv, "sum=2"));
 }
 
+// THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and ELEMENT dtype must
+// reach it in its word (a described bool array's bare MOJOLEARN_LAYOUT_STRIDED word was read as float32)
+void the_sizing_call_carries_each_arrays_dtype() {
+    const std::uint8_t bools[] = {1, 0, 1, 0, 1, 1};
+    echo(mojolearn::Input::strided(bools, MOJOLEARN_DTYPE_BOOL, {2, 3}, {}));
+    const std::string lb = line(call("stub.form").text("call"), "array a");
+    CHECK(has(lb, "dtype=BOOL") && has(lb, "rank=2 shape=2x3"));
+    const std::vector<double> f64 = {1, 2, 3, 4};
+    echo(mojolearn::Input(f64));
+    const std::string lf = line(call("stub.form").text("call"), "array a");
+    CHECK(has(lf, "dtype=F64") && has(lf, "rank=1 shape=4"));
+}
+
+// KEYWORDS: absent against empty, 2 against 2.0, NaN and -0.0 bits, numeric-key and number-valued dictionaries
+void keywords_sent() {
+    const std::vector<double> empty;
+    const std::string re = echo(mojolearn::Input(empty));
+    CHECK(has(line(re, "array a"), "rank=1 shape=0"));
+    CHECK(re.find("array b") == std::string::npos);
+    const double one = 1;
+    const std::string rv = echo(mojolearn::Input(&one, {1}),
+                                mojolearn::Keywords{{"items", mojolearn::Value::numbers({})}, {"nothing", mojolearn::Value()},
+                                                    {"i", mojolearn::Value(std::int64_t{2})}, {"f", mojolearn::Value(2.0)}});
+    CHECK(line(rv, "value items").find("kind=NONE") == std::string::npos);
+    CHECK(has(line(rv, "value nothing"), "kind=NONE"));
+    CHECK(has(line(rv, "value i"), "kind=INT") && has(line(rv, "value i"), "integer=2"));
+    CHECK(has(line(rv, "value f"), "kind=FLOAT") && has(line(rv, "value f"), "number=2 "));
+    const std::uint64_t payload_bits = 0x7ff8000000000001ull;
+    double payload = 0;
+    std::memcpy(&payload, &payload_bits, sizeof payload);
+    const std::string rn = echo(mojolearn::Input(&one, {1}),
+                                mojolearn::Keywords{{"nan", std::numeric_limits<double>::quiet_NaN()}, {"payload", payload},
+                                                    {"zero", -0.0}});
+    CHECK(has(line(rn, "value nan"), "bits=7ff8000000000000"));
+    CHECK(has(line(rn, "value payload"), "bits=7ff8000000000001"));
+    CHECK(has(line(rn, "value zero"), "bits=8000000000000000"));
+    const std::string rd = echo(
+        mojolearn::Input(&one, {1}),
+        mojolearn::Keywords{{"numeric", mojolearn::Value::dict(std::vector<std::pair<double, double>>{{1, 0.5}, {2, 1.5}})},
+                            {"numbers", mojolearn::Value::dict(std::vector<std::pair<std::string, double>>{{"a", 1}, {"b", 2}})}});
+    CHECK(has(line(rd, "value numeric"), "map=n:1=n:0.5;n:2=n:1.5;"));
+    const std::string ln = line(rd, "value numbers");
+    CHECK(has(ln, "map=t:a=n:1;t:b=n:2;"));
+    CHECK(ln.find("=t:", ln.find("map=")) == std::string::npos);
+}
+
+// a fit's y [n] goes as a vector, [n, 1] as a matrix (MOJOLEARN_LAYOUT_Y_MATRIX)
+void a_fits_y_vector_against_a_matrix() {
+    mojolearn::Estimator est("LinearRegression", mojolearn::Keywords());
+    const double x[] = {1, 1, 1, 1, 1, 1};
+    const double y[] = {1, 2, 3};
+    est.fit(mojolearn::Input(x, 3, 2), mojolearn::Input(y, {3}));
+    CHECK(has(line(last_call(), "array y"), "rank=1 shape=3"));
+    est.fit(mojolearn::Input(x, 3, 2), mojolearn::Input(y, 3, 1));
+    CHECK(has(line(last_call(), "array y"), "rank=2 shape=3x1"));
+}
+
+// a model loaded from bytes and one loaded from a path reach the core as the same bytes
+void a_model_from_bytes_and_from_a_path() {
+    mojolearn::Estimator est("KMeans", mojolearn::Keywords{{"n_clusters", 2}});
+    const std::vector<unsigned char> bytes = est.save_bytes();
+    mojolearn::Estimator from_bytes = mojolearn::load_bytes<>(bytes);
+    const std::string rb = last_call();
+    const std::string path = (std::filesystem::temp_directory_path() / "mojolearn_stub_forms_model.bin").string();
+    {
+        std::ofstream f(path, std::ios::binary);
+        f.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    }
+    mojolearn::Estimator from_path = mojolearn::load<>(path);
+    const std::string rp = last_call();
+    std::remove(path.c_str());
+    CHECK(rb.rfind("load ", 0) == 0 && has(rb, "class=KMeans"));
+    CHECK(rb == rp);
+}
+
+extern "C" std::int64_t stub_double_frees(void);
+
+// HANDLES: a function's new state above 2^53 is the exact word of its RESULT field (the generated wrappers' handle form,
+// OutputForm::handle), every state is freed exactly once, and threads call at once
+void handles_and_threads() {
+    const std::int64_t live = stub_live_states(), doubles = stub_double_frees();
+    {
+        const mojolearn::detail::FunctionTable table("stub.big_state", {}, {mojolearn::detail::OutputForm{"model", false, true}});
+        mojolearn::detail::Pack values;
+        mojolearn::Outputs out = table.call(nullptr, nullptr, 0, values);
+        std::vector<mojolearn::Estimator> models = out.take_models("model");
+        CHECK(models.size() == 1);
+        CHECK(!models.empty() && models[0].handle() > (std::int64_t(1) << 53));
+        CHECK(!models.empty() && std::string(models[0].estimator_name()) == "KMeans");
+        CHECK(stub_live_states() == live + 1);
+    }
+    {
+        mojolearn::Estimator est("KMeans", mojolearn::Keywords());
+        CHECK(est.handle() > (std::int64_t(1) << 32));
+    }
+    CHECK(stub_live_states() == live && stub_double_frees() == doubles);  // each freed exactly once
+    std::vector<std::string> got(8);
+    std::vector<std::thread> threads;
+    for (int k = 0; k < 8; ++k) {
+        threads.emplace_back([k, &got]() {
+            static const char *const names[] = {"a"};
+            const double one = 1;
+            const mojolearn::Input arrays[] = {mojolearn::Input(&one, {1})};
+            got[static_cast<std::size_t>(k)] =
+                call("stub.echo", names, arrays, 1, mojolearn::Keywords{{"n", std::int64_t{k}}}).text("call");
+        });
+    }
+    for (std::thread &t : threads) t.join();
+    for (int k = 0; k < 8; ++k) {
+        CHECK(got[static_cast<std::size_t>(k)].find("value n kind=INT integer=" + std::to_string(k) + "\n") !=
+              std::string::npos);
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -275,7 +394,11 @@ int main() {
         {"arrays_sent", arrays_sent}, {"values_sent", values_sent}, {"results_read", results_read},
         {"errors_read", errors_read}, {"a_refused_set_params_leaves_the_state", a_refused_set_params_leaves_the_state},
         {"a_construction_with_an_array_block_and_x_is_one_call", a_construction_with_an_array_block_and_x_is_one_call},
-        {"a_matrix_sample_weight_keeps_its_shape", a_matrix_sample_weight_keeps_its_shape}};
+        {"a_matrix_sample_weight_keeps_its_shape", a_matrix_sample_weight_keeps_its_shape},
+        {"the_sizing_call_carries_each_arrays_dtype", the_sizing_call_carries_each_arrays_dtype},
+        {"keywords_sent", keywords_sent}, {"a_fits_y_vector_against_a_matrix", a_fits_y_vector_against_a_matrix},
+        {"a_model_from_bytes_and_from_a_path", a_model_from_bytes_and_from_a_path},
+        {"handles_and_threads", handles_and_threads}};
     for (const auto &t : tests) {
         const int before = failures;
         try {
