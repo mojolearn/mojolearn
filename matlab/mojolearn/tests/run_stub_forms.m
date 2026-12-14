@@ -22,7 +22,12 @@ end
 build_mojolearn();
 rehash;
 tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_read, @t_nested_read, ...
-         @t_state_warnings_errors, @t_refused_set_params, @t_construction_with_a_block, @t_list_root_outputs};
+         @t_state_warnings_errors, @t_refused_set_params, @t_construction_with_a_block, @t_list_root_outputs, ...
+         @t_sizing_call_dtypes, @t_keywords, @t_fit_y_vector_against_matrix, @t_model_bytes_and_path, @t_handles};
+% the generated typed entries (run_stub_forms_typed.m, tools/ops/gen_adapters.py --lang matlab)
+if exist('run_stub_forms_typed', 'file') == 2
+    tests = [tests, run_stub_forms_typed()];
+end
 failed = 0;
 for k = 1:numel(tests)
     name = func2str(tests{k});
@@ -226,6 +231,91 @@ catch err
     check(strcmp(err.identifier, 'mojolearn:ValueError'), err.identifier);
 end
 check(raised, 'a refused construction with a block');
+end
+
+function t_sizing_call_dtypes()
+% the sizing call (mojolearn_function_call_form) takes no data, so each array's real rank, shape and ELEMENT dtype must
+% reach it in its word (every numeric MATLAB array is described: its bare MOJOLEARN_LAYOUT_STRIDED word read as float32)
+echo(logical([1 0 1; 0 1 1]));
+must(rline(stub_call('stub.form').call, 'array a'), 'dtype=BOOL', 'rank=2 shape=2x3');
+echo([1 2 3 4]);
+must(rline(stub_call('stub.form').call, 'array a'), 'dtype=F64');
+echo(int32([1 2]));
+must(rline(stub_call('stub.form').call, 'array a'), 'dtype=I32');
+end
+
+function t_keywords()
+% absent against empty, int64(2) against 2, NaN bits, a map of numeric keys and one of number values
+rec = echo(zeros(1, 0));
+check(isempty(strfind(rline(rec, 'array a'), 'none')), 'an empty array was sent as none');
+check(isempty(strfind(rec, 'array b')), 'an absent array was sent');
+rec = echo('items', zeros(1, 0), 'i', int64(2), 'f', 2);
+check(isempty(strfind(rline(rec, 'value items'), 'kind=NONE')), 'an empty list was sent as None');
+must(rline(rec, 'value i'), 'kind=INT', 'integer=2');
+must(rline(rec, 'value f'), 'kind=FLOAT', 'number=2 ');
+payload = typecast(bitor(bitshift(uint64(hex2dec('7FF80000')), 32), uint64(1)), 'double');  % 0x7FF8000000000001
+rec = echo('nan', NaN, 'payload', payload, 'zero', -0);
+check(~isempty(strfind(rline(rec, 'value nan'), 'bits=7ff8000000000000')) || ...
+      ~isempty(strfind(rline(rec, 'value nan'), 'bits=fff8000000000000')), rline(rec, 'value nan'));
+must(rline(rec, 'value payload'), 'bits=7ff8000000000001');
+must(rline(rec, 'value zero'), 'bits=8000000000000000');
+rec = echo('numeric', containers.Map([1 2], {0.5, 1.5}), 'numbers', containers.Map({'a', 'b'}, {1, 2}));
+must(rline(rec, 'value numeric'), 'map=n:1=n:0.5;n:2=n:1.5;');
+l = rline(rec, 'value numbers');
+must(l, 'map=t:a=n:1;t:b=n:2;');
+check(isempty(strfind(l(strfind(l, 'map='):end), '=t:')), 'number values were sent as texts');
+end
+
+function t_fit_y_vector_against_matrix()
+% (MATLAB has no rank-1 array: a y is n x 1 as MATLAB holds it, and a row or column vector is the vector form; the
+% record shows what the adapter states)
+m = mojolearn.LinearRegression();
+m = m.fit(ones(3, 2), [1; 2; 3]);
+l = rline(stub_call('stub.last').call, 'array y');
+check(~isempty(strfind(l, 'rank=1 shape=3')) || ~isempty(strfind(l, 'rank=2 shape=3x1')), l);
+end
+
+function t_model_bytes_and_path()
+m = mojolearn.KMeans('n_clusters', 2);
+bytes = m.save_model();
+a = mojolearn.Model.load_model(uint8(bytes), 'KMeans');
+rec_bytes = stub_call('stub.last').call;
+path = [tempname() '.bin'];
+m.save_model(path);
+b = mojolearn.Model.load_model(path, 'KMeans');
+rec_path = stub_call('stub.last').call;
+delete(path);
+check(strncmp(rec_bytes, 'load ', 5) && ~isempty(strfind(rec_bytes, 'class=KMeans')), rec_bytes);
+check(strcmp(rec_bytes, rec_path), [rec_bytes ' / ' rec_path]);
+clear a b m
+end
+
+function t_handles()
+% a function's new state above 2^53 is answered as its exact int64 word (the mex's scalar rule), freed once by it; a
+% freed or unknown handle refused
+c = stub_call('stub.counts');
+live = double(c.live);
+doubles = double(c.double_frees);
+s = stub_call('stub.big_state');
+check(isa(s.model, 'int64') && s.model > int64(2)^53, class(s.model));
+check(strcmp(mojolearn.internal.mojolearn_mex('class', s.model), 'KMeans'), 'the class read through the exact word');
+c = stub_call('stub.counts');
+check(double(c.live) == live + 1, 'the new state is live');
+mojolearn.internal.mojolearn_mex('free', s.model, 0);
+c = stub_call('stub.counts');
+check(double(c.live) == live && double(c.double_frees) == doubles, 'not freed exactly once (the exact word)');
+k = mojolearn.KMeans();
+p = k.get_params();  %#ok<NASGU>
+clear k
+c = stub_call('stub.counts');
+check(double(c.live) == live && double(c.double_frees) == doubles, 'a model was not freed exactly once');
+raised = false;
+try
+    mojolearn.internal.mojolearn_mex('class', int64(12345));
+catch
+    raised = true;
+end
+check(raised, 'a handle this library never made was taken');
 end
 
 function t_list_root_outputs()
