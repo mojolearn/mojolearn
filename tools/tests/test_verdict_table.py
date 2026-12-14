@@ -117,6 +117,20 @@ def test_every_row_has_a_key_that_moves_only_with_its_own_inputs(tmp_path):
     s7 = _tree(root, edits)
     k7 = {(k, n): key for k, n, key, _ in _keys(root, s7)}
     assert k6 == k7
+    # (audit w120a) a glue row is never carried when what its record or its replay reads changed: the header, the case
+    # file (both every adapter's), the glue library's sources (the glue rows', not rust's); its template moves go alone
+    before = k7
+    for rel, text, rust_moves in (("src/capi/mojolearn_core.h", "/* edited */\n", True),
+                                  ("src/capi/tests/conformance.cases", "# edited\n", True),
+                                  ("src/capi/tests/glue/glue_runtime.c", "/* edited */\n", False)):
+        edits[rel] = text
+        after = {(k, n): key for k, n, key, _ in _keys(root, _tree(root, edits))}
+        assert all(before[("adapter", a)] != after[("adapter", a)] for a in CT.GLUE_ADAPTERS), rel
+        assert (before[("adapter", "rust")] != after[("adapter", "rust")]) == rust_moves, rel
+        before = after
+    edits["tools/ops/adapter_templates/go_glue_template.py"] = "# go glue edited\n"
+    after = {(k, n): key for k, n, key, _ in _keys(root, _tree(root, edits))}
+    assert [r for r in before if before[r] != after[r]] == [("adapter", "go")]
 
 
 def test_a_stack_units_edit_moves_the_verify_rows_of_the_units_reaching_it(tmp_path):
