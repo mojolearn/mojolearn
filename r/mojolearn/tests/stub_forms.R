@@ -28,6 +28,40 @@ record_line <- function(record, head) {
 
 has <- function(line, ...) all(vapply(c(...), function(p) grepl(p, line, fixed = TRUE), logical(1)))
 
+# A package a forms case needs: absent, the case FAILS naming it (never a silent skip: a skipped case reads as green
+# and tests nothing). TRUE when it is there.
+need <- function(pkg) {
+  if (requireNamespace(pkg, quietly = TRUE)) return(TRUE)
+  fail(sprintf("the R forms test needs the package %s, which is not installed", pkg))
+  FALSE
+}
+
+# The same, for a case that needs the package from its first line: absent, the case stops RED naming it.
+needs <- function(pkg) {
+  if (!requireNamespace(pkg, quietly = TRUE)) stop(sprintf("the R forms test needs the package %s, which is not installed", pkg))
+  invisible(TRUE)
+}
+
+# The exact decimal text of a little-endian 8-byte unsigned word (a state handle), in base R alone: the word built
+# digit group by digit group (base 10^4 limbs, each step exact in a double), never through a double of the whole.
+u64_text <- function(raw8) {
+  limbs <- 0
+  for (byte in rev(as.integer(raw8))) {
+    carry <- byte
+    for (i in seq_along(limbs)) {
+      v <- limbs[[i]] * 256 + carry
+      limbs[[i]] <- v %% 10000
+      carry <- v %/% 10000
+    }
+    while (carry > 0) {
+      limbs <- c(limbs, carry %% 10000)
+      carry <- carry %/% 10000
+    }
+  }
+  limbs <- rev(limbs)
+  paste0(sprintf("%d", limbs[[1L]]), paste(sprintf("%04d", limbs[-1L]), collapse = ""))
+}
+
 test_that("the library is the stub", {
   rec <- echo()
   expect_true(startsWith(rec, "function stub.echo"))
@@ -246,13 +280,11 @@ test_that("handles: a function's new state above 2^53 is its exact word, freed o
   expect_equal(model$estimator, "KMeans")
   expect_equal(counts(), before + c(1, 0))
   # the handle travels on EXACTLY: the state's word as ml_state_word answers it (the text `.ml_given` compares) is the
-  # RESULT's word, digit for digit (bit64's integer64 is a double holding the int64's bits: its text is exact)
+  # RESULT's word, digit for digit (the word's decimal text made from its 8 bytes in base R: u64_text)
   text <- .Call(mojolearn:::C_ml_state_word, model$state)
   expect_true(is.character(text) && nchar(text) >= 17L, info = text)
-  if (requireNamespace("bit64", quietly = TRUE)) {
-    exact <- as.character(structure(readBin(unclass(word), "double", n = 1L, size = 8L), class = "integer64"))
-    expect_identical(text, exact)
-  }
+  expect_identical(text, u64_text(unclass(word)))
+  expect_identical(u64_text(as.raw(c(1, 0, 0, 0, 1, 0, 0, 0))), "4294967297")  # (the helper itself: 2^32 + 1)
   # an int64 field the glue read as doubles carries its exact words (attr "ml_words"): `.ml_word` hands those on;
   # a double past 2^53 given as a handle is refused, never rounded to another state's handle
   v <- structure(c(1, 2^60), ml_words = c("1", "1152921504606846977"))
@@ -400,10 +432,11 @@ test_that("R values sort into the INTEGERS and TEXTS kinds, described as R holds
   w <- mojolearn:::.ml_values("KMeans", list(a = big, s = c(1.5, 2.5), b = 1:3), readings = NULL)
   expect_identical(w$kinds, c(untyped, untyped, untyped))
   expect_identical(w$tuples[[1L]], big)
-  skip_if_not_installed("bit64")
-  b64 <- mojolearn:::.ml_values("KMeans", list(a = bit64::as.integer64(c("9007199254740993", "1"))), readings = NULL)
-  expect_identical(b64$kinds, untyped)
-  expect_true(b64$bits[[1L]])
+  if (need("bit64")) {
+    b64 <- mojolearn:::.ml_values("KMeans", list(a = bit64::as.integer64(c("9007199254740993", "1"))), readings = NULL)
+    expect_identical(b64$kinds, untyped)
+    expect_true(b64$bits[[1L]])
+  }
 })
 
 test_that("a refusal's parts are the condition: its class word, message, fields and problems", {
@@ -467,28 +500,41 @@ test_that("columns of no table kind are refused naming each one", {
   expect_match(err, "column 'day' is a Date", fixed = TRUE)
   expect_match(err, "column 'when' is a date-time", fixed = TRUE)
   expect_match(err, "every column must be numeric, logical, character or a factor", fixed = TRUE)
-  skip_if_not_installed("bit64")
-  big <- data.frame(a = c(1, 2, 3))
-  big$n <- bit64::as.integer64(c(1, 2, 3))
-  expect_error(fit(standard_scaler(), big), "column 'n' is bit64::integer64 (convert it with as.double())",
-               fixed = TRUE)
+  if (need("bit64")) {
+    big <- data.frame(a = c(1, 2, 3))
+    big$n <- bit64::as.integer64(c(1, 2, 3))
+    expect_error(fit(standard_scaler(), big), "column 'n' is bit64::integer64 (convert it with as.double())",
+                 fixed = TRUE)
+  }
 })
 
-test_that("a fit keeps a frame's column names; missing, unseen and repeated names are refused naming them", {
+# (THE CORE refuses newdata's names that do not match the fit's: core/admission_feature_names.mojo, replayed over the
+# real library by the member case core_forms_feature_names_by_name_refusals, src/capi/tests/member_cases_core_forms.json.
+# R decides nothing there: it hands X's column names over as the reserved TEXTS keyword feature_names_by_name, R/model.R
+# .ml_apply; so this case checks that what R hands over is exactly the frame's names, in the frame's order.)
+test_that("a fit keeps a frame's column names, and newdata's names reach the core exactly as the frame holds them", {
   df <- data.frame(a = c(1, 2, 3, 4), b = c(2, 1, 5, 3))
   m <- fit(linear_regression(), df, c(1, 2, 3, 4))
   expect_identical(m$feature_names, c("a", "b"))
   expect_null(fit(linear_regression(), unname(as.matrix(df)), c(1, 2, 3, 4))$feature_names)
-  expect_error(predict(m, data.frame(a = 1, c = 2)), "missing: 'b'; not seen at fit: 'c'", fixed = TRUE)
-  expect_error(predict(m, data.frame(a = 1, b = 2, z = 3)), "not seen at fit: 'z'", fixed = TRUE)
-  expect_error(predict(m, cbind(a = 1, a = 2, b = 3)), "names the column 'a' more than once", fixed = TRUE)
+  names_sent <- function(newdata) {
+    try(predict(m, newdata), silent = TRUE)  # (the stub refuses nothing; the record is what was sent)
+    record_line(stub_call("stub.last")$call, "value feature_names_by_name")
+  }
+  for (case in list(list(data.frame(a = 1, c = 2), "count=2 texts=a|c"),
+                    list(data.frame(a = 1, b = 2, z = 3), "count=3 texts=a|b|z"),
+                    list(cbind(a = 1, a = 2, b = 3), "count=3 texts=a|a|b"))) {
+    l <- names_sent(case[[1L]])
+    expect_true(has(l, "kind=TEXTS", case[[2L]]), info = l)
+  }
 })
 
 # (was tests/testthat/test-standard_scaler.R and test-random_forest.R) R's own argument checks
 test_that("R's own argument checks: an NA setting is refused before any call", {
   expect_error(standard_scaler(with_mean = NA), "with_mean is NA")
-  skip_if_not_installed("bit64")
-  expect_error(random_forest("classifier", random_state = bit64::NA_integer64_), "random_state is NA", fixed = TRUE)
+  if (need("bit64")) {
+    expect_error(random_forest("classifier", random_state = bit64::NA_integer64_), "random_state is NA", fixed = TRUE)
+  }
 })
 
 # (was tests/testthat/test-lifetime.R) states freed by their finalizers, an explicitly freed state refused, a model
@@ -533,19 +579,17 @@ test_that("a model restored by saveRDS/readRDS is refused with a clear error", {
 
 # (was tests/testthat/test-single-cell.R) the Bioconductor glue's container access
 test_that("sce_run called without SingleCellExperiment says how to install it", {
-  if (exists("local_mocked_bindings", envir = asNamespace("testthat"), inherits = FALSE)) {
-    testthat::local_mocked_bindings(.sce_has = function(pkg) FALSE, .package = "mojolearn")
-  } else if (requireNamespace("SingleCellExperiment", quietly = TRUE)) {
-    skip("SingleCellExperiment is installed and this testthat (< 3.1.7) cannot mock its absence")
-  }
+  # (testthat >= 3.1.7, the package's DESCRIPTION's floor, mocks the absence: no skip)
+  testthat::local_mocked_bindings(.sce_has = function(pkg) FALSE, .package = "mojolearn")
   expect_error(sce_run(NULL, "pp.pca"), "BiocManager::install(\"SingleCellExperiment\")", fixed = TRUE)
   expect_error(sce_pp$pca(NULL), "BiocManager::install(\"SingleCellExperiment\")", fixed = TRUE)
 })
 
 test_that("sce_run refuses a value that is not a SingleCellExperiment, naming the conversion", {
-  skip_if_not_installed("SingleCellExperiment")
-  se <- SummarizedExperiment::SummarizedExperiment(assays = list(counts = matrix(1, 2, 3)))
-  expect_error(sce_run(se, "pp.pca"), "as(x, \"SingleCellExperiment\")", fixed = TRUE)
+  if (need("SingleCellExperiment") && need("SummarizedExperiment")) {
+    se <- SummarizedExperiment::SummarizedExperiment(assays = list(counts = matrix(1, 2, 3)))
+    expect_error(sce_run(se, "pp.pca"), "as(x, \"SingleCellExperiment\")", fixed = TRUE)
+  }
 })
 
 # (was tests/testthat/test-standard_scaler.R) print names the estimator; an unfitted one says so (R's own text)
@@ -578,15 +622,19 @@ test_that("the verify call and its rows", {
 last_x <- function() record_line(stub_call("stub.last")$call, "array X")
 frame_xy <- function() data.frame(a = c(1, 2, 3, 4, 0.5, 2.5), b = c(2, 1, 5, 3, 0.25, 0.75))
 
-test_that("the same names in another order reach the core in the fitted order", {
+# (the CORE matches newdata's columns to the fit's by name and reorders them, core/admission_feature_names.mojo
+# feature_names_order: R hands X as it holds it and its names beside it; was "reach the core in the fitted order",
+# which claimed a reorder R does not make)
+test_that("the same names in another order reach the core as given, their names beside them", {
   df <- frame_xy()
   m <- fit(linear_regression(), df, df$a - df$b)
+  sent <- function() record_line(stub_call("stub.last")$call, "value feature_names_by_name")
   invisible(predict(m, df))
-  want <- last_x()
+  expect_true(has(sent(), "texts=a|b"), info = sent())
   invisible(predict(m, df[, c("b", "a")]))
-  expect_identical(last_x(), want)
+  expect_true(has(sent(), "texts=b|a"), info = sent())
   invisible(predict(m, as.matrix(df)[, c("b", "a")]))
-  expect_identical(last_x(), want)
+  expect_true(has(sent(), "texts=b|a"), info = sent())
 })
 
 test_that("a fit without names, or a model whose names are gone, takes any table by position", {
@@ -597,6 +645,8 @@ test_that("a fit without names, or a model whose names are gone, takes any table
   want <- last_x()
   invisible(predict(m, data.frame(p = df$a, q = df$b)))
   expect_identical(last_x(), want)
+  # a fit without names hands no names at predict: the core takes the columns by position
+  expect_false(grepl("feature_names_by_name", stub_call("stub.last")$call, fixed = TRUE))
   named <- fit(linear_regression(), df, df$a)
   named$feature_names <- NULL
   invisible(predict(named, df[, c("b", "a")]))
@@ -639,31 +689,32 @@ test_that("a tibble, a grouped data frame and a data.table are read as their col
   m <- fit(linear_regression(), df, df$a)
   invisible(predict(m, df))
   want <- last_x()
-  if (requireNamespace("tibble", quietly = TRUE)) {
+  if (need("tibble")) {
     tb <- tibble::as_tibble(df)
     expect_identical(fit(linear_regression(), tb, df$a)$feature_names, c("a", "b"))
     invisible(predict(m, tb[, c("b", "a")]))
-    expect_identical(last_x(), want)
+    expect_true(has(record_line(stub_call("stub.last")$call, "value feature_names_by_name"), "texts=b|a"))
     expect_null(names(predict(m, tb)))
     tl <- tibble::tibble(a = c(1, 2, 3), b = list(1, 2, 3))
     expect_error(fit(standard_scaler(), tl), "column 'b' is a list column", fixed = TRUE)
   }
-  if (requireNamespace("dplyr", quietly = TRUE)) {
+  if (need("dplyr")) {
     g <- df
     g$g <- c(1, 1, 1, 2, 2, 2)
     expect_identical(fit(linear_regression(), dplyr::group_by(g, g), df$a)$feature_names, c("a", "b", "g"))
   }
-  if (requireNamespace("data.table", quietly = TRUE)) {
+  if (need("data.table")) {
     dt <- data.table::as.data.table(df)
     expect_identical(fit(linear_regression(), dt, df$a)$feature_names, c("a", "b"))
     invisible(predict(m, data.table::setcolorder(data.table::copy(dt), c("b", "a"))))
-    expect_identical(last_x(), want)
-    expect_error(predict(m, data.table::data.table(a = 1, b = 2, z = 3)), "not seen at fit: 'z'", fixed = TRUE)
+    expect_true(has(record_line(stub_call("stub.last")$call, "value feature_names_by_name"), "texts=b|a"))
+    invisible(try(predict(m, data.table::data.table(a = 1, b = 2, z = 3)), silent = TRUE))
+    expect_true(has(record_line(stub_call("stub.last")$call, "value feature_names_by_name"), "texts=a|b|z"))
   }
 })
 
 test_that("parsnip: the engine is registered for every model it serves, and its arguments are translated", {
-  skip_if_not_installed("parsnip")
+  needs("parsnip")
   for (model in c("rand_forest", "decision_tree", "linear_reg", "logistic_reg", "nearest_neighbor", "svm_rbf",
                   "svm_poly", "svm_linear", "mlp")) {
     expect_true("mojolearn" %in% parsnip::show_engines(model)$engine, info = model)
@@ -717,7 +768,7 @@ test_that("parsnip: the engine is registered for every model it serves, and its 
 })
 
 test_that("a sparse X from the Matrix package reaches the core by its descriptor, read in place", {
-  skip_if_not_installed("Matrix")
+  needs("Matrix")
   g <- Matrix::sparseMatrix(i = c(1, 2, 3), j = c(2, 3, 1), x = c(0.5, 1.5, 2.5), dims = c(3, 3), repr = "R")
   expect_s4_class(g, "dgRMatrix")
   invisible(fit(standard_scaler(), g))
