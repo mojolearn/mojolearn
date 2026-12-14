@@ -657,15 +657,11 @@ _SPLIT_UNIT_WORD = re.compile(r"\bSPLIT_UNIT_([A-Z0-9_]+)\b")
 _SPLIT_FAMILY_CALL = re.compile(r"\bsplit_unit_of_family\(\s*MEMBER_FAMILY_([A-Z0-9_]+)\s*\)")
 
 
-def stack_units(m: dict) -> set[str]:
-    """The units no lane can name: no member family, no member rows, no function rows (capi_units.json STACK UNIT)."""
-    return {u["unit"] for u in m.get("units", [])
-            if not u.get("families") and not u.get("member_rows") and not u.get("function_rows")}
-
-
 def classless_units(m: dict) -> set[str]:
-    """The units that hold no member family (no class): the stack units and the function-only units (metricsfn,
-    recipe, evidence, formats). The front never calls one of them to serve a class, so any lane may run its code."""
+    """The units that hold no member family (no class): the STACK units (no family and no rows: linalg, nnrt, prep,
+    nbr) and the function-only units (metricsfn, recipe, evidence, formats). The front never calls one of them to
+    serve a class, so any lane may run its code. (Audit w80a-tools: replaces the lane's `stack_units`, which only the
+    front's rule read.)"""
     return {u["unit"] for u in m.get("units", []) if not u.get("families")}
 
 

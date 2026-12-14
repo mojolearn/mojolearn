@@ -356,7 +356,7 @@ def test_a_stack_units_edit_reaches_the_units_whose_code_calls_it_through_a_seam
     callees = tiers.seam_callees(SEAM_MAP, read=lambda rel: SEAM_TEXT.get(rel, ""), families={"BEE": 2})
     assert callees == {"x/seam_s.mojo": {"s"}, "x/seam_t.mojo": {"t"}, "x/seam_ps.mojo": {"prepsel"},
                        "x/seam_fam.mojo": {"b"}}
-    assert tiers.stack_units(SEAM_MAP) == {"s", "t", "prep"}
+    # the stack units (s, t, prep) and the function-only unit (prepsel) hold no class
     assert tiers.classless_units(SEAM_MAP) == {"prepsel", "s", "t", "prep"}
     closures = {"front": {"x/plain.mojo"}, "a": {"a/rows.mojo", "x/seam_s.mojo"}, "b": {"b/rows.mojo"},
                 "prepsel": {"x/seam_ps.mojo"}, "s": {"x/seam_t.mojo"}, "t": set(), "prep": set()}
@@ -390,10 +390,12 @@ def test_a_stack_units_edit_reaches_the_units_whose_code_calls_it_through_a_seam
 
 
 def test_the_real_maps_stack_units_are_called_through_their_split_forms():
-    """The checkout's map: the four stack units, and the linalg stack's split form calls linalg (audit w60a)."""
+    """The checkout's map: the four stack units and four function-only units hold no class, and the linalg stack's
+    split form calls linalg (audit w60a)."""
     import capi_split
     m = capi_split.load_map()
-    assert tiers.stack_units(m) == {"linalg", "nnrt", "prep", "nbr"}
+    assert tiers.classless_units(m) == {"linalg", "nnrt", "prep", "nbr",
+                                        "metricsfn", "recipe", "evidence", "formats"}
     callees = tiers.seam_callees(m)
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
     # audit w80a-tools: the calls by a named family (split_unit_of_family(MEMBER_FAMILY_<NAME>)) are edges too
