@@ -2,7 +2,7 @@
 """The light forms test of the Mojo adapter over the stub core library.
 
 THE LIGHT FORMS TEST of the Mojo adapter (lane w18-stub, 2026-12-12): src/mojo_api linked against the STUB core library
-(src/capi/tests/stub/mojolearn_stub.c, built by tools/ops/adapter_forms.sh into a directory of its own; linked as
+(src/capi/tests/stand_in/, the Mojo stand-in, built by tools/ops/adapter_forms.sh into a directory of its own; linked as
 src/mojo_api/LINKING.md links the real library). No estimator math, no fixture: what the adapter SENDS is checked in the
 stub's record of the call (stub.echo's TEXT output), what it READS in the canned answers of the stub's functions. Needs
 the Mojo toolchain (the one adapter test of the light tier that does; tools/ops/adapter_forms.sh skips it, saying so,

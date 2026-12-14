@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // THE LIGHT FORMS TEST of the Rust adapter (lane w18-stub, 2026-12-12): the crate linked against the STUB core library
-// (src/capi/tests/stub/mojolearn_stub.c, built by tools/ops/adapter_forms.sh into a directory of its own and named by
+// (src/capi/tests/stand_in/, the Mojo stand-in, built by tools/ops/adapter_forms.sh into a directory of its own and named by
 // MOJOLEARN_LIB_DIR, as build.rs reads it for the real library). No estimator math, no fixture: what the adapter SENDS
 // is checked in the stub's record of the call (stub.echo's TEXT output, read through the crate's own function path),
 // what it READS in the canned answers of the stub's functions. Compiled only with the cfg the light tier passes, so the

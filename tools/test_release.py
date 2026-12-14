@@ -403,7 +403,7 @@ def _tier_run(dest, commit=COMMIT, replay="green", tl_rc=0):
 
 
 _BLOBS = {"python_capi/mojolearn/__init__.py": "1" * 40, "go/mojolearn/mojolearn.go": "2" * 40,
-          "src/capi/tests/stub/mojolearn_stub.c": "3" * 40}
+          "src/capi/tests/stand_in/stand_in.mojo": "3" * 40}
 
 
 def _freezing(tmp_path, monkeypatch, summary_rcs, forms_red="", **run_kw):
@@ -436,6 +436,10 @@ def _freezing(tmp_path, monkeypatch, summary_rcs, forms_red="", **run_kw):
                     path.write_text(text)
             log.write_text("forms\n")
             return 1 if forms_red else 0
+        if cmd[:2] == ["python3", "tools/ops/stand_in_sabotage.py"]:
+            # the deliberate-mistake check beside the forms (release_sabotage): every mistake caught
+            log.write_text("stand_in_sabotage: every kind of every language applied and caught\n")
+            return 0
         if "check" in cmd:
             assert cmd[-2:] == [COMMIT, "release"] and env.get("MOJOLEARN_ORCHESTRATOR") == "1"
             log.write_text("queued cpc1-0042 on cpc1: %s all tier release; results tag cpuchk-t1 (tools/box_persist.py "

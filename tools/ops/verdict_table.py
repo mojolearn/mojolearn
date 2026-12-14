@@ -358,16 +358,16 @@ def adapter_key(blobs: dict, adapter: str, library: str) -> str:
 # generator, the toolchain pin; never the core library (the forms test loads none) nor what runs it (FORMS_MACHINERY).
 FORMS_TABLE = "verdicts-forms.tsv"
 FORMS_LOGS = "logs/forms/"
-#: the stub library and the generator of its exports and schema table (tools/ops/gen_capi_stub.py)
-# (2026-12-14: the Mojo stand-in: its engine, fixture and the schema's expected calls under src/capi/tests/stand_in/,
-# the core files it imports, and its generators and build; the C stub stays in the key while it is the fallback)
+#: the stand-in library the forms tests load, its data and what builds it
+# (2026-12-14: the Mojo stand-in: under src/capi/tests/stand_in/ its engine stand_in.mojo, canned.json,
+# expected_calls.json, language_facts.json and forms_exclusions.json; the core files it imports; its generators and
+# build. The C stub and its export generator are deleted.)
 FORMS_SHARED = ("src/capi/tests/stand_in/", "tools/ops/gen_stand_in.py", "tools/ops/gen_expected_calls.py",
                 "tools/ops/stand_in_build.sh", "src/capi/result_c.mojo", "src/capi/capi_abi.mojo",
                 "src/capi/capi_error.mojo", "src/core/result_store.mojo", "src/core/result_array.mojo",
                 "src/core/refusal_result.mojo", "src/core/refusal_fields.mojo", "src/core/last_error.mojo",
                 "src/core/float_text.mojo", "src/core/member_dtypes.mojo", "src/core/member_convert.mojo",
-                "src/core/shared_slot.mojo", "src/core/member_schema_hash.mojo",
-                "src/capi/tests/stub/", "tools/ops/gen_capi_stub.py")
+                "src/core/shared_slot.mojo", "src/core/member_schema_hash.mojo")
 #: what runs the forms (its scheduler, the toolchain installs): in no key
 FORMS_MACHINERY = ("tools/ops/adapter_forms.sh", "tools/ops/adapter_toolchains.sh", "tools/ops/adapter_tests_job.sh")
 

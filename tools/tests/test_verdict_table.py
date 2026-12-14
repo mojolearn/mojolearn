@@ -788,7 +788,8 @@ def test_the_gate_refuses_a_missing_failed_skipped_stale_or_regenerated_forms_ro
     assert gate() == ["forms r: stale (proven at %s; its inputs changed since)" % VT.read_table(
         repo / VT.LATEST, VT.FORMS_TABLE)[1][("forms", "r")]["ran_sha"][:10]]
     for rel in ("src/capi/mojolearn_core.h", "src/capi/mojolearn_api.json",                               # (5)
-                "src/capi/tests/stub/mojolearn_stub.c"):
+                "src/capi/tests/stand_in/stand_in.mojo", "src/capi/tests/stand_in/canned.json",
+                "src/capi/tests/stand_in/expected_calls.json", "src/capi/tests/stand_in/language_facts.json"):
         assert VT.write_forms(repo, _forms_run(tmp_path / "again"))[0] == 0
         assert VT.release_gate(repo, SHA, ("cpu",)) == (True, [])
         _tree(repo, {rel: "/* %s regenerated */\n" % rel})

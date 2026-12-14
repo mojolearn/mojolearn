@@ -54,7 +54,7 @@ declaration the library does not export: data_problems "does not @export it"; an
 inputs: --check also requires the header on disk to be exactly their render, so its prototypes are the function items.
 
 What reads the header is unchanged by its being generated: tools/ops/check_capi_header.py (the defines against the Mojo
-constants, the internal entries and the required entries), tools/ops/gen_capi_stub.py, tools/ops/capi_build.sh and
+constants, the internal entries and the required entries), tools/ops/gen_stand_in.py, tools/ops/capi_build.sh and
 capi_split.py (the exported symbol list), the adapter templates of tools/ops/gen_adapters.py (their C declarations),
 the C test programs under capi/tests/. Run this generator before tools/ops/gen_adapters.py (its templates read the
 header).

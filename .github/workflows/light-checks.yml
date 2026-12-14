@@ -16,9 +16,11 @@ on:
       - "src/capi/mojolearn_core.h"
       - "src/capi/mojolearn_estimators.h"
       - "src/capi/mojolearn_functions.h"
-      - "src/capi/tests/stub/**"
+      - "src/capi/tests/stand_in/**"
       - "tools/ops/adapter_forms.sh"
-      - "tools/ops/gen_capi_stub.py"
+      - "tools/ops/stand_in_build.sh"
+      - "tools/ops/gen_stand_in.py"
+      - "tools/ops/gen_expected_calls.py"
       - "tools/ops/adapter_templates/**"
 
 permissions:
@@ -157,8 +159,9 @@ jobs:
         run: sh tools/tokenizer/gen_unicode_table.sh --check
 
   forms:
-    # lane w18-stub (2026-12-12): THE LIGHT ADAPTER TIER (tools/ops/adapter_forms.sh): the stub core library built with
-    # cc from src/capi/tests/stub/mojolearn_stub.c (its exports generated from the header), then each adapter's forms
+    # lane w18-stub (2026-12-12): THE LIGHT ADAPTER TIER (tools/ops/adapter_forms.sh): the stand-in core library built
+    # in Mojo from src/capi/tests/stand_in/ (tools/ops/stand_in_build.sh, the pixi environment's mojo; 2026-12-14: was
+    # the C stub), then each adapter's forms
     # test over it, side by side. The free runner has the toolchains of python, go, rust and cpp; julia, r, matlab
     # (octave), lean and mojo are not on ubuntu-latest and run where their toolchains are: the laptop, before every push
     # (AGENTS.md part 5, "Runs": our own tooling's tests do not run on a rented box; the box's forms unit and
@@ -167,7 +170,8 @@ jobs:
     # 1800 s per adapter): the four units run side by side, each stopped at 7 minutes (rust cold, the slowest, is 1-3
     # minutes by the script's own estimate), the job at 10
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # (2026-12-14: 20, was 10: the pixi environment and the stand-in's Mojo build come first, about 3 minutes cold)
+    timeout-minutes: 20
     env:
       ADAPTER_FORMS_TIMEOUT: "420"
     steps:
@@ -175,12 +179,17 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
+      - uses: prefix-dev/setup-pixi@v0.10.1
+        with:
+          run-install: true
+          cache: true
+          environments: default
       - name: The Python forms test's two packages
         run: |
           python3 -m venv /tmp/forms-venv
           /tmp/forms-venv/bin/pip install --quiet pytest==8.3.5 numpy==2.2.6
           echo "/tmp/forms-venv/bin" >> "$GITHUB_PATH"
-      - name: Each adapter's forms over the stub core library (python, go, rust, cpp)
+      - name: Each adapter's forms over the stand-in core library (python, go, rust, cpp)
         run: |
           bash tools/ops/adapter_forms.sh python,go,rust,cpp
       - name: The adapters' logs

@@ -84,10 +84,10 @@ W=$OUT/work
 RUST_TARGET=${ADAPTER_FORMS_RUST_TARGET:-$W/rust}
 say() { echo "[adapter-forms] $*"; }
 
-# ---- 1. the stub library -------------------------------------------------------------------------------------------
+# ---- 1. the stand-in library ---------------------------------------------------------------------------------------
 case "$(uname -s)" in
-    Darwin) EXT=dylib; SHARED=(-dynamiclib -install_name "@rpath/libmojolearn_core.dylib"); RPATH="-Wl,-rpath,$STUB" ;;
-    *) EXT=so; SHARED=(-shared -Wl,-soname,libmojolearn_core.so); RPATH="-Wl,-rpath,$STUB" ;;
+    Darwin) EXT=dylib; RPATH="-Wl,-rpath,$STUB" ;;
+    *) EXT=so; RPATH="-Wl,-rpath,$STUB" ;;
 esac
 command -v python3 > /dev/null || { say "python3 is needed to generate the stand-in's tables"; exit 2; }
 # THE STAND-IN LIBRARY (src/capi/tests/stand_in/: one library written in Mojo, the record engine over the core's RESULT
@@ -95,25 +95,10 @@ command -v python3 > /dev/null || { say "python3 is needed to generate the stand
 # into $STUB as libmojolearn_core. It links the REAL Mojo runtime (libKGENCompilerRTShared, libAsyncRTMojoBindings) of
 # the pixi environment: every loader is pointed at that directory (MOJOLEARN_RUNTIME_LIB_DIR, and the system loader's
 # path), so no empty runtime stand-in is built any more.
-# ADAPTER_FORMS_STUB=c builds the old C stub instead (src/capi/tests/stub/mojolearn_stub.c), kept only until the Mojo
-# stand-in's first green run on every language; then it is deleted.
+# (2026-12-14: the old C stub, src/capi/tests/stub/mojolearn_stub.c with tools/ops/gen_capi_stub.py and the two empty
+# runtime stand-ins it needed, is deleted: the Mojo stand-in passed every language and the deliberate-mistake check)
 RT_DIR=""
-if [ "${ADAPTER_FORMS_STUB:-mojo}" = c ]; then
-    if ! python3 tools/ops/gen_capi_stub.py --out "$STUB/stub_exports_generated.c" > "$OUT/logs/stub.log" 2>&1 \
-        || ! "$CC" -std=c11 -O1 -Wall -fPIC -I src/capi "${SHARED[@]}" -o "$STUB/libmojolearn_core.$EXT" \
-            src/capi/tests/stub/mojolearn_stub.c "$STUB/stub_exports_generated.c" -lpthread -lm >> "$OUT/logs/stub.log" 2>&1
-    then
-        say "the C stub library did not build (logs/stub.log):"
-        grep -m 5 -B 2 -A 6 -i 'error' "$OUT/logs/stub.log"
-        exit 2
-    fi
-    echo 'int mojolearn_stub_runtime_stand_in;' > "$STUB/stand_in.c"
-    for rt in libKGENCompilerRTShared libAsyncRTMojoBindings; do
-        "$CC" -fPIC "${SHARED[@]/libmojolearn_core/$rt}" -o "$STUB/$rt.$EXT" "$STUB/stand_in.c" >> "$OUT/logs/stub.log" 2>&1 \
-            || { say "the runtime stand-in $rt did not build (logs/stub.log)"; exit 2; }
-    done
-    RT_DIR=$STUB
-elif [ -n "${ADAPTER_FORMS_STAND_IN:-}" ] && [ -f "$ADAPTER_FORMS_STAND_IN/libmojolearn_core.$EXT" ]; then
+if [ -n "${ADAPTER_FORMS_STAND_IN:-}" ] && [ -f "$ADAPTER_FORMS_STAND_IN/libmojolearn_core.$EXT" ]; then
     # a stand-in built once for several runs (tools/ops/stand_in_sabotage.py): copied, not rebuilt
     cp "$ADAPTER_FORMS_STAND_IN/libmojolearn_core.$EXT" "$STUB/" && echo "prebuilt: $ADAPTER_FORMS_STAND_IN" > "$OUT/logs/stub.log"
     RT_DIR=$(pixi run bash -c 'echo "$CONDA_PREFIX/lib"' 2> /dev/null | tail -n 1)
@@ -289,4 +274,18 @@ for a in "${AS[@]}"; do
     esac
 done
 say "wall $(( $(date +%s) - START ))s; logs in $OUT/logs"
+# ---- 3. THE DELIBERATE-MISTAKE CHECK (tools/ops/stand_in_sabotage.py): after a green run of EVERY language, every kind
+# of mistake in every language's adapter must turn its forms test red (about 5 minutes on the laptop: the stand-in is
+# built once, the nine languages side by side, the kinds of one language one after another; the tree is restored and
+# compared byte for byte). Not run by the check itself (it calls this script with ADAPTER_FORMS_STAND_IN set), nor for a
+# subset of languages; ADAPTER_FORMS_SABOTAGE=0 leaves it out for a quick local run (the release freeze runs it always).
+if [ "$RED" -eq 0 ] && [ -z "${ADAPTER_FORMS_STAND_IN:-}" ] && [ "$ADAPTERS" = "$ALL" ] && [ "${ADAPTER_FORMS_SABOTAGE:-1}" != 0 ]; then
+    if python3 tools/ops/stand_in_sabotage.py --out "$OUT/sabotage" > "$OUT/logs/sabotage.log" 2>&1; then
+        say "deliberate mistakes: every kind of every language caught (logs/sabotage.log)"
+    else
+        RED=$((RED + 1))
+        say "deliberate mistakes: NOT PROVEN (logs/sabotage.log):"
+        grep -E 'GREEN|ERROR|differs|NOT PROVEN' "$OUT/logs/sabotage.log" | head -n 20
+    fi
+fi
 [ "$RED" -eq 0 ]

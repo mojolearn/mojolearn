@@ -7,7 +7,6 @@
 adapters/select/mojolearn_select.c  # the loader: picks which core library an adapter loads; nothing to generate from
 src/capi/tests/*.c  # the C program that replays the conformance cases (capi_smoke.c, function_smoke.c)
 src/capi/tests/*.h  # the helpers that program includes (case readers, smoke_*.h bodies, digest rows)
-src/capi/tests/stub/mojolearn_stub.c  # the forms test's stand-in library; TO BE REPLACED by the Mojo stand-in; Andrew 2026-12-14: no permanent exception
 matlab/mojolearn/private/mojolearn_mex.c  # MATLAB MEX gateway; hand-written; to be thinned and generated
 lean/c/mojolearn_lean.c  # Lean 4 adapter's C shim; hand-written; to be thinned and generated
 triton/tests/make_model.c  # Triton backend test fixture: fits and saves a small model through the C library

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE LIGHT FORMS TEST of the Python adapter (lane w18-stub, 2026-12-12): the adapter over the STUB core library
-(src/capi/tests/stub/mojolearn_stub.c, built by tools/ops/adapter_forms.sh into a directory of its own and named by
+(src/capi/tests/stand_in/, the Mojo stand-in, built by tools/ops/adapter_forms.sh into a directory of its own and named by
 MOJOLEARN_LIB_DIR, the variable the package already reads). No estimator math and no fixture: each form the adapter must
 SEND is checked in the stub's record of the call (stub_last_call / stub.echo), each form it must READ in the canned
 answers of the stub's functions. Runs only with MOJOLEARN_STUB_FORMS=1 (the light tier sets it): over the real library
