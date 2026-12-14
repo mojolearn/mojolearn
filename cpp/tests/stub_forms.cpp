@@ -476,6 +476,23 @@ void the_adapters_own_forms() {
     CHECK(m3.data() != m2.data() && m3[0] == 1.5f);
 }
 
+// THE VERIFY'S FORMS: the verify entry sends every lane and the tamper flag as given and reads every row of the report
+// and of the coverage (the stub's canned two-lane report, its second lane DIFFERS under the tamper flag).
+void the_verify_call_and_its_rows() {
+    for (const std::int64_t flags : {std::int64_t{0}, std::int64_t{1}}) {
+        const std::vector<mojolearn::detail::VerifyColumn> c = mojolearn::detail::verify_columns(
+            false, flags, {"lane", "kind", "outcome", "digest", "expected", "text"});
+        CHECK(last_call().rfind("verify_run lane=-1 flags=" + std::to_string(flags), 0) == 0);
+        CHECK(c.size() == 6);
+        CHECK(c.size() == 6 && c[0].texts == std::vector<std::string>({"StubEstimator", "stub.function"}));
+        CHECK(c.size() == 6 && c[2].ints == std::vector<std::int64_t>({0, flags}));
+    }
+    const std::vector<mojolearn::detail::VerifyColumn> cov = mojolearn::detail::verify_columns(true, 0, {"name", "lane"});
+    CHECK(last_call().rfind("verify_coverage", 0) == 0);
+    CHECK(cov.size() == 2 && cov[0].texts == std::vector<std::string>({"StubEstimator"}) &&
+          cov[1].ints == std::vector<std::int64_t>({1}));
+}
+
 }  // namespace
 
 int main() {
@@ -488,7 +505,8 @@ int main() {
         {"the_sizing_call_carries_each_arrays_dtype", the_sizing_call_carries_each_arrays_dtype},
         {"keywords_sent", keywords_sent}, {"a_fits_y_vector_against_a_matrix", a_fits_y_vector_against_a_matrix},
         {"a_model_from_bytes_and_from_a_path", a_model_from_bytes_and_from_a_path},
-        {"handles_and_threads", handles_and_threads}, {"the_adapters_own_forms", the_adapters_own_forms}};
+        {"handles_and_threads", handles_and_threads}, {"the_adapters_own_forms", the_adapters_own_forms},
+        {"the_verify_call_and_its_rows", the_verify_call_and_its_rows}};
     for (const auto &t : tests) {
         const int before = failures;
         try {
