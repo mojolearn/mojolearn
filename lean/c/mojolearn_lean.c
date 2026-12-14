@@ -245,7 +245,7 @@ typedef struct ml_est {
     int64_t family, state, mask;
     pthread_mutex_t lock;
     char *cls;                      /* the Python class name the core answers for the state, read once, whole
-                                       (malloc'd at the length the core answers; "" when it answers none) */
+                                       (held after the struct, in its one allocation; "" when it answers none) */
     lean_object **kept;             /* Lean arrays LENT to the core (MOJOLEARN_VALUE_LENT): alive while the state is */
     size_t nkept, capkept;
     /* lane lean4b: the named values the model was made with (and set_params gave since), an Array (String x Value):
@@ -270,8 +270,7 @@ static void ml_est_finalize(void *p) {
     if (e->given != NULL) lean_dec(e->given);
     if (e->held != NULL) lean_dec(e->held);
     pthread_mutex_destroy(&e->lock);
-    free(e->cls);
-    free(e);
+    free(e);  /* (the class name lives in the same allocation, after the struct) */
 }
 
 static void ml_visit(b_lean_obj_arg f, lean_object *o) {
@@ -317,27 +316,35 @@ static int ml_keep(ml_est *e, lean_object *o) {
 /* A new Lean Estimator for a state the caller now owns: its capability mask and class read once. On a failure the
  * state is freed and NULL answered (t_err says why). */
 static lean_object *ml_est_wrap(int64_t family, int64_t state, lean_object *const *lent, size_t nlent) {
-    ml_est *e = (ml_est *)calloc(1, sizeof(ml_est));
+    /* the class: THE TEXT BUFFER PROTOCOL into a first buffer (one call for every class name that fits, as before the
+     * cap went), asked again at the length the core answers past it: no cap of the adapter's own. The name is held in
+     * the object's own allocation (one calloc, as before); "" when the core answers none */
+    char first[256];
+    char *longer = NULL;
+    const char *name = "";
+    int64_t len = 0;
+    if (ml_estimator_class(state, first, (int64_t)sizeof first, &len) == 0 && len >= 0) {
+        name = first;
+    } else if (len >= (int64_t)sizeof first) {
+        longer = (char *)malloc((size_t)len + 1);
+        if (longer != NULL && ml_estimator_class(state, longer, len + 1, &len) == 0) name = longer;
+    }
+    size_t n = name[0] != '\0' ? strlen(name) : 0;
+    ml_est *e = (ml_est *)calloc(1, sizeof(ml_est) + n + 1);
     if (e == NULL) {
+        free(longer);
         (void)ml_member_free(family, state);
         ml_fail("out of memory for an estimator object");
         return NULL;
     }
+    e->cls = (char *)(e + 1);
+    memcpy(e->cls, name, n);
+    e->cls[n] = '\0';
+    free(longer);
     e->family = family;
     e->state = state;
     pthread_mutex_init(&e->lock, NULL);
     if (ml_member_capabilities(family, state, &e->mask, NULL, NULL) != 0) e->mask = 0;
-    /* THE TEXT BUFFER PROTOCOL: the length asked first (buf NULL), the name read whole: no cap of the adapter's own */
-    int64_t len = 0;
-    if (ml_estimator_class(state, NULL, 0, &len) != 0 || len < 0) len = 0;
-    e->cls = (char *)malloc((size_t)len + 1);
-    if (e->cls == NULL) {
-        ml_est_finalize(e);
-        ml_fail("out of memory for an estimator's class name");
-        return NULL;
-    }
-    e->cls[0] = '\0';
-    if (len > 0 && ml_estimator_class(state, e->cls, len + 1, &len) != 0) e->cls[0] = '\0';
     for (size_t i = 0; i < nlent; i++) {
         if (!ml_keep(e, lent[i])) {
             ml_est_finalize(e);
@@ -4281,14 +4288,20 @@ LEAN_EXPORT lean_obj_res ml_lean_adopt(int64_t family, int64_t handle, lean_obj_
         /* a handle answered without its family (a function's scalar handle_of output read through the dynamic call:
            lm_corpus.prepare's corpus): the family of the class the core keeps for it (mojolearn_estimator_class, then
            mojolearn_estimator_describe), as the C runner's mc_take_states; once per adopted handle, off every loop */
-        /* (the class read at the length the core answers: THE TEXT BUFFER PROTOCOL, no cap of the adapter's own) */
+        /* (the class: THE TEXT BUFFER PROTOCOL into a first buffer, one call when it fits as before; asked again at
+         * the length the core answers past it: no cap of the adapter's own) */
         int64_t len = 0, kind = 0, n_params = 0;
-        char *cls = NULL;
-        int known = ml_estimator_class(handle, NULL, 0, &len) == 0 && len > 0 &&
-                    (cls = (char *)malloc((size_t)len + 1)) != NULL &&
-                    ml_estimator_class(handle, cls, len + 1, &len) == 0 &&
-                    ml_estimator_describe(cls, &family, &kind, &n_params) == 0 && family >= 0;
-        free(cls);
+        char first[256];
+        char *longer = NULL;
+        const char *cls = NULL;
+        if (ml_estimator_class(handle, first, (int64_t)sizeof first, &len) == 0) {
+            cls = first;
+        } else if (len >= (int64_t)sizeof first && (longer = (char *)malloc((size_t)len + 1)) != NULL &&
+                   ml_estimator_class(handle, longer, len + 1, &len) == 0) {
+            cls = longer;
+        }
+        int known = cls != NULL && len > 0 && ml_estimator_describe(cls, &family, &kind, &n_params) == 0 && family >= 0;
+        free(longer);
         if (!known) return ml_io_error_text(ml_fail("handle %lld is not a live state (no class)", (long long)handle));
     }
     lean_object *est = ml_est_wrap(family, handle, NULL, 0);
