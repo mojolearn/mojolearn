@@ -814,7 +814,9 @@ func glueServed(column string) bool {
 // glueCheck: the call refused with the stated words, or answered with every stated value, text, dtype and shape
 func glueCheck(t *testing.T, what string, outs Outputs, err error, refusal, expect glueNode) bool {
 	t.Helper()
-	if r := glueRefusal(refusal); r != nil {
+	// a refusal that lets the call be served (`or_served`): served, its expectations are checked (member_cases_run.h
+	// mc_or_served)
+	if r := glueRefusal(refusal); r != nil && !(err == nil && r.get("or_served").kind == 't') {
 		e, ok := err.(*Error)
 		got := ""
 		if ok {
@@ -822,15 +824,33 @@ func glueCheck(t *testing.T, what string, outs Outputs, err error, refusal, expe
 		} else if err != nil {
 			got = err.Error()
 		}
+		// the words by the refusal's `match`, as member_cases_run.h mc_check_refusal reads them: text (exact), prefix,
+		// contains, not_contains, any, and every `also` phrase held too (w120c: the match was not read, so every
+		// prefix or contains refusal was compared as exact text: about 400 failures of the second execution). A
+		// refusal given as a plain text (a function case, an estimator record) is exact (function_smoke.c).
+		want := r.get("text").str()
+		match := r.get("match").str()
+		good := true
+		switch match {
+		case "prefix":
+			good = strings.HasPrefix(got, want)
+		case "contains":
+			good = strings.Contains(got, want)
+		case "not_contains":
+			good = got != "" && !strings.Contains(got, want)
+		case "any":
+			good = got != ""
+		default:
+			good = !r.has("text") || got == want
+		}
+		for _, p := range r.get("also").items {
+			good = good && strings.Contains(got, p.str())
+		}
 		switch {
 		case err == nil:
-			t.Errorf("%s: answered, the case states the refusal %v", what, r.items)
-		case r.has("text") && got != r.get("text").str():
-			t.Errorf("%s: refused %q, the case states %q", what, got, r.get("text").str())
-		case r.has("prefix") && !strings.HasPrefix(got, r.get("prefix").str()):
-			t.Errorf("%s: refused %q, not starting %q", what, got, r.get("prefix").str())
-		case r.has("contains") && !strings.Contains(got, r.get("contains").str()):
-			t.Errorf("%s: refused %q, not holding %q", what, got, r.get("contains").str())
+			t.Errorf("%s: answered, the case states a refusal (%s %q)", what, match, want)
+		case !good:
+			t.Errorf("%s: refused %q, the case states (%s) %q", what, got, match, want)
 		}
 		return false
 	}
