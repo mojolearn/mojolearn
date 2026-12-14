@@ -36,7 +36,7 @@ output rows (`host_parallelize`, row-independent: no task count moves a bit). A 
 task body (chosen once per call), so the NIfTI loop carries no per-voxel or per-row test for them. State: none."""
 from std.math import isfinite
 from core.d64_words import dsqrt64
-from checks.numerics import pinned_mul_f64
+from checks.numerics import pinned_mul_f32, pinned_mul_f64
 from std.memory import bitcast
 from std.os.path import isfile
 from core.host_parallel import host_parallelize
@@ -615,9 +615,16 @@ def nifti_fill(f: NiftiFile, v: MiVolume, dst: Int):
                     else:
                         _F64P(unsafe_from_address=dst)[at] = raw
                 elif narrow:
+                    # PINNED (lane w96-numerics, 2026-12-14, the contraction census; decided by the orchestrator):
+                    # the per-voxel scl_slope / scl_inter scaling is a rounded product, then the add (numpy's
+                    # `data * slope + inter`, two roundings), so an arm64 Mac and an x86 box read the same values
+                    # whatever loop unswitching lets the compiler fuse. Each pinned product is one instruction; the
+                    # host fence also stops the vectorizer on this loop (scalar per voxel, as the strided gather and
+                    # the runtime dtype branches already make it). CPU is never timed. Bits change only where a
+                    # build fused (host column).
                     var x = Float32(raw)
                     if use_slope:
-                        x = x * slope32
+                        x = pinned_mul_f32(x, slope32)
                     if use_inter:
                         x = x + inter32
                     if out_dtype == MI_OUT_F32:
@@ -627,7 +634,7 @@ def nifti_fill(f: NiftiFile, v: MiVolume, dst: Int):
                 else:
                     var y = raw
                     if use_slope:
-                        y = y * slope_w
+                        y = pinned_mul_f64(y, slope_w)  # pinned: see the narrow arm above
                     if use_inter:
                         y = y + inter_w
                     if out_dtype == MI_OUT_F32:

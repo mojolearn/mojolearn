@@ -876,8 +876,13 @@ def dicom_fill(series: DicomSeries, v: MiVolume, dst: Int):
             var y = Float64(raw)
             if not identity:
                 # nibabel's _apply_scale_offset: data * scale, then + offset when it is not 0 (float64)
+                # PINNED (lane w96-numerics, 2026-12-14, the contraction census; decided by the orchestrator): the
+                # rounded product, then the add, so an arm64 Mac and an x86 box read the same values whatever loop
+                # unswitching lets the compiler fuse. One instruction a voxel; the host fence keeps this loop
+                # scalar (its byte-width branches and strided reads already did). CPU is never timed. Bits change
+                # only where a build fused (host column).
                 if slope != 1.0:
-                    y = y * slope
+                    y = pinned_mul_f64(y, slope)
                 if inter != 0.0:
                     y = y + inter
             if out_dtype == MI_OUT_F32:
