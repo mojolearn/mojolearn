@@ -31,6 +31,7 @@ note, which said it clusters the rows of 1 - consensus).
 Host control (the runs, the epochs, the schedules, the size-only quantile) is this file, compiled into both
 bindings; every pass over rows or codes is one primitive of the ops.
 """
+from checks.numerics import identical_mul64
 from x_cluster.ops import ClusterOps
 from x_cluster.agglo import agglo_tree
 from x_cluster.tree_cut import tree_labels
@@ -96,12 +97,15 @@ def fs_grid_quantile(xdim: Int, ydim: Int, prob: Float64) -> Float64:
     pairs within each distance), without the m x m matrix."""
     var m = xdim * ydim
     var total = m * m
-    var h = Float64(total - 1) * prob
+    # Contraction census (lane w95-census-a, 2026-12-14; job cpc1-0018, som_train 1/0 on every library): both
+    # products are pinned, so `h - lo` and `v_lo + frac * dv` are a rounded product then a rounded add/sub on every
+    # column (R's type-7 arithmetic), never an fma the backend chose. Bits change (the default radius r0).
+    var h = identical_mul64(Float64(total - 1), prob)
     var lo = Int(h)
     var frac = h - Float64(lo)
     var v_lo = _grid_sorted_at(xdim, ydim, lo)
     var v_hi = _grid_sorted_at(xdim, ydim, min(lo + 1, total - 1))
-    return Float64(v_lo) + frac * Float64(v_hi - v_lo)
+    return Float64(v_lo) + identical_mul64(frac, Float64(v_hi - v_lo))
 
 
 def fs_sample_rows(n: Int, m: Int, seed: UInt64) raises -> List[Int32]:
