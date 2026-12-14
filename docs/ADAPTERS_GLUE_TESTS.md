@@ -79,6 +79,41 @@ mutation (a fit, set_params, an import: the state's epoch moves), `3` constructi
   answer between the dst form and the RESULT form when the adapter asks the other one (a method's outputs named as the
   recorder read them from `mojolearn_estimator_method_output`, a function's by `mojolearn_function_output`).
 
+- **X's steps are part of X.** A dense X of rows x (t * f) with `MOJOLEARN_X_STEPS(t)` in the flags and one rank-3
+  strided descriptor [n, t, f] are both `x=<dtype>[n,t,f]`; the steps token is gone.
+- **A y of more than one column** is the same with or without `MOJOLEARN_LAYOUT_Y_MATRIX`; on a one-column y the bit
+  stays in the token (a vector and an n x 1 matrix are different calls).
+- **The loads are one call** (`model.load`): `mojolearn_model_load` and `mojolearn_model_load_as` with expected NULL or "".
+- **A sizing block's TEXT array** (`mojolearn_function_call_form`, `_outputs`) is `r1[count]` whether given rank 1 or
+  rank 2 [count, bytes], as the data path reads it.
+- **A plain fit's outputs.** The C runner fits through `mojolearn_member_fit`, which has no `value` and no `result`;
+  an adapter fits through `mojolearn_member_call_named` (the header's one call entry). An entry recorded from
+  `mojolearn_member_fit` answers an adapter's fit with its value unwritten and RESULT 0. Any other entry whose C
+  reference passed NULL for an output the adapter asks is still a mismatch.
+- **Several unbound twins in one call** (an estimator list of fresh states) are bound together, each to its own
+  symbol. The words of a difference compare an unbound twin as bound to any of its candidates, so they name the
+  argument that differs.
+
+## What every adapter must pass (lane w120b, from the Go glue test's first execution)
+
+The first real execution (1,815 mismatches) found these. Each is a rule for every adapter's glue test and calls:
+
+- **A function case's arrays** (the X records) are given by `rows` / `cols` (cols 0: a vector), `shape` only above
+  rank 2: rank 1 [rows] or rank 2 [rows, cols] as `function_smoke.c` `ranked` passes them. A runner that reads `shape`
+  alone sends rank 0 with no extents.
+- **The sizing call takes element dtypes.** `mojolearn_function_call_form` has no data, so a described
+  (`MOJOLEARN_LAYOUT_STRIDED`) array is given there with its descriptor's element dtype (a bool array
+  `MOJOLEARN_DTYPE_BOOL`), never the STRIDED word.
+- **A case's `nan`** is the quiet NaN `0x7ff8000000000000` (C's `strtod`), not a language's own NaN bits (Go's
+  `math.NaN()` is `...0001`).
+- **A case's class count** is sent where the C runner sends it: to a plain fit (no block arrays, no handle value,
+  not `named_fit`) or a partial fit, as the reserved INT keyword `__classes__` (one token with `member_fit`'s
+  `classes`). The C runner's `member_call_named` path sends none, so neither does the adapter there.
+- **A member call's y of shape [n, 1]** is the vector the C runner sends (y_cols 1, no Y_MATRIX); [n, k > 1] a matrix.
+- **A value `from` an earlier output** is read from it (an int or float its first element, integers its elements).
+- **A dict** is mixed (the `"\x1e"` text part) only when one of its values is a non-empty text; numeric keys are read
+  from their texts.
+
 ## Probes and the prologue (the recorder's own reads)
 
 Adapters ask reads the C runner does not. The recorder asks them too, at the same moment, and records them like any
