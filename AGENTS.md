@@ -394,6 +394,38 @@ operation's math, on any column or in any kernel, is a defect.
   functions (a counter of host crossings, a sabotage arm, an internal lifetime) stays a small internal check and is
   listed as such. No new test is written outside verify when a verify lane can express it.
 
+### Verify is run, judged and recorded through C (Andrew, 2026-12-14)
+
+"We TEST VERIFY AND RECORD EVIDENCE IN C."
+
+- **Run through C.** A verify run is started by calling the library's exported C functions
+  (`mojolearn_verify_count`, `mojolearn_verify_run` and the others in `src/capi/mojolearn_core_capi.mojo`), and
+  inside each lane the fit, predict and transform calls go through the exported C functions too. The release's
+  verify on each device is launched by a C program that only makes those calls; `python -m mojolearn verify` and
+  every other language reach the same functions. No verify run enters the core by a Mojo import that goes around
+  the C functions.
+- **Judged behind C.** Whether a lane passed (expected values, refusals, the digest against the lane's one
+  reference) is decided inside the library and returned through the C function. No Python tool or script decides
+  a verdict or recomputes one.
+- **Recorded through C.** The evidence of a run (per lane: verdict, digest, device, commit) and a newly recorded
+  reference are written by the library through an exported C function, in the form the repository keeps. A tool
+  outside the library may only place that file; it adds no row and changes none.
+- **Stored once, in Mojolearn, overwritten.** The evidence lives only in this repository, in its one fixed place
+  per kind, and each run overwrites the last. Older evidence is what git history holds; no dated copy, archive or
+  second store is kept.
+- **Said in the code.** Every Mojo verify source file states at its top that verify is run, judged and recorded
+  through the exported C functions, and names the function that enters it.
+
+### No logic is written in C (Andrew, 2026-12-14)
+
+The C interface is Mojo, exported with the C calling convention. Product code, verify, and every test of a shipped
+feature are Mojo; test code reaches the C interface through Mojo or through a caller that only calls. Hand-written
+C exists only as a caller of the exported functions: the headers, an adapter's glue to its language (R, Lean,
+MATLAB, the loader), the C adapter's glue tests and replay runner, and the C program that launches verify. Such a
+file passes values across and compares what the library returned; it holds no numerics, no expected-value
+computation, no verdict and no evidence format of its own. Anything more is moved into Mojo behind an exported
+function.
+
 ### No refactor adds cost on a hot path (Andrew, 2026-11-11)
 
 A change that removes a Python crossing, a copy, a lookup or a layer is judged on the whole path it touches, never
