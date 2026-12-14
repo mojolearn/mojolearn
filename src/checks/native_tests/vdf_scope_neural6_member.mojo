@@ -26,6 +26,10 @@ the test rows, and the inverse_transform of the test rows of a fixed scores matr
 In every case: the member answers MEMBER_CAN_SCOPE on the scoped route; the first scoped fit keeps the pin and the
 second fold's fit finds X resident (`pin_kept` 0); after the states are freed and the scope closed, the fold store
 and the x_decomp pool hold exactly the ids they held before (no leak of a taken fold, an index slot or a lease).
+And in every case the same over THE C LIBRARY'S ROW (lane w76-route-sweep): the route core/member_route_resolve.mojo
+`member_route` builds for the kind on this GPU column carries the fold entry, the fold store and the x_decomp store,
+the member answers both bits on it, and its scoped arm equals the host-input arm (fails if
+decomposition/member_route_rows_fam2e.mojo drops `decomp_fold_row`: the loss of bindings/, e8b04101e1).
 
 What this does not cover: the msel search RUN itself (core/msel_search_run.mojo) cannot drive a decomposition member
 (no score is published, scoring None has nothing to call, and the RUN has no pipeline candidate); this check makes
@@ -49,8 +53,12 @@ from core.member_abi import (
 )
 from decomposition.decomposition_member import (
     decomposition_member_v2, DECOMP_ROUTE_FUSED, DECOMP_ROUTE_RANDOMIZED, DECOMP_ROUTE_RESIDENT,
-    DECOMP_ROUTE_FOLD, DECOMP_ROUTE_XD_STORE,
+    DECOMP_ROUTE_FOLD, DECOMP_ROUTE_XD_STORE, DECOMP_KIND_PCA, DECOMP_KIND_TSVD,
 )
+# THE C LIBRARY'S ROW (lane w76-route-sweep): the plan `member_route` builds for the kind on this GPU column
+from core.member_families import MEMBER_FAMILY_DECOMPOSITION
+from core.member_route_resolve import member_route
+from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from x_decomp.pca_native_api import pca_vendor_code
 from decomposition.pca_native_device import pca_device_native_v1, PCADeviceKernels
 from decomposition.pca_native_host import pca_host_native_v1, PCAHostKernels
@@ -305,6 +313,34 @@ def _configuration(tsvd: Bool, randomized: Bool, whiten: Bool, label: String) ra
     require(scoped.pin_kept[1] == 0, label + ": the second fold's fit finds X resident (one upload)")
     require(msel_fold_store()[].live_count() == folds_before, label + ": the fold store holds no leaked slot")
     require(pool_live_count() == pool_before, label + ": the x_decomp pool holds no leaked id")
+    # THE C LIBRARY'S ROW (lane w76-route-sweep, 2026-12-14): the route `member_route` gives this kind on the GPU
+    # column (decomposition/member_route_rows_fam2e.mojo `decomp_fold_row`) carries what the Python door's
+    # `_fold_route` / `_xd_store_route` put in the hand route above, so the member answers the fold bits on it and
+    # its scoped arm gives the same bytes, pins and store counts. Without the row's fold entry and store (deleted
+    # with bindings/, e8b04101e1) the member answered no row index on a GPU column and every search fold of PCA /
+    # TruncatedSVD was gathered on the host: this part fails on that loss.
+    var plan = member_route(MEMBER_FAMILY_DECOMPOSITION, DECOMP_KIND_TSVD if tsvd else DECOMP_KIND_PCA,
+                            MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
+    var row = plan.route
+    require(row.has_fourth and row.has_fifth and (row.flags & DECOMP_ROUTE_FOLD) != 0,
+            label + ": the C library's GPU row carries the kind's fold entry and the fold store")
+    require(row.has_third and (row.flags & DECOMP_ROUTE_XD_STORE) != 0,
+            label + ": the C library's GPU row carries the x_decomp store")
+    var row_probe = MemberCall(row)
+    var row_caps = member_call(_member(), MEMBER_OP_CAPABILITIES, row_probe)
+    require((row_caps & (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE)) == (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE),
+            label + ": the member answers MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE on the C library's GPU row")
+    var row_scope = arena_scope_new(0)
+    var row_scoped = _Arm()
+    try:
+        row_scoped = _arm(row, params, x, scores, True, row_scope, 1)
+    finally:
+        _ = arena_scope_close(row_scope)
+    _same_arms(row_scoped, plain, label + ": the C library's row, scoped, vs GPU host-input")
+    require(row_scoped.pin_kept[0] == 1, label + ": on the C library's row the first scoped fit keeps the pin")
+    require(row_scoped.pin_kept[1] == 0, label + ": on the C library's row the second fold finds X resident")
+    require(msel_fold_store()[].live_count() == folds_before, label + ": the C library's row leaks no fold slot")
+    require(pool_live_count() == pool_before, label + ": the C library's row leaks no x_decomp id")
     _ = len(x) + len(scores) + len(params)
 
 
