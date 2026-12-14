@@ -3,7 +3,8 @@
 
 A language adapter is (a) a small hand-written RUNTIME for the language (load the core library and check its ABI
 version and schema hash, values and arrays in and out, the core's error text as the language's error, the
-language's finalizer calling the core's free) and (b) WRAPPERS generated here from the manifest
+language's finalizer calling the core's free; R's C part, src/mojolearn_glue.c and src/init.c, is generated too, from
+adapter_templates/r_glue.c.in: lane w140) and (b) WRAPPERS generated here from the manifest
 capi/mojolearn_api.json (tools/ops/gen_member_schema.py writes it from core/schema/*.json) by ONE template module
 per language under tools/ops/adapter_templates/. No adapter hand-writes a default, a choice list, a validation, a
 word packing or an attribute's storage location; adding a language is one more template module and its runtime;
