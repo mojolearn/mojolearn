@@ -2265,6 +2265,21 @@ def estimators_text(plans):
             "/// (`mojolearn_core_schema_hash`), else every construction is refused in words.",
             "pub const SCHEMA_HASH: i64 = %s;" % rust_i64(int(words["schema_hash"]), "schema_hash"),
             "",
+            "/// The word of a vendor code (the manifest's `vendor_codes`); `\"unknown\"` for a code it does not name.",
+            "pub(crate) fn vendor_word(code: i64) -> &'static str {",
+            "    match code {"]
+    out += ["        %d => %s," % (code, rust_str(word))
+            for word, code in sorted(words["stated"]["vendor_codes"].items(), key=lambda kv: kv[1])]
+    out += ["        _ => \"unknown\",",
+            "    }",
+            "}",
+            "",
+            "/// The operations that change no state of the model they are called on (the manifest's `ops_keep_state`).",
+            "pub(crate) fn op_keeps_state(op: i64) -> bool {",
+            "    matches!(op, %s)" % " | ".join(
+                "%d" % c for c in sorted(words["stated"]["op_codes"][k] for k in words["stated"]["ops_keep_state"])),
+            "}",
+            "",
             "/// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).",
             "pub const PACKAGE_VERSION: &str = %s;" % rust_str(str(words["package_version"] or "")),
             ""]

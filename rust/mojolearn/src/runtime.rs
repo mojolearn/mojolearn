@@ -405,12 +405,13 @@ pub enum Vendor {
 impl Vendor {
     /// `"cpu"`, `"metal"`, `"cuda"` or `"hip"`.
     pub fn as_str(self) -> &'static str {
-        match self {
-            Vendor::Cpu => "cpu",
-            Vendor::Metal => "metal",
-            Vendor::Cuda => "cuda",
-            Vendor::Hip => "hip",
-        }
+        // the words are the manifest's vendor_codes (generated: crate::estimators::vendor_word), not a table here
+        crate::estimators::vendor_word(match self {
+            Vendor::Cpu => sys::MOJOLEARN_VENDOR_CPU,
+            Vendor::Metal => sys::MOJOLEARN_VENDOR_METAL,
+            Vendor::Cuda => sys::MOJOLEARN_VENDOR_CUDA,
+            Vendor::Hip => sys::MOJOLEARN_VENDOR_HIP,
+        })
     }
 }
 
@@ -3483,19 +3484,8 @@ fn has_estimator(v: &Value) -> bool {
 /// outside a fit carries a query word (a decode session's step / decode / forward / sync_state / load_state / close, a
 /// layer verb, add_seasonality: core/schema/*.json), so a plain call never changes its own presented form. Two compares.
 fn plain_call(op: i64, flags: i64) -> bool {
-    flags & sys::MOJOLEARN_QUERY_MASK == 0
-        && matches!(
-            op,
-            sys::MOJOLEARN_OP_PREDICT
-                | sys::MOJOLEARN_OP_PREDICT_PROBA
-                | sys::MOJOLEARN_OP_DECISION
-                | sys::MOJOLEARN_OP_SCORE
-                | sys::MOJOLEARN_OP_TRANSFORM
-                | sys::MOJOLEARN_OP_INVERSE_TRANSFORM
-                | sys::MOJOLEARN_OP_PREDICT_STD
-                | sys::MOJOLEARN_OP_SCORE_SAMPLES
-                | sys::MOJOLEARN_OP_NAMES
-        )
+    // (the ops are the manifest's ops_keep_state, generated: crate::estimators::op_keeps_state; was a list here)
+    flags & sys::MOJOLEARN_QUERY_MASK == 0 && crate::estimators::op_keeps_state(op)
 }
 
 /// The presented forms an estimator keeps (its few plain methods at their few X shapes).
