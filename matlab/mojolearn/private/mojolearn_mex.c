@@ -132,7 +132,7 @@
     X(estimator_get_param_items) X(estimator_get_param_sizes) X(estimator_notice) X(function_find)                    \
     X(function_describe) X(function_output) X(device_word)                                                              \
     X(function_call_form) X(function_call) X(result_get) X(result_shape)                                               \
-    X(result_notice) X(result_free) X(verify_run) X(verify_coverage)                                               \
+    X(result_notice) X(result_free) X(verify_run) X(verify_coverage) X(verify_find)                                \
     X(result_read) X(estimator_present_read) X(estimator_get_params_read)                                             \
     X(estimator_attribute_shape_n) X(estimator_get_param_times) X(estimator_index_base)                              \
     X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)                                \
@@ -4919,21 +4919,34 @@ static void cmd_version(ML_ARGS) {
     plhs[0] = ml_version_value();
 }
 
-/* 'verify', coverage, flags -> names, values (ABI 12, lane CORE-VERIFY): THE CORE VERIFY. coverage false:
- * mojolearn_verify_run over every lane with `flags` (0, or MOJOLEARN_VERIFY_FLAG_TAMPER); true: mojolearn_verify_coverage.
+/* 'verify_lane', test -> the lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in
+ * the core's words), a double. Once per verify call that names a test. */
+static void cmd_verify_lane(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(2);
+    ml_load();
+    int64_t lane = 0;
+    ML_CHECK("verify_find", ml_verify_find(ml_text(prhs[1], "test"), &lane));
+    plhs[0] = mxCreateDoubleScalar((double)lane);
+}
+
+/* 'verify', coverage, flags, lane -> names, values (ABI 12, lane CORE-VERIFY): THE CORE VERIFY. coverage false:
+ * mojolearn_verify_run over lane `lane` (the generated verify.m's: the manifest's verify_all, or what 'verify_lane'
+ * answered) with `flags` (0, or MOJOLEARN_VERIFY_FLAG_TAMPER); true: mojolearn_verify_coverage.
  * The RESULT's every field (ml_result_all: two cell rows), the result freed. +mojolearn/verify.m (generated from the
  * manifest) makes the table. The core compares and hashes; this reads. */
 static void cmd_verify(ML_ARGS) {
     (void)nlhs;
-    ML_NEED(3);
+    ML_NEED(4);
     ml_load();
     int coverage = mxIsLogicalScalarTrue(prhs[1]);
     int64_t flags = ml_i64(prhs[2], "flags");
+    int64_t lane = ml_i64(prhs[3], "lane");
     int64_t result = 0;
     if (coverage) {
         ML_CHECK("verify_coverage", ml_verify_coverage(&result));
     } else {
-        ML_CHECK("verify_run", ml_verify_run(MOJOLEARN_VERIFY_ALL, flags, &result));
+        ML_CHECK("verify_run", ml_verify_run(lane, flags, &result));
     }
     g_held_result = result;  /* freed by an error path until ml_result_all releases it */
     mxArray *nt = NULL, *nc = NULL;
@@ -5046,7 +5059,7 @@ static const ml_entry ml_commands[] = {
     {"digest", cmd_digest, 1}, {"used", cmd_used, 1},
     {"state_save", cmd_state_save, 1}, {"state_load", cmd_state_load, 2},
     {"function_find", cmd_function_find, 1}, {"function_call", cmd_function_call, 5},
-    {"verify", cmd_verify, 2}, {"table_describe", cmd_table_describe, 1},
+    {"verify", cmd_verify, 3}, {"verify_lane", cmd_verify_lane, 1}, {"table_describe", cmd_table_describe, 1},
 };
 
 /* mojolearn_mex(command, ...): the command name, then its arguments (each command's comment above). Every command but

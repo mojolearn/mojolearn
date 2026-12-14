@@ -518,7 +518,7 @@ function t_verify_call_and_rows()
 % THE VERIFY'S FORMS: the MEX's 'verify' (+mojolearn/verify.m's one call) sends every lane and the tamper flag as given
 % and reads every row of the report and of the coverage (the stub's canned two-lane report)
 for flags = [0 1]
-    [names, values] = mojolearn.internal.mojolearn_mex('verify', false, int64(flags));
+    [names, values] = mojolearn.internal.mojolearn_mex('verify', false, int64(flags), int64(-1));
     rec = stub_call('stub.last').call;
     check(strncmp(rec, sprintf('verify_run lane=-1 flags=%d', flags), numel(sprintf('verify_run lane=-1 flags=%d', flags))), rec);
     lane = values{strcmp(names, 'lane')};
@@ -526,7 +526,22 @@ for flags = [0 1]
     check(numel(lane) == 2 && any(strcmp(cellstr(lane), 'stub.function')), 'the lanes read');
     check(isequal(double(outcome(:))', [0 flags]), 'the outcomes read');
 end
-[names, values] = mojolearn.internal.mojolearn_mex('verify', true, int64(0));
+% the optional verify test (the manifest's verify_test): its name to mojolearn_verify_find as given, its lane to
+% mojolearn_verify_run; an unknown name refused by the core
+% (the two calls the generated verify.m makes; verify.m's table is MATLAB's, not GNU Octave's)
+lane = mojolearn.Model.verify_lane('stub.function');
+check(lane == 1 && strncmp(stub_call('stub.last').call, 'verify_find stub.function', 25), 'the named test''s lane');
+[names, values] = mojolearn.internal.mojolearn_mex('verify', false, int64(0), int64(lane));
+rec = stub_call('stub.last').call;
+check(strncmp(rec, 'verify_run lane=1 flags=0', 25), rec);
+check(numel(values{strcmp(names, 'lane')}) == 2, 'a named test answers the report');
+try
+    mojolearn.Model.verify_lane('no_such_test');
+    check(false, 'an unknown verify test was not refused');
+catch err
+    check(~isempty(strfind(err.message, 'no verify test named')), err.message);
+end
+[names, values] = mojolearn.internal.mojolearn_mex('verify', true, int64(0), int64(-1));
 check(strncmp(stub_call('stub.last').call, 'verify_coverage', 15), 'the coverage call');
 check(numel(values{strcmp(names, 'name')}) == 1, 'the coverage row read');
 end
