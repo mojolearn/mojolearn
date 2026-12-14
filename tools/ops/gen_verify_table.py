@@ -523,9 +523,10 @@ def verify_lane_lines(v, name):
     if v.get("expect_refusal"):
         # lane verify-in-core: the old verify's refusal checks (VerifyLane.expect_refusal, core `_refusal_digest`)
         lines.append("    lane.expect_refusal = String(%s)" % mojo_string(v["expect_refusal"]))
-    # lane verify-in-core round 2 (sub-lane P): the fit's keyword arrays (VerifyLane.fit_block, core `_fit_block`), more
-    # partial fits (VerifyLane.partial_fits), set_params (VerifyLane.set_keys / set_values / set_after_fit, core
-    # `_set_params`) and a CPU-only refusal (VerifyLane.refusal_cpu_only); nothing written for any other lane
+    # lane verify-in-core round 2 (sub-lane P): the fit's keyword arrays (VerifyLane.fit_block, core
+    # `_fixture_fit_block`), more partial fits (VerifyLane.partial_fits), set_params (VerifyLane.set_keys / set_values /
+    # set_after_fit, core `_set_params`) and a CPU-only refusal (VerifyLane.refusal_cpu_only); nothing written for any
+    # other lane
     for a in v.get("fit_block") or []:
         lines.append(array_line("lane", "fit_block", fixture_array(a, v["fixture"], name) if "from" in a else a, name))
     if v.get("partial_fits"):
