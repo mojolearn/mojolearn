@@ -6,7 +6,7 @@
     "\"items\" is the header in order after its SPDX and GENERATED lines: \"text\" lines as they are, \"section\" titles,",
     "the \"abi\" line (MOJOLEARN_CORE_ABI_VERSION from \"abi_version\") and one \"function\" item per exported public",
     "function: its C declarations line by line, the documentation above it, a continuation indent where it is not",
-    "under the first argument, and \"renamed\" where a C argument is named otherwise than the export's.",
+    "under the first argument, and \"renamed\" where a C argument is named otherwise than the export's (its position and both names).",
     "The generator's docstring states every rule; tools/ops/check_capi_header.py still checks the defines against the",
     "Mojo constants and the ABI number against capi/capi_abi.mojo CAPI_ABI_VERSION."
   ],
@@ -2042,7 +2042,7 @@
      "args": [
        ["const void *bytes", "int64_t length", "char *buf", "int64_t cap", "int64_t *len"]
      ],
-     "renamed": {"len": "out_length"}},
+     "renamed": [{"position": 4, "c": "len", "export": "out_length"}]},
     {"function": "mojolearn_state_save",
      "doc": [
       "/* ABI 14 (lane core-state, rows 15, 21): THE STATE BLOB (core/member_meta_archive.mojo \"mojolearn-state1\"): the bytes of",
@@ -2072,7 +2072,7 @@
      "args": [
        ["const void *bytes", "int64_t length", "char *buf", "int64_t cap", "int64_t *length_out"]
      ],
-     "renamed": {"length_out": "out_length"}},
+     "renamed": [{"position": 4, "c": "length_out", "export": "out_length"}]},
     {"function": "mojolearn_model_load_as",
      "args": [
        ["const void *bytes", "int64_t length", "int64_t device", "const char *expected"],

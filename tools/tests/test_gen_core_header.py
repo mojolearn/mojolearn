@@ -57,7 +57,7 @@ def data():
         {"function": "mojolearn_member_new",
          "args": [["int64_t family", "const double *params", "int64_t n_params"], ["int64_t device", "int64_t *state"]]},
         {"function": "mojolearn_model_format", "args": [["const void *bytes", "int64_t length", "int64_t *len"]],
-         "renamed": {"len": "out_length"}},
+         "renamed": [{"position": 2, "c": "len", "export": "out_length"}]},
         {"text": ["#endif"]}]}
 
 
@@ -134,13 +134,60 @@ def test_another_argument_count_or_name_is_refused_and_renamed_must_map_somethin
     assert any("takes 4 arguments, its export" in p and "5" in p for p in problems(d))
     d = data()
     d["items"][4]["args"][0][1] = "const double *weights"
-    assert any("argument weights is params in its export" in p for p in problems(d))
+    assert any("argument 1 weights is params in its export" in p for p in problems(d))
     d = data()
     del d["items"][5]["renamed"]
-    assert any("argument len is out_length in its export" in p for p in problems(d))
+    assert any("argument 2 len is out_length in its export" in p for p in problems(d))
+
+
+def test_a_renamed_entry_is_exact_and_refused_when_stale():
+    # audit w14xa: position and both names must hold; a moved argument, a changed name on either side, a position
+    # past the end, a position named twice, an identity entry or the old {c: export} form is refused
     d = data()
-    d["items"][4]["renamed"] = {"device_word": "device"}
-    assert any("\"renamed\" maps device_word" in p for p in problems(d))
+    d["items"][5]["renamed"] = [{"position": 1, "c": "len", "export": "out_length"}]
+    found = problems(d)
+    assert any("\"renamed\" argument 1 is len -> out_length" in p and "stale" in p for p in found)
+    assert any("argument 2 len is out_length in its export" in p for p in found)
+    d = data()
+    d["items"][5]["renamed"] = [{"position": 2, "c": "len", "export": "out_len"}]
+    assert any("\"renamed\" argument 2 is len -> out_len" in p and "out_length" in p for p in problems(d))
+    d = data()
+    d["items"][5]["renamed"].append({"position": 7, "c": "x", "export": "y"})
+    assert any("names argument 7, which mojolearn_model_format does not have: stale" in p for p in problems(d))
+    d = data()
+    d["items"][5]["renamed"].append({"position": 2, "c": "len", "export": "out_length"})
+    assert any("names argument 2 twice" in p for p in problems(d))
+    d = data()
+    d["items"][4]["renamed"] = [{"position": 3, "c": "device", "export": "device"}]
+    assert any("maps device to itself" in p for p in problems(d))
+    d = data()
+    d["items"][5]["renamed"] = {"len": "out_length"}
+    assert any("\"renamed\" must be a list" in p for p in problems(d))
+    d = data()
+    d["items"][5]["renamed"] = [{"position": 2, "c": "len"}]
+    assert any("must be {\"position\": n" in p for p in problems(d))
+
+
+def test_every_export_form_the_full_form_does_not_read_is_refused():
+    # audit w14xa: an @export the full form does not read is never skipped silently
+    forms = [MOJO.replace("@export\ndef mojolearn_model_format", '@export("x")\ndef mojolearn_model_format'),
+             MOJO.replace("@export\ndef mojolearn_model_format", "@export\nfn mojolearn_model_format"),
+             MOJO.replace("@export\ndef mojolearn_model_format", "@export\n# a note\ndef mojolearn_model_format"),
+             MOJO.replace("@export\ndef mojolearn_model_format", "@export\ndef ml_model_format"),
+             MOJO.replace("length: Int, out_length", "length: Int = 0, out_length"),
+             MOJO.replace("def _helper", "@export\ndef _helper")]
+    for text in forms:
+        exports, found = gch.parse_exports(text)
+        assert any("is not `@export` over" in p or "is not `name: Type`" in p for p in found), text
+
+
+def test_a_text_line_naming_a_function_outside_a_comment_is_refused():
+    d = data()
+    d["items"][0]["text"].append("void mojolearn_member_gone(void);")
+    assert any("outside a comment" in p for p in problems(d))
+    d = data()
+    d["items"][0]["text"].append(" * mojolearn_member_new(...) makes a member")
+    assert problems(d) == []
 
 
 def test_a_by_value_argument_must_be_int64():

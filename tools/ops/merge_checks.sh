@@ -34,7 +34,8 @@
 #             smoke, mojo_api/tests/mojo_api_smoke.mojo, is an adapter over the built library and links it: the
 #             adapters' tests build and run it, tools/ops/adapter_tests_job.sh's mojo unit)
 #   capi      tools/ops/check_capi_header.py                    count = problems (capi/mojolearn_core.h's defines
-#             mirror the Mojo constants; its functions are the library root's @export functions; lane CAPI)
+#             mirror the Mojo constants; the internal entries stay out of it and the required ones are in it; lane
+#             CAPI. Its functions against the library root's @export functions: `schema`, gen_core_header.py, w141)
 #   pypi      tools/ops/check_pypi_in_adapter.py                count = offending lines (PyPI is the Python
 #             adapter's, lane RELSPLIT: no file outside python_capi/, docs/, docs-site/ names the package-index
 #             publication unless it is on the check's explicit reasoned list)
