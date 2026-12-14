@@ -116,6 +116,14 @@ DEFAULT_SECONDS = {"native": 120, "adapter": 900, "verify": 60}
 NO_KEY = "-"
 _ADAPTER_LINE = re.compile(r"^- ([a-z]+): (green|red|skipped)\b(.*)$", re.M)
 _C_VERIFY = re.compile(r"capi_smoke: verify (\d+) lanes: (\d+) matched, (\d+) differ, (\d+) owed, (\d+) refused")
+#: the C runner's line when it ran named units (MOJOLEARN_VERIFY_UNITS a list: the main tier's stale or missing units;
+#: src/capi/tests/smoke_verify.h). Box job cpc1-0011 (2026-12-14): only the whole-run line above was read, so a green
+#: main job recorded no verify row and `write` refused all 25 as missing
+_C_VERIFY_UNITS = re.compile(r"capi_smoke: verify units \S+: exit -?\d+, (\d+) matched, (\d+) differ, (\d+) owed, "
+                             r"(\d+) refused, (\d+) unstable")
+#: the C runner's own word that the lanes differing from a reference are RECORD OWED (a round, not the strict release
+#: verify: bits may change between versions, the reference is recorded at the release); without it a differ is a failure
+_C_RECORD_OWED = re.compile(r"^capi_smoke: verify RECORD OWED: ", re.M)
 _SECONDS = re.compile(r"\b(\d+)s\b")
 #: a line naming a credential is dropped whole (an environment variable naming a secret, an HTTP credential header, a
 #: presigned URL's signature, an AWS-style key id, a private key block, a JSON credential field). Narrow on purpose: a
@@ -535,12 +543,20 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
         row("adapter", name, "passed" if word == "green" else "failed", secs.group(1) if secs else "",
             _copy_log(run / "adapters" / "logs" / f"{name}.log", table, f"logs/adapter/{name}.log"), rest.strip(" :"))
     c_log = run / "adapters" / "logs" / "c.log"
-    m = _C_VERIFY.search(c_log.read_text(errors="replace")) if c_ran and c_log.is_file() else None
-    if m:
-        lanes, matched, differ, owed, refused = (int(x) for x in m.groups())
+    c_text = c_log.read_text(errors="replace") if c_ran and c_log.is_file() else ""
+    m, mu = _C_VERIFY.search(c_text), _C_VERIFY_UNITS.search(c_text)
+    if m or mu:
+        if m:
+            lanes, matched, differ, owed, refused = (int(x) for x in m.groups())
+            unstable = 0
+        else:
+            matched, differ, owed, refused, unstable = (int(x) for x in mu.groups())
+            lanes = matched + differ + owed + refused + unstable
         known = sorted(n.split("/", 1)[1] for k, n in keys if k == "verify")
         ran = known if units == "all" else [u for u in units.split(",") if u in known]
-        verdict = ("failed" if differ or refused or lanes == 0 else "owed" if owed else "passed")
+        record_owed = bool(differ and _C_RECORD_OWED.search(c_text))   # the runner said so: a round, not strict
+        verdict = ("failed" if refused or unstable or lanes == 0 or (differ and not record_owed)
+                   else "owed" if owed or differ else "passed")
         log = _copy_log(c_log, table, f"logs/verify/cpu.{job}.log") if ran else ""
         for u in ran:
             row("verify", f"cpu/{u}", verdict, "", log,

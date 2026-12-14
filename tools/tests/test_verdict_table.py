@@ -276,6 +276,31 @@ def test_an_update_records_only_the_rows_really_run_and_keeps_every_other(tmp_pa
     assert not (table / "logs/verify/cpu.cpuchk-new.log").exists() and (table / "logs/verify/cpu.cpuchk-n2.log").is_file()
 
 
+def test_the_units_form_of_the_c_runners_verify_line_records_its_units(tmp_path):
+    """Box job cpc1-0011: the main tier names its units, and the C runner then prints the units line, not the whole-run
+    line. Lanes with no reference, and lanes the runner itself calls RECORD OWED, are owed; two digests or a refusal,
+    or a differ the runner did not call RECORD OWED (the strict release verify), is a failure."""
+    keys = _keyset()
+    line = "capi_smoke: verify units cluster,linear: exit 1, {m} matched, {d} differ, {o} owed, {r} refused, {u} unstable\n"
+    owed_word = "capi_smoke: verify RECORD OWED: 2 lanes of units cluster,linear DIFFER from a stale reference (not a pass)\n"
+
+    def verdicts(tag, text):
+        table = _table(tmp_path / tag)
+        VT.update(table, keys, _run(tmp_path / tag / "run", {"c": "green (40s; cases all)"}, {}, text), SHA, tag,
+                  "cluster,linear")
+        _, rows = VT.read_table(table)
+        return {rows[("verify", "cpu/cluster")]["verdict"], rows[("verify", "cpu/linear")]["verdict"]}, rows
+
+    got, rows = verdicts("a", line.format(m=4, d=0, o=0, r=0, u=0))
+    assert got == {"passed"} and rows[("verify", "cpu/linear")]["ran_sha"] == SHA
+    assert verdicts("b", line.format(m=4, d=2, o=9, r=0, u=0) + owed_word)[0] == {"owed"}
+    assert verdicts("c", line.format(m=4, d=0, o=9, r=0, u=0))[0] == {"owed"}
+    assert verdicts("d", line.format(m=4, d=2, o=0, r=0, u=0))[0] == {"failed"}      # strict: no RECORD OWED word
+    assert verdicts("e", line.format(m=4, d=0, o=0, r=0, u=1))[0] == {"failed"}
+    assert verdicts("f", line.format(m=4, d=0, o=0, r=1, u=0))[0] == {"failed"}
+    assert verdicts("g", line.format(m=0, d=0, o=0, r=0, u=0))[0] == {"failed"}
+
+
 def test_a_passed_run_of_fewer_cases_with_its_own_file_unchanged_is_a_failure(tmp_path):
     """lane w46-plan, CASE COUNTS: the table's copy of a result carries the check file's sha256; a later pass that
     really ran fewer cases (tests run less skipped) with that file unchanged is failed and the stored result stays the
