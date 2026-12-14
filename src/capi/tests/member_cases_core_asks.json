@@ -23,6 +23,19 @@
      "estimator": "KMeans",
      "calls": [{"set_params": [{"key": "n_clusters", "kind": "int", "flags": 1024, "text": "18446744073709551616"}]},
                {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}],
-                "refusal": {"contains": "n_clusters"}}]}
+                "refusal": {"contains": "n_clusters"}}]},
+    {"name": "na_setting_refused",
+     "fixture": "R's NA given as a setting reaches the core as the OBJECT \"NA\" (R no longer refuses it in its own words): KMeans's n_clusters refuses it in the core's words when the value meets the parameter.",
+     "estimator": "KMeans",
+     "calls": [{"set_params": [{"key": "n_clusters", "kind": "object", "text": "NA"}]},
+               {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}],
+                "refusal": {"contains": "n_clusters"}}]},
+    {"name": "inplace_float64_refused",
+     "fixture": "An array the core writes in place given as float64 (Julia's refusal and R's narrowing are deleted): Adafactor's bind_params declares its params float32 only, so the core refuses a float64 one in its words.",
+     "estimator": "Adafactor",
+     "construct": [{"param": "lr", "kind": "float", "value": 0.25}],
+     "calls": [{"method": "bind_params",
+                "arrays": [{"key": "params", "dtype": "F64", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}],
+                "refusal": {"contains": "is written in place"}}]}
   ]
 }

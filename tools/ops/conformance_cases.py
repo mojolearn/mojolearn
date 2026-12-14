@@ -292,7 +292,9 @@ COLUMNS = ("any", "cpu", "gpu", "identical", "fast", "gpu_identical", "gpu_fast"
 CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "array", "integers", "texts", "dict")
 #: gen_function_schema.py CASE_KINDS (a call value's kind); version 2 adds "dict" and "array" (a float64 vector or
 #: matrix value: a classes= / exog= / W= keyword); "estimator" / "estimators" are a ref's / refs' normalized kinds
-VALUE_KINDS = ("int", "float", "bool", "str", "None", "numbers", "integers", "texts", "dict", "array")
+#: "object": MOJOLEARN_VALUE_OBJECT with its "text" (a value no parameter's kind takes; R's NA is the OBJECT "NA"), a call
+#: value only (member_cases_run.h `mc_values_h`)
+VALUE_KINDS = ("int", "float", "bool", "str", "None", "numbers", "integers", "texts", "dict", "array", "object")
 #: version 2 (lane cases2; docs/plans/CONFORMANCE_MEMBER_CASES.md section 8): every token a runner implements beyond
 #: version 1. A record lists the ones its case uses in "words"; a runner fails a case naming a word it lacks.
 V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "from",
@@ -691,9 +693,9 @@ def _values(case, items, allowed, lenient, call=None):
             n["flags"] = int(v["flags"])
             if kind == "int" and isinstance(v.get("text"), str):
                 n["text"] = v["text"]
-        if kind == "str":
+        if kind == "str" or kind == "object":
             if not isinstance(v.get("text"), str):
-                case.fail("str value %s gives its text" % key, call)
+                case.fail("%s value %s gives its text" % (kind, key), call)
             n["text"] = v["text"]
         elif kind == "numbers":
             if not isinstance(v.get("tuple"), list) or not all(_is_number_word(x) for x in v["tuple"]):

@@ -549,11 +549,13 @@ static void mc_value_dict(mc_case *c, int64_t e, cr_values *v, int64_t j) {
    needs one: an estimator list, tensor ids). Kept by the case. -1: a kind or a ref this runner cannot pass. */
 static int mc_values_h(mc_case *c, int64_t list, cr_values *v, const int64_t *const **handles) {
     static const char *const words[] = {"int", "float", "bool", "str", "None", "numbers", "integers", "texts",
-                                        "estimator", "estimators", "dict", "array"};
+                                        "estimator", "estimators", "dict", "array", "object"};
+    /* ("object": MOJOLEARN_VALUE_OBJECT with its text, a value no parameter's kind takes: R's NA, "NA") */
     static const int64_t codes[] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_BOOL,
                                     MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_NONE, MOJOLEARN_VALUE_NUMBERS,
                                     MOJOLEARN_VALUE_INTEGERS, MOJOLEARN_VALUE_TEXTS, MOJOLEARN_VALUE_ESTIMATOR,
-                                    MOJOLEARN_VALUE_ESTIMATOR_LIST, MOJOLEARN_VALUE_DICT, MOJOLEARN_VALUE_ARRAY};
+                                    MOJOLEARN_VALUE_ESTIMATOR_LIST, MOJOLEARN_VALUE_DICT, MOJOLEARN_VALUE_ARRAY,
+                                    MOJOLEARN_VALUE_OBJECT};
     const cr_record *r = c->r;
     int64_t n = cr_len(r, list);
     cr_values_alloc(v, n);
@@ -570,7 +572,7 @@ static int mc_values_h(mc_case *c, int64_t list, cr_values *v, const int64_t *co
         const char *kind = cr_str(r, cr_get(r, e, "kind"));
         const char *from = cr_str(r, cr_get(r, e, "from"));
         int64_t code = -1;
-        for (int k = 0; kind && k < 12; k++)
+        for (int k = 0; kind && k < (int)(sizeof codes / sizeof codes[0]); k++)
             if (!strcmp(kind, words[k])) code = codes[k];
         if (from != NULL && kind != NULL && !strcmp(kind, "tensors")) code = MOJOLEARN_VALUE_TENSORS;
         if (code < 0) {
