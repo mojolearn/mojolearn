@@ -1090,6 +1090,18 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         # MATLAB's 1 x n X(:).') is taken by pointer as before; a non-dense one is copied exactly, then cast to int64
         # once by `member_call_ids_x`. One Bool for every other call
         var a = admission_array(desc, accept, x_ranks, "X", ids, not given and not ids, held.x)
+        if (mask & MEMBER_X_FP_WORDS) != 0 and (a.dtype & ADMIT_LAYOUT_COLUMN_MAJOR) != 0:
+            # lane w64-r-int-arrays (box job cpc1-0006, py110 / py111 / p3svm_tanimoto_case_width: R's raw matrix, a
+            # MATLAB / Julia uint8 matrix): fingerprint words are read as packed ROWS of bytes (cluster/neighbors_member
+            # `_fp_dense`, the SVM and GP Tanimoto states), so a Fortran-order matrix taken by pointer is copied ONCE
+            # into C order here (core/array_contiguous.mojo: row tasks across the cores, bytes as stored); a C-order X
+            # stays by pointer. One AND for every other call; a converted answer is C order already
+            var need = array_contiguous_bytes(desc)
+            held.x = List[UInt64](length=max((need + 7) // 8, 1), fill=UInt64(0))
+            array_contiguous(desc, Int(held.x.unsafe_ptr()), need)
+            a.address = Int(held.x.unsafe_ptr())
+            a.dtype = a.dtype & ~ADMIT_LAYOUT_COLUMN_MAJOR
+            a.copied = True
         x_rank3 = a.rank == 3
         var steps = 0
         if a.rank == 3 and x_vector < METHOD_X_LEAD_ROWS:
