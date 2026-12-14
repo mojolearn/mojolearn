@@ -1707,7 +1707,7 @@ static void ml_tree_scalar(ml_tree *t, int64_t j, const mxArray *x, const double
 /* thin4-g2 (D3): node j of digest(value)'s ONE TREE, with the leaf kinds (capi/mojolearn_core.h "TREE LEAVES FOR ANY
  * VALUE"), in the reading order of the deleted Model.m `digest_tree` / `digest_tree_node` (last at f1322d801b), so every
  * value keeps its digest: an empty numeric array (and an unset cell element) None; a logical scalar a bool; a scalar of
- * an integer class an int (exact, saturated to int64 as int64() is); a real double / single scalar a float (a whole
+ * an integer class an int (exact; a uint64 from 2^63 on a MOJOLEARN_TREE_BIGINT of its digits); a real double / single scalar a float (a whole
  * double too: a digest reads MATLAB's double as Python's float); a char row or a string scalar a text (its UTF-8 byte
  * length + 1 in word 2, a char(0) kept); a uint8 row MOJOLEARN_TREE_BYTES, its bytes RAW (word 2 their count + 1: the
  * core writes the hex, thin3-core); any other numeric or logical array an ARRAY node, item k of `items`; a cell a list
