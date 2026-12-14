@@ -13,12 +13,22 @@ and four importance calls that must agree word for word:
     (c) the device column on the C-order host rows,
     (d) the host column on the column-major host rows.
     case 0   simple CTR: cat_features=[0, 1] (five and four categories, above one_hot_max_size), RMSE
-    case 1   feature combinations: the same with max_ctr_complexity=2 (the model's tree-CTR columns)
-    case 2   tensor CTR: the two-level FeatureFreq fit over sources [0, 1] (its tensor_ctr_registry)
+    case 1   feature combinations: the same with max_ctr_complexity=2 (the model's tree-CTR columns), on rows
+             whose target only the combination a x b separates (`_rows_pairs`, `_y`)
+    case 2   tensor CTR: the two-level FeatureFreq fit over sources [0, 1] (its tensor_ctr_registry), on rows
+             whose target is the rarity of the (a, b) pair (`_rows_freq`, `_y`)
     case 3   refusal: case 0's model, the device column on rows whose column 0 holds 0.5 at row 7 raises
              "categorical feature 0 row 7 is not a dense category code" (the refusal words, no row comes home)
 Each model's text is checked to carry its CTR kind, and the CTR columns' importances to be non-zero, so a case
 cannot pass on a model the expansion does not touch.
+
+THE FIXTURES OF CASES 1 AND 2 (2026-12-14, GPU job nvc1-0001: "case 1: the model carries no feature combination",
+"case 2: the model carries no tensor CTR"). Both cases had shared case 0's rows, on which neither kind is
+forced: every (a, b) pair occurs at a similar frequency, so the FeatureFreq tensor barely varies and its Uniform-3
+grid separates little (case 2's fit is the host fit `gbdt_feature_freq_host_fit`, so this is no device
+defect: a level registers a tensor only when the tensor wins it), and the target's single-feature terms leave the
+combination optional. Each now has rows on which its CTR kind is the only split that separates the target, so the
+model must carry it.
 
 FAIL-PROOF EDITS (each must fail the named case): apply gbdt/checks/sabotage/coverage_gbdt_device_ctr_importances.patch
 (cases 0, 1, 2: (a)-(c) differ from (d)); in gbdt_imp_expand_device skip `enqueue_combination_columns` (case 1); hand
@@ -50,14 +60,68 @@ def _rows(n: Int) -> List[Float32]:
     return x^
 
 
-def _y(x: List[Float32], n: Int) -> List[Float32]:
-    """A target the categories and their combination drive (so the trees split on the CTR columns)."""
+def _rows_pairs(n: Int) -> List[Float32]:
+    """Case 1's C-order X: over k = i // 2 (the fold's rows are the odd i, so k takes every value once), column 0
+    codes k % 5, column 1 codes (k // 5) % 4, every (a, b) pair equally often; column 2 a float."""
+    var x = List[Float32](length=n * D, fill=0.0)
+    for i in range(n):  # small-loop(fixture rows)
+        var k = i // 2
+        x[i * D] = Float32(k % 5)
+        x[i * D + 1] = Float32((k // 5) % 4)
+        x[i * D + 2] = Float32((((k * 5) % 17) - 8)) * Float32(0.25)
+    return x^
+
+
+def _rows_freq(n: Int) -> List[Float32]:
+    """Case 2's C-order X: over k = i // 2, eight rows in ten take a COMMON pair (a, a % 4), 48 fold rows each,
+    and two in ten a RARE pair (b != a % 4), 4 fold rows each; every code of both columns present; column 2 a
+    float."""
+    var x = List[Float32](length=n * D, fill=0.0)
+    for i in range(n):  # small-loop(fixture rows)
+        var k = i // 2
+        var q = k // 10
+        var r = k % 10
+        var a: Int
+        var b: Int
+        if r < 8:
+            a = (q * 8 + r) % 5
+            b = a % 4
+        else:
+            var m = q * 2 + r - 8
+            a = m % 5
+            b = (a % 4 + 1 + (m // 5) % 3) % 4
+        x[i * D] = Float32(a)
+        x[i * D + 1] = Float32(b)
+        x[i * D + 2] = Float32((((k * 5) % 17) - 8)) * Float32(0.25)
+    return x^
+
+
+def _case_rows(which: Int, n: Int) -> List[Float32]:
+    if which == 1:
+        return _rows_pairs(n)
+    if which == 2:
+        return _rows_freq(n)
+    return _rows(n)
+
+
+def _y(x: List[Float32], n: Int, which: Int) -> List[Float32]:
+    """The case's target. Cases 0 and 3: the categories and their combination drive it (so the trees split on
+    the CTR columns). Case 1: 1 where a == 4 or a == b, else 0: a's CTR alone separates a == 4, b's CTR carries
+    nothing (P(y = 1 | b) is 0.4 for every b), and only the combination a x b separates the rest, so the fit's
+    second level takes the combination. Case 2: 1 on a rare pair, else 0: no single code separates it (a rare
+    row is one in five of every a) and the pair's frequency (48 against 4 of the fold's 300 rows) separates it
+    whole, so the FeatureFreq tensor wins the first level."""
     var y = List[Float32](length=n, fill=0.0)
     for i in range(n):  # small-loop(fixture rows)
         var a = x[i * D]
         var b = x[i * D + 1]
-        var both = Float32(1.5) if (Int(a) + Int(b)) % 3 == 0 else Float32(0.0)
-        y[i] = a * Float32(0.5) - b * Float32(0.25) + both + x[i * D + 2] * Float32(0.125)
+        if which == 1:
+            y[i] = Float32(1.0) if (Int(a) == 4 or Int(a) == Int(b)) else Float32(0.0)
+        elif which == 2:
+            y[i] = Float32(1.0) if Int(b) != Int(a) % 4 else Float32(0.0)
+        else:
+            var both = Float32(1.5) if (Int(a) + Int(b)) % 3 == 0 else Float32(0.0)
+            y[i] = a * Float32(0.5) - b * Float32(0.25) + both + x[i * D + 2] * Float32(0.125)
     return y^
 
 
@@ -88,7 +152,7 @@ def _gather(x: List[Float32], index: List[Int64]) -> List[Float32]:
 def _model(which: Int, gathered: List[Float32], n: Int) raises -> String:
     """The case's model, fitted on the gathered rows (column-major)."""
     var cm = _columns(gathered, n)
-    var y = _y(gathered, n)
+    var y = _y(gathered, n, which)
     if which == 2:
         var sources: List[UInt32] = [0, 1]
         var sp = _U32P(unsafe_from_address=Int(sources.unsafe_ptr()))
@@ -160,7 +224,7 @@ def _case(which: Int, slot: Int, gathered: List[Float32], n: Int) raises:
 
 def _device_case(which: Int) raises:
     comptime if not CPU_COLUMN_BUILD:
-        var x = _rows(N)
+        var x = _case_rows(which, N)
         var index = _fold(N)
         var n = len(index)
         var gathered = _gather(x, index)
