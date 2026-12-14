@@ -5764,6 +5764,8 @@ public:
 private:
     /// An output's one word (its number, or the first element of its array): a flag or a handle.
     static std::int64_t first_word(const Outputs::Entry &e) {
+        // an int64 word is read exactly (a handle above 2^53 does not survive a double)
+        if (e.array.dtype() == MOJOLEARN_DTYPE_I64 && e.array.size() > 0) return e.array.data<std::int64_t>()[0];
         const std::vector<double> w = reals_of(e.array);
         return w.empty() ? static_cast<std::int64_t>(e.number) : static_cast<std::int64_t>(w[0]);
     }
@@ -5833,9 +5835,22 @@ private:
         // it) and CALL FORM from the core. (Deleted: the second call mojolearn_function_output_dtypes for a generated
         // `follows` function, and this adapter's allocation rule on the output's kind, rank, extents and nested /
         // sizes forms.) The given out= below still passes its own dtype.
+        // THE SIZING CALL'S DTYPE WORDS: the call takes no data, so a described array's MOJOLEARN_LAYOUT_STRIDED word
+        // (Input::strided: a bool array) would reach it with its element dtype unread (the low byte 0: float32); it is
+        // given the descriptor's element dtype, the dense word the C program passes. Copied only when an array is
+        // described (a few words).
+        std::vector<std::int64_t> form_words;
+        const std::int64_t *form_dtypes = block.dtypes();
+        for (std::int64_t k = 0; k < na; ++k) {  // driver-loop: over the function's arrays (a few)
+            if ((block.dtypes()[k] & MOJOLEARN_LAYOUT_STRIDED) != 0 && block.ptrs()[k] != nullptr) {
+                if (form_words.empty()) form_words.assign(block.dtypes(), block.dtypes() + na);
+                form_words[static_cast<std::size_t>(k)] = static_cast<const mojolearn_strided *>(block.ptrs()[k])->dtype;
+                form_dtypes = form_words.data();
+            }
+        }
         check(mojolearn_function_call_form(id_, values.size(), values.keys(), values.kinds(), values.numbers(),
                                            values.integers(), values.texts(), values.tuples(), values.handles(), na,
-                                           block.keys(), block.ranks(), block.shapes(), block.dtypes(),
+                                           block.keys(), block.ranks(), block.shapes(), form_dtypes,
                                            out_ranks.data(), out_shapes.data(), out_dtypes.data(), out_forms.data()),
               "function_call_form");
         Outputs result;
@@ -5916,6 +5931,22 @@ private:
             for (std::size_t k = 0; k < n && visible == nullptr; ++k) {  // the few visible outputs, once per field
                 Outputs::Entry &e = result.entries_[k];
                 if (e.kind != MOJOLEARN_OUTPUT_KIND_SCALAR && dsts[k] == nullptr && e.name == field.name) visible = &e;
+            }
+            if (visible == nullptr && field.array.dtype() == MOJOLEARN_DTYPE_I64 && field.array.size() == 1) {
+                // a HANDLE output (a scalar the manifest names a handle) keeps the EXACT int64 word of its RESULT
+                // field, as the C program reads it, never the double of the values buffer: a handle is its index plus
+                // its generation << 32, and one above 2^53 does not survive a float64 (first_word reads it)
+                for (const OutputForm &form : forms_) {  // small-loop(the function's output forms, a handful)
+                    if (!form.handle || field.name != form.name) continue;
+                    for (std::size_t k = 0; k < n && visible == nullptr; ++k) {  // the few visible outputs
+                        Outputs::Entry &e = result.entries_[k];
+                        if (e.kind == MOJOLEARN_OUTPUT_KIND_SCALAR && e.name == field.name) visible = &e;
+                    }
+                }
+                if (visible != nullptr) {
+                    visible->array = std::move(field.array);
+                    continue;
+                }
             }
             if (visible == nullptr) {
                 if (by_key < n) {
