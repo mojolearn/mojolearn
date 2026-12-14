@@ -85,6 +85,10 @@ def main : IO UInt32 := do
   check "text value" (has (lineOf rec_ "value name") ["kind=TEXT", "text=hi"])
   check "bool value" (has (lineOf rec_ "value flag") ["kind=BOOL"])
   check "none value" (has (lineOf rec_ "value nothing") ["kind=NONE"])
+  -- a record given as a named value goes over as ONE TREE (its RECORD node, then its fields), never refused here: the
+  -- core refuses it outside digest's value (src/capi/mojolearn_core_capi.mojo `_c_named_into`)
+  let recRec ← echo #[] #[("obj", .record "Point" #[("x", .int 1)])]
+  check "a record value goes as a TREE" (has (lineOf recRec "value obj") ["kind=TREE", "nodes=?26,tx,i1"])
   -- each READ case on its own: an exception is that case's FAIL, the others still run (lane w20-forms: the second run
   -- died on the first exception)
   let case (name : String) (act : IO Bool) : IO Unit := do
