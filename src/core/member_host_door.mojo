@@ -1123,8 +1123,17 @@ def _cw_key_is(value: SchemaValue, key: Int, table: MemberLabels, c: Int, coded:
         k = class_weight_text_key(value.keys[key], spelled, is_whole, ok)
         if not ok:
             return False
-        if is_whole and not coded and table.dtype == MEMBER_I64:
-            return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table.address())[c] == spelled
+        if is_whole:
+            # audit w64a-keys-runner: a whole key compares as the integer it spells, never as its rounded double
+            # ("9007199254740993" named the code / float class 2^53 through Float64(whole) == 2^53)
+            if coded:
+                return spelled == Int64(c)
+            if table.dtype == MEMBER_I64:
+                return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table.address())[c] == spelled
+            var f = spelled.cast[DType.float64]()
+            if not (f >= -9223372036854775808.0 and f < 9223372036854775808.0) or f.cast[DType.int64]() != spelled:
+                return False  # the integer is no double exactly: no float class equals it
+            return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=table.address())[c] == f
     else:
         k = value.numbers[key]
     if coded:

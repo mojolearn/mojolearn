@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Typed class-weight validation and existing Float64-to-Float32 publication."""
 from std.math import isfinite
-from std.collections.string import atof
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
@@ -10,45 +9,114 @@ def class_weight_text_key(text: String, mut whole: Int64, mut is_whole: Bool, mu
     """The number a class_weight dict's TEXT key spells, for a fit whose classes are NUMBERS (lane w64-r-classweight,
     wave54 C1). R's only map is a named list or vector, a MATLAB struct's field names and a Julia Dict{String} key are
     text too, so `class_weight = list("0" = 1, "1" = 2)` reaches the core with the keys "0" and "1": the key names the
-    numeric class whose number it spells ("3" names 3 and 3.0, as the numeric key 3 does), admitted here once for every
-    language. An optional sign then decimal digits is an exact integer (`is_whole`, `whole`: an int64 class compares
-    exactly, past 2^53 too); any other spelling of a decimal or exponent number is read by the stdlib's correctly
-    rounded `atof`. `ok` is False for a text that spells no number: it names no class (scikit-learn's absent-key words
-    when a class is then left unweighted). Text classes keep exact text matching (the caller never asks then). One
-    pass over a key's few bytes; called once per (key, class) pair of a fit given a text-keyed dict only."""
+    numeric class whose number it spells ("3", "+3", "3.0", "3e0" name 3 and 3.0, as the numeric key 3 does), admitted
+    here once for every language. Audit w64a-keys-runner: the key is read EXACTLY, never rounded, so it names a class
+    only when its decimal value IS that class's value: the grammar is [+-] digits [. digits] [(e|E) [+-] digits] (at
+    least one mantissa digit; no space, no hex, no 'nan' / 'inf', nothing else); a whole value of int64's range is
+    `whole` (`is_whole`; an int64 class compares exactly, past 2^53 too; a float class only when it is that integer
+    exactly); a fractional value is returned only when it is a double exactly (its decimal mantissa divisible by 5^d, d
+    its decimal places, and the quotient below 2^53), else it names no class (was: the stdlib's `atof`, whose rounded
+    value matched a class the key does not spell, e.g. "4503599627370497.5" named 4503599627370498). `ok` is False for a
+    text that spells no number or no exact value: it names no class (scikit-learn's absent-key words when a class is
+    then left unweighted). Text classes keep exact text matching (the caller never asks then). One pass over a key's
+    few bytes; called once per (key, class) pair of a fit given a text-keyed dict only."""
     ok = False
     is_whole = False
     whole = 0
     var b = text.as_bytes()
     var n = len(b)
-    if n == 0:
-        return 0.0
-    var negative = b[0] == 45
-    var lo = 1 if (b[0] == 43 or b[0] == 45) else 0
-    if lo == n:
-        return 0.0
-    var digits_only = True
-    for i in range(lo, n):  # small-loop(one key's bytes)
+    var i = 0
+    var negative = False
+    if i < n and (b[i] == 43 or b[i] == 45):  # + -
+        negative = b[i] == 45
+        i += 1
+    var mant = UInt64(0)  # the significant digits (leading zeros dropped, trailing zeros held in `zeros`)
+    var sig = 0  # digits folded into `mant`
+    var zeros = 0  # zeros after the last nonzero digit, not folded
+    var digits = 0  # mantissa digits read
+    var places = 0  # digits after the point
+    var point = False
+    while i < n:  # small-loop(one key's mantissa bytes)
         var c = b[i]
-        if c >= 48 and c <= 57:
+        if c == 46:  # .
+            if point:
+                return 0.0
+            point = True
+            i += 1
             continue
-        digits_only = False
-        if not (c == 46 or c == 101 or c == 69 or c == 43 or c == 45):  # . e E + -: atof's number spellings
+        if c < 48 or c > 57:
+            break
+        digits += 1
+        if point:
+            places += 1
+        if c == 48:
+            if sig > 0:
+                zeros += 1
+        else:
+            if sig + zeros + 1 > 19:  # past 19 significant digits: no int64 and no exact double spelled this way
+                return 0.0
+            for _ in range(zeros):  # small-loop(the held zeros, at most 18)
+                mant = mant * 10
+            mant = mant * 10 + UInt64(Int(c) - 48)
+            sig += zeros + 1
+            zeros = 0
+        i += 1
+    if digits == 0:
+        return 0.0
+    var e10 = 0
+    if i < n and (b[i] == 101 or b[i] == 69):  # e E
+        i += 1
+        var e_negative = False
+        if i < n and (b[i] == 43 or b[i] == 45):
+            e_negative = b[i] == 45
+            i += 1
+        var e_digits = 0
+        while i < n and b[i] >= 48 and b[i] <= 57:  # small-loop(one key's exponent bytes)
+            if e10 < 100000:  # past it the value is no int64 and no exact double either way
+                e10 = e10 * 10 + (Int(b[i]) - 48)
+            e_digits += 1
+            i += 1
+        if e_digits == 0:
             return 0.0
-    if digits_only and n - lo <= 18:  # 18 digits: below int64's bound, no overflow
-        var v = Int64(0)
-        for i in range(lo, n):  # small-loop(one key's digits)
-            v = v * 10 + Int64(Int(b[i]) - 48)
-        whole = -v if negative else v
+        if e_negative:
+            e10 = -e10
+    if i != n:
+        return 0.0
+    if mant == 0:
         is_whole = True
         ok = True
-        return Float64(whole)
-    try:
-        var value = atof(text)
-        ok = True
-        return value
-    except:
         return 0.0
+    e10 += zeros - places  # value = mant * 10^e10
+    if e10 >= 0:
+        var v = mant
+        for _ in range(e10):  # small-loop(the exponent: at most 19 rounds before the int64 bound stops it)
+            if v > UInt64(922337203685477580):  # v * 10 would pass int64's largest value
+                return 0.0
+            v = v * 10
+        if v > UInt64(9223372036854775807):
+            return 0.0
+        whole = v.cast[DType.int64]()
+        if negative:
+            whole = -whole
+        is_whole = True
+        ok = True
+        return whole.cast[DType.float64]()
+    var d = -e10
+    if d > 27:  # 5^28 exceeds any 19-digit mantissa: not a double exactly
+        return 0.0
+    var p5 = UInt64(1)
+    for _ in range(d):  # small-loop(the decimal places, at most 27)
+        p5 = p5 * 5
+    if mant % p5 != 0:
+        return 0.0
+    var q = mant // p5
+    if q >= UInt64(9007199254740992):  # past 2^53: not a double exactly
+        return 0.0
+    var value = q.cast[DType.float64]()
+    for _ in range(d):  # small-loop(the decimal places: an exact halving each)
+        value = value * 0.5
+    ok = True
+    return -value if negative else value
 
 
 def class_weight_kind(kind: Int) raises:

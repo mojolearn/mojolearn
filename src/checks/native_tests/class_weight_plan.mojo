@@ -10,7 +10,8 @@ the door's MULTIPLY against `sample_weight`) and checks the row words the fit re
 and unit over its 8-row fixture; the three families share this pipeline, their scalar and dictionary admission and
 the fitted `classes_` stay in Python) and `test_rf_class_weight.py::test_balanced_and_partial_mapping` (40 rows,
 codes stored by `tools/py2mojo_native_fixtures_b4.py`). The public tests compare two fits; the fits read nothing of
-the class weights but these row words, so the words are what is asserted here, bit for bit.
+the class weights but these row words, so the words are what is asserted here, bit for bit. `test_text_key` (audit
+w64a-keys-runner): the exact reading of a class_weight dict's text key (core/class_weight_plan.mojo `class_weight_text_key`).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_i32
@@ -27,7 +28,7 @@ from core.admitted_cast_elements import admitted_cast_elements
 from core.class_weight_plan import class_weight_rows_plan
 from core.class_weight_plan import (
     ClassWeightInputs, class_weight_kind, class_weight_value,
-    class_weight_all_one, class_weight_plan,
+    class_weight_all_one, class_weight_plan, class_weight_text_key,
 )
 
 comptime CLASS_WEIGHT_PLAN_FIXTURES = 24
@@ -234,6 +235,41 @@ def test_refusals() raises:
 
 def test_scalar_contract() raises:
     check_cases("scalar_contract", 4, scalar_contract)
+
+
+# audit w64a-keys-runner (wave54 C1): a class_weight TEXT key is read exactly or names nothing. Each row: the key, ok,
+# is_whole, the int64 it spells, the double it spells. Fail-proof: read the key with a rounding parser (atof), and
+# "4503599627370497.5" spells 4503599627370498.0, "9007199254740993" a whole that a float class 2^53 equals.
+def text_key(unit: Int) raises:
+    var keys: List[String] = [
+        "3", "+3", "-3", "3.0", "3e0", "30e-1", "0.5", "-0", ".5", "9223372036854775807",
+        "", " 3", "0x3", "nan", "inf", "1e", ".", "1.0000000000000001", "4503599627370497.5", "9223372036854775808",
+        "1e19", "0.1", "1.5e1", "3a",
+    ]
+    var oks: List[Bool] = [
+        True, True, True, True, True, True, True, True, True, True,
+        False, False, False, False, False, False, False, False, False, False,
+        False, False, True, False,
+    ]
+    var wholes: List[Bool] = [
+        True, True, True, True, True, True, False, True, False, True,
+        False, False, False, False, False, False, False, False, False, False,
+        False, False, True, False,
+    ]
+    var ints: List[Int64] = [3, 3, -3, 3, 3, 3, 0, 0, 0, 9223372036854775807, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 15, 0]
+    var spelled = Int64(0)
+    var is_whole = False
+    var ok = False
+    var value = class_weight_text_key(keys[unit], spelled, is_whole, ok)
+    require(ok == oks[unit] and is_whole == wholes[unit], "key \"" + keys[unit] + "\": ok / whole")
+    if is_whole:
+        require(spelled == ints[unit], "key \"" + keys[unit] + "\": its integer")
+    elif ok:
+        require(value == 0.5, "key \"" + keys[unit] + "\": its exact double")
+
+
+def test_text_key() raises:
+    check_cases("text_key", 24, text_key)
 
 
 def main() raises:
