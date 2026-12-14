@@ -1760,9 +1760,21 @@ static void load_one(const char *path) {
                         path, GLUE_RECORD_VERSION);
                 break;
             }
-            if (n >= 6 && strtoll(fs[5], NULL, 10) != (long long)MOJOLEARN_SCHEMA_HASH) {
-                fprintf(stderr, "glue stand-in: %s was recorded from schema %s, this header is of %lld: record again\n",
-                        path, fs[5], (long long)MOJOLEARN_SCHEMA_HASH);
+            /* (audit w120a: a record of another schema or another index base is a FAILED run, not a warning: its calls
+             * are another header's or another base's. load_one runs under the lock: the line is written here, not by
+             * report_line, which takes it) */
+            const char *stale = NULL;
+            if (n >= 6 && strtoll(fs[5], NULL, 10) != (long long)MOJOLEARN_SCHEMA_HASH) stale = "schema";
+            else if (n >= 8 && strtoll(fs[7], NULL, 10) != (long long)g_index_base) stale = "index base";
+            if (stale != NULL) {
+                fprintf(stderr, "glue: MISMATCH the record %s is of another %s (schema %s, base %s; this stand-in: "
+                        "schema %lld, base %lld): record again (tools/ops/glue_record.sh)\n", path, stale, fs[5],
+                        n >= 8 ? fs[7] : "?", (long long)MOJOLEARN_SCHEMA_HASH, (long long)g_index_base);
+                if (g_report != NULL) {
+                    fprintf(g_report, "MISMATCH\tthe record %s is of another %s\n", path, stale);
+                    fflush(g_report);
+                }
+                g_mismatches++;
             }
             continue;
         }
