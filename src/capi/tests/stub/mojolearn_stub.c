@@ -46,8 +46,22 @@
  *   stub.labels   outputs fixed (TEXT rank 1 "cat", "dog", word 14 MOJOLEARN_TEXT_FIXED: a fixed-width text array) and
  *                 objects (TEXT rank 1 "cat", "dog", word 14 -1: objects)
  *   stub.last     output call: the record of the last ESTIMATOR call (mojolearn_member_call_named; TEXT rank 0; this
- *                 call's own record is not kept, and no function call replaces it), so a language without
+ *                 call's own record is not kept; of the function calls only a schema function's replaces it), so a language without
  *                 stub_last_call reads what an estimator's fit sent (lane w39-owners)
+ *   stub.form     output call: the record of the last SIZING call (mojolearn_function_call_form: "form <path>", then
+ *                 per array "array <key> rank=<r> shape=<..> dtype=<low byte of its word>[ strided=1]"; its own sizing
+ *                 call is not kept), so a test checks that each array's real rank, shape and element dtype reached it
+ *   stub.big_state output model: one NEW state of class KMeans whose handle is above 2^54: its exact int64 word in the
+ *                 RESULT field "model", its double (another handle, never live) in `values`
+ *   stub.counts   outputs live and double_frees (SCALAR): the live states and the frees of a handle that was not live
+ *   SCHEMA FUNCTIONS  the typed entries the forms test calls, one per distinct signature shape (plan.py forms_cases,
+ *                 written by tools/ops/gen_capi_stub.py --schema into the generated companion file): answered by their
+ *                 real path and array names, their outputs canned (a scalar 1.0; any other kept in the RESULT as
+ *                 1, 2, ... at rank 1 or 2); the call's record is kept for stub.last as well
+ *   RECORD FORMS  a FLOAT / BOOL value adds "bits=<16 hex digits>" (a NaN's payload, -0.0); a DICT value and a TREE
+ *                 whose root is a dict add "map=<key>=<value>;..." (each "n:<number>" or "t:<text>"), a TREE
+ *                 "nodes=" (one item per node); a fit's y marked MOJOLEARN_LAYOUT_Y_MATRIX is recorded rank 2 (n x 1);
+ *                 mojolearn_member_free of a handle that is not live is counted (stub_double_frees)
  *   FIT          (lane w39-owners) every class's method "fit" is a plain fit taking X, y and sample weights
  *                (mojolearn_estimator_method / _method_output); mojolearn_member_call_named records "member op=<op>",
  *                then X, y and sample_weight as arrays (a plain vector of weights_len, or a described array with its
@@ -66,8 +80,10 @@
  * MOJOLEARN_CORE_ABI_VERSION and MOJOLEARN_SCHEMA_HASH, the values every generated adapter compares at load.
  *
  * WHAT THE STUB CANNOT CATCH: anything the core computes or decides (an estimator's numbers, a refusal's words and
- * order, dtype admission, the routes, the verify, thread and lock behaviour of the real tables, GPU columns). Those stay
- * with the conformance cases (src/capi/tests/conformance.cases) replayed by every adapter over the real library.
+ * order, dtype admission, the routes, the verify, thread and lock behaviour of the real tables, GPU columns). Those are
+ * verify's, and the conformance cases' (src/capi/tests/conformance.cases) replayed over the real library by the C
+ * program (src/capi/tests/capi_smoke.c, function_smoke.c) and the Mojo adapter; the adapters' own end-to-end replays
+ * are deleted: this stub's forms test is each adapter's test.
  *
  * Threads: the tables below take one mutex; the refusal text is per thread (as the core keeps it). Lifetimes: a RESULT's
  * bytes live until mojolearn_result_free (the addresses mojolearn_result_read hands out stay valid until then).
@@ -304,6 +320,23 @@ static size_t g_last_len = 0;
 /* (lane w39-owners) the record of the last ESTIMATOR call (mojolearn_member_call_named), answered by stub.last */
 static char *g_member = NULL;
 static size_t g_member_len = 0;
+/* the record of the last SIZING call (mojolearn_function_call_form: each array's key, rank, shape and dtype word as the
+ * call received them), answered by stub.form; stub.form's own sizing call does not replace it */
+static char *g_form = NULL;
+static size_t g_form_len = 0;
+/* the frees of a handle that was not live (mojolearn_member_free) */
+static int64_t g_double_frees = 0;
+
+static void keep_text(char **slot, size_t *slot_len, const sbuf *rec) {
+    pthread_mutex_lock(&g_lock);
+    free(*slot);
+    *slot = (char *)malloc(rec->n + 1);
+    if (*slot == NULL) abort();
+    memcpy(*slot, rec->p ? rec->p : "", rec->n);
+    (*slot)[rec->n] = 0;
+    *slot_len = rec->n;
+    pthread_mutex_unlock(&g_lock);
+}
 
 static void keep_last(sbuf *rec) {
     pthread_mutex_lock(&g_lock);
@@ -490,6 +523,127 @@ static const char *kind_name(int64_t k) {
     }
 }
 
+/* THE MAPPING OF A DICT OR A TREE'S DICT ROOT, one form for both encodings, so a test checks a dictionary's keys and
+ * values whatever encoding its adapter chose: " map=" then "<key>=<value>;" per entry, each "n:<number>" (an INT, FLOAT
+ * or BOOL; %.17g) or "t:<text>" (a TEXT), "?" for anything else. A dictionary of numeric keys is "n:" keys; one whose
+ * values are all numbers has no "t:" value (a text-valued DICT names its values after "\x1e"). */
+static void map_number(sbuf *rec, double v) { sb_add(rec, "n:%.17g", v); }
+
+static void map_text(sbuf *rec, const char *s, size_t n) {
+    sb_raw(rec, "t:", 2);
+    sb_text(rec, s, n);
+}
+
+static void describe_dict_map(sbuf *rec, int64_t n, const char *text, const double *tuple) {
+    sb_add(rec, " map=");
+    if (n <= 0) return;
+    if (text == NULL) {
+        /* numeric keys: tuple holds the n keys then the n values */
+        for (int64_t k = 0; k < n && tuple != NULL; ++k) {
+            map_number(rec, tuple[k]);
+            sb_raw(rec, "=", 1);
+            map_number(rec, tuple[n + k]);
+            sb_raw(rec, ";", 1);
+        }
+        return;
+    }
+    const char *values = strchr(text, '\x1e');
+    const char *key = text;
+    const char *val = values != NULL ? values + 1 : NULL;
+    for (int64_t k = 0; k < n; ++k) {
+        const char *key_end = key;
+        while (*key_end && *key_end != '\x1f' && *key_end != '\x1e') ++key_end;
+        map_text(rec, key, (size_t)(key_end - key));
+        sb_raw(rec, "=", 1);
+        const char *val_end = val;
+        if (val != NULL) {
+            while (*val_end && *val_end != '\x1f') ++val_end;
+        }
+        if (val != NULL && val_end > val) {
+            map_text(rec, val, (size_t)(val_end - val));
+        } else if (tuple != NULL) {
+            map_number(rec, tuple[k]);
+        } else {
+            sb_raw(rec, "?", 1);
+        }
+        sb_raw(rec, ";", 1);
+        key = *key_end == '\x1f' ? key_end + 1 : key_end;
+        if (val != NULL) val = *val_end == '\x1f' ? val_end + 1 : val_end;
+    }
+}
+
+/* A TREE value (capi/mojolearn_core.h MOJOLEARN_VALUE_TREE: n nodes pre-order, 2 words each, n doubles, n texts back to
+ * back): " nodes=" one item per node ("i<int>", "f<float>", "b<0|1>", "t<text>", "n" None, "e<handle>", "L<count>"
+ * list, "T<count>" tuple, "D<count>" dict, "A<item>" array, "?<kind>"), and for a DICT root of leaves its " map=". */
+static void describe_tree(sbuf *rec, int64_t n, const int64_t *w, const double *d, const char *t) {
+    if (n <= 0 || w == NULL) return;
+    if (n > 4096) n = 4096;
+    size_t *off = (size_t *)calloc((size_t)n, sizeof(size_t));
+    if (off == NULL) abort();
+    size_t at = 0;
+    for (int64_t j = 0; j < n; ++j) {
+        off[j] = at;
+        int64_t kind = w[2 * j] & 255;
+        if (t == NULL) continue;
+        if (kind == MOJOLEARN_VALUE_TEXT && w[2 * j + 1] > 0) {
+            at += (size_t)(w[2 * j + 1] - 1) + 1;
+        } else {
+            at += strlen(t + at) + 1;
+        }
+    }
+    sb_add(rec, " nodes=");
+    for (int64_t j = 0; j < n; ++j) {
+        int64_t kind = w[2 * j] & 255;
+        int64_t count = w[2 * j] >> 8;
+        if (j) sb_raw(rec, ",", 1);
+        double v = d != NULL ? d[j] : 0.0;
+        switch (kind) {
+        case MOJOLEARN_VALUE_INT: sb_add(rec, "i%lld", (long long)w[2 * j + 1]); break;
+        case MOJOLEARN_VALUE_FLOAT: sb_add(rec, "f%.17g", v); break;
+        case MOJOLEARN_VALUE_BOOL: sb_add(rec, "b%d", v != 0.0); break;
+        case MOJOLEARN_VALUE_TEXT:
+            sb_raw(rec, "t", 1);
+            if (t != NULL) {
+                size_t len = w[2 * j + 1] > 0 ? (size_t)(w[2 * j + 1] - 1) : strlen(t + off[j]);
+                sb_text(rec, t + off[j], len);
+            }
+            break;
+        case MOJOLEARN_VALUE_NONE: sb_raw(rec, "n", 1); break;
+        case MOJOLEARN_VALUE_ESTIMATOR: sb_add(rec, "e%lld", (long long)w[2 * j + 1]); break;
+        case MOJOLEARN_TREE_LIST: sb_add(rec, "L%lld", (long long)count); break;
+        case MOJOLEARN_TREE_TUPLE: sb_add(rec, "T%lld", (long long)count); break;
+        case MOJOLEARN_TREE_DICT: sb_add(rec, "D%lld", (long long)count); break;
+        case MOJOLEARN_TREE_ARRAY: sb_add(rec, "A%lld", (long long)w[2 * j + 1]); break;
+        default: sb_add(rec, "?%lld", (long long)kind); break;
+        }
+    }
+    if ((w[0] & 255) == MOJOLEARN_TREE_DICT) {
+        int64_t entries = w[0] >> 8;
+        sb_add(rec, " map=");
+        for (int64_t e = 0; e < entries && 2 + 2 * e < n + 1; ++e) {
+            int64_t parts[2] = {1 + 2 * e, 2 + 2 * e};
+            for (int p = 0; p < 2; ++p) {
+                int64_t j = parts[p];
+                if (j >= n) break;
+                int64_t kind = w[2 * j] & 255;
+                double v = d != NULL ? d[j] : 0.0;
+                if (kind == MOJOLEARN_VALUE_INT) {
+                    map_number(rec, (double)w[2 * j + 1]);
+                } else if (kind == MOJOLEARN_VALUE_FLOAT || kind == MOJOLEARN_VALUE_BOOL) {
+                    map_number(rec, v);
+                } else if (kind == MOJOLEARN_VALUE_TEXT && t != NULL) {
+                    size_t len = w[2 * j + 1] > 0 ? (size_t)(w[2 * j + 1] - 1) : strlen(t + off[j]);
+                    map_text(rec, t + off[j], len);
+                } else {
+                    sb_raw(rec, "?", 1);
+                }
+                sb_raw(rec, p == 0 ? "=" : ";", 1);
+            }
+        }
+    }
+    free(off);
+}
+
 /* the flag bits a value kind word may carry (STRIDED 64, BOOLS 128, LENT 256, BASE1 512, UNTYPED 1024) */
 #define STUB_KIND_FLAGS (MOJOLEARN_VALUE_STRIDED | MOJOLEARN_VALUE_BOOLS | MOJOLEARN_VALUE_LENT | MOJOLEARN_VALUE_BASE1 | \
                          MOJOLEARN_VALUE_UNTYPED)
@@ -510,9 +664,13 @@ static void describe_value(sbuf *rec, int64_t i, const char *const *keys, const 
     case MOJOLEARN_VALUE_INT:
         sb_add(rec, " integer=%lld", (long long)(integers != NULL ? integer : (int64_t)number));
         break;
-    case MOJOLEARN_VALUE_FLOAT: case MOJOLEARN_VALUE_BOOL:
-        sb_add(rec, " number=%.17g", number);
+    case MOJOLEARN_VALUE_FLOAT: case MOJOLEARN_VALUE_BOOL: {
+        /* the number and its 64 bits (a NaN's payload and sign, -0.0, which %.17g does not tell apart) */
+        uint64_t bits = 0;
+        memcpy(&bits, &number, sizeof bits);
+        sb_add(rec, " number=%.17g bits=%016llx", number, (unsigned long long)bits);
         break;
+    }
     case MOJOLEARN_VALUE_TEXT: case MOJOLEARN_VALUE_CALLABLE: case MOJOLEARN_VALUE_OBJECT:
         sb_add(rec, " text=");
         if (text != NULL) sb_text(rec, text, strlen(text));
@@ -576,6 +734,14 @@ static void describe_value(sbuf *rec, int64_t i, const char *const *keys, const 
         if (text != NULL) {
             sb_add(rec, " keys=");
             sb_text(rec, text, strlen(text));
+        }
+        describe_dict_map(rec, integer, text, tuples != NULL ? tuples[i] : NULL);
+        break;
+    case MOJOLEARN_VALUE_TREE:
+        sb_add(rec, " count=%lld", (long long)integer);
+        if (handles != NULL && handles[i] != NULL) {
+            describe_tree(rec, integer, (const int64_t *)(intptr_t)handles[i], tuples != NULL ? tuples[i] : NULL,
+                          text);
         }
         break;
     default:
@@ -1280,14 +1446,26 @@ static void state_clear(sstate *st) {
     st->live = 0;
 }
 
-static int64_t state_new(const char *cls) {
+/* A new state's handle, (generation << 32) | (slot + 1): every handle is above 2^32. `high`: a generation of at least
+ * 2^22, so the handle is above 2^54 and no float64 holds it exactly (stub.big_state: a handle read through a double is
+ * another handle, refused as not live). */
+static int64_t state_new_gen(const char *cls, int high) {
     pthread_mutex_lock(&g_lock);
     for (int64_t s = 0; s < STUB_STATES; ++s) {
+        /* (a high handle's slot word is never a multiple of 4: above 2^54 a double's step is 4, so such a handle would
+         * survive a float64 by chance) */
+        if (high && ((s + 1) & 3) == 0) continue;
         if (!g_states[s].live) {
             sstate *st = &g_states[s];
             st->live = 1;
             st->gen = (st->gen + 1) & 0x3fffffff;
             if (st->gen == 0) st->gen = 1;
+            if (high) {
+                st->gen |= (uint32_t)1 << 22;
+            } else {
+                st->gen &= ~((uint32_t)1 << 22);  /* (an ordinary handle stays below 2^53 in a reused slot) */
+                if (st->gen == 0) st->gen = 1;
+            }
             snprintf(st->cls, sizeof st->cls, "%s", cls);
             st->np = 0;
             int64_t h = ((int64_t)st->gen << 32) | (s + 1);
@@ -1298,6 +1476,8 @@ static int64_t state_new(const char *cls) {
     pthread_mutex_unlock(&g_lock);
     return 0;
 }
+
+static int64_t state_new(const char *cls) { return state_new_gen(cls, 0); }
 
 /* The number of live stub states (a test reads it to check every state it was given is freed once). */
 int64_t stub_live_states(void) {
@@ -1408,9 +1588,23 @@ int64_t mojolearn_member_free(int64_t family, int64_t state) {
     if (state == 0) return 0;
     pthread_mutex_lock(&g_lock);
     sstate *st = state_at(state);
-    if (st != NULL) state_clear(st);
+    if (st != NULL) {
+        state_clear(st);
+    } else {
+        /* a handle freed twice, or one this library never made: answered 0 as the core answers it, and COUNTED, so a
+         * test reads that every handle it was given is freed exactly once (stub_double_frees, stub.counts) */
+        g_double_frees++;
+    }
     pthread_mutex_unlock(&g_lock);
     return 0;
+}
+
+/* The frees of a handle that was not live (a second free, or a handle never made): every adapter frees once. */
+int64_t stub_double_frees(void) {
+    pthread_mutex_lock(&g_lock);
+    int64_t n = g_double_frees;
+    pthread_mutex_unlock(&g_lock);
+    return n;
 }
 
 int64_t mojolearn_member_held(int64_t state, int64_t *held) {
@@ -1503,7 +1697,13 @@ int64_t mojolearn_member_call_named(int64_t family, int64_t state, int64_t op,
     const int64_t ys[2] = {y_rows, y_cols};
     const int64_t ws[1] = {weights_len};
     if (x != NULL) describe_array(&rec, "X", x, 2, xs, x_dtype);
-    if (y != NULL) describe_array(&rec, "y", y, y_cols > 1 ? 2 : 1, ys, y_dtype);
+    if (y != NULL) {
+        /* a dense y of one column marked MOJOLEARN_LAYOUT_Y_MATRIX is an (n, 1) MATRIX (header: the word shares 4096
+         * with MOJOLEARN_X_TABLE, which is x's): recorded rank 2, "n x 1", and told from a vector [n], rank 1 */
+        int y_matrix = !(y_dtype & MOJOLEARN_LAYOUT_STRIDED) && (y_dtype & MOJOLEARN_LAYOUT_Y_MATRIX);
+        describe_array(&rec, "y", y, (y_matrix || y_cols > 1) ? 2 : 1, ys,
+                       y_matrix ? (y_dtype & ~(int64_t)MOJOLEARN_LAYOUT_Y_MATRIX) : y_dtype);
+    }
     if (weights != NULL) describe_array(&rec, "sample_weight", weights, 1, ws, weights_dtype);
     for (int64_t i = 0; i < n_keywords; ++i) {
         describe_value(&rec, i, keywords, kinds, numbers, integers, texts, tuples, handles);
@@ -1714,6 +1914,7 @@ typedef struct {
     const char *name;
     int64_t kind, dtype, rank, form;
     int64_t ext[2];
+    int64_t answer_rank;  /* a schema function's RESULT output: the rank of its canned field (1 or 2) */
 } sout;
 
 typedef struct {
@@ -1721,7 +1922,25 @@ typedef struct {
     int n_arrays;
     int n_outputs;
     const sout *outs;
+    const char *const *array_names;  /* NULL: the stub's own "a", "b" */
+    const int64_t *array_optional;   /* NULL: every one optional */
+    int schema;                      /* a function of the schema's (the generated table): its call is recorded for stub.last */
 } sfunc;
+
+static const char *const STUB_ARRAY_NAMES[] = {"a", "b"};
+
+/* THE SCHEMA'S FUNCTIONS (the typed entries the forms test calls): the generated companion file
+ * (tools/ops/gen_capi_stub.py --schema, from capi/mojolearn_api.json by adapter_templates/plan.py `forms_cases`)
+ * answers these, ONE function per distinct signature shape; the stub answers each by its real path, with its real
+ * array names, and its declared outputs in canned forms: a scalar 1.0 (MOJOLEARN_CALL_FORM_SCALAR), any other output
+ * kept in the RESULT (MOJOLEARN_CALL_FORM_RESULT) as 1, 2, ... of its dtype at rank 1 ([2]) or 2 ([2, 2]). It computes
+ * nothing; the call's record is kept for stub.last. */
+int64_t stub_schema_count(void);
+const char *stub_schema_path(int64_t f);
+int64_t stub_schema_n_arrays(int64_t f);
+const char *stub_schema_array(int64_t f, int64_t k, int64_t *optional);
+int64_t stub_schema_n_outputs(int64_t f);
+const char *stub_schema_output(int64_t f, int64_t k, int64_t *kind, int64_t *dtype, int64_t *rank);
 
 #define K_SCALAR MOJOLEARN_OUTPUT_KIND_SCALAR
 #define K_ARRAY MOJOLEARN_OUTPUT_KIND_ARRAY
@@ -1762,26 +1981,96 @@ static const sout OUT_BYTES[] = {{"items", K_DATA, MOJOLEARN_DTYPE_U8, -1, F_RES
 static const sout OUT_LABELS[] = {{"fixed", K_DATA, MOJOLEARN_DTYPE_TEXT, -1, F_RES, {0, 0}},
                                   {"objects", K_DATA, MOJOLEARN_DTYPE_TEXT, -1, F_RES, {0, 0}}};
 
+/* stub.form: the record of the last sizing call (mojolearn_function_call_form), not replaced by its own */
+static const sout OUT_FORM[] = {{"call", K_DATA, MOJOLEARN_DTYPE_TEXT, -1, F_RES, {0, 0}}};
+/* stub.big_state: a NEW state of class KMeans whose handle is above 2^54 (no float64 holds it): its exact int64 word in
+ * the RESULT field "model", its double (another handle) in `values` */
+static const sout OUT_BIG_STATE[] = {{"model", K_SCALAR, MOJOLEARN_DTYPE_I64, 0, F_SCALAR, {0, 0}}};
+/* stub.counts: the live states and the frees of a handle that was not live (stub_live_states, stub_double_frees) */
+static const sout OUT_COUNTS[] = {{"live", K_SCALAR, MOJOLEARN_DTYPE_I64, 0, F_SCALAR, {0, 0}},
+                                  {"double_frees", K_SCALAR, MOJOLEARN_DTYPE_I64, 0, F_SCALAR, {0, 0}}};
+
 #define N_OF(a) ((int)(sizeof(a) / sizeof((a)[0])))
 enum { FN_ECHO, FN_DTYPES, FN_RANKS, FN_SPARSE, FN_NESTED, FN_STATE, FN_WARN, FN_REFUSE, FN_BYTES, FN_LABELS, FN_LAST,
-       FN_COUNT };
+       FN_FORM, FN_BIG_STATE, FN_COUNTS, FN_COUNT };
 static const sfunc FUNCS[FN_COUNT] = {
-    {"stub.echo", 2, N_OF(OUT_ECHO), OUT_ECHO},         {"stub.dtypes", 0, N_OF(OUT_DTYPES), OUT_DTYPES},
-    {"stub.ranks", 0, N_OF(OUT_RANKS), OUT_RANKS},      {"stub.sparse", 0, N_OF(OUT_SPARSE), OUT_SPARSE},
-    {"stub.nested", 0, N_OF(OUT_NESTED), OUT_NESTED},   {"stub.state", 0, N_OF(OUT_STATE), OUT_STATE},
-    {"stub.warn", 0, N_OF(OUT_WARN), OUT_WARN},         {"stub.refuse", 0, N_OF(OUT_REFUSE), OUT_REFUSE},
-    {"stub.bytes", 0, N_OF(OUT_BYTES), OUT_BYTES},      {"stub.labels", 0, N_OF(OUT_LABELS), OUT_LABELS},
-    {"stub.last", 0, N_OF(OUT_LAST), OUT_LAST},
+    {"stub.echo", 2, N_OF(OUT_ECHO), OUT_ECHO, NULL, NULL, 0},
+    {"stub.dtypes", 0, N_OF(OUT_DTYPES), OUT_DTYPES, NULL, NULL, 0},
+    {"stub.ranks", 0, N_OF(OUT_RANKS), OUT_RANKS, NULL, NULL, 0},
+    {"stub.sparse", 0, N_OF(OUT_SPARSE), OUT_SPARSE, NULL, NULL, 0},
+    {"stub.nested", 0, N_OF(OUT_NESTED), OUT_NESTED, NULL, NULL, 0},
+    {"stub.state", 0, N_OF(OUT_STATE), OUT_STATE, NULL, NULL, 0},
+    {"stub.warn", 0, N_OF(OUT_WARN), OUT_WARN, NULL, NULL, 0},
+    {"stub.refuse", 0, N_OF(OUT_REFUSE), OUT_REFUSE, NULL, NULL, 0},
+    {"stub.bytes", 0, N_OF(OUT_BYTES), OUT_BYTES, NULL, NULL, 0},
+    {"stub.labels", 0, N_OF(OUT_LABELS), OUT_LABELS, NULL, NULL, 0},
+    {"stub.last", 0, N_OF(OUT_LAST), OUT_LAST, NULL, NULL, 0},
+    {"stub.form", 0, N_OF(OUT_FORM), OUT_FORM, NULL, NULL, 0},
+    {"stub.big_state", 0, N_OF(OUT_BIG_STATE), OUT_BIG_STATE, NULL, NULL, 0},
+    {"stub.counts", 0, N_OF(OUT_COUNTS), OUT_COUNTS, NULL, NULL, 0},
 };
 
-static const sfunc *func_at(int64_t id) { return (id >= 0 && id < FN_COUNT) ? &FUNCS[id] : NULL; }
+/* the schema's functions, built once from the generated table (ids FN_COUNT ..) */
+static sfunc *g_schema = NULL;
+static int64_t g_schema_n = 0;
+static pthread_once_t g_schema_once = PTHREAD_ONCE_INIT;
 
-static int64_t bad_function(int64_t id) {
-    return stub_fail(2, "mojolearn core C API: function %lld is not a function of this library (0 .. %d)", (long long)id,
-                     FN_COUNT - 1);
+static void schema_build(void) {
+    int64_t n = stub_schema_count();
+    if (n <= 0) return;
+    sfunc *t = (sfunc *)calloc((size_t)n, sizeof(sfunc));
+    if (t == NULL) abort();
+    for (int64_t f = 0; f < n; ++f) {
+        int64_t na = stub_schema_n_arrays(f), no = stub_schema_n_outputs(f);
+        const char **names = (const char **)calloc((size_t)(na > 0 ? na : 1), sizeof(char *));
+        int64_t *optional = (int64_t *)calloc((size_t)(na > 0 ? na : 1), sizeof(int64_t));
+        sout *outs = (sout *)calloc((size_t)(no > 0 ? no : 1), sizeof(sout));
+        if (names == NULL || optional == NULL || outs == NULL) abort();
+        for (int64_t k = 0; k < na; ++k) names[k] = stub_schema_array(f, k, &optional[k]);
+        for (int64_t k = 0; k < no; ++k) {
+            int64_t kind = 0, dtype = 0, rank = 0;
+            outs[k].name = stub_schema_output(f, k, &kind, &dtype, &rank);
+            outs[k].kind = kind;
+            outs[k].dtype = dtype;
+            if (kind == K_SCALAR) {
+                outs[k].rank = 0;
+                outs[k].form = F_SCALAR;
+            } else {
+                outs[k].rank = -1;  /* data-sized: read from the RESULT by name */
+                outs[k].form = F_RES;
+                outs[k].answer_rank = rank == 2 ? 2 : 1;
+            }
+        }
+        t[f].path = stub_schema_path(f);
+        t[f].n_arrays = (int)na;
+        t[f].n_outputs = (int)no;
+        t[f].outs = outs;
+        t[f].array_names = names;
+        t[f].array_optional = optional;
+        t[f].schema = 1;
+    }
+    g_schema = t;
+    g_schema_n = n;
 }
 
-int64_t mojolearn_function_count(void) { return FN_COUNT; }
+static int64_t func_total(void) {
+    pthread_once(&g_schema_once, schema_build);
+    return FN_COUNT + g_schema_n;
+}
+
+static const sfunc *func_at(int64_t id) {
+    int64_t total = func_total();
+    if (id >= 0 && id < FN_COUNT) return &FUNCS[id];
+    if (id >= FN_COUNT && id < total) return &g_schema[id - FN_COUNT];
+    return NULL;
+}
+
+static int64_t bad_function(int64_t id) {
+    return stub_fail(2, "mojolearn core C API: function %lld is not a function of this library (0 .. %lld)",
+                     (long long)id, (long long)(func_total() - 1));
+}
+
+int64_t mojolearn_function_count(void) { return func_total(); }
 
 int64_t mojolearn_function_name(int64_t index, char *buf, int64_t cap, int64_t *length) {
     const sfunc *f = func_at(index);
@@ -1791,15 +2080,15 @@ int64_t mojolearn_function_name(int64_t index, char *buf, int64_t cap, int64_t *
 
 int64_t mojolearn_function_find(const char *name, int64_t *function) {
     if (name == NULL || function == NULL) return stub_fail(2, "mojolearn_function_find: name and function must not be NULL");
-    for (int64_t i = 0; i < FN_COUNT; ++i) {
-        if (strcmp(FUNCS[i].path, name) == 0) {
+    int64_t total = func_total();
+    for (int64_t i = 0; i < total; ++i) {
+        if (strcmp(func_at(i)->path, name) == 0) {
             *function = i;
             return 0;
         }
     }
-    return stub_fail(1, "NotImplementedError: mojolearn stub library: no function '%s' (the stub answers stub.echo, "
-                        "stub.dtypes, stub.ranks, stub.sparse, stub.nested, stub.state, stub.warn, stub.refuse, "
-                        "stub.bytes, stub.labels and stub.last)", name);
+    return stub_fail(1, "NotImplementedError: mojolearn stub library: no function '%s' (the stub answers its own "
+                        "stub.* functions and the schema functions the forms test calls)", name);
 }
 
 int64_t mojolearn_function_describe(int64_t function, int64_t *n_params, int64_t *n_arrays, int64_t *n_outputs,
@@ -1822,13 +2111,13 @@ int64_t mojolearn_function_array(int64_t function, int64_t index, char *name_buf
     if (index < 0 || index >= f->n_arrays) {
         return stub_fail(2, "mojolearn_function_array: index %lld is not an array of %s", (long long)index, f->path);
     }
-    const char *name = index == 0 ? "a" : "b";
+    const char *name = f->array_names != NULL ? f->array_names[index] : STUB_ARRAY_NAMES[index];
     if (dtypes != NULL) *dtypes = 0x7fffffff;
     if (rank != NULL) *rank = MOJOLEARN_FUNCTION_RANK_ANY;
-    if (optional != NULL) *optional = 1;
-    if (name_buf != NULL && cap > 1) {
-        name_buf[0] = name[0];
-        name_buf[1] = 0;
+    if (optional != NULL) *optional = f->array_optional != NULL ? f->array_optional[index] : 1;
+    size_t n = strlen(name);
+    if (name_buf != NULL && cap > (int64_t)n) {
+        memcpy(name_buf, name, n + 1);
     }
     return 0;
 }
@@ -1890,9 +2179,27 @@ int64_t mojolearn_function_call_form(int64_t function, int64_t n, const char *co
                                      const int64_t *const *shapes, const int64_t *array_dtypes, int64_t *dst_ranks,
                                      int64_t *dst_shapes, int64_t *dst_dtypes, int64_t *dst_forms) {
     (void)n; (void)keys; (void)kinds; (void)numbers; (void)integers; (void)texts; (void)tuples; (void)handles;
-    (void)n_arrays; (void)array_keys; (void)ranks; (void)shapes; (void)array_dtypes;
     const sfunc *f = func_at(function);
     if (f == NULL) return bad_function(function);
+    if (function != FN_FORM) {
+        /* THE SIZING CALL'S RECORD (stub.form): the call takes no data, so each array is its key, rank, extents and the
+         * dtype word as given; "dtype=" names the word's low byte (a bare MOJOLEARN_LAYOUT_STRIDED word reads F32:
+         * the core cannot read a descriptor here), "strided=1" marks the bit */
+        sbuf rec = {0};
+        sb_add(&rec, "form %s\n", f->path);
+        for (int64_t i = 0; i < n_arrays; ++i) {
+            int64_t r = ranks != NULL ? ranks[i] : 0;
+            int64_t word = array_dtypes != NULL ? array_dtypes[i] : -1;
+            static const int64_t no_shape[8] = {0};
+            const int64_t *ext = (shapes != NULL && shapes[i] != NULL) ? shapes[i] : no_shape;
+            sb_add(&rec, "array %s", array_keys != NULL && array_keys[i] != NULL ? array_keys[i] : "");
+            describe_shape(&rec, r < 0 ? 0 : (r > 8 ? 8 : r), ext);
+            sb_add(&rec, " dtype=%s%s\n", word >= 0 ? dtype_name(word & 255) : "NONE",
+                   (word >= 0 && (word & MOJOLEARN_LAYOUT_STRIDED)) ? " strided=1" : "");
+        }
+        keep_text(&g_form, &g_form_len, &rec);
+        free(rec.p);
+    }
     if (f->n_outputs > 0 && (dst_ranks == NULL || dst_shapes == NULL || dst_dtypes == NULL || dst_forms == NULL)) {
         return stub_fail(2, "mojolearn_function_call_form: dst_ranks, dst_shapes, dst_dtypes and dst_forms must not be NULL");
     }
@@ -2037,8 +2344,44 @@ static int64_t answer(int64_t id, fieldlist *L, int64_t n, const char *const *ke
         fl_texts(L, "objects", labels, 2, 0);
         return 0;
     }
-    default:
-        return bad_function(id);
+    case FN_FORM: {
+        pthread_mutex_lock(&g_lock);
+        size_t n_form = g_form_len;
+        char *copy = (char *)malloc(n_form + 1);
+        if (copy == NULL) abort();
+        memcpy(copy, g_form ? g_form : "", n_form);
+        pthread_mutex_unlock(&g_lock);
+        fl_text1(L, "call", copy, n_form);
+        free(copy);
+        return 0;
+    }
+    case FN_BIG_STATE:
+    case FN_COUNTS:
+        return 0;  /* (their scalars are written by the call: the handle's exact word is added there) */
+    default: {
+        const sfunc *f = func_at(id);
+        if (f == NULL || !f->schema) return bad_function(id);
+        /* a schema function: each RESULT output its canned 1, 2, ... of its dtype (F64 where the dtype has no
+         * element size) at its answer rank; a TEXT output the texts "a", "b" */
+        for (int k = 0; k < f->n_outputs; ++k) {
+            const sout *o = &f->outs[k];
+            if (o->form != F_RES) continue;
+            const int64_t ext[2] = {2, 2};
+            int64_t count = o->answer_rank == 2 ? 4 : 2;
+            if (o->dtype == MOJOLEARN_DTYPE_TEXT) {
+                const char *texts[] = {"a", "b"};
+                fl_texts(L, o->name, texts, 2, 0);
+                continue;
+            }
+            int64_t dt = elem_bytes(o->dtype) > 0 ? o->dtype : MOJOLEARN_DTYPE_F64;
+            int64_t item = elem_bytes(dt);
+            unsigned char buf[4 * 16];
+            memset(buf, 0, sizeof buf);
+            for (int64_t i = 0; i < count; ++i) put_elem(buf + i * item, dt, (double)(i + 1), i + 1, 1);
+            fl_add(L, o->name, dt, o->answer_rank, ext, buf, count * item);
+        }
+        return 0;
+    }
     }
 }
 
@@ -2067,12 +2410,28 @@ int64_t mojolearn_function_call(int64_t function, int64_t n, const char *const *
     }
     for (int64_t i = 0; i < n; ++i) describe_value(&rec, i, keys, kinds, numbers, integers, texts, tuples, handles);
     if (function != FN_LAST) keep_last(&rec);  /* stub.last answers the record before it */
+    /* a schema function's call (a typed entry) is kept for stub.last too, as an estimator call is */
+    if (f->schema) keep_text(&g_member, &g_member_len, &rec);
+    int64_t big_handle = 0;  /* stub.big_state's new handle: its exact word is a RESULT field too */
     /* the DST outputs and the scalars */
     int64_t slot = 0;
     for (int k = 0; k < f->n_outputs; ++k) {
         const sout *o = &f->outs[k];
         if (o->form == F_SCALAR) {
             double v = function == FN_RANKS ? 1.5 : 1.0;
+            if (function == FN_COUNTS) v = (double)(k == 0 ? stub_live_states() : stub_double_frees());
+            if (function == FN_BIG_STATE) {
+                if (values == NULL || slot >= n_values) {
+                    slot++;
+                    continue;
+                }
+                big_handle = state_new_gen("KMeans", 1);
+                if (big_handle == 0) {
+                    free(rec.p);
+                    return stub_fail(1, "MemoryError: the stub's state table is full");
+                }
+                v = (double)big_handle;  /* inexact above 2^53: another handle */
+            }
             if (function == FN_STATE) {
                 /* THE CORE'S NEW-STATE OUTPUT (lane w22-tools): a SCALAR int64 word, the handle in `values` (the
                  * manifest's handle_family names the output: lm_corpus.prepare's corpus, compute_propensity_score's
@@ -2131,6 +2490,9 @@ int64_t mojolearn_function_call(int64_t function, int64_t n, const char *const *
         fl_free(&L);
         return rc;
     }
+    /* the new handle's EXACT int64 word, as the core keeps a handle output in the RESULT (the double in `values` is
+     * another handle above 2^53) */
+    if (big_handle != 0) fl_scalar_i64(&L, "model", big_handle);
     /* a DST output given no dst is KEPT IN THE RESULT (the header: "dsts[k] NULL: kept in the RESULT"; n_dst 0 keeps
      * every one), the same values 1, 2, ... row-major a dst gets (lane w20-forms: the first run's mojo unit, which gives
      * no dsts, found no "r2": the stub's gap) */
