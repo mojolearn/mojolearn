@@ -122,7 +122,10 @@ def tsne_init_y0(
     if mode == TSNE_INIT_RANDOM:
         for t in range(k * n):
             var z = _splitmix(seed + UInt64(t + 1) * UInt64(0x9E3779B97F4A7C15))
-            var u = Float64(z >> 11) * Float64(1.1102230246251565e-16)  # 2^-53
+            # 2^-53; lane w102-census-rest (2026-12-14, census cpc1-0022 LINE :126, fused 1/0 into `u - 0.5`): a 53-bit
+            # integer times a power of two is exact, so the word is the same fused or not; pinned so the census
+            # needs no allow entry. Bits unchanged.
+            var u = identical_mul64(Float64(z >> 11), Float64(1.1102230246251565e-16))
             out.append(Float32(identical_mul64(u - Float64(0.5), Float64(1e-4))))
             if k == 1:
                 out.append(Float32(0.0))
