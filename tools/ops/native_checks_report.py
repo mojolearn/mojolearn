@@ -33,6 +33,7 @@ Result file format (written by both runners; `key: value` header lines, then the
     failed_cases: 1
     skipped: 0
     maxrss_kb: 3145728          (optional; the GPU job records it from /usr/bin/time -v)
+    not_asserted: <line>        (optional; the first `NOT ASSERTED on this build` line the check printed)
     --- first error ---
     <grep -m5 -B2 -A8 'error:|FAIL' of the check's log>
 
@@ -57,6 +58,11 @@ _LOCATION = re.compile(r"(?:[\w./-]+\.(?:mojo|🔥|py|c|h|cpp)):\d+(?::\d+)?")
 _NUMBER = re.compile(r"\b0x[0-9a-fA-F]+\b|\b\d+\b")
 # The TestSuite summary (std.testing, Mojo 1.2.0): `Summary [ 0.010 ] 3 tests run: 2 passed , 1 failed , 0 skipped`
 _SUITE_LINE = re.compile(r"^Summary \[ *[\d.]+ *\] (\d+) tests run: (\d+) passed , (\d+) failed , (\d+) skipped", re.M)
+# AN ASSERTION A BUILD CANNOT MAKE (audit w72a-w25, 2026-12-14): a check that skips one of its assertions on this build
+# prints a line holding this phrase (checks/native_tests/w25_pipeline.mojo, its hand-off counters in the unit front);
+# the result keeps the first such line (`not_asserted:`) and SUMMARY.md names it on the check's row and in a note, so
+# a pass never reads as the whole proof.
+NOT_ASSERTED = "NOT ASSERTED on this build"
 # TestSuite check files live in checks/native_tests/ and, for the older standalone checks other checks import from
 # there, at the top of checks/ (lane ts-b9, 2026-11-22). One name in two directories is refused. tests/native/ holds
 # the native checks that import a Python adapter module (an image root's publication): checks/ is the core's own test
@@ -141,7 +147,7 @@ def parse_result(path: Path) -> dict:
     """One results/<check>.txt as a dict: task (the check name), rc (int or None), seconds, maxrss_kb, cases,
     failed_cases, skipped, error (block text), first_error."""
     head, _, block = path.read_text(errors="replace").partition(_ERROR_HEADER)
-    out: dict = {"task": path.stem, "reused": ""}
+    out: dict = {"task": path.stem, "reused": "", "not_asserted": ""}
     out.update({k: None for k in _INT_KEYS})
     for line in head.splitlines():
         key, sep, value = line.partition(":")
@@ -159,6 +165,8 @@ def parse_result(path: Path) -> dict:
             # a verdict carried for an unchanged verdict key (the evidence table, tools/ops/verdict_table.py plan):
             # `<sha> <date>` it really ran at; its rc and counts are that run's
             out["reused"] = value
+        elif key == "not_asserted":
+            out["not_asserted"] = value
     out["error"] = block.strip("\n")
     out["first_error"] = first_error(out["error"], out["rc"])
     return out
@@ -235,6 +243,10 @@ def summarize(results: list[dict], planned: list[str] | None = None, notes: list
     if disk:
         notes.append(f"DISK: {len(disk)} checks stopped on the machine's full disk (not run, not a check failure; they "
                      f"run again in the next job): {', '.join(r['task'] for r in disk)}")
+    partial = [r for r in results if r.get("not_asserted")]
+    if partial:
+        notes.append(f"NOT ASSERTED: {len(partial)} checks skipped an assertion this build cannot make (named on their "
+                     f"rows): {', '.join(r['task'] for r in partial)}")
     lines += [f"- {n}" for n in notes]
     if notes:
         lines.append("")
@@ -248,6 +260,8 @@ def summarize(results: list[dict], planned: list[str] | None = None, notes: list
         msg = r["first_error"].replace("|", "\\|")[:200]
         if disk_full(r):
             msg = "DISK FULL (not run): " + msg
+        elif r.get("not_asserted") and not failed(r):
+            msg = r["not_asserted"].replace("|", "\\|")[:200]
         if r.get("reused"):
             # never read as a fresh run: the verdict and the sha it really ran at
             msg = f"reused from {r['reused'][:40]}" + (f": {msg}" if msg else "")
@@ -346,6 +360,9 @@ def _cmd_result(a) -> int:
     if a.maxrss_kb:
         head.append(f"maxrss_kb: {a.maxrss_kb}")
     lines = log.splitlines()
+    skipped_proof = next((ln.strip() for ln in lines if NOT_ASSERTED in ln), "")
+    if skipped_proof:
+        head.append(f"not_asserted: {skipped_proof[:300]}")
     picks: list[int] = []
     for i, line in enumerate(lines):
         if "error:" in line or line.lstrip().startswith(("FAIL", "CRASHED")):
