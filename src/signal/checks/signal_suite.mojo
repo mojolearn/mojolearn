@@ -721,7 +721,11 @@ def _design_run(kind: Int, var x: List[Float64], n_out: Int, ints: List[Int], fl
         _ = words^
         require(status[0] == hs[0], "design kind " + String(kind) + ": device vs host status")
         for i in range(n_out):  # every output word
-            require(y[i] == hy[i], "design kind " + String(kind) + ": device vs host word " + String(i))
+            if y[i] != hy[i]:
+                # both words, so the log shows which value departs (lane w70-signal)
+                raise Error("design kind " + String(kind) + " form " + String(ints[4]) + ": device vs host word "
+                            + String(i) + ": device " + hex(y[i]) + " (" + String(bitcast[DType.float64](y[i]))
+                            + ") host " + hex(hy[i]) + " (" + String(bitcast[DType.float64](hy[i])) + ")")
     require(status[0] == 0, "design kind " + String(kind) + ": status " + String(status[0]))
     _ = len(x)
     return y^
@@ -756,6 +760,11 @@ def check_design_programs() raises:
     var nsec = len(sos) // 6
     var iints: List[Int] = [3, BT_BANDPASS, FT_CHEBY1, 0, IIR_SOS]
     var ifl: List[Float64] = [1.0, 0.0]
+    # the same design as zeros, poles and gain first (lane w70-signal): on the GPU build a device / host difference
+    # here is in the prototype, the band transform or the bilinear step; one that appears only in the sos form below
+    # is in zpk2sos (cplxreal, the pairing, the sections)
+    var zpk_ints: List[Int] = [3, BT_BANDPASS, FT_CHEBY1, 0, IIR_ZPK]
+    _ = _design_run(DS_IIR, band.copy(), iir_out_words(3, IIR_ZPK), zpk_ints, ifl)
     var gs = _design_run(DS_IIR, band.copy(), iir_out_words(3, IIR_SOS), iints, ifl)
     require(Int(gs[1]) == nsec, "sos program sections")
     for i in range(6 * nsec):  # the sections' words
