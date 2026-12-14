@@ -1987,8 +1987,9 @@ static char *replace_all(const char *s, const char *from, const char *to) {
  * matching assignment gives it and is bound when one is left; the call is answered from the first match (the caller
  * holds the lock). */
 #define TWIN_MAX 8
-#define TWIN_TRIES 20000
-#define TWIN_HEADS 256
+#define TWIN_TRIES 200000   /* (was 20,000: a composite of two default states, LogisticRegression x GaussianNB, has
+                             * as many assignments as their twins' product; every one is a hash lookup) */
+#define TWIN_HEADS 4096   /* (the matching chains of one construction kept, heads_add; a case late in the record is still among them) */
 
 /* THE TWINS OF A CONSTRUCTION'S ARGUMENTS (Go glue test, second execution: set_params on a VotingClassifier, an
  * IterativeImputer of a Ridge state, a conformal regressor of a held estimator; 3 lines, and the cases' later calls).
@@ -2781,15 +2782,15 @@ void go_new_state(glue_call *c, const char *name, int64_t *p) {
     char *v = rec_out(c, name);
     if (v != NULL && v[0] == 'S') {
         /* the twins: every symbol the chain of this very construction answered, not bound yet */
-        int64_t cands[256];
-        int from[256];   /* the heads index each candidate came from (-1: the one chain) */
+        static int64_t cands[TWIN_HEADS];   /* (under the lock) */
+        static int from[TWIN_HEADS];   /* the heads index each candidate came from (-1: the one chain) */
         int n = 0;
         LOCK();
         /* (a construction of unbound twin arguments: the chains of every assignment that matched, heads_add) */
         int nchains = c->nheads > 1 ? c->nheads : 1;
         for (int h = 0; h < nchains; ++h) {
             glue_entry *chain = c->nheads > 1 ? c->heads[h] : c->head;
-            for (glue_entry *e = chain; e != NULL && n < 256; e = e->next) {
+            for (glue_entry *e = chain; e != NULL && n < TWIN_HEADS; e = e->next) {
                 char *w = outs_get(e->outs, name);
                 if (w != NULL && w[0] == 'S') {
                     int64_t sym = strtoll(w + 1, NULL, 10);
