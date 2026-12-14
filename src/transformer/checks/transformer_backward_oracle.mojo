@@ -170,8 +170,33 @@ from transformer.checks.transformer_fixture import (
 from transformer.checks.transformer_oracle import (
     RopeTable,
     TransformerStages,
-    refuse_nonfinite,
 )
+from core.host_lanes import all_finite
+
+
+def refuse_nonfinite_d_residual2(d_out: List[Float32], block: Int = -1) raises:
+    """The backward's refusal of a non-finite incoming gradient (DEVIATION
+    1423), in the ONE text every column gives: "transformer: NaN or infinity
+    in d_residual2 at flat index N REFUSED" (`block` >= 0: "d_residual2 of
+    block K", the byte LM's layer). Tested BY BITS (Metal flushes compare
+    operands, row 49); N is the first non-finite word.
+
+    Audit lane w80a-xfmr: the GPU column's usual backward refuses from a
+    deferred device scan that reads back the index and not the word, so it
+    cannot say NaN or infinity without a second readback; the host column and
+    the GPU's traced path named the class. One combined wording on every
+    column and path (autograd/rules_transformer.mojo, autograd/rules_lm.mojo,
+    autograd/kernels/transformer.mojo `bwd_refuse_nonfinite_d_out`), so the
+    refusal a user sees is the same text whichever column ran."""
+    if all_finite(d_out):
+        return
+    for i in range(len(d_out)):  # small-loop(only on a refused gradient: the first non-finite word)
+        var au = bitcast[DType.uint32](d_out[i]) & UInt32(0x7FFFFFFF)
+        if au >= UInt32(0x7F800000):
+            var where = String("d_residual2")
+            if block >= 0:
+                where = String("d_residual2 of block ") + String(block)
+            raise Error(String("transformer: NaN or infinity in ") + where + " at flat index " + String(i) + " REFUSED")
 
 
 # ===========================================================================
@@ -1285,8 +1310,14 @@ def transformer_block_backward_oracle(
     pos0: Int,
     rope: RopeTable,
     window: Int = 0,
+    block: Int = -1,
 ) raises -> TransformerBackwardStages:
     """The gradient of ONE `LlamaDecoderLayer.forward` call, stage by stage.
+
+    `block` (audit lane w80a-xfmr): the layer a model's backward names in the
+    non-finite `d_residual2` refusal (`refuse_nonfinite_d_residual2`; the byte
+    LM's layer index, as the GPU column's byte LM backward names it); -1, a
+    lone block, names none.
 
     `window` is the forward's sliding window (0 = full causal). It decides
     only the KEY SPAN `S` the forward's attention stages were recorded at
@@ -1409,8 +1440,11 @@ def transformer_block_backward_oracle(
     #
     # **A GRADIENT IS EXACTLY WHERE NaNs APPEAR IN PRACTICE**, which makes
     # this refusal more likely to fire than the forward's and makes the
-    # named error worth more.
-    refuse_nonfinite("d_residual2", d_out)
+    # named error worth more. Audit lane w80a-xfmr: the one text of every
+    # column ("NaN or infinity", `refuse_nonfinite_d_residual2`); was
+    # `refuse_nonfinite("d_residual2", d_out)`, which named the class, as the
+    # GPU column's usual (deferred-scan) path cannot without a readback.
+    refuse_nonfinite_d_residual2(d_out, block)
     var hton = host_block_timing_on()
     var htk = Int(perf_counter_ns())
 

@@ -869,11 +869,11 @@ def llama_decoder_layer_backward_autograd(
         ex.sync()
         var bad = scan.result_after_sync()
         if bad >= 0:
-            # lane w80-xfmr: the host column's prefix and words around the class ("transformer: ... in d_residual2 at
-            # flat index N REFUSED"); the deferred scan does not read the word back, so it cannot say NaN or infinity
+            # lane w80-xfmr / audit w80a-xfmr: the one text of every column and path (the host column's
+            # transformer_backward_oracle.mojo `refuse_nonfinite_d_residual2`, and `bwd_refuse_nonfinite_d_out` below)
             raise Error(String("transformer: NaN or infinity in d_residual2 at flat index ") + String(bad) + " REFUSED")
     else:
-        # the hand walk's synchronous refusal, word for word (NaN vs infinity)
+        # the hand walk's synchronous refusal, before any card is recorded (the same text as the deferred scan above)
         bwd_refuse_nonfinite_d_out(ctx, d_out)
         var ex = DeviceExec(ctx)
         _layer_backward_tape(ctx, ex, bst, fwd, w, cos_tab, sin_tab, x_dev, d_out, b, l, pos0,

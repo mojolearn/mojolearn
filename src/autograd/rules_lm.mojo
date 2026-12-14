@@ -536,7 +536,9 @@ def byte_backward_autograd(
         var bad = scans[i].result_after_sync()
         if bad >= 0:
             raise Error(
-                String("transformer backward: NaN or infinity in d_residual2 of block ") + String(scan_layers[i])
+                # audit lane w80a-xfmr: the host column's words (transformer_backward_oracle.mojo
+                # `refuse_nonfinite_d_residual2`, block=layer); was the "transformer backward: " prefix
+                String("transformer: NaN or infinity in d_residual2 of block ") + String(scan_layers[i])
                 + " at flat index " + String(bad) + " REFUSED"
             )
     if raised:

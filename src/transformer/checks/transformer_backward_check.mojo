@@ -3019,6 +3019,18 @@ def clause_e(ctx: DeviceContext, k: Int) raises:
                 + " device refusal does not NAME d_residual2: "
                 + dmsg
             )
+        # audit lane w80a-xfmr: ONE text on both columns, the combined class
+        # (the GPU's untraced path reads back the index only, so no column
+        # names NaN or infinity apart); was a NaN / infinity text on the host
+        # and the traced device path and "NaN or infinity" on the untraced one.
+        var one = String("transformer: NaN or infinity in d_residual2 at flat index ")
+        if hmsg.find(one) < 0 or hmsg != dmsg:
+            raise Error(
+                String("transformer_backward_check: CLAUSE (e) FAILED. The")
+                + " columns refuse a non-finite d_residual2 in other words"
+                + " (want both '" + one + "N REFUSED'): host '" + hmsg
+                + "', device '" + dmsg + "'"
+            )
         var recs = read_trace_lines(path)
         if len(recs) != 0:
             raise Error(
