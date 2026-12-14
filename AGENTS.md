@@ -993,9 +993,12 @@ LONG TIME"; "maybe the full ad hoc is also done at the release only"; "per chang
 ### Experiments
 
 - Every experiment is a `-D MOJOLEARN_<AREA>_FAST_<NAME>` define, default off, measured by an A/B on the box.
-- A winner (faster, quality equal) becomes the default with a `_OFF` define and a code comment citing the A/B
-  numbers. A loser (slower, noise, quality or semantics change) never reaches main: delete its code from the lane
-  before merging; it stays recoverable at the lane's recorded sha.
+- **The faster arm, with quality maintained, is the default (Andrew, 2026-12-14: "do not prefer a to b ... do what
+  is faster while maintaining quality").** An A/B is decided by the measured time and the quality measured IN THE
+  SAME RUN, and by nothing else: neither arm is preferred for being the old path or the new one, and no rule about
+  which arm "should" win enters the verdict. The arm that wins becomes the default with a `_OFF` define and a code
+  comment citing the A/B numbers. The arm that loses (slower, or quality or semantics down) never reaches main: its
+  code is deleted from the lane before merging and stays recoverable at the lane's recorded sha.
 - Every experiment, kept or dropped, gets one row in `docs/apple-fast/EXPERIMENTS.md` (define, algorithm/dataset,
   branch@sha, A/B tag, before -> after ms, verdict, reason). Search it before writing a new experiment.
 - Experiment code may merge to main after compile evidence on one device, with untested targets and measurements

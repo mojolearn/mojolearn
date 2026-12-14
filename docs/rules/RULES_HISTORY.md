@@ -1362,3 +1362,16 @@ Replaced in AGENTS.md part 2 by "Evidence is stored once, in this repository, an
 Why it changed: that text sent a run's logs to R2 and `~/mojolearn-evidence/`, and the NVIDIA device column's results
 were kept only there (five L40S runs on 2026-12-14, none written into the repository). Andrew, 2026-12-14: the
 repository is the one home of every run's record, on every column.
+
+
+## 2026-12-14: the experiment verdict rule (replaced text, verbatim)
+
+Replaced in AGENTS.md part 5 "Experiments" by "The faster arm, with quality maintained, is the default":
+
+> - A winner (faster, quality equal) becomes the default with a `_OFF` define and a code comment citing the A/B
+>   numbers. A loser (slower, noise, quality or semantics change) never reaches main: delete its code from the lane
+>   before merging; it stays recoverable at the lane's recorded sha.
+
+Why it changed: "noise" counted as a loss, which kept the old arm whenever two arms were close, and the orchestrator
+had put a tie between the GBDT staged path and the device quantizer to Andrew as a question of which arm to prefer.
+Andrew, 2026-12-14: no arm is preferred; the faster one with quality maintained wins.
