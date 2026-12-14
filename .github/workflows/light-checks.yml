@@ -154,8 +154,9 @@ jobs:
     # lane w18-stub (2026-12-12): THE LIGHT ADAPTER TIER (tools/ops/adapter_forms.sh): the stub core library built with
     # cc from src/capi/tests/stub/mojolearn_stub.c (its exports generated from the header), then each adapter's forms
     # test over it, side by side. The free runner has the toolchains of python, go, rust and cpp; julia, r, matlab
-    # (octave), lean and mojo are not on ubuntu-latest and run where their toolchains are (the box's affected tier runs
-    # every selected adapter's forms first, tools/ops/check_tiers.py forms.txt).
+    # (octave), lean and mojo are not on ubuntu-latest and run where their toolchains are: the laptop, before every push
+    # (AGENTS.md part 5, "Runs": our own tooling's tests do not run on a rented box; the box's forms unit and
+    # check_tiers.py forms.txt went 2026-12-14, lane w131-tools-off-box).
     # Free GitHub-hosted runner only; bounded (lane w22-tools: was a 25 minute cap with adapter_forms.sh's default
     # 1800 s per adapter): the four units run side by side, each stopped at 7 minutes (rust cold, the slowest, is 1-3
     # minutes by the script's own estimate), the job at 10
