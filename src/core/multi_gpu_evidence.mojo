@@ -550,14 +550,16 @@ def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: S
         # holds the process lock (core/process_lock.mojo). A worker's joined fit holds it while it waits on the
         # Coordinator's round, which waits on every other worker, whose calls wait for that lock: two in-process
         # workers would wait on each other until the sockets time out (the same shape as the device-work gate above).
-        # No caller can run two joined workers in one process either: the form is the OS-process one. One in-process
-        # worker still runs here (the Coordinator's kind takes no lock)
+        # No caller can run two joined workers in one process either: the form is the OS-process one. `processes` is
+        # 2 .. MGPU_MAX_PROCESSES (`multi_gpu_evidence`), so THIS LOOPBACK FORM IS NOW SKIPPED ON EVERY COLUMN and the
+        # body below never runs: an OWED DELETION (this function's host-task body and the tool's `processes` unit),
+        # to be made with a run that shows the OS-process form (unit processes_os, every column) green in its place
         skip = True
         gate = String("the joined workers run in one process here, and each worker's calls go through the library's ")
         gate += "public functions, which hold the process lock for a neural session's call (core/process_lock.mojo): "
         gate += "a worker's joined fit holds it while it waits on the Coordinator's round, which waits on the other "
-        gate += "workers: run processes=1 here, or the OS-process form (tools/ops/multi_gpu_evidence.py unit "
-        gate += "processes_os: one process per worker, each its own lock)"
+        gate += "workers: the case is the OS-process form (tools/ops/multi_gpu_evidence.py unit processes_os: one "
+        gate += "process per worker, each its own lock)"
     elif host_in_region():
         gate = String("called inside a host split, whose tasks run one after another (core/host_parallel.mojo "
                       + "NESTED REGIONS): the Coordinator's run would wait on workers that never start")

@@ -30,37 +30,31 @@ the same file's function records). The lanes, their inputs and their RECORDED RE
 `gen_verify_table.py --record`, never from a failing column; the front's index holds them, so a record rebuilds the
 front only).
 
-A lane runs on THIS library's column:
-  estimator  made by name with its construct values (core/member_host_params.mojo `member_host_named_state`, the C
-             construction's body), minted into the state table and fitted on its fixture through the C fit's own
-             core steps (core/member_state_ops.mojo `member_state_fit`; the fixture handed to the fit exactly as
-             capi/tests/capi_smoke.c `case_fit_of` / `case_fit_call` hand it: the conformance case is the one
-             specification of both), its digest taken BY THE CORE'S DIGEST (core/member_digest.mojo
-             `member_digest_hex`: no second hash here), the state freed
-  function   called with its case's named values and arrays (core/function_route.mojo `function_run`, the C call's
-             body), every visible output kept, the RESULT's digest taken by core/member_digest.mojo
-             `result_digest_hex` (the C library's `mojolearn_result_digest` reads the same function), the RESULT freed
+A lane runs on THIS library's column, every step THROUGH THE EXPORTED C FUNCTIONS every adapter calls (lane
+w110-verify-c-interface, finished by lane w110f, 2026-12-14; core/verify_c.mojo, whose addresses the C root
+publishes; the list of entries and what stays internal: core/verify_run.mojo THROUGH THE C FUNCTIONS). The verify has
+ONE path: no lane runs the core's own steps.
+  estimator  made by name with its construct values (mojolearn_estimator_new_named) and fitted on its fixture
+             (mojolearn_member_fit; the fixture handed to the fit exactly as capi/tests/capi_smoke.c `case_fit_of` /
+             `case_fit_call` hand it: the conformance case is the one specification of both), its digest read through
+             mojolearn_member_digest (no second hash here), the state freed (mojolearn_member_free)
+  function   called with its case's named values and arrays (mojolearn_function_call), every visible output kept, the
+             RESULT's digest the one mojolearn_result_digest answers (core/member_digest.mojo `result_digest_hex`),
+             the RESULT freed (mojolearn_result_free)
   (lane VERIFY-COVER) a lane may also make other states first and hand them over by handle (a meta-estimator's
              nested estimators, a search's base estimator and splitter, a specification given to the estimator that
              reads it: a GP kernel to GaussianProcessRegressor, a family to GEE, a model and a sampler to MCMC, a
-             state-space model to ParticleFilter), each made through the C construction's own core steps
-             (core/member_state_ops.mojo `member_state_new_named`, its handles resolved by `member_state_nested_of`);
-             give a search its grid (core/member_host_door.mojo `member_host_grid`, mojolearn_estimator_grid's body);
-             fit through a FIT method of another name (ParticleFilter's filter) or not at all (a splitter, a copula,
-             a random stream); and digest the outputs of ONE method call (a splitter's split, a copula's
-             fit_corr_param, a meta-estimator's predict_proba) instead of the fitted state: the call runs as
-             mojolearn_member_call_named runs a call with no output buffers and a RESULT asked
-             (`member_host_call_result`), its RESULT's digest by `result_digest_hex` under "<class>.<method>"
-  THROUGH THE C FUNCTIONS (lane w110-verify-c-interface, 2026-12-14): each of the steps above is made AS A CALLER
-             MAKES IT, through the exported C function every adapter calls (mojolearn_estimator_new_named /
-             _new_with_handles, mojolearn_estimator_grid, mojolearn_member_fit, mojolearn_member_digest,
-             mojolearn_member_free, mojolearn_function_call, mojolearn_result_free; core/verify_c.mojo, whose
-             addresses the C root publishes), so a lane's digest proves the C layer's decoding and the core together;
-             the lanes whose kind still keeps the core's own steps say so, and why, in their row's text
-             (core/verify_run.mojo THROUGH THE C FUNCTIONS, `_core_why`). A generic case's lane hands y as its
-             conformance case does (`_case_y`); bits change for the generic lanes of a classifier whose fit's schema
-             y is not codes, of a non-classifier META whose fit says codes, and of the Y_PAIRS form (their references
-             read DIFFERS / OWED until the release records them)
+             state-space model to ParticleFilter), each made through mojolearn_estimator_new_with_handles; give a
+             search its grid (mojolearn_estimator_grid); fit through a FIT method of another name (ParticleFilter's
+             filter) or not at all (a splitter, a copula, a random stream); and digest the outputs of ONE method call
+             (a splitter's split, a copula's fit_corr_param, a meta-estimator's predict_proba) instead of the fitted
+             state: mojolearn_member_call_named with no output buffers and a RESULT asked, its RESULT's digest through
+             mojolearn_result_digest under "<class>.<method>"
+  BITS CHANGE (lane w110 / w110f; every column together, the rule reads the lane and the schema only): a generic
+             case's lane hands y as its conformance case does (`_case_y`): the generic lanes of a classifier whose
+             fit's schema y is not codes, of a non-classifier META whose fit says codes, and of the Y_PAIRS form; a
+             lane's fit with keyword arrays whose y has no class count (routed by the core); a get_params read lane
+             (the caller's read of each value); their references read DIFFERS / OWED until the release records them
 and its digest is compared with the lane's ONE recorded reference: in `identical` mode the same digest is expected on
 every column (CPU, Metal, sm_80, sm_89, gfx942), so a lane has one value, never one per vendor. A lane with no
 reference reports OWED, never a pass. A fast library refuses the verify whole (fast promises no identical bits).
@@ -93,6 +87,12 @@ the header's one process-wide lock is what the verify keeps for them. Inside a p
 on its thread (core/host_parallel.mojo, the nested rule); a serial lane's run parallel inside as its family does.
 (Sub-lane split-verify: a pool task asks the lane's unit with VERIFY_ASK_POOL, the serial pass with VERIFY_ASK_RUN;
 the split, the threads and the order are the same.)
+Lane w110-verify-c-interface (the lanes call the C entries; core/process_lock.mojo R1: a pool task waits for no lock):
+also left to the serial pass are a lane of a MEMBER_STATE_LOCKED kind (its entries take its state lock) and a
+resident lane (it runs whole inside its scope). A pool lane's MODEL ROUND TRIP runs after the pool, on this thread,
+one lane after another (`_outcomes_of`; core/verify_run.mojo `verify_run_roundtrip`): SERIAL BY NATURE, a load takes
+the process lock (one load at a time per process), which this thread holds; each is a save, a load and a second save
+of a few kilobytes, while the fits they follow ran on the pool.
 
 THREADS (the C entries): the verify makes, fits and frees its own states and calls functions: an adapter holds its
 process-wide lock for the call, as for any call of a kind without MOJOLEARN_GIL_FREE.
