@@ -171,6 +171,17 @@ def test_a_template_selects_its_adapter_and_a_shared_input_selects_all_ten(tmp_p
     assert adapters == list(tiers.ADAPTERS)
 
 
+def test_the_core_header_counts_and_its_data_file_alone_does_not():
+    # audit w14xa: mojolearn_core.h is generated from mojolearn_core_header.json; the header is the library's and every
+    # adapter's input, the data file only its generator's; the R glue's generator files select R
+    assert tiers.library_changed(["src/capi/mojolearn_core_header.json"]) == []
+    assert tiers.library_changed(["src/capi/mojolearn_core.h"]) == ["src/capi/mojolearn_core.h"]
+    assert tiers.select_adapters(["src/capi/mojolearn_core_header.json"], []) == {}
+    assert sorted(tiers.select_adapters(["src/capi/mojolearn_core.h"], [])) == sorted(tiers.ADAPTERS)
+    for p in ("tools/ops/adapter_templates/r_glue.py", "tools/ops/adapter_templates/r_glue.c.in"):
+        assert list(tiers.select_adapters([p], [])) == ["r"]
+
+
 def test_the_toolchain_pin_selects_every_native_check_and_the_machinery_none(tmp_path):
     # lane w26-evidence, item 6, and lane w32-tools-audit (keys depend on check inputs, compiler and flags only; box job
     # cpc1-0101 ran all 884 checks for a tooling change): the toolchain pin may move the compiler, in every key; the
