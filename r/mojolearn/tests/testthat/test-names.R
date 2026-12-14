@@ -33,3 +33,27 @@ test_that("base R's eval, names, sum, sub and local work with the package attach
   expect_true(is.function(describe))
   expect_identical(environmentName(environment(describe)), "testthat")
 })
+
+# lane w80-r-adapter (FOLLOWUPS w65-r-last2): R matches a named argument to a formal before `...` exactly or by PREFIX,
+# in the generic first, so a method keyword `mode` or `m` given to fit(est, X, y, mode = ...) took a first formal
+# `model` and the model went into `...` (set_params' cpc1-0009 failure). Every generic of the package that takes `...`,
+# and its mojolearn_model method, takes `.model` first. Fail-proof: rename one generic's first formal back to `model`.
+test_that("no method keyword can take the model formal: every generic taking ... has .model first", {
+  ns <- asNamespace("mojolearn")
+  bad <- character(0)
+  for (n in getNamespaceExports("mojolearn")) {  # driver-loop: over the package's exports
+    f <- get(n, envir = ns)
+    if (!is.function(f) || is.primitive(f) || !("..." %in% names(formals(f)))) next
+    if (!any(grepl("UseMethod", deparse(body(f)), fixed = TRUE))) next
+    m <- getS3method(n, "mojolearn_model", optional = TRUE)
+    for (g in list(f, m)) {  # driver-loop: over the generic and its method
+      if (!is.null(g) && !identical(names(formals(g))[1L], ".model")) bad <- c(bad, n)
+    }
+  }
+  expect_identical(unique(bad), character(0))
+})
+
+test_that("fit(model, X, mode = ...) hands mode to the core as the fit's keyword, never as the model", {
+  expect_error(fit(standard_scaler(), smoke_scaler_x(), mode = "zero"), "unexpected keyword argument 'mode'",
+               fixed = TRUE)
+})

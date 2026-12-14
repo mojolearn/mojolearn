@@ -134,6 +134,7 @@ from core.member_result import member_result_cut_by  # lane thin4-core (D1 d / g
 from core.member_result import member_result_per_output_list  # lane core12 (last-py N1): a per-output output's list
 from core.member_abi import MEMBER_BOOL  # lane thin2-core (row 32): a "bool" U8 output's dtype
 from core.member_schema_types import SCHEMA_VALUE_FLOAT  # lane thin4-core (D1 f): a given float parameter's field
+from core.member_schema_types import SCHEMA_DICT_NAMES  # lane w80-r-adapter: a dict of the language's names
 from core.result_store import ResultNesting  # audit runtime-decisions: the list form's "@nesting" fields
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
@@ -1106,7 +1107,11 @@ def _cw_key_is(value: SchemaValue, key: Int, table: MemberLabels, c: Int, coded:
     w64-r-classweight (wave54 C1): a TEXT key of NUMERIC classes (codes or a numeric table) names the class whose number
     it spells (core/class_weight_plan.mojo `class_weight_text_key`: "3" names 3 and 3.0, exactly for an int64 class),
     since R, MATLAB and Julia String keys carry a numeric label only as text; a text spelling no number names none
-    (was: a text key never named a numeric class, so R's class_weight = list("0" = 1) was refused in every fit)."""
+    (was: a text key never named a numeric class, so R's class_weight = list("0" = 1) was refused in every fit).
+    Lane w80-r-adapter (FOLLOWUPS w64a-keys-runner): only a dict of the language's NAMES does that (an R named list,
+    marked SCHEMA_DICT_NAMES at the boundary: core/member_schema.mojo `_tree_dict`); a text key the caller chose (a
+    Python str, a Julia String) names no numeric class, as scikit-learn's lookup: {'0': 2} on int labels 0 / 1 is its
+    absent-key refusal again (w64 had matched it). One compare per (key, class) pair, before the key's parse."""
     var k: Float64
     if len(value.keys) > 0:
         if not coded and table.is_text():
@@ -1117,6 +1122,8 @@ def _cw_key_is(value: SchemaValue, key: Int, table: MemberLabels, c: Int, coded:
             var text = String(from_utf8=span)
             _ = len(one)  # read through the span above
             return value.keys[key] == text
+        if value.integer != SCHEMA_DICT_NAMES:
+            return False  # a str key never equals a number (scikit-learn), unless it is one of R's names
         var spelled = Int64(0)
         var is_whole = False
         var ok = False
@@ -1255,6 +1262,7 @@ def _cw_tree_dicts(value: SchemaValue) raises -> List[SchemaValue]:
             raise Error("ValueError: For multi-output, class_weight should be a list of dicts, or the string "
                 + "'balanced'.")
         var entries = Int(value.exact[2 * j]) >> 8
+        var names = value.exact[2 * j + 1] == 1  # lane w80-r-adapter: an R named list's dict (SCHEMA_DICT_NAMES)
         j += 1
         var keys = List[String]()
         var nkeys = List[Float64]()
@@ -1280,6 +1288,8 @@ def _cw_tree_dicts(value: SchemaValue) raises -> List[SchemaValue]:
         if len(keys) > 0:
             d.keys = keys^
             d.numbers = weights^
+            if names:
+                d.integer = SCHEMA_DICT_NAMES
         else:
             for k in range(len(nkeys)):  # small-loop(one dict's keys, then its weights)
                 d.numbers.append(nkeys[k])
@@ -1388,11 +1398,17 @@ def _cw_stream_table(e: SchemaEstimator, readv: SchemaGiven, mut options: List[F
         var texts = len(value.keys) > 0
         var n = len(value.keys) if texts else len(value.numbers) // 2
         var first = 0 if texts else n
+        # lane w80-r-adapter: only a dict of the language's names (SCHEMA_DICT_NAMES, `_cw_key_is`'s rule) reads a text
+        # key as the number it spells; a str key the caller chose indexes no class (scikit-learn's lookup)
+        var names = value.integer == SCHEMA_DICT_NAMES
         # the keys as numbers once (a text spelling no number: -1, which indexes no class)
         var numbers = List[Float64](capacity=n)
         for key in range(n):  # small-loop(the dict's keys)
             if not texts:
                 numbers.append(value.numbers[key])
+                continue
+            if not names:
+                numbers.append(-1.0)
                 continue
             var spelled = Int64(0)
             var is_whole = False

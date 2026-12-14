@@ -50,6 +50,7 @@ from core.member_plan_cw import (  # nested-meta AUDIT H
 from core.member_abi import MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # nested-meta AUDIT H
 from core.member_plan_own import member_plan_own_words, member_plan_own_read
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT
+from core.member_schema_types import SCHEMA_DICT_NAMES  # lane w80-r-adapter
 from ensemble.ensemble_member import (
     meta_plan_mint_with, meta_plan_lend, meta_plan_clone, meta_plan_release, _plan_lookup, _PlanSlotPtr,
 )
@@ -146,9 +147,22 @@ def test_cw_codes() raises:
     # lane w64-r-classweight (wave54 C1): a str key that spells a number names that code (R's named list, a MATLAB
     # struct's fields and a Julia Dict{String} key carry a numeric label only as text). Fail-proof: count every str key
     # as naming no code in `member_plan_cw_spec` (then the absent-key words above are said).
-    var spelled = member_plan_cw_spec(_dict([2.0, 0.5], ["0", "1.0"]))
+    # lane w80-r-adapter: only a dict of the language's NAMES does (an R named list, marked SCHEMA_DICT_NAMES at the
+    # boundary); the same keys as a Python dict's str keys name no code (scikit-learn's lookup, its absent-key words).
+    # Fail-proof: drop the mark's test in `member_plan_cw_spec` (then the str dict below is matched, not refused).
+    var named = _dict([2.0, 0.5], ["0", "1.0"])
+    named.integer = SCHEMA_DICT_NAMES
+    var spelled = member_plan_cw_spec(named)
     var by_text = member_plan_cw_codes(spelled, 2, all_one)
-    require(len(by_text) == 2 and by_text[0] == 2.0 and by_text[1] == 0.5, "a str key spelling a code weighs it")
+    require(len(by_text) == 2 and by_text[0] == 2.0 and by_text[1] == 0.5, "a name spelling a code weighs it")
+    var chosen = member_plan_cw_spec(_dict([2.0, 0.5], ["0", "1.0"]))
+    said = String("")
+    try:
+        _ = member_plan_cw_codes(chosen, 2, all_one)
+    except error:
+        said = String(error)
+    require(said == "ValueError: The classes, [0, 1], are not in class_weight",
+            "a str key the caller chose names no code, even one spelling it")
 
 
 def test_cw_held() raises:

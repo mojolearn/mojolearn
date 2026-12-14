@@ -30,6 +30,14 @@ comptime SCHEMA_VALUE_ARRAY = 6            # a float64 matrix or vector: `number
                                            # vector); docs/plans/SCHEMA_READER_SPEC.md C5 (ABI 8)
 comptime SCHEMA_VALUE_DICT = 7             # a dict: text keys in `keys` and n values in `numbers`; numeric keys: `keys`
                                            # empty and `numbers` = n keys then n values (C5, ABI 8)
+# lane w80-r-adapter (FOLLOWUPS w64a-keys-runner): a text-keyed DICT whose `integer` is this word holds the caller
+# language's NAMES, not texts the caller chose: its TREE DICT node had word 2 = 1 (capi/mojolearn_core.h "A DICT
+# NODE'S KEYS"): an R named list, the only map R has, whose keys are always text. Such a
+# key that spells a number names the numeric class it spells (class_weight; core/class_weight_plan.mojo
+# `class_weight_text_key`); a text key of any other dict is a str and names only a text class, as scikit-learn's
+# `class_weight[c]` lookup (Python's {'0': 2} names no int class 0). Carried by the value's copies; the module model
+# file saves a DICT's integer word (core/archive_member_module.mojo); an ASCII word ("NamedKey") no other marker uses
+comptime SCHEMA_DICT_NAMES = Int64(0x4E616D65644B6579)
 # ---- docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3 (lane R1 READER-3, 2026-12-06; ABI 9): a nested estimator named by its
 # STATE HANDLE. `integer` the handle ((generation << 32) | (slot + 1), core/member_state_table.mojo), also
 # `handles[0]`; `nested[0]` what the handle's state is (SchemaNested, filled by the adapter that resolves the handle:

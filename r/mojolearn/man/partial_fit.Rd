@@ -5,11 +5,11 @@
 \title{One more batch of training data}
 \description{Python's partial_fit: the first call makes the model's state, every later call updates that state in place (the model returned and the model given share it). classes: a classifier's labels, on the first call.}
 \usage{
-partial_fit(model, ...)
-\method{partial_fit}{mojolearn_model}(model, X = NULL, y = NULL, classes = NULL, sample_weight = NULL, ...)
+partial_fit(.model, ...)
+\method{partial_fit}{mojolearn_model}(.model, X = NULL, y = NULL, classes = NULL, sample_weight = NULL, ...)
 }
 \arguments{
-\item{model}{a model.}
+\item{.model}{a model.}
 \item{X}{the batch, one row per sample.}
 \item{y}{the batch's targets or labels.}
 \item{classes}{every label the model will see (a classifier's first call).}

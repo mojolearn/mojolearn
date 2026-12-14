@@ -294,6 +294,17 @@ def test_a_class_weight_that_is_not_a_real_number_is_refused(family, value):
         _cw_model(family, {7: value}).fit(_CW_X, _CW_Y)
 
 
+# lane w80-r-adapter (FOLLOWUPS w64a-keys-runner): a str key is a str, as scikit-learn's `class_weight[c]` lookup reads
+# it: '7' names no int class 7, so {'7': 0.25} on labels 1 / 7 leaves both unweighted while a key names none, its
+# absent-key refusal. Only an R named list's names (the core's SCHEMA_DICT_NAMES mark) are read as the numbers they
+# spell. Fail-proof: read every text key as the number it spells (lane w64-r-classweight's rule): this fit then runs.
+@pytest.mark.parametrize("family", ["svc", "rf", "et"])
+@pytest.mark.parametrize("key", ["7", "7.0"])
+def test_a_str_key_names_no_int_class(family, key):
+    with pytest.raises(ValueError, match=r"The classes, \[1, 7\], are not in class_weight"):
+        _cw_model(family, {key: 0.25}).fit(_CW_X, _CW_Y)
+
+
 @pytest.mark.parametrize("family", ["rf", "et"])
 @pytest.mark.parametrize("mapping", [OrderedDict, defaultdict])
 def test_mapping_types_keep_the_missing_class_default(family, mapping):

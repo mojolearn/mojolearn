@@ -5,13 +5,14 @@
 \title{The estimator's default score on data}
 \description{Accuracy for a classifier; R^2 where the estimator serves it.}
 \usage{
-score(model, ...)
-\method{score}{mojolearn_model}(model, X, y = NULL, ...)
+score(.model, ...)
+\method{score}{mojolearn_model}(.model, X, y = NULL, sample_weight = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model.}
+\item{.model}{a fitted model.}
 \item{X}{the data.}
 \item{y}{the true targets or labels.}
-\item{...}{not used.}
+\item{sample_weight}{optional weights, one per row.}
+\item{...}{the method's keywords, by name.}
 }
 \value{one number.}

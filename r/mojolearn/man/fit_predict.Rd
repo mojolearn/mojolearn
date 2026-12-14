@@ -5,11 +5,11 @@
 \title{Fit, then predict the training rows in the same call}
 \description{As fit, returning the training rows' output.}
 \usage{
-fit_predict(model, ...)
-\method{fit_predict}{mojolearn_model}(model, X, y = NULL, sample_weight = NULL, ...)
+fit_predict(.model, ...)
+\method{fit_predict}{mojolearn_model}(.model, X = NULL, y = NULL, sample_weight = NULL, ...)
 }
 \arguments{
-\item{model}{an unfitted model.}
+\item{.model}{an unfitted model.}
 \item{X}{the training data.}
 \item{y}{the targets, where the estimator takes them.}
 \item{sample_weight}{optional weights, one per row.}

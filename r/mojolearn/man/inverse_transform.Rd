@@ -5,11 +5,11 @@
 \title{Map transformed data back to the original space}
 \description{Undoes a fitted transformer's transform.}
 \usage{
-inverse_transform(model, ...)
-\method{inverse_transform}{mojolearn_model}(model, X = NULL, y = NULL, ...)
+inverse_transform(.model, ...)
+\method{inverse_transform}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted transformer.}
+\item{.model}{a fitted transformer.}
 \item{X}{transformed data.}
 \item{y}{a label transformer's codes (with X NULL).}
 \item{...}{the method's keywords, by name.}
