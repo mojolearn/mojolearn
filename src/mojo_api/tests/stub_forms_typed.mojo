@@ -24,7 +24,7 @@ def last_record() raises -> String:
     return texts[0].copy()
 
 
-def typed_array(rank: Int) -> FunctionArray:
+def typed_array(rank: Int) raises -> FunctionArray:
     if rank == 2:
         var m: List[Float64] = [1.0, 2.0, 3.0, 4.0]
         return FunctionArray.f64(m^, 2, 2)
@@ -32,7 +32,7 @@ def typed_array(rank: Int) -> FunctionArray:
     return FunctionArray.f64(v^, 3, 0)
 
 
-def check(record: String, heads: List[String], parts: List[String]) -> Bool:
+def check(record: String, heads: List[String], parts: List[String]) raises -> Bool:
     # parts[k]: the parts of heads[k] joined by "|" (no part holds one); the array lines in order
     var lines = record.split("\n")
     var last = 0
@@ -47,7 +47,7 @@ def check(record: String, heads: List[String], parts: List[String]) -> Bool:
             print("  no line", heads[k], "in", record)
             return False
         var found = String(lines[at])
-        if len(parts[k]) > 0:
+        if parts[k].byte_length() > 0:
             for p in parts[k].split("|"):
                 if not (String(p) in found):
                     print("  ", found, "lacks", String(p))
