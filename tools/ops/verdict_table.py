@@ -12,10 +12,14 @@ same inputs have the same key):
                      data its literals name, the member copy it is compiled from, the flags, the compiler (never the
                      check machinery: KEYS DEPEND ON CHECK INPUTS, COMPILER AND FLAGS ONLY there); a LINKED check (it
                      imports mojo_api, so its answers are the C library's) also the library key
-  adapter <name>     each of the ten adapter suites replaying every conformance case: the blobs of every file it reads
+  adapter <name>     the two replays of every conformance case over the built library, the C program's (`c`) and the
+                     Mojo adapter's (`mojo`; tools/ops/check_tiers.py ADAPTERS): the blobs of every file it reads
                      (its own tree, its generator template, the shared value forms and ABI, the case file:
                      tools/ops/check_tiers.py ADAPTER_PATHS, TEMPLATE_ADAPTER, ALL_ADAPTERS, CASES, less
                      ADAPTER_MACHINERY, what runs them), pixi.toml and pixi.lock, and the library key
+  forms <language>   each language adapter's forms test over the stub library (tools/ops/adapter_forms.sh, the laptop's;
+                     check_tiers.FORMS_ADAPTERS), in its own file verdicts-forms.tsv (THE FORMS ROWS below): the
+                     adapter's files, its template, the shared adapter inputs, the stub library; never the core library
   verify cpu/<unit>  THE RELEASE TIER ONLY (lane w99-verify-release-only, below): the C runner's verify lanes of one
                      library unit (MOJOLEARN_VERIFY_UNITS): the unit's verify key
                      (tools/ops/capi_split.py verify_keys: its closure, the front's, its references, flags, toolchain),
@@ -96,6 +100,7 @@ file, no second copy. `add-columns` joins the release's admitted device columns;
     write --run DIR [--repo R]                        docs/tests/latest/ from a fetched job (tools/cpu_central.sh evidence)
     add-columns --sha S --column-report C=FILE ... [--repo R]   the release's admitted device columns join the table
     gate --sha S [--columns cpu,metal,cuda,ptx,hip] [--repo R]
+    forms [--run build/adapter_forms] [--repo R]       the laptop's forms run into verdicts-forms.tsv (THE FORMS ROWS)
 
 THE RELEASE (tools/release_capi.py, `check <sha> release`) reads the same table: rows proven at an earlier sha with the
 same key are carried. What still really runs at the release, once: every row with no stored verdict or a moved key,
@@ -339,6 +344,97 @@ def adapter_reads(adapter: str, path: str) -> bool:
 def adapter_key(blobs: dict, adapter: str, library: str) -> str:
     files = {p: b for p, b in blobs.items() if adapter_reads(adapter, p)}
     return key_of({"schema": KEY_SCHEMA, "kind": "adapter", "adapter": adapter, "files": files, "library": library})
+
+
+# THE FORMS ROWS (2026-12-14; Andrew: "do what you think is best": the forms test is the adapter test). Each language's
+# adapter is tested by its forms test over the stub library (tools/ops/adapter_forms.sh, on the laptop: no core
+# library, no box), one row per language, kind `forms`, in docs/tests/latest/verdicts-forms.tsv with its logs in
+# logs/forms/ (`forms --run DIR` from that run; every other column's files kept, and the CPU and device writes keep
+# these). Its KEY holds what decides its answer: the adapter's own files and its generator template, what every adapter
+# reads (check_tiers.ALL_ADAPTERS: the headers, the manifest, the generator), the stub library and its export
+# generator, the toolchain pin; never the core library (the forms test loads none) nor what runs it (FORMS_MACHINERY).
+FORMS_TABLE = "verdicts-forms.tsv"
+FORMS_LOGS = "logs/forms/"
+#: the stub library and the generator of its exports and schema table (tools/ops/gen_capi_stub.py)
+FORMS_SHARED = ("src/capi/tests/stub/", "tools/ops/gen_capi_stub.py")
+#: what runs the forms (its scheduler, the toolchain installs): in no key
+FORMS_MACHINERY = ("tools/ops/adapter_forms.sh", "tools/ops/adapter_toolchains.sh", "tools/ops/adapter_tests_job.sh")
+
+
+def forms_reads(adapter: str, path: str) -> bool:
+    """A file whose change can change ADAPTER's forms test (THE FORMS ROWS)."""
+    name = Path(path).name
+    if path in FORMS_MACHINERY:
+        return False
+    if path.startswith("tools/ops/adapter_templates/") and name in CT.TEMPLATE_ADAPTER:
+        return CT.TEMPLATE_ADAPTER[name] == adapter
+    return (CT._under(path, CT.ADAPTER_PATHS[adapter]) or CT._under(path, CT.ALL_ADAPTERS)
+            or CT._under(path, FORMS_SHARED) or path in TOOLCHAIN)
+
+
+def forms_key(blobs: dict, adapter: str) -> str:
+    files = {p: b for p, b in blobs.items() if forms_reads(adapter, p)}
+    return key_of({"schema": KEY_SCHEMA, "kind": "forms", "adapter": adapter, "files": files})
+
+
+def write_forms(repo: Path, run: Path) -> tuple[int, str]:
+    """docs/tests/latest/verdicts-forms.tsv and logs/forms/ from a forms run (tools/ops/adapter_forms.sh's output
+    directory: rc/<adapter>, seconds/<adapter>, logs/<adapter>.log), keyed at the checkout's HEAD: (0, what was
+    written) or (1, why nothing was written). Refused, every language named, unless every language of
+    check_tiers.FORMS_ADAPTERS passed (a skipped one is not a pass) and the checkout is that commit (no changed file
+    but the evidence directory's)."""
+    repo, run = Path(repo).resolve(), Path(run)
+    sha = CT.git(repo, "rev-parse", "HEAD").strip()
+    dirty = [ln[3:] for ln in CT.git(repo, "status", "--porcelain").splitlines()
+             if ln[3:] and not ln[3:].startswith(str(LATEST) + "/") and not ln[3:].startswith("build/")]
+    if dirty:
+        return 1, (f"REFUSED: the checkout differs from {sha[:12]} ({len(dirty)} files: {', '.join(dirty[:5])}): "
+                   "commit first, then run the forms")
+    blobs = tree_blobs(repo, sha)
+    date = time.strftime("%Y-%m-%d", time.gmtime())
+    rows, problems = {}, []
+    for a in CT.FORMS_ADAPTERS:
+        rc_path = run / "rc" / a
+        rc = rc_path.read_text().strip() if rc_path.is_file() else "none"
+        secs = (run / "seconds" / a).read_text().strip() if (run / "seconds" / a).is_file() else ""
+        if rc != "0":
+            problems.append(f"forms {a}: {'skipped' if rc == 'skip' else 'not run' if rc == 'none' else 'rc ' + rc}")
+            continue
+        rows[("forms", a)] = dict(kind="forms", name=a, verdict="passed", key=forms_key(blobs, a), ran_sha=sha,
+                                  ran_date=date, job="laptop", seconds=secs, log=f"{FORMS_LOGS}{a}.log",
+                                  detail="the forms test over the stub library (tools/ops/adapter_forms.sh)")
+    if problems:
+        return 1, f"REFUSED: {len(problems)} languages are not green (nothing written): " + "; ".join(problems)
+    dest = repo / LATEST
+    _remove(dest / FORMS_TABLE)
+    _remove(dest / FORMS_LOGS.rstrip("/"))
+    dropped = 0
+    for a in CT.FORMS_ADAPTERS:
+        src = run / "logs" / f"{a}.log"
+        text, n = clean_text(src.read_text(errors="replace")) if src.is_file() else ("", 0)
+        dropped += n
+        (dest / FORMS_LOGS).mkdir(parents=True, exist_ok=True)
+        (dest / f"{FORMS_LOGS}{a}.log").write_text(text)
+    write_table(dest, rows, FORMS_TABLE, sha=sha, column="forms")
+    (dest / "README.md").write_text(cpu_readme(repo, dest))
+    return 0, (f"{LATEST}/{FORMS_TABLE} written for {sha[:12]}: {len(rows)} languages, all green; {dropped} credential "
+               "lines dropped")
+
+
+def forms_section(dest: Path) -> str:
+    """README.md's part of the forms rows (THE FORMS ROWS), "" when DEST holds none."""
+    head, rows = read_table(dest, FORMS_TABLE)
+    if head.get("format") != FORMAT or not rows:
+        return ""
+    return "\n".join([
+        "## The adapters' forms tests", "",
+        f"`{FORMS_TABLE}` shows that commit `{head.get('sha', '?')}` passes the forms test of every language adapter "
+        f"({', '.join(sorted(n for _k, n in rows))}): each adapter over the stub library, no core library; the logs "
+        f"are in `{FORMS_LOGS}`.", "",
+        "- a row's key holds the adapter's files, its generator template, the headers and the manifest, the stub "
+        "library and its generator: it is carried only while all of them are unchanged",
+        "- reproduce: check out the commit, `bash tools/ops/adapter_forms.sh`, then "
+        "`python3 tools/ops/verdict_table.py forms --run build/adapter_forms`", ""])
 
 
 def library_key(units: dict) -> str:
@@ -1177,7 +1273,8 @@ def readme(sha: str, tier: str, rows: dict, elsewhere: dict[str, str] | None = N
         f"This directory shows that commit `{sha}` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for",
         "the exact code of that commit; the table is written only when every row passes, and it replaces this directory",
         "whole (older tables are not kept here).", "",
-        f"- {count['native']} native checks, {count['adapter']} language adapters replaying every conformance case"]
+        f"- {count['native']} native checks, {count['adapter']} replays of every conformance case over the built "
+        "library (the C program and the Mojo adapter; every language adapter's forms test is in verdicts-forms.tsv)"]
         + verify + [
         f"- written for: the {'release' if tier == 'release' else 'merge to main'} of `{sha}`",
         f"- the rows were proven at {len(shas)} commit{'s' if len(shas) != 1 else ''}", "",
@@ -1225,11 +1322,12 @@ def clear_cpu(dest: Path) -> None:
         return
     keep = set(device_columns_in(dest))
     for p in dest.iterdir():
-        if p.name in {column_table(c) for c in keep}:
+        # (the forms rows are kept too: THE FORMS ROWS, written from the laptop's run)
+        if p.name in {column_table(c) for c in keep} | {FORMS_TABLE}:
             continue
         if p.name == "logs" and p.is_dir() and not p.is_symlink():
             for q in p.iterdir():
-                if not (q.is_dir() and q.name in keep):
+                if not (q.is_dir() and (q.name in keep or q.name == FORMS_LOGS.split("/")[1])):
                     _remove(q)
             continue
         _remove(p)
@@ -1260,7 +1358,7 @@ def device_sections(dest: Path) -> str:
 
 def full_readme(text: str, dest: Path) -> str:
     """TEXT (the CPU column's README, readme()) with the device columns' part after it, when DEST holds any."""
-    devices = device_sections(dest)
+    devices = "\n\n".join(x.rstrip("\n") for x in (device_sections(dest), forms_section(dest)) if x)
     return text if not devices else text.rstrip("\n") + "\n\n" + devices.rstrip("\n") + "\n"
 
 
@@ -1499,6 +1597,24 @@ def release_gate(repo: Path, sha: str, columns=("cpu",)) -> tuple[bool, list[str
     for x in CT.ADAPTERS:
         need("adapter", x, lambda r: re.search(r"\bcases all\b", r["detail"]) is not None,
              "passed without every conformance case replayed")
+    # THE FORMS ROWS: every language's forms test passed at the key it has in the checkout (the gate's commit)
+    fhead, frows = read_table(Path(repo) / LATEST, FORMS_TABLE)
+    if fhead.get("format") != FORMAT or not frows:
+        problems.append(f"forms: no forms table ({LATEST}/{FORMS_TABLE}): bash tools/ops/adapter_forms.sh, then "
+                        "python3 tools/ops/verdict_table.py forms --run build/adapter_forms")
+    else:
+        try:
+            blobs = tree_blobs(Path(repo), "HEAD")
+        except (subprocess.CalledProcessError, OSError):
+            blobs = {}
+        for x in CT.FORMS_ADAPTERS:
+            row = frows.get(("forms", x))
+            if row is None:
+                problems.append(f"forms {x}: no verdict in the forms table")
+            elif row["verdict"] != "passed":
+                problems.append(f"forms {x}: {row['verdict']}")
+            elif row["key"] != forms_key(blobs, x):
+                problems.append(f"forms {x}: stale (proven at {row['ran_sha'][:10]}; its inputs changed since)")
     for c in columns:
         if c == "cpu":
             units = unit_names(repo)
@@ -1519,7 +1635,7 @@ def cmd_gate(a) -> int:
     for line in problems:
         print(f"GATE {line}")
     print(f"verdict_table gate: {a.sha[:12]} {'PASSED' if ok else 'REFUSED (%d)' % len(problems)}: native checks, the "
-          f"ten adapters, verify {','.join(columns)}")
+          f"C and Mojo replays, the {len(CT.FORMS_ADAPTERS)} languages' forms, verify {','.join(columns)}")
     return 0 if ok else 1
 
 
@@ -1683,10 +1799,22 @@ def main(argv=None) -> int:
     s = sub.add_parser("gate")
     s.add_argument("--sha", required=True)
     s.add_argument("--columns", default="cpu")
+    s = sub.add_parser("forms")
+    s.add_argument("--run", default="build/adapter_forms", help="tools/ops/adapter_forms.sh's output directory")
     a = p.parse_args(argv)
     return {"keys": cmd_keys, "plan": cmd_plan, "update": cmd_update, "last": cmd_last, "write": cmd_write,
             "add-columns": cmd_add_columns, "gate": cmd_gate, "merge": cmd_merge, "import": cmd_import,
-            "blobs": cmd_blobs}[a.cmd](a)
+            "blobs": cmd_blobs, "forms": cmd_forms}[a.cmd](a)
+
+
+def cmd_forms(a) -> int:
+    """`forms --run DIR` (THE FORMS ROWS): the laptop's forms run into docs/tests/latest/verdicts-forms.tsv."""
+    run = Path(a.run)
+    if not run.is_absolute():
+        run = Path(a.repo) / run
+    rc, line = write_forms(Path(a.repo), run)
+    print(f"verdict_table forms: {line}")
+    return rc
 
 
 if __name__ == "__main__":
