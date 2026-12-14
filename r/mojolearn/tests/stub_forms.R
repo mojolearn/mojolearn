@@ -178,6 +178,78 @@ test_that("a refused set_params leaves the state", {
   expect_equal(as.numeric(get_params(m)$n_clusters), 3)
 })
 
+# THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and ELEMENT dtype must
+# reach it in its word (every R array is described: its bare MOJOLEARN_LAYOUT_STRIDED word was read as float32)
+test_that("the sizing call carries each array's dtype", {
+  for (case in list(list(matrix(c(TRUE, FALSE, FALSE, TRUE, TRUE, TRUE), nrow = 2), "BOOL", "rank=2 shape=2x3"),
+                    list(c(1, 2, 3, 4), "F64", "rank=1 shape=4"), list(c(1L, 2L), "I32", "rank=1 shape=2"))) {
+    echo(list(a = case[[1L]]))
+    l <- record_line(stub_call("stub.form")$call, "array a")
+    expect_true(has(l, paste0("dtype=", case[[2L]]), case[[3L]]), info = l)
+  }
+})
+
+test_that("keywords: absent against empty, 2L against 2, NaN bits, a dictionary of number values", {
+  rec <- echo(list(a = numeric(0)))
+  expect_true(has(record_line(rec, "array a"), "rank=1 shape=0"))
+  expect_false(grepl("array b", rec, fixed = TRUE))
+  rec <- echo(values = list(items = numeric(0), nothing = NULL))
+  expect_false(grepl("kind=NONE", record_line(rec, "value items"), fixed = TRUE))
+  expect_true(has(record_line(rec, "value nothing"), "kind=NONE"))
+  rec <- echo(values = list(i = 2L, f = 2))
+  expect_true(has(record_line(rec, "value i"), "kind=INT", "integer=2"))
+  expect_true(has(record_line(rec, "value f"), "kind=FLOAT", "number=2 "))
+  payload <- readBin(as.raw(c(0x01, 0, 0, 0, 0, 0, 0xf8, 0x7f)), "double", size = 8L, endian = "little")
+  rec <- echo(values = list(nan = NaN, payload = payload, zero = -0))
+  expect_true(has(record_line(rec, "value nan"), "bits=7ff8000000000000"))
+  expect_true(has(record_line(rec, "value payload"), "bits=7ff8000000000001"))
+  expect_true(has(record_line(rec, "value zero"), "bits=8000000000000000"))
+  # (R's only map is a named list, its keys names: a numeric-key dictionary is not an R form; the core reads a
+  # name that spells a number by the NAMES word, header MOJOLEARN_TREE_DICT)
+  l <- record_line(echo(values = list(numbers = list(a = 1, b = 2))), "value numbers")
+  expect_true(has(l, "t:a=n:1;", "t:b=n:2;"), info = l)
+  expect_false(grepl("=t:", sub(".*map=", "", l), fixed = TRUE))
+})
+
+test_that("a fit's y [n] against [n, 1]", {
+  X <- matrix(1, nrow = 3, ncol = 2)
+  m <- fit(linear_regression(), X, c(1, 2, 3))
+  expect_true(has(record_line(stub_call("stub.last")$call, "array y"), "rank=1 shape=3"))
+  m <- fit(linear_regression(), X, matrix(c(1, 2, 3), ncol = 1))
+  expect_true(has(record_line(stub_call("stub.last")$call, "array y"), "rank=2 shape=3x1"))
+})
+
+test_that("a model from bytes and from a path reaches the core as the same bytes", {
+  m <- k_means(n_clusters = 2L)
+  bytes <- save_model(m)
+  a <- load_model(bytes, "KMeans")
+  rec_bytes <- stub_call("stub.last")$call
+  path <- tempfile(fileext = ".bin")
+  save_model(m, path)
+  b <- load_model(path, "KMeans")
+  rec_path <- stub_call("stub.last")$call
+  unlink(path)
+  expect_true(startsWith(rec_bytes, "load ") && grepl("class=KMeans", rec_bytes, fixed = TRUE), info = rec_bytes)
+  expect_identical(rec_bytes, rec_path)
+})
+
+test_that("handles: a function's new state above 2^53 is its exact word, freed once; a freed or unknown one refused", {
+  counts <- function() {
+    c <- stub_call("stub.counts")
+    c(as.numeric(c$live), as.numeric(c$double_frees))
+  }
+  before <- counts()
+  word <- stub_call("stub.big_state")$model
+  expect_true(inherits(word, "mojolearn_int64") && length(word) == 8L, info = class(word))
+  model <- mojolearn:::.ml_new_state_model(.Call(mojolearn:::C_ml_adopt_state, 0, word, ""), NULL)
+  expect_equal(model$estimator, "KMeans")
+  expect_equal(counts(), before + c(1, 0))
+  rm(model)
+  invisible(gc())
+  expect_equal(counts(), before)  # freed by its finalizer, exactly once
+  expect_error(mojolearn:::.ml_wrap_state(.Call(mojolearn:::C_ml_adopt_state, 0, 12345, ""), NULL))
+})
+
 # (wave 32, as python_capi/tests/test_stub_forms.py and go stub_forms_test.go) THE ONE-CALL CONSTRUCTION
 # (`.ml_construct`'s block and x, the glue's ml_new_block, mojolearn_estimator_new_with_block): the named block arrays,
 # a construct_input's items, x and the values in one call. R reaches no stub symbol (stub_last_call / stub_live_states
