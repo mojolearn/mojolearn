@@ -92,6 +92,9 @@
 #include <sys/stat.h>
 
 #include "mojolearn_core.h"
+/* the manifest's vendor words and state-keeping operations, ml_vendor_word / ml_op_keeps_state (generated:
+ * tools/ops/gen_adapters.py --lang lean) */
+#include "mojolearn_lean_words.h"
 
 #if defined(_WIN32)
 #error "mojolearn_lean.c loads the core library with dlopen: Linux and macOS only"
@@ -2890,9 +2893,7 @@ static void ml_forget_forms(ml_est *e) {
  * core/schema/*.json), so a plain call never changes its own form. Two compares. */
 static int ml_plain_call(int64_t op, int64_t flags) {
     if ((flags & (int64_t)MOJOLEARN_QUERY_MASK) != 0) return 0;
-    return op == MOJOLEARN_OP_PREDICT || op == MOJOLEARN_OP_PREDICT_PROBA || op == MOJOLEARN_OP_DECISION ||
-           op == MOJOLEARN_OP_SCORE || op == MOJOLEARN_OP_TRANSFORM || op == MOJOLEARN_OP_INVERSE_TRANSFORM ||
-           op == MOJOLEARN_OP_PREDICT_STD || op == MOJOLEARN_OP_SCORE_SAMPLES || op == MOJOLEARN_OP_NAMES;
+    return ml_op_keeps_state(op); /* (the manifest's ops_keep_state, generated; was a list of compares here) */
 }
 
 /* THE FORM OF A CALL, KEPT OR ASKED (lane predict-cache): a plain call's form (no y, X its strided descriptor
@@ -4317,13 +4318,14 @@ LEAN_EXPORT lean_obj_res ml_lean_digest(b_lean_obj_arg est, uint8_t training, le
 }
 
 static const char *const ML_DEVICE_WORD[] = {"gpu", "cpu"};
-static const char *const ML_VENDOR_WORD[] = {"cpu", "metal", "cuda", "hip"};
+/* (the vendor words are the manifest's vendor_codes, generated: ml_vendor_word in mojolearn_lean_words.h; was a fixed
+ * table ML_VENDOR_WORD here, which answered "?" for a code it lacked where the others answer "unknown") */
 static const char *const ML_MODE_WORD[] = {"fast", "identical"};
 
 static lean_object *ml_words3(int64_t device, int64_t vendor, int64_t mode) {
     lean_object *a = ml_empty_array();
     a = lean_array_push(a, lean_mk_string(device >= 0 && device <= 1 ? ML_DEVICE_WORD[device] : "?"));
-    a = lean_array_push(a, lean_mk_string(vendor >= 0 && vendor <= 3 ? ML_VENDOR_WORD[vendor] : "?"));
+    a = lean_array_push(a, lean_mk_string(ml_vendor_word(vendor)));
     a = lean_array_push(a, lean_mk_string(mode >= 0 && mode <= 1 ? ML_MODE_WORD[mode] : "?"));
     return a;
 }

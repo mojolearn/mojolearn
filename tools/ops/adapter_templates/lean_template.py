@@ -1795,4 +1795,7 @@ def render(manifest, conformance, function_conformance=None):
     # (lane adapters-thin Layer 3: no Tests/ConformanceGenerated.lean: lean/Tests/Main.lean reads
     # src/capi/tests/conformance.cases)
     files[PKG + "/StubFormsTyped.lean"] = forms_typed_lean(plans, estimators, functions)
+    # the C file's vendor words and state-keeping operations (lean/c/mojolearn_lean.c includes it)
+    files[PKG + "/c/mojolearn_lean_words.h"] = plan.c_words_header(
+        plans["words"]["stated"], "/* " + HEAD.lstrip("- ") + " */", "MOJOLEARN_LEAN_WORDS_H")
     return files
