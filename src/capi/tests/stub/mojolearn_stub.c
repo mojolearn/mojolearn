@@ -58,6 +58,10 @@
  *                 written by tools/ops/gen_capi_stub.py --schema into the generated companion file): answered by their
  *                 real path and array names, their outputs canned (a scalar 1.0; any other kept in the RESULT as
  *                 1, 2, ... at rank 1 or 2); the call's record is kept for stub.last as well
+ *   MODEL FILES   mojolearn_model_save / _state_save write "MLSTUB1" NUL + the class name; mojolearn_model_load /
+ *                 _load_as / mojolearn_state_load make a state of that class and record "load <entry> bytes=<n>
+ *                 sum=<s> class=<c> expected=<e>" (stub_last_call and stub.last): a model loaded from a path and from
+ *                 bytes reach the core as the same bytes
  *   RECORD FORMS  a FLOAT / BOOL value adds "bits=<16 hex digits>" (a NaN's payload, -0.0); a DICT value and a TREE
  *                 whose root is a dict add "map=<key>=<value>;..." (each "n:<number>" or "t:<text>"), a TREE
  *                 "nodes=" (one item per node); a fit's y marked MOJOLEARN_LAYOUT_Y_MATRIX is recorded rank 2 (n x 1);
@@ -1731,6 +1735,110 @@ int64_t mojolearn_estimator_class(int64_t state, char *buf, int64_t cap, int64_t
     pthread_mutex_unlock(&g_lock);
     if (st == NULL) return dead_state(state);
     return text_out("mojolearn_estimator_class", cls, strlen(cls), buf, cap, length);
+}
+
+/* ---- MODEL FILES AND STATE BLOBS: the bytes as they arrive ------------------------------------------------------
+ * The stub's model file and state blob are the same bytes: "MLSTUB1" NUL, then the class name (mojolearn_model_save /
+ * _state_save of any live state, the two-call protocol: buf NULL asks the length). mojolearn_model_load / _load_as /
+ * mojolearn_state_load make a state of the class the bytes name and RECORD what arrived ("load <entry> bytes=<length>
+ * sum=<byte sum> class=<name> expected=<expected>": stub_last_call, and stub.last), so a test checks that a model
+ * loaded from a PATH (the language reads the file) and one loaded from BYTES reach the core as the same bytes. Bytes
+ * that are not the stub's are refused in the core's words. Nothing is decoded beyond the class name. */
+#define STUB_FILE_MAGIC "MLSTUB1"
+
+static int64_t file_out(int64_t state, void *buf, int64_t cap, int64_t *length, const char *what) {
+    pthread_mutex_lock(&g_lock);
+    sstate *st = state_at(state);
+    char cls[96];
+    if (st != NULL) snprintf(cls, sizeof cls, "%s", st->cls);
+    pthread_mutex_unlock(&g_lock);
+    if (st == NULL) return dead_state(state);
+    size_t n = sizeof(STUB_FILE_MAGIC) + strlen(cls);  /* the magic, its NUL, the class name */
+    if (length != NULL) *length = (int64_t)n;
+    if (buf == NULL) return 0;
+    if (cap < (int64_t)n) {
+        return stub_fail(2, "ValueError: mojolearn core C API: %s: the buffer holds %lld bytes, the file needs %lld", what,
+                         (long long)cap, (long long)n);
+    }
+    memcpy(buf, STUB_FILE_MAGIC, sizeof(STUB_FILE_MAGIC));
+    memcpy((char *)buf + sizeof(STUB_FILE_MAGIC), cls, strlen(cls));
+    return 0;
+}
+
+int64_t mojolearn_model_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length) {
+    (void)family;
+    return file_out(state, buf, cap, length, "mojolearn_model_save");
+}
+
+int64_t mojolearn_state_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length) {
+    (void)family;
+    return file_out(state, buf, cap, length, "mojolearn_state_save");
+}
+
+static int64_t file_class(const void *bytes, int64_t length, char *cls, size_t cap) {
+    const char *b = (const char *)bytes;
+    if (bytes == NULL || length < (int64_t)sizeof(STUB_FILE_MAGIC) || memcmp(b, STUB_FILE_MAGIC, sizeof(STUB_FILE_MAGIC))) {
+        return stub_fail(1, "ValueError: mojolearn: the model bytes are not a model file of this library (%lld bytes)",
+                         (long long)length);
+    }
+    size_t n = (size_t)length - sizeof(STUB_FILE_MAGIC);
+    if (n == 0 || n >= cap) return stub_fail(1, "ValueError: mojolearn: the model bytes name no class");
+    memcpy(cls, b + sizeof(STUB_FILE_MAGIC), n);
+    cls[n] = 0;
+    return 0;
+}
+
+static int64_t file_load(const char *what, const void *bytes, int64_t length, const char *expected, int64_t *family,
+                         int64_t *state) {
+    if (family == NULL || state == NULL) return stub_fail(2, "%s: family and state must not be NULL", what);
+    sbuf rec = {0};
+    uint64_t sum = 0;
+    for (int64_t i = 0; bytes != NULL && i < length; ++i) sum += ((const unsigned char *)bytes)[i];
+    char cls[96] = "";
+    int64_t rc = file_class(bytes, length, cls, sizeof cls);
+    sb_add(&rec, "load %s bytes=%lld sum=%llu class=%s expected=%s\n", what, (long long)length,
+           (unsigned long long)sum, cls, expected != NULL ? expected : "");
+    keep_last(&rec);
+    keep_text(&g_member, &g_member_len, &rec);
+    free(rec.p);
+    if (rc) return rc;
+    if (expected != NULL && expected[0] && strcmp(expected, cls) != 0) {
+        return stub_fail(1, "TypeError: mojolearn: the model bytes hold a %s, not a %s", cls, expected);
+    }
+    int64_t h = state_new(cls);
+    if (h == 0) return stub_fail(1, "MemoryError: the stub's state table is full");
+    *family = STUB_FAMILY;
+    *state = h;
+    return 0;
+}
+
+int64_t mojolearn_model_load(const void *bytes, int64_t length, int64_t device, int64_t *family, int64_t *state) {
+    (void)device;
+    return file_load("model_load", bytes, length, NULL, family, state);
+}
+
+int64_t mojolearn_model_load_as(const void *bytes, int64_t length, int64_t device, const char *expected,
+                                int64_t *family, int64_t *state) {
+    (void)device;
+    return file_load("model_load_as", bytes, length, expected, family, state);
+}
+
+int64_t mojolearn_state_load(const void *bytes, int64_t length, int64_t device, const char *expected, int64_t *family,
+                             int64_t *state) {
+    (void)device;
+    return file_load("state_load", bytes, length, expected, family, state);
+}
+
+int64_t mojolearn_model_format(const void *bytes, int64_t length, char *buf, int64_t cap, int64_t *len) {
+    char cls[96];
+    if (file_class(bytes, length, cls, sizeof cls)) return 1;
+    return text_out("mojolearn_model_format", "mojolearn-stub-1", strlen("mojolearn-stub-1"), buf, cap, len);
+}
+
+int64_t mojolearn_state_class(const void *bytes, int64_t length, char *buf, int64_t cap, int64_t *length_out) {
+    char cls[96];
+    if (file_class(bytes, length, cls, sizeof cls)) return 1;
+    return text_out("mojolearn_state_class", cls, strlen(cls), buf, cap, length_out);
 }
 
 /* A live state's index base, 0 or 1 (the stub writes no positions, so it keeps nothing): a 1-based adapter (MATLAB,
