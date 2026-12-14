@@ -6990,10 +6990,16 @@ def mojolearn_estimator_closed_text(estimator: Int, buf: Int, cap: Int, length: 
 
 
 def _entry_here(state: Int, what: String) raises -> MemberStatePtr:
-    """The live entry of `state` of any family made by THIS library (a call that names no family: set_params,
-    get_param, grid, folds). Once per such call."""
+    """The live entry of `state` of any family made by THIS library, or by a library this GPU library forwards to (a
+    call that names no family: set_params, get_param, grid, folds, class, clone, result): every caller compares
+    `column_forward_owned` right after and forwards such a state's call whole. Once per such call.
+    Lane w90-column-forward (L40S run 4, the first with the CPU library beside a GPU one): this refused EVERY state
+    the CPU column's library made before its caller's forward compare could run, so a device='cpu' state's class,
+    clone, get_param, set_params, result, ... answered "made by another core library" ('state N has no class' in the
+    Mojo API). The forward word is compared only when the library word is not this library's: the same one compare
+    on a state of this library."""
     var entry = member_state_find(state)
-    if entry[].library != MEMBER_STATE_LIBRARY:
+    if entry[].library != MEMBER_STATE_LIBRARY and not column_forward_owned(entry[].library):
         raise Error("ValueError: mojolearn core C API: " + what + ": state " + String(state) + " was made by another "
             + "core library loaded in this process; use it with that library")
     return entry
