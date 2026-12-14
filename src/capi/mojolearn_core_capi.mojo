@@ -192,6 +192,7 @@ from core.process_lock import ProcessLockHold, ProcessLockScope, process_lock_at
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_CONFORMAL,
     MEMBER_FAMILY_NN_OPTIM,  # lane w90-column-forward: the optimizer's schedule device rule before a forward
+    MEMBER_FAMILY_NN_SCHEDULE,  # lane w90a-forward: the same rule on an optimizer call's refused schedule value
 )  # (lane thin4-core: CAUSAL / PARALLEL / EXPLAIN went with the clone's body to core/member_state_ops.mojo)
 # lane untangle-front (2026-12-09): the conformal held models and CausalLM.blocks through core/seam_capi_results.mojo
 # (inlined direct calls in the single library; the family's unit in a split build), their words core/seam_front_words
@@ -2796,6 +2797,14 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         var named = _c_named(n_keywords, keywords, kinds, numbers, integers, texts, tuples, handles, True, order,
                              "mojolearn_member_call_named", base_state=state)  # lane core12: folds in the state's base
         if named.refusal.byte_length() > 0:
+            if entry[].family == MEMBER_FAMILY_NN_OPTIM:
+                # lane w90a-forward: a schedule of the other library of the process given to an optimizer's setter is
+                # refused in the device rule's words where the devices differ (refusal path only)
+                try:
+                    _optim_call_schedule_device(entry, n_keywords, kinds, integers)
+                except error:
+                    _free_made_all(named)
+                    return _refused(String(error))
             return _named_refusal(named)
         swap(folds_made, named.made)  # lane wiring-core: the caller gives them to the kept RESULT or frees them
         # lane core12 (last-g3 FOR core 4): the reserved "__classes__" INT keyword, a fit's CLASS COUNT (y holds int32
@@ -5468,6 +5477,38 @@ def _optim_schedule_device(owner: String, device: String, n: Int, keys: Int, kin
             if _c_text(key_words[i]) == "lr_schedule":
                 optim_schedule_device_check(owner, device, Int(integer_words[i]))
                 return
+
+
+def _optim_call_schedule_device(entry: MemberStatePtr, n: Int, kinds: Int, integers: Int) raises:
+    """Lane w90a-forward (parity_c_optim test_schedule_devices 991: `opt.lr_schedule = <a device='cpu' schedule>` of a
+    device='gpu' optimizer on a GPU library): a call of THIS library's optimizer `entry` whose values `_c_named` REFUSED
+    (a schedule of the other library of the process is no live estimator state of this library, so the member's own
+    rule, training/optim_member.mojo `_schedule_device_agrees`, never ran) is refused in the rule's words when one of
+    its ESTIMATOR values is a schedule (MEMBER_FAMILY_NN_SCHEDULE) constructed with another explicit device than the
+    optimizer's own (core/meta_nested_device.mojo `optim_schedule_device_check`); else the reader's refusal stands.
+    Refusal path of an optimizer's call only: a scan of the optimizer's few named values and of the call's values."""
+    if n <= 0 or kinds == 0 or integers == 0:
+        return
+    var device = String("")
+    for k in range(len(entry[].record.keys)):  # small-loop(the optimizer's own named values)
+        if entry[].record.keys[k] == "device" and entry[].record.values[k].kind == SCHEMA_VALUE_TEXT:
+            device = entry[].record.values[k].text.copy()
+            break
+    if device.byte_length() == 0:
+        return
+    var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
+    var integer_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
+    for i in range(n):  # small-loop(the call's values, refusal path only)
+        if Int(kind_words[i]) != SCHEMA_VALUE_ESTIMATOR:
+            continue
+        var handle = Int(integer_words[i])
+        var family = -1
+        try:
+            family = member_state_find(handle)[].family
+        except:
+            family = -1  # a freed or made-up handle: the reader's own refusal stands
+        if family == MEMBER_FAMILY_NN_SCHEDULE:
+            optim_schedule_device_check(entry[].record.name, device, handle)
 
 
 def _new_named_forward(forward: Int, what: String, name: Int, n: Int, keys: Int, kinds: Int, numbers: Int,
