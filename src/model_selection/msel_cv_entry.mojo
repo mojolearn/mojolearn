@@ -693,7 +693,7 @@ def _cross_validate(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
 def _kept_estimators(handle: Int) raises -> List[Int64]:
     """return_estimator: each kept unit state (the carrier's fold states, unit order) as a NEW C state of the base's
     class made by name with the base's values, the unit's fitted blocks copied in and the fit's labels kept
-    (core/meta_admit_result.mojo `meta_fitted_clone`, best_estimator_'s one clone body); 0 for a failed fit. The
+    (core/meta_admit_result.mojo `meta_fitted_clone_shaped`, best_estimator_'s one clone body); 0 for a failed fit. The
     caller owns each handle."""
     var entry = member_state_find(handle)
     ref record = entry[].record

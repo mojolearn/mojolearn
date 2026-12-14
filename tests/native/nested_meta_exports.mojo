@@ -38,6 +38,12 @@ parallel (one per task), each on its own states.
       (cases 0 to 2 refuse n_features_in_ on (a), cases 0 and 1 on (b)), or hand the search's best_estimator_ no shape
       in model_selection/meta_admit_search.mojo `_best_estimator` (cases 0 to 2 on (a)).
 
+    test_fingerprint_gp_copy_answers_bits (audit w80a-state, 2026-12-14)
+      GaussianProcessClassifier(kernel=TanimotoKernel()) fitted on 12 packed uint8 rows of 2 bytes answers
+      n_features_in_ 16 (one feature a bit); GridSearchCV of it ({max_iter_predict: [100]}, cv=2) fitted on the same
+      rows: its best_estimator_ answers 16 too (the search's own shape counts the 2 packed columns). Fail-proof: drop
+      the fingerprint GP width in ensemble/meta_admit_result.mojo `meta_fitted_clone_shaped` (the copy answers 2).
+
 The fixture: the conformance X (12 rows x 3, two groups around 0 and 10; its exact zeros are the imputer's holes),
 codes y the group (a regressor's y the group as a float).
 """
@@ -46,6 +52,7 @@ from checks.native_tests.testsuite_base import require, check_cases_threads
 from native.parity_b_common import (
     Kw, ResultArray, pb_new, pb_free, pb_fit, pb_fit_codes, pb_result, pb_attr_refusal, pb_fitted,
     pb_new0, pb_grid, pb_attr, pb_attr_state, pb_save, pb_load,  # lane w80-shapes
+    pb_fit_labels_u8,  # audit w80a-state: packed fingerprint rows
 )
 from mojo_api.values import SchemaValue  # lane w80-shapes: the one-value grids
 from mojo_api.capi_extern import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
@@ -182,7 +189,7 @@ comptime _SHAPE_CASES = 5
 def _shape_label(c: Int) -> String:
     var names: List[String] = [String("SVC"), String("GaussianNB"), String("GaussianProcessRegressor"),
                                String("RandomForestClassifier"), String("Pipeline(StandardScaler, SVC)")]
-    return names[c]
+    return names[c].copy()  # audit w80a-state: an explicit copy out of the list (AGENTS.md part 6)
 
 
 def _shape_made(c: Int, mut owned: List[Int]) raises -> Int:
@@ -321,6 +328,55 @@ def _shape_body(c: Int, context: Int) raises:  # (a file-scope ThreadBody: check
 
 def test_fitted_copies_answer_their_shape() raises:
     check_cases_threads("fitted copies' n_features_in_", _SHAPE_CASES, _shape_body)
+
+
+def test_fingerprint_gp_copy_answers_bits() raises:
+    """A search's best_estimator_ of a Tanimoto GP on packed rows answers the bit count its original answers (module
+    note). One case: a single fit and a two-fold search, no case list to split."""
+    var packed = List[UInt8](capacity=_ROWS * 2)
+    var y = List[Float32](capacity=_ROWS)
+    for r in range(_ROWS):  # small-loop(the fixture rows)
+        var group = r // 6
+        packed.append(UInt8(0xF0) if group == 0 else UInt8(0x0F))  # the group's half of the first byte
+        packed.append(UInt8(1 + r))  # a second byte that tells the rows apart (never all zero)
+        y.append(Float32(group))
+    var owned = List[Int]()  # the kernel and the estimators made by name
+    var made = List[Int]()  # the search and its copy
+    try:
+        var tanimoto = pb_new0(String("TanimotoKernel"))
+        owned.append(tanimoto)
+        var kw = Kw()
+        kw.put_estimator(String("kernel"), tanimoto)
+        var alone = pb_new(String("GaussianProcessClassifier"), kw)
+        owned.append(alone)
+        pb_fit_labels_u8(alone, packed, _ROWS, 2, y)
+        var expect = _features(alone, String("GaussianProcessClassifier(TanimotoKernel)"))
+        require(expect == 16, "a packed Tanimoto GP fit answers n_features_in_ " + String(expect) + ", not its 16 bits")
+        var base_kw = Kw()
+        base_kw.put_estimator(String("kernel"), tanimoto)
+        var base = pb_new(String("GaussianProcessClassifier"), base_kw)
+        owned.append(base)
+        var gs_kw = Kw()
+        gs_kw.put_estimator(String("estimator"), base)
+        gs_kw.put_int(String("cv"), 2)
+        var gs = pb_new(String("GridSearchCV"), gs_kw)
+        made.append(gs)
+        var values = List[SchemaValue]()
+        values.append(SchemaValue(SCHEMA_VALUE_INT, 100.0, Int64(100), String("")))
+        pb_grid(gs, 0, String("max_iter_predict"), values)
+        pb_fit_labels_u8(gs, packed, _ROWS, 2, y)
+        var best = pb_attr_state(gs, String("best_estimator_"), -1)
+        made.append(best)
+        var got = _features(best, String("GridSearchCV(GaussianProcessClassifier(TanimotoKernel)) best_estimator_"))
+        require(got == expect, "the packed Tanimoto GP's best_estimator_ answers n_features_in_ " + String(got)
+                + ", the original's " + String(expect))
+    finally:
+        for k in range(len(made)):  # small-loop(the search and its copy, newest first)
+            pb_free(made[len(made) - 1 - k])
+        for k in range(len(owned)):  # small-loop(the estimators, then the kernel)
+            pb_free(owned[len(owned) - 1 - k])
+    _ = len(packed)  # read through the fits' views: alive past them (AGENTS.md part 6)
+    _ = len(y)
 
 
 def main() raises:
