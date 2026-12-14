@@ -7986,6 +7986,20 @@ def _function_call_body(f, arrays, values, outs=()):
                     # read once per call (one core call), each output copied from it; a field it does not list is read
                     # by name and raises as before
                     outputs[k] = _result_field(result.value, f.out_names[k], None, read[3])
+        extra = None
+        if f.python_result is not None and result.value and not per_key:
+            # The reader rule of the Go, Rust, Julia, Lean, Mojo, R, MATLAB and C++ adapters: every public RESULT field
+            # no output names is one more entry of its own name (cross_validate's test_<name> / train_<name> of
+            # several scorers, which the core writes in place of test_score / train_score). A dotted field is a part
+            # of a nested output, read with it above. One pass over the RESULT's directory (read once per call), only
+            # for a dict / namespace answer
+            if read is None:
+                read = _result_form(result.value)
+            for name in read[3]:  # small-loop(the RESULT's fields, a handful)
+                if name not in f.out_names and "." not in name and not name.startswith("@"):
+                    if extra is None:
+                        extra = {}
+                    extra[name] = _result_field(result.value, name, None, read[3])
         kept = f.fn_forms.get("python_kept")
         if kept and result.value:
             # lane owed-py ("python_kept": lu_factor's pair): the RESULT stays alive, owned by the answer from here on
@@ -8147,6 +8161,8 @@ def _function_call_body(f, arrays, values, outs=()):
         for key in tuples or ():
             part = fields[key]
             fields[key] = tuple(part[i] for i in sorted(part))
+        for name, v in (extra or {}).items():  # small-loop(the RESULT's fields no output names)
+            fields[name] = v.item() if getattr(v, "ndim", 1) == 0 else v
         return types.SimpleNamespace(**fields) if f.python_result == "namespace" else fields
     if f.result_class is not None:
         return _make_record(f.result_class, {names[k]: outputs[k] for k in range(no)})
