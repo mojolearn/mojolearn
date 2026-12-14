@@ -738,7 +738,8 @@ static void describe_value(sbuf *rec, int64_t i, const char *const *keys, const 
     switch (kind) {
     case MOJOLEARN_VALUE_INT:
         sb_add(rec, " integer=%lld", (long long)(integers != NULL ? integer : (int64_t)number));
-        if (text != NULL && text[0] != '\0') {  /* an integer outside int64 (UNTYPED | INT): its spelling as sent */
+        if ((flags & MOJOLEARN_VALUE_UNTYPED) != 0 && text != NULL && text[0] != '\0') {
+            /* an integer outside int64 (UNTYPED | INT): its spelling as sent; a plain INT's text word is not read */
             sb_add(rec, " text=");
             sb_text(rec, text, strlen(text));
         }
