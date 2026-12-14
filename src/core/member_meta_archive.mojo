@@ -601,7 +601,7 @@ def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bo
     values the saved state held. `device` is never sent (the load's `device` argument decides it). A nested estimator
     value is sent only for a waiting replacement (a model file's own estimator values come back from the file; their
     handles always differ). The nested estimators' states the settings made are freed after (the remake holds clones,
-    as `_construct` frees them). A refused set_params leaves the state as the inner bytes made it (the form before this
+    as `_construct` frees them), except those a holding state names (kept and owned, as `_construct` keeps them). A refused set_params leaves the state as the inner bytes made it (the form before this
     section). Never raises. CARE: once per load; one compare per saved value, and a remake with one carry of the
     fitted blocks only when a value differs (a setting the class's model file cannot hold)."""
     var keys = List[String]()
@@ -622,13 +622,61 @@ def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bo
         except:
             keys = List[String]()
             values = List[SchemaValue]()
-    if len(keys) > 0:
+    if len(keys) == 0:
+        _free_handles(saved.children)
+        saved.children = List[Int]()
+        return
+    # audit w64a-setparams (ownership): a state that HOLDS its callers' estimators (a conformal class, a cloning
+    # explainer, a meta-estimator that renews its search: `_holds_callers`, `meta_renews_callers`) reads the very state
+    # its record names, so a nested state the tail made and the set_params put in its live or waiting values is kept
+    # and marked owned (the mint holds it: `meta_children_orphaned` reads the waiting record too), never freed here; was
+    # freed for every family, so a waiting replacement of such a state named a freed estimator. A nested state the inner
+    # load kept (`before`) that the set_params replaced is freed (was left owned with no holder: never freed). Every
+    # other family clones its nested estimators: freed, as before. CARE: once per load whose tail sends a value; a scan
+    # of a few handles
+    var before = meta_children_orphaned(made.record)
+    try:
+        member_host_set_params(made.plan, made.state, made.record, keys, values)
+    except:
+        pass  # the state as its inner bytes made it
+    var held = List[Int]()   # the handles a holding live or waiting record names
+    var named = List[Int]()  # every handle the live or waiting record names
+    _holder_names(made.plan, made.record, held, named)
+    if made.record.pending != 0:
         try:
-            member_host_set_params(made.plan, made.state, made.record, keys, values)
+            var waiting = member_state_find(made.record.pending)
+            _holder_names(waiting[].plan, waiting[].record, held, named)
         except:
-            pass  # the state as its inner bytes made it
-    _free_handles(saved.children)
+            pass
+    var gone = List[Int]()
+    for k in range(len(saved.children)):  # small-loop(the nested states the tail made: one to three)
+        if _has_handle(held, saved.children[k]):
+            member_state_mark_owned(saved.children[k])
+        else:
+            gone.append(saved.children[k])
+    for k in range(len(before)):  # small-loop(the nested states the inner load kept: one to three)
+        if not _has_handle(named, before[k]):
+            gone.append(before[k])
+    _free_handles(gone)
     saved.children = List[Int]()
+
+
+def _holder_names(plan: MemberPlan, record: MemberSchemaRecord, mut held: List[Int], mut named: List[Int]):
+    """The nested handles `record` names, appended to `named`, and to `held` too when its state HOLDS them
+    (`_holds_callers`, `meta_renews_callers`; audit w64a-setparams, `_saved_values_apply`). Never raises."""
+    var handles = member_host_caller_handles(record)
+    var holds = _holds_callers(plan.family, record.kind) or meta_renews_callers(plan, record)
+    for k in range(len(handles)):  # small-loop(the handles one record names: one to three)
+        named.append(handles[k])
+        if holds:
+            held.append(handles[k])
+
+
+def _has_handle(handles: List[Int], handle: Int) -> Bool:
+    for k in range(len(handles)):  # small-loop(a few handles)
+        if handles[k] == handle:
+            return True
+    return False
 
 
 def _saved_same(e: SchemaEstimator, record: MemberSchemaRecord, key: String, v: SchemaValue) -> Bool:
@@ -2353,6 +2401,17 @@ def meta_children_orphaned(record: MemberSchemaRecord) -> List[Int]:
         except:
             return out^
     var named = member_host_caller_handles(record)
+    # audit w64a-setparams: and those a replacement WAITING on the state names (a state blob's tail sent through
+    # set_params: `_saved_values_apply` keeps them owned for a holding family), each once; one compare when none waits
+    if record.pending != 0:
+        try:
+            var waiting = member_state_find(record.pending)
+            var more = member_host_caller_handles(waiting[].record)
+            for k in range(len(more)):  # small-loop(the handles the waiting record names: one to three)
+                if not _has_handle(named, more[k]):
+                    named.append(more[k])
+        except:
+            pass
     for k in range(len(named)):  # small-loop(the handles the record names: one to three)
         if member_state_orphaned(named[k]):
             out.append(named[k])
