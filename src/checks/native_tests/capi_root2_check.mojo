@@ -7,7 +7,8 @@ check run ONE body), on a declared method of the schema table (CausalLM.check: o
   THE COMMON BLOCK: positional, in the declared order, no cast: the caller's own words (`through`, no list built).
   BY NAME: the declared name matched; an unknown name refused in the method's words ("got an unexpected array").
   A DTYPE the method does not take refused in words; a missing required array refused in Python's words.
-  A FLOAT32-ONLY read-only array given as float64 cast once (Mamba1Block.load_state_dict; lane w64-r-misc-core, C7).
+  A FLOAT32-ONLY weight given as float64 refused by its name, never rounded; by name passed to the member unrounded;
+  a column-major float32 one copied once into C order (Mamba1Block.load_state_dict; lane w65-f32-weights).
   THE DEVICE METHOD: only the session's Program run reads a caller's device array.
 
 Cost: no fit, no device: the schema table and a few words in memory. Independent units, run by TestSuite.
@@ -24,6 +25,8 @@ from core.member_array_block import member_array_block, member_array_device_meth
 comptime _I64 = 3
 comptime _F32 = 0
 comptime _F64 = 1
+#: capi/mojolearn_core.h MOJOLEARN_LAYOUT_COLUMN_MAJOR (core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR)
+comptime _COLUMN_MAJOR = 256
 
 
 def _check_method() raises -> Int:
@@ -123,10 +126,13 @@ def test_dtype_and_missing_refused() raises:
     _ = len(dtypes)
 
 
-def test_float32_only_array_given_float64_is_cast_once() raises:
-    """Lane w64-r-misc-core (write-up C7): every READ-ONLY array of Mamba1Block.load_state_dict is declared float32
-    only; given as float64 (R's doubles), each is cast once into the block's own float32 words (no refusal), its value
-    kept."""
+def test_float32_only_weight_given_float64_is_refused_by_name() raises:
+    """Lane w65-f32-weights (reverting the cast of lane w64-r-misc-core, write-up C7): every READ-ONLY array of
+    Mamba1Block.load_state_dict is a weight declared float32 only. Given as float64, the declared block refuses the
+    weight by its name, saying float32 only (a weight's float32 bits are the model the caller gives; the core never
+    rounds one: the old door's "a float64 weight is refused by its own name"); given BY NAME it is not cast either, but
+    passed through for the member, which refuses it by name (mamba/nn_block_member.mojo `_load_from`). A column-major
+    float32 weight is copied once into C order, its values kept."""
     var index = schema_find("Mamba1Block")
     ref e = schema_estimator_ref(index)[]
     var at = schema_method_find(e, "load_state_dict")
@@ -147,16 +153,15 @@ def test_float32_only_array_given_float64_is_cast_once() raises:
         ranks.append(Int64(m.arrays[i].rank_lo))
         shapes.append(Int(extents.unsafe_ptr()) + i * 3 * 8)
         dtypes.append(_F64)
-    var block = member_array_block(m, e.name, n, 0, Int(data.unsafe_ptr()), Int(ranks.unsafe_ptr()),
-                                   Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()), False)
-    require(not block.through and len(block.ptrs) == n and len(block.held) == n,
-            "each float64 weight is the core's float32 copy, made once")
-    for i in range(n):  # small-loop(the block's declared weights)
-        require(block.dtypes[i] == Int64(_F32), "a cast weight is float32: " + m.arrays[i].name)
-        var got = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=block.ptrs[i])
-        require(got[0] == Float32(0.5), "a cast weight keeps its value: " + m.arrays[i].name)
-    _ = len(block.held)  # (the casts read through their addresses, named after: AGENTS.md part 6)
-    # BY NAME (load_state_dict is a named block: a caller's state_dict names its weights): the same casts, the names kept
+    var said = String("")
+    try:
+        _ = member_array_block(m, e.name, n, 0, Int(data.unsafe_ptr()), Int(ranks.unsafe_ptr()),
+                               Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()), False)
+    except error:
+        said = String(error)
+    require(m.arrays[0].name in said and "float32 only" in said,
+            "a float64 weight is refused by its own name, float32 only: " + said)
+    # BY NAME (load_state_dict is a named block: a caller's state_dict names its weights): no cast, the names kept
     var names = List[List[UInt8]](capacity=n)
     var keys = List[Int](capacity=n)
     for i in range(n):  # small-loop(the block's declared weights)
@@ -170,17 +175,44 @@ def test_float32_only_array_given_float64_is_cast_once() raises:
         keys.append(Int(names[i].unsafe_ptr()))
     var named = member_array_block(m, e.name, n, Int(keys.unsafe_ptr()), Int(data.unsafe_ptr()),
                                    Int(ranks.unsafe_ptr()), Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()), False)
-    require(not named.through and len(named.ptrs) == n and len(named.held) == n,
-            "each float64 weight given by name is the core's float32 copy, made once")
-    for i in range(n):  # small-loop(the block's declared weights)
-        require(named.dtypes[i] == Int64(_F32), "a weight given by name is cast to float32: " + m.arrays[i].name)
-        var got = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=named.ptrs[i])
-        require(got[0] == Float32(0.5), "a weight given by name keeps its value: " + m.arrays[i].name)
-    _ = len(named.held)
+    require(named.through and len(named.held) == 0 and named.keys == Int(keys.unsafe_ptr()),
+            "a float64 weight given by name is not rounded: the caller's words and names pass to the member")
     _ = len(names)
     _ = len(keys)
     _ = len(words)
     _ = len(extents)
+    # A COLUMN-MAJOR float32 weight (a rank-2 one, as R's matrices are): its C-order copy once, the values kept
+    var two = -1
+    for i in range(n):  # small-loop(the block's declared weights)
+        if two < 0 and m.arrays[i].rank_lo <= 2 and m.arrays[i].rank_hi >= 2:
+            two = i
+    require(two >= 0, "load_state_dict declares a rank-2 weight")
+    var f32s = List[Float32](length=8 * n, fill=Float32(0.5))
+    var cm = two * 8  # its 2 x 2 values given column-major: [[1, 2], [3, 4]] is 1, 3, 2, 4
+    f32s[cm] = Float32(1.0)
+    f32s[cm + 1] = Float32(3.0)
+    f32s[cm + 2] = Float32(2.0)
+    f32s[cm + 3] = Float32(4.0)
+    var f32_data = List[Int](capacity=n)
+    var f32_dtypes = List[Int64](capacity=n)
+    for i in range(n):  # small-loop(the block's declared weights)
+        f32_data.append(Int(f32s.unsafe_ptr()) + i * 8 * 4)
+        f32_dtypes.append(Int64(_F32 | (_COLUMN_MAJOR if i == two else 0)))
+    ranks[two] = Int64(2)
+    var laid = member_array_block(m, e.name, n, 0, Int(f32_data.unsafe_ptr()), Int(ranks.unsafe_ptr()),
+                                  Int(shapes.unsafe_ptr()), Int(f32_dtypes.unsafe_ptr()), False)
+    require(not laid.through and len(laid.ptrs) == n and len(laid.held) == 1,
+            "only the column-major weight is the core's copy, made once")
+    require(laid.dtypes[two] == Int64(_F32), "the copied weight is float32 in C order: " + m.arrays[two].name)
+    var got = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=laid.ptrs[two])
+    require(got[0] == Float32(1.0) and got[1] == Float32(2.0) and got[2] == Float32(3.0) and got[3] == Float32(4.0),
+            "the column-major weight's values kept, in C order: " + m.arrays[two].name)
+    require(laid.ptrs[0 if two != 0 else 1] == f32_data[0 if two != 0 else 1],
+            "a float32 C-order weight is the caller's own words")
+    _ = len(laid.held)  # (the copy reads through its address, named after: AGENTS.md part 6)
+    _ = len(f32s)
+    _ = len(f32_data)
+    _ = len(f32_dtypes)
     _ = len(data)
     _ = len(ranks)
     _ = len(shapes)
