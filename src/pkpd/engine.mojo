@@ -704,6 +704,11 @@ def pk_subject_run[METHOD: Int](opt: PkOptions, ws: FPtr, wb: Int, piv: IPtr, pi
     stat[sb + 1] = Int32(-1)
     if r1 <= r0:
         stat[sb] = Int32(PK_OK)
+        # the counters too (lane w70a-nan, 2026-12-14): the device column's stat buffer is a fresh uninitialised
+        # device buffer and the host column's the caller's zero fill, so a word left unwritten here differed between
+        # the columns (pharmadev be_suite, GPU job nvc1-0001, the same class)
+        for w in range(2, PK_STAT_WORDS):  # small-loop(over the statistics row's counters)
+            stat[sb + w] = Int32(0)
         return
     var e = pk_engine_begin[METHOD, PK_REC_F](opt, wb, pivb, rf, r0, r1)
     var nm = PkNoModal()

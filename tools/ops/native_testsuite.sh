@@ -780,7 +780,9 @@ run)
         # a check whose main() runs plain functions (no TestSuite) lists no tests: nothing ran alone, so no order
         # dependence is shown (lane w70-portfolio, 2026-12-14: portfolio_check was reported as one)
         if [ ! -s "$log.tests" ]; then
-            echo "CRASHED (rc $rc): no TestSuite tests to run alone (main() runs plain functions); the exception above is the failure" >> "$log"
+            # the line carries the check's own exception: native_checks_report.py first_error reports the first
+            # CRASHED line, so without it the summary named the runner, not the failure (lane w70a-nan)
+            echo "CRASHED (rc $rc), no TestSuite tests to run alone (main() runs plain functions): $(grep -m 1 -E '^Unhandled exception' "$log" | cut -c1-300)" >> "$log"
         fi
         rm -f "$log.tests"
         grep -q '^CRASHED' "$log" || echo "CRASHED (rc $rc) with every test passing alone: an order dependence between tests" >> "$log"
