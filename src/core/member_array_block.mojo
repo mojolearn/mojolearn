@@ -20,7 +20,7 @@ CARE: once per call given arrays; the common block (positional, declared order, 
 through with no list built (lane care-spine). No state; Python-free. The block's `held` casts live as long as the
 block (the caller keeps it alive past the member call, `_ = len(block.ptrs)`).
 """
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_schema_types import SchemaMethod, SchemaArray, SCHEMA_ARRAY_INOUT, SCHEMA_ARRAY_SPARSE_BIT
 from core.member_host_door import member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR, MEMBER_LAYOUT_DEVICE
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -115,7 +115,16 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
     # bit 1 << 4, tools/ops/gen_member_schema.py ARRAY_DTYPE_BITS.)
     var bit = SCHEMA_ARRAY_SPARSE_BIT if sparse else (
         1 << 4 if code == _DTYPE_BOOL else (1 << code if code < 16 else 0))
-    if (spec.dtypes & bit) == 0:
+    # lane w64-r-misc-core (write-up C7; R box job cpc1-0006, the neural blocks' load_state_dict of R's doubles: "norm.weight
+    # must be a C-contiguous float32 buffer"): a READ-ONLY array declared float32 only and given as float64, int32 or
+    # int64 is the cast `member_array_block` makes ONCE below (member_host_cast takes exactly those), as its header and
+    # `SchemaArray.f32_only` promise for every language (R and MATLAB hold doubles); this check refused it first, so the
+    # cast was reached only by a column-major float32 array. An IN-PLACE array is never cast (w60-optim): its dtype is
+    # refused here as before, and a device array or a sparse one is not cast either. Two compares per given array, once
+    # per call
+    var castable = (spec.role != SCHEMA_ARRAY_INOUT and not sparse and (word & MEMBER_LAYOUT_DEVICE) == 0
+                    and spec.f32_only() and (code == MEMBER_F64 or code == MEMBER_I32 or code == MEMBER_I64))
+    if (spec.dtypes & bit) == 0 and not castable:
         raise Error("TypeError: " + _what(est, method) + ": " + name + " has dtype " + String(code)
             + (" (sparse)" if sparse else "") + ", not one this method takes")
     if not sparse and (rank < spec.rank_lo or rank > spec.rank_hi):
