@@ -2804,6 +2804,33 @@ def schema_given(e: SchemaEstimator, keys: List[String], values: List[SchemaValu
     return SchemaGiven(given^, finals^)
 
 
+def schema_output_active(out_when: List[Int], which: Int, finals: List[SchemaValue]) -> Bool:
+    """Output `which` of a METHOD exists in this call: its "when" holds on the call's FINALS (`schema_given`'s: every
+    keyword of the method, given or defaulted, in its params order), or it has none. `out_when` is SchemaMethod.out_when
+    (the index of the keyword whose truthy final makes the output exist; -2 - index for a falsy final; -1 always; empty:
+    every output always). The method form of core/function_call.mojo `function_output_active` (a function's "when" on
+    its packed int slot): kneighbors' and radius_neighbors' distances exist only while return_distance is truthy. A
+    few compares, once per output of a call of a method with such a mark."""
+    if which < 0 or which >= len(out_when):
+        return True
+    var w = out_when[which]
+    if w == -1:
+        return True
+    var at = w if w >= 0 else -2 - w
+    var matched = at < len(finals) and _truthy(finals[at])
+    return matched if w >= 0 else not matched
+
+
+def schema_outputs_absent(out_when: List[Int], finals: List[SchemaValue]) -> Int:
+    """The outputs of a method that do NOT exist in this call (`schema_output_active` false), as a bit mask (bit k:
+    output k; a method has at most a few outputs). 0 for a method without a "when" mark (one length test)."""
+    var absent = 0
+    for k in range(min(len(out_when), 63)):  # small-loop(the method's outputs)
+        if not schema_output_active(out_when, k, finals):
+            absent |= 1 << k
+    return absent
+
+
 def schema_check_missing(e: SchemaEstimator, readv: SchemaGiven) raises:
     """C7 on values already read: a required parameter that was not given (the construct stage's first check, as
     `schema_check_at` makes it)."""
