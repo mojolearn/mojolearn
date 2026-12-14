@@ -27,9 +27,13 @@ tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_re
          @t_matlab_own_names, @t_notice_words, @t_internal_helpers, @t_wrong_abi_and_schema, @t_nested_value_whole, ...
          @t_table_x, @t_error_fields_and_mat_file, @t_verify_call_and_rows};
 % the generated typed entries (run_stub_forms_typed.m, tools/ops/gen_adapters.py --lang matlab)
-if exist('run_stub_forms_typed', 'file') == 2
-    tests = [tests, run_stub_forms_typed()];
+% (a missing generated file is a failure, never a silent pass: run tools/ops/gen_adapters.py --lang matlab)
+if exist('run_stub_forms_typed', 'file') ~= 2
+    error('stub_forms:fail', 'run_stub_forms_typed.m is missing: run python3 tools/ops/gen_adapters.py --lang matlab');
 end
+tests = [tests, run_stub_forms_typed()];
+global ML_FORMS_OMITTED
+ML_FORMS_OMITTED = {};
 failed = 0;
 for k = 1:numel(tests)
     name = func2str(tests{k});
@@ -41,7 +45,10 @@ for k = 1:numel(tests)
         fprintf('FAIL %s: %s\n', name, strrep(err.message, sprintf('\n'), ' '));
     end
 end
-fprintf('matlab stub forms: %d of %d tests failed\n', failed, numel(tests));
+for k = 1:numel(ML_FORMS_OMITTED)
+    fprintf('OMITTED %s\n', ML_FORMS_OMITTED{k});
+end
+fprintf('matlab stub forms: %d of %d tests failed, %d omitted\n', failed, numel(tests), numel(ML_FORMS_OMITTED));
 rc = double(failed > 0);
 end
 
@@ -361,10 +368,8 @@ function t_matlab_own_names()
 % against the live list: a handle method the file lacks fails, naming itself (add it to the file and regenerate)
 here = fileparts(mfilename('fullpath'));
 file = fullfile(fileparts(fileparts(fileparts(here))), 'tools', 'ops', 'adapter_templates', 'matlab_own_names.txt');
-if exist(file, 'file') ~= 2
-    fprintf('  (no checkout beside the package: %s)\n', file);
-    return;
-end
+% (the forms test runs from the checkout, tools/ops/adapter_forms.sh: a missing list is a failure)
+check(exist(file, 'file') == 2, ['no checkout beside the package: ' file]);
 lines = regexp(fileread(file), '\r?\n', 'split');
 listed = {};
 for k = 1:numel(lines)  % (the file's few lines)
@@ -373,12 +378,7 @@ for k = 1:numel(lines)  % (the file's few lines)
         listed{end + 1} = line; %#ok<AGROW>
     end
 end
-try
-    own = methods('handle');
-catch err
-    fprintf('  (methods(''handle'') is not answered here: %s)\n', err.message);
-    return;
-end
+own = methods('handle');  % (unanswered here: the case fails with the interpreter's words)
 own = own(~strcmp(own, 'handle'));
 missing = own(~ismember(own, listed));
 check(isempty(missing), ['handle methods missing from ' file ': ' strjoin(missing(:)', ', ')]);
@@ -431,7 +431,8 @@ function t_table_x()
 % THE TABLE X as the gateway lays it out, read back without a core call ('table_describe'); MATLAB's (Octave has no
 % table or categorical)
 if ~(exist('table', 'class') || exist('table', 'file')) || ~(exist('categorical', 'class') || exist('categorical', 'file'))
-    fprintf('  (this interpreter has no table or categorical: the table X is MATLAB''s)\n');
+    global ML_FORMS_OMITTED
+    ML_FORMS_OMITTED{end + 1} = 't_table_x: this interpreter has no table or categorical (GNU Octave): the table X is MATLAB''s';
     return;
 end
 s = string({'u'; 'v'; 'w'});
@@ -470,7 +471,9 @@ function t_error_fields_and_mat_file()
 % MATLAB only (Octave has no MException class to extend and saves no classdef object): a refusal's fields are a
 % mojolearn.Error's Fields; a model loaded from a MAT file has no state and is refused in words
 if exist('OCTAVE_VERSION', 'builtin') > 0
-    fprintf('  (GNU Octave: mojolearn.Error and MAT-file models are MATLAB''s)\n');
+    global ML_FORMS_OMITTED
+    ML_FORMS_OMITTED{end + 1} = ['t_error_fields_and_mat_file: GNU Octave has no MException class to extend and ' ...
+                                 'saves no classdef object: mojolearn.Error and MAT-file models are MATLAB''s'];
     return;
 end
 e = mojolearn.Error('mojolearn:UnsupportedModel', 'UnsupportedModel: no reader', struct('source', '/m/a.onnx'));

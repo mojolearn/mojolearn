@@ -15,7 +15,7 @@ import pytest
 if os.environ.get("MOJOLEARN_STUB_FORMS") != "1":
     pytest.skip("the forms test runs over the stub library only", allow_module_level=True)
 
-np = pytest.importorskip("numpy")
+import numpy as np  # noqa: E402 (required: a missing numpy fails the forms test, never skips it)
 
 import mojolearn_capi as ml  # noqa: E402
 from mojolearn_capi import _runtime as rt  # noqa: E402
