@@ -60,13 +60,14 @@ from std.sys.compile import is_defined
 # measured): A = this define on, B = the staged default, timed B1, A, B2 in one
 # job (ratio A / mean(B1, B2), noise floor |B2 - B1| / mean(B1, B2)):
 #   geometric mean <GEOMEAN> over <N> cases, mean noise floor <NOISE>: <SLOWER>
-#   taxi: plain <R>, classifier <R>, resident <R>, cross_validate <R>,
-#         cross_validate in a resident scope <R>, GridSearchCV <R>
-#   taxireg: regressor <R>, regressor cross_validate <R>, OrderedRMSE <R>
+#   (the lean schedule; with GBDT_AB_GRID=full, SUMMARY.md's "The record" line)
+#   taxi: plain <R>, resident <R>, cross_validate <R>, GridSearchCV (classifier) <R>
+#   taxireg: regressor cross_validate <R>
 #   taxicat (cat_features): plain <R>, cross_validate <R>, resident cv <R>
 #   istella: plain <R>, cross_validate <R>
-#   non-board: covtype2 plain <R> / classifier <R> / cv <R>; synthetic
-#   2,500,000 x 20 <R> / <R>, 600,000 x 200 <R> / <R>, 1,000,000 x 48 <R> / <R>
+#   non-board: covtype2 classifier <R>; synthetic 2,500,000 x 20 <R>,
+#   600,000 x 200 <R>, 1,000,000 x 48 <R>
+#   (OrderedRMSE is not timed: its fit never reads this switch)
 #   model and prediction hashes: <EQUAL ON EVERY CASE | THE CASES THAT DIFFER>
 # The loss is recorded; the default stays the staged path and this arm stays
 # opt-in: nothing on the GPU path is deleted without Andrew's word. The staged
