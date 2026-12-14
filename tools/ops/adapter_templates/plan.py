@@ -1889,99 +1889,110 @@ def _forms_expect_value(name, kind, value):
     return ("value " + name, ["kind=TEXT", "text=" + value])
 
 
-def forms_function_cases(functions):
-    """The function cases: [{"path", "plan", "arrays": [(name, "positional" | "keyword", rank)], "values":
+def forms_function_case(f):
+    """Function plan `f` as a case: {"path", "plan", "arrays": [(name, "positional" | "keyword", rank)], "values":
     [(name, kind, value, required)], "outputs": [(name, kind_word, dtype, rank)], "shape", "expect": [(record line
-    head, [substrings])]}], one per distinct shape, in manifest order."""
-    cases, seen = [], set()
-    for f in functions:
-        if f.get("c_pending") or f.get("tree_filled") or isinstance(f.get("result_class"), dict) \
-                or f.get("entry_omits") or (f.get("path") or "").startswith("stub."):
+    head, [substrings])]}, or None when one of its required forms is not plain (module note)."""
+    if f.get("c_pending") or f.get("tree_filled") or isinstance(f.get("result_class"), dict) \
+            or f.get("entry_omits") or (f.get("path") or "").startswith("stub."):
+        return None
+    forms = dict(f.get("signature_forms") or [])
+    arrays = {a["name"]: a for a in f.get("arrays") or []}
+    if any(a.get("part_of") for a in f.get("arrays") or []):
+        return None
+    sent, kw_sent = [], False
+    for name, form in f.get("signature_forms") or []:
+        if form not in ("array", "array_keyword"):
             continue
-        forms = dict(f.get("signature_forms") or [])
-        arrays = {a["name"]: a for a in f.get("arrays") or []}
-        if any(a.get("part_of") for a in f.get("arrays") or []):
+        a = arrays.get(name)
+        rank = forms_array_rank(a) if a is not None and _forms_array_ok(a) else None
+        if form == "array":
+            if rank is None:
+                return None
+            sent.append((name, "positional", rank))
+        elif rank is not None and not kw_sent:
+            kw_sent = True
+            sent.append((name, "keyword", rank))
+    required_names = {n for n, form in forms.items() if form == "required"}
+    settings = _forms_settings(f.get("public_params") or [], required_names)
+    if settings is None:
+        return None
+    required, optional = settings
+    outputs = f.get("outputs") or []
+    if not outputs or not all(_forms_output_ok(o) for o in outputs):
+        return None
+    outs = [(o["name"], o["kind_word"], o.get("dtype") if o.get("dtype") in FORMS_OUTPUT_DTYPES else "F64",
+             o.get("rank") if o.get("rank") in (1, 2) else 1) for o in outputs]
+    values = [(n, k, v, True) for n, k, v in required] + [(n, k, v, False) for n, k, v in optional]
+    shape = (min(sum(1 for s in sent if s[1] == "positional"), 3), kw_sent,
+             tuple(sorted(k for _n, k, _v in required)), tuple(sorted(k for _n, k, _v in optional)),
+             any(k == "estimator" for _n, k, _v, _r in values),
+             any(p.get("name") in ("n_classes", "classes") for p in f.get("public_params") or []),
+             len(outs) > 1, any(o[1] != "scalar" for o in outs), any(o[1] == "scalar" for o in outs))
+    expect = [("function " + f["path"], [])]
+    for name, _form, rank in sent:
+        expect.append(("array " + name, ["rank=%d" % rank, "shape=" + ("2x2" if rank == 2 else "3"),
+                                         "sum=" + ("10" if rank == 2 else "6")]))
+    expect += [_forms_expect_value(n, k, v) for n, k, v, _r in values]
+    return {"path": f["path"], "plan": f, "arrays": sent, "values": values, "outputs": outs, "shape": shape,
+            "expect": expect}
+
+
+def forms_answerable_functions(functions):
+    """Every function a case may be made of (forms_function_case is not None), in manifest order: the stub answers all
+    of them, so a language whose offer leaves the first function of a shape takes the next one of it."""
+    return [c for c in (forms_function_case(f) for f in functions) if c is not None]
+
+
+def _first_per_shape(cases, offered):
+    out, seen = [], set()
+    for c in cases:
+        if c["shape"] in seen or (offered is not None and not offered(c)):
             continue
-        sent, ok, kw_sent = [], True, False
-        for name, form in f.get("signature_forms") or []:
-            if form not in ("array", "array_keyword"):
-                continue
-            a = arrays.get(name)
-            rank = forms_array_rank(a) if a is not None and _forms_array_ok(a) else None
-            if form == "array":
-                if rank is None:
-                    ok = False
-                    break
-                sent.append((name, "positional", rank))
-            elif rank is not None and not kw_sent:
-                kw_sent = True
-                sent.append((name, "keyword", rank))
-        if not ok:
-            continue
-        required_names = {n for n, form in forms.items() if form == "required"}
-        settings = _forms_settings(f.get("public_params") or [], required_names)
-        if settings is None:
-            continue
-        required, optional = settings
-        outputs = f.get("outputs") or []
-        if not outputs or not all(_forms_output_ok(o) for o in outputs):
-            continue
-        outs = [(o["name"], o["kind_word"], o.get("dtype") if o.get("dtype") in FORMS_OUTPUT_DTYPES else "F64",
-                 o.get("rank") if o.get("rank") in (1, 2) else 1) for o in outputs]
-        values = [(n, k, v, True) for n, k, v in required] + [(n, k, v, False) for n, k, v in optional]
-        shape = (min(sum(1 for s in sent if s[1] == "positional"), 3), kw_sent,
-                 tuple(sorted(k for _n, k, _v in required)), tuple(sorted(k for _n, k, _v in optional)),
-                 any(k == "estimator" for _n, k, _v, _r in values),
-                 any(p.get("name") in ("n_classes", "classes") for p in f.get("public_params") or []),
-                 len(outs) > 1, any(o[1] != "scalar" for o in outs), any(o[1] == "scalar" for o in outs))
-        if shape in seen:
-            continue
-        seen.add(shape)
-        expect = [("function " + f["path"], [])]
-        for name, _form, rank in sent:
-            expect.append(("array " + name, ["rank=%d" % rank, "shape=" + ("2x2" if rank == 2 else "3"),
-                                             "sum=" + ("10" if rank == 2 else "6")]))
-        expect += [_forms_expect_value(n, k, v) for n, k, v, _r in values]
-        cases.append({"path": f["path"], "plan": f, "arrays": sent, "values": values, "outputs": outs,
-                      "shape": shape, "expect": expect})
-        if len(cases) >= FORMS_MAX_CASES:
+        seen.add(c["shape"])
+        out.append(c)
+        if len(out) >= FORMS_MAX_CASES:
             break
-    return cases
+    return out
 
 
-def forms_estimator_cases(estimators):
-    """The construction cases: [{"name", "plan", "values": [(name, kind, value, required)], "shape", "expect"}], one
-    per distinct shape of settings (estimator settings are never sent: a construction's handle argument is the
-    function cases'), in manifest order; an estimator the shared offer leaves is not one."""
-    cases, seen = [], set()
-    for e in estimators:
-        if e.get("reason") or e.get("c_pending") or e.get("alias_of") or e.get("constructs") or e.get("kwargs") \
-                or e.get("construct_input") or e.get("named_arrays_index") is not None or e.get("held") \
-                or e.get("dict_delivered") or "." in (e.get("name") or ""):
-            continue
-        params = [p for p in e.get("params") or [] if forms_kind(p) != "estimator"]
-        required_names = {p["name"] for p in e.get("params") or [] if p.get("required")}
-        if any(forms_kind(p) == "estimator" for p in e.get("params") or [] if p.get("name") in required_names):
-            continue
-        settings = _forms_settings(params, required_names)
-        if settings is None:
-            continue
-        required, optional = settings
-        shape = (tuple(sorted(k for _n, k, _v in required)), tuple(sorted(k for _n, k, _v in optional)))
-        if shape in seen:
-            continue
-        seen.add(shape)
-        values = [(n, k, v, True) for n, k, v in required] + [(n, k, v, False) for n, k, v in optional]
-        expect = [("construct " + e["name"], [])] + [_forms_expect_value(n, k, v) for n, k, v, _r in values]
-        cases.append({"name": e["name"], "plan": e, "values": values, "shape": shape, "expect": expect})
-        if len(cases) >= FORMS_MAX_CASES:
-            break
-    return cases
+def forms_function_cases(functions, offered=None):
+    """The function cases: one per distinct shape, the first in manifest order that `offered(case)` accepts (None:
+    every one), so each language calls one of ITS generated entries per shape."""
+    return _first_per_shape(forms_answerable_functions(functions), offered)
 
 
-def forms_cases(plans):
-    """THE FORMS TEST'S TYPED CASES of `build_plans(manifest)`: {"functions": forms_function_cases, "estimators":
-    forms_estimator_cases}. Every template renders both into its language's generated forms test; the stub's table is
-    written from the same function cases (tools/ops/gen_capi_stub.py)."""
-    return {"functions": forms_function_cases(plans["functions"]),
-            "estimators": forms_estimator_cases(plans["estimators"])}
+def forms_estimator_case(e):
+    """Estimator plan `e` as a construction case: {"name", "plan", "values": [(name, kind, value, required)], "shape",
+    "expect"}, or None (a construction outside the plain forms: a named constructor, held arrays, a required estimator
+    setting; estimator settings are never sent here, a handle argument being the function cases')."""
+    if e.get("reason") or e.get("c_pending") or e.get("alias_of") or e.get("constructs") or e.get("kwargs") \
+            or e.get("construct_input") or e.get("named_arrays_index") is not None or e.get("held") \
+            or e.get("dict_delivered") or "." in (e.get("name") or ""):
+        return None
+    required_names = {p["name"] for p in e.get("params") or [] if p.get("required")}
+    if any(forms_kind(p) == "estimator" for p in e.get("params") or [] if p.get("name") in required_names):
+        return None
+    params = [p for p in e.get("params") or [] if forms_kind(p) != "estimator"]
+    settings = _forms_settings(params, required_names)
+    if settings is None:
+        return None
+    required, optional = settings
+    values = [(n, k, v, True) for n, k, v in required] + [(n, k, v, False) for n, k, v in optional]
+    expect = [("construct " + e["name"], [])] + [_forms_expect_value(n, k, v) for n, k, v, _r in values]
+    return {"name": e["name"], "plan": e, "values": values, "expect": expect,
+            "shape": (tuple(sorted(k for _n, k, _v in required)), tuple(sorted(k for _n, k, _v in optional)))}
+
+
+def forms_estimator_cases(estimators, offered=None):
+    """The construction cases: one per distinct shape of settings, the first in manifest order that `offered(case)`
+    accepts (None: every one)."""
+    return _first_per_shape([c for c in (forms_estimator_case(e) for e in estimators) if c is not None], offered)
+
+
+def forms_cases(plans, offered_function=None, offered_estimator=None):
+    """THE FORMS TEST'S TYPED CASES of `build_plans(manifest)`: {"functions", "estimators"}, each filtered by the
+    language's own offer (a predicate over a case, None: all). Every template renders both into its language's
+    generated forms test; the stub answers every function of `forms_answerable_functions` (tools/ops/gen_capi_stub.py)."""
+    return {"functions": forms_function_cases(plans["functions"], offered_function),
+            "estimators": forms_estimator_cases(plans["estimators"], offered_estimator)}
