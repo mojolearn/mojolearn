@@ -304,8 +304,11 @@ func glueDict(v glueNode) Value {
 	}
 	keys := glueTexts(v.get("dict_keys"))
 	texts := v.get("dict_texts")
+	// a MIXED dict only when a value is a text: the case writes "" for every numeric value, and the C runner
+	// (member_cases_run.h mc_value_dict `any_text`) sends a dict whose texts are all "" without the "\x1e" part (w120b:
+	// was any 's' item, so {"maxiter": 0} went as "maxiter\x1e" and matched no record)
 	for _, x := range texts.items {
-		if x.kind == 's' {
+		if x.kind == 's' && x.s != "" {
 			return MixedDict(keys, numbers, glueTexts(texts))
 		}
 	}
