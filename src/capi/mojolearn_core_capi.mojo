@@ -5508,6 +5508,21 @@ def _remade_in(library: Int, handle: Int, mut temps: List[Int], mut temp_familie
     var entry = member_state_find(handle)
     var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, CAPI_ABI_VERSION)
     var device = DEVICE_CPU if library == COLUMN_FORWARD_CPU_LIBRARY else MEMBER_ROUTE_DEVICE_DEFAULT
+    if device == DEVICE_CPU and entry[].record.named():
+        # lane w90-column-forward (L40S run 4: MCMC(device='cpu') holding a NUTS, LanguageModelInference /
+        # LanguageModelTrainer holding a ByteLanguageModelConfig): a nested class with no `device` parameter (a sampler,
+        # a model, a config: core/schema/bayes.json, lm_byte.json) is restored with the target library's DEFAULT
+        # device, which in the CPU column's library IS the CPU; DEVICE_CPU made its load put device='cpu' into its
+        # construction ("TypeError: NUTS.__init__() got an unexpected keyword argument 'device'"). A scan of the
+        # class's few params, once per moved nested estimator (refusal path of a forwarded construction only)
+        ref e = schema_estimator_ref(entry[].record.index)[]
+        var takes_device = False
+        for j in range(len(e.params)):  # small-loop(the nested class's params, once per moved nested estimator)
+            if e.params[j].name == "device":
+                takes_device = True
+                break
+        if not takes_device:
+            device = MEMBER_ROUTE_DEVICE_DEFAULT
     var words = List[Int64](length=2, fill=Int64(0))  # *family, *state of the restored state
     var rc = column_call6(_fwd(_FW_STATE_LOAD, "mojolearn_state_load", library), Int(blob.unsafe_ptr()), len(blob),
                           device, 0, Int(words.unsafe_ptr()), Int(words.unsafe_ptr()) + 8)
