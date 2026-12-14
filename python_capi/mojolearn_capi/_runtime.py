@@ -7811,6 +7811,15 @@ def _function_call_body(f, arrays, values, outs=()):
     c_arrays = (c_void_p * max(na, 1))(*[i.addr for i in ins])
     c_ranks = (c_int64 * max(na, 1))(*ranks)
     c_dtypes = (c_int64 * max(na, 1))(*[i.dtype for i in ins])
+    # THE SIZING CALL'S DTYPE WORDS: mojolearn_function_call_form takes no data, so a described array's word
+    # (MOJOLEARN_LAYOUT_STRIDED alone, its element dtype inside the descriptor) would reach it with the low byte 0, read
+    # as float32 (a bool or float16 array sized as float32). It is given the descriptor's element dtype instead, the
+    # word the C program passes. Over the call's arrays (a few); the same words when none is described.
+    c_form_dtypes = c_dtypes
+    if any(i.dtype & LAYOUT_STRIDED and isinstance(i.keep, tuple) and isinstance(i.keep[0], _Strided) for i in ins):
+        c_form_dtypes = (c_int64 * max(na, 1))(*[
+            i.keep[0].dtype if i.dtype & LAYOUT_STRIDED and isinstance(i.keep, tuple) and isinstance(i.keep[0], _Strided)
+            else i.dtype for i in ins])
     c_shapes = (c_void_p * max(na, 1))(*[ctypes.addressof(s) for s in shapes])
     s_ranks = (c_int64 * max(no, 1))()
     s_dtypes = (c_int64 * max(no, 1))()
@@ -7827,7 +7836,7 @@ def _function_call_body(f, arrays, values, outs=()):
     # values), SCALAR (its value slot). Was: mojolearn_function_outputs, a second mojolearn_function_output_dtypes for a
     # "follows" function, and this adapter's allocation rule (kind, plain, dtype, rank, extents)
     rc = _function_call_form(f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, na, c_akeys, c_ranks,
-                             ctypes.addressof(c_shapes), c_dtypes, s_ranks, s_shapes, s_dtypes, s_forms)
+                             ctypes.addressof(c_shapes), c_form_dtypes, s_ranks, s_shapes, s_dtypes, s_forms)
     if rc:
         _raise("function_call_form", rc)
     # an output that does not exist for these values is the core's NONE form (the sizing's rank >= 0 with dtype -1, a
@@ -7933,6 +7942,16 @@ def _function_call_body(f, arrays, values, outs=()):
                     # the manifest's "text": "bool" form read below)
                     outputs[k] = int(values_out[scalar]) if s_dtypes[k] == DTYPE_I64 else (
                         values_out[scalar] != 0.0 if s_dtypes[k] == _W["DTYPE_BOOL"] else values_out[scalar])
+                    if result.value and f.forms and "handle_family" in (f.forms.get(f.out_names[k]) or ()):
+                        # a HANDLE output is the exact int64 word of its RESULT field, as the C program reads it,
+                        # never the double of `values`: a handle is its index plus its generation << 32, and one
+                        # above 2**53 does not survive a float64. From the RESULT's one read, no other call; only for
+                        # an output the manifest names a handle
+                        if read is None:
+                            read = _result_form(result.value)
+                        if f.out_names[k] in read[3]:
+                            word = _result_field(result.value, f.out_names[k], None, read[3])
+                            outputs[k] = int(word.reshape(-1)[0] if hasattr(word, "reshape") else word)
                 scalar += 1
             elif dsts[k] is not None:
                 outputs[k] = dsts[k] if (s_ranks[k] or f.out_names[k] in given) else dsts[k][0]
