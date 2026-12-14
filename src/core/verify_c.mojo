@@ -613,9 +613,9 @@ def verify_c_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_dtype:
     """mojolearn_member_fit of C state `state` as a caller fits it: X `rows` x `cols` of `x_dtype` at `x` (0: none), y
     `y_rows` x `y_cols` of `y_dtype` at `y` (0: none), `weights_len` weights of `weights_dtype` (float32 or float64)
     at `weights` (0: none), `classes` the y role word (a code count, 0, MOJOLEARN_CLASSES_LABELS or
-    MOJOLEARN_CLASSES_GIVEN), `flags` 0 or MOJOLEARN_OP_PARTIAL_FIT with X's step count, the fit's keywords as named values
-    (no handles: the fit entry takes none; such a fit is `verify_c_call`'s); no fit output. Refused in the caller's
-    words. Once per fit."""
+    MOJOLEARN_CLASSES_GIVEN), `flags` 0 or MOJOLEARN_OP_PARTIAL_FIT with X's step count, the fit's keywords as named
+    values (no handles: the fit entry takes none; such a fit is `verify_c_call`'s); no fit output. Refused in the
+    caller's words. Once per fit."""
     var named = _c_named(keys, values, False)
     var rc = column_call27(_entry(VERIFY_C_FIT), family, state, x, rows, cols, x_dtype, y, y_rows, y_cols, y_dtype,
                            weights, weights_len, weights_dtype, classes, flags, 0, 0, 0, 0, 0, named.n,
