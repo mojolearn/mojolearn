@@ -84,6 +84,9 @@ for a in "${AS[@]}"; do
         export MOJOLEARN_GLUE_RECORDS
         MOJOLEARN_GLUE_RECORDS=$(records_for "$b")
         export MOJOLEARN_GLUE_INDEX_BASE=$b MOJOLEARN_GLUE_REPORT="$OUT/logs/glue-$a.mismatches"
+        # (audit w120a) a member case's "{case_dir}" as the record of this base was made with it (tools/ops/
+        # glue_record.sh): the text is inside the recorded arguments, so a glue test sends this same text
+        export MOJOLEARN_GLUE_CASE_DIR="build/glue-cases/b$b"
         s=$(date +%s)
         echo "\$ $cmd"
         $TO bash -c "$cmd" < /dev/null
@@ -97,7 +100,9 @@ for p in ${pids[@]+"${pids[@]}"}; do wait "$p"; done
 RED=0
 for a in "${AS[@]}"; do
     rc=$(cat "$OUT/rc/$a" 2> /dev/null || echo none)
-    mism=$(grep -c '^MISMATCH' "$OUT/logs/glue-$a.mismatches" 2> /dev/null || echo 0)
+    # (audit w120a: `grep -c ... || echo 0` printed "0" twice when the file held no MISMATCH line: no number)
+    mism=$(grep -c '^MISMATCH' "$OUT/logs/glue-$a.mismatches" 2> /dev/null)
+    mism=${mism:-0}
     report=$(grep -a -m 1 -o 'glue: [a-zA-Z]*: served [0-9]* calls[^"]*' "$OUT/logs/glue-$a.log" | head -n 1)
     case "$rc" in
         skip) echo "$a: skipped: $(head -n 1 "$OUT/logs/glue-$a.log")" ;;
