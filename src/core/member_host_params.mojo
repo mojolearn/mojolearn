@@ -501,30 +501,51 @@ def member_host_set_params(mut plan: MemberPlan, mut state: Int, mut record: Mem
         else:
             plain_keys.append(given_keys[i].copy())
             plain_values.append(given_values[i].copy())
-    # the nested settings first, deepest state first (scikit-learn's order: `d[head].set_params(**sub)`, then the
-    # parameter sent again), grouped by path so a nested state takes all its keys in one set_params
-    var done = List[Bool](length=len(path_of), fill=False)
-    for i in range(len(path_of)):  # small-loop(the nested keys, once per call)
-        if done[i]:
-            continue
-        var leaf_keys = List[String]()
-        var leaf_values = List[SchemaValue]()
-        for j in range(i, len(path_of)):  # small-loop(the nested keys of the same path)
-            if not done[j] and path_of[j] == path_of[i]:
-                done[j] = True
-                leaf_keys.append(leaf_of[j].copy())
-                leaf_values.append(nested_values[j].copy())
-        var head = _set_nested(schema, base_keys, base_values, path_of[i], leaf_keys, leaf_values)
-        # the head sent again with its (unchanged) handle, so this state's copy of it is made again; a value given for
-        # the head itself wins (scikit-learn: plain.setdefault(head, ...))
-        var param = head.copy()
-        var member = _member_value(schema, base_keys, base_values, head)
-        if not _has_param(schema, head) and member >= 0:
-            param = base_keys[member].copy()
-        if _at(plain_keys, param) < 0:
-            plain_keys.append(param.copy())
-            plain_values.append(_value_of(schema, base_keys, base_values, param))
-    _set_plain(plan, state, record, plain_keys, plain_values)
+    # lane w64-r-setparams (R adapter, box job cpc1-0006, csmoke_a.cases2_core_params_nested_voting call 3: set_params
+    # (lr__C=0.5) of a VotingClassifier refused "state <h> is not a live member state"): a nested key's state is the
+    # one this state's values name, but a META's nested estimators are CLONES (capi/mojolearn_core.h THREADS: the
+    # caller may free its handles once the construction returns), and a META made by a LOAD names the children the load
+    # made and freed (core/member_meta_archive.mojo `_construct`; R copies a model by save / load before each
+    # set_params). Each nested handle of the base values that is gone (freed, and no state holds it) is made again from
+    # the copy this state's construction kept of it (`_freed_nested_made`, the set_params remake's rule, lane
+    # w60-live-state), the nested keys are set on that state and it is sent again as the head (the remake reads it
+    # through the admission, which clones it), then it is freed, as the remake frees the states it makes. CARE: only a
+    # call that names a nested key pays it: one table read per nested handle of the base values, a state made only for
+    # a gone one; once per set_params, never per fit
+    var remade = List[Int]()
+    if len(path_of) > 0:
+        var swapped = _freed_nested_made(record, base_keys, base_values, remade)
+        if len(remade) > 0:
+            base_values = swapped^
+    try:
+        # the nested settings first, deepest state first (scikit-learn's order: `d[head].set_params(**sub)`, then the
+        # parameter sent again), grouped by path so a nested state takes all its keys in one set_params
+        var done = List[Bool](length=len(path_of), fill=False)
+        for i in range(len(path_of)):  # small-loop(the nested keys, once per call)
+            if done[i]:
+                continue
+            var leaf_keys = List[String]()
+            var leaf_values = List[SchemaValue]()
+            for j in range(i, len(path_of)):  # small-loop(the nested keys of the same path)
+                if not done[j] and path_of[j] == path_of[i]:
+                    done[j] = True
+                    leaf_keys.append(leaf_of[j].copy())
+                    leaf_values.append(nested_values[j].copy())
+            var head = _set_nested(schema, base_keys, base_values, path_of[i], leaf_keys, leaf_values)
+            # the head sent again with its (unchanged) handle, so this state's copy of it is made again; a value given
+            # for the head itself wins (scikit-learn: plain.setdefault(head, ...))
+            var param = head.copy()
+            var member = _member_value(schema, base_keys, base_values, head)
+            if not _has_param(schema, head) and member >= 0:
+                param = base_keys[member].copy()
+            if _at(plain_keys, param) < 0:
+                plain_keys.append(param.copy())
+                plain_values.append(_value_of(schema, base_keys, base_values, param))
+        _set_plain(plan, state, record, plain_keys, plain_values)
+    except error:
+        _free_kept_made(remade)
+        raise error^
+    _free_kept_made(remade)  # read by the remake's admission: the new state holds its clones
 
 
 def _settable_only(record: MemberSchemaRecord, keys: List[String]) raises -> Bool:
@@ -1472,16 +1493,19 @@ def _kept_nested_param(record: MemberSchemaRecord, e: SchemaEstimator, head: Str
     it (core/member_meta_archive.mojo `_save_template`: the class's entries in order, one per freed handle of that
     class before it among the record's values), its value, else the class's default. Refused in the live path's words
     when no copy is kept. Once per such read (rt4); modelled on `_param_of` and `_save_template`."""
+    # lane w64-r-setparams (cpc1-0006 csmoke_a.cases2_core_params_nested_voting call 4, get_param('lr__C') of a
+    # VotingClassifier made by a load): `head` is an ESTIMATOR parameter's name OR a NAMED MEMBER of a list parameter
+    # (`_nested_handle`'s two forms); was the parameter's name only, so a freed member ('lr' of estimators=[('lr', ...)])
+    # was refused here
     var want = -1
     for k in range(len(record.keys)):  # small-loop(the state's named values, once per such read)
-        if record.keys[k] != head:
-            continue
         ref v = record.values[k]
         for i in range(len(v.handles)):  # small-loop(one value's handles: one, or a list's few)
-            if Int(v.handles[i]) == handle and i < len(v.nested):
+            if Int(v.handles[i]) == handle and i < len(v.nested) and _names_head(record.keys[k], v, i, head):
                 want = v.nested[i].index
                 break
-        break
+        if want >= 0:
+            break
     if want < 0:
         raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
     # its place among the freed handles of its class before it, in the save's order (the record's values in order)
@@ -1493,7 +1517,7 @@ def _kept_nested_param(record: MemberSchemaRecord, e: SchemaEstimator, head: Str
         var done = False
         for i in range(len(v.handles)):  # small-loop(one value's handles)
             var h = Int(v.handles[i])
-            if h == handle and record.keys[k] == head:
+            if h == handle and _names_head(record.keys[k], v, i, head):
                 done = True
                 break
             var cls = v.nested[i].index if i < len(v.nested) else -1
@@ -1525,6 +1549,14 @@ def _kept_nested_param(record: MemberSchemaRecord, e: SchemaEstimator, head: Str
                 return c.params[p].default_value.copy()
         raise Error("KeyError: '" + key + "'")
     raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
+
+
+def _names_head(param: String, v: SchemaValue, i: Int, head: String) -> Bool:
+    """Whether handle `i` of value `v` (parameter `param`) is the nested estimator `head` names: the parameter itself,
+    or the NAMED MEMBER `head` of a list parameter (lane w64-r-setparams; `_kept_nested_param`). A compare or two."""
+    if param == head:
+        return True
+    return v.kind == SCHEMA_VALUE_ESTIMATOR_LIST and i < len(v.keys) and v.keys[i] == head
 
 
 def _param_handle(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], head: String,
