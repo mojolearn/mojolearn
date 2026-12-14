@@ -478,12 +478,13 @@ test_that("R's own argument checks: an NA setting is refused before any call", {
 
 # (was tests/testthat/test-lifetime.R) states freed by their finalizers, an explicitly freed state refused, a model
 # restored by readRDS refused
-test_that("1,000 models created and dropped are freed by their finalizers", {
+# (200 models, not the old test's 1,000: the stub's state table holds 1,024, and R collects when it chooses)
+test_that("200 models created and dropped are freed by their finalizers", {
   counts <- function() as.numeric(stub_call("stub.counts")$live)
   invisible(gc())
   before <- counts()
   x <- forms_x()
-  for (k in seq_len(1000L)) {  # driver-loop: over the thousand models of the lifetime check
+  for (k in seq_len(200L)) {  # driver-loop: over the models of the lifetime check
     m <- fit(standard_scaler(), x)
   }
   rm(m)
