@@ -332,6 +332,19 @@ void a_fits_y_vector_against_a_matrix() {
     CHECK(has(line(last_call(), "array y"), "rank=2 shape=3x1"));
 }
 
+// a sparse matrix's shape and entry count go into the descriptor as given, a negative one too: the core refuses it in
+// words (src/core/sparse_admit.mojo, src/core/member_csr_input.mojo); the adapter throws nothing of its own
+void a_sparse_shape_goes_over_as_given() {
+    const double values[] = {1.0};
+    const std::int64_t indices[] = {0}, indptr[] = {0, 1};
+    mojolearn::SparseMatrix s = mojolearn::SparseMatrix::csr(-1, 1, values, indices, indptr, -2);
+    CHECK(s.descriptor().rows == -1 && s.descriptor().cols == 1 && s.descriptor().nnz == -2);
+    mojolearn::SparseMatrix good = mojolearn::SparseMatrix::csr(1, 1, values, indices, indptr, 1);
+    mojolearn::Estimator est("KMeans", mojolearn::Keywords());
+    est.fit(mojolearn::Input(good), mojolearn::Input());
+    CHECK(has(line(last_call(), "array X"), "layout=sparse format=csr rows=1 cols=1 nnz=1"));
+}
+
 // a method output the core marks absent ("@present" 0: the stub's kneighbors under return_distance=false) is not an
 // entry of the answer; the indices are read as before
 void a_method_output_marked_absent_is_left_out() {
@@ -525,6 +538,7 @@ int main() {
         {"keywords_sent", keywords_sent}, {"a_fits_y_vector_against_a_matrix", a_fits_y_vector_against_a_matrix},
         {"a_model_from_bytes_and_from_a_path", a_model_from_bytes_and_from_a_path},
         {"a_method_output_marked_absent_is_left_out", a_method_output_marked_absent_is_left_out},
+        {"a_sparse_shape_goes_over_as_given", a_sparse_shape_goes_over_as_given},
         {"handles_and_threads", handles_and_threads}, {"the_adapters_own_forms", the_adapters_own_forms},
         {"the_verify_call_and_its_rows", the_verify_call_and_its_rows}};
     for (const auto &t : tests) {

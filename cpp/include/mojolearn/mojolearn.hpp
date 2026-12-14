@@ -1018,10 +1018,8 @@ private:
         static_assert(detail::is_element_v<V>, "sparse values are float, double, int32 or int64");
         static_assert(detail::dtype_word<I>() == MOJOLEARN_DTYPE_I32 || detail::dtype_word<I>() == MOJOLEARN_DTYPE_I64,
                       "sparse indices and pointers are int32 or int64");
-        if (rows < 0 || cols < 0 || nnz < 0) {
-            throw Error("ValueError: mojolearn: a sparse matrix of " + std::to_string(rows) + " x " +
-                        std::to_string(cols) + " with " + std::to_string(nnz) + " entries: a count is negative");
-        }
+        // a negative shape or entry count goes over as given: the core refuses it in words
+        // (src/core/sparse_admit.mojo `_desc_read`, src/core/member_csr_input.mojo)
         SparseMatrix s;
         s.d_.layout = layout;
         s.d_.rows = rows;
