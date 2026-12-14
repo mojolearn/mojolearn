@@ -49,6 +49,7 @@ from mojo_api.capi_extern import (
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
     SCHEMA_INPUT_X, CAPI_DEVICE_DEFAULT, DEVICE_CPU,
     mojolearn_estimator_method, mojolearn_model_load_as, mojolearn_estimator_attribute_form, mojolearn_estimator_grid,
+    mojolearn_state_load,
 )
 from mojo_api.capi_pack import capi_check, capi_handshake, c_text, text_of, c_named
 
@@ -926,6 +927,22 @@ def pb_state_load(bytes: List[UInt8]) raises -> Int:
     """A state from a state blob made on the saved state's own device (mojolearn_state_load with the default device, as
     Python's unpickle calls it). Freed by `pb_free`."""
     return _owned_handle(Member.state_load(bytes, String("")))
+
+
+def pb_state_load_on(bytes: List[UInt8], cpu: Bool) raises -> Int:
+    """A state from a state blob made on the CPU device (`cpu`: device word MOJOLEARN_DEVICE_CPU, served by the CPU
+    column's library beside a GPU build) or the saved state's own device (MOJOLEARN_DEVICE_DEFAULT): `pb_load_on` for
+    a class with no model file (AutoARIMA: core/member_meta_archive.mojo `meta_handover_bytes`, its fitted state
+    travels as the state blob only). Freed by `pb_free`."""
+    capi_handshake()
+    var name = c_text(String(""))
+    var out = Array[Int64, 2](fill=Int64(0))
+    var at = Int(out.unsafe_ptr())
+    capi_check(mojolearn_state_load(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes),
+                                    DEVICE_CPU if cpu else CAPI_DEVICE_DEFAULT, Int(name.unsafe_ptr()), at, at + 8))
+    _ = len(bytes)  # read by the load above (AGENTS.md part 6)
+    _ = len(name)
+    return Int(out[1])
 
 
 def pb_load_as_refusal(bytes: List[UInt8], expected: String) raises -> String:

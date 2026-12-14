@@ -77,6 +77,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
 from core.member_state_entry import member_state_find, MemberStatePtr
+from core.meta_nested_device import optim_schedule_device_mismatch  # lane w90-column-forward: the rule's one text
 from core.member_families import MEMBER_FAMILY_NN_OPTIM, MEMBER_FAMILY_NN_SCHEDULE
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError, NativeDescriptorCall
@@ -1989,10 +1990,9 @@ def _schedule_device_agrees(mine: String, entry: MemberStatePtr, owner: String) 
     ref rec = entry[].record
     for k in range(len(rec.keys)):  # small-loop(the schedule's given construction values: a few; once per set)
         if rec.keys[k] == "device" and rec.values[k].kind == SCHEMA_VALUE_TEXT:
-            if rec.values[k].text != mine:
-                raise Error("ValueError: mojolearn." + owner + " was given device='" + mine + "' but its lr_schedule "
-                    + rec.name + " was constructed with device='" + rec.values[k].text
-                    + "'; give both the same device, or leave one of them None")
+            # the words: core/meta_nested_device.mojo (lane w90-column-forward: the C root applies the same rule before
+            # it forwards a call to another library of the process)
+            optim_schedule_device_mismatch(owner, mine, rec.name, rec.values[k].text)
             return
 
 

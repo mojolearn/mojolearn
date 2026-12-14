@@ -191,6 +191,7 @@ from core.column_forward import (
 from core.process_lock import ProcessLockHold, ProcessLockScope, process_lock_at, process_lock_if
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_CONFORMAL,
+    MEMBER_FAMILY_NN_OPTIM,  # lane w90-column-forward: the optimizer's schedule device rule before a forward
 )  # (lane thin4-core: CAUSAL / PARALLEL / EXPLAIN went with the clone's body to core/member_state_ops.mojo)
 # lane untangle-front (2026-12-09): the conformal held models and CausalLM.blocks through core/seam_capi_results.mojo
 # (inlined direct calls in the single library; the family's unit in a split build), their words core/seam_front_words
@@ -273,6 +274,7 @@ from core.refusal_fields import refusal_message  # lane behind-c-a (B8): mojolea
 from core.result_store import ResultNesting  # lane behind-c-a (B8): the problems' LIST of TUPLEs
 from core.result_store import RESULT_NOTICES, RESULT_NOTICE_CATEGORIES  # lane core-forms (B3): a call's notices kept
 from core.meta_nested_device import meta_nested_device_check  # lane final-core: the old member device rule
+from core.meta_nested_device import optim_schedule_device_check  # lane w90-column-forward: the optimizer's rule
 # interface version 14 (lane wire5-core; docs/plans/WIRE_MOVE_CONTRACT.md): the move lanes' core entries
 from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED, CAPI_VALUE_BASE1
 #: thin-core audit: the kind word of the deleted MOJOLEARN_VALUE_FOLD_PAIRS, kept only to refuse it in words
@@ -5448,6 +5450,26 @@ def _construction_column(text: String, name: Int, n: Int, keys: Int, kinds: Int,
     return _nested_column(n, kinds, integers, handles)
 
 
+def _optim_schedule_device(owner: String, device: String, n: Int, keys: Int, kinds: Int, integers: Int) raises:
+    """Lane w90-column-forward (L40S run 4, parity_c_optim test_schedule_devices): the optimizer's schedule device rule
+    (core/meta_nested_device.mojo `optim_schedule_device_check`) for an NN_OPTIM construction or set_params that NAMES
+    `device`, against the lr_schedule handle among the call's values, BEFORE anything else reads them: a schedule
+    made by another library of the process is refused by `_c_named` and the call forwarded whole to that library,
+    which then answered in ITS words (the CPU library: "needs a GPU build ... CPU only"), not the rule's. The member's
+    own check after NEW (core/member_host_door.mojo `_optim_device_word`) stays for every other path (clone, load).
+    A scan of the call's few keys, only for an optimizer call naming a device; nothing for any other family."""
+    if device.byte_length() == 0 or n <= 0 or keys == 0 or kinds == 0 or integers == 0:
+        return
+    var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
+    var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
+    var integer_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
+    for i in range(n):  # small-loop(the call's named values)
+        if Int(kind_words[i]) == SCHEMA_VALUE_ESTIMATOR and key_words[i] != 0:
+            if _c_text(key_words[i]) == "lr_schedule":
+                optim_schedule_device_check(owner, device, Int(integer_words[i]))
+                return
+
+
 def _new_named_forward(forward: Int, what: String, name: Int, n: Int, keys: Int, kinds: Int, numbers: Int,
                        integers: Int, texts: Int, tuples: Int, handles: Int, family: Int, state: Int,
                        var text: String) -> Int:
@@ -5456,6 +5478,22 @@ def _new_named_forward(forward: Int, what: String, name: Int, n: Int, keys: Int,
     forwards its own call), refused naming both columns, else refused in its own words as before."""
     var column = _construction_column(text, name, n, keys, kinds, integers, texts, handles)
     if column == _NESTED_BOTH:
+        return _refused(_both_columns(what))
+    if (column == _NESTED_CPU and column_forward_named_device(n, keys, kinds, texts) == "gpu"
+            and not _host_only_class(name)):
+        # lane w90-column-forward (L40S run 4, parity_c_optim): a construction NAMING device='gpu' sent to the CPU
+        # column's library only because its nested estimators are CPU states is decided HERE, by the library the user
+        # called: forwarded, the CPU library answered "device='gpu' needs a GPU build of mojolearn, and this
+        # installation is CPU only" to a user of a GPU installation. Refused in the member device rule's words
+        # (core/meta_nested_device.mojo; a nested state with device None: the both-columns words). Refusal path only
+        var held = List[Int]()
+        _ = _named_states(n, kinds, integers, handles, held)
+        try:
+            var owner = _c_text(name) if name != 0 else what.copy()
+            for h in range(len(held)):  # small-loop(the construction's nested estimator handles)
+                meta_nested_device_check(owner, String("gpu"), held[h])
+        except error:
+            return _refused(String(error))
         return _refused(_both_columns(what))
     if column == _NESTED_CPU or column == _NESTED_IDENTICAL:
         var to = _nested_library(column)
@@ -5508,6 +5546,21 @@ def _remade_in(library: Int, handle: Int, mut temps: List[Int], mut temp_familie
     var entry = member_state_find(handle)
     var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, CAPI_ABI_VERSION)
     var device = DEVICE_CPU if library == COLUMN_FORWARD_CPU_LIBRARY else MEMBER_ROUTE_DEVICE_DEFAULT
+    if device == DEVICE_CPU and entry[].record.named():
+        # lane w90-column-forward (L40S run 4: MCMC(device='cpu') holding a NUTS, LanguageModelInference /
+        # LanguageModelTrainer holding a ByteLanguageModelConfig): a nested class with no `device` parameter (a sampler,
+        # a model, a config: core/schema/bayes.json, lm_byte.json) is restored with the target library's DEFAULT
+        # device, which in the CPU column's library IS the CPU; DEVICE_CPU made its load put device='cpu' into its
+        # construction ("TypeError: NUTS.__init__() got an unexpected keyword argument 'device'"). A scan of the
+        # class's few params, once per moved nested estimator (refusal path of a forwarded construction only)
+        ref e = schema_estimator_ref(entry[].record.index)[]
+        var takes_device = False
+        for j in range(len(e.params)):  # small-loop(the nested class's params, once per moved nested estimator)
+            if e.params[j].name == "device":
+                takes_device = True
+                break
+        if not takes_device:
+            device = MEMBER_ROUTE_DEVICE_DEFAULT
     var words = List[Int64](length=2, fill=Int64(0))  # *family, *state of the restored state
     var rc = column_call6(_fwd(_FW_STATE_LOAD, "mojolearn_state_load", library), Int(blob.unsafe_ptr()), len(blob),
                           device, 0, Int(words.unsafe_ptr()), Int(words.unsafe_ptr()) + 8)
@@ -5648,6 +5701,15 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
             comptime if not MEMBER_ROUTE_COLUMN_HOST:
                 if device != "cpu":
                     foreign_ok = _nested_column(n, kinds, integers, handles) == _NESTED_BOTH
+        if takes_handles and e.family == MEMBER_FAMILY_NN_OPTIM:
+            # lane w90-column-forward: an optimizer naming a device given an lr_schedule of another explicit device is
+            # refused in the rule's words before the values are read (`_optim_schedule_device`): a schedule of the
+            # other library of the process sent the call there. One family compare for every other construction
+            try:
+                _optim_schedule_device(String(e.name), column_forward_named_device(n, keys, kinds, texts), n, keys,
+                                       kinds, integers)
+            except error:
+                return _refused(String(error))
         var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, takes_handles,
                              List[String](), what, lends=True,  # a construction: MOJOLEARN_VALUE_LENT arrays are views
                              f32_lends=e.family == MEMBER_FAMILY_NN_BLOCK,
@@ -6990,10 +7052,16 @@ def mojolearn_estimator_closed_text(estimator: Int, buf: Int, cap: Int, length: 
 
 
 def _entry_here(state: Int, what: String) raises -> MemberStatePtr:
-    """The live entry of `state` of any family made by THIS library (a call that names no family: set_params,
-    get_param, grid, folds). Once per such call."""
+    """The live entry of `state` of any family made by THIS library, or by a library this GPU library forwards to (a
+    call that names no family: set_params, get_param, grid, folds, class, clone, result): every caller compares
+    `column_forward_owned` right after and forwards such a state's call whole. Once per such call.
+    Lane w90-column-forward (L40S run 4, the first with the CPU library beside a GPU one): this refused EVERY state
+    the CPU column's library made before its caller's forward compare could run, so a device='cpu' state's class,
+    clone, get_param, set_params, result, ... answered "made by another core library" ('state N has no class' in the
+    Mojo API). The forward word is compared only when the library word is not this library's: the same one compare
+    on a state of this library."""
     var entry = member_state_find(state)
-    if entry[].library != MEMBER_STATE_LIBRARY:
+    if entry[].library != MEMBER_STATE_LIBRARY and not column_forward_owned(entry[].library):
         raise Error("ValueError: mojolearn core C API: " + what + ": state " + String(state) + " was made by another "
             + "core library loaded in this process; use it with that library")
     return entry
@@ -7060,6 +7128,8 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
     # every other state; the key scan and a lookup per named handle only for a META set_params
     var meta_device = String("")
     var meta_name = String("")
+    var optim_device = String("")  # lane w90-column-forward: an optimizer's device for its schedule rule
+    var optim_name = String("")
     try:
         var me = member_state_find(state)
         if me[].family == MEMBER_FAMILY_ENSEMBLE and not column_forward_owned(me[].library):
@@ -7069,8 +7139,24 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
                 for k in range(len(me[].record.keys)):  # small-loop(the META's own named values)
                     if me[].record.keys[k] == "device" and me[].record.values[k].kind == SCHEMA_VALUE_TEXT:
                         meta_device = me[].record.values[k].text.copy()
+        elif me[].family == MEMBER_FAMILY_NN_OPTIM and not column_forward_owned(me[].library):
+            # lane w90-column-forward (L40S run 4, parity_c_optim 980): set_params(lr_schedule=<a schedule of another
+            # explicit device>) of this library's optimizer: the rule's words before the values are read (a schedule of
+            # the other library of the process was refused by `_c_named` as "both columns"). The device this call
+            # names, else the optimizer's own explicit one. One family compare more for every other set_params
+            optim_name = me[].record.name.copy()
+            optim_device = column_forward_named_device(n, keys, kinds, texts)
+            if optim_device.byte_length() == 0:
+                for k in range(len(me[].record.keys)):  # small-loop(the optimizer's own named values)
+                    if me[].record.keys[k] == "device" and me[].record.values[k].kind == SCHEMA_VALUE_TEXT:
+                        optim_device = me[].record.values[k].text.copy()
     except:
         pass  # a stale handle: refused below in the entry's words
+    if optim_device.byte_length() > 0:
+        try:
+            _optim_schedule_device(optim_name, optim_device, n, keys, kinds, integers)
+        except error:
+            return _refused(String(error))
     if meta_device.byte_length() > 0:
         var held = List[Int]()
         _ = _named_states(n, kinds, integers, handles, held)
