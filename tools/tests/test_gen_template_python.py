@@ -378,8 +378,8 @@ def test_a_required_c_only_part_is_left_never_raised():
 
 
 def test_no_generated_conformance_file():
-    # thin-core audit (Layer 3 for Python): python_capi/tests/test_conformance.py reads src/capi/tests/conformance.cases;
-    # the template writes no case file and keeps no case emitter (its rules are the runner's data now)
+    # thin-core audit (Layer 3 for Python): the template writes no case file and keeps no case emitter (2026-12-14: the
+    # Python adapter replays no conformance case; the C program's is the one replay, the adapter's test its forms test)
     import inspect
     assert "conformance_generated" not in inspect.getsource(pt.render)
     assert not hasattr(pt, "conformance_py") and not hasattr(pt, "case_value") and not hasattr(pt, "runner_reason")

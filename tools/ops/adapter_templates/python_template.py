@@ -3471,11 +3471,10 @@ def verify_lines(verify, top_level):
 
 
 # ---- the conformance cases: no generated Python case file (thin-core audit, 2026-12-09; Layer 3 of
-# adapters-dedup-PLAN.md). python_capi/tests/test_conformance.py reads the ONE shared case file
-# src/capi/tests/conformance.cases itself (tools/ops/conformance_cases.py), and applies this template's old rules there
-# as data (`_WHOLE_SKIPS`, `_FIT_FORM_WORDS`, `_UNREPLAYED_RULES` from `runner_reason`, `_X_COLUMNS`). (Deleted:
-# conformance_py, case_value, fit_form_word, runner_reason, fixture_line, case_lines, split_case_lines,
-# conformance_tail and tests/conformance_generated.py; recoverable at 0e27ff9815.)
+# adapters-dedup-PLAN.md). (Deleted: conformance_py, case_value, fit_form_word, runner_reason, fixture_line, case_lines,
+# split_case_lines, conformance_tail and tests/conformance_generated.py; recoverable at 0e27ff9815.) Since 2026-12-14
+# the Python adapter replays no conformance case (python_capi/tests/test_conformance.py is deleted): the C program's
+# is the one replay, and the adapter's test is its forms test (python_capi/tests/test_stub_forms*.py).
 
 
 #: core-verify-commands W-VC4: the old `python -m mojolearn` commands and the core function each runs. `verify` alone is

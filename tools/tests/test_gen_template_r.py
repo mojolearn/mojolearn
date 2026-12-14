@@ -415,11 +415,12 @@ def test_call_check_reads_r_calls_with_their_argument_counts():
 
 
 def test_call_scanner_reads_the_forms_the_r_code_uses():
-    # audit w14xa (2026-12-14): every form the .Call sites of r/mojolearn/R and tests/testthat take (multi-line calls,
+    # audit w14xa (2026-12-14): every form the .Call sites of r/mojolearn/R and tests take (multi-line calls,
     # a comment line between arguments that holds parentheses and a comma (R/model.R:2513), a trailing comment after
-    # the call (tests/testthat/test-sizing.R:45), the mojolearn::: prefix, nested if/else and indexing, a call inside
-    # a function argument (R/model.R:633)) and what R code around them holds (backtick names with # ( and quotes, %%
-    # and %in%, a single-quoted string with " and #, a string ending in an escaped backslash, a string across lines)
+    # the call (as tests/testthat/test-sizing.R:45 had), the mojolearn::: prefix, nested if/else and indexing, a call
+    # inside a function argument (R/model.R:633)) and what R code around them holds (backtick names with # ( and
+    # quotes, %% and %in%, a single-quoted string with " and #, a string ending in an escaped backslash, a string
+    # across lines)
     src = ("`odd # name (` <- 1; x <- 5 %% 2; y <- 'a \" # (' ; z <- \"ends in \\\\\"; w <- 2 %in% 1:3\n"   # 1
            "s <- \"a string\n across ( lines\"\n"                                                           # 2-3
            "f <- function(v) .ml_classed(.Call(C_ml_a, v$keys,\n"                                            # 4
