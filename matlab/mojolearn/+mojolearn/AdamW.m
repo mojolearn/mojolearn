@@ -1,5 +1,5 @@
 classdef AdamW < mojolearn.Model
-%ADAMW  AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's).
+%ADAMW  AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
 %
 %   m = mojolearn.AdamW(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

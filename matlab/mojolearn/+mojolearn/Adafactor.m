@@ -1,5 +1,5 @@
 classdef Adafactor < mojolearn.Model
-%ADAFACTOR  Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d.
+%ADAFACTOR  Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 %
 %   m = mojolearn.Adafactor(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

@@ -1,5 +1,5 @@
 classdef Adamax < mojolearn.Model
-%ADAMAX  Adamax, as torch.optim.Adamax, over float32 arrays updated in place.
+%ADAMAX  Adamax, as torch.optim.Adamax, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 %
 %   m = mojolearn.Adamax(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

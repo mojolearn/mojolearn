@@ -252,7 +252,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 575307978972888459LL;
+inline constexpr std::int64_t schema_hash = 29061333106913504LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -9587,7 +9587,7 @@ public:
     double eps() { return scalar_attribute("eps"); }  ///< eps: Added to the variance inside the square root.
 };
 
-/// Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay.
+/// Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class SGD : public Model {
@@ -9773,7 +9773,7 @@ public:
     Value device() { return param_attribute("device"); }  ///< device: As constructed. The construction value (get_params()["device"]: the record, no fitted read).
 };
 
-/// Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.
+/// Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class Adam : public Model {
@@ -9957,7 +9957,7 @@ public:
     Value device() { return param_attribute("device"); }  ///< device: As constructed. The construction value (get_params()["device"]: the record, no fitted read).
 };
 
-/// AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's).
+/// AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class AdamW : public Model {
@@ -10141,7 +10141,7 @@ public:
     Value device() { return param_attribute("device"); }  ///< device: As constructed. The construction value (get_params()["device"]: the record, no fitted read).
 };
 
-/// RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place.
+/// RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class RMSprop : public Model {
@@ -10246,7 +10246,7 @@ public:
     std::int64_t n_total() { return integer_attribute("n_total"); }  ///< n_total: Floats over all parameters.
 };
 
-/// Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place.
+/// Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class Adagrad : public Model {
@@ -10349,7 +10349,7 @@ public:
     NestedValue state() { return nested_attribute("state"); }  ///< state: The state buffers. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
 
-/// Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place.
+/// Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class Lion : public Model {
@@ -10450,7 +10450,7 @@ public:
     NestedValue state() { return nested_attribute("state"); }  ///< state: The state buffers. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
 
-/// Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d.
+/// Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class Adafactor : public Model {
@@ -10555,7 +10555,7 @@ public:
     NestedValue state() { return nested_attribute("state"); }  ///< state: Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
 
-/// LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place.
+/// LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class LAMB : public Model {
@@ -10669,7 +10669,7 @@ public:
     NestedValue state() { return nested_attribute("state"); }  ///< state: The state buffers. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
 
-/// Adamax, as torch.optim.Adamax, over float32 arrays updated in place.
+/// Adamax, as torch.optim.Adamax, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class Adamax : public Model {
@@ -10770,7 +10770,7 @@ public:
     NestedValue state() { return nested_attribute("state"); }  ///< state: The state buffers. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
 
-/// NAdam, as torch.optim.NAdam, over float32 arrays updated in place.
+/// NAdam, as torch.optim.NAdam, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class NAdam : public Model {

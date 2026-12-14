@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 575307978972888459
+const schemaHash int64 = 29061333106913504
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -21995,7 +21995,7 @@ func (e *LayerNorm) Eps() (float64, error) { return attributeScalar[float64](mod
 
 var layerNormInfo = &estimatorInfo{name: "LayerNorm", params: paramsOf[LayerNormParams], wrap: wrapAs[LayerNorm], fit: nil, methods: []*methodInfo{layerNormForwardMethod, layerNormCallMethod, layerNormBackwardMethod, layerNormToDeviceMethod, layerNormForwardTensorMethod, layerNormBackwardTensorMethod}, attributes: []string{"weight", "bias", "weight_grad", "bias_grad", "eps"}}
 
-// SGD is Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay.
+// SGD is Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
 //
 // Make it with NewSGD; its parameters are the fields of SGDParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSGD makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SGD (no LoadSGD): its MarshalBinary and WriteFile are refused in the core's words.
 type SGD struct {
@@ -22386,7 +22386,7 @@ func (e *SGD) Device() (any, error) { return modelOf(e).Param("device") }
 
 var sGDInfo = &estimatorInfo{name: "SGD", params: paramsOf[SGDParams], wrap: wrapAs[SGD], fit: nil, methods: []*methodInfo{sGDBindParamsMethod, sGDStepMethod, sGDStepAccumulatedMethod, sGDZeroGradMethod, sGDStateDictMethod, sGDLoadStateDictMethod, sGDParamsResidentAvailableMethod, sGDParamsToDeviceMethod, sGDParamsToHostMethod, sGDGradsToDeviceMethod, sGDGradsToHostMethod, sGDStepDeviceMethod, sGDSetLrMethod, sGDSetLrScheduleMethod, sGDSetTMethod, sGDSetExpAvgMethod, sGDSetExpAvgSqMethod, sGDParamDeviceMethod, sGDStepAllReduceMethod, sGDJoinMethod, sGDLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "step_state_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "momentum", "dampening", "weight_decay", "nesterov", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
-// Adam is Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.
+// Adam is Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
 //
 // Make it with NewAdam; its parameters are the fields of AdamParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreAdam makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Adam (no LoadAdam): its MarshalBinary and WriteFile are refused in the core's words.
 type Adam struct {
@@ -22775,7 +22775,7 @@ func (e *Adam) Device() (any, error) { return modelOf(e).Param("device") }
 
 var adamInfo = &estimatorInfo{name: "Adam", params: paramsOf[AdamParams], wrap: wrapAs[Adam], fit: nil, methods: []*methodInfo{adamBindParamsMethod, adamStepMethod, adamStepAccumulatedMethod, adamZeroGradMethod, adamStateDictMethod, adamLoadStateDictMethod, adamParamsResidentAvailableMethod, adamParamsToDeviceMethod, adamParamsToHostMethod, adamGradsToDeviceMethod, adamGradsToHostMethod, adamStepDeviceMethod, adamSetLrMethod, adamSetLrScheduleMethod, adamSetTMethod, adamSetExpAvgMethod, adamSetExpAvgSqMethod, adamParamDeviceMethod, adamStepAllReduceMethod, adamJoinMethod, adamLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "step_state_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
-// AdamW is AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's).
+// AdamW is AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
 //
 // Make it with NewAdamW; its parameters are the fields of AdamWParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreAdamW makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve AdamW (no LoadAdamW): its MarshalBinary and WriteFile are refused in the core's words.
 type AdamW struct {
@@ -23164,7 +23164,7 @@ func (e *AdamW) Device() (any, error) { return modelOf(e).Param("device") }
 
 var adamWInfo = &estimatorInfo{name: "AdamW", params: paramsOf[AdamWParams], wrap: wrapAs[AdamW], fit: nil, methods: []*methodInfo{adamWBindParamsMethod, adamWStepMethod, adamWStepAccumulatedMethod, adamWZeroGradMethod, adamWStateDictMethod, adamWLoadStateDictMethod, adamWParamsResidentAvailableMethod, adamWParamsToDeviceMethod, adamWParamsToHostMethod, adamWGradsToDeviceMethod, adamWGradsToHostMethod, adamWStepDeviceMethod, adamWSetLrMethod, adamWSetLrScheduleMethod, adamWSetTMethod, adamWSetExpAvgMethod, adamWSetExpAvgSqMethod, adamWParamDeviceMethod, adamWStepAllReduceMethod, adamWJoinMethod, adamWLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "step_state_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
-// RMSprop is RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place.
+// RMSprop is RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 //
 // Make it with NewRMSprop; its parameters are the fields of RMSpropParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreRMSprop makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RMSprop (no LoadRMSprop): its MarshalBinary and WriteFile are refused in the core's words.
 type RMSprop struct {
@@ -23365,7 +23365,7 @@ func (e *RMSprop) NTotal() (int64, error) { return attributeScalar[int64](modelO
 
 var rMSpropInfo = &estimatorInfo{name: "RMSprop", params: paramsOf[RMSpropParams], wrap: wrapAs[RMSprop], fit: nil, methods: []*methodInfo{rMSpropBindParamsMethod, rMSpropStepMethod, rMSpropStateDictMethod, rMSpropLoadStateDictMethod, rMSpropSetLrMethod, rMSpropSetLrScheduleMethod, rMSpropSetTMethod, rMSpropSetStateMethod, rMSpropStepAllReduceMethod, rMSpropJoinMethod, rMSpropLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "square_avg", "state", "lr_schedule", "n_total"}}
 
-// Adagrad is Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place.
+// Adagrad is Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 //
 // Make it with NewAdagrad; its parameters are the fields of AdagradParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreAdagrad makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Adagrad (no LoadAdagrad): its MarshalBinary and WriteFile are refused in the core's words.
 type Adagrad struct {
@@ -23560,7 +23560,7 @@ func (e *Adagrad) LrSchedule() (Estimator, error) {
 
 var adagradInfo = &estimatorInfo{name: "Adagrad", params: paramsOf[AdagradParams], wrap: wrapAs[Adagrad], fit: nil, methods: []*methodInfo{adagradBindParamsMethod, adagradStepMethod, adagradStateDictMethod, adagradLoadStateDictMethod, adagradSetLrMethod, adagradSetLrScheduleMethod, adagradSetTMethod, adagradSetStateMethod, adagradStepAllReduceMethod, adagradJoinMethod, adagradLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "sum", "state", "lr_schedule"}}
 
-// Lion is Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place.
+// Lion is Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 //
 // Make it with NewLion; its parameters are the fields of LionParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreLion makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Lion (no LoadLion): its MarshalBinary and WriteFile are refused in the core's words.
 type Lion struct {
@@ -23755,7 +23755,7 @@ func (e *Lion) LrSchedule() (Estimator, error) {
 
 var lionInfo = &estimatorInfo{name: "Lion", params: paramsOf[LionParams], wrap: wrapAs[Lion], fit: nil, methods: []*methodInfo{lionBindParamsMethod, lionStepMethod, lionStateDictMethod, lionLoadStateDictMethod, lionSetLrMethod, lionSetLrScheduleMethod, lionSetTMethod, lionSetStateMethod, lionStepAllReduceMethod, lionJoinMethod, lionLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "exp_avg", "state", "lr_schedule"}}
 
-// Adafactor is Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d.
+// Adafactor is Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 //
 // Make it with NewAdafactor; its parameters are the fields of AdafactorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreAdafactor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Adafactor (no LoadAdafactor): its MarshalBinary and WriteFile are refused in the core's words.
 type Adafactor struct {
@@ -23946,7 +23946,7 @@ func (e *Adafactor) LrSchedule() (Estimator, error) {
 
 var adafactorInfo = &estimatorInfo{name: "Adafactor", params: paramsOf[AdafactorParams], wrap: wrapAs[Adafactor], fit: nil, methods: []*methodInfo{adafactorBindParamsMethod, adafactorStepMethod, adafactorSetLrMethod, adafactorSetLrScheduleMethod, adafactorSetTMethod, adafactorSetStateMethod, adafactorStateDictMethod, adafactorStateItemsMethod, adafactorStepAllReduceMethod, adafactorJoinMethod, adafactorLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state", "lr_schedule"}}
 
-// LAMB is LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place.
+// LAMB is LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 //
 // Make it with NewLAMB; its parameters are the fields of LAMBParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreLAMB makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LAMB (no LoadLAMB): its MarshalBinary and WriteFile are refused in the core's words.
 type LAMB struct {
@@ -24154,7 +24154,7 @@ func (e *LAMB) LrSchedule() (Estimator, error) {
 
 var lAMBInfo = &estimatorInfo{name: "LAMB", params: paramsOf[LAMBParams], wrap: wrapAs[LAMB], fit: nil, methods: []*methodInfo{lAMBBindParamsMethod, lAMBStepMethod, lAMBStateDictMethod, lAMBLoadStateDictMethod, lAMBSetLrMethod, lAMBSetLrScheduleMethod, lAMBSetTMethod, lAMBSetFlagsMethod, lAMBSetStateMethod, lAMBStepAllReduceMethod, lAMBJoinMethod, lAMBLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "flags", "state", "lr_schedule"}}
 
-// Adamax is Adamax, as torch.optim.Adamax, over float32 arrays updated in place.
+// Adamax is Adamax, as torch.optim.Adamax, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 //
 // Make it with NewAdamax; its parameters are the fields of AdamaxParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreAdamax makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Adamax (no LoadAdamax): its MarshalBinary and WriteFile are refused in the core's words.
 type Adamax struct {
@@ -24345,7 +24345,7 @@ func (e *Adamax) LrSchedule() (Estimator, error) {
 
 var adamaxInfo = &estimatorInfo{name: "Adamax", params: paramsOf[AdamaxParams], wrap: wrapAs[Adamax], fit: nil, methods: []*methodInfo{adamaxBindParamsMethod, adamaxStepMethod, adamaxStateDictMethod, adamaxLoadStateDictMethod, adamaxSetLrMethod, adamaxSetLrScheduleMethod, adamaxSetTMethod, adamaxSetStateMethod, adamaxStepAllReduceMethod, adamaxJoinMethod, adamaxLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state", "lr_schedule"}}
 
-// NAdam is NAdam, as torch.optim.NAdam, over float32 arrays updated in place.
+// NAdam is NAdam, as torch.optim.NAdam, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 //
 // Make it with NewNAdam; its parameters are the fields of NAdamParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreNAdam makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve NAdam (no LoadNAdam): its MarshalBinary and WriteFile are refused in the core's words.
 type NAdam struct {

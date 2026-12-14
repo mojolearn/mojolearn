@@ -1,5 +1,5 @@
 classdef Lion < mojolearn.Model
-%LION  Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place.
+%LION  Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 %
 %   m = mojolearn.Lion(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

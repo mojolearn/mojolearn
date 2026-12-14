@@ -201,8 +201,10 @@ pub const MOJOLEARN_STRIDED_EPOCH_RATA_DIE: i64 = 2;
 /// Where it reads integers (a method taking X as given, ids, integer or bool words, a function or block array, a
 /// value), an array holding no NA is taken as any caller's int32 array (BOOL32 as any caller's bool array: one-byte
 /// bools where bools are taken, else numpy's bool conversion), after one read-only scan; an NA there is NaN where floats are taken, refused in words where
-/// only whole numbers are. The flag on another dtype is refused in words. R lends an integer or logical matrix, rank-3
-/// array or table column (a NUMBERS piece) as it is with this flag; no adapter converts one to double.
+/// only whole numbers are. Also MOJOLEARN_DTYPE_I64 elements whose INT64_MIN is missing (bit64::integer64's NA),
+/// read the same way. The flag on another dtype is refused in words. R lends an integer, logical or integer64 X,
+/// matrix, rank-3 array, block array, value or table column (a NUMBERS piece) as it is with this flag; no adapter
+/// converts one to double or refuses its NA.
 pub const MOJOLEARN_STRIDED_INT_NA: i64 = 4;
 /// flags (ABI 15, lane core-forms B7, same bump, signatures unchanged; core/admission_array.mojo
 /// ADMIT_STRIDED_IMAG_PLANE): a COMPLEX array (dtype MOJOLEARN_DTYPE_C64: float32 parts, _C128: float64 parts) given as
@@ -306,7 +308,7 @@ pub const MOJOLEARN_CELL_TEXT: i64 = 3;
 pub const MOJOLEARN_CELL_NA: i64 = 4;
 /// a missing value that is NaN as a number (pandas.NA)
 pub const MOJOLEARN_CELL_WIDE: i64 = 5;
-/// an unsigned integer at or above 2^63: its value as float64 bits in aux[r]
+/// an unsigned integer at or above 2^63: its own uint64 bits in aux[r] (the core rounds it)
 pub const MOJOLEARN_CELL_OVERFLOW: i64 = 6;
 /// an integer outside the 64-bit range (refused in words)
 pub const MOJOLEARN_CELL_BAD_TEXT: i64 = 7;
@@ -792,7 +794,7 @@ pub const MOJOLEARN_TREE_ARRAY: i64 = 23;
 /// count + 1 (lane thin3-core) its text is the RAW bytes (a NUL among them kept) and the core writes their lower-case
 /// hex itself, so no adapter writes hex text; word 2 = 0 (the old form) its text the bytes as lower-case hex (two
 /// digits a byte); the same digest either way; MOJOLEARN_TREE_BIGINT 25: an int outside int64, its text
-/// the decimal digits with an optional '-'; MOJOLEARN_TREE_RECORD 26: an OBJECT as the language holds it (a class
+/// the decimal digits with an optional '-' (also a setting value: THE ONE FORM below); MOJOLEARN_TREE_RECORD 26: an OBJECT as the language holds it (a class
 /// instance, a struct of a class), its text the class name, its child count ENTRIES as a DICT's (a key node then its
 /// value node; EVERY field: the core keeps those whose key is a text not starting with '_'); MOJOLEARN_TREE_OTHER 27: any
 /// other value, its text the type's name (refused in Python's words where it is reached). An ARRAY node of the digest
@@ -882,9 +884,12 @@ pub const MOJOLEARN_LENT_MIN_ELEMENTS: i64 = 64;
 /// and not "dict", else the dict.
 /// a TUPLE WITH None  a TREE whose root is a TUPLE of INT / FLOAT / NONE leaves: where the type takes "tuple", NUMBERS
 /// with MOJOLEARN_NONE_NAN_BITS for each None; else the same TREE with a LIST root.
-/// UNTYPED | INT at the top level carries a language integer outside int64. integers[i] holds
-/// its low 64 bits and texts[i] its decimal spelling. Parameters declaring low_bits consume the
-/// integer word. Other parameters retain their existing reading of the decimal spelling.
+/// THE ONE FORM OF AN INTEGER OUTSIDE int64, in every language: UNTYPED | INT at the top level, texts[i] its
+/// decimal spelling (an optional '-', then digits); integers[i] is not read. Inside a TREE the same integer is a
+/// MOJOLEARN_TREE_BIGINT node with the same spelling, read the same way. The core takes the low 64 bits from the
+/// spelling itself (two's complement); a parameter declaring low_bits consumes that word; every other parameter
+/// reads the spelling (an unsigned seed's readers take it exactly) or refuses it in its own words; a json_text
+/// value writes the digits. No adapter computes the low word, sends a TEXT, saturates, wraps or refuses it.
 pub const MOJOLEARN_VALUE_UNTYPED: i64 = 1024;
 /// `#define MOJOLEARN_HANDLE_DROP` of the header.
 pub const MOJOLEARN_HANDLE_DROP: i64 = -1;
@@ -1385,7 +1390,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 444;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 575307978972888459;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 29061333106913504;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)

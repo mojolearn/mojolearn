@@ -2021,7 +2021,7 @@ mojolearn_common LayerNorm "LayerNorm"
 
 end LayerNorm
 
-/-- Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay.
+/-- Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
 
 Make it with `SGD.new`. Methods: `step`, `stepAccumulated`, `zeroGrad`, `stateDict`, `loadStateDict`, `paramsResidentAvailable`, `paramsToDevice`, `paramsToHost`, `gradsToDevice`, `gradsToHost`, `stepDevice`, `setLr`, `setLrSchedule`, `setT`, `setExpAvg`, `setExpAvgSq`, `paramDevice`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `lr_`, `totalNorm_`, `clipCoef_`, `packed_`, `stepState_`, `resident_`, `nTotal`, `expAvg`, `expAvgSq`, `bufInitialized`, `lrSchedule`, `momentum`, `dampening`, `weightDecay`, `nesterov`, `maximize`, `accumulationSteps`, `numericMode`, `device`. -/
 mojolearn_model SGD
@@ -2217,7 +2217,7 @@ mojolearn_common SGD "SGD"
 
 end SGD
 
-/-- Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.
+/-- Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
 
 Make it with `Adam.new`. Methods: `step`, `stepAccumulated`, `zeroGrad`, `stateDict`, `loadStateDict`, `paramsResidentAvailable`, `paramsToDevice`, `paramsToHost`, `gradsToDevice`, `gradsToHost`, `stepDevice`, `setLr`, `setLrSchedule`, `setT`, `setExpAvg`, `setExpAvgSq`, `paramDevice`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `lr_`, `totalNorm_`, `clipCoef_`, `packed_`, `stepState_`, `resident_`, `nTotal`, `expAvg`, `expAvgSq`, `bufInitialized`, `lrSchedule`, `betas`, `eps`, `weightDecay`, `maximize`, `accumulationSteps`, `numericMode`, `device`. -/
 mojolearn_model Adam
@@ -2408,7 +2408,7 @@ mojolearn_common Adam "Adam"
 
 end Adam
 
-/-- AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's).
+/-- AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
 
 Make it with `AdamW.new`. Methods: `step`, `stepAccumulated`, `zeroGrad`, `stateDict`, `loadStateDict`, `paramsResidentAvailable`, `paramsToDevice`, `paramsToHost`, `gradsToDevice`, `gradsToHost`, `stepDevice`, `setLr`, `setLrSchedule`, `setT`, `setExpAvg`, `setExpAvgSq`, `paramDevice`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `lr_`, `totalNorm_`, `clipCoef_`, `packed_`, `stepState_`, `resident_`, `nTotal`, `expAvg`, `expAvgSq`, `bufInitialized`, `lrSchedule`, `betas`, `eps`, `weightDecay`, `maximize`, `accumulationSteps`, `numericMode`, `device`. -/
 mojolearn_model AdamW
@@ -2599,7 +2599,7 @@ mojolearn_common AdamW "AdamW"
 
 end AdamW
 
-/-- RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place.
+/-- RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 
 Make it with `RMSprop.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `squareAvg`, `state`, `lrSchedule`, `nTotal`. -/
 mojolearn_model RMSprop
@@ -2706,7 +2706,7 @@ mojolearn_common RMSprop "RMSprop"
 
 end RMSprop
 
-/-- Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place.
+/-- Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 
 Make it with `Adagrad.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `sum`, `state`, `lrSchedule`. -/
 mojolearn_model Adagrad
@@ -2808,7 +2808,7 @@ mojolearn_common Adagrad "Adagrad"
 
 end Adagrad
 
-/-- Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place.
+/-- Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 
 Make it with `Lion.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `expAvg`, `state`, `lrSchedule`. -/
 mojolearn_model Lion
@@ -2906,7 +2906,7 @@ mojolearn_common Lion "Lion"
 
 end Lion
 
-/-- Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d.
+/-- Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 
 Make it with `Adafactor.new`. Methods: `step`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stateDict`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `state`, `lrSchedule`. -/
 mojolearn_model Adafactor
@@ -3003,7 +3003,7 @@ mojolearn_common Adafactor "Adafactor"
 
 end Adafactor
 
-/-- LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place.
+/-- LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 
 Make it with `LAMB.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setFlags`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `flags`, `state`, `lrSchedule`. -/
 mojolearn_model LAMB
@@ -3117,7 +3117,7 @@ mojolearn_common LAMB "LAMB"
 
 end LAMB
 
-/-- Adamax, as torch.optim.Adamax, over float32 arrays updated in place.
+/-- Adamax, as torch.optim.Adamax, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 
 Make it with `Adamax.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `state`, `lrSchedule`. -/
 mojolearn_model Adamax
@@ -3214,7 +3214,7 @@ mojolearn_common Adamax "Adamax"
 
 end Adamax
 
-/-- NAdam, as torch.optim.NAdam, over float32 arrays updated in place.
+/-- NAdam, as torch.optim.NAdam, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 
 Make it with `NAdam.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `state`, `lrSchedule`. -/
 mojolearn_model NAdam

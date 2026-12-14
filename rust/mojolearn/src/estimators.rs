@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 575307978972888459;
+pub const SCHEMA_HASH: i64 = 29061333106913504;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -13707,7 +13707,7 @@ impl LayerNorm {
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
 
-/// Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay.
+/// Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
 ///
 /// Made by [`SGD::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
@@ -14034,7 +14034,7 @@ impl<'p> HeldArrays for SGD<'p> {
     }
 }
 
-/// Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.
+/// Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
 ///
 /// Made by [`Adam::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
@@ -14359,7 +14359,7 @@ impl<'p> HeldArrays for Adam<'p> {
     }
 }
 
-/// AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's).
+/// AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
 ///
 /// Made by [`AdamW::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
@@ -14684,7 +14684,7 @@ impl<'p> HeldArrays for AdamW<'p> {
     }
 }
 
-/// RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place.
+/// RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 ///
 /// Made by [`RMSprop::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
@@ -14892,7 +14892,7 @@ impl<'p> HeldArrays for RMSprop<'p> {
     }
 }
 
-/// Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place.
+/// Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 ///
 /// Made by [`Adagrad::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
@@ -15098,7 +15098,7 @@ impl<'p> HeldArrays for Adagrad<'p> {
     }
 }
 
-/// Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place.
+/// Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 ///
 /// Made by [`Lion::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
@@ -15302,7 +15302,7 @@ impl<'p> HeldArrays for Lion<'p> {
     }
 }
 
-/// Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d.
+/// Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 ///
 /// Made by [`Adafactor::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
@@ -15509,7 +15509,7 @@ impl<'p> HeldArrays for Adafactor<'p> {
     }
 }
 
-/// LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place.
+/// LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 ///
 /// Made by [`LAMB::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
@@ -15729,7 +15729,7 @@ impl<'p> HeldArrays for LAMB<'p> {
     }
 }
 
-/// Adamax, as torch.optim.Adamax, over float32 arrays updated in place.
+/// Adamax, as torch.optim.Adamax, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 ///
 /// Made by [`Adamax::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
@@ -15933,7 +15933,7 @@ impl<'p> HeldArrays for Adamax<'p> {
     }
 }
 
-/// NAdam, as torch.optim.NAdam, over float32 arrays updated in place.
+/// NAdam, as torch.optim.NAdam, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 ///
 /// Made by [`NAdam::builder`] with the Python class's parameters: only the ones set are sent; the core
 /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.

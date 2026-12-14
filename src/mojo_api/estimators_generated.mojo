@@ -931,7 +931,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 575307978972888459
+comptime MOJO_API_SCHEMA_HASH = 29061333106913504
 
 
 trait MojolearnModel:
@@ -26055,12 +26055,12 @@ struct LayerNorm(MojolearnModel, Movable):
 
 
 struct SGD(MojolearnModel, Movable):
-    """Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay"""
+    """Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients"""
 
     var member: Member
 
     def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.001, momentum: Float64 = 0.0, dampening: Float64 = 0.0, weight_decay: Float64 = 0.0, nesterov: Bool = False, lr_schedule: Optional[Value] = None, accumulation_steps: Int = 1, maximize: Bool = False, resident: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: lr_schedule=None, resident=None; `Value.none()` is Python's None)."""
+        """Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: lr_schedule=None, resident=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "lr", named_float(lr))
@@ -26484,12 +26484,12 @@ struct SGD(MojolearnModel, Movable):
 
 
 struct Adam(MojolearnModel, Movable):
-    """Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32"""
+    """Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients"""
 
     var member: Member
 
     def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.001, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.0, lr_schedule: Optional[Value] = None, accumulation_steps: Int = 1, maximize: Bool = False, resident: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32 (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.999), lr_schedule=None, resident=None; `Value.none()` is Python's None)."""
+        """Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.999), lr_schedule=None, resident=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "lr", named_float(lr))
@@ -26910,12 +26910,12 @@ struct Adam(MojolearnModel, Movable):
 
 
 struct AdamW(MojolearnModel, Movable):
-    """AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's)"""
+    """AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients"""
 
     var member: Member
 
     def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.001, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.01, lr_schedule: Optional[Value] = None, accumulation_steps: Int = 1, maximize: Bool = False, resident: Optional[Value] = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.999), lr_schedule=None, resident=None; `Value.none()` is Python's None)."""
+        """AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.999), lr_schedule=None, resident=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "lr", named_float(lr))
@@ -27336,12 +27336,12 @@ struct AdamW(MojolearnModel, Movable):
 
 
 struct RMSprop(MojolearnModel, Movable):
-    """RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place"""
+    """RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once"""
 
     var member: Member
 
     def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.01, alpha: Float64 = 0.99, eps: Float64 = 1e-08, weight_decay: Float64 = 0.0, momentum: Float64 = 0.0, centered: Bool = False, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
-        """RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place (the Python class's parameters, names, order and defaults)."""
+        """RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "lr", named_float(lr))
@@ -27566,12 +27566,12 @@ struct RMSprop(MojolearnModel, Movable):
 
 
 struct Adagrad(MojolearnModel, Movable):
-    """Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place"""
+    """Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once"""
 
     var member: Member
 
     def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.01, lr_decay: Float64 = 0.0, weight_decay: Float64 = 0.0, initial_accumulator_value: Float64 = 0.0, eps: Float64 = 1e-10, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
-        """Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place (the Python class's parameters, names, order and defaults)."""
+        """Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "lr", named_float(lr))
@@ -27791,12 +27791,12 @@ struct Adagrad(MojolearnModel, Movable):
 
 
 struct Lion(MojolearnModel, Movable):
-    """Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place"""
+    """Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once"""
 
     var member: Member
 
     def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.0001, betas: Optional[Tuple[Float64, Float64]] = None, weight_decay: Float64 = 0.0, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
-        """Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.99))."""
+        """Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.99))."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "lr", named_float(lr))
@@ -28016,12 +28016,12 @@ struct Lion(MojolearnModel, Movable):
 
 
 struct Adafactor(MojolearnModel, Movable):
-    """Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d"""
+    """Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once"""
 
     var member: Member
 
     def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.01, beta2_decay: Float64 = -0.8, eps: Optional[List[Float64]] = None, d: Float64 = 1.0, weight_decay: Float64 = 0.0, maximize: Bool = False, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
-        """Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: eps=None)."""
+        """Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: eps=None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "lr", named_float(lr))
@@ -28238,12 +28238,12 @@ struct Adafactor(MojolearnModel, Movable):
 
 
 struct LAMB(MojolearnModel, Movable):
-    """LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place"""
+    """LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once"""
 
     var member: Member
 
     def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.001, bias_correction: Bool = True, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-06, weight_decay: Float64 = 0.01, grad_averaging: Bool = True, max_grad_norm: Optional[Float64] = 1.0, trust_clip: Bool = False, always_adapt: Bool = False, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
-        """LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.999))."""
+        """LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.999))."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "lr", named_float(lr))
@@ -28482,12 +28482,12 @@ struct LAMB(MojolearnModel, Movable):
 
 
 struct Adamax(MojolearnModel, Movable):
-    """Adamax, as torch.optim.Adamax, over float32 arrays updated in place"""
+    """Adamax, as torch.optim.Adamax, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once"""
 
     var member: Member
 
     def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.002, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.0, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
-        """Adamax, as torch.optim.Adamax, over float32 arrays updated in place (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.999))."""
+        """Adamax, as torch.optim.Adamax, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.999))."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "lr", named_float(lr))
@@ -28704,12 +28704,12 @@ struct Adamax(MojolearnModel, Movable):
 
 
 struct NAdam(MojolearnModel, Movable):
-    """NAdam, as torch.optim.NAdam, over float32 arrays updated in place"""
+    """NAdam, as torch.optim.NAdam, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once"""
 
     var member: Member
 
     def __init__(out self, params: List[MemberMatrix], lr: Float64 = 0.002, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.0, momentum_decay: Float64 = 0.004, decoupled_weight_decay: Bool = False, numeric_mode: Optional[String] = None, *, device: Optional[String] = None) raises:
-        """NAdam, as torch.optim.NAdam, over float32 arrays updated in place (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.999))."""
+        """NAdam, as torch.optim.NAdam, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: betas=(0.9, 0.999))."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "lr", named_float(lr))

@@ -716,7 +716,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "575307978972888459"
+.ml_schema_hash <- "29061333106913504"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -3472,52 +3472,52 @@ layer_norm <- function(normalized_shape, eps = 1e-05, elementwise_affine = TRUE,
   .ml_model("LayerNorm", c(list(normalized_shape = normalized_shape, eps = eps, elementwise_affine = elementwise_affine, bias = bias, numeric_mode = numeric_mode, device = device)[c(!missing(normalized_shape), !missing(eps), !missing(elementwise_affine), !missing(bias), !missing(numeric_mode), !missing(device))], .ml_extra("layer_norm", 5L, ...)))
 }
 
-# sgd: Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay. (man/sgd.Rd)
+# sgd: Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients. (man/sgd.Rd)
 sgd <- function(params, lr = 0.001, momentum = 0.0, dampening = 0.0, weight_decay = 0.0, nesterov = FALSE, lr_schedule = NULL, accumulation_steps = 1, maximize = FALSE, resident = NULL, ..., numeric_mode = NULL, device = NULL) {
   .ml_construct("SGD", c(list(lr = lr, momentum = momentum, dampening = dampening, weight_decay = weight_decay, nesterov = nesterov, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device)[c(!missing(lr), !missing(momentum), !missing(dampening), !missing(weight_decay), !missing(nesterov), !missing(lr_schedule), !missing(accumulation_steps), !missing(maximize), !missing(resident), !missing(numeric_mode), !missing(device))], .ml_extra("sgd", 10L, ...)), held = params, held_name = "params")
 }
 
-# adam: Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32. (man/adam.Rd)
+# adam: Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients. (man/adam.Rd)
 adam <- function(params, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.0, lr_schedule = NULL, accumulation_steps = 1, maximize = FALSE, resident = NULL, ..., numeric_mode = NULL, device = NULL) {
   .ml_construct("Adam", c(list(lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device)[c(!missing(lr), !missing(betas), !missing(eps), !missing(weight_decay), !missing(lr_schedule), !missing(accumulation_steps), !missing(maximize), !missing(resident), !missing(numeric_mode), !missing(device))], .ml_extra("adam", 9L, ...)), held = params, held_name = "params")
 }
 
-# adam_w: AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). (man/adam_w.Rd)
+# adam_w: AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients. (man/adam_w.Rd)
 adam_w <- function(params, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01, lr_schedule = NULL, accumulation_steps = 1, maximize = FALSE, resident = NULL, ..., numeric_mode = NULL, device = NULL) {
   .ml_construct("AdamW", c(list(lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device)[c(!missing(lr), !missing(betas), !missing(eps), !missing(weight_decay), !missing(lr_schedule), !missing(accumulation_steps), !missing(maximize), !missing(resident), !missing(numeric_mode), !missing(device))], .ml_extra("adam_w", 9L, ...)), held = params, held_name = "params")
 }
 
-# rm_sprop: RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place. (man/rm_sprop.Rd)
+# rm_sprop: RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once. (man/rm_sprop.Rd)
 rm_sprop <- function(params, lr = 0.01, alpha = 0.99, eps = 1e-08, weight_decay = 0.0, momentum = 0.0, centered = FALSE, numeric_mode = NULL, ..., device = NULL) {
   .ml_construct("RMSprop", c(list(lr = lr, alpha = alpha, eps = eps, weight_decay = weight_decay, momentum = momentum, centered = centered, numeric_mode = numeric_mode, device = device)[c(!missing(lr), !missing(alpha), !missing(eps), !missing(weight_decay), !missing(momentum), !missing(centered), !missing(numeric_mode), !missing(device))], .ml_extra("rm_sprop", 8L, ...)), held = params, held_name = "params")
 }
 
-# adagrad: Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place. (man/adagrad.Rd)
+# adagrad: Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once. (man/adagrad.Rd)
 adagrad <- function(params, lr = 0.01, lr_decay = 0.0, weight_decay = 0.0, initial_accumulator_value = 0.0, eps = 1e-10, numeric_mode = NULL, ..., device = NULL) {
   .ml_construct("Adagrad", c(list(lr = lr, lr_decay = lr_decay, weight_decay = weight_decay, initial_accumulator_value = initial_accumulator_value, eps = eps, numeric_mode = numeric_mode, device = device)[c(!missing(lr), !missing(lr_decay), !missing(weight_decay), !missing(initial_accumulator_value), !missing(eps), !missing(numeric_mode), !missing(device))], .ml_extra("adagrad", 7L, ...)), held = params, held_name = "params")
 }
 
-# lion: Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place. (man/lion.Rd)
+# lion: Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once. (man/lion.Rd)
 lion <- function(params, lr = 0.0001, betas = c(0.9, 0.99), weight_decay = 0.0, numeric_mode = NULL, ..., device = NULL) {
   .ml_construct("Lion", c(list(lr = lr, betas = betas, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device)[c(!missing(lr), !missing(betas), !missing(weight_decay), !missing(numeric_mode), !missing(device))], .ml_extra("lion", 5L, ...)), held = params, held_name = "params")
 }
 
-# adafactor: Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. (man/adafactor.Rd)
+# adafactor: Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once. (man/adafactor.Rd)
 adafactor <- function(params, lr = 0.01, beta2_decay = -0.8, eps = NULL, d = 1.0, weight_decay = 0.0, maximize = FALSE, numeric_mode = NULL, ..., device = NULL) {
   .ml_construct("Adafactor", c(list(lr = lr, beta2_decay = beta2_decay, eps = eps, d = d, weight_decay = weight_decay, maximize = maximize, numeric_mode = numeric_mode, device = device)[c(!missing(lr), !missing(beta2_decay), !missing(eps), !missing(d), !missing(weight_decay), !missing(maximize), !missing(numeric_mode), !missing(device))], .ml_extra("adafactor", 8L, ...)), held = params, held_name = "params")
 }
 
-# lamb: LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place. (man/lamb.Rd)
+# lamb: LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once. (man/lamb.Rd)
 lamb <- function(params, lr = 0.001, bias_correction = TRUE, betas = c(0.9, 0.999), eps = 1e-06, weight_decay = 0.01, grad_averaging = TRUE, max_grad_norm = 1.0, trust_clip = FALSE, always_adapt = FALSE, numeric_mode = NULL, ..., device = NULL) {
   .ml_construct("LAMB", c(list(lr = lr, bias_correction = bias_correction, betas = betas, eps = eps, weight_decay = weight_decay, grad_averaging = grad_averaging, max_grad_norm = max_grad_norm, trust_clip = trust_clip, always_adapt = always_adapt, numeric_mode = numeric_mode, device = device)[c(!missing(lr), !missing(bias_correction), !missing(betas), !missing(eps), !missing(weight_decay), !missing(grad_averaging), !missing(max_grad_norm), !missing(trust_clip), !missing(always_adapt), !missing(numeric_mode), !missing(device))], .ml_extra("lamb", 11L, ...)), held = params, held_name = "params")
 }
 
-# adamax: Adamax, as torch.optim.Adamax, over float32 arrays updated in place. (man/adamax.Rd)
+# adamax: Adamax, as torch.optim.Adamax, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once. (man/adamax.Rd)
 adamax <- function(params, lr = 0.002, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.0, numeric_mode = NULL, ..., device = NULL) {
   .ml_construct("Adamax", c(list(lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device)[c(!missing(lr), !missing(betas), !missing(eps), !missing(weight_decay), !missing(numeric_mode), !missing(device))], .ml_extra("adamax", 6L, ...)), held = params, held_name = "params")
 }
 
-# n_adam: NAdam, as torch.optim.NAdam, over float32 arrays updated in place. (man/n_adam.Rd)
+# n_adam: NAdam, as torch.optim.NAdam, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once. (man/n_adam.Rd)
 n_adam <- function(params, lr = 0.002, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.0, momentum_decay = 0.004, decoupled_weight_decay = FALSE, numeric_mode = NULL, ..., device = NULL) {
   .ml_construct("NAdam", c(list(lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, momentum_decay = momentum_decay, decoupled_weight_decay = decoupled_weight_decay, numeric_mode = numeric_mode, device = device)[c(!missing(lr), !missing(betas), !missing(eps), !missing(weight_decay), !missing(momentum_decay), !missing(decoupled_weight_decay), !missing(numeric_mode), !missing(device))], .ml_extra("n_adam", 8L, ...)), held = params, held_name = "params")
 }

@@ -8996,7 +8996,7 @@ backward_tensor(model::LayerNorm, args...; kwargs...) = _call_rich(model, _M_Lay
 """
     SGD(; params, lr, momentum, dampening, weight_decay, nesterov, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device)
 
-Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay.
+Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
@@ -9094,7 +9094,7 @@ export SGD
 """
     Adam(; params, lr, betas, eps, weight_decay, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device)
 
-Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.
+Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
@@ -9190,7 +9190,7 @@ export Adam
 """
     AdamW(; params, lr, betas, eps, weight_decay, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device)
 
-AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's).
+AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
@@ -9286,7 +9286,7 @@ export AdamW
 """
     RMSprop(; params, lr, alpha, eps, weight_decay, momentum, centered, numeric_mode, device)
 
-RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place.
+RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
@@ -9348,7 +9348,7 @@ export RMSprop
 """
     Adagrad(; params, lr, lr_decay, weight_decay, initial_accumulator_value, eps, numeric_mode, device)
 
-Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place.
+Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
@@ -9408,7 +9408,7 @@ export Adagrad
 """
     Lion(; params, lr, betas, weight_decay, numeric_mode, device)
 
-Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place.
+Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
@@ -9466,7 +9466,7 @@ export Lion
 """
     Adafactor(; params, lr, beta2_decay, eps, d, weight_decay, maximize, numeric_mode, device)
 
-Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d.
+Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
@@ -9525,7 +9525,7 @@ export Adafactor
 """
     LAMB(; params, lr, bias_correction, betas, eps, weight_decay, grad_averaging, max_grad_norm, trust_clip, always_adapt, numeric_mode, device)
 
-LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place.
+LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
@@ -9591,7 +9591,7 @@ export LAMB
 """
     Adamax(; params, lr, betas, eps, weight_decay, numeric_mode, device)
 
-Adamax, as torch.optim.Adamax, over float32 arrays updated in place.
+Adamax, as torch.optim.Adamax, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
@@ -9649,7 +9649,7 @@ export Adamax
 """
     NAdam(; params, lr, betas, eps, weight_decay, momentum_decay, decoupled_weight_decay, numeric_mode, device)
 
-NAdam, as torch.optim.NAdam, over float32 arrays updated in place.
+NAdam, as torch.optim.NAdam, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
