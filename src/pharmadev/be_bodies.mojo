@@ -113,43 +113,53 @@ def _positive_finite(v: D64) -> Bool:
 
 
 @always_inline
+def _refuse(j: Int, metrics: Int, code: Int, row: Int, dst: WPtr, err: I32Ptr):
+    """Metric j's refusal: the code and row into err[2 j], err[2 j + 1], and every one of its PD_BE_WORDS table words
+    the canonical NaN. A refused metric's words are defined by the body, never left to the caller's buffer: the host
+    column's table is zero-filled by its caller and the device column's is a fresh uninitialised device buffer, so a
+    word the body skipped differed between the columns (GPU job nvc1-0001, 2026-12-14, be_suite "refusal" word 1)."""
+    err[2 * j] = Int32(code)
+    err[2 * j + 1] = Int32(row)
+    for k in range(PD_BE_WORDS):  # the metric's 12 output rows, on the refusal path only
+        dst[k * metrics + j] = D64_NAN
+
+
+@always_inline
 def pd_be_metric(design: Int, test: WPtr, n_t: Int, reference: WPtr, n_r: Int, sequence: I32Ptr, metrics: Int,
                  j: Int, alpha: D64, theta1: D64, theta2: D64, ws: WPtr, dst: WPtr, err: I32Ptr):
     """Metric j (column j of the row-major test and reference values): its PD_BE_WORDS outputs into
     dst[k * metrics + j], or a refusal into err[2 j] (PD_BE_ERR_*) and err[2 j + 1] (the row: test rows first, then
-    the reference rows after n_t), which the door raises by name. `ws` is the metric's own pd_be_ws_words span. The
+    the reference rows after n_t), which the door raises by name, with every word of the metric the canonical NaN
+    (`_refuse`). `ws` is the metric's own pd_be_ws_words span. The
     checks come first, so every logarithm and every degree of freedom below is defined. The host loop and the device
     kernel call this, nothing else."""
     err[2 * j] = Int32(0)
     err[2 * j + 1] = Int32(-1)
     for i in range(n_t):
         if not _positive_finite(test[i * metrics + j]):
-            err[2 * j] = Int32(PD_BE_ERR_VALUE)
-            err[2 * j + 1] = Int32(i)
+            _refuse(j, metrics, PD_BE_ERR_VALUE, i, dst, err)
             return
     for i in range(n_r):
         if not _positive_finite(reference[i * metrics + j]):
-            err[2 * j] = Int32(PD_BE_ERR_VALUE)
-            err[2 * j + 1] = Int32(n_t + i)
+            _refuse(j, metrics, PD_BE_ERR_VALUE, n_t + i, dst, err)
             return
     if design == PD_BE_2X2:
         var k1 = 0
         for i in range(n_t):
             var q = Int(sequence[i])
             if q != 0 and q != 1:
-                err[2 * j] = Int32(PD_BE_ERR_SEQUENCE)
-                err[2 * j + 1] = Int32(i)
+                _refuse(j, metrics, PD_BE_ERR_SEQUENCE, i, dst, err)
                 return
             k1 += 1 - q
         if k1 < 1 or n_t - k1 < 1 or n_t < 3:
-            err[2 * j] = Int32(PD_BE_ERR_FEW)
+            _refuse(j, metrics, PD_BE_ERR_FEW, -1, dst, err)
             return
     elif design == PD_BE_PAIRED:
         if n_t < 2:
-            err[2 * j] = Int32(PD_BE_ERR_FEW)
+            _refuse(j, metrics, PD_BE_ERR_FEW, -1, dst, err)
             return
     elif n_t < 1 or n_r < 1 or n_t + n_r < 3:
-        err[2 * j] = Int32(PD_BE_ERR_FEW)
+        _refuse(j, metrics, PD_BE_ERR_FEW, -1, dst, err)
         return
     var vals = ws
     var scratch = ws + (n_t + n_r)
