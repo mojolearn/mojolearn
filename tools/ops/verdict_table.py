@@ -23,9 +23,10 @@ same inputs have the same key):
                      lanes reach through a seam (tools/ops/check_tiers.py THE SEAM REACH: a stack unit's edit moves its
                      callers' rows)
   verify-smoke cpu   THE AFFECTED AND MAIN TIERS, in place of the 25 rows above: THE VERIFY SMOKE, the verify lanes of
-                     ONE unit (smoke_unit: the unit with the fewest lanes among those with at least one) with the verify
-                     command's refusals and the tamper check, keyed by that unit's verify row key (its unit key, the C
-                     runner's files, its reach) and the unit's name
+                     ONE unit (smoke_unit: the unit with the fewest lanes among those with at least one lane and at
+                     least one recorded reference, else among those with a lane) with the verify command's refusals and
+                     the tamper check, keyed by that unit's verify row key (its unit key, the C runner's files, its
+                     reach) and the unit's name
   verify <column>    the release only: a device column's core verify as the release admitted it (cpu, metal, cuda, ptx,
                      hip; tools/release_capi.py admit), keyed by the sha256 of its evidence document
 The LIBRARY KEY is the key over every library's BUILD key (the front and every unit: library_build_key, lane
@@ -48,6 +49,17 @@ smoke_verify.h: the verify refusals, the tamper's digest move). Owed lanes, and 
 reference older than the code: bits may change between versions), do not fail it. The release tier is unchanged: every
 unit's row, strict, required passed. A `verify cpu/<unit>` row a main job finds in the box's table is not in its keys,
 so it is neither planned, run, refused nor written: it stays on the box for the release to overwrite.
+THE SMOKE'S UNIT (audit w99a-verify-release-only): the smallest unit (fewest lanes) among those that HAVE a recorded
+reference (src/core/verify_references/<unit>.json), so the smoke also takes the verify's compare-against-a-reference
+path, not only the owed one; when no unit has a reference, the smallest unit with a lane. 2026-12-14: the smallest
+units (nnscvi 5 lanes, formats 11, lmtok 12, lmbyte and lmcausal 25) have no reference, kernel (48 lanes, 5 references)
+is the smoke. A reference that differs is still RECORD OWED (bits may change between versions), never a failure of the
+smoke: nothing is recorded during development.
+THE RELEASE'S VERIFY SCOPE (audit w99a-verify-release-only): the C runner and the Lean test refuse the strict word with
+a unit list or `none` (src/capi/tests/smoke_verify.h smoke_verify, lean/Tests/Main.lean testVerifyScope: the strict
+verify runs every lane), so the release job (tools/ops/cpu_box_checks_job.sh) runs EVERY lane strictly when the plan
+runs any unit (MOJOLEARN_VERIFY_UNITS=all; `update --units all` then records every unit's row at this sha), and, when
+the plan carries every unit, no lane and no strict word (`none`: nothing to record, the carried rows kept).
 
 THE ACCUMULATION. Every run, of any tier, UPDATES ONLY THE ROWS IT REALLY RAN (`update`): a native check that ran (not
 carried), an adapter that replayed every case (a scoped replay of the affected tier is not the suite; a failure is
@@ -305,14 +317,31 @@ def lane_counts(repo: Path, units) -> dict[str, int]:
     return out
 
 
+def reference_counts(repo: Path, units) -> dict[str, int]:
+    """{unit: its recorded references} for each of UNITS with a references file (src/core/verify_references/<unit>.json
+    `lanes`: one digest per lane, tools/ops/gen_verify_table.py --record); a unit with no readable file is absent."""
+    out = {}
+    for u in units:
+        path = Path(repo) / "src" / "core" / "verify_references" / f"{u}.json"
+        try:
+            lanes = json.loads(path.read_text(errors="replace")).get("lanes")
+        except (OSError, ValueError, AttributeError):
+            continue
+        out[u] = sum(1 for v in lanes.values() if v) if isinstance(lanes, dict) else 0
+    return out
+
+
 def smoke_unit(repo: Path, units) -> tuple[str, int] | None:
-    """THE VERIFY SMOKE's unit, by rule (module note VERIFICATION IS RECORDED ONCE, AT THE RELEASE): (the unit with the
-    fewest verify lanes among those with at least one, its lane count), the first by name on a tie; None when no unit
-    has a lane. (2026-12-14: nnscvi, 5 lanes.)"""
+    """THE VERIFY SMOKE's unit, by rule (module note THE SMOKE'S UNIT): (the unit with the fewest verify lanes among
+    those with at least one lane and at least one recorded reference, else among those with a lane; its lane count),
+    the first by name on a tie; None when no unit has a lane. (2026-12-14: kernel, 48 lanes, 5 references; the smaller
+    nnscvi, formats, lmtok, lmbyte and lmcausal have none.)"""
     counts = {u: n for u, n in lane_counts(repo, units).items() if n > 0}
     if not counts:
         return None
-    u = min(sorted(counts), key=lambda x: counts[x])
+    refs = reference_counts(repo, counts)
+    pool = [u for u in counts if refs.get(u, 0) > 0] or list(counts)
+    u = min(sorted(pool), key=lambda x: counts[x])
     return u, counts[u]
 
 
@@ -785,7 +814,8 @@ def readme(sha: str, tier: str, rows: dict, elsewhere: dict[str, str] | None = N
             "- verification is recorded once, at the release: the release's table holds one verify row per library",
             "  unit, each passed against its recorded reference. Between releases this table holds the verify smoke",
             f"  (`verify-smoke cpu`): the verify lanes of one unit ({'`' + unit.group(1) + '`' if unit else 'the unit'}"
-            " with the fewest lanes), the verify command's refusals and",
+            ": the smallest unit with a recorded reference, or with a lane when none has one), the verify command's",
+            "  refusals and",
             "  the tamper check (a lane with one input value moved must differ), so the verify command is shown to",
             "  work and to be able to fail" + (f" ({smoke['detail']})" if smoke else "")]
     return "\n".join([

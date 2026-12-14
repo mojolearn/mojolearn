@@ -30,8 +30,10 @@
 # module note): the affected and main tiers plan no `verify cpu/<unit>` row (outside the release most lanes have no
 # reference, so every such row came back owed) and run THE VERIFY SMOKE instead, the one row `verify-smoke cpu`: the C
 # runner's MOJOLEARN_VERIFY_UNITS is the smoke's unit (verdict_table.py smoke_unit: the fewest lanes among the units
-# with any) when that row's key moved, else none; the verify command's refusals and the tamper check run whenever the C
-# runner runs (src/capi/tests/smoke_verify.h), so verify still works and can still fail between releases.
+# with a recorded reference, else among the units with a lane) when that row's key moved, else none; the verify
+# command's refusals and the tamper check run whenever the C runner runs (src/capi/tests/smoke_verify.h), so verify
+# still works and can still fail between releases. The release passes MOJOLEARN_VERIFY_UNITS=all with the strict word,
+# or none without it (THE RELEASE'S VERIFY SCOPE below: the runner refuses the strict word with a unit list).
 # EVERY TIER prints its evidence plan before any unit starts (EVIDENCE PLAN: rows really run, stale and missing, rows
 # carried, the estimated wall time, the tree-hash fallbacks) and, after the units, updates the box's table with the
 # rows it really ran (verdict_table.py update). The tiers' box state: $CPU_CHECKS_HOME/tiers (last-release.json and
@@ -407,8 +409,9 @@ elif [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/planned.txt" ]; then
         [ "$LIBCORE_LINK_JOBS" -ge 1 ] || LIBCORE_LINK_JOBS=1
     fi
 fi
-VERIFY_UNITS=""   # set when lib-cpu is done: the verify smoke's unit or none (affected, main), the plan's units (release)
+VERIFY_UNITS=""   # set when lib-cpu is done: the verify smoke's unit or none (affected, main), all or none (release)
 CASE_UNITS=""     # set when lib-cpu is done: the C runner's case scope (lib's changed-units.txt)
+VERIFY_STRICT=""  # set when lib-cpu is done: 1 for a release whose VERIFY_UNITS is all (THE RELEASE'S VERIFY SCOPE)
 AD_PEAK=$(peak_of adapters $(( 32 * GIB )))
 TT_PEAK=$(peak_of tool-test-file $(( GIB / 2 )))
 mkdir -p "$RES/notrun"
@@ -480,7 +483,7 @@ run_unit() {
                  exec env MOJOLEARN_RESULTS_DIR="$6" AT_ADAPTERS="$3" AT_LIB_DIR="$7" AT_CASES_DIR="$cases" \
                      MOJOLEARN_VERIFY_UNITS="$4" MOJOLEARN_VERIFY_STRICT="$8" bash tools/ops/adapter_tests_job.sh' \
                  "$SHA" "$SINCE" "$TIER" "$ADAPTERS_SEL" "$VERIFY_UNITS" "$RES/tiers/cases" "$RES/adapters" "$LINK_LIB_DIR" \
-                 "$([ "$TIER" = release ] && echo 1)" "$CASE_UNITS") ;;
+                 "$VERIFY_STRICT" "$CASE_UNITS") ;;
         forms)
             # the light forms tier (QUEUE note): this job's own stub, logs and work trees ($BASE/forms/$TAG: jobs side by
             # side shared one directory, its rc files, its R library and its stub), the box's one cargo target kept
@@ -552,10 +555,25 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
         if [ "$rc" = 0 ]; then
             # the C runner's case scope (affected: the rebuilt units and the units reaching them; check_tiers.py cases)
             CASE_UNITS=$(tr -d ' \n' < "$LINK_LIB_DIR/changed-units.txt" 2> /dev/null)
-            # the verify lanes: the release's units whose row the evidence plan found stale or missing; affected and
-            # main the verify smoke's unit when its row runs (VERIFICATION IS RECORDED ONCE, AT THE RELEASE); none: no
-            # lane (the refusals and the tamper check still run)
-            if [ "$TIER" = release ]; then VERIFY_UNITS=${PLAN_UNITS:-all}; else VERIFY_UNITS=${PLAN_UNITS:-none}; fi
+            # the verify lanes: affected and main the verify smoke's unit when its row runs (VERIFICATION IS RECORDED
+            # ONCE, AT THE RELEASE); none: no lane (the refusals and the tamper check still run).
+            # THE RELEASE'S VERIFY SCOPE (audit w99a-verify-release-only; verdict_table.py module note): the C runner
+            # and the Lean test refuse the strict word with a unit list or `none` (src/capi/tests/smoke_verify.h
+            # smoke_verify, lean/Tests/Main.lean testVerifyScope: the strict verify runs every lane). So the release
+            # runs EVERY lane strictly when the plan runs any unit (a partial list, the list of every unit, a failed
+            # plan), and when the plan carries every unit no lane and no strict word: nothing to record, the carried
+            # rows kept. Was: the plan's list itself with the strict word, a red C runner and Lean whenever a release
+            # carried a unit (or listed them all)
+            if [ "$TIER" = release ]; then
+                case "${PLAN_UNITS:-all}" in
+                    none) VERIFY_UNITS=none; VERIFY_STRICT=""
+                          say "release verify: every unit's row is carried at its key: nothing to record (no lane, no strict word; the refusals and the tamper check still run)" ;;
+                    *) VERIFY_UNITS=all; VERIFY_STRICT=1
+                       say "release verify: units ${PLAN_UNITS:-all} stale or missing: every lane runs strictly (the strict verify runs every lane), every unit's row recorded" ;;
+                esac
+            else
+                VERIFY_UNITS=${PLAN_UNITS:-none}; VERIFY_STRICT=""
+            fi
             lines=()
             [ -z "$LINK_UNIT" ] || lines+=("link-cpu	link-cpu	$(( LINK_JOBS * LINK_PEAK ))")
             [ -z "$ADAPTERS_SEL" ] || lines+=("adapters	adapters	$AD_PEAK")
