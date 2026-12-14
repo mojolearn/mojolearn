@@ -65,7 +65,8 @@ def _next(mut state: UInt64) -> Float32:
     return Float32(top) / Float32(8388608.0) - Float32(1.0)
 
 
-def _fill(buf: DeviceBuffer[DType.float32], count: Int, mut state: UInt64):
+def _fill(mut buf: DeviceBuffer[DType.float32], count: Int, mut state: UInt64):
+    # `mut buf`: the pointer of an immutable borrow is not mutable and `unsafe_store` is refused (GPU job nvc1-0001)
     var ptr = buf.unsafe_ptr()
     for i in range(count):
         ptr.unsafe_store(i, _next(state))
