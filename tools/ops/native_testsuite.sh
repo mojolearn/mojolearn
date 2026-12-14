@@ -66,7 +66,8 @@
 # tools/ops/adapter_tests_job.sh exports to its mojo unit, with -rpath to both directories (--disable-new-dtags on
 # Linux, so the loader applies them to the library's own Mojo runtime dependencies too) and LD_LIBRARY_PATH naming
 # both at run time. Such a file is never put in a group program (a group holds core-compiled checks). When the library
-# is missing, NC_LINK_BUILD_LIB=1 builds it first (tools/ops/capi_build.sh --split, the column's target: its units side
+# is missing, NC_LINK_BUILD_LIB=1 builds it first (and, on a device column, the CPU column's library beside it, which a
+# device library opens for device='cpu': link_prepare) (tools/ops/capi_build.sh --split, the column's target: its units side
 # by side across the allocation's cores, each `-j 1`, admitted by memory, tools/ops/capi_split.py build; built after the
 # check programs' compiles, so the two never share the memory; on the box under the build lock its job's scheduler
 # holds); otherwise every linked check gets a red
@@ -157,26 +158,90 @@ link_env() {
     for f in "$LNK_DIR/lib$LNK_NAME.so" "$LNK_DIR/lib$LNK_NAME.dylib"; do [ -f "$f" ] && LNK_LIB=$f && break; done
 }
 
+# host_lib_file <dir>: the CPU column's front library in <dir> (libmojolearn_core.so / .dylib), empty when absent.
+host_lib_file() {
+    local f
+    for f in "$1/libmojolearn_core.so" "$1/libmojolearn_core.dylib"; do [ -f "$f" ] && echo "$f" && return 0; done
+    return 0
+}
+
+# link_build <column> <target> <lib name>: one split library of <target> into LNK_DIR (tools/ops/capi_build.sh --split),
+# log logs/link-library-<column>-<target>.log; tried ONCE per process and directory (link_prepare is called by the
+# build, do_link and `one`: a failed build is said once, never compiled again within the same run).
+link_build() {
+    local column=$1 target=$2 name=$3 log rc=0
+    case " ${LNK_TRIED:-} " in *" $LNK_DIR:$target "*) return 0 ;; esac
+    LNK_TRIED="${LNK_TRIED:-} $LNK_DIR:$target"
+    log="$TS_OUT/logs/link-library-$column-$target.log"
+    echo "testsuite link: no lib$name in $LNK_DIR: building it (tools/ops/capi_build.sh --target $target --split)"
+    # (no lock here: on the box the caller's scheduler holds the build lock for this unit, tools/ops/box_mem_sched.sh;
+    # NC_LINK_LOCK, a flock taken here while the unit held its ledger entry, deadlocked cpc1, lane w8-boxlock)
+    # NO `env MOJOLEARN_COMPILE_JOBS=1` HERE (GPU job nvc1-0002, 2026-12-14): the variable is part of every unit key
+    # (tools/ops/capi_split.py KEY_ENV; unset and "1" hash differently although the build's default IS 1), the
+    # build recorded its keys with it set and the run step's key guard (check_overlay.py libkeys) computed this
+    # checkout's keys with it unset: all 25 unit keys read as another build's and 551 checks were NOT RUN beside
+    # units this very job had built. The build and the guard now see the same environment, whatever it is
+    bash tools/ops/capi_build.sh --target "$target" --mode identical --split --out-dir "$LNK_DIR" > "$log" 2>&1 || rc=$?
+    [ "$rc" = 0 ] && return 0
+    echo "testsuite link: the lib$name build failed (rc $rc, logs/${log##*/})"
+    if [ "$target" = host ]; then
+        # a CPU column's front left by its own failed build is no library: removed, so a device='cpu' call fails with
+        # the product's own words (the file is missing) and the run's key guard (host_beside_why) never meets a front
+        # that no record describes
+        rm -f "$LNK_DIR/libmojolearn_core.so" "$LNK_DIR/libmojolearn_core.dylib"
+        echo "testsuite link: the checks that ask for device='cpu' on the $column column fail with the library's own words (no libmojolearn_core in $LNK_DIR)"
+    fi
+}
+
+# host_beside_why <column> <cache>: '' (rc 0) when the CPU column's library beside a device column's library in LNK_DIR
+# is this checkout's or absent (a device='cpu' call then fails with the library's own words); else prints why not
+# (rc 1). The same guard as the column's own library (check_overlay.py libkeys: its <front>.unit-keys.json against this
+# checkout's unit keys, target host), with its own answer file <cache> (one answer per file: sharing the column's
+# would recompute both on every check). On the CPU column, or a job that links libmojolearn_core itself, nothing.
+host_beside_why() {
+    local host why
+    [ "$1" != cpu ] && [ "$LNK_NAME" != mojolearn_core ] || return 0
+    host=$(host_lib_file "$LNK_DIR")
+    [ -n "$host" ] || return 0
+    why=$($PY tools/ops/check_overlay.py libkeys --lib-dir "$LNK_DIR" --front "${host##*/}" --target host \
+          --mode identical --cache "$2" 2>&1) && return 0
+    echo "${why:-the key check failed}"
+    return 1
+}
+
 # link_prepare <column> <bindir>: the include root (only checks/, mojo_api/ and tests/native/ as `native`, symlinked)
 # and TS_LINK_FLAGS (the target, the LINKING.md linker words; link_compile names the one compiler thread on its
 # line), exported for link_unit; builds the library first when
 # NC_LINK_BUILD_LIB=1 and it is missing. Returns 1 when there is no library to link.
+# THE CPU COLUMN'S LIBRARY BESIDE A DEVICE LIBRARY (lane w73-cpu-beside, GPU job nvc1-0003, 2026-12-14: 12 checks
+# failed "device='cpu' runs in the CPU column's library libmojolearn_core.so, which this cuda identical library loads
+# from its own directory ... could not be loaded"): a GPU library serves device='cpu' by opening libmojolearn_core
+# from its own directory (src/core/column_forward.mojo `_open_library`), as the release wheel ships them, so on a
+# device column NC_LINK_BUILD_LIB=1 also builds the CPU column's split library into LNK_DIR when it is absent. Both
+# go into ONE directory the way the release does it (tools/ops/capi_release_build_job.sh: every split library into
+# build/capi, one after another): units.json keeps every other front's rows and only replaces its own
+# (tools/ops/capi_split.py judge_kept_rows), the unit files carry the front's suffix (libmojolearn_unit_<u>.so beside
+# libmojolearn_unit_<u>_sm_89_identical.so), the keys file is per front (<front>.unit-keys.json), libMojolearnMath is
+# target-independent and written by an atomic rename (host_math.build_helper), columns.json and the selector are
+# rewritten over the whole directory. SEQUENCED, NOT SIDE BY SIDE: two capi_split.py builds into one directory would
+# race on units.json (each reads it, then writes kept + built rows: the later writer drops the earlier's), on
+# peaks.tsv and compile_history.tsv, and on the per-library logs (logs/front.log and logs/<unit>.log have the same
+# names for every column), and each gates memory on its own (MemoryGate) beside the other's unseen compiles. The cost
+# is each build's tail only: inside a build the units already run side by side on every allowed core as memory admits
+# (longest first, compile_sched), so cores idle only while a build's last long units finish. ORDER: the column's own
+# library first (every check of the column needs it; a CPU build that fails leaves it standing), then the CPU
+# column's. The CPU build plans each unit's memory from the host target's own compile_history.tsv rows when the
+# directory has them, else from the peaks.tsv the device build left there (capi_split.py build: an estimate of
+# another target's compile of the same unit; the MemoryGate re-reads free memory at every admission either way).
 link_prepare() {
     link_env "$1"
-    if [ -z "$LNK_LIB" ] && [ "${NC_LINK_BUILD_LIB:-0}" = 1 ]; then
-        local target
-        target=$(lib_target "$1")
-        echo "testsuite link: no lib$LNK_NAME in $LNK_DIR: building it (tools/ops/capi_build.sh --target $target --split)"
-        # (no lock here: on the box the caller's scheduler holds the build lock for this unit, tools/ops/box_mem_sched.sh;
-        # NC_LINK_LOCK, a flock taken here while the unit held its ledger entry, deadlocked cpc1, lane w8-boxlock)
-        # NO `env MOJOLEARN_COMPILE_JOBS=1` HERE (GPU job nvc1-0002, 2026-12-14): the variable is part of every unit key
-        # (tools/ops/capi_split.py KEY_ENV; unset and "1" hash differently although the build's default IS 1), the
-        # build recorded its keys with it set and the run step's key guard (check_overlay.py libkeys) computed this
-        # checkout's keys with it unset: all 25 unit keys read as another build's and 551 checks were NOT RUN beside
-        # units this very job had built. The build and the guard now see the same environment, whatever it is
-        bash tools/ops/capi_build.sh --target "$target" --mode identical --split \
-            --out-dir "$LNK_DIR" > "$TS_OUT/logs/link-library-$1.log" 2>&1 \
-            || echo "testsuite link: the library build failed (rc $?, logs/link-library-$1.log)"
+    if [ "${NC_LINK_BUILD_LIB:-0}" = 1 ]; then
+        [ -n "$LNK_LIB" ] || link_build "$1" "$(lib_target "$1")" "$LNK_NAME"
+        if [ "$LNK_NAME" != mojolearn_core ] && [ -z "$(host_lib_file "$LNK_DIR")" ]; then
+            # the keys record of a CPU library that is not there describes nothing (and a failed build writes none)
+            rm -f "$LNK_DIR/libmojolearn_core.unit-keys.json"
+            link_build "$1" host mojolearn_core
+        fi
         link_env "$1"
     fi
     [ -n "$LNK_LIB" ] || return 1
@@ -629,6 +694,11 @@ one)
                 echo "$name: NOT RUN: the library in $LNK_DIR is not this checkout's: ${why:-the key check failed}"
                 worst=2; continue
             fi
+            # and the CPU column's library beside it, for device='cpu' (`run`: A LINKED CHECK)
+            if ! why=$(host_beside_why "$column" "$wabs/.libkeys-host.json"); then
+                echo "$name: NOT RUN: the CPU column's library in $LNK_DIR (device='cpu') is not this checkout's: $why"
+                worst=2; continue
+            fi
             LD_LIBRARY_PATH="$LNK_DIR:$LNK_RT${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" pixi run "$work/$name" || worst=1
             continue
         fi
@@ -746,6 +816,13 @@ run)
                         ${NC_TS_UNIT_KEYS:+--keys "$NC_TS_UNIT_KEYS"} 2>&1); then
                     echo "$name: NOT RUN: it links lib$LNK_NAME and the library in $LNK_DIR is not this checkout's: ${why:-the key check failed}" > "$log"
                     echo "$name not run (the library in $LNK_DIR does not match this checkout's unit keys)"
+                    exit 0
+                fi
+                # and the CPU column's library beside it, which its device='cpu' calls open (link_prepare THE CPU
+                # COLUMN'S LIBRARY BESIDE A DEVICE LIBRARY): a stale one there would answer them from other sources
+                if ! why=$(host_beside_why "$column" "$(dirname "$bin")/../.libkeys-host.json"); then
+                    echo "$name: NOT RUN: lib$LNK_NAME opens the CPU column's library beside it for device='cpu', and the one in $LNK_DIR is not this checkout's: $why" > "$log"
+                    echo "$name not run (the CPU column's library in $LNK_DIR does not match this checkout's unit keys)"
                     exit 0
                 fi
             fi ;;
