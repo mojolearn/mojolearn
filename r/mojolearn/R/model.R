@@ -684,8 +684,14 @@ print.mojolearn_tensor <- function(x, ...) {
   # family's): the class the core answers for it)
   if (is.null(name) || !nzchar(name)) name <- .ml_state_class(state)
   .Call(C_ml_name_state, state, name)
+  # lane w64-r-misc-core (box job cpc1-0006, conv_c.py3_sequential_export_refuses_training_state call 11: the fresh fit
+  # of Sequential.from_checkpoint's model refused "add at least one layer before fit"; call 9's expected ValueError was
+  # the same refusal): a state the CORE made (a named constructor's: a checkpoint's layers; an output's: a session's
+  # program) holds what no named value describes, and the core's clone remakes a state from the named values alone
+  # (core/member_host_door.mojo member_host_clone), so `.ml_fit`'s refit-by-clone dropped the layers. Such a model is
+  # `built`: its fits run on its own state, as Python's and the C runner's fit of the same object (one flag per model)
   structure(list(estimator = name, params = list(), state = state, n_features_in = NA_integer_,
-                 n_samples_fit = NA_integer_),
+                 n_samples_fit = NA_integer_, built = TRUE),
             class = c(.ml_spec(name)$r_class, "mojolearn_model"))
 }
 
