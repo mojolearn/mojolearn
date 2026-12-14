@@ -124,7 +124,7 @@ def adapter_own_forms(mut failures: Int) raises:
         for k in range(len(want_words)):  # small-loop(the 8 node words of one fixture value)
             tree_ok = tree_ok and tree.exact[k] == want_words[k]
     check(failures, tree_ok and tree.texts[3] == "ab", "digest TREE node words")
-    # (forms_b_case) explicit folds, a fold of one side refused by the adapter, float32 values pinned and lent, a
+    # (forms_b_case) explicit folds and a fold of one side as the adapter hands them over, float32 values pinned and lent, a
     # nested output's items and an output's ints read
     var trains = List[List[Int]]()
     var tests = List[List[Int]]()
@@ -136,15 +136,17 @@ def adapter_own_forms(mut failures: Int) raises:
     tests.append(a.copy())
     var folds = FoldPairs(trains, tests)
     _ = folds.value()
-    var fold_text = String("")
-    try:
-        var one = List[List[Int]]()
-        one.append(a.copy())
-        _ = FoldPairs(one, List[List[Int]]())
-    except error:
-        fold_text = String(error)
-    check(failures, fold_text == "ValueError: each explicit fold must contain exactly train and test indices",
-          "a fold of one side refused")
+    check(failures, has(record_line(last_member(), "value cv"),
+                        "nodes=L2,T2,L3,i0,i1,i2,L2,i3,i4,T2,L2,i3,i4,L3,i0,i1,i2"), "explicit folds as one TREE")
+    # a fold of one side: the CORE refuses it (core/member_param_tree.mojo tree_fold_words, scikit-learn's words; the
+    # C program's member case core_forms_fold_of_one_side_refused); the adapter hands the pair over as it is, a
+    # tuple of one side, which is what is checked here
+    var one = List[List[Int]]()
+    one.append(a.copy())
+    var one_sided = FoldPairs(one, List[List[Int]]())
+    _ = one_sided.value()
+    check(failures, has(record_line(last_member(), "value cv"), "nodes=L1,T1,L3,i0,i1,i2"),
+          "a fold of one side handed over as a tuple of one side")
     var pins = List[ArcPointer[List[Float32]]]()
     var small: List[Float32] = [1.0, 2.0]
     var lent_small = lend_f32(pins, small^, 0)
