@@ -3915,8 +3915,11 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
                 if after_state and len(field.data) >= 8:
                     # lane leftovers3: a result object's STATE handle (prepare's corpus): hashed as the RESULT of the
                     # lane's `after` calls on it (`_after_digest`; its member digest walks paths), the state freed
+                    # (as `_function_state`: the handle by its element, element 0 of a scalar handle field, element 1
+                    # of a [family, handle] pair, never the last word of the field's bytes)
+                    var n_words = field.count() if field.rank > 0 else 1
                     var handle_word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
-                        field.data.unsafe_ptr()))[len(field.data) // 8 - 1])
+                        field.data.unsafe_ptr()))[1 if n_words == 2 and len(field.data) >= 16 else 0])
                     var after_hex = _after_digest(lane, handle_word, held)
                     var after_raw = after_hex.as_bytes()
                     var after_bytes = List[UInt8](capacity=max(len(after_raw), 1))
