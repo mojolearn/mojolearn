@@ -2918,8 +2918,9 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
         # mojolearn_member_call_named, the fit entry that takes an array block: x / y as this call gave them (y as
         # given, routed by the core: MOJOLEARN_CLASSES_GIVEN), the block, the call's values as the fit keywords
         var fit_result = verify_c_call(family, target, method.op, x, x_rows, x_cols, x_dtype, y, y_rows, y_cols,
-                                       y_dtype, weights, weights_len, weights_dtype, keys, values, block.keys, block.ptrs, block.ranks,
-                                       block.shapes, block.dtypes, 0, 0, 0, 0, x_steps << VERIFY_C_X_STEPS_SHIFT)
+                                       y_dtype, weights, weights_len, weights_dtype, keys, values, block.keys,
+                                       block.ptrs, block.ranks, block.shapes, block.dtypes, 0, 0, 0, 0,
+                                       x_steps << VERIFY_C_X_STEPS_SHIFT)
         verify_c_result_free(fit_result)
         _ = len(extents)  # the fit read the arrays through the block's words: alive past it (AGENTS.md part 6)
         _ = len(descs)
