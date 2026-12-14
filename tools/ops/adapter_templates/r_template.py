@@ -1625,7 +1625,9 @@ RUNTIME_DOCS = [
      [("vendor_used", None, "model")], [("model", "a model.")], "\"cpu\", \"metal\", \"cuda\" or \"hip\"."),
     ("get_params", "The model's parameters as the core holds them",
      "scikit-learn's get_params(): every parameter, as the model was made or the core's default.",
-     [("get_params", None, "model")], [("model", "a model.")], "a named list."),
+     [("get_params", None, "model")], [("model", "a model.")],
+     "a named list; an integer parameter is its exact value, a bit64::integer64 where bit64 is installed, else a "
+     "double."),
     ("set_params", "A model with some parameters changed",
      "scikit-learn's set_params(): a new model; a fitted model's copy keeps its fit where the new values allow it "
      "(else the core refuses in words).",

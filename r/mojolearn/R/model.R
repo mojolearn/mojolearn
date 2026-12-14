@@ -2160,7 +2160,8 @@ clone_model <- function(model) {
 
 #' The model's parameters as the core holds them (scikit-learn's get_params())
 #'
-#' Every parameter of the estimator, its value as the model was made with, else its default (the core's).
+#' Every parameter of the estimator, its value as the model was made with, else its default (the core's). An integer
+#' parameter is its exact value: a bit64::integer64 where bit64 is installed, else a double.
 get_params <- function(model) {
   if (!inherits(model, "mojolearn_model")) stop("model must be a mojolearn model", call. = FALSE)
   .ml_get_params(.ml_used_state(model), model$params)

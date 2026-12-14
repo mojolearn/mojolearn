@@ -9,4 +9,4 @@ get_params(model)
 \arguments{
 \item{model}{a model.}
 }
-\value{a named list.}
+\value{a named list; an integer parameter is its exact value, a bit64::integer64 where bit64 is installed, else a double.}
