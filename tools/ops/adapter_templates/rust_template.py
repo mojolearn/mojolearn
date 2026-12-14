@@ -214,7 +214,7 @@ RUNTIME_CALLS = ["mojolearn_core_abi_version", "mojolearn_core_schema_hash", "mo
                  # ABI 11 (lane W2-GEN T-CR; AUDIT-W2-GEN: a RESULT's warnings)
                  "mojolearn_estimator_class", "mojolearn_result_notice",
                  # ABI 12 (lane CORE-VERIFY): the verify inside the core (runtime.rs `verify_columns`)
-                 "mojolearn_verify_run", "mojolearn_verify_coverage",
+                 "mojolearn_verify_run", "mojolearn_verify_coverage", "mojolearn_verify_find",
                  # ABI 14 (lane wire5-gen, WIRE_MOVE_CONTRACT.md A1): the state blob and the class-checked load
                  "mojolearn_state_save", "mojolearn_state_load", "mojolearn_model_load_as",
                  # ABI 14 (lane adapters2): the one-call construction, the presented forms, the device word
@@ -2657,7 +2657,9 @@ def verify_rust(verify, top_level):
     out = ["", "// ---- THE CORE VERIFY (ABI 12; the manifest's \"verify\" tables; runtime.rs verify_columns)", "",
            "const VERIFY_OUTCOMES: [&str; %d] = %s;" % (n_outcomes, outcomes),
            "const VERIFY_KINDS: [&str; %d] = %s;" % (n_kinds, kinds),
-           "const VERIFY_TAMPER: i64 = %d;" % verify["tamper"], "",
+           "const VERIFY_TAMPER: i64 = %d;" % verify["tamper"],
+           "/// The lane word of every verify test (the manifest's `verify_all`).",
+           "const VERIFY_ALL: i64 = %d;" % verify["all"], "",
            "fn verify_word(words: &[&str], code: i64) -> String {",
            "    usize::try_from(code).ok().and_then(|i| words.get(i)).map_or_else(|| \"unknown\".to_string(), |w| (*w).to_string())",
            "}", "",
@@ -2679,7 +2681,8 @@ def verify_rust(verify, top_level):
               "/// fixture, and the core compares its digest with the one reference recorded for the lane (the same on",
               "/// every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in",
               "/// its last place first. One row per lane. Only `\"matched\"` is a pass: an `\"owed\"` lane has no",
-              "/// recorded reference yet, so it is not verified."]),
+              "/// recorded reference yet, so it is not verified. `%s` names one lane to run (an estimator's class" % verify["test"],
+              "/// name or a function's path); `None` runs every lane."]),
             ("verify_coverage", "VerifyCoverageRow", verify["coverage"], True,
              ["/// Which estimators and functions the verify covers: one row per estimator and function, whether it has a",
               "/// verify lane, a fixture, a digest and a recorded reference, and why it has no lane."])):
@@ -2691,10 +2694,17 @@ def verify_rust(verify, top_level):
                     "    pub %s: %s," % (rust_ident(name, "verify column"), rtype)]
         out += ["}", ""]
         out += doc
-        signature = "pub fn %s(%s) -> crate::Result<Vec<%s>> {" % (func, "" if coverage else "tamper: bool", struct)
+        test = verify["test"]
+        signature = "pub fn %s(%s) -> crate::Result<Vec<%s>> {" % (
+            func, "" if coverage else "tamper: bool, %s: Option<&str>" % test, struct)
         flags = "0" if coverage else "if tamper { VERIFY_TAMPER } else { 0 }"
-        out += [signature,
-                "    let columns = crate::runtime::verify_columns(%s, %s, &[%s])?;" % (
+        out += [signature]
+        if coverage:
+            out.append("    let lane = VERIFY_ALL;")
+        else:
+            out.append("    let lane = match %s { Some(name) => crate::runtime::verify_lane(name)?, None => VERIFY_ALL };"
+                       % test)
+        out += ["    let columns = crate::runtime::verify_columns(%s, %s, lane, &[%s])?;" % (
                     "true" if coverage else "false", flags, ", ".join("c%s" % rust_str(n) for n, _ in fields))]
         first = None
         for k, (name, kind) in enumerate(fields):

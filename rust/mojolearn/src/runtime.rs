@@ -7808,15 +7808,16 @@ pub(crate) enum VerifyColumn {
 /// and frees states of kinds without MOJOLEARN_GIL_FREE and calls functions); the RESULT's `fields` (the manifest's names,
 /// passed by the generated `verify()`) read once each by name, the RESULT freed. The core compares and hashes; this
 /// reads.
-pub(crate) fn verify_columns(coverage: bool, flags: i64, fields: &[&CStr]) -> Result<Vec<VerifyColumn>> {
+pub(crate) fn verify_columns(coverage: bool, flags: i64, lane: i64, fields: &[&CStr]) -> Result<Vec<VerifyColumn>> {
     ensure_loaded()?;
     let mut result = 0i64;
     let rc = if coverage {
         // SAFETY: result a live local (NULL RULES: "result may NOT be NULL").
         unsafe { sys::mojolearn_verify_coverage(&mut result) }
     } else {
-        // SAFETY: result a live local; the lane word MOJOLEARN_VERIFY_ALL and a flag word of the header.
-        unsafe { sys::mojolearn_verify_run(sys::MOJOLEARN_VERIFY_ALL, flags, &mut result) }
+        // SAFETY: result a live local; `lane` the generated verify's (the manifest's verify_all, or a lane
+        // verify_lane answered) and a flag word of the header.
+        unsafe { sys::mojolearn_verify_run(lane, flags, &mut result) }
     };
     check(if coverage { "verify_coverage" } else { "verify_run" }, rc)?;
     // (lane fields-form: the RESULT's one read, every column copied from it)
@@ -7824,6 +7825,18 @@ pub(crate) fn verify_columns(coverage: bool, flags: i64, fields: &[&CStr]) -> Re
     // SAFETY: a live result handle, freed once here ("Free a result").
     let _ = unsafe { sys::mojolearn_result_free(result) };
     out
+}
+
+/// The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the core's words).
+/// Once per `verify` call that names a test.
+pub(crate) fn verify_lane(test: &str) -> Result<i64> {
+    ensure_loaded()?;
+    let name = CString::new(test).map_err(|_| Error::adapter("ValueError", "a verify test's name holds a NUL byte"))?;
+    let mut lane = 0i64;
+    // SAFETY: name a live NUL-ended text, lane a live local (NULL RULES: "name, lane may NOT be NULL").
+    let rc = unsafe { sys::mojolearn_verify_find(name.as_ptr(), &mut lane) };
+    check("verify_find", rc)?;
+    Ok(lane)
 }
 
 /// One verify column from the RESULT's one read (lane fields-form: a listed field copied from its stored bytes, an
@@ -9140,7 +9153,7 @@ mod stub_forms_handles {
     fn stub_forms_the_verify_call_and_its_rows() {
         let fields = [c"lane", c"kind", c"outcome", c"digest", c"expected", c"text"];
         for (flags, outcome) in [(0i64, [0i64, 0]), (sys::MOJOLEARN_VERIFY_FLAG_TAMPER, [0, 1])] {
-            let cols = verify_columns(false, flags, &fields).unwrap();
+            let cols = verify_columns(false, flags, sys::MOJOLEARN_VERIFY_ALL, &fields).unwrap();
             assert!(last_record().starts_with(&format!("verify_run lane=-1 flags={flags}")), "{}", last_record());
             assert_eq!(cols.len(), 6);
             match (&cols[0], &cols[2]) {
@@ -9151,7 +9164,14 @@ mod stub_forms_handles {
                 other => panic!("the report's columns: {other:?}"),
             }
         }
-        let cov = verify_columns(true, 0, &[c"name", c"lane"]).unwrap();
+        // the optional verify test (the manifest's verify_test): its name to mojolearn_verify_find as given, its
+        // lane to mojolearn_verify_run; an unknown name refused by the core
+        let rows = crate::functions::verify(false, Some("stub.function")).unwrap();
+        assert!(last_record().starts_with("verify_run lane=1 flags=0"), "{}", last_record());
+        assert_eq!(rows.len(), 2);
+        assert!(crate::functions::verify(false, Some("no_such_test")).is_err());
+        assert!(last_record().starts_with("verify_find no_such_test"), "{}", last_record());
+        let cov = verify_columns(true, 0, sys::MOJOLEARN_VERIFY_ALL, &[c"name", c"lane"]).unwrap();
         assert!(last_record().starts_with("verify_coverage"));
         assert!(matches!(&cov[0], VerifyColumn::Texts(n) if n == &["StubEstimator".to_owned()]));
     }
