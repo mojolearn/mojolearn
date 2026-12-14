@@ -1892,13 +1892,21 @@ static char *replace_all(const char *s, const char *from, const char *to) {
     return b.p ? b.p : strdup("");
 }
 
-/* TWINS (docs): the call names a state bound to several recorded symbols; the first symbol whose record holds this
- * very call is the state's, from now on (the caller holds the lock) */
+/* TWINS (docs): the call names a state bound to several recorded symbols. The twins whose record holds this very call
+ * stay its candidates; when ONE is left it is the state's, from now on. While several hold it (a read every twin's
+ * record has alike: the class or the capabilities an adapter reads after each construction) the call is answered from
+ * the first and the state stays unbound (the caller holds the lock).
+ * (audit w120a: was bound to the FIRST twin holding the call: the Go adapter reads mojolearn_estimator_class after
+ * every construction, so each state was bound to the first unbound twin, not its own case's, and its fit of the case's
+ * own data then had no recorded twin) */
 static glue_entry *bind_twin(glue_call *c) {
     sinst *s = (sinst *)imap_get(&g_states, c->pending);
     if (s == NULL || s->ncands == 0) return NULL;
     char from[48], to[48];
     snprintf(from, sizeof from, "S#%" PRId64 "@", s->handle);
+    glue_entry *first = NULL;
+    char *first_key = NULL;
+    int kept = 0;
     for (int i = 0; i < s->ncands; ++i) {
         if (imap_get(&g_sym_bound, s->cands[i]) != NULL) continue;
         snprintf(to, sizeof to, "S%" PRId64 "@", s->cands[i]);
@@ -1906,22 +1914,33 @@ static glue_entry *bind_twin(glue_call *c) {
         char *a = c->has_alt ? replace_all(sb_cstr(&c->alt), from, to) : NULL;
         glue_entry *head = find_key(c->canon, k);
         if (head == NULL && a != NULL) head = find_key(c->canon, a);
-        if (head != NULL) {
-            s->sym = s->cands[i];
-            imap_put(&g_sym_bound, s->sym, (void *)1);
-            free(s->cands);
-            s->cands = NULL;
-            s->ncands = 0;
-            sb_free(&c->key);
-            sb_str(&c->key, k);
-            free(k);
-            free(a);
-            return head;
-        }
-        free(k);
         free(a);
+        if (head == NULL) {
+            free(k);
+            continue;
+        }
+        s->cands[kept++] = s->cands[i];   /* in place: kept <= i, and nothing is written when none holds the call */
+        if (first == NULL) {
+            first = head;
+            first_key = k;
+        } else {
+            free(k);
+        }
     }
-    return NULL;
+    if (first == NULL) return NULL;
+    s->ncands = kept;
+    s->sym = s->cands[0];
+    if (kept == 1) {
+        imap_put(&g_sym_bound, s->sym, (void *)1);
+        if (imap_get(&g_sym_first, s->sym) == NULL) imap_put(&g_sym_first, s->sym, s);   /* a handle answered back */
+        free(s->cands);
+        s->cands = NULL;
+        s->ncands = 0;
+        sb_free(&c->key);
+        sb_str(&c->key, first_key);
+    }
+    free(first_key);
+    return first;
 }
 
 /* THE WORDS OF A DIFFERENCE: the recorded call of the same function nearest to this one (most leading arguments
