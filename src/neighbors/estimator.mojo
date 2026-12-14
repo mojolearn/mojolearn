@@ -1853,13 +1853,15 @@ def _knn_search_on_device_index(
         hdp = knn_pool_host_dist(ctx, cp, n_queries * k)
         hip = knn_pool_host_idx(ctx, cp, n_queries * k)
     else:
+        hi = ctx.enqueue_create_host_buffer[DType.uint32](n_queries * k)
+        hip = hi.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         if wants_dist:
             hd = ctx.enqueue_create_host_buffer[DType.float32](n_queries * k)
             hdp = hd.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         else:
-            hdp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=0)  # never read: no distances downloaded
-        hi = ctx.enqueue_create_host_buffer[DType.uint32](n_queries * k)
-        hip = hi.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            # never read (no distances are downloaded): a Pointer cannot be null, so it names the index stage's
+            # address, which is live for the whole call
+            hdp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(hip))
     if wants_dist:
         ctx.enqueue_copy(dst_ptr=hdp, src_buf=out_dist)
     ctx.enqueue_copy(dst_ptr=hip, src_buf=out_idx)
