@@ -45,6 +45,8 @@ def sparse_counts_check(address: Int, est: String) raises:
             if data != 0:
                 coo += ", " + String(data_count) + " values"
             raise Error(coo + " given)")
+        _same_counts(pointers != 0 and indices != 0, pointer_count, index_count, est, "COO", "rows", "cols")
+        _same_counts(indices != 0 and data != 0, index_count, data_count, est, "COO", "cols", "values")
         return
     var major = Int(w[1]) if layout == 1 else Int(w[2])
     if pointers != 0 and pointer_count != major + 1:
@@ -60,3 +62,17 @@ def sparse_counts_check(address: Int, est: String) raises:
         if data != 0:
             words += ", " + String(data_count) + " values"
         raise Error(words + " given)")
+    _same_counts(indices != 0 and data != 0, index_count, data_count, est,
+                 String("CSR") if layout == 1 else String("CSC"), "indices", "values")
+
+
+def _same_counts(both: Bool, first: Int, second: Int, est: String, noun: String, first_name: String,
+                 second_name: String) raises:
+    """Refuse two lent parts of one sparse matrix whose counts differ: each stored entry is one word of each (SciPy's
+    check_format "indices and data should have the same size", the Matrix package's validity of the i and x slots;
+    the Go and Rust adapters refused a values slice longer than its indices before this check moved here). One
+    compare when both are lent; the words are built only on a refusal."""
+    if both and first != second:
+        raise Error("ValueError: " + est + ": the " + noun + " " + first_name + " and " + second_name
+            + " hold one word per stored entry (" + String(first) + " " + first_name + ", " + String(second) + " "
+            + second_name + " given)")
