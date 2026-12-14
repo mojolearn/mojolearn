@@ -1833,6 +1833,42 @@ int64_t mojolearn_state_load(const void *bytes, int64_t length, int64_t device, 
     return file_load("state_load", bytes, length, expected, family, state);
 }
 
+/* `device` as the core's device word, as the header states it (NULL: MOJOLEARN_DEVICE_DEFAULT; 'gpu', 'cpu'; any other
+ * text or a non-text repr refused in the constructor's words): every adapter's load and construction asks it, and the
+ * stub answers the word so a load from bytes or a path reaches mojolearn_model_load. A word, no computing. */
+int64_t mojolearn_device_word(const char *device, int64_t is_text, int64_t *word) {
+    if (word == NULL) return stub_fail(1, "ValueError: mojolearn_device_word: word is NULL");
+    if (device == NULL) {
+        *word = MOJOLEARN_DEVICE_DEFAULT;
+        return 0;
+    }
+    if (is_text != 0 && strcmp(device, "gpu") == 0) {
+        *word = MOJOLEARN_DEVICE_GPU;
+        return 0;
+    }
+    if (is_text != 0 && strcmp(device, "cpu") == 0) {
+        *word = MOJOLEARN_DEVICE_CPU;
+        return 0;
+    }
+    if (is_text != 0) return stub_fail(1, "ValueError: device must be None, 'gpu' or 'cpu', got '%s'", device);
+    return stub_fail(1, "ValueError: device must be None, 'gpu' or 'cpu', got %s", device);
+}
+
+/* The warnings a fit left: the stub fits nothing, so a state has none (index -1 answers *count 0; any index is
+ * refused as out of range). Every pointer may be NULL, as the header states. */
+int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index, char *buf, int64_t cap,
+                                   int64_t *length, int64_t *category, int64_t *count) {
+    (void)family;
+    (void)state;
+    (void)buf;
+    (void)cap;
+    if (count != NULL) *count = 0;
+    if (length != NULL) *length = 0;
+    if (category != NULL) *category = 0;
+    if (index < 0) return 0;
+    return stub_fail(1, "IndexError: mojolearn_estimator_notice: warning %lld of 0", (long long)index);
+}
+
 int64_t mojolearn_model_format(const void *bytes, int64_t length, char *buf, int64_t cap, int64_t *len) {
     char cls[96];
     if (file_class(bytes, length, cls, sizeof cls)) return 1;
