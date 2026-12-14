@@ -167,14 +167,16 @@ def test_function_lists_positions_out_and_part_of():
     f["signature"].append({"name": "axis", "array": False, "keyword_only": True})
     text = generated(manifest([estimator()], functions=[f]))
     assert 'lists = c("arrays"), named = c("arrays")' in text
-    assert 'positions = c("order")' in text and 'position_params = c("axis")' in text
+    # (2026-12-14: no `positions` list of a function's outputs: its one reader, the conformance helper, went with the R
+    # adapter's replay of the conformance cases; the core writes positions in R's base and nothing maps them)
+    assert 'positions = c("order")' not in text and 'position_params = c("axis")' in text
     assert "LEFT: out= (out)" in text and "LEFT: a C-only part of arrays" in text and "LEFT: BF16" in text
     assert "signal$stack <- function(arrays, ..., axis = 0)" in text
 
 
 def test_no_generated_conformance_helpers():
-    # lane adapters-thin (Layer 3): tests/testthat/helper-conformance_cases.R reads src/capi/tests/conformance.cases;
-    # no case helper is generated
+    # lane adapters-thin (Layer 3): no case helper is generated (2026-12-14: the R adapter replays no conformance case;
+    # its test is the forms test over the stub library, tests/stub_forms.R)
     files = render(manifest([estimator()]))
     assert not any("conformance_generated" in name for name in files)
     assert not hasattr(r_template, "conformance_r") and not hasattr(r_template, "function_conformance_r")

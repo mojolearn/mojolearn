@@ -8,8 +8,8 @@ Writes, from capi/mojolearn_api.json and the member conformance of capi/tests/co
                                                      (.ml_estimators: value types, methods' output shape rules),
                                                      the ABI words, the schema hash, and R's idiom aliases below
     r/mojolearn/NAMESPACE                            the exports and S3 registrations
-    (lane adapters-thin Layer 3: no conformance helper: tests/testthat/helper-conformance_cases.R reads
-     src/capi/tests/conformance.cases)
+    (no conformance helper: the R adapter replays no conformance case; its test is the forms test over the stub
+     library, tests/stub_forms.R and the generated tests/stub_forms_typed.R)
     r/mojolearn/man/*.Rd                             THE MAN PAGES (lane CORE-ADMIT): one per exported function,
                                                      the estimators' from the manifest's doc lines, the runtime's
                                                      from RUNTIME_DOCS below (the runtime is hand-written R), so
@@ -120,7 +120,6 @@ R_PROTOCOL = {"len": "length", "iter": "as.list", "getitem": "[[", "call": "$"}
 R_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 # (The value forms of the KEYWORD_INPUTS are the plan's, plan.KEYWORD_INPUT_WORDS: adapters4, difference 7; R/model.R
 # `.ml_values` reads a keyword by these words.)
-# (lane adapters-thin Layer 3: R_CASE_DTYPES moved to tests/testthat/helper-conformance_cases.R `mlc_case_dtypes`)
 # The manifest's "default_number" (C7: a default JSON cannot hold) as R writes it.
 R_NUMBERS = {"inf": "Inf", "-inf": "-Inf", "nan": "NaN"}
 
@@ -1189,11 +1188,10 @@ def functions_r(plans):
            "", ".ml_functions <- list("]
     rows = []
     for f in functions:
-        # the outputs whose integers are positions (the manifest's `"positions": true`): written by the core in the
-        # call's index base (1 for R); the list is read only by the conformance helper's expected values
-        # (tests/testthat/helper-conformance_cases.R), the runtime maps nothing (thin6-g2)
-        positions = [o["name"] for o in f["outputs"] if o.get("positions")]
-        extra = (", positions = c(%s)" % ", ".join(json.dumps(n) for n in positions)) if positions else ""
+        # (2026-12-14: no `positions` list of the outputs whose integers are positions: the core writes them in the
+        # call's index base (1 for R) and the runtime maps nothing (thin6-g2); its one reader, the conformance helper's
+        # expected values, went with the R adapter's replay of the conformance cases, 1415e3920f)
+        extra = ""
         pos_params = [p["name"] for p in f["params"] if p.get("positions")]
         if pos_params:
             extra += ", position_params = c(%s)" % ", ".join(json.dumps(n) for n in pos_params)
@@ -1525,8 +1523,8 @@ def namespace(plans):
 # ---- the conformance cases: lane adapters-thin (Layer 3) deleted helper-conformance_generated.R,
 # helper-function_conformance_generated.R and their emitters (fixture_r, construct_reason, fit_keywords_reason,
 # r_positions_value, construct_r, conformance_r, R_SPECIAL, r_double, r_int_or_double, case_array_r, case_value_r,
-# case_value_or_reason, case_skip_reason, _plain_double, stated_r, refusal_value_r, function_conformance_r):
-# tests/testthat/helper-conformance_cases.R reads src/capi/tests/conformance.cases, its skip rules in its own table.
+# case_value_or_reason, case_skip_reason, _plain_double, stated_r, refusal_value_r, function_conformance_r). Since
+# 2026-12-14 the R adapter replays no conformance case (the C program's is the one replay); its test is the forms test.
 
 
 # ---- THE MAN PAGES (lane CORE-ADMIT): r/mojolearn/man/<name>.Rd
@@ -1989,12 +1987,10 @@ def forms_typed_r(plans):
 
 
 def render(manifest, conformance, function_conformance=None):
-    # `function_conformance` (lane P3-W1B): conformance.cases' X records, handed over by gen_adapters.py;
-    # lane A2-R: its cases as R data, replayed by tests/testthat/test-function-conformance.R
+    # `function_conformance` (lane P3-W1B): conformance.cases' X records, handed over by gen_adapters.py to the plan
     # the manifest is read once (plan.build_plans); everything below renders plans
     plans = plan.build_plans(manifest, conformance, function_conformance)
-    # (lane adapters-thin Layer 3: no generated case helpers: tests/testthat/helper-conformance_cases.R reads
-    # src/capi/tests/conformance.cases itself)
+    # (no generated case helpers: the R adapter replays no conformance case; its test is the forms test)
     out = {"r/mojolearn/R/estimators_generated.R": generated_r(plans),
            "r/mojolearn/NAMESPACE": namespace(plans)}
     out.update(man_pages(plans))
