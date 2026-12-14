@@ -810,7 +810,8 @@ def test_a_closed_estimator_refuses_in_the_cores_words():
 # test_boundary_hooks_refused.py, test_boundary_parameter_admission.py, test_boundary_value_forms.py,
 # test_boundary_function_results.py callables, test_boundary_exceptions_sessions.py TransformerState hooks,
 # test_runtime.py `_pack` cases). The core refuses an OBJECT or a CALLABLE in the parameter's words (the C program:
-# src/capi/tests/smoke_w2c.h a CALLABLE n_clusters; member_cases_w260.json object_value_refused_*); here what is SENT.
+# src/capi/tests/smoke_w2c.h a CALLABLE n_clusters; the OBJECT refusal has no C case yet: the case runner passes no
+# OBJECT value, ~/mojolearn-evidence/briefs-20261214/w260-result.md); here what is SENT.
 
 def _echoed(value):
     return line(call("stub.echo", values=(("v", value),)), "value v")
@@ -1275,7 +1276,7 @@ def test_without_numpy_the_answer_is_an_array_and_a_list_is_refused(monkeypatch)
 # test_boundary_lifetime.py, test_boundary_pickle_clone.py, test_boundary_device.py, test_boundary_returned_objects.py,
 # test_boundary_signatures.py get_params defaults). A copy's or a clone's ANSWERS are the core's (verify's model round
 # trip, core/verify_run.mojo `_roundtrip_check`; the state blob cases of member_cases_core_forms.json and
-# member_cases_w260.json); here the objects, handles, classes and what reaches the core.
+# member_cases_csmoke_a.json); here the objects, handles, classes and what reaches the core.
 
 #: (class, construction keywords, fit arguments): one estimator of each family the old boundary tests pickled
 _FAMILIES = [
@@ -1515,7 +1516,7 @@ def test_a_user_subclass_keeps_its_own_parameters():
 
 def test_named_members_of_a_list_parameter():
     # (old test_runtime.py: scikit-learn's _BaseComposition surface; the deep keys "lr", "lr__C" are the core's
-    # (mojolearn_estimator_param_names), member_cases_w260.json voting_named_members)
+    # (mojolearn_estimator_param_names); over the stand-in, which keeps only the keys it was given, what is SENT)
     inner = ml.LogisticRegression()
     v = ml.VotingClassifier(estimators=[("lr", inner)])
     got = line(last_call(), "value estimators")
