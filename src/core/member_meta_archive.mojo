@@ -204,6 +204,7 @@ from core.member_schema_types import SCHEMA_NAMED_ARRAYS  # lane w80-state-tail:
 from core.archive_member_common import (
     ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU, ARCHIVE_DEVICE_DEFAULT, archive_value_text, archive_named_value,
 )
+from core.archive_member_common import archive_schema_has  # lane w90a-forward: a class that takes no device
 # lane meta-rest (THE FOREIGN CHILD): the other library's bytes of a foreign nested META, and the pairs that name it
 from core.column_forward import (
     column_forward_owned, column_forward_bytes, column_forward_load, column_forward_free,
@@ -1919,6 +1920,7 @@ def meta_archive_load(bytes: Int, length: Int, device: Int) raises -> MemberName
                 _free_handles(s.children)
                 raise Error("ValueError: mojolearn core C API: device is MOJOLEARN_DEVICE_GPU, _CPU or _DEFAULT, got "
                     + String(device))
+            _no_device_refused(s)
             _put_value(s, String("device"), archive_value_text(String("gpu") if device == ARCHIVE_DEVICE_GPU
                                                                else String("cpu")))
         return _construct(s)
@@ -1935,6 +1937,7 @@ def meta_archive_load(bytes: Int, length: Int, device: Int) raises -> MemberName
             _free_handles(s.children)
             raise Error("ValueError: mojolearn core C API: device is MOJOLEARN_DEVICE_GPU, _CPU or _DEFAULT, got "
                 + String(device))
+        _no_device_refused(s)
         _put_value(s, String("device"), archive_value_text(String("gpu") if device == ARCHIVE_DEVICE_GPU
                                                            else String("cpu")))
     var made = _construct(s)  # frees the nested estimators' handles (the META holds clones)
@@ -2409,6 +2412,18 @@ def _put_value(mut s: _Settings, key: String, var value: SchemaValue):
             return
     s.keys.append(key.copy())
     s.values.append(value^)
+
+
+def _no_device_refused(s: _Settings) raises:
+    """Lane w90a-forward (L40S run 4: MCMC holding a NUTS, LanguageModelInference holding a ByteLanguageModelConfig,
+    restored with MOJOLEARN_DEVICE_CPU): a load asked for a device of a class that takes no `device` parameter is
+    refused in the plain format's words (core/archive_load_state.mojo `archive_load_state`: "takes no device; load it
+    with MOJOLEARN_DEVICE_DEFAULT"), its nested states freed; was a `device` value put into its construction, refused as
+    "TypeError: NUTS.__init__() got an unexpected keyword argument 'device'". Once per load given a device."""
+    if not archive_schema_has(s.index, String("device")):
+        _free_handles(s.children)
+        raise Error("ValueError: mojolearn core C API: " + s.name + " takes no device; load it with "
+            + "MOJOLEARN_DEVICE_DEFAULT")
 
 
 def _free_handles(handles: List[Int]):
