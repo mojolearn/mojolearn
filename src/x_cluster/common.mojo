@@ -4,7 +4,7 @@ from this one source into both bindings; the n-sized work goes through
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
-from checks.numerics import ftz, identical_mul
+from checks.numerics import ftz, identical_mul, identical_log64
 from x_cluster.bodies import SplitMix64
 from x_cluster.ops import ClusterOps
 from x_cluster.post_bodies import FM_PROD, FM_VAL
@@ -84,9 +84,9 @@ def greedy_kmeans_pp_indices_slot[O: ClusterOps](
     put once by its caller, a model-selection fold's slot or the host words' one upload): the same statements
     after the put, so the same picks."""
     var weighted = len(w) > 0
-    from std.math import log
-
-    var n_trials = 2 + Int(log(Float64(k)))
+    # audit w95a-census-ab (2026-12-14, contraction census site greedy_kmeans_pp_indices_slot 9/7): the owned binary64
+    # log, not the stdlib's (whose polynomial the default build fused on its own), as cluster/ k-means's trial count
+    var n_trials = 2 + Int(identical_log64(Float64(k)))
     var ws = ops.put(w) if weighted else -1
     var picks = List[Int](capacity=k)
     var first = rng.below(m)

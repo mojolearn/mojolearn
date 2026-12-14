@@ -20,7 +20,7 @@ at a tolerance, never bit for bit (NOT_IMPLEMENTED.tsv)."""
 
 from std.memory import bitcast
 
-from checks.numerics import ftz, identical_div, identical_mul, identical_mul64
+from checks.numerics import ftz, identical_div, identical_mul, identical_mul64, identical_log64
 from x_cluster.bodies import SPLITMIX_GAMMA, SplitMix64, splitmix_at
 from x_cluster.common import gather_rows, greedy_kmeans_pp, nearest_all, sum_f64, weighted_draw
 from x_cluster.post_bodies import FM_VAL, FOLD_CHUNK
@@ -79,9 +79,9 @@ def _mb_kpp_indices_slot[O: ClusterOps](
     """IDN_MBK_RESIDENT: `common.greedy_kmeans_pp_indices` (unit weights) over
     the resident slot `xs` (m x d) instead of a put of a host copy: the same
     device steps in the same order and the same draws, so the same picks."""
-    from std.math import log
-
-    var n_trials = 2 + Int(log(Float64(k)))
+    # audit w95a-census-ab (2026-12-14, contraction census site _mb_kpp_indices_slot 9/7): the owned binary64 log,
+    # as common.greedy_kmeans_pp_indices_slot
+    var n_trials = 2 + Int(identical_log64(Float64(k)))
     var picks = List[Int](capacity=k)
     var first = rng.below(m)
     picks.append(first)
