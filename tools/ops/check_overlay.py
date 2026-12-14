@@ -186,7 +186,17 @@ def run_dir(program, directory, lib_dir, front_name: str, units: list[str]) -> P
     os.replace(tmp, target)
     suffix = front_name[len(FRONT_PREFIX):]
     lib = Path(lib_dir).resolve()
-    for name in [f"{UNIT_PREFIX}{u}{suffix}" for u in units] + list(HELPERS):
+    names = [f"{UNIT_PREFIX}{u}{suffix}" for u in units] + list(HELPERS)
+    # THE CPU COLUMN'S LIBRARY (audit w73a-cpu-beside, GPU job nvc1-0003): a device library serves device='cpu' by
+    # opening libmojolearn_core from the directory of its own image (core/column_forward.mojo `_own_path`, dladdr),
+    # here the run directory, and that CPU front then opens ITS units from the directory it was opened from, by the
+    # same rule. So a device front's run directory also links the CPU front and its units (suffix: the extension
+    # alone) into `lib_dir`, where native_testsuite.sh link_prepare builds them beside the device library. A link may
+    # dangle (no CPU library built): a device='cpu' call then fails with the library's own words.
+    ext = Path(front_name).suffix
+    if suffix != ext:
+        names += [f"{FRONT_PREFIX}{ext}"] + [f"{UNIT_PREFIX}{u}{ext}" for u in units]
+    for name in names:
         link = d / f".{name}.{os.getpid()}"
         link.unlink(missing_ok=True)
         link.symlink_to(lib / name)
