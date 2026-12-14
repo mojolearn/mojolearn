@@ -180,7 +180,12 @@ ROLES = {
                                             after=["glue_probe_state(family, state);"]),
     "mojolearn_model_save": dict(cls=READ, ins=[("i", "family"), ("state", "state"), ("skip", "cap")],
                                  outs=[("o_bytes", "bytes", "buf", "cap", "length")]),
-    "mojolearn_model_load": dict(cls=NEW, ins=[("bytes", "bytes", "bytes", "length"), ("i", "device")],
+    # THE LOADS of a model file: two entries, one canonical call ("model.load": bytes, device, expected class).
+    # mojolearn_model_load_as with expected NULL or "" IS mojolearn_model_load (mojolearn_core.h); the C runner loads
+    # with mojolearn_model_load, an adapter (Go) with _load_as. (w120b: they were two calls, so an adapter's load had no
+    # recorded twin.) mojolearn_model_load's expected token is the no-class NULL.
+    "mojolearn_model_load": dict(cls=NEW, canon="model.load",
+                                 ins=[("bytes", "bytes", "bytes", "length"), ("i", "device"), ("t", "expected", "NULL")],
                                  outs=[("o_i64", "family", "family"), ("o_state", "state", "state")], after=NEW_AFTER),
     "mojolearn_model_format": dict(cls=PURE, ins=[("bytes", "bytes", "bytes", "length"), ("skip", "cap")],
                                    outs=[text_out(length="len")]),
@@ -191,8 +196,9 @@ ROLES = {
                                  outs=[("o_i64", "family", "family"), ("o_state", "state", "state")], after=NEW_AFTER),
     "mojolearn_state_class": dict(cls=PURE, ins=[("bytes", "bytes", "bytes", "length"), ("skip", "cap")],
                                   outs=[text_out(length="length_out")]),
-    "mojolearn_model_load_as": dict(cls=NEW, ins=[("bytes", "bytes", "bytes", "length"), ("i", "device"),
-                                                  ("t", "expected")],
+    "mojolearn_model_load_as": dict(cls=NEW, canon="model.load",
+                                    ins=[("bytes", "bytes", "bytes", "length"), ("i", "device"),
+                                         ("t", "expected", "(expected != NULL && expected[0] ? expected : NULL)")],
                                     outs=[("o_i64", "family", "family"), ("o_state", "state", "state")],
                                     after=NEW_AFTER),
     "mojolearn_device_word": dict(cls=PURE, ins=[("t", "device"), ("i", "is_text")], outs=[("o_i64", "word", "word")]),
