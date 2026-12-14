@@ -692,7 +692,7 @@ def _design_run(kind: Int, var x: List[Float64], n_out: Int, ints: List[Int], fl
     """`_design_run_diff`, raising on a device / host word difference."""
     var diff = String("")
     var y = _design_run_diff(kind, x^, n_out, ints, floats, diff)
-    require(len(diff) == 0, diff)
+    require(diff.byte_length() == 0, diff)
     return y^
 
 
@@ -794,7 +794,7 @@ def check_design_programs() raises:
     _ = _design_run_diff(DS_IIR, band.copy(), iir_out_words(3, IIR_ZPK), zpk_ints, ifl, zpk_diff)
     var sos_diff = String("")
     var gs = _design_run_diff(DS_IIR, band.copy(), iir_out_words(3, IIR_SOS), iints, ifl, sos_diff)
-    require(len(azpk_diff) == 0 and len(zpk_diff) == 0 and len(sos_diff) == 0, azpk_diff + zpk_diff + sos_diff)
+    require(azpk_diff.byte_length() == 0 and zpk_diff.byte_length() == 0 and sos_diff.byte_length() == 0, azpk_diff + zpk_diff + sos_diff)
     require(Int(gs[1]) == nsec, "sos program sections")
     for i in range(6 * nsec):  # the sections' words
         require(gs[2 + i] == bitcast[DType.uint64](sos[i]), "sos program word " + String(i))
