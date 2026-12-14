@@ -2052,7 +2052,10 @@ function _writable_array(a, key::String)
            typeof(a).parameters[3] == Tuple(ndims(a):-1:1)
         return (parent(a), Int64(ndims(a)), Int64[size(a)...], _DTYPE_F32 | _ARRAY_INOUT)
     end
-    throw(ArgumentError("$key must provide writable row-major Float32 storage"))
+    # any other array goes as Julia holds it (its own dtype and layout, described): the CORE refuses an in-place array
+    # that is not float32 in C order, in its words ("is written in place, so it must be float32 in C order"), as for
+    # every language. (Deleted: this adapter's own refusal, "must provide writable row-major Float32 storage".)
+    return _rich_array(a, key)
 end
 
 # THE RICH CALL of `s` on `m` (mojolearn_member_call_named with the array block and the dst block): `args` the Julia
