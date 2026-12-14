@@ -605,8 +605,13 @@ def method_form(e, m):
     keep_sized = form == "rows" and y_sized and len(m.get("outputs") or []) <= 1 \
         and not any(o.get("kind") == "data" for o in (m.get("outputs") or []))
     if call == "result" and not keep_sized:
+        # (an output with a "when", kneighbors' distances under return_distance=False, exists for some calls only: the
+        # call keeps a RESULT, which holds only the outputs the call has, the absent one marked by the core in
+        # "@present", read as a function's is; two caller dsts would have the core write both. It is sized by the core
+        # with its keywords too, so n_neighbors= no longer has to match the constructor's)
+        conditional = any(isinstance(o, dict) and "when" in o for o in (m.get("outputs") or []))
         if form == "rows" and op != "FIT" and x is not None and len(m.get("outputs") or []) == 2 \
-                and pair_shape(m) is not None and input_of(m, "sample_weight") is None:
+                and pair_shape(m) is not None and input_of(m, "sample_weight") is None and not conditional:
             return "pair", None
         # mojolearn_member_call_named keeps the outputs in a RESULT (read by name): X, y and sample_weight as given
         # (absent: NULL; lane AUDIT-W2-GEN: the weights are passed, as mojolearn_member_call passes them)
