@@ -39,6 +39,7 @@ process's device lock and scratch directory, so they run one after another.
 from std.os import mkdir, remove, rmdir
 from std.os.path import exists, isdir
 from core.sha256 import sha256_hex, sha256_hex_addr, sha256_hex_text, Sha256
+from checks.numerics import pinned_mul_f64
 from core.member_abi import MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
@@ -197,7 +198,9 @@ def _lcg(shape: List[Int], seed: Int, lo: Float64 = -0.125, hi: Float64 = 0.125)
     for _ in range(n):  # small-loop(one fixture tensor's values: at most a few thousand)
         x = x * _LCG_A + _LCG_C
         var u = (x >> 11).cast[DType.float64]() / Float64(9007199254740992.0)
-        out.append((lo + (hi - lo) * u).cast[DType.float32]())
+        # lane w102-census-rest (2026-12-14, census cpc1-0022 LINE :200): Python's two roundings, pinned (every caller's
+        # hi - lo is a power of two, so the product is exact and the words are unchanged; a later caller's is not).
+        out.append((lo + pinned_mul_f64(hi - lo, u)).cast[DType.float32]())
     return out^
 
 
