@@ -17,8 +17,6 @@ metrics/metrics_exp_common_run.mojo:_generalized_average:sqrt  # SAFE-EXACT: hos
 core/normal_dist_helpers_run.mojo:normal_inv_cdf64:sqrt  # SAFE-EXACT: host Float64 sqrt in normal_inv_cdf64 (normal_dist_helpers_run.mojo:140); log already portable_log64; sqrt IEEE correctly rounded
 survival/cox_door_run.mojo:cox_fit_summary:sqrt  # SAFE-EXACT: host Float64 se = sqrt(variance diagonal) in the door's pack step, over p coefficients (survival_cox_door.mojo:350); survival is host Float64 with IEEE square roots (survival/common.mojo module note), correctly rounded on every host
 x_fft/fft_door_plan.mojo:fft_scale_bits:sqrt  # SAFE-EXACT: host Float64 1/sqrt(n) of the "ortho" norm, rounded once to the Float32 scale word uploaded to every vendor (x_fft/fft_door_plan.mojo fft_scale_bits, moved from the door by lane oracle-G3); IEEE correctly rounded on every host
-cluster/impl/detail/kmeans.mojo:init_scalable_kmeans_plus_plus:log  # SAFE-EXACT: host (after ctx.synchronize, kmeans.mojo:1114); only sets integer niter = min(8, ceil(log(psi))); psi is a widened Float32, and for float32 psi near e^k (k=1..7) |log(psi)-k| >= 1.7e-9, far beyond Float64 libm error, log(1)=0 exactly everywhere
-cluster/impl/detail/kmeans.mojo:kmeans_plus_plus:log  # SAFE-EXACT: host n_trials = 2 + Int(ceil(log(Float64(n_clusters)))): integer only; ln(k) is exact 0 at k=1 and for integer k in [2,2e6] is >=2.4e-7 from any integer, far beyond any libm error, so ceil cannot differ
 core/array_helpers_impl.mojo:row_stds_f64:sqrt  # SAFE-EXACT: host row_stds_f64 loop (array_helpers_impl.mojo:266); Float64 sqrt is IEEE correctly rounded on x86/arm hosts (and sqrt.rn.f64 / correctly rounded on NV/AMD if ever on device)
 core/classical_host_predict.mojo:host_whiten_scalar:sqrt  # SAFE-EXACT: host_whiten_scalar (classical_host_predict.mojo:563): Float64 sqrt of an integer on host, IEEE correctly rounded
 training/generator_draw_run.mojo:generator_sqrt:sqrt  # SAFE-EXACT: host Float64 sqrt of a Generator initializer argument; IEEE correctly rounded on every host
@@ -112,8 +110,6 @@ svm/impl/distance/kernel_matrices.mojo:rbf_kernel_expanded_kernel:exp  # SAFE-FA
 svm/impl/fast_update_f.mojo:fused_update_f_kernel:exp  # SAFE-FAST: fast_update_f called only under comptime if SVM_FUSED_UPDATE_F (smosolver.mojo:916) = NUMERIC_FAST and Apple GPU (smosolver.mojo:145); IDENTICAL has idn_update_f.mojo
 svm/impl/svc_impl.mojo:svc_fused_decision_kernel:exp  # SAFE-FAST: svc_fused_decision called only under comptime if NUMERIC_FAST and TARGET_HAS_APPLE_GPU (svc_impl.mojo:732-737)
 x_ann/tsne_init.mojo:tsne_init_y0:sqrt  # SAFE-EXACT: host Float64 std of the PCA init column (fsum + identical_mul64); IEEE correctly rounded
-x_cluster/common.mojo:greedy_kmeans_pp_indices_slot:log  # SAFE-EXACT: host Int(log(Float64(k))) n_trials: ln k is 0 exactly at k=1 and irrational for k>1, far more than 1 ulp from an integer at any feasible k, so the floor cannot change
-x_cluster/minibatch.mojo:_mb_kpp_indices_slot:log  # SAFE-EXACT: same host Int(log(k)) n_trials pattern as x_cluster/common.mojo:78
 x_cluster/minibatch_ptr.mojo:_kpp_indices_slot:log  # SAFE-EXACT: same host Int(log(k)) n_trials pattern as x_cluster/common.mojo:78
 x_cnn/classifier_run.mojo:cnnclf_run_kaiming_bound:sqrt  # SAFE-EXACT: host init bound 1/sqrt(Float64(fan_in)), IEEE on host
 x_cnn/conv_run.mojo:conv_run_bound:sqrt  # SAFE-EXACT: host init bound 1/sqrt(Float64(fan)), IEEE on host
