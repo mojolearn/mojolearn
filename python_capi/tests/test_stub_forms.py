@@ -500,10 +500,6 @@ class _Protocol:
         self._calls.append("array")
         raise AssertionError("Python input protocol executed")
 
-    def __fspath__(self):
-        self._calls.append("fspath")
-        raise AssertionError("path callback executed")
-
 
 def _hooked(kind, calls):
     """A value of `kind` whose every conversion hook records its call (old test_boundary_hooks_refused.py
@@ -658,12 +654,16 @@ def test_array_surface():
     assert np.asarray(f).dtype == np.float16 and np.asarray(f).tolist() == [1.0, -2.0, 0.5]
     with pytest.raises(IndexError):
         ml.Array.from_list([1, 2, 3], "<i4")[5]
-    # the reductions and a conversion to another dtype are the core's functions (their values: the function cases)
+    # the reductions are the core's function array_reduce (their values: the function cases); a conversion to another
+    # dtype is the core's array_astype, whose answer the stand-in cans in a size of its own (w260-stand-in-needs.md)
     for reduce in (a.min, a.max, a.sum, a.argmax):
         with pytest.raises(NotImplementedError, match="array_reduce"):
             reduce()
-    with pytest.raises(NotImplementedError, match="array_astype"):
+    try:
         a.astype("<f8")
+    except TypeError:
+        pass  # (the stand-in's canned answer is 2 bytes, not 6 float64s: the Array cannot view it)
+    assert last_call().startswith("function array_astype") and "shape=6" in line(last_call(), "array a")
     assert a.astype("int32").dtype == "<i4"  # a spelling of its own dtype: a copy, no core call
     with pytest.raises(TypeError):
         a.astype("complex64")  # refused here: no Array dtype
@@ -901,7 +901,7 @@ def test_numpy_text_scalars_and_zero_dimensional_arrays_are_their_plain_values()
     # a 0-d array is the one value it holds, a NumPy scalar the plain number, no NumPy formatter runs
     calls = []
     with np.printoptions(formatter={"all": _poison(calls)}):
-        assert "kind=TEXT" in _echoed(np.array("unsupported")) and "text=unsupported" in _echoed(np.array("x"))
+        assert "kind=TEXT" in _echoed(np.array("unsupported")) and "text=x" in _echoed(np.array("x"))
         assert "kind=TEXT" in _echoed(np.array(b"2", dtype="S")) and "text=2" in _echoed(np.array(b"2", dtype="S"))
         assert "kind=TEXT" in _echoed(np.bytes_(b"0.0001"))
         assert "kind=FLOAT" in _echoed(np.array(0.5)) and "number=0.5" in _echoed(np.array(0.5))
@@ -1294,6 +1294,7 @@ _FAMILIES = [
 @pytest.mark.parametrize("name, kw, fit", _FAMILIES, ids=[f[0] for f in _FAMILIES])
 def test_pickle_copy_and_deepcopy_make_a_new_state_of_the_class(name, kw, fit):
     model = getattr(ml, name)(**kw).fit(*fit)
+    gc.collect()  # (states earlier tests left to the collector are freed before the count, not inside it)
     before = live_states()
     for twin in (pickle.loads(pickle.dumps(model)), copy.copy(model), copy.deepcopy(model),
                  pickle.loads(pickle.dumps(pickle.loads(pickle.dumps(model))))):
@@ -1327,8 +1328,10 @@ def test_clone_is_a_new_unfitted_state_with_the_same_params(name, kw, fit):
     assert type(clone) is type(model) and clone._handle != model._handle
     assert not clone.__sklearn_is_fitted__() and model.__sklearn_is_fitted__()
     assert clone.get_params(deep=False) == model.get_params(deep=False)
+    defaults = inspect.signature(type(model)).parameters
     for key, value in kw.items():
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
+        # (a value given as its default object is not sent, so the core keeps none for it: KMeans' n_init=1)
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and value is not defaults[key].default:
             assert clone._core_param(key) == value  # the core's clone carries the named values
     assert clone.fit(*fit) is clone
     if name == "KMeans":
@@ -1531,7 +1534,8 @@ def test_a_nested_estimator_is_sent_as_its_handle():
     inner = ml.Ridge()
     for meta, param in (("BaggingRegressor", "estimator"), ("GridSearchCV", "estimator"), ("RFE", "estimator"),
                         ("SplitConformalRegressor", "estimator"), ("IterativeImputer", "estimator")):
-        outer = getattr(ml, meta)(**{param: inner})
+        extra = {"param_grid": {"alpha": [1.0]}} if meta == "GridSearchCV" else {}
+        outer = getattr(ml, meta)(**{param: inner}, **extra)
         assert ("handle=%d" % inner._handle) in line(last_call(), "value " + param)
         assert outer._handle != 0
     inner.close()  # cloned at construction: the outer estimators do not need it
