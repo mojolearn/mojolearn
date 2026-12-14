@@ -72,12 +72,22 @@ arms; `MOJOLEARN_GEMM_STEP_CHECK_FLOPS` (default 400,000,000) caps
 Without `-D MOJOLEARN_GEMM_ARM_TRIAL=1` the arm kernels and every sabotage
 instantiation are not compiled, so this check LAUNCHES NONE OF THEM: no
 forced arm geometry but `tuned128`, no explicit group size, no sabotage run
-at any default row or through the entry, no arm through the LM entry. It
-FAILS, one line per geometry, per group size, per default row, for the
-shipped entry and per LM arm, each naming the missing define, and it still
-checks what the shipped build can: the two host checks, the old plan against
-FLAT, `tuned128` forced, and the shipped dispatch's CLEAN bits at every
-default row and through the entry.
+at any default row or through the entry, no arm through the LM entry. Those
+parts are default-off experiment arms, so on the plain device column (the
+native checks' `gpu` column, built without the define) each is REPORTED as
+`NOT RUN on this build`, one line per geometry, per group size, per default
+row, for the shipped entry, per LM arm and for the selector's entry hook,
+each naming the missing define, and none of them fails the check (lane
+w70-gemm-arms, 2026-12-14: nvc1-0001 failed the plain column on 46 such
+lines). They are planned where the define is built: the A/B build of
+`experiments/neural_identical_ab` (arms.json, lanes/gemm.json pass
+`-D MOJOLEARN_GEMM_ARM_TRIAL=1`), or one run of this file with
+`tools/ops/native_testsuite.sh one gpu -D MOJOLEARN_GEMM_ARM_TRIAL=1
+gemm_step_arms`. What the shipped build can prove stays ASSERTED on every
+build: the host checks (rules, hand counts, fold trees, the kpack page), the
+selector's parser, the old plan against FLAT, `tuned128` forced, and the
+shipped dispatch's CLEAN bits at every default row, through the shipped
+entry and at the twelve LM calls, all against the old 128x128 plan.
 
 Why it launches nothing it cannot reach (the no-trial crash on the Apple M4,
 2026-09-11, brief section 11). Since DEVIATION 2595 the non-trial fallback
@@ -138,7 +148,9 @@ from gemm.checks.gemm_identical import (
     GEMM_KPACK_KS,
     GEMM_KPACK_PAD,
     GEMM_KPACK_RPT,
+    GEMM_KSPLIT_CPT,
     GEMM_KSPLIT_DEFAULT_S,
+    GEMM_KSPLIT_RPT,
     PLAN_FLAT,
     PLAN_TUNED_128_8X8,
     TUNED_FOLD_SLOTS,
@@ -151,7 +163,7 @@ from gemm.checks.gemm_identical import (
     _fold_push,
     _fold_push_lanes,
     _fold_push_local,
-    choose_gemm_plan,
+    choose_gemm_plan_tiles,
     contract_partition,
     gemm_kfold_blocks,
     gemm_default_ksplit_leaves,
@@ -242,6 +254,13 @@ def _trial_hint() -> String:
         " (this build lacks -D MOJOLEARN_GEMM_ARM_TRIAL=1: the arm kernels and the sabotage"
         " instantiations are not compiled, so nothing was launched for them)"
     )
+
+
+def _not_run(what: String):
+    """A part only a `-D MOJOLEARN_GEMM_ARM_TRIAL=1` build can run, reported
+    and not failed on a build without it (module docstring). Off the hot
+    path: one print per part, after the part's loop."""
+    print("NOT RUN on this build: " + what + _trial_hint())
 
 
 def _arm_names() -> List[String]:
@@ -360,10 +379,14 @@ def check_selector(ctx: DeviceContext, mut failures: List[String]) raises:
                 "selector: identical_gemm_into did not raise under MOJOLEARN_GEMM_ARM=not_an_arm"
             )
     else:
-        failures.append(
-            "selector: identical_gemm_into reads no MOJOLEARN_GEMM_ARM on this build (raised="
-            + String(entry_raised) + ")" + _trial_hint()
-        )
+        # A shipped build has no arm hook, so the entry must NOT raise: the
+        # variable is ignored and the shipped default serves the call.
+        if entry_raised:
+            failures.append(
+                "selector: identical_gemm_into raised under MOJOLEARN_GEMM_ARM=not_an_arm on a"
+                " build without the arm hook"
+            )
+        _not_run("selector: identical_gemm_into reads no MOJOLEARN_GEMM_ARM, the unknown-arm refusal")
     print("selector: " + String(len(names)) + " names round-trip, unknown raises from the parser="
           + String(parse_raised) + " and from identical_gemm_into=" + String(entry_raised))
     _ = da
@@ -778,8 +801,14 @@ def check_kpack_rule_hand_counts(mut failures: List[String]) raises:
     4.2's hand counts. Host only."""
     comptime TR = TUNED_TPB // TUNED_TC
     var want_wide: List[Int] = [1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 32, 0]
-    var bm = GEMM_KPACK_RPT * TR
-    var bn = GEMM_KPACK_CPT * TUNED_TC
+    # The 128x128 tile `gemm_step_ksplit_rule` counts (`_ksplit_tiles`), NOT
+    # the kpack kernel's own tile: since 8f5bdcdb01 the NVIDIA column runs
+    # kpack on 128x64 (`lib_gemm_kpack_narrow_for`), while the `kpack` arms
+    # still take their group sizes from `gemm_step_ksplit_rule`
+    # (`gemm_step_kpack_leaves`), so the tile-parameterized rule is held to
+    # it at the tile that rule counts (nvc1-0001 compared it at 128x64).
+    var bm = GEMM_KSPLIT_RPT * TR
+    var bn = GEMM_KSPLIT_CPT * TUNED_TC
     var before = len(failures)
     for i in range(GEMM_STEP_LM_CALLS):
         var call = gemm_step_lm_call(i)
@@ -1226,19 +1255,20 @@ def check_ragged_controls(ctx: DeviceContext, mut failures: List[String]) raises
             + String(kreach_ok[gi]) + "/" + String(kreach_runs[gi]) + kwhat
         )
     # Brief section 11: a build without the trial define launched none of
-    # these, so each FAILS once, by name, instead of once per case.
+    # these, so each is reported NOT RUN once, by name, and fails nothing
+    # (module docstring; the trial build asserts them).
     if not GEMM_ARM_TRIAL:
         for geom in range(1, GEMM_GEOM_COUNT):
             if geom == GEMM_GEOM_TUNED128:
                 continue
-            failures.append(
-                "REACH ragged [" + gemm_step_geometry_name(geom) + "]: NOT RUN in "
-                + String(reach_runs[geom]) + " cases, bits and reach unproven" + _trial_hint()
+            _not_run(
+                "REACH ragged [" + gemm_step_geometry_name(geom) + "]: "
+                + String(reach_runs[geom]) + " cases, bits and reach unproven"
             )
         for gi in range(len(group_sizes)):
-            failures.append(
-                "REACH ragged [ksplit group=" + String(group_sizes[gi]) + "]: NOT RUN in "
-                + String(kreach_runs[gi]) + " cases, bits and reach unproven" + _trial_hint()
+            _not_run(
+                "REACH ragged [ksplit group=" + String(group_sizes[gi]) + "]: "
+                + String(kreach_runs[gi]) + " cases, bits and reach unproven"
             )
     print(
         "ragged controls: " + String(cases) + " cases x " + String(GEMM_GEOM_COUNT - 1)
@@ -1258,7 +1288,9 @@ def check_default_dispatch(ctx: DeviceContext, mut failures: List[String]) raise
     reach, on every column.
 
     Shapes: 257x520 and 520x257 (the ragged outputs over the tuned plans'
-    128 K-cell floor, so `choose_gemm_plan` answers PLAN_TUNED_128_8X8), all
+    128 K-cell floor, so `choose_gemm_plan_tiles`, the chooser the group
+    rule reads, answers PLAN_TUNED_128_8X8; the shipped `choose_gemm_plan`
+    may step a plain tuned tile down after the rule), all
     three ops, `k` in {128, 129, 300, 1000} under the flop budget (P = 1, 2,
     3, 8; the M4's 50 M budget stops before 1000). At row 132 the rule takes
     every case with `P >= 2` (15 tiles, one leaf per group) and declines
@@ -1337,9 +1369,14 @@ def check_default_dispatch(ctx: DeviceContext, mut failures: List[String]) raise
                     String("DEFAULT ") + op_name(op) + " " + String(m) + "x" + String(n) + "x"
                     + String(k)
                 )
-                if choose_gemm_plan(m, n, k) != PLAN_TUNED_128_8X8:
+                # The tile chooser the group rule reads, not `choose_gemm_plan`:
+                # the shipped dispatcher steps a plain tuned tile down AFTER the
+                # rule (gemm_tile_step_down, 812b08150c: the NVIDIA column's
+                # 1024-block minimum gives 257x520 a 32x32 tile), on purpose.
+                var tiles_plan = choose_gemm_plan_tiles(m, n, k)
+                if tiles_plan != PLAN_TUNED_128_8X8:
                     failures.append(
-                        tag + ": choose_gemm_plan returns " + gemm_plan_name(choose_gemm_plan(m, n, k))
+                        tag + ": choose_gemm_plan_tiles returns " + gemm_plan_name(tiles_plan)
                         + ", not the 128x128 plan this check is built on"
                     )
                 _run(ctx, dc, da, db, dw, hexp, op, m, n, k, RUN_PLAN, PLAN_TUNED_128_8X8, False)
@@ -1474,17 +1511,17 @@ def check_default_dispatch(ctx: DeviceContext, mut failures: List[String]) raise
         + String(entry_took) + " of them"
     )
     # Brief section 11: without the trial define no sabotage ran, so the
-    # reach of every row and of the entry FAILS once, by name.
+    # reach of every row and of the entry is reported NOT RUN once, by name;
+    # the clean bits were asserted per case above.
     if not GEMM_ARM_TRIAL:
         for ri in range(len(rows)):
-            failures.append(
-                "check_default_dispatch [row=" + String(rows[ri]) + "]: reach NOT PROVEN in "
+            _not_run(
+                "check_default_dispatch [row=" + String(rows[ri]) + "]: reach in "
                 + String(row_runs[ri]) + " cases (clean bits equal in " + String(row_ok[ri]) + ")"
-                + _trial_hint()
             )
-        failures.append(
-            "check_default_dispatch [shipped entry]: reach NOT PROVEN in " + String(entry_runs)
-            + " cases (clean bits equal in " + String(entry_ok) + ")" + _trial_hint()
+        _not_run(
+            "check_default_dispatch [shipped entry]: reach in " + String(entry_runs)
+            + " cases (clean bits equal in " + String(entry_ok) + ")"
         )
     if cases > 0 and row_took[2] == 0:
         failures.append(
@@ -1535,10 +1572,12 @@ def check_lm_calls(ctx: DeviceContext, mut failures: List[String]) raises:
         var k = call[3]
         var mn = m * n
         var cname = gemm_step_lm_call_name(i)
-        var plan = choose_gemm_plan(m, n, k)
+        # The tile chooser the group rule reads (see check_default_dispatch):
+        # `choose_gemm_plan` steps head_dA down to 64x64 on NVIDIA on purpose.
+        var plan = choose_gemm_plan_tiles(m, n, k)
         if plan != PLAN_TUNED_128_8X8:
             failures.append(
-                "LM " + cname + ": choose_gemm_plan returns " + gemm_plan_name(plan)
+                "LM " + cname + ": choose_gemm_plan_tiles returns " + gemm_plan_name(plan)
                 + ", not the 128x128 plan the brief's section 2 table names"
             )
         var counts = gemm_step_operand_counts(m, n, k)
@@ -1624,14 +1663,14 @@ def check_lm_calls(ctx: DeviceContext, mut failures: List[String]) raises:
         _ = dw
         _ = hexp
         _ = hgot
-    # Brief section 11: every selected arm FAILS once, by name, on a build
-    # without the trial define (nothing was launched for it).
+    # Brief section 11: every selected arm is reported NOT RUN once, by name,
+    # on a build without the trial define (nothing was launched for it); the
+    # shipped entry's clean bits were asserted per call above.
     if not GEMM_ARM_TRIAL:
         for ai in range(len(names)):
             if gemm_step_selected(spec, names[ai]):
-                failures.append(
-                    "LM arm=" + names[ai] + ": NOT RUN through identical_gemm_into, bits and"
-                    + " reach unproven" + _trial_hint()
+                _not_run(
+                    "LM arm=" + names[ai] + ": through identical_gemm_into, bits and reach unproven"
                 )
 
 
@@ -1718,11 +1757,21 @@ def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is
     if len(failures) != 0:
         raise Error("gemm_step_arms_check: " + String(len(failures)) + " failures")
     var scope = String(", LM calls skipped") if lm == "0" else String(", and per LM call through identical_gemm_into")
-    print(
-        "PASS gemm step arms: the group fold is the contract tree on the host, the group rule"
-        " matches the hand counts, the kpack page is a bijection and its rule matches (2599),"
-        " the lane fold is the stack fold for G 1..255 and the kfold rules match (2640 to 2642),"
-        " every geometry and every explicit group size bit-equal to"
-        " the old 128x128 plan and to FLAT, reach proven per geometry, the shipped default"
-        " proven at its column row, at row 0 and at the enabled row" + scope
-    )
+    comptime if not GEMM_ARM_TRIAL:
+        # The plain column: the arm parts were reported NOT RUN above, so the
+        # PASS line names only what this build proved.
+        print(
+            "PASS gemm step arms (no -D MOJOLEARN_GEMM_ARM_TRIAL=1: arms, group sizes and sabotage"
+            " reach NOT RUN on this build): the host rules, hand counts, fold trees and kpack page,"
+            " the selector's parser, the old 128x128 plan against FLAT, tuned128 forced, and the"
+            " shipped dispatch's clean bits at every default row and through the entry" + scope
+        )
+    else:
+        print(
+            "PASS gemm step arms: the group fold is the contract tree on the host, the group rule"
+            " matches the hand counts, the kpack page is a bijection and its rule matches (2599),"
+            " the lane fold is the stack fold for G 1..255 and the kfold rules match (2640 to 2642),"
+            " every geometry and every explicit group size bit-equal to"
+            " the old 128x128 plan and to FLAT, reach proven per geometry, the shipped default"
+            " proven at its column row, at row 0 and at the enabled row" + scope
+        )
