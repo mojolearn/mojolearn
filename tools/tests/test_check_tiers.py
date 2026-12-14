@@ -328,6 +328,70 @@ def test_the_library_is_rebuilt_by_its_build_keys_the_front_alone_when_only_it_m
     assert tiers.changed_scope("none") == "none" and tiers.changed_scope("all") == "all"
 
 
+# THE SEAM REACH (lane w80-verify-stack-keys; audit w60a-verify-units): a family unit `a` calls the stack unit `s`
+# through a split form in its closure, `s` calls the stack unit `t`, `b`'s table names a class of `a`; `prep` and
+# `prepsel` share a prefix (the word is whole)
+SEAM_MAP = {"front": {"overlay": {f"x/{n}.mojo": f"split/front/x/{n}.mojo"
+                                  for n in ("seam_s", "seam_t", "seam_ps", "plain")}},
+            "units": [{"unit": "a", "member_rows": ["a/rows.mojo"], "function_rows": [], "families": [1]},
+                      {"unit": "b", "member_rows": ["b/rows.mojo"], "function_rows": [], "families": [2]},
+                      {"unit": "prepsel", "member_rows": [], "function_rows": ["p/fn_rows.mojo"], "families": []},
+                      {"unit": "s", "member_rows": [], "function_rows": [], "families": []},
+                      {"unit": "t", "member_rows": [], "function_rows": [], "families": []},
+                      {"unit": "prep", "member_rows": [], "function_rows": [], "families": []}]}
+SEAM_TEXT = {"split/front/x/seam_s.mojo": ("from core.split_unit_names import SPLIT_UNIT_S\n"
+                                           "_ = split_unit_seam(SPLIT_UNIT_S, 1)\n"),
+             "split/front/x/seam_t.mojo": "_ = split_unit_seam(SPLIT_UNIT_T, 2)\n",
+             "split/front/x/seam_ps.mojo": "_ = split_unit_seam(SPLIT_UNIT_PREPSEL, 3)  # SPLIT_UNIT_COUNT\n",
+             "split/front/x/plain.mojo": "def f() -> Int:\n    return 1\n"}
+SEAM_UNITS = ("a", "b", "prepsel", "s", "t", "prep")
+
+
+def test_a_stack_units_edit_reaches_the_units_whose_code_calls_it_through_a_seam():
+    callees = tiers.seam_callees(SEAM_MAP, read=lambda rel: SEAM_TEXT.get(rel, ""))
+    assert callees == {"x/seam_s.mojo": {"s"}, "x/seam_t.mojo": {"t"}, "x/seam_ps.mojo": {"prepsel"}}
+    assert tiers.stack_units(SEAM_MAP) == {"s", "t", "prep"}
+    closures = {"front": {"x/plain.mojo"}, "a": {"a/rows.mojo", "x/seam_s.mojo"}, "b": {"b/rows.mojo"},
+                "prepsel": {"x/seam_ps.mojo"}, "s": {"x/seam_t.mojo"}, "t": set(), "prep": set()}
+    reach = tiers.unit_reach(SEAM_MAP, SEAM_UNITS, closures, {"b": ["a"]}, callees)
+    # a calls s, s calls t (transitive); b's lanes run a's code (class reach), so a's seams too; a unit never itself
+    assert reach == {"a": ["s", "t"], "b": ["a", "s", "t"], "prepsel": [], "s": ["t"], "t": [], "prep": []}
+    # a stack unit the FRONT calls: every unit (no lane names it, so any lane may pass through it)
+    front = dict(closures, front={"x/plain.mojo", "x/seam_t.mojo"})
+    assert tiers.unit_reach(SEAM_MAP, SEAM_UNITS, front, {}, callees) == {
+        "a": ["s", "t"], "b": ["t"], "prepsel": ["t"], "s": ["t"], "t": [], "prep": ["t"]}
+    # no closures (the staging failed) or a unit with no closure (its root not written): every stack unit
+    blind = tiers.unit_reach(SEAM_MAP, SEAM_UNITS, None, {}, callees)
+    assert blind["a"] == ["prep", "s", "t"] and blind["s"] == ["prep", "t"]
+    assert tiers.unit_reach(SEAM_MAP, SEAM_UNITS, {k: v for k, v in closures.items() if k != "b"}, {},
+                            callees)["b"] == ["prep", "s", "t"]
+    # the affected tier: a rebuilt stack unit's scope is its callers (it holds no lane of its own); every unit: all
+    assert tiers.changed_scope("t", reach) == "a,b,s,t"
+    assert tiers.changed_scope("s", reach) == "a,b,s" and tiers.changed_scope("b", reach) == "b"
+    assert tiers.changed_scope("t", {u: ["t"] for u in ("a", "b")} | {"t": []}) == "all"
+    assert tiers.changed_scope("front,s", reach) == "all" and tiers.changed_scope("none", reach) == "none"
+
+
+def test_the_real_maps_stack_units_are_called_through_their_split_forms():
+    """The checkout's map: the four stack units, and the linalg stack's split form calls linalg (audit w60a)."""
+    import capi_split
+    m = capi_split.load_map()
+    assert tiers.stack_units(m) == {"linalg", "nnrt", "prep", "nbr"}
+    callees = tiers.seam_callees(m)
+    assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
+    for stack in ("linalg", "nnrt", "prep", "nbr"):
+        assert any(stack in units for units in callees.values()), stack
+
+
+def test_lib_reads_the_reach_verdict_table_wrote(tmp_path):
+    path = tmp_path / "unit-reach.json"
+    assert tiers.read_reach(str(path)) is None and tiers.read_reach("") is None
+    path.write_text(json.dumps({"a": ["s"], "s": []}))
+    assert tiers.read_reach(str(path)) == {"a": ["s"], "s": []}
+    path.write_text("not json")
+    assert tiers.read_reach(str(path)) is None
+
+
 def test_the_library_build_claims_its_units_memory_while_it_runs(tmp_path, capsys):
     # lane w38-tools (cpc1-0102: the checks' compiles held 195.7 GiB while lib-cpu ran 3 units): the library's build
     # claims its units' measured peaks on the box while it runs (native_testsuite_groups.py LIBRARY FIRST)

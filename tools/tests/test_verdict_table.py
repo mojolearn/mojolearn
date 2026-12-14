@@ -115,6 +115,31 @@ def test_every_row_has_a_key_that_moves_only_with_its_own_inputs(tmp_path):
     assert k6 == k7
 
 
+def test_a_stack_units_edit_moves_the_verify_rows_of_the_units_reaching_it(tmp_path):
+    """lane w80-verify-stack-keys (audit w60a-verify-units): a stack unit (linalg: no lane of its own) is called by
+    cluster through a seam. Its edit moves its own unit key only; cluster's verify row must go stale with it, linear's
+    not, and a unit that reaches none keeps the key it had before the reach was keyed."""
+    root = tmp_path / "r"
+    sha = _tree(root)
+    units = dict(UNITS, linalg="u-linalg")
+    reach = {"cluster": ["linalg"], "linear": [], "linalg": []}
+
+    def verify(units_now, reach_now):
+        rows = VT.compute_keys(root.resolve(), sha, ["ta"], FLAGS, "900", ("c",), dict(units_now), ENV,
+                               reach=reach_now)
+        return {n: key for k, n, key, _ in rows if k == "verify"}
+    k1 = verify(units, reach)
+    k2 = verify(dict(units, linalg="u-linalg-2"), reach)
+    assert sorted(n for n in k1 if k1[n] != k2[n]) == ["cpu/cluster", "cpu/linalg"]
+    # without the reach (the hole): the stack unit's edit leaves cluster's row carried at its old key
+    k3, k4 = verify(units, None), verify(dict(units, linalg="u-linalg-2"), None)
+    assert sorted(n for n in k3 if k3[n] != k4[n]) == ["cpu/linalg"]
+    # a unit reaching none is keyed as before; a unit reaching one is not
+    assert k1["cpu/linear"] == k3["cpu/linear"] and k1["cpu/cluster"] != k3["cpu/cluster"]
+    # a reached name that is no unit adds nothing
+    assert verify(units, {"cluster": ["nosuch"]})["cpu/cluster"] == k3["cpu/cluster"]
+
+
 def test_a_key_that_cannot_be_computed_is_named_never_dropped(tmp_path):
     root = tmp_path / "r"
     sha = _tree(root)

@@ -17,8 +17,10 @@ same inputs have the same key):
                      tools/ops/check_tiers.py ADAPTER_PATHS, TEMPLATE_ADAPTER, ALL_ADAPTERS, CASES, less
                      ADAPTER_MACHINERY, what runs them), pixi.toml and pixi.lock, and the library key
   verify cpu/<unit>  the C runner's verify lanes of one library unit (MOJOLEARN_VERIFY_UNITS): the unit's verify key
-                     (tools/ops/capi_split.py verify_keys: its closure, the front's, its references, flags, toolchain)
-                     and the C runner's files (src/capi/tests/, tools/ops/capi_smoke.sh)
+                     (tools/ops/capi_split.py verify_keys: its closure, the front's, its references, flags, toolchain),
+                     the C runner's files (src/capi/tests/, tools/ops/capi_smoke.sh) and the unit keys of the units its
+                     lanes reach through a seam (tools/ops/check_tiers.py THE SEAM REACH: a stack unit's edit moves its
+                     callers' rows)
   verify <column>    the release only: a device column's core verify as the release admitted it (cpu, metal, cuda, ptx,
                      hip; tools/release_capi.py admit), keyed by the sha256 of its evidence document
 The LIBRARY KEY is the key over every library's BUILD key (the front and every unit: library_build_key, lane
@@ -51,7 +53,9 @@ device columns; `gate` is THE RELEASE GATE (tools/release_capi.py freeze-commit 
 .github/workflows/release-provenance.yml).
 
     keys --sha S --out FILE [--tier T] [--names FILE] [--adapters all|a,b] [--flags F] [--timeout T] [--unit-keys-out F]
-        every row's key at S (one line each; `-` when a native key cannot be computed); the unit keys for `lib`
+         [--unit-reach-out F]
+        every row's key at S (one line each; `-` when a native key cannot be computed); the unit keys and the seam
+        reach for `lib`
     plan --keys FILE --table DIR --out DIR [--native FILE] [--adapters a,b] [--units all] [--results DIR] [--all]
         the rows to really run (stale, missing or failed) and the carried ones; DIR/run-native.txt, run-adapters.txt,
         run-units.txt, run-forms.txt, carried.txt; the carried native checks' results into --results (marked
@@ -247,19 +251,27 @@ def units_build_key(build: dict) -> str:
     return key_of({"schema": KEY_SCHEMA, "kind": "units-build", "units": {u: k for u, k in build.items() if u != "front"}})
 
 
-def verify_key(blobs: dict, unit_key: str) -> str:
+def verify_key(blobs: dict, unit_key: str, reached: dict | None = None) -> str:
+    """A unit's verify row key: its unit key, the C runner's files and, when it reaches any, the unit keys of the
+    units its lanes reach through a seam (REACHED {unit: key}; check_tiers.py THE SEAM REACH): a stack unit's edit then
+    moves the rows of the units whose lanes run its code. A unit that reaches none keeps the key it had before."""
     runner = {p: b for p, b in blobs.items() if CT._under(p, C_RUNNER)}
-    return key_of({"schema": KEY_SCHEMA, "kind": "verify", "column": "cpu", "unit": unit_key, "runner": runner})
+    fields = {"schema": KEY_SCHEMA, "kind": "verify", "column": "cpu", "unit": unit_key, "runner": runner}
+    if reached:
+        fields["reach"] = dict(sorted(reached.items()))
+    return key_of(fields)
 
 
 def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeout: str = "900",
                  adapters=CT.ADAPTERS, units: dict | None = None, environ=None,
-                 build: dict | None = None, check_tree: Path | None = None) -> list[tuple[str, str, str, str]]:
+                 build: dict | None = None, check_tree: Path | None = None,
+                 reach: dict | None = None) -> list[tuple[str, str, str, str]]:
     """[(kind, name, key, note)] of every row at SHA: each named native check (NO_KEY when its key cannot be computed:
     a checkout without a compiler, or a fault named in the environment), each adapter, each unit's verify. NOTE names
     a tree-hash fallback (an import the walker could not resolve) or why a key is missing. BUILD: the library build
     keys (library_build_key); without them the library is keyed by the verify keys (library_key). CHECK_TREE: the check
-    tree a unit-front check's source is read in (native_testsuite_cache.check_fields)."""
+    tree a unit-front check's source is read in (native_testsuite_cache.check_fields). REACH: {unit: the units its
+    lanes reach} (check_tiers.unit_reach), whose unit keys join that unit's verify key."""
     import native_testsuite_cache as ntc
     units = units if units is not None else CT.unit_keys(repo, "host", "identical")
     library = library_build_key(build) if build else library_key(units)
@@ -277,7 +289,9 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
                                              "a check"))
     blobs = tree_blobs(repo, sha)
     out += [("adapter", a, adapter_key(blobs, a, library), "") for a in adapters]
-    out += [("verify", f"cpu/{u}", verify_key(blobs, k), "") for u, k in sorted(units.items())]
+    reach = reach or {}
+    out += [("verify", f"cpu/{u}", verify_key(blobs, k, {v: units[v] for v in reach.get(u, ()) if v in units}), "")
+            for u, k in sorted(units.items())]
     return out
 
 
@@ -839,29 +853,37 @@ def cmd_keys(a) -> int:
     names = [ln.strip() for ln in Path(a.names).read_text().splitlines() if ln.strip()] \
         if a.names and Path(a.names).is_file() else []
     adapters = CT.ADAPTERS if a.adapters == "all" else tuple(x for x in a.adapters.split(",") if x)
-    units = CT.unit_keys(repo, "host", "identical")
+    facts = CT.unit_facts(repo, "host", "identical")
+    units = {u: v["key"] for u, v in facts.items()}
     if a.unit_keys_out:
         Path(a.unit_keys_out).write_text(json.dumps(units, sort_keys=True, indent=1))
     # the library build keys (library_build_key) and the check tree the unit-front checks compile against, staged once
     # here (seconds: tools/ops/check_overlay.py stage_tree), so their verdicts hold their programs' sources (lane
-    # w53-core-reach)
+    # w53-core-reach); the build keys' staging also gives the closures THE SEAM REACH reads (check_tiers.unit_reach)
     import capi_split
     import check_overlay
-    import core_reach
     import tempfile
+    m = capi_split.load_map()
+    closures = None
     try:
-        build = core_reach.library_build_keys(capi_split.load_map(), "host", "identical")
+        build, closures = CT.library_facts(m, "host", "identical")
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        print(f"verdict_table keys: WARNING: no library build keys ({exc}): the library key is the verify keys'")
+        print(f"verdict_table keys: WARNING: no library build keys ({exc}): the library key is the verify keys', and "
+              "every unit reaches every stack unit")
         build = None
+    reach = CT.unit_reach(m, units, closures, {u: v.get("reaches") or [] for u, v in facts.items()})
+    if a.unit_reach_out:
+        Path(a.unit_reach_out).write_text(json.dumps(reach, sort_keys=True, indent=1))
     with tempfile.TemporaryDirectory(prefix="verdict_check_tree_") as tmp:
         tree = check_overlay.stage_tree(Path(tmp) / "tree")
         rows = compute_keys(repo, a.sha, names, a.flags.split(), a.timeout, adapters, units, build=build,
-                            check_tree=tree)
+                            check_tree=tree, reach=reach)
     write_keys(Path(a.out), a.sha, a.tier, rows)
     falls = [r for r in rows if r[3].startswith("tree-hash fallback")]
     print(f"verdict_table keys at {a.sha[:10]}: {len(rows)} rows ({sum(r[0] == 'native' for r in rows)} native, "
-          f"{sum(r[2] == NO_KEY for r in rows)} without a key), {len(units)} units; tree-hash fallbacks: {len(falls)}")
+          f"{sum(r[2] == NO_KEY for r in rows)} without a key), {len(units)} units "
+          f"({sum(bool(v) for v in reach.values())} reaching others"
+          f"{'' if closures is not None else ', by no closure: every stack unit'}); tree-hash fallbacks: {len(falls)}")
     for r in falls:
         print(f"  FALLBACK {r[0]} {r[1]}: {r[3]}")
     return 0
@@ -879,6 +901,8 @@ def main(argv=None) -> int:
     s.add_argument("--flags", default="")
     s.add_argument("--timeout", default="900")
     s.add_argument("--unit-keys-out", default="", help="write the unit keys here (check_tiers.py lib --unit-keys)")
+    s.add_argument("--unit-reach-out", default="",
+                   help="write the seam reach here (check_tiers.py lib --unit-reach)")
     s.add_argument("--out", required=True)
     s = sub.add_parser("plan")
     s.add_argument("--keys", required=True)

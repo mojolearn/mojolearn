@@ -282,7 +282,7 @@ if [ "$TIER" != suite ]; then
     ts_flags=$(bash tools/ops/native_testsuite.sh flags cpu)
     if python3 tools/ops/verdict_table.py keys --sha "$SHA" --tier "$TIER" --names "$RES/plan/planned.txt" \
             --adapters all --flags "$ts_flags" --timeout "${NC_TIMEOUT:-900}" --unit-keys-out "$EV/unit-keys.json" \
-            --out "$EV/keys.tsv" > "$RES/logs/keys.log" 2>&1; then
+            --unit-reach-out "$EV/unit-reach.json" --out "$EV/keys.tsv" > "$RES/logs/keys.log" 2>&1; then
         say "$(grep -m 1 '^verdict_table keys' "$RES/logs/keys.log")"
         if python3 tools/ops/verdict_table.py plan --keys "$EV/keys.tsv" --table "$TABLE" --out "$EV" --cores "$CORES" \
                 --native "$RES/plan/planned.txt" --adapters "$([ "$TIER" = affected ] && echo "$ADAPTERS_SEL" || echo all)" \
@@ -443,9 +443,11 @@ run_unit() {
         lib-cpu)
             # THE TIERS' LIBRARY (QUEUE note): only the changed units rebuilt in the box's store, copied here; a lock
             # unit (the scheduler holds the build lock for it); the unit keys are the evidence keys' (never walked
-            # twice); `release --all` (CPU_CHECK_ALL=1) rebuilds every unit, every other tier only the moved ones
+            # twice); `release --all` (CPU_CHECK_ALL=1) rebuilds every unit, every other tier only the moved ones; the
+            # seam reach too (check_tiers.py THE SEAM REACH: the verify scope adds the units reaching a rebuilt one)
             cmd=(python3 tools/ops/check_tiers.py lib --store "$LIB_STORE" --out-dir "$LINK_LIB_DIR"
-                 --unit-keys "$EV/unit-keys.json" $([ "${CPU_CHECK_ALL:-0}" = 1 ] && echo --all)) ;;
+                 --unit-keys "$EV/unit-keys.json" --unit-reach "$EV/unit-reach.json"
+                 $([ "${CPU_CHECK_ALL:-0}" = 1 ] && echo --all)) ;;
         adapters)
             # the selected adapters over this job's library (tools/ops/adapter_tests_job.sh: every one at once): the
             # verify lanes of VERIFY_UNITS only, plus the tamper check (src/capi/tests/smoke_verify.h,
@@ -875,7 +877,8 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
         if [ -s "$EV/plan.txt" ]; then grep -h -E '^EVIDENCE (PLAN|tree-hash)' "$EV/plan.txt" | sed 's/^/- /'
         else echo "- no evidence plan (logs/keys.log, logs/evidence-plan.log): every considered row ran"; fi
         echo "- $(grep -m 1 '^verdict_table update' "$RES/logs/evidence-update.log" 2> /dev/null || echo 'the evidence table was not updated')"
-        echo "- library: units rebuilt $(tr -d '\n' < "$LINK_LIB_DIR/changed-units.txt" 2> /dev/null || echo '-')"
+        echo "- library: verify scope (the units rebuilt and the units reaching them)" \
+             "$(tr -d '\n' < "$LINK_LIB_DIR/changed-units.txt" 2> /dev/null || echo '-')"
     fi
     cat "$RES/tool-notes.txt"
     echo "- busy cores of $CORES: $BUSY (sampled every 60 s); wall ${WALL}s"
