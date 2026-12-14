@@ -774,7 +774,12 @@ pub const MOJOLEARN_VALUE_BASE1: i64 = 512;
 /// of bools, a logical vector), which a parameter that tells a mask from indices reads (TotalCountNormalizer's columns).
 /// Never shifted by MOJOLEARN_VALUE_BASE1.
 pub const MOJOLEARN_VALUE_BOOLS: i64 = 128;
-/// `#define MOJOLEARN_TREE_LIST` of the header.
+/// A DICT NODE'S KEYS (lane w80-r-adapter, same ABI: word 2 of a DICT node was always 0): word 2 = 1 says its TEXT keys
+/// are the language's NAMES, given by a language whose only map has text keys (an R named list): a key that spells a
+/// number then names the numeric class it spells where a dict is matched to a fit's labels (class_weight =
+/// list("0" = 1, "1" = 2) on labels 0 / 1). Word 2 = 0, every other adapter: the keys are as the caller gave them, so a
+/// TEXT key names only a text label (Python's {'0': 2} on int labels is scikit-learn's absent-key refusal). The core
+/// reads the word; an adapter only states it.
 pub const MOJOLEARN_TREE_LIST: i64 = 20;
 /// `#define MOJOLEARN_TREE_TUPLE` of the header.
 pub const MOJOLEARN_TREE_TUPLE: i64 = 21;
