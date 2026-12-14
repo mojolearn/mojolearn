@@ -182,6 +182,30 @@ def test_result_writer_reads_a_compile_error(tmp_path):
     assert b["cases"] is None and b["maxrss_kb"] == 2048 and "error: 'case'" in b["first_error"]
 
 
+def test_an_assertion_the_build_cannot_make_is_named_on_a_passing_row(tmp_path):
+    """Audit w72a-w25: a check that prints `NOT ASSERTED on this build` (w25_pipeline's hand-off counters in the unit
+    front) keeps that line in its result and SUMMARY.md names it on its row and in a note: a pass never reads as the
+    whole proof. A check that printed nothing so carries no such note."""
+    w25 = (ROOT / "src/checks/native_tests/w25_pipeline.mojo").read_text()
+    assert ncr.NOT_ASSERTED in w25
+    out = tmp_path / "results"
+    log = tmp_path / "w.log"
+    log.write_text("w25 pipeline: NO-DOWNLOAD ASSERTION NOT ASSERTED on this build: the fits ran in built units\n"
+                   "Summary [ 0.010 ] 2 tests run: 2 passed , 0 failed , 0 skipped \n")
+    assert ncr.main(["result", "w25", "--log", str(log), "--rc", "0", "--seconds", "2", "--out-dir", str(out)]) == 0
+    plain = tmp_path / "p.log"
+    plain.write_text("Summary [ 0.010 ] 1 tests run: 1 passed , 0 failed , 0 skipped \n")
+    assert ncr.main(["result", "plain", "--log", str(plain), "--rc", "0", "--seconds", "1", "--out-dir", str(out)]) == 0
+    rows = {r["task"]: r for r in ncr.read_results(tmp_path)}
+    assert rows["w25"]["not_asserted"].startswith("w25 pipeline: NO-DOWNLOAD ASSERTION NOT ASSERTED on this build")
+    assert rows["plain"]["not_asserted"] == "" and not ncr.failed(rows["w25"])
+    text, n_bad = ncr.summarize(list(rows.values()), ["w25", "plain"])
+    assert n_bad == 0 and "checks: 2  passed: 2  failed: 0" in text
+    assert "- NOT ASSERTED: 1 checks skipped an assertion this build cannot make (named on their rows): w25" in text
+    row = next(ln for ln in text.splitlines() if ln.startswith("| w25 |"))
+    assert "NOT ASSERTED on this build" in row
+
+
 def test_summary_counts_failures_and_missing(tmp_path):
     res = tmp_path / "results"
     _write(res, "check-native-ok-cpu", 0)
