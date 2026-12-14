@@ -5479,6 +5479,22 @@ def _new_named_forward(forward: Int, what: String, name: Int, n: Int, keys: Int,
     var column = _construction_column(text, name, n, keys, kinds, integers, texts, handles)
     if column == _NESTED_BOTH:
         return _refused(_both_columns(what))
+    if (column == _NESTED_CPU and column_forward_named_device(n, keys, kinds, texts) == "gpu"
+            and not _host_only_class(name)):
+        # lane w90-column-forward (L40S run 4, parity_c_optim): a construction NAMING device='gpu' sent to the CPU
+        # column's library only because its nested estimators are CPU states is decided HERE, by the library the user
+        # called: forwarded, the CPU library answered "device='gpu' needs a GPU build of mojolearn, and this
+        # installation is CPU only" to a user of a GPU installation. Refused in the member device rule's words
+        # (core/meta_nested_device.mojo; a nested state with device None: the both-columns words). Refusal path only
+        var held = List[Int]()
+        _ = _named_states(n, kinds, integers, handles, held)
+        try:
+            var owner = _c_text(name) if name != 0 else what.copy()
+            for h in range(len(held)):  # small-loop(the construction's nested estimator handles)
+                meta_nested_device_check(owner, String("gpu"), held[h])
+        except error:
+            return _refused(String(error))
+        return _refused(_both_columns(what))
     if column == _NESTED_CPU or column == _NESTED_IDENTICAL:
         var to = _nested_library(column)
         if forward == _FORWARD_WHOLE:
