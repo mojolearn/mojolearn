@@ -403,19 +403,34 @@ class Release:
         the stub library on this machine, never on the box: when a row is missing, red or stale at HEAD (the freeze's
         version commit can change an adapter's files), tools/ops/adapter_forms.sh runs every language at once into
         build/adapter_forms and verdict_table.write_forms writes docs/tests/latest/verdicts-forms.tsv from it (the CPU
-        column's write keeps that file; the record step commits it). A red or skipped language FAILS by name."""
-        if not VT.forms_gate(ROOT, head):
-            return
+        column's write keeps that file; the record step commits it). A red or skipped language FAILS by name. Then THE
+        DELIBERATE-MISTAKE CHECK (tools/ops/stand_in_sabotage.py, about 5 minutes on the laptop: every kind of mistake in
+        every language's adapter must turn its forms test red; the tree is restored and compared byte for byte): a
+        mistake not caught FAILS the freeze."""
         logs = self.dir / "logs"
+        if not VT.forms_gate(ROOT, head):
+            self.release_sabotage(head, logs)
+            return
         out = ROOT / VT.FORMS_RUN_DIR
         run(["bash", "tools/ops/adapter_forms.sh"], logs / "release-forms.log",
-            env=dict(self.orch, ADAPTER_FORMS_DIR=str(out)), check=False)
+            env=dict(self.orch, ADAPTER_FORMS_DIR=str(out), ADAPTER_FORMS_SABOTAGE="0"), check=False)
+        # (the deliberate-mistake check runs once, below, by release_sabotage, not again inside the forms run)
         rc, line = VT.write_forms(ROOT, out)
         if rc != 0:
             raise Failed("the forms tests of %s (%s): %s" % (head[:12], logs / "release-forms.log", line))
         problems = VT.forms_gate(ROOT, head)
         if problems:
             raise Failed("the forms rows of %s after the forms run: %s" % (head[:12], "; ".join(problems)))
+        self.release_sabotage(head, logs)
+
+    def release_sabotage(self, head, logs):
+        """THE DELIBERATE-MISTAKE CHECK of HEAD beside the forms (release_forms): rc 0 only when every kind of mistake of
+        every language applied and turned that language's forms test red."""
+        rc = run(["python3", "tools/ops/stand_in_sabotage.py", "--out", str(ROOT / "build" / "stand_in_sabotage")],
+                 logs / "release-sabotage.log", env=dict(self.orch), check=False)
+        if rc != 0:
+            raise Failed("the deliberate-mistake check of %s (%s): rc %s" % (head[:12], logs / "release-sabotage.log",
+                                                                             rc))
 
     # ---- builds
     def step_build_linux(self):
