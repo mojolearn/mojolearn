@@ -532,3 +532,8 @@ test_that("sce_run refuses a value that is not a SingleCellExperiment, naming th
   se <- SummarizedExperiment::SummarizedExperiment(assays = list(counts = matrix(1, 2, 3)))
   expect_error(sce_run(se, "pp.pca"), "as(x, \"SingleCellExperiment\")", fixed = TRUE)
 })
+
+# (was tests/testthat/test-standard_scaler.R) print names the estimator; an unfitted one says so (R's own text)
+test_that("print names the estimator and says when it is not fitted", {
+  expect_output(print(standard_scaler()), "StandardScaler.*not fitted")
+})
