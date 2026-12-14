@@ -50,17 +50,20 @@
    ]},
 
   {"name": "cross_validate_return_estimator",
-   "fixture": "cross_validate(Ridge(alpha=0.5), X, y, cv=2, return_estimator=True): two fitted estimators (new states the caller owns), the first one predicting all ten rows; train_score and indices absent",
+   "fixture": "cross_validate(Ridge(alpha=0.5), X, y, cv=2, return_estimator=True): two fitted estimators (new states the caller owns; the core answers them as (family, handle) rows, 2 x 2), each predicting all ten rows; train_score and indices absent",
    "calls": [
     {"make": {"estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}]}, "as": "$r"},
     {"function": "model_selection.cross_validate",
      "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "return_estimator", "kind": "bool", "integer": 1}],
      "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 2, 2, 5, 5, 5, 6, 6, 6, 6, 5, 3, 3]},
                 {"key": "y", "dtype": "F32", "rows": 10, "cols": 0, "data": [0, 1, 1, 2, 4, 10, 11, 12, 11, 6]}],
-     "expect": [{"of": "estimator", "count": 2}, {"of": "test_score", "shape": [2]},
+     "expect": [{"of": "test_score", "shape": [2]},
                 {"of": "train_score", "absent": true}, {"of": "indices_train", "absent": true}, {"of": "indices_test", "absent": true}],
-     "states": [{"of": "estimator", "at": 0, "as": "$fold0"}]},
+     "states": [{"of": "estimator", "at": 0, "as": "$fold0"}, {"of": "estimator", "at": 1, "as": "$fold1"}]},
     {"method": "predict", "on": "$fold0",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 2, 2, 5, 5, 5, 6, 6, 6, 6, 5, 3, 3]}],
+     "expect": [{"count": 10}, {"finite": true}]},
+    {"method": "predict", "on": "$fold1",
      "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 2, 2, 5, 5, 5, 6, 6, 6, 6, 5, 3, 3]}],
      "expect": [{"count": 10}, {"finite": true}]}
    ]},
@@ -86,7 +89,10 @@
      "values": [{"key": "estimator", "ref": "$g"}, {"key": "scoring", "kind": "str", "text": "accuracy\u001fneg_log_loss"}, {"key": "return_train_score", "kind": "bool", "integer": 1}],
      "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [0, 0, 5, 5, 0, 1, 5, 6, 1, 0, 6, 5, 1, 1, 6, 6, 0, 2, 6, 7]},
                 {"key": "y", "dtype": "F32", "rows": 10, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}],
-     "expect": [{"of": "fit_time", "shape": [5]}, {"of": "test_score", "absent": true}, {"of": "train_score", "absent": true}]}
+     "expect": [{"of": "fit_time", "shape": [5]}, {"of": "test_score", "absent": true}, {"of": "train_score", "absent": true},
+                {"of": "test_accuracy", "shape": [5]}, {"of": "test_accuracy", "finite": true},
+                {"of": "test_neg_log_loss", "shape": [5]}, {"of": "test_neg_log_loss", "finite": true},
+                {"of": "train_accuracy", "shape": [5]}, {"of": "train_neg_log_loss", "shape": [5]}]}
    ]},
 
   {"name": "learning_curve_return_times",
@@ -184,7 +190,7 @@
    ]},
 
   {"name": "roc_curve_zero_weight_class",
-   "fixture": "metrics.roc_curve(y_true [0, 1, 0, 1], y_score [0.1, 0.4, 0.35, 0.8]): fpr, tpr and thresholds of five points; with sample_weight [0, 1, 0, 1] the negative class has zero weight: no curve (all three absent; the RESULT keeps the notice 'No negative samples in y_true ...')",
+   "fixture": "metrics.roc_curve(y_true [0, 1, 0, 1], y_score [0.1, 0.4, 0.35, 0.8]): fpr, tpr and thresholds of five points; with sample_weight [0, 1, 0, 1] the negative class has zero weight, and the curve is still answered (it is never absent: x_metrics/curve_out.mojo co_emit_unit): the zero-weight rows dropped, two points behind the leading (0, 0, +inf), fpr NaN throughout, tpr 0, 0.5, 1 (the RESULT keeps the notice 'No negative samples in y_true ...')",
    "calls": [
     {"function": "metrics.roc_curve",
      "arrays": [{"key": "y_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.1, 0.4, 0.35, 0.8]}],
@@ -192,11 +198,12 @@
     {"function": "metrics.roc_curve",
      "arrays": [{"key": "y_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.1, 0.4, 0.35, 0.8]},
                 {"key": "sample_weight", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}],
-     "expect": [{"of": "fpr", "absent": true}, {"of": "tpr", "absent": true}, {"of": "thresholds", "absent": true}]}
+     "expect": [{"of": "fpr", "count": 3}, {"of": "fpr", "nan": true}, {"of": "tpr", "values": [0, 0.5, 1]},
+                {"of": "thresholds", "count": 3}]}
    ]},
 
   {"name": "precision_recall_curve_zero_weight_class",
-   "fixture": "metrics.precision_recall_curve(y_true [0, 1, 0, 1], y_score [0.1, 0.4, 0.35, 0.8]) on the sample_weight route: weights [1, 1, 1, 1] answer the curve; weights [1, 0, 1, 0] leave the positive class zero weight: no curve (precision, recall and thresholds absent; the RESULT keeps the notice 'No positive class found in y_true ...')",
+   "fixture": "metrics.precision_recall_curve(y_true [0, 1, 0, 1], y_score [0.1, 0.4, 0.35, 0.8]) on the sample_weight route: weights [1, 1, 1, 1] answer the curve; weights [1, 0, 1, 0] leave the positive class zero weight, and the curve is still answered (never absent: x_metrics/curve_out.mojo co_emit_unit): the two negatives at 0.35 and 0.1, precision 0, 0, 1, recall one at every threshold then 0, thresholds 0.1, 0.35 (the RESULT keeps the notice 'No positive class found in y_true ...')",
    "calls": [
     {"function": "metrics.precision_recall_curve",
      "arrays": [{"key": "y_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.1, 0.4, 0.35, 0.8]},
@@ -205,7 +212,7 @@
     {"function": "metrics.precision_recall_curve",
      "arrays": [{"key": "y_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.1, 0.4, 0.35, 0.8]},
                 {"key": "sample_weight", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 0, 1, 0]}],
-     "expect": [{"of": "precision", "absent": true}, {"of": "recall", "absent": true}, {"of": "thresholds", "absent": true}]}
+     "expect": [{"of": "precision", "values": [0, 0, 1]}, {"of": "recall", "values": [1, 1, 0]}, {"of": "thresholds", "count": 2}]}
    ]}
  ]
 }

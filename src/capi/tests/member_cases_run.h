@@ -87,6 +87,7 @@ typedef struct {
     const char *cls;       /* MC_STATE: the class name (mojolearn_estimator_class) */
     int64_t result;        /* MC_RESULT: the RESULT handle (0: none) */
     double value;          /* MC_RESULT: the call's *value (a SCORE / scalar) */
+    int64_t function_plus1; /* MC_RESULT of a `function` call: its function id + 1 (0: no function call) */
     const char *field_names[MC_FIELDS_MAX];
     mc_field fields[MC_FIELDS_MAX]; /* MC_FIELDS: an attribute (its name), a digest ("digest"), a save ("format",
                                        "length"), get_param's; MC_RESULT (version 2): a function's scalar outputs */
@@ -1133,6 +1134,7 @@ static int64_t mc_function(mc_case *c, const char *path, int64_t call, mc_slot *
                                  handles, n_arrays, n_arrays ? keys : NULL, n_arrays ? data : NULL, ranks, shapes, dtypes,
                                  0, NULL, NULL, NULL, NULL, values, 64, &out->result);
     if (rc != 0) return rc;
+    out->function_plus1 = function + 1; /* (the `absent` check reads the core's mark of each visible output) */
     int64_t n_outputs = 0, scalars = 0;
     if (mojolearn_function_describe(function, NULL, NULL, &n_outputs, NULL, NULL, NULL) != 0) return 0;
     for (int64_t i = 0; i < n_outputs && out->n_fields < MC_FIELDS_MAX; i++) {
@@ -1438,6 +1440,32 @@ static int mc_other_side(mc_case *c, int64_t x, const char *ref, const char *wha
     return 0;
 }
 
+/* `absent` of a function's visible output: the core must SAY it is absent, not only leave its field out. Byte k of the
+   RESULT's "@present" form field is 0 for visible output k (mojolearn_function_output's order). An adapter reads an
+   output's absence from that mark alone, and a field missing without it is a core omission (the Python adapter
+   refuses it: cross_validate's train_score before its schema said "when"), which a read of the field alone, as above,
+   never sees. An `of` that names no visible output (a field no output names, a dotted item) is not checked here. */
+static void mc_marked_absent(mc_case *c, const mc_slot *s, const char *of, const char *what) {
+    if (s->kind != MC_RESULT || s->function_plus1 == 0 || of == NULL || !*of) return;
+    int64_t function = s->function_plus1 - 1, n_outputs = 0, visible = -1;
+    if (mojolearn_function_describe(function, NULL, NULL, &n_outputs, NULL, NULL, NULL) != 0) return;
+    for (int64_t i = 0; i < n_outputs && visible < 0; i++) {  /* the function's few visible outputs */
+        char name[256];
+        int64_t length = 0, kind = -1, dtype = -1, rank = -1;
+        if (mojolearn_function_output(function, i, name, (int64_t)sizeof name, &length, &kind, &dtype, &rank) == 0 &&
+            !strcmp(name, of))
+            visible = i;
+    }
+    if (visible < 0) return;
+    unsigned char marks[256];
+    int64_t rows = 0, cols = 0, dtype = -1;
+    if (s->result == 0 || n_outputs > (int64_t)sizeof marks ||
+        mojolearn_result_get(s->result, "@present", marks, n_outputs, -1, &rows, &cols, &dtype) != 0 ||
+        rows * (cols > 0 ? cols : 1) <= visible || marks[visible] != 0)
+        mc_fail(c, "%s: absent from the RESULT, but the core does not mark it absent (\"@present\" byte %lld is not 0)",
+                what, (long long)visible);
+}
+
 /* one expectation `x` of the call's output (slot s) */
 static void mc_expect(mc_case *c, const mc_slot *s, int64_t x) {
     const cr_record *r = c->r;
@@ -1449,7 +1477,10 @@ static void mc_expect(mc_case *c, const mc_slot *s, int64_t x) {
     mc_field f;
     if (cr_get(r, x, "absent") >= 0) {
         /* version 2 `absent`: the call answers no output of that name */
-        if (mc_read_quiet(c, s, of, &f, 1) == 0) mc_fail(c, "%s: answered, expected absent", what);
+        if (mc_read_quiet(c, s, of, &f, 1) == 0)
+            mc_fail(c, "%s: answered, expected absent", what);
+        else
+            mc_marked_absent(c, s, of, what);
         mc_field_free(&f);
         return;
     }

@@ -621,9 +621,9 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "fpr", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "False positive rates, increasing (absent when Python answers None: a class of zero weight)."},
-        {"name": "tpr", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "True positive rates, increasing (absent as fpr is)."},
-        {"name": "thresholds", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "Decreasing thresholds; the first is +inf (absent as fpr is). The RESULT's notices: 'No negative samples in y_true, false positive value should be meaningless' / 'No positive samples in y_true, true positive value should be meaningless' (UndefinedMetricWarning)."}
+        {"name": "fpr", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "False positive rates, increasing (NaN when the negative class has zero weight)."},
+        {"name": "tpr", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "True positive rates, increasing (NaN when the positive class has zero weight)."},
+        {"name": "thresholds", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Decreasing thresholds; the first is +inf. The RESULT's notices: 'No negative samples in y_true, false positive value should be meaningless' / 'No positive samples in y_true, true positive value should be meaningless' (UndefinedMetricWarning)."}
       ],
       "conformance": {"refusal": {"param": "pos_label", "kind": "float", "value": 1.0, "text": "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported"}}
     },
@@ -878,9 +878,9 @@
       ],
       "entry_result": true,
       "outputs": [
-        {"name": "precision", "kind": "data", "entry": true, "entry_omits": true, "dtype": "entry", "shape": "[...]", "doc": "Precision values (float32 on the default route, float64 with drop_intermediate or sample_weight); absent when Python answers None (the other route's zero-weight class)."},
-        {"name": "recall", "kind": "data", "entry": true, "entry_omits": true, "dtype": "entry", "shape": "[...]", "doc": "Recall values (absent as precision is)."},
-        {"name": "thresholds", "kind": "data", "entry": true, "entry_omits": true, "dtype": "entry", "shape": "[...]", "doc": "Increasing thresholds (one fewer; absent as precision is). Notice: 'No positive class found in y_true; recall is set to one for all thresholds.' (UserWarning, default route) or '..., recall is set ...' (the other route's words)."}
+        {"name": "precision", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "Precision values (float32 on the default route, float64 with drop_intermediate or sample_weight)."},
+        {"name": "recall", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "Recall values (one for every threshold when the positive class has zero weight)."},
+        {"name": "thresholds", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "Increasing thresholds (one fewer). Notice: 'No positive class found in y_true; recall is set to one for all thresholds.' (UserWarning, default route) or '..., recall is set ...' (the other route's words)."}
       ],
       "conformance": {"refusal": {"param": "drop_intermediate", "kind": "int", "value": 1, "text": "ValueError: drop_intermediate must be a bool"}}
     },

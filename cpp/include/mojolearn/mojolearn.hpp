@@ -5901,7 +5901,22 @@ private:
             // generated `boolean` form from the manifest's bool_outputs)
             if (out_dtypes[k] == MOJOLEARN_DTYPE_BOOL) e.flag = e.number != 0.0;
         }
-        if (kept.handle == 0) return result;
+        // An output answered from the RESULT that the RESULT lacks, and that the core did not mark absent (the sizing
+        // answer's NONE form, or "@present" 0 below), is a core omission: refused in the core's words, as the Python
+        // adapter refuses it. It was reported present with an empty array. `filled` marks each visible output a RESULT
+        // field answered; checked once per call over the few visible outputs.
+        std::vector<char> filled(slots, 0);
+        const auto refuse_omitted = [&]() {
+            for (std::size_t k = 0; k < n; ++k) {  // small-loop(the visible outputs)
+                const Outputs::Entry &e = result.entries_[k];
+                if (e.present && !filled[k] && e.kind != MOJOLEARN_OUTPUT_KIND_SCALAR && dsts[k] == nullptr && k != by_key)
+                    throw Error("KeyError: mojolearn core: the result has no field '" + e.name + "'");
+            }
+        };
+        if (kept.handle == 0) {
+            refuse_omitted();
+            return result;
+        }
         // every field the RESULT kept, read ONCE (its rank and extents, one copy in its own dtype; TEXT split; NONE
         // absent; ESTIMATOR states owned), with its warnings: a visible output takes its field by name (an entry's
         // output, a data-sized one, one an absent dst left there, a nested one); the fields of no visible output follow
@@ -5915,7 +5930,10 @@ private:
             Outputs::Entry *visible = nullptr;
             for (std::size_t k = 0; k < n && visible == nullptr; ++k) {  // the few visible outputs, once per field
                 Outputs::Entry &e = result.entries_[k];
-                if (e.kind != MOJOLEARN_OUTPUT_KIND_SCALAR && dsts[k] == nullptr && e.name == field.name) visible = &e;
+                if (e.kind != MOJOLEARN_OUTPUT_KIND_SCALAR && dsts[k] == nullptr && e.name == field.name) {
+                    visible = &e;
+                    filled[k] = 1;
+                }
             }
             if (visible == nullptr) {
                 if (by_key < n) {
@@ -5950,6 +5968,7 @@ private:
         for (std::size_t k = 0; k < n && k < present.size(); ++k) {  // small-loop(the visible outputs)
             if (present[k] == 0) result.entries_[k].present = false;
         }
+        refuse_omitted();
         // lane adopt-go-cpp (core-forms R17): a handle output that is the model the caller GAVE is marked by the core,
         // the RESULT's "@given.<output>" (the parameter's name): the caller's own model (Entry::given), never a new
         // state here (a state the read took for it is let go unfreed: the caller owns it). One read per handle form

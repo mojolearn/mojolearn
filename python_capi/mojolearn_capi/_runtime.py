@@ -8194,6 +8194,10 @@ def _function_call_body(f, arrays, values, outs=()):
     # gradient with bias=False, as Python returned it)
     present = tuple(o for k, o in enumerate(outputs)
                     if not (o is None and gone_at[k] and not f.forms.get(names[k], {}).get("optional")))
+    if not present and no > 1:
+        # every output of a function of several is absent for these values: Python's None, as the old package
+        # answered (was the empty tuple, which a caller unpacking the outputs reads as a wrong count)
+        return None
     return present[0] if len(present) == 1 else present
 
 
