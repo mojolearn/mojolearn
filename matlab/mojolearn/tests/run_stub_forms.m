@@ -262,6 +262,11 @@ rec = echo('items', zeros(1, 0), 'i', int64(2), 'f', 2);
 check(isempty(strfind(rline(rec, 'value items'), 'kind=NONE')), 'an empty list was sent as None');
 must(rline(rec, 'value i'), 'kind=INT', 'integer=2');
 must(rline(rec, 'value f'), 'kind=FLOAT', 'number=2 ');
+% the header's one form of an integer outside int64: UNTYPED | INT with its decimal spelling, a BIGINT node inside a
+% nested value; the gateway computes, saturates or refuses nothing (was a TEXT value, and saturated inside a tree)
+rec = echo('big', intmax('uint64'), 'nested', {intmax('uint64')});
+must(rline(rec, 'value big'), 'kind=INT', 'flags=1024', 'text=18446744073709551615');
+must(rline(rec, 'value nested'), 'B18446744073709551615');
 payload = typecast(bitor(bitshift(uint64(hex2dec('7FF80000')), 32), uint64(1)), 'double');  % 0x7FF8000000000001
 rec = echo('nan', NaN, 'payload', payload, 'zero', -0);
 check(~isempty(strfind(rline(rec, 'value nan'), 'bits=7ff8000000000000')) || ...
