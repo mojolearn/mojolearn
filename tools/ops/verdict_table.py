@@ -15,7 +15,11 @@ same inputs have the same key):
   adapter <name>     each of the ten adapter suites replaying every conformance case: the blobs of every file it reads
                      (its own tree, its generator template, the shared value forms and ABI, the case file:
                      tools/ops/check_tiers.py ADAPTER_PATHS, TEMPLATE_ADAPTER, ALL_ADAPTERS, CASES, less
-                     ADAPTER_MACHINERY, what runs them), pixi.toml and pixi.lock, and the library key
+                     ADAPTER_MACHINERY, what runs them), pixi.toml and pixi.lock, and the library key. A GLUE adapter
+                     (check_tiers.GLUE_ADAPTERS, lane w120-glue-tests, docs/ADAPTERS_GLUE_TESTS.md): its row is its glue
+                     test over the stand-in library, keyed by the same files, the glue inputs (check_tiers.GLUE_INPUTS)
+                     and the C runner's files (the record's inputs), and NOT the library key: a change of the core
+                     reruns `adapter c` and no glue row (adapter_key)
   verify cpu/<unit>  THE RELEASE TIER ONLY (lane w99-verify-release-only, below): the C runner's verify lanes of one
                      library unit (MOJOLEARN_VERIFY_UNITS): the unit's verify key
                      (tools/ops/capi_split.py verify_keys: its closure, the front's, its references, flags, toolchain),
@@ -336,7 +340,21 @@ def adapter_reads(adapter: str, path: str) -> bool:
             or CT._under(path, CT.CASES) or path in TOOLCHAIN)
 
 
+def glue_reads(adapter: str, path: str) -> bool:
+    """A file whose change can change a GLUE adapter's row (lane w120-glue-tests): what its suite read before (its own
+    files, its template, what every adapter reads, the case file, the toolchain pin), the glue library, its generator
+    and scripts (check_tiers.GLUE_INPUTS) and the C runner, whose run makes the record the stand-in replays."""
+    return adapter_reads(adapter, path) or CT._under(path, CT.GLUE_INPUTS) or CT._under(path, C_RUNNER)
+
+
 def adapter_key(blobs: dict, adapter: str, library: str) -> str:
+    """THE ADAPTER ROW'S KEY. An adapter on its end-to-end suite: its files and the library key (it runs the built
+    library). A GLUE adapter (check_tiers.GLUE_ADAPTERS; docs/ADAPTERS_GLUE_TESTS.md): its files, the glue inputs and the
+    C runner, and NOT the library: its test runs over the stand-in, which answers the record, so a change of the core's
+    bytes reruns the C runner's row (`adapter c`, keyed by the library) and no glue row."""
+    if adapter in CT.GLUE_ADAPTERS:
+        files = {p: b for p, b in blobs.items() if glue_reads(adapter, p)}
+        return key_of({"schema": KEY_SCHEMA, "kind": "adapter-glue", "adapter": adapter, "files": files})
     files = {p: b for p, b in blobs.items() if adapter_reads(adapter, p)}
     return key_of({"schema": KEY_SCHEMA, "kind": "adapter", "adapter": adapter, "files": files, "library": library})
 
@@ -1178,7 +1196,11 @@ def readme(sha: str, tier: str, rows: dict, elsewhere: dict[str, str] | None = N
         f"This directory shows that commit `{sha}` passes Mojolearn's tests. Every row of `verdicts.tsv` passed for",
         "the exact code of that commit; the table is written only when every row passes, and it replaces this directory",
         "whole (older tables are not kept here).", "",
-        f"- {count['native']} native checks, {count['adapter']} language adapters replaying every conformance case"]
+        f"- {count['native']} native checks, {count['adapter']} language adapters: the C runner (`c`) replays every "
+        "conformance case through the real C library; an adapter with a glue test (" + ", ".join(CT.GLUE_ADAPTERS)
+        + ") replays the cases in its language over a stand-in library that checks each C call it makes against the C "
+        "runner's and answers the C runner's recorded answer (docs/ADAPTERS_GLUE_TESTS.md: it proves the adapter's "
+        "calls and conversions, not the library's answers); the others replay every case through the real library"]
         + verify + [
         f"- written for: the {'release' if tier == 'release' else 'merge to main'} of `{sha}`",
         f"- the rows were proven at {len(shas)} commit{'s' if len(shas) != 1 else ''}", "",
@@ -1195,7 +1217,8 @@ def readme(sha: str, tier: str, rows: dict, elsewhere: dict[str, str] | None = N
         "Check out the row's commit (`ran_sha`), then:", "",
         "- a native check: `tools/cpu_central.sh check <ran_sha> native --filter <name>`",
         "- an adapter: `AT_ADAPTERS=<name> AT_LIB_DIR=<built library> MOJOLEARN_RESULTS_DIR=out "
-        "bash tools/ops/adapter_tests_job.sh`",
+        "bash tools/ops/adapter_tests_job.sh` (a glue adapter: `GLUE_REAL_DIR=<built library> bash "
+        "tools/ops/glue_record.sh`, then `bash tools/ops/glue_tests.sh <name>`)",
         "- a commit's whole table: `tools/cpu_central.sh check <sha> main`, then `tools/cpu_central.sh evidence <id>`",
         ""] + ([
         "## Not run on any column", "",

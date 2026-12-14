@@ -97,16 +97,20 @@ def test_every_row_has_a_key_that_moves_only_with_its_own_inputs(tmp_path):
     k4 = {(k, n): key for k, n, key, _ in _keys(root, s4)}
     assert sorted(n for (k, n) in k3 if k3[(k, n)] != k4[(k, n)]) == sorted(CT.ADAPTERS)
     assert k3[("native", "ta")] == k4[("native", "ta")] and k3[("native", "tl")] == k4[("native", "tl")]
-    # one unit's key moves its verify row, the linked check and every adapter (the library key), never ta
+    # one unit's key moves its verify row, the linked check and every adapter on its end-to-end suite (the library
+    # key), never ta, and never a GLUE adapter (lane w120-glue-tests: its test runs over the stand-in's record)
     k5 = {(k, n): key for k, n, key, _ in _keys(root, s4, dict(UNITS, cluster="u-cluster-2"))}
     moved = {r for r in k4 if k4[r] != k5[r]}
     assert ("verify", "cpu/cluster") in moved and ("verify", "cpu/linear") not in moved
-    assert ("native", "tl") in moved and ("native", "ta") not in moved and ("adapter", "go") in moved
-    # the C runner's files move every verify row
+    assert ("native", "tl") in moved and ("native", "ta") not in moved and ("adapter", "rust") in moved
+    assert all(("adapter", a) not in moved for a in CT.GLUE_ADAPTERS) and ("adapter", "c") in moved
+    # the C runner's files move every verify row, and every glue adapter (the record's inputs)
     edits["src/capi/tests/smoke.c"] = "/* edited */\n"
     s6 = _tree(root, edits)
     k6 = {(k, n): key for k, n, key, _ in _keys(root, s6)}
     assert {n for (k, n) in k4 if k == "verify" and k4[(k, n)] != k6[(k, n)]} == {"cpu/cluster", "cpu/linear"}
+    assert all(k4[("adapter", a)] != k6[("adapter", a)] for a in CT.GLUE_ADAPTERS)
+    assert k4[("adapter", "rust")] == k6[("adapter", "rust")]
     # what RUNS the adapters (their scheduler, the toolchain installs) moves no key (lane w32-tools-audit)
     for rel in VT.ADAPTER_MACHINERY:
         edits[rel] = "# edited\n"
