@@ -398,12 +398,11 @@ operation's math, on any column or in any kernel, is a defect.
 
 "We TEST VERIFY AND RECORD EVIDENCE IN C."
 
-- **Run through C.** A verify run is started by calling the library's exported C functions
+- **Started through the exported C functions.** Verify is started by calling the library's exported C functions
   (`mojolearn_verify_count`, `mojolearn_verify_run` and the others in `src/capi/mojolearn_core_capi.mojo`), and
-  inside each lane the fit, predict and transform calls go through the exported C functions too. The release's
-  verify on each device is launched by a C program that only makes those calls; `python -m mojolearn verify` and
-  every other language reach the same functions. No verify run enters the core by a Mojo import that goes around
-  the C functions.
+  inside each lane the fit, predict and transform calls go through the exported C functions too.
+  `python -m mojolearn verify` and every other language reach the same functions. Verify never enters the core by
+  a Mojo import that goes around the C functions. All of this code is Mojo; none of it is written in C.
 - **Judged behind C.** Whether a lane passed (expected values, refusals, the digest against the lane's one
   reference) is decided inside the library and returned through the C function. No Python tool or script decides
   a verdict or recomputes one.
@@ -421,7 +420,7 @@ operation's math, on any column or in any kernel, is a defect.
 The C interface is Mojo, exported with the C calling convention. Product code, verify, and every test of a shipped
 feature are Mojo; test code reaches the C interface through Mojo or through a caller that only calls. Hand-written
 C exists only as a caller of the exported functions: the headers, an adapter's glue to its language (R, Lean,
-MATLAB, the loader), the C adapter's glue tests and replay runner, and the C program that launches verify. Such a
+MATLAB, the loader) and the C adapter's glue tests and replay runner. Such a
 file passes values across and compares what the library returned; it holds no numerics, no expected-value
 computation, no verdict and no evidence format of its own. Anything more is moved into Mojo behind an exported
 function.
@@ -819,6 +818,13 @@ LONG TIME"; "maybe the full ad hoc is also done at the release only"; "per chang
   public call, Mojo values everywhere else) is part of 0.9.0 and gates it.
 
 ## 5. How we work
+
+### Plain words, no AI talk (Andrew, 2026-12-14)
+
+Replies to Andrew, reports, briefs, docs and commit messages say the thing itself in ordinary words. No invented
+shorthand and no figures of speech standing in for a thing: say "one execution of verify" or "verify on the NVIDIA
+machine", never "a run"; say "the exported C functions", never "the door"; name the command, file, machine or
+count. A term the reader was not given is defined where it is first used or replaced by what it means.
 
 ### Nothing piecemeal, nothing deferred (Andrew, 2026-11-23)
 
