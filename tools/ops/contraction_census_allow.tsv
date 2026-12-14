@@ -40,7 +40,8 @@ dbscan_impl_brute_eps_filter6A6A6A6A6A6A_a3cc2d80b2b3729d	E (w95-census-a 2026-1
 dbscan_impl_brute_eps_filter6A6A6A6A6A6A_bdbfc74adf45d55f	E (w95-census-a 2026-12-14): dbf_center_kernel, brute_eps_filter.mojo:283 `s += v * v`: the centred norms feed only the filter band (bound step 2 holds for any summation with or without fma) and the unusable-row test, which sends a row to the exact recheck; the adjacency bits do not depend on the rounding
 mixture_estimator_gmm_init_ran6A6A6A6A_f0e14400f80d6fa1	E (w95-census-a 2026-12-14): gmm_init_random_kernel, mixture/estimator.mojo:882-883: u = Float32(24-bit integer) * 2^-24 is exact, so ftz(s + u) is the same fused or not
 x_cluster_device_ops__ap_noise6A6A6A6A_a989ca5e45b46d08	E (w95-census-a 2026-12-14): _ap_noise_kernel via x_cluster/bodies.mojo:249,257: unit_f32 is a 24-bit integer times a power of two (a normal float32 or 0, exact), so `1 - unit_f32(...)` is the same fused or not; every other product is identical_mul
-gemm_checks_gemm_int15_identi6A6A6A6A6A6A_5b81cc7fa0b07fe7	E (w95-census-a 2026-12-14): identical_gemm_int15 kernel, checks/numerics_int15.mojo:158i64_to_f32_pinned `hi * 2^24 + lo`: the product is exact, so the fused result is the rounded sum of the same two numbers (the function's docstring says so)
+# (audit w95a-census-ab) lane w95-census-a's identical_gemm_int15 entry duplicated lane w95-census-b's above (the same
+# kernel, the same proof): the first match wins, so the second was STALE; removed.
 x_cluster::host::host_ops::HostOps::ap_noise(*	E (w95-census-a 2026-12-14): the host column of _ap_noise_kernel (x_cluster/bodies.mojo:249,257), the same exact `1 - unit_f32`
 # (audit w95a-census-ab, 2026-12-14) the six k-means E entries (cluster/ init_scalable_kmeans_plus_plus,
 # kmeans_plus_plus, kmeans_oracle host_fit_main_ptr, host_kmeans_plus_plus; x_cluster/ greedy_kmeans_pp_indices_slot,
