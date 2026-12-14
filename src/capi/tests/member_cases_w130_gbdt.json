@@ -1,6 +1,6 @@
 {
  "source": "lane w130-tests-into-verify (2026-12-14): the GradientBoosting constructor rules of the native check checks/native_tests/parity_a_gbdt_check_suite.mojo (store_case, units 0-33, through gbdt/gbdt_schema.mojo gbdt_store, the constructor check the C interface runs at make) that no case of member_cases_csmoke_b.json (p3gbdt_rules_r1..r36) holds, as member cases through the C functions. Every refusal word is the suite's own `want` text, matched as it matches (`want in said`: contains); every admitted value set is the suite's own control (a make that succeeds). The suite's units already held by a p3gbdt_rules case are not repeated (4: r17, 10: r23, 15: r15, 19: r16, 26: r28, 29: r35, 31: r33, 32: r31, 33: r34; audit lane w130a: 21: r9, the same subsample 0.5 under the default bootstrap with the whole text, so its case here was removed).",
- "note": "Unit 22 (class_weights [] under Logloss: 'class_weights is empty; pass None for none') is not here: an empty numbers construct value is not shown to reach the C library as an empty list rather than as no value. The suite is not deleted: its deletion waits for a green verify run of these cases.",
+ "note": "Unit 22 (class_weights [] under Logloss) is the case gbdt_class_weights_empty: the C runner hands an empty numbers construct value as kind NUMBERS of length 0 (member_cases_run.h:928-941), an empty list, never no value. The suite is not deleted: its deletion waits for a green verify run of these cases.",
  "cases": [
   {"name": "gbdt_min_split_gain_negative",
    "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:113-115 unit 1 (_bad(0) = -1.0)",
@@ -96,6 +96,12 @@
    "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:154-155 unit 20: the default feature_fraction 1.0 with cat_features [0] is admitted",
    "estimator": "GradientBoosting",
    "construct": [{"param": "cat_features", "kind": "numbers", "value": [0.0]}]},
+
+  {"name": "gbdt_class_weights_empty",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:189-196 unit 22: class_weights [] under Logloss. The C runner hands an empty numbers value as kind NUMBERS of length 0 with a non-NULL buffer (src/capi/tests/member_cases_run.h:928-941: count 0, never MOJOLEARN_VALUE_NONE), so the core sees an empty list, not no value",
+   "estimator": "GradientBoosting",
+   "construct": [{"param": "loss", "kind": "str", "value": "Logloss"}, {"param": "class_weights", "kind": "numbers", "value": []}],
+   "refusal": {"contains": "class_weights is empty; pass None for none"}},
 
   {"name": "gbdt_class_weights_negative_entry",
    "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:189-199 unit 23: class_weights [1, -1] under Logloss",
