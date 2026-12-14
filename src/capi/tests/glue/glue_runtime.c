@@ -2220,6 +2220,17 @@ static double parse_num(const char *s) {
 /* the recorded output `name` of the call's entry (a fresh copy), NULL when the C runner did not read it */
 static char *rec_out(glue_call *c, const char *name) { return c->entry ? outs_get(c->entry->outs, name) : NULL; }
 
+/* THE PLAIN FIT'S UNASKED OUTPUTS (w120b, the Go glue test's first execution: 352 + 323 mismatches). The C runner fits
+ * through mojolearn_member_fit, which has no `value` and no `result` parameter; every adapter fits through
+ * mojolearn_member_call_named (mojolearn_core.h, lane behind-c-a E1: "ONE CALL ENTRY: every fit, partial step and call
+ * an adapter makes is this call"; a plain fit "is taken here with result NULL": it keeps no RESULT and answers no
+ * number). The three entries are one call (member.op), so an entry recorded from mojolearn_member_fit answers an
+ * adapter's fit: its value left as the adapter set it (nothing is written) and its RESULT 0. Only that entry: an entry
+ * of mojolearn_member_call_named or _call whose C reference passed NULL is still a mismatch. */
+static int plain_fit_entry(const glue_call *c) {
+    return c->entry != NULL && strcmp(c->canon, "member.op") == 0 && strcmp(c->entry->fn, "mojolearn_member_fit") == 0;
+}
+
 static void out_missing(glue_call *c, const char *name, const char *why) {
     glue_sb w = {0};
     sb_add(&w, "call %" PRId64 " %s: output %s %s", c->seq, c->fn, name, why);
@@ -2260,6 +2271,7 @@ void go_f64(glue_call *c, const char *name, double *p) {
     if (p == NULL) return;
     char *v = rec_out(c, name);
     if (v != NULL && v[0] == 'f') *p = parse_num(v + 1);
+    else if (v == NULL && plain_fit_entry(c)) { /* a plain fit answers no number: nothing written */ }
     else out_missing(c, name, "was not read by the C reference");
     free(v);
 #endif
@@ -3005,8 +3017,8 @@ void go_new_result(glue_call *c, const char *name, int64_t *p) {
         LOCK();
         *p = new_rinst(m)->handle;
         UNLOCK();
-    } else if (v != NULL && v[0] == 'i') {
-        *p = 0;
+    } else if ((v != NULL && v[0] == 'i') || (v == NULL && plain_fit_entry(c))) {
+        *p = 0;   /* (a plain fit's entry: it keeps no RESULT, plain_fit_entry) */
     } else {
         out_missing(c, name, "was no RESULT of the C reference's call");
     }
