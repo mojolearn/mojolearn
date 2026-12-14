@@ -5208,7 +5208,7 @@ impl Estimator {
         // on text, core/member_container_result.mojo), read as every TEXT attribute is, as Go's Model.attribute (was
         // copied as float64: "a TEXT attribute ... is copied as stored: pass dst_dtype -1 or MOJOLEARN_DTYPE_TEXT, not 1")
         if form[0] == sys::MOJOLEARN_PRESENT_TEXTS || form[5] == sys::MOJOLEARN_DTYPE_TEXT {
-            return Ok(Labels::Text(TextLabels { labels: texts_of(&self.attr_bytes(attribute, rows, cols)?) }));
+            return Ok(Labels::Text(TextLabels { labels: result_texts(&self.attr_bytes(attribute, rows, cols)?)? }));
         }
         match form[5] {
             sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_I32 => {
@@ -5236,7 +5236,7 @@ impl Estimator {
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn attribute_text(&self, attribute: &CStr) -> Result<Vec<String>> {
         let (rows, cols, _) = self.attr_size(attribute)?;
-        Ok(texts_of(&self.attr_bytes(attribute, rows, cols)?))
+        result_texts(&self.attr_bytes(attribute, rows, cols)?)
     }
 
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
@@ -5365,7 +5365,7 @@ impl Estimator {
         let form = self.attr_form(&key)?;
         let (rows, cols, _) = self.attr_size(&key)?;
         if form[0] == sys::MOJOLEARN_PRESENT_TEXTS {
-            return Ok(Attribute::Text(texts_of(&self.attr_bytes(&key, rows, cols)?)));
+            return Ok(Attribute::Text(result_texts(&self.attr_bytes(&key, rows, cols)?)?));
         }
         if form[0] == sys::MOJOLEARN_PRESENT_BOOL {
             return Ok(Attribute::Bytes(self.attr_bytes(&key, rows, cols)?));
@@ -5375,7 +5375,7 @@ impl Estimator {
             sys::MOJOLEARN_DTYPE_F64 => Attribute::F64(self.attribute_sized(&key, rows, cols)?),
             sys::MOJOLEARN_DTYPE_I32 => Attribute::I32(self.attribute_sized(&key, rows, cols)?),
             sys::MOJOLEARN_DTYPE_I64 => Attribute::I64(self.attribute_sized(&key, rows, cols)?),
-            sys::MOJOLEARN_DTYPE_TEXT => Attribute::Text(texts_of(&self.attr_bytes(&key, rows, cols)?)),
+            sys::MOJOLEARN_DTYPE_TEXT => Attribute::Text(result_texts(&self.attr_bytes(&key, rows, cols)?)?),
             _ => Attribute::Bytes(self.attr_bytes(&key, rows, cols)?),
         })
     }
@@ -6180,6 +6180,24 @@ fn texts_of(bytes: &[u8]) -> Vec<String> {
     }
     let body = bytes.strip_suffix(&[0u8]).unwrap_or(bytes);
     body.split(|b| *b == 0).map(|s| String::from_utf8_lossy(s).into_owned()).collect()
+}
+
+/// The values of a TEXT answer (a RESULT's TEXT field, a TEXT attribute), decoded STRICTLY, as Python decodes them: the
+/// core makes every such answer valid UTF-8 (capi/mojolearn_core.h THE CORE'S RULE FOR TEXT ANSWERS), so this adapter has
+/// no replacement policy of its own (was from_utf8_lossy); bytes that are not UTF-8 would be the core's defect, refused
+/// in words, never repaired.
+fn result_texts(bytes: &[u8]) -> Result<Vec<String>> {
+    if bytes.is_empty() {
+        return Ok(Vec::new());
+    }
+    let body = bytes.strip_suffix(&[0u8]).unwrap_or(bytes);
+    body.split(|b| *b == 0)
+        .map(|s| {
+            String::from_utf8(s.to_vec()).map_err(|_| {
+                Error::adapter("RuntimeError", "mojolearn core: a TEXT answer is not UTF-8 (the core's rule)".to_string())
+            })
+        })
+        .collect()
 }
 
 fn empty_attribute(attribute: &CStr) -> Error {
@@ -7311,7 +7329,7 @@ impl ResultRead {
         if e.dtype != sys::MOJOLEARN_DTYPE_TEXT {
             return None;
         }
-        Some(texts_of(self.bytes_in(&e)).into_iter().next())
+        Some(result_texts(self.bytes_in(&e)).ok()?.into_iter().next())
     }
 
     /// Field `name` as [`read_field`] answers it ([`ResultRead::field_at`]); a field the read does not list is read
@@ -7333,7 +7351,7 @@ impl ResultRead {
         }
         let bytes = self.bytes_in(&e);
         if e.dtype == sys::MOJOLEARN_DTYPE_TEXT {
-            let texts = texts_of(bytes);
+            let texts = result_texts(bytes)?;
             if e.rank == 0 {
                 return Ok(Some(FunctionOutput::Text(texts.into_iter().next().unwrap_or_default())));
             }
@@ -7763,7 +7781,7 @@ fn read_field(result: i64, name: &CStr) -> Result<Option<FunctionOutput>> {
         let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), dst, cap, -1, &mut rows, &mut cols, &mut dtype) };
         check("result_get", rc)?;
     }
-    let texts = texts_of(&bytes);
+    let texts = result_texts(&bytes)?;
     // adapters3 (wire6 W6-3): a TEXT field the core declares of rank 0 is ONE text
     let mut rank = 0i64;
     let mut extents = [0i64; 8];
