@@ -55,8 +55,8 @@ inputs: --check also requires the header on disk to be exactly their render, so 
 
 What reads the header is unchanged by its being generated: tools/ops/check_capi_header.py (the defines against the Mojo
 constants, the internal entries and the required entries), tools/ops/gen_capi_stub.py, tools/ops/capi_build.sh and
-capi_split.py (the exported symbol list), the adapter templates of tools/ops/gen_adapters.py (their C declarations), the C test
-programs under capi/tests/. Run this generator before tools/ops/gen_adapters.py (its templates read the header).
+capi_split.py (the exported symbol list), the adapter templates of tools/ops/gen_adapters.py (their C declarations),
+the C test programs under capi/tests/. Run this generator before tools/ops/gen_adapters.py (its templates read the header).
 
 One output file from one data file and one Mojo source: serial by nature (a single unit, well under a second).
 """
@@ -148,8 +148,8 @@ def parse_exports(text):
     for m in EXPORT_ANY_RE.finditer(text):
         if m.start() not in starts:
             name = m.group(1) or "(no def follows)"
-            problems.append('%s:%d @export %s is not `@export` over `def mojolearn_<name>(...) abi("C") -> Int:`' % (
-                LIBRARY, text.count("\n", 0, m.end()) + 1, name))
+            problems.append('%s:%d @export %s is not `@export` over `def mojolearn_<name>(...) abi("C") -> Int:`'
+                            % (LIBRARY, text.count("\n", 0, m.end()) + 1, name))
     return exports, problems
 
 
