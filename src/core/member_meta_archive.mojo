@@ -441,6 +441,10 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
             _save_named(tail, waiting[].record, waiting[].plan, waiting[].state, False, 0, True)
         elif values_mark == STATE_VALUES_OWN:
             _save_named(tail, record, plan, state, False, 0, True)
+            # lane w66-py99 (box job cpc1-0010): after the OWN NAMED, int64 n | n TEXT: the keys a set_params changed
+            # and carried since the fit (`MemberSchemaRecord.set_keys`; n 0 for a state none changed), sent on load
+            # whether the model file gave the key back or not
+            tail.texts(record.set_keys)
     except:
         values_mark = STATE_VALUES_NONE
     w.word(values_mark)
@@ -580,19 +584,23 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
     if r.pos < r.end:
         var values_mark = 0
         var saved = _Settings(-1, String(""), False)
+        var set_keys = List[String]()
         try:
             values_mark = r.word("the newest values mark")
             if values_mark != STATE_VALUES_NONE:
                 saved = _read_settings(r, 0)
+            if values_mark == STATE_VALUES_OWN:
+                set_keys = r.texts("the keys set_params changed")  # lane w66-py99
         except error:
+            _free_handles(saved.children)  # the nested states the settings made: nothing holds them
             _free_made(made)
             raise error^
         if values_mark != STATE_VALUES_NONE:
-            _saved_values_apply(made, saved, values_mark == STATE_VALUES_WAITING)
+            _saved_values_apply(made, saved, values_mark == STATE_VALUES_WAITING, set_keys)
     return made^
 
 
-def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bool):
+def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bool, set_keys: List[String]):
     """THE NEWEST NAMED VALUES OF A STATE BLOB (lane w64-r-setparams; `meta_state_bytes`'s section after the inner
     bytes) given to the loaded state: each saved value that differs from what the inner bytes gave back (the record's
     value, else the class default) is sent to the core's set_params (core/member_host_params.mojo
@@ -619,8 +627,14 @@ def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bo
                 # audit w64a-setparams: the record's OWN values are sent only where the model file gave the key back
                 # with another value (numeric_mode as the mode the state ran in); a key the file does not restore is
                 # not sent (a Sequential checkpoint's or a byte-LM trainer's record holds no values: a set_params of
-                # every given value made the fitted state again, or left a replacement waiting that fits from scratch)
-                if _saved_same(e, made.record, saved.keys[k], v, not waiting):
+                # every given value made the fitted state again, or left a replacement waiting that fits from scratch).
+                # Lane w66-py99 (box job cpc1-0010, conv_c.py99_*_refused_settings_keep_the_fit: the last fit "was not
+                # refused"): a key a set_params CHANGED and carried since the fit (`set_keys`, the OWN tail's list) is
+                # compared with the class default too where the file did not give it back: a sequential forest's file
+                # holds no numeric_mode, so set_params(numeric_mode='typo') was dropped by the load. A state no
+                # set_params changed sends only what the file gave back otherwise (the audit's rule above stands)
+                var held_only = not waiting and not _has_key(set_keys, saved.keys[k])
+                if _saved_same(e, made.record, saved.keys[k], v, held_only):
                     continue
                 keys.append(saved.keys[k].copy())
                 values.append(v.copy())
@@ -675,6 +689,13 @@ def _holder_names(plan: MemberPlan, record: MemberSchemaRecord, mut held: List[I
         named.append(handles[k])
         if holds:
             held.append(handles[k])
+
+
+def _has_key(keys: List[String], key: String) -> Bool:
+    for k in range(len(keys)):  # small-loop(the keys a set_params changed since the fit: none to a few)
+        if keys[k] == key:
+            return True
+    return False
 
 
 def _has_handle(handles: List[Int], handle: Int) -> Bool:
