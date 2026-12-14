@@ -794,37 +794,6 @@ def opt_bind_refusal(h: Int, arrays: OptArrays, groups: List[Int]) raises -> Str
     return String("")
 
 
-def opt_step(h: Int, mut arrays: OptArrays, mut grads: List[List[Float32]], max_norm: Float64) raises -> List[Float64]:
-    """step(grads, max_norm=) (max_norm < 0: None): the params written in place into `arrays`, the gradients (scaled
-    in place by a clip) into `grads`; the total_norm field's values (empty: None)."""
-    var block = arrays.block()
-    for j in range(len(grads)):  # small-loop(one gradient per parameter)
-        var shape = List[Int](length=1, fill=len(grads[j]))
-        if j < arrays.count():
-            shape = arrays.shapes[j].copy()
-        block.f32(grads[j], shape)
-    var kw = Kw()
-    if max_norm >= 0.0:
-        kw.put_float("max_norm", max_norm)
-    var none = List[Float32]()
-    var fields = pc_call(h, String("step"), none, 0, 0, 0, kw, block)
-    arrays.take(block)
-    for j in range(len(grads)):  # small-loop(one gradient per parameter)
-        grads[j] = f32_words(block.bytes[arrays.count() + j])
-    var at = field_at(fields, String("total_norm"))
-    if at < 0:
-        return List[Float64]()
-    return f64s(fields[at])
-
-
-def opt_step_refusal(h: Int, mut arrays: OptArrays, mut grads: List[List[Float32]], max_norm: Float64) raises -> String:
-    try:
-        _ = opt_step(h, arrays, grads, max_norm)
-    except error:
-        return String(error)
-    return String("")
-
-
 def group_new(kw: Kw) raises -> Int:
     """nn.ParamGroup(**kw) (a param_groups dict, lifted: core/schema/nn_optim.json ParamGroup)."""
     return pb_new(String("ParamGroup"), kw)
