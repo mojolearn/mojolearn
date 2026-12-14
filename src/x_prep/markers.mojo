@@ -66,6 +66,7 @@ core/padjust64.mojo), as Scanpy's float64 p-values; a float32 tail underflowed t
 # true of a library that sums with a device's parallel reduce and calls the vendor's math library; it is not true
 # here, where both are replaced by fixed forms that are the same function on every column.
 from std.memory import bitcast
+from std.math import fma
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, key, heap_sort
 from x_prep.sc_prep import seg_sum, seg_ss, expm1f, sp_rank_chunks, sp_rank_chunk_len
 from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
@@ -147,7 +148,12 @@ def _f32(v: Int) -> Float32:
         reduced = True
     var hi = Float32(Int32(mag >> UInt64(24)))
     var lo = Float32(Int32(mag & UInt64(0xFFFFFF)))
-    var r = hi * Float32(16777216.0) + lo
+    # CONTRACTION CENSUS (lane w95-census-d, 2026-12-14; box job cpc1-0018): `hi * 2^24 + lo` written bare was a
+    # site in every unit that inlines this (rg_stats 4/0, rg_pts 4/0, rg_bh_* 2/0, rg_adjust 1/0, the stats_tests
+    # and scorecard units, x_neighbors' spatial units): fused or not was the compiler's choice. hi < 2^24 is an
+    # integer, so hi * 2^24 is exact and both forms round the same exact sum once: the explicit fma is the same
+    # word on every column (bits unchanged) and leaves the choice to no compiler.
+    var r = fma(hi, Float32(16777216.0), lo)
     if reduced:
         r = r * Float32(65536.0)
     if neg:
