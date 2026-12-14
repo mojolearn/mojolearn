@@ -1,6 +1,44 @@
 {
   "unit": "lmbyte",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT lmbyte (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
-  "recorded": {},
-  "lanes": {}
+  "recorded": {
+    "date": "2026-12-14",
+    "reports": [
+      "run.log"
+    ],
+    "commit": "a8637e0268a66770fa8d637d05e07b1d2f6d51ea",
+    "library_version": "0.9.1",
+    "column": "cpu identical",
+    "schema_hash": 553111754922663214,
+    "new_version": true,
+    "explained": "explained2.txt",
+    "unit": "lmbyte",
+    "lanes": 24
+  },
+  "lanes": {
+    "estimator:ByteLanguageModelConfig": "1712f887c2bd3660b8e17868b97519e1bc7df8f0ffb3412073a3f15cc00038e7",
+    "estimator:LanguageModelConfig": "39a3a9fef1a95de4da7b289a9bb623bd14318b3ae054d0ee2aabccaa1d6d6b93",
+    "estimator:LanguageModelInference": "d9d602cf951f7b0a862c1df957a4ae74a153135681cf53c676ac95fb61e40630",
+    "estimator:LanguageModelTrainer": "a3ce090a4bf4d5713da2342eca851d529eba42967c44c0a60a1bf5cc700c1672",
+    "estimator:SmallByteLanguageModelTrainer": "5b105edb9de7b06525410d0224fe2cbf8d53fbfdcc0fe26f7754ced93e429d42",
+    "estimator:identity.byte-lm-host-infer-loss": "7f5e9feb5810f5bd1a17fbb6dd07c1583d00c1610184ae9c42b6504c302d089e",
+    "estimator:identity.byte-lm-host-infer-threaded.logits": "df12c5efe918bdb50454237ff2fa0942a1dfe30af575c5aab26fd6f830a2257f",
+    "estimator:identity.byte-lm-host-infer-threaded.loss-bits": "c900a88143691da5b2564cd38ae4b1709273c78e59a5ad3e7d9c1237ded5906a",
+    "estimator:identity.byte-lm-host-infer.logits": "df12c5efe918bdb50454237ff2fa0942a1dfe30af575c5aab26fd6f830a2257f",
+    "estimator:identity.byte-lm-host-infer.loss-bits": "c900a88143691da5b2564cd38ae4b1709273c78e59a5ad3e7d9c1237ded5906a",
+    "estimator:identity.byte-lm-host-infer.next-bytes": "95f954fef38dd8fc2ecf6c6f64910370d9028a33af9c76c2d3ece2ab67a82713",
+    "estimator:identity.byte-lm-host-train.full-step": "6ceaf8ec609e3b8e936df0c95be6b030cb8fa8ed865f1a713582daf8956924a0",
+    "estimator:identity.byte-lm-host-train.state": "b581aed24339cc8816f0a6e7a9ef63852a6c90adb5d0d11381b7b76f66ef25af",
+    "estimator:identity.byte-lm-resident.gradients": "e526b543918668133579ee280dcb0ee48c700785b39a3fab8421a4661deb8e37",
+    "estimator:identity.byte-lm-resident.lean": "d57137f99abca66e349f72892461c338d629873d5e2806d2f4e2c762b642ca91",
+    "estimator:identity.byte-lm.logits": "989bb5b2decc899279a1032e34817bea14166ce43651fc817d7f7fc15622e2ee",
+    "estimator:identity.byte-lm.two-steps": "d57137f99abca66e349f72892461c338d629873d5e2806d2f4e2c762b642ca91",
+    "estimator:identity.cover2.byte-lm-host-infer.from-checkpoint": "756e6c6ce788d7b560046c6eb2be8dc39d9d5cfd9f40011f547c272facc3ed82",
+    "estimator:identity.cover2.byte-lm.from-checkpoint": "d57137f99abca66e349f72892461c338d629873d5e2806d2f4e2c762b642ca91",
+    "estimator:identity.cover2.byte-lm.from-checkpoint-binary": "d57137f99abca66e349f72892461c338d629873d5e2806d2f4e2c762b642ca91",
+    "estimator:identity.language-model-config.odd-registry": "ad60679563e8b674905723f684e5629518832066a34d8dcf9a33ac5f42631163",
+    "estimator:identity.language-model-config.odd-registry-two-layers": "43cd296ded720a9f30b5d9e64a5b9975d618bcc3b4baba20ac320eb14ac49d9a",
+    "estimator:identity.nn-tr-byte-lm.checkpoint-roundtrip": "5b105edb9de7b06525410d0224fe2cbf8d53fbfdcc0fe26f7754ced93e429d42",
+    "function:SmallByteLanguageModelTrainer.parameter_registry": "0eafe36ddc671c9654bd120a70944685078389cba0ec071796d8b37911d0a559"
+  }
 }
