@@ -1,0 +1,5 @@
+$ '/Users/andrewhendel/CascadeProjects/mojolearn/.pixi/envs/test/bin/python' -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py python_capi/tests/test_stub_forms_typed.py
+........................................................................ [ 44%]
+........................................................................ [ 89%]
+.................                                                        [100%]
+161 passed in 1.01s

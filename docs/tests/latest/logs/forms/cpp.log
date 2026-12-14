@@ -1,0 +1,19 @@
+$ 'c++' -std=c++17 -O0 -pthread -I cpp/include -I src/capi cpp/tests/stub_forms.cpp -L'/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/stub' -lmojolearn_core -Wl,-rpath,/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/stub -o '/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/cpp_stub_forms' && '/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/cpp_stub_forms' && 'c++' -std=c++17 -O0 -pthread -I cpp/include -I src/capi cpp/tests/stub_forms_typed.cpp -L'/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/stub' -lmojolearn_core -Wl,-rpath,/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/stub -o '/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/cpp_stub_forms_typed' && '/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/cpp_stub_forms_typed'
+PASS arrays_sent
+PASS values_sent
+PASS results_read
+PASS errors_read
+PASS a_refused_set_params_leaves_the_state
+PASS a_construction_with_an_array_block_and_x_is_one_call
+PASS a_matrix_sample_weight_keeps_its_shape
+PASS the_sizing_call_carries_each_arrays_dtype
+PASS keywords_sent
+PASS a_fits_y_vector_against_a_matrix
+PASS a_model_from_bytes_and_from_a_path
+PASS a_method_output_marked_absent_is_left_out
+PASS handles_and_threads
+PASS the_adapters_own_forms
+PASS the_verify_call_and_its_rows
+OMITTED an unknown or freed handle refused: no public entry names a raw handle
+cpp stub forms: 0 failure(s), 1 omitted
+cpp stub forms (typed entries): 0 failure(s)

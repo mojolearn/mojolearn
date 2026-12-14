@@ -1,0 +1,185 @@
+$ pixi run mojo build -j 1 -I src -o '/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/mojo_stub_forms' -Xlinker -L'/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/stub' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/stub' src/mojo_api/tests/stub_forms.mojo && pixi run bash -c 'LD_LIBRARY_PATH="$CONDA_PREFIX/lib:$0" exec "$1"' '/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/stub' '/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/mojo_stub_forms' && pixi run mojo build -j 1 -I src -o '/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/mojo_stub_forms_typed' -Xlinker -L'/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/stub' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/stub' src/mojo_api/tests/stub_forms_typed.mojo && pixi run bash -c 'LD_LIBRARY_PATH="$CONDA_PREFIX/lib:$0" exec "$1"' '/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/stub' '/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/mojo_stub_forms_typed'
+/Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms.mojo:76:78: warning: positional `__getitem__` is deprecated, use `unsafe_offset=` instead
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[k]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~
+<unknown>:0: note: '__getitem__' declared here
+/Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms.mojo:80:78: warning: positional `__getitem__` is deprecated, use `unsafe_offset=` instead
+    return MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)[k]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~
+<unknown>:0: note: '__getitem__' declared here
+Imported from /Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms.mojo:17:
+src/mojo_api/member.mojo:764:9: warning: '__del__' is deprecated; use '__deinit__'
+    def __del__(deinit self):
+        ^~~~~~~
+        __deinit__
+Imported from /Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms.mojo:17:
+src/mojo_api/member.mojo:1529:9: warning: '__del__' is deprecated; use '__deinit__'
+    def __del__(deinit self):
+        ^~~~~~~
+        __deinit__
+Imported from /Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms.mojo:17:
+src/mojo_api/member.mojo:146:68: warning: 'UnsafePointer' is deprecated, use 'Pointer' instead
+    return MemberMatrix(Int(x.unsafe_ptr()) if len(x) > 0 else Int(UnsafePointer(to=x)), rows, cols, MEMBER_F32)
+                                                                   ^~~~~~~~~~~~~
+                                                                   Pointer
+<unknown>:0: note: 'UnsafePointer' declared here
+Imported from /Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms.mojo:17:
+src/mojo_api/member.mojo:161:68: warning: 'UnsafePointer' is deprecated, use 'Pointer' instead
+    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else Int(UnsafePointer(to=y)), rows, 1, MEMBER_I32)  # f32_matrix's given-empty rule
+                                                                   ^~~~~~~~~~~~~
+                                                                   Pointer
+<unknown>:0: note: 'UnsafePointer' declared here
+Imported from /Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms.mojo:17:
+src/mojo_api/member.mojo:170:68: warning: 'UnsafePointer' is deprecated, use 'Pointer' instead
+    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else Int(UnsafePointer(to=y)), rows, 1, MEMBER_F64)  # f32_matrix's given-empty rule
+                                                                   ^~~~~~~~~~~~~
+                                                                   Pointer
+<unknown>:0: note: 'UnsafePointer' declared here
+Included from /Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms.mojo:17:
+src/mojo_api/member.mojo:1118:9: warning: try body doesn't raise an exception
+        try:
+        ^
+Included from /Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms.mojo:17:
+src/mojo_api/member.mojo:627:29: warning: assignment to 'data' was never used; assign to '_' instead?
+            var data: Int = 0
+                            ^
+PASS matrix sent
+PASS float value
+PASS int value
+PASS text value
+PASS bool value
+PASS none value
+PASS f32 read
+PASS u8 read
+PASS text read
+PASS scalar read
+PASS dst read
+PASS rank 3 read
+PASS absent read
+PASS warnings read
+PASS refusal read
+PASS empty against absent
+PASS 2 as an int
+PASS 2.0 as a float
+PASS NaN keeps its bits
+PASS -0.0 keeps its bits
+PASS an empty list against None
+PASS a handle above 2^53 read exactly
+PASS the state freed exactly once by its exact word
+PASS an unknown handle refused
+PASS the verify call and its rows
+PASS the verify call and its rows
+PASS generated from the library's schema
+PASS named_integers
+PASS named_texts
+PASS tuple texts: one text per tuple
+PASS digest TREE node words
+PASS explicit folds as one TREE
+PASS a fold of one side handed over as a tuple of one side
+PASS a small value pinned and lent
+PASS a state-sized value pinned and lent
+PASS a nested output's items
+PASS an output's ints
+PASS the table X's words
+PASS the notice categories named
+PASS a tuple value as NUMBERS
+PASS Pipeline's steps as a list
+PASS a search's estimator and grid
+PASS an estimator leaf in a TREE
+PASS a fit of y alone sends no X
+PASS text labels as one TEXT array
+PASS a NUL in a text label refused
+PASS kneighbors: the distances read
+PASS kneighbors: return_distance sent
+PASS kneighbors(return_distance=False): the distances absent, the indices read
+mojo stub forms: 0 failure(s)
+Imported from /Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms_typed.mojo:12:
+src/mojo_api/member.mojo:1529:9: warning: '__del__' is deprecated; use '__deinit__'
+    def __del__(deinit self):
+        ^~~~~~~
+        __deinit__
+Included from /Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms_typed.mojo:12:
+src/mojo_api/member.mojo:1118:9: warning: try body doesn't raise an exception
+        try:
+        ^
+PASS refine
+PASS neighbors_graph
+PASS astro.quaternion_multiply
+PASS astro.quaternion_slerp
+PASS astro.quaternion_to_matrix
+PASS astro.quaternion_to_euler
+PASS astro.geodetic2ecef
+PASS astro.eci_to_ecef
+PASS astro.earth_rotation_angle
+PASS astro.haversine_distance
+PASS astro.vincenty_inverse
+PASS astro.kepler_to_state
+PASS astro.state_to_kepler
+PASS astro.kepler_propagate
+PASS astro.propagate_orbits
+PASS bayes.rhat
+PASS bayes.summary
+PASS ecg.pan_tompkins_detect
+PASS ecg.correct_peaks
+PASS ecg.compare_annotations
+PASS ecg.calc_rr
+PASS ecg.calc_mean_hr
+PASS ecg.hrv_time_domain
+PASS survival.add_covariate_to_timeline
+PASS survival.schoenfeld_residuals
+PASS survival.survival_along_path
+PASS survival.concordance_index_time_varying
+PASS survival.cox_elastic_net_path
+PASS causal.perfect_uplift_curve
+PASS causal.perfect_qini_curve
+PASS causal.uplift_auc_score
+PASS causal.qini_auc_score
+PASS chem.read_smiles
+PASS conformal.split_conformal_interval
+PASS conformal.split_conformal_set
+PASS conformal.regression_mean_width_score
+PASS conformal.conformal_folds
+PASS conformal.adaptive_conformal_interval
+PASS covariance.shrunk_covariance
+PASS covariance.ledoit_wolf
+PASS covariance.ledoit_wolf_shrinkage
+PASS covariance.oas
+PASS covariance.log_likelihood
+PASS cross_vendor.ordered_fold
+PASS lu_solve
+PASS lstsq
+PASS randomized_svd
+PASS sparse_encode
+PASS ensemble.catboost_auto_learning_rate
+PASS fft.fft
+PASS fft.fftn
+PASS fft.fftfreq
+PASS standard_bins
+PASS connected_components
+PASS tanimoto_similarity
+PASS fingerprint_distances
+PASS spatial_neighbors
+PASS spatial_autocorr
+PASS ripley
+PASS co_occurrence
+PASS host_model
+PASS host_predict
+PASS image.map_coordinates
+PASS image.spline_filter
+PASS CagraIndex
+PASS CoxTimeVaryingFitter
+PASS LogisticRegressionPropensityModel
+PASS IPWEstimator
+PASS NearestNeighborMatch
+PASS SLearner
+PASS Cholesky
+PASS TransformedTargetRegressor
+PASS SplitConformalRegressor
+PASS CrossConformalRegressor
+PASS ConformalizedQuantileRegressor
+PASS StudentTCopula
+PASS LedoitWolf
+PASS QuadraticDiscriminantAnalysis
+PASS ImportedTreeModel
+PASS RBF
+mojo stub forms (typed entries): 0 failure(s)

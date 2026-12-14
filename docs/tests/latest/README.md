@@ -4,7 +4,7 @@ This directory shows that commit `c489d5abc753646024646f9d695c9c338165e480` pass
 the exact code of that commit; the table is written only when every row passes, and it replaces this directory
 whole (older tables are not kept here).
 
-- 911 native checks, 10 language adapters replaying every conformance case
+- 911 native checks, 10 replays of every conformance case over the built library (the C program and the Mojo adapter; every language adapter's forms test is in verdicts-forms.tsv)
 - verification is recorded once, at the release: the release's table holds one verify row per library
   unit, each passed against its recorded reference. Between releases this table holds the verify smoke
   (`verify-smoke cpu`): the verify lanes of one unit (`kernel`: the smallest unit with a recorded reference, or with a lane when none has one), the verify command's
@@ -39,3 +39,9 @@ Check out the row's commit (`ran_sha`), then:
 
 - `gemm_int8_apple_chunk` (marked `apple`)
 
+## The adapters' forms tests
+
+`verdicts-forms.tsv` shows that commit `def9792a863bd48625ea9f62b89596b77e6bd031` passes the forms test of every language adapter (cpp, go, julia, lean, matlab, mojo, python, r, rust): each adapter over the stub library, no core library; the logs are in `logs/forms/`.
+
+- a row's key holds the adapter's files, its generator template, the headers and the manifest, the stub library and its generator: it is carried only while all of them are unchanged
+- reproduce: check out the commit, `bash tools/ops/adapter_forms.sh`, then `python3 tools/ops/verdict_table.py forms --run build/adapter_forms`
