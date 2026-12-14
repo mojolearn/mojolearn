@@ -18,7 +18,7 @@ through all ten adapters and ran every one of the ~3,600 verify lanes twice (C s
             reaching them (THE SEAM REACH, changed_scope); THE VERIFY SMOKE when its key moved, never the per-unit
             verify lanes (VERIFICATION IS RECORDED ONCE, AT THE RELEASE: tools/ops/verdict_table.py; the C runner's
             verify refusals and tamper check run whenever it runs: MOJOLEARN_VERIFY_UNITS, src/capi/tests/
-            smoke_verify.h, lean/Tests/Main.lean). Every check
+            smoke_verify.h). Every check
             it skips is printed with the sha it last really ran at (verdict_table.py last), so staleness is visible.
             An adapter replaying a scope is not its suite: only its failure joins the table.
   main    THE GATE FOR MERGING TO MAIN (tools/cpu_central.sh check <sha> main, lane w26-evidence): every native check,

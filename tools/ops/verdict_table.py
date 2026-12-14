@@ -59,9 +59,10 @@ path, not only the owed one; when no unit has a reference, the smallest unit wit
 units (nnscvi 5 lanes, formats 11, lmtok 12, lmbyte and lmcausal 25) have no reference, kernel (48 lanes, 5 references)
 is the smoke. A reference that differs is still RECORD OWED (bits may change between versions), never a failure of the
 smoke: nothing is recorded during development.
-THE RELEASE'S VERIFY SCOPE (audit w99a-verify-release-only): the C runner and the Lean test refuse the strict word with
-a unit list or `none` (src/capi/tests/smoke_verify.h smoke_verify, lean/Tests/Main.lean testVerifyScope: the strict
-verify runs every lane), so the release job (tools/ops/cpu_box_checks_job.sh) runs EVERY lane strictly when the plan
+THE RELEASE'S VERIFY SCOPE (audit w99a-verify-release-only): the C runner refuses the strict word with a unit list or
+`none` (src/capi/tests/smoke_verify.h smoke_verify: the strict verify runs every lane; the Lean test that refused it
+too went 2026-12-14 with lean/Tests/Main.lean), so the release job (tools/ops/cpu_box_checks_job.sh) runs EVERY lane
+strictly when the plan
 runs any unit (MOJOLEARN_VERIFY_UNITS=all; `update --units all` then records every unit's row at this sha), and, when
 the plan carries every unit, no lane and no strict word (`none`: nothing to record, the carried rows kept).
 
