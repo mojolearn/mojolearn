@@ -583,7 +583,7 @@
         },
         {
           "name": "classes_",
-          "container": "list",
+          "note": "lane w64-r-misc-core (R box job cpc1-0006, conv_c.fn275_fit_forest_extra_trees_text_labels call 6: classes_ 0 elements): no container. scikit-learn's ExtraTreesClassifier.classes_ is an ndarray, as RandomForestClassifier's (forest.json, no container); the 'list' of 8ae8f4c5be copied the old Python door's list and made the core present the labels as a nested RESULT (mojolearn_core_capi.mojo attribute_form PRESENT_RESULT), which R read as a list of strings and kept as a fit's factor levels (R/model.R .ml_fit model$classes); now the plain labels read every adapter takes for a classifier",
           "labels": true,
           "shape": "[c]",
           "dtype": "labels",

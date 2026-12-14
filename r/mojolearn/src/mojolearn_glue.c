@@ -1232,6 +1232,7 @@ static const char *ml_dir_name(const ml_dir *d, int64_t i);
 static int64_t ml_dir_find(const ml_dir *d, const char *name);
 static SEXP ml_result_field_at(int64_t result, const ml_dir *d, int64_t i, int how);
 static SEXP ml_result_list_of(int64_t result, int how, const int64_t *form, const ml_dir *d);
+static void ml_result_form_attrs(SEXP out, int64_t result, const int64_t *form, const ml_dir *d);
 static SEXP ml_result_raw_at(int64_t result, const ml_dir *d, int64_t i);
 static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator); /* below, with the handle-valued attributes */
 
@@ -2827,10 +2828,21 @@ static SEXP ml_result_list_of(int64_t result, int how, const int64_t *form, cons
         }
     }
     Rf_setAttrib(out, R_NamesSymbol, names);
+    ml_result_form_attrs(out, result, form, d);
+    UNPROTECT(2);
+    return out;
+}
+
+/* THE FORM of a RESULT on the R list of its fields `out` (ml_result_list_of's, and ml_call_rich's): attr "ml_form" =
+ * c(form, nested) and, for a NESTED result, its "@nesting" / "@nesting_forms" / "@nesting_counts" as attrs "ml_nesting",
+ * "ml_nesting_forms", "ml_nesting_counts" (R/model.R `.ml_result_read`). `form` and `d` from the one read already made
+ * (no call for a flat result; three field copies for a nested one). The result must still be held. */
+static void ml_result_form_attrs(SEXP out, int64_t result, const int64_t *form, const ml_dir *d) {
     SEXP fw = PROTECT(Rf_allocVector(INTSXP, 2));
     INTEGER(fw)[0] = (int)form[0];
     INTEGER(fw)[1] = (int)form[2];
     Rf_setAttrib(out, Rf_install("ml_form"), fw);
+    UNPROTECT(1);
     if (form[2] != 0) {
         static const char *nesting[3] = {"@nesting", "@nesting_forms", "@nesting_counts"};
         static const char *attrs[3] = {"ml_nesting", "ml_nesting_forms", "ml_nesting_counts"};
@@ -2841,8 +2853,6 @@ static SEXP ml_result_list_of(int64_t result, int how, const int64_t *form, cons
             UNPROTECT(1);
         }
     }
-    UNPROTECT(3);
-    return out;
 }
 
 static SEXP ml_result_list(int64_t result, int how) { return ml_result_list_formed(result, how); }
@@ -3142,8 +3152,14 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
     if (result != 0) {
         /* (lane fields-form: form and directory, ONE call; audit adopt-r-matlab: two; before, the count, then a name call
          * and four per field) */
+        /* lane w64-r-misc-core (box job cpc1-0006, conv_b.p3nn1b_control_case_load_control call 10: Program.run "the call
+         * answers no output"): the form is read with the directory (same one call) and set on the fields
+         * (ml_result_form_attrs), so R/model.R `.ml_call_rich` sees a NESTED answer (run's per-output list "outputs.0" ..,
+         * core/member_result.mojo member_result_per_output_list) and reads it with the one nested reader. Was: form NULL,
+         * no "ml_form" on the fields, so the nested branch never ran and `fields[["outputs"]]` was NULL */
+        int64_t form[MOJOLEARN_RESULT_READ_WORDS] = {0, 0, 0, 0, 0, 0, 0, 0};
         ml_dir d;
-        ml_result_dir(result, NULL, &d);
+        ml_result_dir(result, form, &d);
         int64_t count = d.count;
         SEXP fields = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)count));
         SEXP fnames = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)count));
@@ -3159,6 +3175,7 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
             }
         }
         ml_result_notices(fields, result);
+        ml_result_form_attrs(fields, result, form, &d);  /* (while the result is held) */
         ml_result_release(held);
         Rf_setAttrib(fields, R_NamesSymbol, fnames);
         SET_VECTOR_ELT(out, 2, fields);

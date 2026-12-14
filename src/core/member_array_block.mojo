@@ -20,7 +20,7 @@ CARE: once per call given arrays; the common block (positional, declared order, 
 through with no list built (lane care-spine). No state; Python-free. The block's `held` casts live as long as the
 block (the caller keeps it alive past the member call, `_ = len(block.ptrs)`).
 """
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_schema_types import SchemaMethod, SchemaArray, SCHEMA_ARRAY_INOUT, SCHEMA_ARRAY_SPARSE_BIT
 from core.member_host_door import member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR, MEMBER_LAYOUT_DEVICE
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -115,7 +115,16 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
     # bit 1 << 4, tools/ops/gen_member_schema.py ARRAY_DTYPE_BITS.)
     var bit = SCHEMA_ARRAY_SPARSE_BIT if sparse else (
         1 << 4 if code == _DTYPE_BOOL else (1 << code if code < 16 else 0))
-    if (spec.dtypes & bit) == 0:
+    # lane w64-r-misc-core (write-up C7; R box job cpc1-0006, the neural blocks' load_state_dict of R's doubles: "norm.weight
+    # must be a C-contiguous float32 buffer"): a READ-ONLY array declared float32 only and given as float64, int32 or
+    # int64 is the cast `member_array_block` makes ONCE below (member_host_cast takes exactly those), as its header and
+    # `SchemaArray.f32_only` promise for every language (R and MATLAB hold doubles); this check refused it first, so the
+    # cast was reached only by a column-major float32 array. An IN-PLACE array is never cast (w60-optim): its dtype is
+    # refused here as before, and a device array or a sparse one is not cast either. Two compares per given array, once
+    # per call
+    var castable = (spec.role != SCHEMA_ARRAY_INOUT and not sparse and (word & MEMBER_LAYOUT_DEVICE) == 0
+                    and spec.f32_only() and (code == MEMBER_F64 or code == MEMBER_I32 or code == MEMBER_I64))
+    if (spec.dtypes & bit) == 0 and not castable:
         raise Error("TypeError: " + _what(est, method) + ": " + name + " has dtype " + String(code)
             + (" (sparse)" if sparse else "") + ", not one this method takes")
     if not sparse and (rank < spec.rank_lo or rank > spec.rank_hi):
@@ -174,6 +183,59 @@ def _any_described(n: Int, arrays: Int, dtypes: Int) -> Bool:
         if data_words[i] != 0 and (Int(_array_word(dtypes, i)) & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0:
             return True  # (lane caps-behind-c: a table is admitted too, the same one bit test)
     return False
+
+
+@always_inline
+def _needs_f32_cast(word: Int) -> Bool:
+    """A dense host entry the float32 cast takes (`member_host_cast`): float64, int32 or int64, or a column-major
+    float32 (lane w64-r-misc-core, C7). A described, table, device or sparse entry is not one."""
+    if (word & (ADMIT_LAYOUT_STRIDED | TABLE_X | MEMBER_LAYOUT_DEVICE | MEMBER_LAYOUT_SPARSE)) != 0:
+        return False
+    var code = word & 255
+    return (code == MEMBER_F64 or code == MEMBER_I32 or code == MEMBER_I64 or (
+        code == MEMBER_F32 and (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0))
+
+
+def _any_cast(n: Int, arrays: Int, dtypes: Int) -> Bool:
+    """Some given entry is one the float32 cast takes (`_needs_f32_cast`; one test per array, once per call)."""
+    if dtypes == 0 or arrays == 0:
+        return False
+    var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
+    for i in range(n):  # small-loop(the arrays of one call)
+        if data_words[i] != 0 and _needs_f32_cast(Int(_array_word(dtypes, i))):
+            return True
+    return False
+
+
+def _named_f32_only(declared: List[SchemaArray], key: Int) -> Bool:
+    """The caller's name `key` (a NUL-ended text, 0 none) is a declared READ-ONLY array of float32 only (lane
+    w64-r-misc-core, C7: a named block's weight, Mamba1Block.load_state_dict's "norm.weight"). Once per entry the cast
+    takes, over the method's few declared arrays."""
+    if key == 0:
+        return False
+    var name = _key_text(key)
+    for j in range(len(declared)):  # small-loop(the method's declared arrays)
+        if declared[j].name == name:
+            return declared[j].f32_only() and declared[j].role != SCHEMA_ARRAY_INOUT
+    return False
+
+
+def _cast_f32(data: Int, rank: Int, shape_at: Int, word: Int, mut block: MemberArrayBlock) raises -> Int:
+    """THE ONE FLOAT32 CAST of a block entry declared float32 only (a 2-d view of the leading extents x the last;
+    column-major only at rank 2, as a caller can state it) into the block's own buffer (`held`), its address answered.
+    Once per such entry per call."""
+    var r = 1
+    var c = 1
+    if rank > 0 and shape_at != 0:
+        var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
+        for k in range(rank - 1):  # small-loop(the leading extents of one array)
+            r *= Int(shape[k])
+        c = Int(shape[rank - 1])
+    var held = List[Float32]()
+    var view = member_host_cast(MemberMatrix(data, r, c, word & (MEMBER_LAYOUT_COLUMN_MAJOR * 2 - 1)), True, held)
+    var address = view.data
+    block.held.append(held^)
+    return address
 
 
 def _admit_table(desc: Int, accept: Int, name: String, mut block: MemberArrayBlock) raises -> _Admitted:
@@ -262,7 +324,8 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
     declared float32 only and given in another numeric dtype or column-major cast ONCE into the block's own buffer. A
     block given in the declared order with no cast is the caller's own words (`through`: no copy). A method whose arrays
     the caller names with no declared names (`arrays_named`, a state_dict) gets the words as given and the names in
-    `keys`. Once per call given arrays."""
+    `keys` (an entry named as a declared float32-only read-only array cast once, as above). Once per call given
+    arrays."""
     var block = MemberArrayBlock()
     ref declared = method.arrays
     if len(declared) == 0 or (method.arrays_named and keys != 0):
@@ -280,26 +343,40 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
                         + "array (MOJOLEARN_LAYOUT_DEVICE); this method reads host arrays only: copy it to the host "
                         + "first")
         block.keys = keys
-        if _any_described(n, arrays, dtypes):
+        # lane w64-r-misc-core (write-up C7; R box job cpc1-0006, the neural blocks' load_state_dict of R's doubles:
+        # "norm.weight must be a C-contiguous float32 buffer"): an entry the caller names as one of the method's
+        # DECLARED read-only float32-only arrays (Mamba1Block.load_state_dict's weights: "named": true, so every call
+        # given keys took this path, where nothing was cast) given as float64 / int32 / int64 or column-major float32 is
+        # cast ONCE into the block's own float32 words (`_cast_f32`), as the declared path does. A block of float32 C
+        # order words pays one test per array (`_any_cast`) and is passed through as before; only an entry the cast
+        # takes pays the name scan of the few declared arrays
+        var casts = len(declared) > 0 and _any_cast(n, arrays, dtypes)
+        if casts or _any_described(n, arrays, dtypes):
             # lane core11 (py-thin R3): described arrays of a named block (state_dict-like) admitted once, in their own
             # dtype where it is a standard one (no spec names them: the member's own checks read them), with the
             # caller's names kept; one bit test per array for a block of dense pointers
             var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
             var shape_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)
+            var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
             for i in range(n):  # small-loop(the arrays of one call)
                 var data = data_words[i]
                 var word = Int(_array_word(dtypes, i))
+                var rank = Int(_array_word(ranks, i))
+                var shape_at = shape_words[i] if shapes != 0 else 0
                 if data != 0 and (word & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0:
                     var a = _admit_named(data, word, String("array ") + String(i), block)
-                    block.ptrs.append(a.address)
-                    block.ranks.append(Int64(a.rank))
-                    block.shapes.append(a.shape)
-                    block.dtypes.append(Int64(a.word))
-                else:
-                    block.ptrs.append(data)
-                    block.ranks.append(_array_word(ranks, i))
-                    block.shapes.append(shape_words[i] if shapes != 0 else 0)
-                    block.dtypes.append(Int64(word))
+                    data = a.address
+                    rank = a.rank
+                    shape_at = a.shape
+                    word = a.word
+                if (data != 0 and len(declared) > 0 and _needs_f32_cast(word)
+                        and _named_f32_only(declared, key_words[i])):
+                    data = _cast_f32(data, rank, shape_at, word, block)
+                    word = MEMBER_F32
+                block.ptrs.append(data)
+                block.ranks.append(Int64(rank))
+                block.shapes.append(shape_at)
+                block.dtypes.append(Int64(word))
             return block^
         block.through = True
         return block^
@@ -410,20 +487,9 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
         if data != 0:
             _array_check(spec.name, spec, data, rank, word, est, method.name, device_ok)
         if data != 0 and spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
-            # declared float32 only: cast once (a 2-d view of the leading extents x the last; column-major only at
-            # rank 2, as a caller can state it), the block's own buffer from here on
-            var r = 1
-            var c = 1
-            if rank > 0 and shape_at != 0:
-                var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
-                for k in range(rank - 1):  # small-loop(the leading extents of one array)
-                    r *= Int(shape[k])
-                c = Int(shape[rank - 1])
-            var held = List[Float32]()
-            var view = member_host_cast(MemberMatrix(data, r, c, word & (MEMBER_LAYOUT_COLUMN_MAJOR * 2 - 1)), True,
-                                        held)
-            block.ptrs.append(view.data)
-            block.held.append(held^)
+            # declared float32 only: cast once (`_cast_f32`), the block's own buffer from here on
+            var cast_at = _cast_f32(data, rank, shape_at, word, block)
+            block.ptrs.append(cast_at)
             word = MEMBER_F32
             same = False
         else:
