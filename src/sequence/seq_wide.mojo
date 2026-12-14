@@ -54,7 +54,7 @@ from max.gpu.host import DeviceContext, DeviceBuffer
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU, COLUMN_APPLE
 from checks.numerics import (
     ftz, identical_mul, identical_mul64, identical_div, identical_exp, identical_log, identical_sqrt, identical_tanh,
-    identical_sigmoid, identical_exp64, identical_log64, identical_pow64, identical_mul_add, identical_log1p,
+    identical_sigmoid, identical_pow64, identical_mul_add, identical_log1p,
 )
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_BOOL, CAST_KIND_BFLOAT, label_kind_of
 from core.soft_f64 import sf64_to_f32
@@ -101,6 +101,11 @@ from core.tails64 import log1p64, expm1_64, tanh64
 # lane mathlint (2026-12-09): the host scalars' float64 sqrt (_att_args, _radam64, _opt_launch) is the owned dsqrt64
 # (IEEE on the host: the same words); `_sqrt` keeps std sqrt on the host and NVIDIA, dsqrt64 on AMD (its note)
 from core.d64_words import dsqrt64
+# w95-census-c (2026-12-14): the float64 exp / log seams through the owned binary64 words (core/d64_words.mojo
+# dexp / dlog): the pinned device twins (_dev_exp64 / _dev_log64) in an NVIDIA or AMD kernel, identical_exp64 /
+# identical_log64 on the host. A float64 model's kernels called the host-only portable_exp64 / portable_log64, whose
+# bare products the GPU backends fused on their own (census sites: the wide_kernel float64 instantiations)
+from core.d64_words import dexp as _d64_exp, dlog as _d64_log, dw as _d64_w, dv as _d64_v
 # lane audit-wide (2026-12-07): the embedding's run-sorted scatter-add (the float32 tape's bodies, one body), the
 # schedules' binary64 cosine, the training session's store
 from std.math import floor
@@ -376,7 +381,7 @@ def _exp[A: DType](x: Scalar[A]) -> Scalar[A]:
         "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
     )
     comptime if not is_apple_gpu() and A == DType.float64:
-        return rebind[Scalar[A]](identical_exp64(rebind[Float64](x)))
+        return rebind[Scalar[A]](_d64_v(_d64_exp(_d64_w(rebind[Float64](x)))))
     else:
         return rebind[Scalar[A]](ftz(identical_exp(rebind[Float32](x))))
 
@@ -387,7 +392,7 @@ def _log[A: DType](x: Scalar[A]) -> Scalar[A]:
         "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
     )
     comptime if not is_apple_gpu() and A == DType.float64:
-        return rebind[Scalar[A]](identical_log64(rebind[Float64](x)))
+        return rebind[Scalar[A]](_d64_v(_d64_log(_d64_w(rebind[Float64](x)))))
     else:
         return rebind[Scalar[A]](ftz(identical_log(rebind[Float32](x))))
 
@@ -686,11 +691,11 @@ def _act2_64(code: Int, approx: Int, x: Float64, f: Float64) -> Float64:
             return identical_mul64(identical_mul64(0.5, x), 1.0 + tanh64(u))
         return identical_mul64(identical_mul64(0.5, x), erfc64(-identical_mul64(x, _SQRT1_2)))
     if code == LAYER_SILU:
-        return x / (1.0 + identical_exp64(-x))
+        return x / (1.0 + _exp[DType.float64](-x))
     if code == LAYER_SOFTPLUS:
         if x > 20.0:
             return x
-        return log1p64(identical_exp64(x))
+        return log1p64(_exp[DType.float64](x))
     if code == LAYER_LEAKY_RELU:
         if x > 0.0:
             return x
@@ -712,15 +717,15 @@ def _act2_vjp64(code: Int, approx: Int, x: Float64, g: Float64, f: Float64) -> F
             var right = identical_mul64(identical_mul64(identical_mul64(0.5, x), 1.0 - identical_mul64(th, th)), du)
             return identical_mul64(g, left + right)
         var cdf = identical_mul64(0.5, erfc64(-identical_mul64(x, _SQRT1_2)))
-        var pdf = identical_mul64(_INV_SQRT_2PI, identical_exp64(identical_mul64(-0.5, identical_mul64(x, x))))
+        var pdf = identical_mul64(_INV_SQRT_2PI, _exp[DType.float64](identical_mul64(-0.5, identical_mul64(x, x))))
         return identical_mul64(g, fma(x, pdf, cdf))
     if code == LAYER_SILU:
-        var s = 1.0 / (1.0 + identical_exp64(-x))
+        var s = 1.0 / (1.0 + _exp[DType.float64](-x))
         return identical_mul64(g, identical_mul64(s, fma(x, 1.0 - s, 1.0)))
     if code == LAYER_SOFTPLUS:
         if x > 20.0:
             return g
-        var z = identical_exp64(x)
+        var z = _exp[DType.float64](x)
         return identical_mul64(g, z / (z + 1.0))
     if code == LAYER_LEAKY_RELU:
         if x > 0.0:
@@ -728,7 +733,7 @@ def _act2_vjp64(code: Int, approx: Int, x: Float64, g: Float64, f: Float64) -> F
         return identical_mul64(g, f)
     if x > 0.0:
         return g
-    return identical_mul64(g, identical_mul64(f, identical_exp64(x)))
+    return identical_mul64(g, identical_mul64(f, _exp[DType.float64](x)))
 
 
 @always_inline
@@ -4252,7 +4257,8 @@ def _cos_pi64(p_in: Float64) -> Float64:
     """cos(pi p) for any p: reduced exactly into [0, 1] (cos is even and 2-periodic), then sequence/lr_table.mojo
     cos_sin_pi's binary64 series (host arithmetic, every product pinned: the same word on every column)."""
     var p = p_in if p_in >= 0.0 else -p_in
-    p = p - 2.0 * floor(p * 0.5)
+    # w95-census-c (2026-12-14): 2 floor(.) pinned (exact either way; census sites _base_epoch_lr, _step_rate64 2/0)
+    p = p - identical_mul64(2.0, floor(p * 0.5))
     if p > 1.0:
         p = 2.0 - p
     return cos_sin_pi(p)[0]

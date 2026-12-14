@@ -94,7 +94,8 @@ def _reduce(x: Float64) -> Float64:
     var a = abs(x)
     if a < Float64(2):
         return a
-    return a - Float64(2) * floor(a * Float64(0.5))
+    # w95-census-c (2026-12-14): 2 f pinned (exact either way; pinned so no build fuses it: census site _cwt)
+    return a - m64(Float64(2), floor(a * Float64(0.5)))
 
 
 def sinpi64(x: Float64) -> Float64:

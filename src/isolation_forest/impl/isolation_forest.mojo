@@ -106,6 +106,7 @@ from checks.numerics import (
     NUMERIC_IDENTICAL,
     ftz,
     identical_log64,
+    identical_mul64,
     identical_pow,
 )
 from std.os import getenv
@@ -269,7 +270,9 @@ def compute_c_normalization(n: Int) -> Float64:
         return 1.0
     var euler_mascheroni = Float64(0.5772156649015329)
     var harmonic_n_minus_1 = identical_log64(Float64(n - 1)) + euler_mascheroni
-    return 2.0 * harmonic_n_minus_1 - 2.0 * Float64(n - 1) / Float64(n)
+    # w95-census-c (2026-12-14): 2 H pinned (exact either way; pinned so no build fuses it into the subtraction:
+    # census sites if_forest_import, fit_prologue, if_entry_dispatch, oracle_fit 1/0)
+    return identical_mul64(2.0, harmonic_n_minus_1) - 2.0 * Float64(n - 1) / Float64(n)
 
 
 # ---------------------------------------------------------------------------

@@ -9,7 +9,7 @@ from std.math import ceil
 from std.memory import bitcast
 
 from core.hostptr import i32_ptr
-from checks.numerics import identical_log64
+from checks.numerics import identical_log64, identical_mul64
 
 comptime _TWO53 = Float64(9007199254740992.0)
 
@@ -263,7 +263,8 @@ def dart_rescale(
             for c in range(k):  # small-loop(k: class count): one member per class
                 cp[i * k + c] *= factor
             if not uniform:
-                sum_w -= wp[i] * wdiv
+                # w95-census-c (2026-12-14): the product pinned (census site dart_rescale 2/0, every library)
+                sum_w -= identical_mul64(wp[i], wdiv)
                 wp[i] *= factor
     wp[t] = shrink
     for c in range(k):  # small-loop(k: class count): the new round's member coefficients

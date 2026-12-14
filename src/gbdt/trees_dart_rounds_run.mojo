@@ -29,6 +29,7 @@ and residuals read round t-1's trees); the per-row work of each round runs
 on the device inside the image's step, fit and add.
 """
 from core.entry_table import EntryRef
+from checks.numerics import identical_mul64
 from ensemble.forest_calls import xf_fit_dart, xf_export_sizes, xf_export_into, xf_export_release
 from ensemble.forest_fit_request import ForestFitArgs
 from xtrees.dart_abi import XD_CAP_ROUND
@@ -417,7 +418,8 @@ def dart_round_plan(words: DartWords, dart: EntryRef, glue: EntryRef, forest: En
     var col_count = 0
     var col_seed = 0
     if words.col_frac < 1.0:
-        var count = max(Int(Float64(d) * words.col_frac + 0.5), min(1, d))
+        # w95-census-c (2026-12-14): the product pinned before the + 0.5 (census site dart_round_plan 1/0)
+        var count = max(Int(identical_mul64(Float64(d), words.col_frac) + 0.5), min(1, d))
         if count < d:
             if words.col_seed_refusal != "":
                 raise Error(words.col_seed_refusal)
