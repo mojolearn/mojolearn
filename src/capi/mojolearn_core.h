@@ -391,8 +391,9 @@ extern "C" {
  *   lists "arrays" (array_keys NULL: the declared order, a variadic list last; else the names, matched into that order,
  *   an unknown one refused in words; ABI 15, lane core-forms: with array_keys given, an entry whose key is NULL or ""
  *   is POSITIONAL, in the declared order, so the generated method's positional arrays go first and the caller's own
- *   keyword arrays after them, named, in one block); an array the method declares float32 only is cast once by the core when given in
- *   another numeric dtype or column-major; an INOUT array (MOJOLEARN_ARRAY_INOUT) must be float32 row-major; an array
+ *   keyword arrays after them, named, in one block); an array the method declares float32 only (a model's weights or
+ *   state) given in another dtype is refused by its name, never rounded to float32, and given column-major float32 is
+ *   copied once by the core into C order; an INOUT array (MOJOLEARN_ARRAY_INOUT) must be float32 row-major; an array
  *   whose dtypes include sparse takes a mojolearn_sparse descriptor (MOJOLEARN_LAYOUT_SPARSE); (b) by op FIT: the
  *   fit's keyword arrays by name (GradientBoosting's eval_set, one entry per tuple item, its key repeated; group_id,
  *   pairs, pairs_weight), refused as Python refuses an unexpected keyword for any other class. Any other array block is

@@ -1303,8 +1303,10 @@ classdef Model < handle
 
         function v = rich_array(v, dtypes) %#ok<INUSD>
             % lane wire-gen (C54): one array of a method's block as the gateway reads it (array_value), AS MATLAB
-            % HOLDS IT: the core casts an array the method declares float32 only once (capi/mojolearn_core.h,
-            % mojolearn_member_call_named's ARRAY BLOCK). (thin6-g2b: the double -> single narrowing here is deleted.)
+            % HOLDS IT. An array the method declares float32 only is a model's weights or state: the core refuses a
+            % double one by its name and never rounds it (capi/mojolearn_core.h, mojolearn_member_call_named's ARRAY
+            % BLOCK; lane w65-f32-weights): the user gives it as single(). (thin6-g2b: the double -> single narrowing
+            % here is deleted: the narrowing is the user's choice, not the adapter's.)
             v = mojolearn.Model.array_value(v);
         end
 

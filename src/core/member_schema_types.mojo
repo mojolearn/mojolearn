@@ -1753,8 +1753,9 @@ struct SchemaArray(Copyable, Movable):
         self.rank_text = String("")
 
     def f32_only(self) -> Bool:
-        """The array is declared float32 only (bit 0): another numeric dtype or a column-major layout is cast once by
-        the core before the member reads it."""
+        """The array is declared float32 only (bit 0): a model's weights or state. Another dtype is refused by the
+        array's name, never rounded to float32; a column-major float32 layout is copied once into C order by the core
+        before the member reads it (core/member_array_block.mojo `_array_check`, lane w65-f32-weights)."""
         return self.dtypes == 1
 
 

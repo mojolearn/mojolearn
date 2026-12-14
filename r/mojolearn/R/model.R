@@ -792,8 +792,10 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
 # (lane thin8-g2, core8 g2 #5: `tuple_texts`, a list of tuples as "\x1f"-joined texts, is deleted: a list of tuples,
 # list(list("w", 1), list("b", 2)), is a nested value, ONE TREE (`.ml_values` -> `.ml_tree`), which the core decodes.)
 
-# The array of a C54 block as the glue takes it (`.ml_function_array`): R's doubles AS R HOLDS THEM; the core casts an
-# array the method declares float32 only once (capi/mojolearn_core.h, mojolearn_member_call_named's ARRAY BLOCK).
+# The array of a C54 block as the glue takes it (`.ml_function_array`): R's doubles AS R HOLDS THEM. An array the method
+# declares float32 only is a model's weights or state: the core refuses it as doubles by its name and never rounds it
+# (capi/mojolearn_core.h, mojolearn_member_call_named's ARRAY BLOCK; lane w65-f32-weights): the user gives it with
+# as_float32(), which the glue passes as float32 words.
 # An R integer array where the method takes float32 and no integer dtype goes as doubles: R's NA_integer_ is NaN
 # there, which an int32 word cannot say. (thin6-g2b: the "f32" narrowing here and in the glue is deleted.)
 .ml_rich_array <- function(a, dtypes) {
