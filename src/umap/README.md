@@ -63,21 +63,7 @@ infinity across six arguments in each optimizer and the two public data
 entries. `check-umap-stage-identity` captures the named IDENTICAL fixture for
 comparison with the command above.
 
-## Quality and broader stage capture
-
-`tools/umap_quality_check.py` evaluates two exact-input 64x3 synthetic
-fixtures against scikit-learn's independent trustworthiness metric at k=5.
-The predefined gate requires a score of at least 0.90 and a margin of at
-least 0.20 over a fixed row-permutation control. This is a small synthetic
-quality check, not reference coordinate parity, a general quality benchmark,
-or a performance measure.
-
-Run in an environment with the wheel, NumPy and scikit-learn installed:
-
-```sh
-tools/with_build_lock.sh python tools/umap_quality_check.py \
-  --mode identical --device 'actual device name' --output quality.json
-```
+## Broader stage capture
 
 The second native identity profile,
 `umap.identical.16x3.3d.e12.seed7.mix05.v1`, varies neighbors, seed,

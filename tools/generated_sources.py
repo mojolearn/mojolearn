@@ -60,21 +60,12 @@ GENERATED = {UNICODE_TABLE: (UNICODE_GENERATOR, UNICODE_PIN),
              UNICODE_NFC_TABLE: (UNICODE_NFC_GENERATOR, UNICODE_PIN)}
 #: Every other module (import name, under the Mojo import root src/) a build writes before it compiles and that is
 #: never committed: repr's printable ranges (tools/tokenizer/gen_unicode_printable.py), the AnnData / MuData tables
-#: (tools/ops/embed_framework_tables.py) and the split build's unit map and per-unit hooks (tools/ops/capi_split.py,
-#: core/split_hooks_<unit>: a prefix). Source audits (check_generation_native_boundary.unbuilt_generated) read an
-#: absent one as not yet written, never as a missing source.
+#: (tools/ops/embed_framework_tables.py) and the split build's unit map (tools/ops/capi_split.py; its per-unit hooks
+#: core/split_hooks_<unit> are build-written too). An absent one is not yet written, never a missing source.
 BUILD_WRITTEN = ("core.unicode_printable_generated", "formats.framework_tables_data",
                  "core.split_unit_names", "core.split_unit_map_families", "core.split_unit_map_tables")
-BUILD_WRITTEN_PREFIXES = ("core.split_hooks_",)
 #: GENERATED's tables by import name (a repository path src/a/b.mojo imports as a.b)
 GENERATED_MODULES = {rel[len("src/"):-len(".mojo")].replace("/", "."): rel for rel in GENERATED if rel.startswith("src/")}
-
-
-def build_written(module):
-    """Whether `module` (an import name under src/) is one a build writes before it compiles and never commits: a
-    registered GENERATED table or a BUILD_WRITTEN module. A source audit reads such a module, when absent, as not yet
-    written (never as a missing source); a present one is audited like any source (the caller tests the file first)."""
-    return module in GENERATED_MODULES or module in BUILD_WRITTEN or module.startswith(BUILD_WRITTEN_PREFIXES)
 #: The directory release_reuse.identity records as `generators` for it.
 GENERATOR_DIRS = {UNICODE_TABLE: "tools/tokenizer", ARCHIVE_TABLE: ARCHIVE_GENERATOR,
                   UNICODE_NFC_TABLE: "tools/tokenizer"}

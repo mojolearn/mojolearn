@@ -285,23 +285,17 @@ def parse_imports(text):
     return out
 
 
-#: Directory listings exact_source_file reads, keyed by directory, when a
-#: caller that knows the tree does not change under it opts in
-#: (cache_directory_listings; tools/ops/mojo_import_check.py resolves every
-#: import over one tree). None, the default, lists the directory on every call.
+#: Directory listings exact_source_file reads, keyed by directory, while one
+#: build key is computed over a tree that does not change under it (set and
+#: restored around import_closure in the key computation). None, the default,
+#: lists the directory on every call.
 _DIR_NAMES = None
-
-
-def cache_directory_listings(enabled=True):
-    """Opt in to (or out of, clearing it) the per-process listing cache."""
-    global _DIR_NAMES
-    _DIR_NAMES = {} if enabled else None
 
 
 def _names_in(directory, listings=None):
     """The entry names of DIRECTORY: from LISTINGS (a caller-owned cache for
     one pass over a tree that does not change under it, such as one
-    development plan), else from the opt-in process cache, else listed now."""
+    development plan), else from the process cache, else listed now."""
     cache = listings if listings is not None else _DIR_NAMES
     if cache is None:
         return {p.name for p in directory.iterdir()}

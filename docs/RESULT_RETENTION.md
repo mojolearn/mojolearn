@@ -10,7 +10,6 @@ admits a comparison, or records a verify reference.
 | Maintainer runner | Repository destination | When |
 |---|---|---|
 | `tools/bench_board.py` | `docs/measurements/latest/auto/bench-board-<vendor>.json` | After each recorded race and at completion; smokes use a separate `-smoke` stream |
-| `tools/run_full_do_measurements.py` | `docs/measurements/latest/auto/campaign-<vendor>.json` | At vendor completion and controller exit, including partial/failed runs |
 
 Latest summary files replace the prior snapshot of the same stream. A snapshot
 with an unfinished state or a null exit code is not a completed pass. Historical

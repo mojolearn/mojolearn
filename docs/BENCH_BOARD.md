@@ -113,10 +113,6 @@ actual counts (or explicit unavailability) remain recorded. Audit entries includ
 the metric values and margins from `tools/board_quality.py`; see
 `docs/RACE_FAIRNESS_DECISIONS.md`. One scored sample is not a statistical
 equivalence test.
-`tools/bench_board_session.py --out RUN --seconds 3600 -- COMMAND...` supervises
-a Linux job and its marked descendants, including separate process sessions.
-Arm the provider's billing deadman separately and copy evidence off the machine
-throughout the run; the process watcher does not terminate a provider machine.
 
 An opponent is measured once per key and reused. Every finished opponent cell
 is appended to `--opponent-store` (JSONL, default `<out>/../opponent-store.jsonl`)

@@ -153,3 +153,10 @@
 # RESTORED 2026-11-13 (lane restore-samba-resident-forward) from
 # `git show 5b5490960d:training/samba_resident.mojo`, body unchanged: lane x6
 # deleted it on reasoning, never A/B'd (AGENTS.md "A measured winner is never
+
+# ---- from tools/test_native_metadata_snapshot.py (deleted whole by agent task w220 on lane/w220-python-delete; recoverable at e92db45fb2)
+# TOMBSTONE: test_admission_reads_shape_and_strides_once (classical_labels _view_of_array / _view_of_buffer) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear: the helpers are gone (bindings/admitted_input_unpack.mojo admit_c_view reads the exporter's view once).
+
+# ---- from tools/identical_wave_cnn_sgd_compare.py (deleted whole by agent task w220 on lane/w220-python-delete; recoverable at e92db45fb2)
+    # TOMBSTONE: the cnn-primitives suite deleted 2026-11-09 by lane/x8b-cnn-resident-predict (its entries went
+    # with the CNNClassifier hand epoch); code recoverable at 7c9d9d5575.
