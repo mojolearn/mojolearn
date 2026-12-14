@@ -2655,12 +2655,14 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
     if n_arrays < 0 or n_arrays > _NAMED_MAX or (n_arrays > 0 and (arrays == 0 or ranks == 0 or array_dtypes == 0)):
         return _arguments("mojolearn_member_call_named: arrays, ranks and array_dtypes must hold n_arrays = "
             + String(n_arrays) + " arrays (0 .. " + String(_NAMED_MAX) + ")")
-    # an admit method takes up to 64 outputs (each of rank 0 .. 8); every other method 0, 1 or 2 (checked below, once
-    # the state's methods are known)
-    if n_dst < 0 or n_dst > 64:
-        return _arguments("mojolearn_member_call_named: n_dst is 0 .. 2 (0 .. 64 for an admit method or a list-form "
-            + "fit's outputs), got "
-            + String(n_dst))
+    # an admit method takes up to 64 outputs (each of rank 0 .. 8), a list-form fit one dst per output (any count: the
+    # core checks it against the fit's own count, member_host_list_dst_sizes), every other method 0, 1 or 2 (all checked
+    # below, once the state's methods are known). No limit an adapter has to know for a list-form fit: it sizes its dst
+    # block from mojolearn_member_list_counts' *t (the adapters' own 64-output caps and Lean's RESULT detour past 64
+    # are deleted)
+    if n_dst < 0:
+        return _arguments("mojolearn_member_call_named: n_dst is 0 .. 2 (0 .. 64 for an admit method, the fit's "
+            + "output count for a list-form fit), got " + String(n_dst))
     if n_dst > 0 and (dsts == 0 or dst_ranks == 0 or dst_dtypes == 0):
         return _arguments("mojolearn_member_call_named: dsts, dst_ranks and dst_dtypes must hold n_dst = "
             + String(n_dst) + " outputs")
@@ -2771,6 +2773,10 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         var makes_state = len(entry[].record.state_ops) > 0 and entry[].record.makes_state(op, method_query)
         if kept_word != 0 and (admit or makes_state):
             return _arguments("this method requires a fresh output form")
+        if admit and n_dst > 64:
+            # (the admit members read their dst block by the 64-output bound; one compare, admit methods only)
+            return _arguments("mojolearn_member_call_named: n_dst is 0 .. 64 for an admit method, got "
+                + String(n_dst))
         if not admit and n_dst > 2 and member_host_list_attribute(entry[].record, op, method_query) < 0:
             # (lane thin2-core: a list-form method takes one dst per output of a several-output fit: checked against
             # the fit's counts in the call below. One compare for every other operation, only when n_dst > 2)

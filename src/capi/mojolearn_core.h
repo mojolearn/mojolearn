@@ -1683,7 +1683,7 @@ int64_t mojolearn_member_outputs(int64_t family, int64_t state, int64_t op, int6
  * THE LIST FORM IN PLACE (lane thin2-core, the two-call protocol of a plain call): mojolearn_member_list_counts asks
  * the fit's output count *t (0: one output, or no list-form method: the plain call) and each output's columns
  * counts[j] (j < min(*t, cap); counts NULL with cap 0 asks *t only); then mojolearn_member_call_named with n_dst == t
- * (up to 64) and dst j a host array of rows x counts[j] (rank 2, or rank 1 for one column) in the method's output dtype
+ * (any t) and dst j a host array of rows x counts[j] (rank 2, or rank 1 for one column) in the method's output dtype
  * (mojolearn_member_output_form's form[2]): the core writes output j into dst j, one copy of the answer, no RESULT. A
  * dst of another shape, dtype or home is refused in words before anything is written. */
 #define MOJOLEARN_CALL_FORM_LIST 2
