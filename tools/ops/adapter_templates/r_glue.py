@@ -18,8 +18,7 @@ Writes, beside the R files r_template.py writes:
 
 THE CALL CHECK (`call_problems`): every `.Call(C_ml_<name>, ...)` (or `mojolearn:::C_ml_<name>`) of
 r/mojolearn/R/*.R (R/estimators_generated.R as rendered in the same run) and r/mojolearn/tests/testthat/*.R names an
-entry with the same argument count, and every entry is called from one of them (a test's probe, ml_text_protocol,
-counts). R's comments and strings are blanked before the calls are
+entry with the same argument count, and every entry is called from one of them (a test's probe counts). R's comments and strings are blanked before the calls are
 read, so a call quoted in a comment is not one. A problem stops the render (ValueError naming the file, the line, the
 entry and both counts): a .Call R makes with a count the registration does not have fails only when it runs.
 

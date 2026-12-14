@@ -19,7 +19,7 @@
  * narrowing and write-back (ml_arrays_of, ml_call_rich). Added by audit w14xa: the vendor words, a fixed table
  * (ml_column, ml_used); the 128-byte name limit (ML_NAME_CAP); the 64-output limit (ml_method_outputs); the verify's
  * choice of every lane (ml_verify); an int64 field as an R integer when every value fits (ml_result_int64); the
- * float32 / float16 byte count against the extents (ml_arrays_of); the probe's cap of at least 1 (ml_text_protocol).
+ * float32 / float16 byte count against the extents (ml_arrays_of).
  *
  * mojolearn_glue.c: THE R ADAPTER'S GENERIC .Call GLUE over the core's flat C API (mojolearn_core.h ABI 10, lane A3-R:
  * the training digest, what a state runs on, model files as bytes, clone, set_params on a fitted state, get_param's
@@ -2042,25 +2042,8 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
     return out;
 }
 
-/* A TEST PROBE of THE TEXT BUFFER PROTOCOL (ABI 9 amended; tests/testthat/test-sizing.R; not exported): output
- * `index`'s name of function `id` asked with a buffer of `cap` bytes, as list(rc, length, name): a short buffer is
- * refused (rc != 0) with *length written and nothing in the buffer; cap = length + 1 answers the name. */
-SEXP ml_text_protocol(SEXP id_, SEXP index_, SEXP cap_) {
-    int64_t cap = (int64_t)Rf_asInteger(cap_);
-    if (cap < 1) Rf_error("mojolearn: cap is at least 1");
-    char *buf = (char *)ml_alloc(cap, 1);
-    memset(buf, 0, (size_t)cap);
-    int64_t length = -1, kind = 0, dtype = 0, rank = 0;
-    int64_t rc = mojolearn_function_output((int64_t)Rf_asInteger(id_), (int64_t)Rf_asInteger(index_), buf, cap,
-                                           &length, &kind, &dtype, &rank);
-    static const char *names[] = {"rc", "length", "name"};
-    SEXP out = PROTECT(ml_named_list(3, names));
-    SET_VECTOR_ELT(out, 0, Rf_ScalarReal((double)rc));
-    SET_VECTOR_ELT(out, 1, Rf_ScalarReal((double)length));
-    SET_VECTOR_ELT(out, 2, Rf_mkString(buf));
-    UNPROTECT(1);
-    return out;
-}
+/* (2026-12-14: ml_text_protocol, the test probe of the core's text buffer protocol that only tests/testthat/
+ * test-sizing.R called, went with that file: the protocol is the core's, replayed by the C program) */
 
 /* ---- the method of a name (the core's words) ----------------------------------------------------- */
 
