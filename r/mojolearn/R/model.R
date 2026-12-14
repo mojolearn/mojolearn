@@ -56,7 +56,7 @@ centers <- function(.model, ...) UseMethod("centers")
 # ---- argument checks (R types and shapes only; no value policy: the core refuses values) -----------------
 
 # X is checked for TYPE and RANK only. NA / NaN / Inf are passed through to the core unchanged (the core refuses or
-# accepts them as it does for every adapter; .ml_na_words names R's NA in its refusal); the column count is the
+# accepts them as it does for every adapter, in its own words); the column count is the
 # core's to compare. A data frame (a tibble and a grouped_df are data frames) is read in its column order: double,
 # integer and logical columns (TRUE 1, FALSE 0: R's own as.matrix / model.matrix reading, and the Python adapter's
 # for a boolean column); a data frame with a character or factor column is THE TABLE X (`.ml_table`, R/frames.R:
@@ -1018,9 +1018,9 @@ held_params <- function(model) if (is.null(model$held)) NULL else lapply(model$h
   want <- any(vapply(outs, function(o) o$kind %in% c("tensors", "data", "array") || isTRUE(o$when), logical(1)))
   raw <- unlist(lapply(outs, function(o) if (isTRUE(o$raw)) o$name))
   flags <- .ml_call_flags(m, steps)
-  r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_rich, state, m[[1L]], X, y, sample_weight, kw, flags, keys, arrays,
-                                      as.integer(kinds), classes, want, if (is.null(raw)) character(0) else raw),
-                                newdata = X, y = y, sample_weight = sample_weight), state)
+  r <- .ml_noticed(.ml_classed(.Call(C_ml_call_rich, state, m[[1L]], X, y, sample_weight, kw, flags, keys, arrays,
+                                     as.integer(kinds), classes, want, if (is.null(raw)) character(0) else raw)),
+                   state)
   fields <- r$fields
   if (!is.null(fields)) {
     .ml_warn_result(fields)
@@ -1443,9 +1443,8 @@ is_live <- function(model) {
     # ABI 10: a FIT method whose outputs are a RESULT (RandomTreesEmbedding's fit_transform: its width is known only
     # after the fit; lane W2-GEN: a fit method of several or data-sized outputs, the template's call "result"):
     # mojolearn_member_call_named with op FIT and the fit_output in the flags' query field
-    r <- .ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight,
-                            keywords, m[[2L]] + x3$steps * 65536, 0L, integer(0), integer(0), TRUE),
-                      X = X, y = y, sample_weight = sample_weight)
+    r <- .ml_classed(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight,
+                           keywords, m[[2L]] + x3$steps * 65536, 0L, integer(0), integer(0), TRUE))
     .ml_warn_result(r$fields)
     out <- .ml_result_value(r$fields, meth)
     if (!is.null(meth$result_object) && !(is.list(out) && !is.null(names(out)))) {
@@ -1457,14 +1456,12 @@ is_live <- function(model) {
     # given models as keywords: mojolearn_member_call_named, op FIT or PARTIAL_FIT, no output; the handles carried.
     # Deleted, lane del2: the "__classes__" route here; mojolearn_member_fit takes that keyword too since lane
     # core-audit3 C1, so a class count goes on either entry)
-    .ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, keywords,
-                       x3$steps * 65536, 0L, integer(0), integer(0), FALSE),
-                 X = X, y = y, sample_weight = sample_weight)
+    .ml_classed(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, keywords,
+                      x3$steps * 65536, 0L, integer(0), integer(0), FALSE))
     out <- NULL
   } else {
-    out <- .ml_na_words(.Call(C_ml_fit, state, X, y, sample_weight, m[[2L]],
-                              if (is.null(keywords)) NULL else keywords[1:7], flags),
-                        X = X, y = y, sample_weight = sample_weight)
+    out <- .ml_classed(.Call(C_ml_fit, state, X, y, sample_weight, m[[2L]],
+                             if (is.null(keywords)) NULL else keywords[1:7], flags))
     # (lane adapters-thin K2: a training-rows output the core presents in a RESULT, read nested; a list form stays a list)
     if (is.list(out) && !is.null(attr(out, "ml_form"))) out <- .ml_form_answer(out)
   }
@@ -1712,12 +1709,10 @@ is_live <- function(model) {
     return(.ml_call_named(model, state, method, m, outs, X, y, sample_weight, keywords, x3$steps))
   }
   if (form == .ml_outputs[["scalar"]]) {
-    return(.ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], sample_weight, x3$steps),
-                                    newdata = X, y = y, sample_weight = sample_weight), state))
+    return(.ml_noticed(.ml_classed(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], sample_weight, x3$steps)), state))
   }
   # m[[7L]]: the method's query (-1 none; ABI 8), handed to the core as the call's query field
-  out <- .ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], NULL, x3$steps), newdata = X),
-                     state)
+  out <- .ml_noticed(.ml_classed(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], NULL, x3$steps)), state)
   # ABI 15 (lane adapters-thin K2): an answer the core presents in a RESULT (TEXT labels; THE LIST FORM of a fit of
   # several outputs: a list of one matrix per output) is read by the one nested reader; the list is the answer.
   # (Deleted: `.ml_split_outputs`, the counts read after the call and the column cut.)
@@ -1763,8 +1758,8 @@ is_live <- function(model) {
   meth <- .ml_spec(model$estimator)$methods[[method]]
   kw <- if (length(keywords) > 0L) .ml_value_parts(model$estimator, keywords) else NULL
   flags <- .ml_call_flags(m, steps)
-  r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, NULL, NULL, kw, flags, 0L, integer(0),
-                                      integer(0), TRUE), newdata = X), state)
+  r <- .ml_noticed(.ml_classed(.Call(C_ml_call_named, state, m[[1L]], X, NULL, NULL, kw, flags, 0L, integer(0),
+                                     integer(0), TRUE)), state)
   .ml_warn_result(r$fields)
   f <- r$fields
   if (is.null(f$indptr) || is.null(f$indices)) {
@@ -1813,10 +1808,9 @@ is_live <- function(model) {
   # adopt-r-matlab, core-forms B3: 4 or-ed in for a grid candidate's values, the glue reading a nested estimator as the
   # handle the caller gave, never adopted)
   grid <- meth$grid_candidates
-  r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, kw, flags, n_dst,
-                                      as.integer(dtypes), ranks,
-                                      as.integer(result) + (if (is.null(grid)) 0L else 4L)),
-                                newdata = X, y = y, sample_weight = sample_weight), state)
+  r <- .ml_noticed(.ml_classed(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, kw, flags, n_dst,
+                                     as.integer(dtypes), ranks,
+                                     as.integer(result) + (if (is.null(grid)) 0L else 4L))), state)
   .ml_warn_result(r$fields)  # a method's RESULT warnings (mojolearn_result_notice), as Python raises them
   if (call == "names") {
     # get_feature_names_out: the RESULT's TEXT field "names", a character vector
