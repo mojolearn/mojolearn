@@ -777,6 +777,11 @@ run)
                 echo "alone $0 rc=$trc: $(grep -E "^ *(PASS|FAIL|SKIP) \[" "$TS_LOG.$0" | head -n 1 | sed "s/^ *//")" > "$TS_LOG.$0.res"
             fi' {}
         while read -r t; do cat "$log.$t.res" >> "$log"; rm -f "$log.$t" "$log.$t.res"; done < "$log.tests"
+        # a check whose main() runs plain functions (no TestSuite) lists no tests: nothing ran alone, so no order
+        # dependence is shown (lane w70-portfolio, 2026-12-14: portfolio_check was reported as one)
+        if [ ! -s "$log.tests" ]; then
+            echo "CRASHED (rc $rc): no TestSuite tests to run alone (main() runs plain functions); the exception above is the failure" >> "$log"
+        fi
         rm -f "$log.tests"
         grep -q '^CRASHED' "$log" || echo "CRASHED (rc $rc) with every test passing alone: an order dependence between tests" >> "$log"
     fi
