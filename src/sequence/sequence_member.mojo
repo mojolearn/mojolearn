@@ -46,8 +46,11 @@ int32 codes 0 .. classes-1 (rows x 1), `call.classes` >= 2. Predict writes
 float32 rows x outputs (regressor) or int32 codes (classifier);
 predict_proba float32 rows x classes. Score: the regressor's R^2 of one
 output column, weighted when `call.weights` (host float32) is given. No
-sample weights at fit; a device-home view, a row or column index and a
-nonzero `fit_output` are refused in words. X and a regressor's y are
+sample weights at fit; a device-home view, a column index and a nonzero
+`fit_output` are refused in words. A row index (a model-selection fold of
+the WHOLE X, answered only on a route holding the GPU image's member store,
+core/seq_member_rows.mojo) is read by every fit form but the streamed one:
+the plain FIT, the twenty option words and THE C FORM (lane w90-rnn-fold). X and a regressor's y are
 borrowed; a classifier's codes become the float32 target the recurrent loss
 reads (one word per row, as the estimator's own fit converts them).
 
@@ -494,22 +497,89 @@ def _addr(word: Float64) -> Int:
     return Int(word)
 
 
-def _fit_options(slot: _SlotP, call: _CallP, partial: Bool) raises:
+def _fold_index(call: _CallP, estimator: String) raises:
+    """A row index as core/seq_member_rows.mojo `seq_rows_open` reads it (one dense host int32 / int64 column), in
+    its words; checked before the target's fold is taken by it."""
+    var index = call[].row_index
+    if not ((index.dtype == MEMBER_I32 or index.dtype == MEMBER_I64) and index.cols == 1
+            and index.dense_host(index.dtype)):
+        raise Error("TypeError: an " + estimator + " member reads its row index as one host int32 or int64 column")
+
+
+def _fold_view(call: _CallP, view: MemberMatrix, mut keep: List[Int32], what: String) raises -> MemberMatrix:
+    """THE RESIDENT ROUTE under a row index (lane w90-rnn-fold): the fold's words of a per-row view of the WHOLE X
+    (the target or the sample weights: 4-byte words, a whole number of them per sequence of X) taken in host row tasks
+    by core/seq_member_rows.mojo `seq_rows_target` (as `_fit` takes its target), into `keep`, as a view with the
+    view's own row grouping (one row a sequence, or one a step). An absent view stays absent. The caller checked the
+    view's dtype (`_dense`). Once per fit; nothing per row here."""
+    if view.rows == 0:
+        return view
+    var base = call[].x.rows
+    var count = view.rows * view.cols
+    if base <= 0 or count % base != 0:
+        raise Error("ValueError: X and " + what + " have different numbers of rows")
+    var per = count // base
+    keep = seq_rows_target(call, MemberMatrix(view.data, base, per), per)
+    var n = call[].row_index.rows
+    if view.rows >= base and view.rows % base == 0:
+        return MemberMatrix(Int(keep.unsafe_ptr()), n * (view.rows // base), view.cols, view.dtype)
+    return MemberMatrix(Int(keep.unsafe_ptr()), n, per, view.dtype)
+
+
+def _fit_options(slot: _SlotP, call: _CallP, partial: Bool, folded: Bool) raises:
+    """MEMBER_FIT_OPTIONS (`_fit_options_run`). THE RESIDENT ROUTE under a row index (lane w90-rnn-fold, 2026-12-14):
+    a model-selection fold of a GPU column's search (core/member_set_run.mojo hands an index to a kind answering
+    MEMBER_CAN_ROW_INDEX, which this family answers on a route holding the member store, lane w75-seq-rows). Was
+    refused here ("public fit reads whole host views": the fourth L40S run's parity_a members row 11, an RNNRegressor
+    search) while the kind advertised the bit. Now the fold's target and sample weights are taken in host row tasks
+    (`folded`: the caller, `_fit_c`, already took them) and X's fold is taken by `_fit_options_run` ON THE DEVICE out
+    of the scope's store (or gathered on the host without a pin), the words `_fit` reads. Restores the call's views."""
+    if call[].row_index.rows == 0 or folded:
+        _fit_options_run(slot, call, partial)
+        return
+    var estimator = _name(slot)
+    _fold_index(call, estimator)
+    var whole_y = call[].y
+    var whole_w = call[].weights
+    _dense(whole_y, MEMBER_F32, "y", estimator)
+    if whole_w.rows > 0:
+        _dense(whole_w, MEMBER_F32, "sample_weight", estimator)
+    var y_keep = List[Int32]()
+    var w_keep = List[Int32]()
+    var y_fold = _fold_view(call, whole_y, y_keep, "y")
+    var w_fold = _fold_view(call, whole_w, w_keep, "sample_weight")
+    call[].y = y_fold
+    call[].weights = w_fold
+    try:
+        _fit_options_run(slot, call, partial)
+    finally:
+        call[].y = whole_y
+        call[].weights = whole_w
+    _ = len(y_keep)  # the fold's words are read through the views above: alive past the fit
+    _ = len(w_keep)
+
+
+def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     """MEMBER_FIT_OPTIONS: the estimator's own fit (the door's `_rnn_fit_full`
     RUN, moved): the parameters (the imported block, or the seeded draw),
     the rates, the optimizer block of PARTIAL_FIT, then RNN_FIT in its plain
-    or options form, in place on this state's blocks."""
+    or options form, in place on this state's blocks. Under a row index
+    (`_fit_options`) y and the weights are the fold's and X is the whole X,
+    its fold taken by `seq_rows_open` below."""
     var estimator = _name(slot)
     _whole(call, estimator)
     if call[].fit_output != 0:
         member_unsupported(estimator, call[].fit_output)
-    if call[].row_index.rows > 0:
-        raise Error("TypeError: an " + estimator + " member's public fit reads whole host views")
     if call[].param_count != _FIT_WORDS or not call[].params:
         raise Error("member ABI: a recurrent member's public fit takes twenty option words")
     var o = _F64P(unsafe_from_address=call[].params)
     var steps_t = _sequences(call[].x, estimator)
-    var n = call[].x.rows
+    var indexed = call[].row_index.rows > 0
+    if indexed and (o[3] != 0.0 or o[5] != 0.0 or o[6] != 0.0):
+        # lengths, h_0 and c_0 are views over the whole X's sequences (h_0 with its batch axis in the middle): a fit
+        # under a row index takes none (core/member_set_run.mojo lends none to a fold's fit)
+        raise Error("TypeError: an " + estimator + " member's fit under a row index takes no lengths, h_0 or c_0")
+    var n = seq_rows_count(call)
     var d = call[].x.cols // steps_t
     xseq_run_rnn_dims_check(n, steps_t)
     var dirs = Int(o[0])
@@ -582,18 +652,30 @@ def _fit_options(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var request = XseqRnnFitRequest(cell, d, hidden, layers, outputs, 1 if slot[].classifier else 0, n, steps_t,
         epochs, schedule.batch, w[6] != 0.0, child)
     var rates_at = Int(rates.unsafe_ptr()) + 4 * skip
-    if o[16] != 0.0:
-        xseq_run_rnn_fit(_model_entry(call), request, optimizer, call[].x.data, call[].y.data,
-            Int(slot[].params.unsafe_ptr()), Int(slot[].curve.unsafe_ptr()), rates_at, _addr(o[3]),
-            Int(slot[].loop.unsafe_ptr()))
-    else:
-        var sw = call[].weights.data if call[].weights.rows > 0 else 0
-        var options = XseqRnnFitOptions(dirs, seq_out, o[2] != 0.0, sw, o[17] != 0.0, _addr(o[4]), _addr(o[5]),
-            _addr(o[6]), nv, Int(o[8]), o[9] != 0.0, _addr(o[10]), _addr(o[11]), _addr(o[12]),
-            Int(slot[].vcurve.unsafe_ptr()) if nv > 0 else 0, state, o[13], o[14], o[15])
-        xseq_run_rnn_fit_options(_model_entry(call), request, optimizer, call[].x.data, call[].y.data,
-            Int(slot[].params.unsafe_ptr()), Int(slot[].curve.unsafe_ptr()), rates_at, _addr(o[3]),
-            Int(slot[].loop.unsafe_ptr()), options)
+    # THE RESIDENT ROUTE (core/seq_member_rows.mojo; lane w90-rnn-fold): under a row index X's fold is taken on the
+    # device out of the scope's store (X word `-(slot + 1)`, resolved by the device dispatch for RNN_FIT in either
+    # form, sequence/model_device_dispatch.mojo `seq_x_slot_resolve`) or gathered on the host without a pin, as
+    # `_fit`. Without an index X is the caller's view as before (a hold-out's training prefix from `_fit_c` is a view,
+    # never put in the scope under the whole X's pin). One branch per fit.
+    var held = SeqRows(n, call[].x.cols, call[].x.data, 0)
+    if indexed:
+        held = seq_rows_open(call, 0, estimator)
+    try:
+        if o[16] != 0.0:
+            xseq_run_rnn_fit(_model_entry(call), request, optimizer, held.x, call[].y.data,
+                Int(slot[].params.unsafe_ptr()), Int(slot[].curve.unsafe_ptr()), rates_at, _addr(o[3]),
+                Int(slot[].loop.unsafe_ptr()))
+        else:
+            var sw = call[].weights.data if call[].weights.rows > 0 else 0
+            var options = XseqRnnFitOptions(dirs, seq_out, o[2] != 0.0, sw, o[17] != 0.0, _addr(o[4]), _addr(o[5]),
+                _addr(o[6]), nv, Int(o[8]), o[9] != 0.0, _addr(o[10]), _addr(o[11]), _addr(o[12]),
+                Int(slot[].vcurve.unsafe_ptr()) if nv > 0 else 0, state, o[13], o[14], o[15])
+            xseq_run_rnn_fit_options(_model_entry(call), request, optimizer, held.x, call[].y.data,
+                Int(slot[].params.unsafe_ptr()), Int(slot[].curve.unsafe_ptr()), rates_at, _addr(o[3]),
+                Int(slot[].loop.unsafe_ptr()), options)
+    finally:
+        seq_rows_close(call, held)
+    _ = held^  # the fold's words live past the run
     _ = rates^
     var per = (n + schedule.batch - 1) // schedule.batch
     var run = epochs
@@ -835,13 +917,59 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     """THE C FORM (module note): the twenty words of the public fit from the schema's raw settings, the hold-out
     as two views into the caller's X and target, a classifier's codes as the float32 target, then `_fit_options`
     over those views (one RUN for both adapters). The caller's views and words are restored before returning.
-    Once per fit: a few word reads and, for a classifier, one pass over the codes (`xseq_codes_f32`, as `_fit`)."""
+    Once per fit: a few word reads and, for a classifier, one pass over the codes (`xseq_codes_f32`, as `_fit`).
+
+    THE RESIDENT ROUTE under a row index (lane w90-rnn-fold, 2026-12-14; `_fit_options` says why): the fold's target
+    and sample weights are taken here in host row tasks (`_fold_view`), then `_fit_c_views` reads the fold as the
+    sequences of this fit: its early-stopping hold-out is the fold's last sequences (their X taken in host row tasks as
+    the validation X the fit reads on the host, as validation_data is), the training rows the index's first `cut`
+    entries, whose X `_fit_options_run` takes on the device out of the scope's store. The fit's arrays (lengths, h_0,
+    c_0, validation_data) are views over the whole X's sequences: a fit under an index takes none
+    (core/member_set_run.mojo lends none to a fold's fit). The call's views are restored."""
     var estimator = _name(slot)
     var raw = _F64P(unsafe_from_address=call[].params)
     if raw[_C_SOURCE_WORD] != 0.0:
         _fit_c_source(slot, call, partial)  # lane lack-b3: fit(source=) / partial_fit(source=, steps=)
         return
+    if call[].row_index.rows == 0:
+        _fit_c_views(slot, call, partial)
+        return
     _whole(call, estimator)
+    _fold_index(call, estimator)
+    if call[].array_count > 0 and call[].arrays != 0:
+        raise Error("TypeError: an " + estimator + " member's fit under a row index takes no lengths, h_0, c_0 or "
+            + "validation_data arrays")
+    var whole_y = call[].y
+    var whole_w = call[].weights
+    if slot[].classifier:
+        _dense(whole_y, MEMBER_I32, "y (class codes)", estimator)
+    else:
+        _dense(whole_y, MEMBER_F32, "y", estimator)
+    if whole_w.rows > 0:
+        _dense(whole_w, MEMBER_F32, "sample_weight", estimator)
+    var y_keep = List[Int32]()
+    var w_keep = List[Int32]()
+    var y_fold = _fold_view(call, whole_y, y_keep, "y")
+    var w_fold = _fold_view(call, whole_w, w_keep, "sample_weight")
+    call[].y = y_fold
+    call[].weights = w_fold
+    try:
+        _fit_c_views(slot, call, partial)
+    finally:
+        call[].y = whole_y
+        call[].weights = whole_w
+    _ = len(y_keep)  # the fold's words are read through the views above: alive past the fit
+    _ = len(w_keep)
+
+
+def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
+    """`_fit_c` over the call's views: X the whole X, with a row index (then y and the weights are the fold's)
+    or without one."""
+    var estimator = _name(slot)
+    var raw = _F64P(unsafe_from_address=call[].params)
+    _whole(call, estimator)
+    var whole_index = call[].row_index
+    var indexed = whole_index.rows > 0
     # output="sequence" (lane P3 M-MLPSEQ, C_LIBRARY_PASS3_SPEC.md 2.4): one target row per STEP, n T rows in sequence
     # order (the door's target, bindings/xseq_neural_native_door.mojo `_rnn_target`): a regressor's y as (n T) x O
     # or n x (T O) (the same row-major words as Python's (n, T, O)), a classifier's codes as n T codes ((n T) x 1 or
@@ -850,12 +978,12 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     # labels are still coded by the core with the rest (the door codes valid steps only: WIRING lack-b3 W-SEQ-LABELS).
     var seq_out = raw[1] != 0.0
     var steps_t = _sequences(call[].x, estimator)
-    var n_all = call[].x.rows
+    var n_all = seq_rows_count(call)  # the fold's sequences under a row index, else X's
     var d = call[].x.cols // steps_t
     xseq_run_rnn_dims_check(n_all, steps_t)
     var rows_per = steps_t if seq_out else 1
     if not seq_out:
-        sequence_admit_target(slot[].classifier, call[].x.rows, call[].y.rows)
+        sequence_admit_target(slot[].classifier, n_all, call[].y.rows)
     var outputs: Int
     var ycols: Int
     var target = call[].y.data
@@ -904,6 +1032,7 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var x_val = 0
     var y_val = 0
     var v_codes = List[Float32]()
+    var v_rows = List[Int32]()  # a fold's held-out X (row index only)
     var hold: SequenceCHoldout
     var whole_eval_x = call[].eval_x
     var whole_eval_y = call[].eval_y
@@ -944,7 +1073,18 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     else:
         hold = sequence_c_holdout(raw[20] != 0.0, raw[21], n_all, partial)
         if hold.held > 0:
-            x_val = call[].x.data + 4 * hold.cut * call[].x.cols
+            if indexed:
+                # the fold's last `held` sequences (the index's last entries), taken in host row tasks as the
+                # validation X the fit reads on the host (option word 10, as validation_data is); lane w90-rnn-fold
+                call[].row_index = whole_index.rows_from(hold.cut, hold.held)
+                try:
+                    v_rows = seq_rows_target(call, MemberMatrix(call[].x.data, call[].x.rows, call[].x.cols),
+                                             call[].x.cols)
+                finally:
+                    call[].row_index = whole_index
+                x_val = Int(v_rows.unsafe_ptr())
+            else:
+                x_val = call[].x.data + 4 * hold.cut * call[].x.cols
             y_val = target + 4 * hold.cut * rows_per * ycols
             if arrays.lengths != 0:
                 # the door's cut of the admitted lengths (`_rnn_public_fit` :285-288): the held-out sequences'
@@ -1015,15 +1155,20 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var whole_y = call[].y
     var whole_params = call[].params
     var whole_count = call[].param_count
-    var train_x = MemberMatrix(call[].x.data, hold.cut, call[].x.cols)
-    train_x.steps = steps_t
-    call[].x = train_x
+    if indexed:
+        # the training sequences: the index's first `cut` entries over the whole X (a view of the index, no copy),
+        # taken on the device by `_fit_options_run` (lane w90-rnn-fold)
+        call[].row_index = whole_index.rows_from(0, hold.cut)
+    else:
+        var train_x = MemberMatrix(call[].x.data, hold.cut, call[].x.cols)
+        train_x.steps = steps_t
+        call[].x = train_x
     call[].y = MemberMatrix(target, hold.cut * rows_per, ycols)
     call[].weights = train_w
     call[].params = Int(words.unsafe_ptr())
     call[].param_count = len(words)
     try:
-        _fit_options(slot, call, partial)
+        _fit_options(slot, call, partial, True)
     finally:
         call[].x = whole_x
         call[].y = whole_y
@@ -1032,10 +1177,12 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
         call[].param_count = whole_count
         call[].eval_x = whole_eval_x
         call[].eval_y = whole_eval_y
+        call[].row_index = whole_index
     _ = len(codes)  # the float32 target and the words are read through the views above: alive past the fit
     _ = len(words)
     _ = len(cw_words)  # the class weights are read through the twenty words' [4] above
     _ = len(v_codes)  # the validation codes are read through option word 11 above
+    _ = len(v_rows)  # a fold's held-out X is read through option word 10 above
 
 
 def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
@@ -2192,7 +2339,7 @@ def _sequence_member(operation: Int, address: Int) raises -> Int:
         elif options and call[].param_count == _FIT_STREAM_WORDS:
             _fit_stream(slot, call, False)
         elif options:
-            _fit_options(slot, call, False)
+            _fit_options(slot, call, False, False)
         else:
             _fit(slot, call)
     elif operation == MEMBER_OP_PARTIAL_FIT and options:
@@ -2201,7 +2348,7 @@ def _sequence_member(operation: Int, address: Int) raises -> Int:
         elif call[].param_count == _FIT_STREAM_WORDS:
             _fit_stream(slot, call, True)
         else:
-            _fit_options(slot, call, True)
+            _fit_options(slot, call, True, False)
     elif operation == MEMBER_OP_PREDICT:
         if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == _QUERY_LOAD_PARAMS:
             _load_params(slot, call)  # lane lack-b2: load_state_dict's packed parameters
