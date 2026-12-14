@@ -61,9 +61,11 @@ def _opt_read(addr: Int, n: Int, on: Bool, name: String, what: String) raises ->
 def _transformer_weights_from(
     a: List[Int], dm: Int, nh: Int, nkv: Int, hd: Int, it: Int,
     rope_positions: Int, opts: BlockOptions, what: String,
+    weights_admitted: Bool = False,
 ) raises -> TransformerWeights:
     """`_mojolearn_transformer_host.mojo::_host_weights_from`, word for
-    word: the oracle's weights from the 13 + 11 address layout."""
+    word: the oracle's weights from the 13 + 11 address layout
+    (`weights_admitted` as there: shapes only, the values admitted at load)."""
     var qw = nh * hd
     var kw = nkv * hd
     var w_gate = List[Float32]()
@@ -89,6 +91,7 @@ def _transformer_weights_from(
         _opt_read(a[21], it, opts.has_gate_bias(), "gate_proj.bias", what),
         _opt_read(a[22], hd, opts.qk_norm, "q_norm.weight", what),
         _opt_read(a[23], hd, opts.qk_norm, "k_norm.weight", what),
+        weights_admitted=weights_admitted,
     )
 
 
@@ -110,14 +113,16 @@ def _write(addr: Int, values: List[Float32], n: Int) raises:
 def _run_forward(
     a: List[Int], b: Int, l: Int, dm: Int, nh: Int, nkv: Int, hd: Int,
     it: Int, smax: Int, s0: Int, window: Int, opts: BlockOptions,
-    parts: Int = 0,
+    parts: Int = 0, weights_admitted: Bool = False,
 ) raises -> Int:
     """`a` is the device binding's thirteen: x, the nine weights, k_cache,
     v_cache, y_out, then the eleven optional addresses (zeros when
     absent). The caches are read at entry and written back. `parts` is the
     block's parts mask (core/numeric_profile_parts.mojo; 0 = fp32_v1, the
     default, unchanged), under the host sabotage arms
-    (core/numeric_profile_parts_sabotage.mojo)."""
+    (core/numeric_profile_parts_sabotage.mojo). `weights_admitted`: the C
+    member admitted the weight bytes at their load (HOST_WEIGHTS_ADMITTED_OP_BIT,
+    transformer/neural_entry_table.mojo): no value pass over them per call."""
     if b <= 0 or l <= 0:
         raise Error("transformer: B and L must be positive")
     if smax <= 0:
@@ -128,7 +133,7 @@ def _run_forward(
         raise Error("transformer: d_model, n_heads, n_kv_heads, head_dim and intermediate must be positive")
     var qw = nh * hd
     var kw = nkv * hd
-    var w = _transformer_weights_from(a, dm, nh, nkv, hd, it, smax, opts, String("transformer"))
+    var w = _transformer_weights_from(a, dm, nh, nkv, hd, it, smax, opts, String("transformer"), weights_admitted)
     var cap = smax
     if window > 0:
         cap = window

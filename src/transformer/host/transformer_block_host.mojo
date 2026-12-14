@@ -49,6 +49,7 @@ from transformer.checks.transformer_oracle import (
     build_rope_table,
     build_rope_table_opts,
     refuse_bad_weights,
+    refuse_bad_weight_shapes,
     transformer_block_oracle,
 )
 # lane/block-options (2026-09-17): the options record the bindings decode
@@ -67,11 +68,14 @@ def transformer_host_weights(
     var norm1_w: List[Float32], var norm2_w: List[Float32], var w_q: List[Float32],
     var w_k: List[Float32], var w_v: List[Float32], var w_o: List[Float32],
     var w_gate: List[Float32], var w_up: List[Float32], var w_down: List[Float32],
+    weights_admitted: Bool = False,
 ) raises -> TransformerWeights:
     """The oracle's weight struct from the nine buffers in the device
     binding's address order (input_layernorm, post_attention_layernorm,
     q, k, v, o, gate, up, down). Refuses a non-finite weight by name, as
-    the device path does at upload (DEVIATION 1875)."""
+    the device path does at upload (DEVIATION 1875). `weights_admitted`:
+    the caller ran that value pass on these bytes already (the C member's
+    `_host_admit`, once per load); the shapes are still refused."""
     var dims = TransformerDims(dm, nh, nkv, hd, it, rope_positions)
     dims.validate()
     var w = TransformerWeights(dims)
@@ -84,7 +88,10 @@ def transformer_host_weights(
     w.w_gate = w_gate^
     w.w_up = w_up^
     w.w_down = w_down^
-    refuse_bad_weights(w)
+    if weights_admitted:
+        refuse_bad_weight_shapes(w)
+    else:
+        refuse_bad_weights(w)
     return w^
 
 
@@ -98,6 +105,7 @@ def transformer_host_weights_opts(
     var b_o: List[Float32], var norm1_b: List[Float32], var norm2_b: List[Float32],
     var b_up: List[Float32], var b_down: List[Float32], var b_gate: List[Float32],
     var qn_w: List[Float32], var kn_w: List[Float32],
+    weights_admitted: Bool = False,
 ) raises -> TransformerWeights:
     """`transformer_host_weights` with the options record and the eleven
     optional tensors in the addrs-tail order (q_proj.bias, k_proj.bias,
@@ -105,7 +113,8 @@ def transformer_host_weights_opts(
     post_attention_layernorm.bias, up_proj.bias, down_proj.bias,
     gate_proj.bias, q_norm.weight, k_norm.weight); an absent tensor is an
     EMPTY list and `w_gate` is empty under an ungated MLP.
-    `refuse_bad_weights` refuses every presence/flag mismatch by name."""
+    `refuse_bad_weights` refuses every presence/flag mismatch by name;
+    `weights_admitted` as `transformer_host_weights`."""
     var dims = TransformerDims(dm, nh, nkv, hd, it, rope_positions)
     dims.validate()
     var w = TransformerWeights(dims)
@@ -130,7 +139,10 @@ def transformer_host_weights_opts(
     w.b_gate = b_gate^
     w.qn_w = qn_w^
     w.kn_w = kn_w^
-    refuse_bad_weights(w)
+    if weights_admitted:
+        refuse_bad_weight_shapes(w)
+    else:
+        refuse_bad_weights(w)
     return w^
 
 
@@ -215,7 +227,11 @@ def transformer_host_forward(
     # mask (core/numeric_profile_parts.mojo): each set projection bit and the
     # attn_scores bit on gemm.int15i64.v1's host oracle, every other product
     # and P.V on fp32. 0 is fp32_v1, the default call, unchanged.
-    var st = transformer_block_oracle(w, x, b, l, cache, rope, ScorePlant.none(), parts)
+    # lane w80-xfmr: `w` is a `transformer_host_weights*` struct (every caller of
+    # this function builds it so), whose constructor refused its values or whose
+    # values the C member admitted at their load: the oracle checks shapes only
+    # (was a second full pass over every weight per forward).
+    var st = transformer_block_oracle(w, x, b, l, cache, rope, ScorePlant.none(), parts, weights_admitted=True)
     var out = TransformerHostForward()
     out.y = st.residual2_out.copy()
     out.cached_tokens = cache.used
@@ -277,7 +293,8 @@ def transformer_host_backward(
     var dims = w.dims.copy()
     var rope = build_rope_table(dims)
     var cache = TransformerKVCache(b, dims, l, window)
-    var fwd = transformer_block_oracle(w, x, b, l, cache, rope, ScorePlant.none())
+    # lane w80-xfmr: `w` from `transformer_host_weights` (refused or admitted), as the forward above
+    var fwd = transformer_block_oracle(w, x, b, l, cache, rope, ScorePlant.none(), weights_admitted=True)
     var bwd = transformer_block_backward_oracle(w, fwd, d_out, b, l, 0, rope, window)
     var out = List[List[Float32]]()
     out.append(bwd.d_x.copy())

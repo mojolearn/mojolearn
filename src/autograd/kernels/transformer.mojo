@@ -2022,10 +2022,10 @@ struct LlamaBackwardStages(Movable):
         them on demand (`ensure_backward_attention_capacity`)."""
         dims.validate()
         if b <= 0 or l <= 0:
-            raise Error("llama backward: stages need B > 0 and L > 0")
+            raise Error("transformer backward: stages need B > 0 and L > 0")
         if s_max < l:
             raise Error(
-                String("llama backward: s_max ")
+                String("transformer backward: s_max ")
                 + String(s_max)
                 + " is smaller than L "
                 + String(l)
@@ -2221,7 +2221,7 @@ def backward_stage_tag(i: Int) raises -> String:
     if i == 36:
         return String("bwd.d_x")
     raise Error(
-        String("llama backward: no stage ")
+        String("transformer backward: no stage ")
         + String(i)
         + " (there are "
         + String(BWD_STAGE_COUNT)
@@ -3111,15 +3111,17 @@ def bwd_refuse_nonfinite_d_out(ctx: DeviceContext, mut d_out: DeviceBuffer[DType
         var bad_view = d_out.create_sub_buffer[DType.float32](bad, 1)
         var bad_value = _download(ctx, bad_view, 1)
         var au = bitcast[DType.uint32](bad_value[0]) & UInt32(0x7FFFFFFF)
+        # lane w80-xfmr: the host column's words (transformer_backward_oracle.mojo `refuse_nonfinite("d_residual2")`),
+        # character for character (was the "llama backward" prefix)
         if au > UInt32(0x7F800000):
             raise Error(
-                String("llama backward: NaN in d_residual2 at flat index ")
+                String("transformer: NaN in d_residual2 at flat index ")
                 + String(bad)
                 + " REFUSED (row 39: NaN payloads are vendor-shaped; no"
                 + " stage may record one)"
             )
         raise Error(
-            String("llama backward: infinity in d_residual2 at flat index ")
+            String("transformer: infinity in d_residual2 at flat index ")
             + String(bad)
             + " REFUSED (row 39)"
         )

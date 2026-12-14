@@ -15,7 +15,9 @@ allocate_state / decode_session make (core/member_state_ops.mojo `member_state_o
   check_surface_refusals     float64 X named; a 2-D X; another d_model; a multi-token step; step without a state; a
                              float64 weight named; a transposed k_proj named; a missing weight; n_heads 3; a state of
                              another batch size; a step past capacity; max_tokens past the 8192 ceiling; a NaN in X
-                             named hidden_states; a NaN weight named (load, then the forward refuses it)
+                             named hidden_states; a NaN weight named (load, then the forward refuses it); a NaN
+                             weight loaded into a block that ran clean refused at every later forward, and a clean
+                             reload served (the once-per-load scan runs again after a load)
   check_state_and_session    forward with a state then token steps == the whole forward and the stateless forward;
                              cached_tokens after each call; keys() / values() shapes; a decode session's forward +
                              steps == the block's forward (also under the options record), its steps each equal to a
@@ -158,7 +160,8 @@ def check_surface_refusals() raises:
             _ = pc_call(h, String("forward"), xn, 1, 2 * _DM, 2, Kw(), b3)
         except error:
             said = String(error)
-        refused_with(said, "hidden_states", "a NaN in X")
+        # lane w80-xfmr: the whole prefix, so a column that refuses in other words ("llama: " on a GPU column) fails
+        refused_with(said, "transformer: NaN in hidden_states", "a NaN in X")
     finally:
         pb_free(h)
     # a float64 weight, a transposed k_proj, a missing weight, n_heads 3, a NaN weight
@@ -195,9 +198,10 @@ def check_surface_refusals() raises:
     refused_with(_tb_refusal(three, _tb_weights(True, False, False, False, False, False)), "n_heads",
                  "n_heads 3 on d_model 32")
     # The old test (test_transformer_hd128 at 216b2387dc: `block.set_params(weights=bad); block.forward(x)` inside one
-    # try) takes the refusal from either step, and the product refuses a non-finite weight where the column binds it:
-    # the CPU column at every forward (transformer_host_binding_impl `_host_weights_from` -> `refuse_bad_weights`),
-    # a GPU column when the attention entry builds its LlamaDeviceWeights (`_validate_finite`) at the first forward.
+    # try) takes the refusal from either step, and the product refuses a non-finite weight where the column binds it,
+    # once per load: the CPU column at the first use after the load (mamba/nn_block_member.mojo `_host_admit`; lane
+    # w80-xfmr, it was every forward), a GPU column when the attention entry builds its LlamaDeviceWeights
+    # (`_validate_finite`) at the first run after the weight key changes. Both in one text.
     # load_state_dict copies the weights unjudged on both columns (mamba/nn_block_member.mojo `_load_from`), as the
     # old door did (bindings/causal_lm_construct_door.mojo `_model_block` at 216b2387dc). So: load, then forward once.
     var nw = _tb_weights(True, False, False, False, False, False)
@@ -211,7 +215,33 @@ def check_surface_refusals() raises:
             said_nw = String(error)
         finally:
             pb_free(hn)
-    refused_with(said_nw, "NaN in q_proj.weight", "a NaN in q_proj.weight")
+    refused_with(said_nw, "transformer: NaN in q_proj.weight", "a NaN in q_proj.weight")
+    # lane w80-xfmr (FOLLOWUPS w62-xfmr-weight-nan): a scan done once per load must run AGAIN after the weights change.
+    # A block that forwarded clean (its weights admitted), then loads a NaN q_proj.weight, refuses its next forward and
+    # every one after it; loaded clean again, it forwards. Fails on a column that keeps the first admission (or the
+    # first device copy) across a load. The NaN set is loaded twice with no forward between: the second load's lists
+    # may take the addresses the clean forward's device copy was keyed by (the first load freed them), which an
+    # address-only key would take for unchanged weights. Both columns (`native-check: cpu gpu`).
+    var hr = 0
+    accepted(_tb_build(_tb_kw(), _tb_weights(True, False, False, False, False, False), hr), "the default block")
+    try:
+        _ = _forward(hr, _x(1, 2, 7), 1, 2, Kw())
+        var bad = _tb_weights(True, False, False, False, False, False)
+        bad.slots[_Q][5] = Float32(nan[DType.float64]())
+        accepted(_load_block(hr, bad), "load_state_dict of a NaN q_proj.weight (copied unjudged)")
+        accepted(_load_block(hr, bad), "the same NaN q_proj.weight loaded again")
+        for k in range(2):  # small-loop(the first forward after the load, then the next one)
+            var said_rl = String("")
+            try:
+                _ = _forward(hr, _x(1, 2, 7), 1, 2, Kw())
+            except error:
+                said_rl = String(error)
+            refused_with(said_rl, "transformer: NaN in q_proj.weight",
+                         "forward " + String(k + 1) + " after a NaN q_proj.weight was loaded into a block that ran")
+        accepted(_load_block(hr, _tb_weights(True, False, False, False, False, False)), "the clean weights loaded back")
+        require(all_finite(_forward(hr, _x(1, 2, 7), 1, 2, Kw())), "the forward after the clean reload is not finite")
+    finally:
+        pb_free(hr)
 
 
 def check_state_and_session() raises:

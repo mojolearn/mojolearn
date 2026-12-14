@@ -86,10 +86,13 @@ def _opt_read(addr: Int, n: Int, on: Bool, name: String, what: String) raises ->
 def _host_weights_from(
     a: List[Int], dm: Int, nh: Int, nkv: Int, hd: Int, it: Int,
     rope_positions: Int, opts: BlockOptions, what: String,
+    weights_admitted: Bool = False,
 ) raises -> TransformerWeights:
     """The oracle's weight struct from the 13 + 11 address layout under the
     record: the nine (the gate only when the MLP is gated) and the eleven
-    optional tensors, each read at its length or left empty."""
+    optional tensors, each read at its length or left empty.
+    `weights_admitted`: the caller (the C member, `_host_admit`) ran the
+    value refusal on these bytes once at their load; shapes only here."""
     var qw = nh * hd
     var kw = nkv * hd
     var w_gate = List[Float32]()
@@ -115,6 +118,7 @@ def _host_weights_from(
         _opt_read(a[21], it, opts.has_gate_bias(), "gate_proj.bias", what),
         _opt_read(a[22], hd, opts.qk_norm, "q_norm.weight", what),
         _opt_read(a[23], hd, opts.qk_norm, "k_norm.weight", what),
+        weights_admitted=weights_admitted,
     )
 
 
@@ -154,7 +158,7 @@ def _run_decode_steps(
 def _run_forward(
     a: List[Int], b: Int, l: Int, dm: Int, nh: Int, nkv: Int, hd: Int,
     it: Int, smax: Int, s0: Int, window: Int, carried: Bool,
-    opts: BlockOptions,
+    opts: BlockOptions, weights_admitted: Bool = False,
 ) raises -> Int:
     """`a` is the device binding's thirteen: x, the nine weights, k_cache,
     v_cache, y_out, then the eleven optional addresses (zeros when absent).
@@ -162,7 +166,9 @@ def _run_forward(
     fresh prefill). `opts` is the record from the params tail (the default
     record when no tail was sent; `TransformerWeights` at the default
     record with every optional list empty is exactly what
-    `transformer_host_weights` built before this lane)."""
+    `transformer_host_weights` built before this lane). `weights_admitted`:
+    the C member admitted these weight bytes at their load (the entry's
+    HOST_WEIGHTS_ADMITTED_OP_BIT), so no value pass over them per call."""
     if b <= 0 or l <= 0:
         raise Error("transformer: B and L must be positive")
     if smax <= 0:
@@ -171,7 +177,7 @@ def _run_forward(
         raise Error("transformer: window must be >= 0 (0 = full causal)")
     var qw = nh * hd
     var kw = nkv * hd
-    var w = _host_weights_from(a, dm, nh, nkv, hd, it, smax, opts, String("transformer"))
+    var w = _host_weights_from(a, dm, nh, nkv, hd, it, smax, opts, String("transformer"), weights_admitted)
     var cap = smax
     if window > 0:
         cap = window
@@ -198,11 +204,12 @@ def _run_forward(
 
 def _backward_run(
     a: List[Int], b: Int, l: Int, dm: Int, nh: Int, nkv: Int, hd: Int,
-    it: Int, window: Int,
+    it: Int, window: Int, weights_admitted: Bool = False,
 ) raises:
     """`transformer_backward`'s GIL-free half: read the weights, x and the
     output gradient, run the host VJP, write grad_x and the nine weight
-    gradients (`a` is the binding's 21 addresses)."""
+    gradients (`a` is the binding's 21 addresses). `weights_admitted` as
+    `_run_forward`'s."""
     var qw = nh * hd
     var kw = nkv * hd
     var w = transformer_host_weights(
@@ -210,6 +217,7 @@ def _backward_run(
         read_f32(a[1], dm), read_f32(a[2], dm), read_f32(a[3], qw * dm),
         read_f32(a[4], kw * dm), read_f32(a[5], kw * dm), read_f32(a[6], dm * qw),
         read_f32(a[7], it * dm), read_f32(a[8], it * dm), read_f32(a[9], dm * it),
+        weights_admitted=weights_admitted,
     )
     var x = read_f32(a[0], b * l * dm)
     var d_out = read_f32(a[10], b * l * dm)

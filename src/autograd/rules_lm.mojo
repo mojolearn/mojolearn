@@ -468,10 +468,10 @@ def byte_backward_autograd(
     for k in range(n_layers):  # driver-loop: over decoder layers
         # the hand path's per-layer refusals that need no device read
         if bsts[k].b != b or bsts[k].l != l:
-            raise Error("llama backward: the stage buffers do not match (B, L)")
+            raise Error("transformer backward: the stage buffers do not match (B, L)")
         var s = llama_key_span(0, l, fwds[k].window)
         if s > bsts[k].s_max:
-            raise Error(String("llama backward: pos0 + L = ") + String(s) + " exceeds the allocated s_max " + String(bsts[k].s_max))
+            raise Error(String("transformer backward: pos0 + L = ") + String(s) + " exceeds the allocated s_max " + String(bsts[k].s_max))
     if len(d_h) != m * dm or len(x) < m * dm:
         raise Error("byte LM backward (autograd): d_h and the block input must hold [B, L, d_model]")
     if len(ce_ones) < 1:
@@ -536,7 +536,7 @@ def byte_backward_autograd(
         var bad = scans[i].result_after_sync()
         if bad >= 0:
             raise Error(
-                String("llama backward: NaN or infinity in d_residual2 of block ") + String(scan_layers[i])
+                String("transformer backward: NaN or infinity in d_residual2 of block ") + String(scan_layers[i])
                 + " at flat index " + String(bad) + " REFUSED"
             )
     if raised:

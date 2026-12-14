@@ -214,7 +214,8 @@ def byte_host_gradient(params: List[Float32], ids: List[Int32],
     for layer in range(config.n_layers):
         weights.append(byte_host_block_weights(params, offsets, layer, dims))
         var cache = TransformerKVCache(b, dims, l, 0)
-        var st = transformer_block_oracle(weights[layer], x, b, l, cache, rope, ScorePlant.none())
+        # lane w80-xfmr: `byte_host_block_weights` refused these values; the oracle checks shapes only
+        var st = transformer_block_oracle(weights[layer], x, b, l, cache, rope, ScorePlant.none(), weights_admitted=True)
         x = st.residual2_out.copy()
         saved.append(st^)
 

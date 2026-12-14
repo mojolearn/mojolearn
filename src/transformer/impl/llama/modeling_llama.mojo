@@ -849,7 +849,7 @@ def _plant_bits(
         return
     if len(plant_idx) != len(plant_bits):
         raise Error(
-            String("llama: the score plant has ")
+            String("transformer: the score plant has ")
             + String(len(plant_idx))
             + " indices and "
             + String(len(plant_bits))
@@ -868,7 +868,7 @@ def _plant_bits(
         var j = plant_idx[i]
         if j < 0 or j >= count:
             raise Error(
-                String("llama: score plant index ")
+                String("transformer: score plant index ")
                 + String(j)
                 + " is outside the "
                 + String(count)
@@ -930,14 +930,14 @@ struct LlamaDims(Copyable, Movable):
         """Contract section 3's divisibility rules, REFUSED BY NAME rather
         than silently truncated."""
         if self.d_model <= 0:
-            raise Error("llama: d_model must be positive")
+            raise Error("transformer: d_model must be positive")
         if self.intermediate <= 0:
-            raise Error("llama: intermediate_size must be positive")
+            raise Error("transformer: intermediate_size must be positive")
         if self.n_heads <= 0 or self.n_kv <= 0 or self.head_dim <= 0:
-            raise Error("llama: n_heads, n_kv_heads and head_dim must be > 0")
+            raise Error("transformer: n_heads, n_kv_heads and head_dim must be > 0")
         if self.d_model != self.n_heads * self.head_dim:
             raise Error(
-                String("llama: d_model must equal n_heads*head_dim, got ")
+                String("transformer: d_model must equal n_heads*head_dim, got ")
                 + String(self.d_model)
                 + " vs "
                 + String(self.n_heads)
@@ -946,14 +946,14 @@ struct LlamaDims(Copyable, Movable):
             )
         if self.n_heads % self.n_kv != 0:
             raise Error(
-                String("llama: n_heads % n_kv_heads must be 0, got ")
+                String("transformer: n_heads % n_kv_heads must be 0, got ")
                 + String(self.n_heads)
                 + " % "
                 + String(self.n_kv)
             )
         if self.head_dim % 2 != 0:
             raise Error(
-                String("llama: head_dim must be even (RoPE pairs halves),")
+                String("transformer: head_dim must be even (RoPE pairs halves),")
                 + " got "
                 + String(self.head_dim)
             )
@@ -966,7 +966,7 @@ def _expect_len(name: String, got: Int, want: Int) raises:
     weight."""
     if got != want:
         raise Error(
-            String("llama: ")
+            String("transformer: ")
             + name
             + " has "
             + String(got)
@@ -1563,7 +1563,7 @@ def _expect_proj(
     if w15.on(which):
         if got > 1:
             raise Error(
-                String("llama: ") + name + " computes under fixed15_v1 (its planes are the weight) and was "
+                String("transformer: ") + name + " computes under fixed15_v1 (its planes are the weight) and was "
                 + "also handed " + String(got) + " float32 values; pass a placeholder"
             )
     else:
@@ -1577,7 +1577,7 @@ def _expect_optional(name: String, got: Int, want: Int, on: Bool) raises:
     if on:
         if got != want:
             raise Error(
-                String("llama: ")
+                String("transformer: ")
                 + name
                 + " is required by its option and has "
                 + String(got)
@@ -1586,7 +1586,7 @@ def _expect_optional(name: String, got: Int, want: Int, on: Bool) raises:
             )
     elif got > 1:
         raise Error(
-            String("llama: ")
+            String("transformer: ")
             + name
             + " is present ("
             + String(got)
@@ -1670,14 +1670,14 @@ struct LlamaKVCache(Movable):
         which is where it can be, since it depends on the inverse
         frequencies and not on the position alone."""
         if b <= 0:
-            raise Error("llama: KV cache needs B > 0")
+            raise Error("transformer: KV cache needs B > 0")
         if s_max <= 0:
-            raise Error("llama: KV cache needs s_max > 0")
+            raise Error("transformer: KV cache needs s_max > 0")
         if window < 0:
-            raise Error("llama: KV cache window must be >= 0 (0 = full causal)")
+            raise Error("transformer: KV cache window must be >= 0 (0 = full causal)")
         if s_max > max_positions:
             raise Error(
-                String("llama: s_max ")
+                String("transformer: s_max ")
                 + String(s_max)
                 + " exceeds the absolute-position ceiling "
                 + String(max_positions)
@@ -1948,17 +1948,17 @@ struct LlamaDeviceStages(Movable):
         never wrong, only late."""
         dims.validate()
         if b <= 0 or l <= 0:
-            raise Error("llama: stages need B > 0 and L > 0")
+            raise Error("transformer: stages need B > 0 and L > 0")
         if s_max < l:
             raise Error(
-                String("llama: s_max ")
+                String("transformer: s_max ")
                 + String(s_max)
                 + " is smaller than L "
                 + String(l)
                 + "; the cache must hold at least one call's tokens"
             )
         if window < 0:
-            raise Error("llama: stages window must be >= 0 (0 = full causal)")
+            raise Error("transformer: stages window must be >= 0 (0 = full causal)")
         self.gemm_workspace = GemmWorkspace(ctx)
         self.int15 = None
         self.int15_on = False
@@ -2478,7 +2478,7 @@ def llama_norm(
         llama_rms_norm(ctx, sumsq, out_buf, x, weight, m, d_model, eps)
         return
     if has_bias and kind != NORM_LAYERNORM:
-        raise Error("llama: an RMSNorm carries no bias (norm_bias needs layernorm)")
+        raise Error("transformer: an RMSNorm carries no bias (norm_bias needs layernorm)")
     step_count_launch()
     ctx.enqueue_function[llama_norm_variant_kernel](
         sumsq.unsafe_ptr(),
@@ -2539,7 +2539,7 @@ def llama_rope_inv_freq_host(
     device flushes on load like every other operand (DEVIATION 1026).
     """
     if head_dim <= 0 or head_dim % 2 != 0:
-        raise Error("llama: rope needs an even positive head_dim")
+        raise Error("transformer: rope needs an even positive head_dim")
     var half = head_dim // 2
     var out = List[Float32]()
     for i in range(half):
@@ -2574,7 +2574,7 @@ def llama_rope_inv_freq_scaled_host(
     `attention_factor` is 1.0 for all three, so nothing scales cos or sin.
     """
     if rope_dim <= 0 or rope_dim % 2 != 0:
-        raise Error("llama: rope needs an even positive rope_dim")
+        raise Error("transformer: rope needs an even positive rope_dim")
     var half = rope_dim // 2
     var out = List[Float32]()
     var theta = opts.rope_theta
@@ -2626,7 +2626,7 @@ def llama_refuse_rope_angle_domain(
             worst_i = i
     if worst >= rope_angle_domain():
         raise Error(
-            String("llama: a rotary table of ")
+            String("transformer: a rotary table of ")
             + String(positions)
             + " positions puts the RoPE angle at column "
             + String(worst_i)
@@ -2751,10 +2751,10 @@ struct LlamaRopeTable(Movable):
         dims.validate()
         opts.validate(dims.head_dim)
         if p_max <= 0:
-            raise Error("llama: the rotary table needs p_max > 0")
+            raise Error("transformer: the rotary table needs p_max > 0")
         if p_max > opts.max_positions:
             raise Error(
-                String("llama: p_max ")
+                String("transformer: p_max ")
                 + String(p_max)
                 + " exceeds the absolute-position ceiling "
                 + String(opts.max_positions)
@@ -2913,7 +2913,7 @@ def apply_rotary_pos_emb(
     ASYNCHRONOUS."""
     if rope_dim <= 0 or rope_dim > head_dim or rope_dim % 2 != 0:
         raise Error(
-            String("llama: rope_dim ")
+            String("transformer: rope_dim ")
             + String(rope_dim)
             + " must be even and in (0, head_dim="
             + String(head_dim)
@@ -3908,7 +3908,7 @@ def _refuse_nonfinite_named_host(name: String, values: List[Float32]) raises:
         var au = bitcast[DType.uint32](values[i]) & UInt32(0x7FFFFFFF)
         if au > UInt32(0x7F800000):
             raise Error(
-                String("llama: NaN in ")
+                String("transformer: NaN in ")
                 + name
                 + " at flat index "
                 + String(i)
@@ -3917,7 +3917,7 @@ def _refuse_nonfinite_named_host(name: String, values: List[Float32]) raises:
             )
         if au == UInt32(0x7F800000):
             raise Error(
-                String("llama: infinity in ")
+                String("transformer: infinity in ")
                 + name
                 + " at flat index "
                 + String(i)
@@ -3960,20 +3960,22 @@ def _refuse_nonfinite_at(
     var au = bitcast[DType.uint32](v) & UInt32(0x7FFFFFFF)
     if au > UInt32(0x7F800000):
         raise Error(
-            String("llama: NaN in ")
+            String("transformer: NaN in ")
             + name
             + " at flat index "
             + String(idx)
             + " REFUSED (row 39: NaN payloads are vendor-shaped;"
             + " no stage may record one)"
         )
+    # lane w80-xfmr: the host column's words (transformer_oracle.mojo `refuse_nonfinite`) and this file's host-list
+    # form above, character for character; this tail said "(row 39: an infinity in an input is a computed NaN one
+    # seam later)", so an infinity was refused in other words on a GPU column than on the CPU column.
     raise Error(
-        String("llama: infinity in ")
+        String("transformer: infinity in ")
         + name
         + " at flat index "
         + String(idx)
-        + " REFUSED (row 39: an infinity in an input is a computed"
-        + " NaN one seam later)"
+        + " REFUSED (row 39)"
     )
 
 
@@ -5069,10 +5071,10 @@ def llama_kv_cache_rewind(
     must outlive the queue. `kv.s` becomes `s_to`. A ring (`window > 0`) is not append-only and is not handled here
     (the loop shadows it whole)."""
     if kv.window != 0:
-        raise Error("llama: a windowed KV cache is not rewound (the loop shadows it)")
+        raise Error("transformer: a windowed KV cache is not rewound (the loop shadows it)")
     if s_to < 0 or s_to > kv.s:
         raise Error(
-            String("llama: KV cache rewind to ") + String(s_to) + " from " + String(kv.s) + " used positions"
+            String("transformer: KV cache rewind to ") + String(s_to) + " from " + String(kv.s) + " used positions"
         )
     if s_to == kv.s:
         return
@@ -5086,7 +5088,7 @@ def llama_kv_cache_rewind(
         kv.wm_reset()
     var n = kv.b * kv.n_kv * kv.s * kv.head_dim
     if n > len(scratch_k) or n > len(scratch_v):
-        raise Error("llama: KV cache rewind: the scratch holds a shorter cache span")
+        raise Error("transformer: KV cache rewind: the scratch holds a shorter cache span")
     step_count_launch()
     ctx.enqueue_function[kv_rewind2_kernel](
         scratch_k.unsafe_ptr(),
