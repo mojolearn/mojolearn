@@ -19,10 +19,12 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 func stubCall(t *testing.T, path string, arrays []fnArray, opts ...Option) Outputs {
@@ -588,5 +590,124 @@ func TestStubFormsARefusedSetParamsLeavesTheState(t *testing.T) {
 	}
 	if v, err := m.Param("n_clusters"); err != nil || v != int64(5) {
 		t.Errorf("n_clusters %v, %v", v, err)
+	}
+}
+
+// TestStubFormsTheAdaptersOwnPacking: what the adapter builds itself, before any call (moved from the deleted
+// runtime_test.go, which ran over the real library only): THE LENT RULE (MOJOLEARN_VALUE_LENT 256: every float64 ARRAY
+// value is lent and pinned with a pin of its own, a TEXT or INTEGERS value is not, a name given twice lends the last
+// only, another holder pins under its own pin), a CSR as ONE descriptor of three pinned buffers (MOJOLEARN_LAYOUT_SPARSE
+// 1024) and a CSR of too few row pointers refused, a list's None item sent as no array, WriteFile leaving no cut file
+// when it fails, and models dropped unreachable freed once each by their finalizers.
+func TestStubFormsTheAdaptersOwnPacking(t *testing.T) {
+	const lentBit = 256
+	big := make([]float64, 64)
+	keys := []string{"a", "b", "c", "d"}
+	values := []Value{VectorValue(big), Str("x"), Integers(4, 5), VectorValue([]float64{1, 2, 3})}
+	p, err := pack(keys, values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.free()
+	lent := lend(p, keys, values)
+	if int64(p.kinds[0])&lentBit == 0 || int64(p.kinds[1])&lentBit != 0 || int64(p.kinds[2])&lentBit != 0 ||
+		int64(p.kinds[3])&lentBit == 0 {
+		t.Errorf("kinds %v; want a and d lent, b and c not", p.kinds)
+	}
+	if len(lent) != 2 || lent["a"] == nil || &lent["a"].value.tuple[0] != &big[0] {
+		t.Fatalf("lent %v; want a and d, the caller's own slices", lent)
+	}
+	held := pinLent(nil, lent, "nested:")
+	if len(held) != 2 || held["nested:a"] == nil || held["nested:a"].pin == lent["a"].pin {
+		t.Errorf("pinLent %v; want its own pin per value under the prefix", held)
+	}
+	unpinAll(held)
+	unpinAll(lent)
+	twice := []string{"a", "a"}
+	again := []Value{VectorValue(make([]float64, 64)), VectorValue(make([]float64, 64))}
+	q, err := pack(twice, again)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.free()
+	l2 := lend(q, twice, again)
+	if int64(q.kinds[0])&lentBit != 0 || int64(q.kinds[1])&lentBit == 0 || len(l2) != 1 || l2["a"].index != 1 {
+		t.Errorf("a name given twice: kinds %v, lent %v; want only the last lent", q.kinds, l2)
+	}
+	unpinAll(l2)
+
+	s := &CSR{Rows: 2, Cols: 3, Indptr: []int64{0, 1, 3}, Indices: []int64{2, 0, 1}, Data: []float64{1, 2, 3}}
+	v, err := viewOf(s)
+	if err != nil || v.rows != 2 || v.cols != 3 || v.dtype != 1024 || len(v.pins) != 3 || v.ptr == nil {
+		t.Errorf("a 2 x 3 CSR's view: %+v, %v; want dtype MOJOLEARN_LAYOUT_SPARSE (1024) and three pinned buffers", v, err)
+	}
+	if _, err := viewOf(&CSR{Rows: 3, Cols: 3, Indptr: []int64{0, 1}, Indices: []int64{0}}); err == nil {
+		t.Errorf("a CSR of 3 rows and 2 row pointers was admitted")
+	}
+
+	got := appendNamed(nil, "arrays", []NamedArray{{"", Vector([]float64{1, 2})}, {"b", nil}}, rankAsGiven)
+	got = appendList(got, "coeffs", []Array{nil}, rankAsGiven)
+	if len(got) != 3 || got[0].name != "arrays" || got[1].name != "arrays.b" || got[2].name != "coeffs" {
+		t.Fatalf("keys %v", got)
+	}
+	for _, k := range []int{1, 2} {
+		v, err := viewOf(got[k].array)
+		if err != nil || v.absent || v.ptr != nil || len(v.extents) != 0 || !v.tensor {
+			t.Errorf("item %d: a None item must be sent as no array of rank 0, got %+v (%v)", k, v, err)
+		}
+	}
+
+	m, err := newModel("KMeans", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Release()
+	dir := t.TempDir()
+	taken := filepath.Join(dir, "taken")
+	if err := os.Mkdir(taken, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(taken, "keep"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.WriteFile(taken); err == nil {
+		t.Errorf("WriteFile over a directory succeeded")
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "taken" || !entries[0].IsDir() {
+		t.Errorf("after a failed WriteFile the directory holds %d entries; want only the directory \"taken\"", len(entries))
+	}
+	path := filepath.Join(dir, "km.mojolearn")
+	if err := m.WriteFile(path); err != nil {
+		t.Fatal(err)
+	}
+	back, err := loadModelFile("", path)
+	if err != nil {
+		t.Fatalf("the written file does not load: %v", err)
+	}
+	_ = back.Release()
+
+	live, doubles := stubCounts(t)
+	// driver-loop: over the models the finalizer check drops
+	for i := 0; i < 200; i++ {
+		if _, err := newModel("StandardScaler", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runtime.GC()
+	runtime.GC()
+	// (a finalizer runs on its own goroutine after the collection: wait for the count, a bounded number of rounds)
+	for k := 0; k < 50; k++ {
+		if l, _ := stubCounts(t); l <= live {
+			break
+		}
+		runtime.GC()
+		time.Sleep(10 * time.Millisecond)
+	}
+	if l, d := stubCounts(t); l != live || d != doubles {
+		t.Errorf("after 200 dropped models: live %d (was %d), double frees %d (was %d)", l, live, d, doubles)
 	}
 }
