@@ -1924,6 +1924,28 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
             if (TYPEOF(VECTOR_ELT(out, k)) == STRSXP) continue;  /* caller's model */
             /* thin6-g2 (thin6-core M3): a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL, value word 0 / 1: R's
              * logical by that dtype word (model.R's "bools" map of the manifest's list is deleted) */
+            if (sdtypes[k] == MOJOLEARN_DTYPE_I64 && result != 0 &&
+                (x >= 9007199254740992.0 || x <= -9007199254740992.0)) {
+                /* an int64 scalar past 2^53 (a state handle, (generation << 32) | slot, of a function's
+                 * "handle_family" output) has no exact double: answered as the RESULT field's exact int64 word, 8 raw
+                 * bytes of class "mojolearn_int64", which R/model.R `.ml_function_forms` adopts (ml_adopt_state reads
+                 * it). From the directory read once per call; a scalar a double holds exactly keeps its double. */
+                int exact = 0;
+                for (int64_t i = 0; i < d.count && !exact; i++) {
+                    const int64_t *w = d.words + ML_FW * i;
+                    if (strcmp(ml_dir_name(&d, i), oname[k]) != 0 || w[1] != MOJOLEARN_DTYPE_I64 || w[2] != 0 ||
+                        w[11] != 8 || w[12] == 0) {
+                        continue;
+                    }
+                    SEXP word = PROTECT(Rf_allocVector(RAWSXP, 8));
+                    memcpy(RAW(word), (const void *)(intptr_t)w[12], 8);
+                    Rf_setAttrib(word, R_ClassSymbol, Rf_mkString("mojolearn_int64"));
+                    SET_VECTOR_ELT(out, (R_xlen_t)k, word);
+                    UNPROTECT(1);
+                    exact = 1;
+                }
+                if (exact) continue;
+            }
             if (sdtypes[k] == MOJOLEARN_DTYPE_BOOL) SET_VECTOR_ELT(out, (R_xlen_t)k, Rf_ScalarLogical(x != 0.0));
             else if (sdtypes[k] >= 0) SET_VECTOR_ELT(out, (R_xlen_t)k, Rf_ScalarReal(x)); /* absent: NULL */
             continue;
@@ -3642,9 +3664,16 @@ static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator) {
 }
 
 /* lane wire-gen (ABI 13, A3.5): a NEW state a function answered as a "state" output (its family and handle: two
- * int64 words, read as doubles by R/model.R), adopted under `estimator` (its class). */
+ * int64 words, read as doubles by R/model.R), adopted under `estimator` (its class). A handle past 2^53 comes as its
+ * exact word, 8 raw bytes ("mojolearn_int64", the function call's scalar output form above). */
 SEXP ml_adopt_state(SEXP family, SEXP state, SEXP estimator) {
-    SEXP ptr = ml_adopt((int64_t)Rf_asReal(family), (int64_t)Rf_asReal(state), ml_string(estimator, "estimator"));
+    int64_t handle = 0;
+    if (TYPEOF(state) == RAWSXP && XLENGTH(state) == 8) {
+        memcpy(&handle, RAW(state), 8);
+    } else {
+        handle = (int64_t)Rf_asReal(state);
+    }
+    SEXP ptr = ml_adopt((int64_t)Rf_asReal(family), handle, ml_string(estimator, "estimator"));
     UNPROTECT(1);
     return ptr;
 }

@@ -2570,9 +2570,14 @@ print.mojolearn_float <- function(x, ...) {
       out[[k]] <- mine
       next
     }
+    hf <- info$handles[[k]]
+    if (inherits(h, "mojolearn_int64")) {
+      # a handle past 2^53: its exact int64 word (8 raw bytes; the glue's scalar output form), never a double
+      out[[k]] <- .ml_new_state_model(.Call(C_ml_adopt_state, hf$family, h, ""), NULL)
+      next
+    }
     if (!is.numeric(h) || length(h) == 0L) next
     h <- as.vector(h)[[1L]]
-    hf <- info$handles[[k]]
     if (h == 0) {
       out[k] <- list(NULL)
     } else {
