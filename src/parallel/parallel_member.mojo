@@ -77,6 +77,7 @@ from core.member_abi import (
 from core.sha256 import Sha256
 from core.member_host_door import MemberNamed, member_host_outputs, member_host_call, member_host_new_named, member_host_fit
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
+from core.member_host_surface import member_host_shape
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_ESTIMATOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_REGRESSOR,
@@ -416,7 +417,17 @@ def parallel_member_attach(state: Int, mut record: MemberSchemaRecord, keys: Lis
         holder[].estimators = _int_value(entry, "n_estimators", 100)
         _keep_snapshot(holder, entry)
         record.labels = entry[].record.labels.copy()
-        record.fitted_shape = entry[].record.fitted_shape.copy()
+        # lane w73-parallel-shape (GPU job nvc1-0003, parity_a tail4 row 22: n_features_in_ refused "no fitted-shape
+        # reading for the Parallel member family"): the Forest family reads its shape from its own SCALARS
+        # (core/member_host_surface.mojo `member_host_shape`; `member_host_shape_from_fit` False), so the door keeps
+        # none on the source's record and copying `record.fitted_shape` left this (from-fit) holder with none. Read the
+        # source's own shape, [features, outputs, classes], and keep it. One export view, once per construction
+        var source_shape = member_host_shape(entry[].plan, entry[].state, entry[].record.mask, entry[].record.kind,
+                                             entry[].record.fitted_shape)
+        var kept = List[Int](length=3, fill=0)
+        for k in range(3):  # small-loop(the three fitted-shape entries)
+            kept[k] = source_shape[k]
+        record.fitted_shape = kept^
         record.fitted = True
         return
     if kind == PAR_KIND_QUERIES:
