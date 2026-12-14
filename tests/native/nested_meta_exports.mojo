@@ -27,10 +27,15 @@ parallel (one per task), each on its own states.
       Each case fits one estimator by name and reads its n_features_in_ (3, the fixture's columns), then reads the same
       attribute on three fitted copies of it: (a) GridSearchCV(<estimator>, {<one parameter>: [<one value>]}, cv=2)'s
       best_estimator_, (b) CalibratedClassifierCV(<estimator>, cv=2)'s calibrated_classifiers_ (the two fitted bases;
-      classifiers only), (c) the model file of the fitted estimator loaded back. Every copy answers 3.
+      classifiers only), (c) the fitted estimator saved and loaded back: by its model file where the schema names one
+      (mojolearn_estimator_model_format, `Member.model_format`), else by its state blob (mojolearn_state_save /
+      mojolearn_state_load, what every class has; lane w97-shapes-check: GaussianNB has no model file, box job
+      cpc1-0020 "'GaussianNB' object has no attribute 'save'"). Every copy answers 3.
       case 0  SVC                       (a family whose shape is its last fit's: no block reading)
-      case 1  GaussianNB                (the same kind)
-      case 2  GaussianProcessRegressor  (the same kind; a regressor: no calibrated copy)
+      case 1  GaussianNB                (the same kind; no model file: the state blob)
+      case 2  GaussianProcessRegressor  (the same kind; a regressor: no calibrated copy; grid alpha [2^-20], one of
+                                        the two alphas an identical library takes: gaussian_process/host/gpr_oracle.mojo
+                                        `gpr_host_validate_alpha`; the grid's 1e-10 was refused at every fold, cpc1-0020)
       case 3  RandomForestClassifier(n_estimators=2, max_depth=2, random_state=0)  (reads its shape from its blocks)
       case 4  Pipeline([("scale", StandardScaler()), ("svc", SVC())]), grid {"svc__C": [1.0]}  (a meta-estimator: a
               kept shape)
@@ -38,11 +43,16 @@ parallel (one per task), each on its own states.
       (cases 0 to 2 refuse n_features_in_ on (a), cases 0 and 1 on (b)), or hand the search's best_estimator_ no shape
       in model_selection/meta_admit_search.mojo `_best_estimator` (cases 0 to 2 on (a)).
 
-    test_fingerprint_gp_copy_answers_bits (audit w80a-state, 2026-12-14)
+    test_fingerprint_gp_copy_answers_bits (audit w80a-state, 2026-12-14; reworked by lane w97-shapes-check)
       GaussianProcessClassifier(kernel=TanimotoKernel()) fitted on 12 packed uint8 rows of 2 bytes answers
-      n_features_in_ 16 (one feature a bit); GridSearchCV of it ({max_iter_predict: [100]}, cv=2) fitted on the same
-      rows: its best_estimator_ answers 16 too (the search's own shape counts the 2 packed columns). Fail-proof: drop
-      the fingerprint GP width in ensemble/meta_admit_result.mojo `meta_fitted_clone_shaped` (the copy answers 2).
+      n_features_in_ 16 (one feature a bit), and so does its fitted copy saved and loaded back (as (c) above: the GPC's
+      model file). GridSearchCV of it ({max_iter_predict: [100]}, cv=2) REFUSES the packed rows ("reads X as a dense
+      host float32 view": no META fit takes packed words, so no META shape in packed columns ever reaches a fitted
+      copy; the audit's width branch in ensemble/meta_admit_result.mojo `meta_fitted_clone_shaped` was removed for
+      that, recoverable at 1731864cc3). Should a META ever admit packed words, this case fails: restore that branch
+      with the admission. Fail-proof: the copy's 16 drops if the door keeps the packed width for a Tanimoto GP
+      (core/member_host_door.mojo, w31-pa) or the GPC file loses the fitted width (gaussian_process/
+      archive_member_gp.mojo `archive_load_gpc`, `load.fitted_shape`).
 
 The fixture: the conformance X (12 rows x 3, two groups around 0 and 10; its exact zeros are the imputer's holes),
 codes y the group (a regressor's y the group as a float).
@@ -53,7 +63,9 @@ from native.parity_b_common import (
     Kw, ResultArray, pb_new, pb_free, pb_fit, pb_fit_codes, pb_result, pb_attr_refusal, pb_fitted,
     pb_new0, pb_grid, pb_attr, pb_attr_state, pb_save, pb_load,  # lane w80-shapes
     pb_fit_labels_u8,  # audit w80a-state: packed fingerprint rows
+    pb_state_save, pb_state_load,  # lane w97-shapes-check: a class with no model file
 )
+from mojo_api.member import Member  # lane w97-shapes-check: the schema's model format (`Member.model_format`)
 from mojo_api.values import SchemaValue  # lane w80-shapes: the one-value grids
 from mojo_api.capi_extern import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
 
@@ -222,6 +234,23 @@ def _shape_made(c: Int, mut owned: List[Int]) raises -> Int:
     return made
 
 
+def _shape_class(c: Int) -> String:
+    """Case `c`'s class name, as made by `_shape_made` (the schema's name, which `Member.model_format` reads)."""
+    var names: List[String] = [String("SVC"), String("GaussianNB"), String("GaussianProcessRegressor"),
+                               String("RandomForestClassifier"), String("Pipeline")]
+    return names[c].copy()
+
+
+def _saved_and_loaded(handle: Int, class_name: String) raises -> Int:
+    """(lane w97-shapes-check) A fitted state `handle` of class `class_name` saved and loaded back as a NEW state the
+    caller frees: through its model file where the schema names a format for the class (mojolearn_estimator_model_format
+    not empty), else through its state blob, the form every class has (core/member_meta_archive.mojo
+    `meta_handover_bytes`: the walk, which carries the fitted shape). Decided from the schema, not by name."""
+    if Member.model_format(class_name).byte_length() > 0:
+        return pb_load(pb_save(handle))
+    return pb_state_load(pb_state_save(handle))
+
+
 def _shape_grid(c: Int, search: Int) raises:
     """The case's one-candidate grid: one parameter, one value (the search refits that candidate)."""
     var values = List[SchemaValue]()
@@ -234,7 +263,9 @@ def _shape_grid(c: Int, search: Int) raises:
         pb_grid(search, 0, String("var_smoothing"), values)
         return
     if c == 2:
-        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0e-10, String("")))
+        # lane w97-shapes-check: 2^-20 (float32 bits 0x35800000), the schema's default and one of the two alphas an
+        # identical library takes (gpr_oracle.mojo `gpr_host_validate_alpha`); the 1e-10 here was refused at every fold
+        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 9.5367431640625e-07, String("")))
         pb_grid(search, 0, String("alpha"), values)
         return
     values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
@@ -308,8 +339,8 @@ def _shape_case(c: Int) raises:
                 got = _features(pairs[p], label + " calibrated_classifiers_[" + String(p) + "]")
                 require(got == expect, label + " calibrated_classifiers_[" + String(p) + "]: n_features_in_ "
                         + String(got) + ", the original's " + String(expect))
-        # (c) the model file loaded back
-        var loaded = pb_load(pb_save(original))
+        # (c) saved and loaded back: the model file, or the state blob for a class with none
+        var loaded = _saved_and_loaded(original, _shape_class(c))
         made.append(loaded)
         got = _features(loaded, label + " loaded")
         require(got == expect, label + " loaded: n_features_in_ " + String(got) + ", the original's "
@@ -331,8 +362,8 @@ def test_fitted_copies_answer_their_shape() raises:
 
 
 def test_fingerprint_gp_copy_answers_bits() raises:
-    """A search's best_estimator_ of a Tanimoto GP on packed rows answers the bit count its original answers (module
-    note). One case: a single fit and a two-fold search, no case list to split."""
+    """A fitted copy of a Tanimoto GP on packed rows answers the bit count its original answers, and a search refuses
+    the packed rows (module note). One case: a single fit, its copy and a refused search fit, no case list to split."""
     var packed = List[UInt8](capacity=_ROWS * 2)
     var y = List[Float32](capacity=_ROWS)
     for r in range(_ROWS):  # small-loop(the fixture rows)
@@ -341,7 +372,7 @@ def test_fingerprint_gp_copy_answers_bits() raises:
         packed.append(UInt8(1 + r))  # a second byte that tells the rows apart (never all zero)
         y.append(Float32(group))
     var owned = List[Int]()  # the kernel and the estimators made by name
-    var made = List[Int]()  # the search and its copy
+    var made = List[Int]()  # the copy and the search
     try:
         var tanimoto = pb_new0(String("TanimotoKernel"))
         owned.append(tanimoto)
@@ -352,6 +383,12 @@ def test_fingerprint_gp_copy_answers_bits() raises:
         pb_fit_labels_u8(alone, packed, _ROWS, 2, y)
         var expect = _features(alone, String("GaussianProcessClassifier(TanimotoKernel)"))
         require(expect == 16, "a packed Tanimoto GP fit answers n_features_in_ " + String(expect) + ", not its 16 bits")
+        # lane w97-shapes-check: the fitted copy of the packed fit (saved and loaded back, as the shape cases' (c))
+        var copy = _saved_and_loaded(alone, String("GaussianProcessClassifier"))
+        made.append(copy)
+        var got = _features(copy, String("GaussianProcessClassifier(TanimotoKernel) loaded"))
+        require(got == expect, "the packed Tanimoto GP's loaded copy answers n_features_in_ " + String(got)
+                + ", the original's " + String(expect))
         var base_kw = Kw()
         base_kw.put_estimator(String("kernel"), tanimoto)
         var base = pb_new(String("GaussianProcessClassifier"), base_kw)
@@ -364,14 +401,19 @@ def test_fingerprint_gp_copy_answers_bits() raises:
         var values = List[SchemaValue]()
         values.append(SchemaValue(SCHEMA_VALUE_INT, 100.0, Int64(100), String("")))
         pb_grid(gs, 0, String("max_iter_predict"), values)
-        pb_fit_labels_u8(gs, packed, _ROWS, 2, y)
-        var best = pb_attr_state(gs, String("best_estimator_"), -1)
-        made.append(best)
-        var got = _features(best, String("GridSearchCV(GaussianProcessClassifier(TanimotoKernel)) best_estimator_"))
-        require(got == expect, "the packed Tanimoto GP's best_estimator_ answers n_features_in_ " + String(got)
-                + ", the original's " + String(expect))
+        # lane w97-shapes-check: no META fit takes packed words (the search's folds read dense float32 X), so no META
+        # shape in packed columns reaches a fitted copy (module note). A search that fits here is a new admission:
+        # this case then fails, and the copy's width branch (1731864cc3) comes back with it
+        var words = String("")
+        try:
+            pb_fit_labels_u8(gs, packed, _ROWS, 2, y)
+        except error:
+            words = String(error)
+        require(words.find("reads X as a dense host float32 view") >= 0,
+                "GridSearchCV(GaussianProcessClassifier(TanimotoKernel)) on packed rows: expected the dense float32 "
+                + "refusal, got '" + words + "'")
     finally:
-        for k in range(len(made)):  # small-loop(the search and its copy, newest first)
+        for k in range(len(made)):  # small-loop(the copy and the search, newest first)
             pb_free(made[len(made) - 1 - k])
         for k in range(len(owned)):  # small-loop(the estimators, then the kernel)
             pb_free(owned[len(owned) - 1 - k])
