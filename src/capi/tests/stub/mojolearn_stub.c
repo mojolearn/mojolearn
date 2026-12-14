@@ -1777,8 +1777,19 @@ static const stub_method STUB_METHODS[] = {
     {"predict_proba", MOJOLEARN_OP_PREDICT_PROBA, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2},
     {"score", MOJOLEARN_OP_SCORE, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS,
      MOJOLEARN_OUTPUT_SCALAR, 0},
+    /* A METHOD OUTPUT THAT EXISTS FOR SOME CALLS ONLY (kneighbors' distances under return_distance=False): query 1 of
+     * PREDICT, the RESULT form; mojolearn_member_call_named mints "indices" (int64 2 x 2: 0, 1, 2, 3) and, unless the
+     * keyword return_distance is given false, "distances" (float32 2 x 2: 0.5, 1.5, 2.5, 3.5); given false, no
+     * distances and "@present" = {0, 1}, the core's mark (stub_kneighbors) */
+    {"kneighbors", MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2},
 };
 #define STUB_N_METHODS ((int64_t)(sizeof STUB_METHODS / sizeof STUB_METHODS[0]))
+#define STUB_KNEIGHBORS_QUERY 1  /* the schema's query word of kneighbors (core/schema/neighbors.json) */
+
+/* whether a member call is the canned kneighbors (op PREDICT, a query in the flags' low word) */
+static int stub_is_kneighbors(int64_t op, int64_t flags) {
+    return op == MOJOLEARN_OP_PREDICT && (flags & 0xffff) != 0;
+}
 
 static const stub_method *stub_method_of(const char *method, int64_t index) {
     for (int64_t k = 0; k < STUB_N_METHODS; ++k) {
@@ -1803,6 +1814,18 @@ int64_t mojolearn_member_call_form(int64_t family, int64_t state, int64_t op, in
     (void)family; (void)x; (void)x_dtype; (void)y; (void)y_cols; (void)y_dtype; (void)n_keywords;
     if (form == NULL) return stub_fail(2, "mojolearn_member_call_form: form must not be NULL");
     if (state_at(state) == NULL) return dead_state(state);
+    if (stub_is_kneighbors(op, flags)) {
+        /* kneighbors: the RESULT form (no dst; its outputs by name in the RESULT, the absent one marked) */
+        for (int k = 0; k < MOJOLEARN_X_FORM_WORDS; ++k) form[k] = 0;
+        form[0] = x != NULL ? rows : 0;
+        form[1] = 2;
+        form[2] = MOJOLEARN_DTYPE_F32;
+        form[3] = 2;
+        form[4] = form[0];
+        form[5] = 2;
+        form[7] = MOJOLEARN_CALL_FORM_RESULT;
+        return 0;
+    }
     const stub_method *m = stub_method_by_op(op);
     if (m == NULL || m->output != MOJOLEARN_OUTPUT_ROWS || (flags & 0xffff) != 0) {
         return stub_fail(1, "NotImplementedError: mojolearn stub library: no canned form for op %lld (flags %lld)",
@@ -1843,7 +1866,7 @@ int64_t mojolearn_estimator_method(const char *estimator, const char *method, in
     if (output != NULL) *output = m->output;
     if (output_dtype != NULL) *output_dtype = -1;
     if (role != NULL) *role = 0;
-    if (query != NULL) *query = -1;
+    if (query != NULL) *query = strcmp(m->name, "kneighbors") == 0 ? STUB_KNEIGHBORS_QUERY : -1;
     return 0;
 }
 
@@ -1854,11 +1877,48 @@ int64_t mojolearn_estimator_method_output(const char *estimator, const char *met
     if (m == NULL) {
         return stub_fail(1, "AttributeError: the stub estimator has no method '%s'", method != NULL ? method : "?");
     }
+    if (strcmp(m->name, "kneighbors") == 0) {
+        /* kneighbors' two outputs in the schema's order: 0 distances (float32), 1 indices (int64), both rank 2 */
+        static const char *const names[2] = {"distances", "indices"};
+        int64_t at = index == 1 ? 1 : 0;
+        if (name_buf != NULL && cap > (int64_t)strlen(names[at])) memcpy(name_buf, names[at], strlen(names[at]) + 1);
+        if (n_outputs != NULL) *n_outputs = 2;
+        if (dtype != NULL) *dtype = at == 0 ? MOJOLEARN_DTYPE_F32 : MOJOLEARN_DTYPE_I64;
+        if (rank != NULL) *rank = 2;
+        return 0;
+    }
     if (name_buf != NULL && cap > (int64_t)strlen(m->name)) memcpy(name_buf, m->name, strlen(m->name) + 1);
     if (n_outputs != NULL) *n_outputs = 1;
     if (dtype != NULL) *dtype = m->output == MOJOLEARN_OUTPUT_ROWS ? MOJOLEARN_DTYPE_F64 : -1;
     if (rank != NULL) *rank = m->rank;
     return 0;
+}
+
+/* THE CANNED kneighbors RESULT (stub_is_kneighbors): "indices" int64 2 x 2 = 0, 1, 2, 3 and "distances" float32 2 x 2
+ * = 0.5, 1.5, 2.5, 3.5; under the keyword return_distance given false (a BOOL or INT 0) no distances, and the form field
+ * "@present" = {0, 1} (one byte per output in mojolearn_estimator_method_output's order: the core's mark of an output
+ * the call does not have). An adapter reads the distances absent from that mark alone. */
+static int64_t stub_kneighbors(int64_t n_keywords, const char *const *keywords, const int64_t *kinds,
+                               const double *numbers, const int64_t *integers) {
+    int with_distances = 1;
+    for (int64_t i = 0; i < n_keywords; ++i) {
+        if (keywords == NULL || keywords[i] == NULL || strcmp(keywords[i], "return_distance") != 0) continue;
+        if (kinds[i] == MOJOLEARN_VALUE_BOOL) with_distances = numbers != NULL && numbers[i] != 0.0;
+        else if (kinds[i] == MOJOLEARN_VALUE_INT) with_distances = integers != NULL && integers[i] != 0;
+    }
+    fieldlist L = {0};
+    static const int64_t ext[2] = {2, 2};
+    if (with_distances) {
+        static const float distances[4] = {0.5f, 1.5f, 2.5f, 3.5f};
+        fl_add(&L, "distances", MOJOLEARN_DTYPE_F32, 2, ext, distances, (int64_t)sizeof distances);
+    }
+    static const int64_t indices[4] = {0, 1, 2, 3};
+    fl_add(&L, "indices", MOJOLEARN_DTYPE_I64, 2, ext, indices, (int64_t)sizeof indices);
+    if (!with_distances) {
+        static const unsigned char present[2] = {0, 1};
+        fl_vector(&L, "@present", MOJOLEARN_DTYPE_U8, 2, present);
+    }
+    return mint(&L);
 }
 
 int64_t mojolearn_member_call_named(int64_t family, int64_t state, int64_t op,
@@ -1939,6 +1999,10 @@ int64_t mojolearn_member_call_named(int64_t family, int64_t state, int64_t op,
      * to the core's NaN refusal is checked against this one */
     if ((op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT) && x_missing(x, rows, cols, x_dtype)) {
         return stub_fail(1, "ValueError: Input X contains NaN or infinity");
+    }
+    if (stub_is_kneighbors(op, flags) && result != NULL) {
+        *result = stub_kneighbors(n_keywords, keywords, kinds, numbers, integers);
+        if (*result == 0) return stub_fail(1, "RuntimeError: mojolearn stub library: no free result");
     }
     return 0;
 }
