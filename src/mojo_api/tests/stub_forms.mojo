@@ -14,7 +14,8 @@ where `mojo` is absent):
 What it cannot catch: anything the core computes or decides (that stays with the conformance cases)."""
 from std.sys import exit
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
-from mojo_api.member import named_float, named_int, named_text, named_bool, named_none
+from mojo_api.member import named_float, named_int, named_text, named_bool, named_none, named_numbers
+from mojo_api.capi_extern import mojolearn_member_free
 from mojo_api.values import SchemaValue
 
 
@@ -106,6 +107,44 @@ def main() raises:
     except e:
         refused = String(e)
     check(failures, has(refused, "TypeError: stub refusal of kind TypeError"), "refusal read")
+    # KEYWORDS: an empty array against an absent one, 2 against 2.0, NaN and -0.0 bits, an empty list against None
+    var ekeys: List[String] = ["a"]
+    var earrays = List[FunctionArray]()
+    var empty = List[Float64]()
+    earrays.append(FunctionArray.f64(empty^, 0, 0))
+    var er = echo(no_keys, no_values, ekeys, earrays)
+    check(failures, has(record_line(er, "array a"), "shape=0") and not has(er, "array b"), "empty against absent")
+    var kkeys: List[String] = ["i", "f", "nan", "zero", "items", "nothing"]
+    var kvalues = List[SchemaValue]()
+    kvalues.append(named_int(2))
+    kvalues.append(named_float(2.0))
+    kvalues.append(named_float(Float64(0.0) / Float64(0.0)))
+    kvalues.append(named_float(-0.0))
+    kvalues.append(named_numbers(List[Float64]()))
+    kvalues.append(named_none())
+    var kr = echo(kkeys, kvalues, List[String](), List[FunctionArray]())
+    check(failures, has(record_line(kr, "value i"), "kind=INT") and has(record_line(kr, "value i"), "integer=2"),
+          "2 as an int")
+    check(failures, has(record_line(kr, "value f"), "kind=FLOAT") and has(record_line(kr, "value f"), "number=2 "),
+          "2.0 as a float")
+    check(failures, has(record_line(kr, "value nan"), "bits=7ff8") or has(record_line(kr, "value nan"), "bits=fff8"),
+          "NaN keeps its bits")
+    check(failures, has(record_line(kr, "value zero"), "bits=8000000000000000"), "-0.0 keeps its bits")
+    check(failures, not has(record_line(kr, "value items"), "kind=NONE") and
+          has(record_line(kr, "value nothing"), "kind=NONE"), "an empty list against None")
+    # HANDLES: a function's new state above 2^53 is read as the exact int64 word of its RESULT field, freed once
+    var counts0 = call("stub.counts", no_keys, no_values, List[String](), no_arrays)
+    var live0 = counts0.get("live")[0]
+    var doubles0 = counts0.get("double_frees")[0]
+    var big = call("stub.big_state", no_keys, no_values, List[String](), no_arrays)
+    var words = big.exact[big.index("model")].copy()
+    var exact_ok = len(words) == 1 and words[0] > (Int64(1) << 53)
+    check(failures, exact_ok, "a handle above 2^53 read exactly")
+    if len(words) == 1:
+        _ = mojolearn_member_free(0, Int(words[0]))
+    var counts1 = call("stub.counts", no_keys, no_values, List[String](), no_arrays)
+    check(failures, counts1.get("live")[0] == live0 and counts1.get("double_frees")[0] == doubles0,
+          "the state freed exactly once by its exact word")
     print("mojo stub forms:", failures, "failure(s)")
     if failures > 0:
         exit(1)

@@ -192,9 +192,12 @@ unit_cmd() {
             # Mojo-compiled program needs the real ones; the core it links is still the stub's (the only one there)
             if have pixi && [ -f pixi.toml ] && pixi run mojo --version > /dev/null 2>&1; then
                 echo "pixi run mojo build -j 1 -I src -o '$W/mojo_stub_forms' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms.mojo" \
-                     "&& pixi run bash -c 'LD_LIBRARY_PATH=\"\$CONDA_PREFIX/lib:\$0\" exec \"\$1\"' '$STUB' '$W/mojo_stub_forms'"
+                     "&& pixi run bash -c 'LD_LIBRARY_PATH=\"\$CONDA_PREFIX/lib:\$0\" exec \"\$1\"' '$STUB' '$W/mojo_stub_forms'" \
+                     "&& pixi run mojo build -j 1 -I src -o '$W/mojo_stub_forms_typed' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms_typed.mojo" \
+                     "&& pixi run bash -c 'LD_LIBRARY_PATH=\"\$CONDA_PREFIX/lib:\$0\" exec \"\$1\"' '$STUB' '$W/mojo_stub_forms_typed'"
             elif have mojo; then
-                echo "mojo build -j 1 -I src -o '$W/mojo_stub_forms' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms.mojo && '$W/mojo_stub_forms'"
+                echo "mojo build -j 1 -I src -o '$W/mojo_stub_forms' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms.mojo && '$W/mojo_stub_forms'" \
+                     "&& mojo build -j 1 -I src -o '$W/mojo_stub_forms_typed' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms_typed.mojo && '$W/mojo_stub_forms_typed'"
             else
                 echo "SKIP no Mojo toolchain (the light tier needs none; this one unit does)"
             fi ;;
