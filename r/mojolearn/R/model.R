@@ -511,6 +511,14 @@ centers <- function(.model, ...) UseMethod("centers")
       # that numeric class (class_weight = list("0" = 1, "1" = 2) on labels 0 / 1), where a Python str key names none.
       # A fact of the language only, no decision; digest's tree (`leaves`) keeps word 2 = 0
       exact <- 1
+    } else if (is.numeric(x) && !is.object(x) && is.null(dim(x)) && !is.null(names(x)) && all(nzchar(names(x)))) {
+      # lane w80a-r: a NAMED numeric vector inside a nested value is R's other map, as `.ml_values` reads one given
+      # alone (`as.list`): the same marked dict node, so a multi-output class_weight = list(c("0" = 1, "1" = 5), ...)
+      # keeps its names (they were dropped: the vector went as a LIST of numbers, or one number)
+      x <- as.list(x)
+      kind <- 22  # MOJOLEARN_TREE_DICT
+      count <- length(x)
+      exact <- 1
     } else if (is.list(x) || (is.atomic(x) && length(x) != 1L)) {
       kind <- 20  # MOJOLEARN_TREE_LIST
       count <- length(x)
