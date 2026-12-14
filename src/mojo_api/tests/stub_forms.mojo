@@ -18,6 +18,22 @@ from mojo_api.member import Member, named_float, named_int, named_text, named_bo
 from mojo_api.capi_extern import mojolearn_member_free
 from mojo_api.values import SchemaValue
 from mojo_api.verify_generated import verify
+# THE ADAPTER'S OWN FORMS moved from the deleted mojo_api_smoke.mojo (the Mojo adapter's replay over the real library)
+from std.collections import Optional
+from std.memory import ArcPointer
+from mojo_api.member import (
+    named_integers, named_texts, named_tuple_texts, FoldPairs, Value, lend_f32, Table, notice_category_name,
+    EstimatorList, TreeValue,
+)
+from mojo_api.functions import DigestOf
+from mojo_api.capi_extern import (
+    TABLE_X, TABLE_COLUMN_WORDS, TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES, TREE_LIST,
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, mojolearn_core_schema_hash,
+)
+from mojo_api.estimators_generated import (
+    StandardScaler, LinearRegression, MinMaxScaler, RandomForestClassifier, LabelEncoder, Pipeline, ColumnTransformer,
+    GridSearchCV, MOJO_API_SCHEMA_HASH,
+)
 
 
 def record_line(record: String, head: String) -> String:
@@ -53,6 +69,203 @@ def check(mut failures: Int, ok: Bool, name: String):
     else:
         failures += 1
         print("FAIL", name)
+
+
+def _word(address: Int, k: Int) -> Int64:
+    """Word k of the int64 words at `address` (a descriptor read back)."""
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[k]
+
+
+def _byte(address: Int, k: Int) -> UInt8:
+    return MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)[k]
+
+
+def last_member() raises -> String:
+    """The stub's record of the last estimator call or construction (stub.last)."""
+    var out = call("stub.last", List[String](), List[SchemaValue](), List[String](), List[FunctionArray]())
+    var texts = out.text("call")
+    if len(texts) == 0:
+        return String("")
+    return texts[0].copy()
+
+
+def adapter_own_forms(mut failures: Int) raises:
+    """THE MOJO ADAPTER'S OWN FORMS, moved from the deleted src/mojo_api/tests/mojo_api_smoke.mojo (the replay over the
+    real library; Andrew, 2026-12-14: one replay, the C program's). What the adapter builds and sends, read back from
+    its own descriptors or from the stub's record; what the core computes there is the C program's replay and
+    verify's."""
+    # (named_case) the generated structs are made from the schema the linked library serves
+    check(failures, MOJO_API_SCHEMA_HASH == mojolearn_core_schema_hash(), "generated from the library's schema")
+    # (abi10_case, second_wave_case) the INTEGERS, TEXTS and tuple-texts value forms
+    var words: List[Int64] = [1, 2, 3, 4]
+    var ints = named_integers(words, 2)
+    check(failures, ints.cols == 2 and len(ints.exact) == 4 and ints.numbers[3] == 4.0, "named_integers")
+    var items: List[String] = ["a", "b"]
+    var listed = named_texts(items)
+    check(failures, len(listed.texts) == 2 and listed.text == String("a") + chr(31) + String("b"), "named_texts")
+    var tuples = List[List[String]]()
+    var t1: List[String] = ["w", "1"]
+    var t2: List[String] = ["b", "2"]
+    tuples.append(t1^)
+    tuples.append(t2^)
+    var tt = named_tuple_texts(tuples)
+    check(failures, len(tt.texts) == 2 and tt.texts[0] == "w" + chr(31) + "1", "tuple texts: one text per tuple")
+    # (second_wave_case) digest(value)'s ONE TREE: its node words as the C contract reads them
+    var d = DigestOf()
+    d.tree.list(3)
+    d.tree.none()
+    d.tree.integer(3)
+    d.tree.text_value("ab")
+    var tree = d.tree.value()
+    var want_words: List[Int64] = [Int64(TREE_LIST | (3 << 8)), 0, Int64(SCHEMA_VALUE_NONE), 0, Int64(SCHEMA_VALUE_INT),
+                                   3, Int64(SCHEMA_VALUE_TEXT), 3]
+    var tree_ok = len(tree.numbers) == 4 and len(tree.texts) == 4 and len(tree.exact) == len(want_words)
+    if tree_ok:
+        for k in range(len(want_words)):  # small-loop(the 8 node words of one fixture value)
+            tree_ok = tree_ok and tree.exact[k] == want_words[k]
+    check(failures, tree_ok and tree.texts[3] == "ab", "digest TREE node words")
+    # (forms_b_case) explicit folds, a fold of one side refused by the adapter, float32 values pinned and lent, a
+    # nested output's items and an output's ints read
+    var trains = List[List[Int]]()
+    var tests = List[List[Int]]()
+    var a: List[Int] = [0, 1, 2]
+    var b: List[Int] = [3, 4]
+    trains.append(a.copy())
+    tests.append(b.copy())
+    trains.append(b.copy())
+    tests.append(a.copy())
+    var folds = FoldPairs(trains, tests)
+    _ = folds.value()
+    var fold_text = String("")
+    try:
+        var one = List[List[Int]]()
+        one.append(a.copy())
+        _ = FoldPairs(one, List[List[Int]]())
+    except error:
+        fold_text = String(error)
+    check(failures, fold_text == "ValueError: each explicit fold must contain exactly train and test indices",
+          "a fold of one side refused")
+    var pins = List[ArcPointer[List[Float32]]]()
+    var small: List[Float32] = [1.0, 2.0]
+    var lent_small = lend_f32(pins, small^, 0)
+    check(failures, len(pins) == 1 and lent_small.lent_data == Int(pins[0][].unsafe_ptr()), "a small value pinned and lent")
+    var big = List[Float32](length=64, fill=0.5)
+    var lent = lend_f32(pins, big^, 8)
+    check(failures, len(pins) == 2 and lent.lent_data == Int(pins[1][].unsafe_ptr()), "a state-sized value pinned and lent")
+    var outs = FunctionOutputs()
+    outs.names.append(String("edges"))
+    outs.names.append(String("n_bins"))
+    var parts = List[List[Float64]]()
+    var p0: List[Float64] = [1.0, 2.0]
+    var p1: List[Float64] = [3.0, 4.0, 5.0]
+    parts.append(p0^)
+    parts.append(p1^)
+    outs.lists.append(parts^)
+    outs.lists.append(List[List[Float64]]())
+    outs.values.append(List[Float64]())
+    var n_bins: List[Float64] = [3.0, 2.0]
+    outs.values.append(n_bins^)
+    outs.present.append(True)
+    outs.present.append(True)
+    var cut = outs.list(String("edges"))
+    check(failures, len(cut) == 2 and len(cut[0]) == 2 and cut[1][0] == 3.0, "a nested output's items")
+    var n_ints = outs.ints(String("n_bins"))
+    check(failures, len(n_ints) == 2 and n_ints[0] == 3, "an output's ints")
+    # (forms_c_case) THE TABLE X as the header lays it out, read back from its words; the notice categories named
+    var t = Table()
+    var nums: List[Float64] = [1.5, 2.5, 3.5]
+    var nums_at = Int(nums.unsafe_ptr())
+    t.add_numbers(nums^)
+    var cells = List[Optional[String]]()
+    cells.append(Optional[String](String("red")))
+    cells.append(Optional[String](None))
+    cells.append(Optional[String](String("blu")))
+    t.add_texts(cells)
+    var codes: List[Int32] = [1, -1, 0]
+    var categories: List[String] = ["a", "b"]
+    t.add_codes(codes^, categories)
+    var view = t.matrix()
+    var table_ok = view.rows == 3 and view.cols == 3 and view.dtype == TABLE_X and _word(view.data, 0) == 3
+    var pieces = Int(_word(view.data, 3))
+    var s0 = Int(_word(pieces, 4))
+    table_ok = table_ok and _word(pieces, 0) == TABLE_COLUMN_NUMBERS and Int(_word(s0, 0)) == nums_at
+    var pc = pieces + 8 * TABLE_COLUMN_WORDS
+    var tags = Int(_word(pc, 4))
+    var offsets = Int(_word(pc, 7))
+    table_ok = table_ok and _word(pc, 0) == TABLE_COLUMN_CELLS and _byte(tags, 0) == 3 and _byte(tags, 1) == 0
+    table_ok = table_ok and _word(offsets, 1) == 3 and _word(offsets, 3) == 6
+    var pk = pieces + 16 * TABLE_COLUMN_WORDS
+    var cat = Int(_word(pk, 5))
+    table_ok = table_ok and _word(pk, 0) == TABLE_COLUMN_CODES and _word(pk, 10) == 1 and _word(cat, 1) == 2
+    _ = t^  # (the view borrows the table's descriptor and buffers: alive past its last read, AGENTS.md part 6)
+    check(failures, table_ok, "the table X's words")
+    check(failures, notice_category_name(4) == "DataConversionWarning" and notice_category_name(8) == "FitFailedWarning",
+          "the notice categories named")
+    # (minmax_case) feature_range is ONE tuple value of two numbers
+    var range23: Tuple[Float64, Float64] = (2.0, 3.0)
+    var mm = MinMaxScaler(feature_range=Optional[Tuple[Float64, Float64]](range23^))
+    check(failures, has(record_line(last_member(), "value feature_range"), "kind=NUMBERS"), "a tuple value as NUMBERS")
+    _ = mm^
+    # (pipeline_case, nested_search_case, column_transformer_case) an estimator-valued parameter goes as the states'
+    # handles: a list of named steps, an estimator, an estimator leaf in a TREE
+    var scale = StandardScaler()
+    var lr = LinearRegression()
+    var steps = EstimatorList()
+    steps.add_named(String("scale"), scale.core_words())
+    steps.add_named(String("lr"), lr.core_words())
+    var pipe = Pipeline(Value.estimators(steps))
+    check(failures, has(record_line(last_member(), "value steps"), "kind=ESTIMATOR_LIST"), "Pipeline's steps as a list")
+    var grid = TreeValue()
+    grid.dict(1)
+    grid.text_value(String("lr__fit_intercept"))
+    grid.list(2)
+    grid.boolean(True)
+    grid.boolean(False)
+    var search = GridSearchCV(Value.estimator(pipe.core_words()), Value.tree(grid), cv=Value.integer(3))
+    var rec = last_member()
+    check(failures, has(record_line(rec, "value estimator"), "kind=ESTIMATOR") and
+          has(record_line(rec, "value param_grid"), "kind=TREE"), "a search's estimator and grid")
+    _ = search^
+    var ct_tree = TreeValue()
+    ct_tree.list(1)
+    ct_tree.tuple(3)
+    ct_tree.text_value(String("s"))
+    ct_tree.estimator(scale.core_words())
+    ct_tree.list(1)
+    ct_tree.integer(0)
+    var ct = ColumnTransformer(Value.tree(ct_tree))
+    check(failures, has(record_line(last_member(), "value transformers"), "kind=TREE"), "an estimator leaf in a TREE")
+    _ = ct^
+    _ = pipe.core_words()
+    _ = scale.core_words()
+    _ = lr.core_words()
+    # (y_only_fit_case) a fit whose one array is y sends no X
+    var labels: List[Float64] = [3.0, 1.0, 3.0, 2.0]
+    var enc = LabelEncoder()
+    try:
+        enc.fit(labels)
+    except:
+        pass  # (what the stub answers after the call is not this case's; the record is)
+    var yrec = last_member()
+    check(failures, yrec.find("array y ") >= 0 and yrec.find("array X ") < 0, "a fit of y alone sends no X")
+    # (text_labels_case) text labels go as ONE packed TEXT array; a label holding a NUL is refused before any call
+    var x = List[Float32](length=6, fill=1.0)
+    var names: List[String] = ["b", "B", "a"]
+    var forest = RandomForestClassifier(n_estimators=2, random_state=3)
+    try:
+        forest.fit(x, names, 3, 2)
+    except:
+        pass
+    check(failures, has(record_line(last_member(), "array y"), "dtype=TEXT"), "text labels as one TEXT array")
+    var nul: List[String] = ["a", String("a") + chr(0) + String("b"), "c"]
+    var nul_text = String("")
+    try:
+        var other = RandomForestClassifier(n_estimators=2, random_state=3)
+        other.fit(x, nul, 3, 2)
+    except error:
+        nul_text = String(error)
+    check(failures, nul_text.find("holds a NUL byte") >= 0, "a NUL in a text label refused")
+    _ = len(x)
 
 
 def main() raises:
@@ -166,6 +379,7 @@ def main() raises:
         var want = String("differs") if tamper else String("matched")
         check(failures, rec.startswith("verify_run lane=-1 flags=" + String(t)) and len(rows) == 2 and
               rows[0].lane == "StubEstimator" and rows[1].outcome == want, "the verify call and its rows")
+    adapter_own_forms(failures)
     print("mojo stub forms:", failures, "failure(s)")
     if failures > 0:
         exit(1)
