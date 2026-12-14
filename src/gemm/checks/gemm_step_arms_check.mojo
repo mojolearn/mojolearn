@@ -310,7 +310,7 @@ def _run(
         )
     elif how == RUN_ROW:
         # The sabotage instantiation exists only on a trial build; without
-        # the define the run is clean and the reach check fails, saying so.
+        # the define the run is clean and the reach is reported NOT RUN.
         if sabotage:
             comptime if GEMM_ARM_TRIAL:
                 identical_gemm_shipped_at_row_into[True](
@@ -1130,8 +1130,8 @@ def _ragged_case(
         # Brief section 11: without the trial define an arm geometry is the
         # shipped dispatch, which at this shape may pick a SPLIT plan whose
         # workspace `dw` (sized above for FLAT and the old plan) does not
-        # hold. Nothing is launched; check_ragged_controls fails the geometry
-        # by name. `tuned128` is PLAN_TUNED_128_8X8 on every build and runs.
+        # hold. Nothing is launched; check_ragged_controls reports the
+        # geometry NOT RUN by name. `tuned128` is PLAN_TUNED_128_8X8 on every build and runs.
         if not GEMM_ARM_TRIAL and geom != GEMM_GEOM_TUNED128:
             reach_runs[geom] += 1
             continue
@@ -1322,7 +1322,8 @@ def check_default_dispatch(ctx: DeviceContext, mut failures: List[String]) raise
     compiled and a clean run that moves nothing proves no reach. The clean
     launches still run and must store the old plan's bits (the shipped body
     at every row, `identical_gemm_shipped_into` and `identical_gemm_into`),
-    and each row and the entry FAIL once, by name, for the unproven reach.
+    and each row and the entry is reported NOT RUN once, by name, for the
+    unproven reach (it fails nothing; the trial build asserts it).
     """
     var budget = gemm_step_env_int("MOJOLEARN_GEMM_STEP_CHECK_FLOPS", 400_000_000)
     var dims: List[Int] = [257, 520, 520, 257]
@@ -1407,7 +1408,7 @@ def check_default_dispatch(ctx: DeviceContext, mut failures: List[String]) raise
                         # so no reach is provable at ANY row (a clean run that
                         # moves nothing proves nothing about a sabotage). The
                         # clean bits are the shipped build's own check; the
-                        # row fails once, by name, after the loop.
+                        # row's reach is reported NOT RUN, by name, after the loop.
                         var clean_ok = cc[0] == 0 and cc[1] == 0
                         if clean_ok:
                             row_ok[ri] += 1
@@ -1455,7 +1456,7 @@ def check_default_dispatch(ctx: DeviceContext, mut failures: List[String]) raise
                 _ = setenv("MOJOLEARN_GEMM_ARM", "", True)
                 # Brief section 11: without the trial define the entry has no
                 # hook and would ignore the sabotage variable, so it runs clean
-                # and must move nothing; the reach fails once after the loop.
+                # and must move nothing; the reach is reported NOT RUN after the loop.
                 var want_se = reachc
                 var se_label = String(" sabotage_moved=")
                 if GEMM_ARM_TRIAL:

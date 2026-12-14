@@ -108,9 +108,15 @@ def _y(x: List[Float32], n: Int, which: Int) -> List[Float32]:
     """The case's target. Cases 0 and 3: the categories and their combination drive it (so the trees split on
     the CTR columns). Case 1: 1 where a == 4 or a == b, else 0: a's CTR alone separates a == 4, b's CTR carries
     nothing (P(y = 1 | b) is 0.4 for every b), and only the combination a x b separates the rest, so the fit's
-    second level takes the combination. Case 2: 1 on a rare pair, else 0: no single code separates it (a rare
-    row is one in five of every a) and the pair's frequency (48 against 4 of the fold's 300 rows) separates it
-    whole, so the FeatureFreq tensor wins the first level."""
+    second level takes the combination. Case 2: 1 on a rare pair, plus 0.5 where column 2 is above 0: no single
+    code separates the rare rows (a rare row is one in five of every a) and the pair's frequency (48 against 4
+    of the fold's 300 rows) separates them whole, so the FeatureFreq tensor wins the first level (Cosine about
+    10.1 against 8.6 for column 2's border at 0). The column-2 term is what the second level needs: the
+    level-two tensor's counts are keyed by the level-one bit, which IS the rare flag, so its values (4 and 48
+    over 301) and bins repeat level one's and its first bin repeats level one's winner; without another signal
+    that repeat ties every other candidate from above and the fit refuses it ("sequential tensor tree rejected
+    level-two winner", gbdt/host/gbdt_oracle_feature_freq.mojo `_ff_level`). With it, column 2's border at 0
+    (rare rows 26 above, 34 not; common 115 above, 125 not) scores about 11.0 against the repeat's 10.1."""
     var y = List[Float32](length=n, fill=0.0)
     for i in range(n):  # small-loop(fixture rows)
         var a = x[i * D]
@@ -118,7 +124,9 @@ def _y(x: List[Float32], n: Int, which: Int) -> List[Float32]:
         if which == 1:
             y[i] = Float32(1.0) if (Int(a) == 4 or Int(a) == Int(b)) else Float32(0.0)
         elif which == 2:
-            y[i] = Float32(1.0) if Int(b) != Int(a) % 4 else Float32(0.0)
+            var rare = Float32(1.0) if Int(b) != Int(a) % 4 else Float32(0.0)
+            var above = Float32(0.5) if x[i * D + 2] > Float32(0.0) else Float32(0.0)
+            y[i] = rare + above
         else:
             var both = Float32(1.5) if (Int(a) + Int(b)) % 3 == 0 else Float32(0.0)
             y[i] = a * Float32(0.5) - b * Float32(0.25) + both + x[i * D + 2] * Float32(0.125)
