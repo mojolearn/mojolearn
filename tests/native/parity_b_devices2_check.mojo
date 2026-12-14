@@ -33,7 +33,8 @@ Time series (three AR(1) series of 96 around 5; Holt-Winters: four seasonal seri
   check_fitted_on_other_device    [881] [882] [885] GPU column: ARIMA, AutoARIMA and ExponentialSmoothing (add and
                                   mul) fitted on the GPU, saved and loaded on the CPU device, forecast the same bytes;
                                   the original's forecast is unchanged after the twin is freed (the old in-process
-                                  `_check_both` twin is the core's load on the other device)
+                                  `_check_both` twin is the core's load on the other device; AutoARIMA, which has
+                                  no model file, by its state blob)
   check_hw_cpu_device             [888] device 'cpu': vendor cpu, forecast (5, 4), predict(0, 50) (50, 4)
   check_hw_default_device         [889] the default fit runs on the library's vendor
   check_hw_explicit_gpu           [891] GPU column: device 'gpu' runs on the library's vendor
@@ -65,7 +66,7 @@ from mojo_api.capi_extern import SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from native.parity_b_common import (
     Kw, Failures, pb_new, pb_new0, pb_free, pb_fit, pb_fit_labels, pb_fit_kw, pb_fit_ymat, pb_partial_fit_kw,
     pb_fit_transform, pb_call, pb_call_kw, pb_attr, pb_param, pb_set_params, pb_save, pb_load, pb_load_on, pb_used,
-    pb_result, f64s, det, fl, same_values, has_words, shown, count_of,
+    pb_result, f64s, det, fl, same_values, has_words, shown, count_of, pb_state_save, pb_state_load_on,
 )
 
 
@@ -442,11 +443,12 @@ def _hw(device: String, seasonal: String) raises -> Int:
     return h
 
 
-def _other_device_twin(h: Int, key: String, steps: Int) raises:
+def _other_device_twin(h: Int, key: String, steps: Int, blob: Bool = False) raises:
     """The fitted state loaded on the CPU device answers the original's forecast bytes; the original is unchanged
-    after the twin is freed."""
+    after the twin is freed. `blob`: carried by the state blob (a class with no model file: AutoARIMA, whose save is
+    refused by design, core/member_meta_archive.mojo `archive_save_settings_refused`), else by the model file."""
     var before = _forecast(h, key, steps)
-    var twin = pb_load_on(pb_save(h), True)
+    var twin = pb_state_load_on(pb_state_save(h), True) if blob else pb_load_on(pb_save(h), True)
     try:
         require(pb_used(twin)[1] == 0, "the twin is not on the CPU")
         require(same_values(_forecast(twin, key, steps), before), "the twin forecasts other bytes")
@@ -472,7 +474,7 @@ def check_fitted_on_other_device() raises:
     try:
         var a = _autoarima(String(""))
         try:
-            _other_device_twin(a, String("nsteps"), 4)
+            _other_device_twin(a, String("nsteps"), 4, blob=True)  # AutoARIMA has no model file: its state blob
         finally:
             pb_free(a)
     except error:
