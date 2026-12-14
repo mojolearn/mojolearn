@@ -14,8 +14,9 @@ through all ten adapters and ran every one of the ~3,600 verify lanes twice (C s
             the evidence table (tools/ops/verdict_table.py plan); the library units whose sources changed
             (`lib`: tools/ops/capi_split.py keys against this box's last build, only those rebuilt); the adapters
             whose own files, generator template or shared value-form code changed, and the C runner alone for a core
-            change (the core is tested once, not ten times); the verify lanes of the changed units only, plus the
-            tamper check (MOJOLEARN_VERIFY_UNITS: src/capi/tests/smoke_verify.h, lean/Tests/Main.lean). Every check
+            change (the core is tested once, not ten times); the verify lanes of the changed units and of the units
+            reaching them (THE SEAM REACH, changed_scope: a stack unit holds no lane), plus the tamper check
+            (MOJOLEARN_VERIFY_UNITS: src/capi/tests/smoke_verify.h, lean/Tests/Main.lean). Every check
             it skips is printed with the sha it last really ran at (verdict_table.py last), so staleness is visible.
             An adapter replaying a scope is not its suite: only its failure joins the table. FIRST, for every
             selected adapter (every adapter when the stub or its tier changed): its FORMS test over the stub core
@@ -55,11 +56,12 @@ kept in every scope where any unit changed (a miss would skip a case the change 
     tools --sha S [--since S] [--all] --out FILE
         the tool test files alone, by the same selection (select_tools; .github/workflows/tool-tests.yml): FILE one a
         line, empty when none; --all or no --since: every file
-    lib --store DIR --out-dir DIR [--target host] [--mode identical] [--all] [--unit-keys FILE]
+    lib --store DIR --out-dir DIR [--target host] [--mode identical] [--all] [--unit-keys FILE] [--unit-reach FILE]
         the column's split library with only its changed libraries rebuilt, by their BUILD keys (plan_build; a lock
-        unit's body: the caller holds the box's build lock); OUT/changed-units.txt the units rebuilt ("all" / "none" /
-        a comma list; "all" when the front was rebuilt); --unit-keys: the unit (verify) keys verdict_table.py keys
-        already computed for this checkout (not computed twice)
+        unit's body: the caller holds the box's build lock); OUT/changed-units.txt the units rebuilt and the units
+        reaching them ("all" / "none" / a comma list; "all" when the front was rebuilt: changed_scope); --unit-keys,
+        --unit-reach: the unit (verify) keys and the seam reach verdict_table.py keys already computed for this
+        checkout (not computed twice)
     since --store DIR [--set SHA --tier T]        the last recorded release run on this box (one small file)
 (`ran` and `last`, a ledger of every check's runs on the box that only grew, and `latest` and `gate`, a table written
 from release runs only, went with THE EVIDENCE TABLE, lane w26-evidence 2026-12-12: tools/ops/verdict_table.py
@@ -620,12 +622,114 @@ def cmd_cases(a) -> int:
 
 # ---- the library: only the changed units rebuilt -----------------------------------------------------------------
 
+def unit_facts(repo: Path, target: str, mode: str) -> dict[str, dict]:
+    """{unit: capi_split.verify_keys's row} (its "key" and the units its table's classes reach, "reaches")."""
+    import capi_split
+    return capi_split.verify_keys(capi_split.load_map(), target, mode)
+
+
 def unit_keys(repo: Path, target: str, mode: str) -> dict[str, str]:
     """{unit: its reuse key} (tools/ops/capi_split.py verify_keys: the unit's closure, the front's, its tables and
     references, the flags, the toolchain; the one keying of a unit)."""
+    return {u: v["key"] for u, v in unit_facts(repo, target, mode).items()}
+
+
+# THE SEAM REACH (lane w80-verify-stack-keys, 2026-12-14; follow-up of audit w60a-verify-units). A unit's code calls
+# another unit's code through a SEAM: the front's split form of a seam module (tools/ops/capi_units.json
+# front.overlay, staged over the original for EVERY library) calls `split_unit_seam(SPLIT_UNIT_<NAME>, ...)`, so the
+# caller's staged closure holds the split form and never the callee's source. capi_split.verify_keys keys a unit by
+# its own closure, the front's, and the units its verify table's CLASSES reach; a STACK UNIT (linalg, nnrt, prep, nbr:
+# no member family, no rows, so no class and no lane of its own) is reached by no class. So an edit inside a stack
+# unit (a GEMM of x_decomp, the neural runtime) moved only that unit's key: every caller's verify row was carried at
+# its old key (main), and the affected tier's verify scope was the stack unit alone, which holds no lane (zero lanes,
+# recorded failed). The planning tools now take each unit's REACH: the units whose code its lanes can run, read from
+# the staged closures, and a verify row's key holds the keys of its reach (verdict_table.compute_keys) and the
+# affected scope adds every unit that reaches a rebuilt one (changed_scope). capi_split's keys are not changed (their
+# bytes are in every unit key: _common80.md).
+#: a split form's call into a unit (core/split_unit_names.mojo `SPLIT_UNIT_<NAME>`, capi_split.gen_names)
+_SPLIT_UNIT_WORD = re.compile(r"\bSPLIT_UNIT_([A-Z0-9_]+)\b")
+
+
+def stack_units(m: dict) -> set[str]:
+    """The units no lane can name: no member family, no member rows, no function rows (capi_units.json STACK UNIT)."""
+    return {u["unit"] for u in m.get("units", [])
+            if not u.get("families") and not u.get("member_rows") and not u.get("function_rows")}
+
+
+def seam_callees(m: dict, read=None) -> dict[str, set[str]]:
+    """{staged path of each front split form (front.overlay's key): the units it calls by name}. READ(source path
+    under src/) gives a split form's text (default: the checkout's file; a file that cannot be read calls nothing)."""
     import capi_split
-    keys = capi_split.verify_keys(capi_split.load_map(), target, mode)
-    return {u: v["key"] for u, v in keys.items()}
+    if read is None:
+        def read(rel):
+            try:
+                return (capi_split.SRC / rel).read_text(errors="replace")
+            except OSError:
+                return ""
+    by_word = {u["unit"].upper(): u["unit"] for u in m.get("units", [])}
+    out = {}
+    for target, source in ((m.get("front") or {}).get("overlay") or {}).items():
+        called = {by_word[w] for w in _SPLIT_UNIT_WORD.findall(read(source)) if w in by_word}
+        if called:
+            out[target] = called
+    return out
+
+
+def unit_reach(m: dict, units, closures: dict | None, class_reach: dict | None = None,
+               callees: dict | None = None) -> dict[str, list[str]]:
+    """{unit: the other units its verify lanes can run (sorted)}. DIRECT reach of a library: the units the split forms
+    in its staged closure call (`closures`: {"front" and each unit: its files}, core_reach.key_walk). A unit reaches
+    its direct units, its table's class reach (`class_reach`, capi_split.verify_keys "reaches"), and every STACK unit
+    the front reaches (the front runs every lane, and no lane names a stack unit, so which lanes pass through it is not
+    known: all may); then, transitively, the direct units of each unit reached (their code runs inside the lane). A
+    unit missing from `closures` (its root not written), or every unit when `closures` is None (the staging failed),
+    takes every stack unit: a miss would carry a stale verdict, an extra only runs it."""
+    stack = stack_units(m)
+    callees = seam_callees(m) if callees is None else callees
+    class_reach = class_reach or {}
+
+    def direct(lib: str) -> set[str]:
+        if closures is None or lib not in closures:
+            return set(stack)
+        return {v for p in closures[lib] for v in callees.get(p, ())} - {lib}
+    edges = {lib: direct(lib) for lib in set(units) | {"front"}}
+    front_stack = edges["front"] & stack
+    out = {}
+    for u in units:
+        seen, todo = set(), sorted(edges[u] | set(class_reach.get(u) or ()) | front_stack)
+        while todo:
+            v = todo.pop()
+            if v == u or v in seen:
+                continue
+            seen.add(v)
+            todo.extend(sorted(edges[v] if v in edges else direct(v)))
+        out[u] = sorted(seen)
+    return out
+
+
+def library_facts(m: dict, target: str, mode: str, workers: int | None = None) -> tuple[dict, dict]:
+    """({"front" and every built unit: its library build key}, {library: the files its staged closure reads}) from ONE
+    staging: core_reach.library_build_keys's keys (the same inputs), and the closures the seam reach reads."""
+    import tempfile
+    import capi_split
+    import core_reach
+    workers = workers or capi_split.fanout.cores_allowed()
+    tree = Path(tempfile.mkdtemp(prefix="check_tiers_facts_")).resolve()
+    try:
+        roots = capi_split.stage(m, tree)
+        keys = core_reach.keys_from_tree(tree, roots, core_reach.build_common(target, mode), workers)
+        return {n: v["key"] for n, v in keys.items()}, core_reach.key_walk(tree, roots, workers)
+    finally:
+        shutil.rmtree(tree, ignore_errors=True)
+
+
+def read_reach(path) -> dict | None:
+    """The reach `verdict_table.py keys --unit-reach-out` wrote ({unit: [units]}); None when absent or unreadable."""
+    try:
+        doc = json.loads(Path(path).read_text()) if path else None
+    except (OSError, ValueError):
+        return None
+    return {u: list(v) for u, v in doc.items()} if isinstance(doc, dict) else None
 
 
 def plan_units(now: dict[str, str], before: dict[str, str]) -> str:
@@ -663,11 +767,19 @@ def plan_build(now: dict[str, str], before: dict[str, str]) -> str:
     return ",".join((["front"] if "front" in moved else []) + [u for u in moved if u != "front"])
 
 
-def changed_scope(plan: str) -> str:
+def changed_scope(plan: str, reach: dict | None = None) -> str:
     """What changed-units.txt says for a build `plan` (the verify lanes and C runner records that follow it,
     cpu_box_checks_job.sh VERIFY_UNITS and `cases --units`): "all" when the front was rebuilt (every lane runs through
-    the front, as when the front's move re-keyed every unit), else the plan itself."""
-    return "all" if "front" in plan.split(",") else plan
+    the front, as when the front's move re-keyed every unit), else the rebuilt units AND every unit whose REACH
+    (unit_reach: {unit: units}) holds one of them (THE SEAM REACH: a rebuilt stack unit holds no lane; its callers'
+    lanes are the ones that run its code), "all" when that is every unit of `reach`."""
+    if "front" in plan.split(","):
+        return "all"
+    if plan in ("all", "none") or not reach:
+        return plan
+    rebuilt = {u for u in plan.split(",") if u}
+    scope = rebuilt | {u for u, r in reach.items() if rebuilt & set(r)}
+    return "all" if set(reach) <= scope else ",".join(sorted(scope))
 
 
 #: the peak of a library unit never measured in the store, GiB: box job cpc1-0101's largest library compile (lib-cpu,
@@ -779,8 +891,12 @@ def cmd_lib(a) -> int:
     record = store / "build-keys.json"
     given = Path(a.unit_keys) if a.unit_keys else None
     # the keys verdict_table.py keys computed for this checkout and this target (host identical), never walked twice
-    now = (json.loads(given.read_text()) if given is not None and given.is_file() and (a.target, a.mode) == ("host", "identical")
-           else unit_keys(repo, a.target, a.mode))
+    facts = None
+    if given is not None and given.is_file() and (a.target, a.mode) == ("host", "identical"):
+        now = json.loads(given.read_text())
+    else:
+        facts = unit_facts(repo, a.target, a.mode)
+        now = {u: v["key"] for u, v in facts.items()}
     try:
         kept = {} if a.all or not record.is_file() else json.loads(record.read_text())
     except ValueError:
@@ -789,14 +905,21 @@ def cmd_lib(a) -> int:
     have = any(store.glob("libmojolearn_core*"))
     # THE REBUILD BY THE LIBRARY BUILD KEY (above plan_build); a record written before it (no "build") decides by the
     # verify keys once, as before
-    import core_reach
     import capi_split
+    m = capi_split.load_map()
+    # THE SEAM REACH (above unit_reach): the one verdict_table.py keys wrote, else read here from the same staging as
+    # the build keys (the import graph does not depend on the target or mode)
+    reach = read_reach(a.unit_reach)
+    closures = None
     try:
-        built = core_reach.library_build_keys(capi_split.load_map(), a.target, a.mode)
+        built, closures = library_facts(m, a.target, a.mode)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         # never a wrong reuse: without build keys the plan is the verify keys' (wider), and the record keeps none
         print(f"check_tiers lib: WARNING: no library build keys ({exc}); deciding by the verify keys")
         built = None
+    if reach is None:
+        facts = facts if facts is not None else unit_facts(repo, a.target, a.mode)
+        reach = unit_reach(m, facts, closures, {u: v.get("reaches") or [] for u, v in facts.items()})
     if not have:
         plan = "all"
     elif built is None:
@@ -830,9 +953,10 @@ def cmd_lib(a) -> int:
         shutil.rmtree(out, ignore_errors=True)
         shutil.copytree(store, out, symlinks=True)
         repoint_runtime(out, repo)
-    (out / "changed-units.txt").write_text(changed_scope(plan) + "\n")
+    scope = changed_scope(plan, reach)
+    (out / "changed-units.txt").write_text(scope + "\n")
     print(f"check_tiers lib: ready in {out} after {int(time.time() - t0)}s (rebuilt: {plan}; scope of the verify lanes "
-          f"and C records that follow: {changed_scope(plan)})")
+          f"and C records that follow, the rebuilt units and the units reaching them: {scope})")
     return 0
 
 
@@ -874,6 +998,7 @@ def main(argv=None) -> int:
     s.add_argument("--mode", default="identical")
     s.add_argument("--all", action="store_true", help="rebuild every unit (check <sha> release --all)")
     s.add_argument("--unit-keys", default="", help="the unit keys verdict_table.py keys wrote (host identical)")
+    s.add_argument("--unit-reach", default="", help="the unit reach verdict_table.py keys wrote (THE SEAM REACH)")
     s = sub.add_parser("since")
     s.add_argument("--store", required=True)
     s.add_argument("--set", default="")
