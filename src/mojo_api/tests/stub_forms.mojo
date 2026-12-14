@@ -17,6 +17,7 @@ from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, func
 from mojo_api.member import Member, named_float, named_int, named_text, named_bool, named_none, named_numbers
 from mojo_api.capi_extern import mojolearn_member_free
 from mojo_api.values import SchemaValue
+from mojo_api.verify_generated import verify
 
 
 def record_line(record: String, head: String) -> String:
@@ -153,6 +154,18 @@ def main() raises:
     except e:
         unknown_refused = True
     check(failures, unknown_refused, "an unknown handle refused")
+    # THE VERIFY'S FORMS: the verify entry sends every lane and the tamper flag as given and reads every row (the
+    # stub's canned two-lane report, its second lane DIFFERS under the tamper flag)
+    for t in range(2):
+        var tamper = t == 1
+        var rows = verify(tamper)
+        var last = call("stub.last", no_keys, no_values, List[String](), no_arrays).text("call")
+        var rec = String("")
+        if len(last) > 0:
+            rec = last[0].copy()
+        var want = String("differs") if tamper else String("matched")
+        check(failures, rec.startswith("verify_run lane=-1 flags=" + String(t)) and len(rows) == 2 and
+              rows[0].lane == "StubEstimator" and rows[1].outcome == want, "the verify call and its rows")
     print("mojo stub forms:", failures, "failure(s)")
     if failures > 0:
         exit(1)
