@@ -36,6 +36,12 @@
 #                                                      an environment variable for the persisted job, e.g. the
 #                                                      lane scope the old tools/reference_refresh.sh passed
 #                                                      (SCOPE=all; deleted, at 838ad63a2e).
+#   tools/nvidia_central.sh evidence <id> | --run DIR [--dest DIR]
+#                                                      after a device-column job (tools/ops/native_checks_gpu_job.sh;
+#                                                      --run: an AMD or Apple run's results on the Mac): its table into
+#                                                      the Mac's copy (staged by the next submit), then
+#                                                      docs/tests/latest/verdicts-<column>.tsv and logs/<column>/
+#                                                      written only all green (tools/ops/verdict_table.py write)
 #   tools/nvidia_central.sh stock                      READ-ONLY: is one of NVC_GPUS in stock on RunPod now (exit 0/3)
 #   tools/nvidia_central.sh queue                      every pod's queued/running jobs, last finished, slots, lease
 #   tools/nvidia_central.sh status [<id>]              no id: pods, lanes, queues; id: that job
@@ -456,6 +462,26 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
         . "$ROOT/tools/ops/unit_store_mint.sh"
         unit_store_plan "$(basename "$1")" "$TMPD"
         [ -z "$LSMAP" ] || jobenv="$jobenv MOJOLEARN_UNIT_STORE_URLS=$LSMAP"
+        # THE DEVICE COLUMN'S EVIDENCE TABLE (lane w100-gpu-evidence; tools/ops/native_checks_gpu_job.sh header): the
+        # Mac's copy of the column's table ($NVC_HOME/tables/<column>/table, which `evidence` and `verdict_table.py
+        # import` leave) goes with the job beside job.sh, so a new pod carries by key what an earlier pod proved (pods are
+        # deleted; the job's own copy goes to R2 with its results). The job merges it into the pod's table, row by row
+        # the later run. No copy, or a failed staging: the job starts from the pod's table and the repository's copy.
+        if [ "$tscol" = gpu ]; then
+            # shellcheck disable=SC2086
+            dcol=$(printf '%s\n' $jobenv | sed -n 's/^NC_LIB_TARGET=//p' | tail -n 1); dcol=${dcol:-sm_89}
+            seedsrc=$NVC_HOME/tables/$dcol
+            if [ -f "$seedsrc/table/verdicts.tsv" ]; then
+                seed=$BP_BOX_ROOT/jobs/$BP_TAG/table-seed
+                # (COPYFILE_DISABLE: macOS tar adds no ._ AppleDouble file of each, which the pod would unpack as files)
+                if COPYFILE_DISABLE=1 tar -C "$seedsrc" -czf - table | BOX_TIMEOUT=300 box "mkdir -p $(sq "$seed") && tar -C $(sq "$seed") -xzf -"; then
+                    jobenv="$jobenv NC_TABLE_SEED=$seed/table"
+                    say "evidence table of $dcol: the Mac's copy ($(( $(grep -c . "$seedsrc/table/verdicts.tsv") - 2 )) rows, $seedsrc/table) staged with the job" >&2
+                else
+                    say "evidence table of $dcol: the Mac's copy could not be staged; the job starts from the pod's table and the repository's copy" >&2
+                fi
+            fi
+        fi
         {
             printf '[ -f %s ] || { echo "nvidia_central: no script %s on the box" >&2; exit 4; }\n' "$(sq "$abs")" "$abs"
             cat "$TMPD/persist.sh"
@@ -685,6 +711,40 @@ down)
     done
     # box-job uploads expire after 30 days unless pinned (AGENTS.md "What a run keeps"): once per down, never a watcher
     python3 "$ROOT/tools/box_persist.py" expire --days 30 --apply || say "WARNING: box_persist.py expire failed; the next down retries"
+    ;;
+evidence)
+    # THE DEVICE COLUMN'S REPOSITORY COPY (lane w100-gpu-evidence; tools/ops/verdict_table.py THE DEVICE COLUMNS), the
+    # mirror of tools/cpu_central.sh evidence: a finished device job's results (fetched from R2 by its id, or a results
+    # directory already on the Mac: an AMD steward run, the laptop's Apple run) are merged into the Mac's copy of the
+    # column's table first ($NVC_HOME/tables/<column>/table, red rows included: what the next submit stages), then
+    # docs/tests/latest/verdicts-<column>.tsv and logs/<column>/ are written in THIS checkout, only when every planned row
+    # of that sha on that column is present, of its key and passed, and the job was not filtered; otherwise nothing is
+    # written and every such row is named (exit 1). The CPU column's files are kept.
+    src=''; dest=''; id=''
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --run) src=${2:?--run DIR}; shift 2 ;;
+            --dest) dest=${2:?--dest DIR}; shift 2 ;;
+            -*) die "evidence <id> | --run DIR [--dest DIR]: unexpected '$1'" ;;
+            *) [ -z "$id" ] || die "evidence <id> | --run DIR: one id"; id=$1; shift ;;
+        esac
+    done
+    if [ -z "$src" ]; then
+        [ -n "$id" ] || die "evidence <id> | --run DIR [--dest DIR]"
+        # the whole id at the start of a record line (`<pod>-<n><TAB>...`, bp_note_job): `0001` alone, or nvc1-0001
+        # inside xnvc1-0001, never picks another pod's job (audit w100a-gpu-evidence)
+        [[ "$id" =~ ^[A-Za-z0-9._]+-[0-9]+$ ]] || die "evidence <id>: an id is <pod>-<n> as submit printed it (e.g. nvc1c-0001), not '$id'"
+        hits=$(grep -l "^$id"$'\t' "${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist}"/*/job.txt 2> /dev/null || true)
+        [ -n "$hits" ] || die "no persisted job record names $id (its R2 tag is unknown)"
+        # shellcheck disable=SC2086
+        tag=$(basename "$(dirname "$(ls -t $hits | sed -n 1p)")")
+        src=${dest:-$HOME/mojolearn-evidence/verdict-runs/$tag}
+        python3 "$ROOT/tools/box_persist.py" fetch --tag "$tag" --dest "$src" --extract > "$TMPD/evidence-fetch.log" 2>&1 \
+            || { tail -n 5 "$TMPD/evidence-fetch.log" >&2; die "could not fetch $tag into $src"; }
+    fi
+    # --device: a CPU column job's results are refused here (their write is tools/cpu_central.sh evidence, which
+    # first requires the job's summary green)
+    python3 "$ROOT/tools/ops/verdict_table.py" --repo "$ROOT" write --run "$src" --device --table-copy "$NVC_HOME/tables"
     ;;
 *) sed -n 2,33p "$0"; exit 2 ;;
 esac
