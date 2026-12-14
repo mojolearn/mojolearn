@@ -45,7 +45,7 @@ from sequence.ops import (
     dummy_ptr,
     gates_of,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_div, identical_mul, identical_pow64, identical_sqrt, ftz
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_div, identical_mul, identical_mul64, identical_pow64, identical_sqrt, ftz
 
 
 # TOMBSTONE: MOJOLEARN_AUTOGRAD_OPTIM (promoted: the executor optimizer is the trainers' one update; the hand arm deleted) deleted 2026-11-08 by 75825f479c; code recoverable at c3b7dc42e6^.
@@ -526,14 +526,19 @@ def opt_scalars(cfg: OptConfig, mut st: OptState, t: Int, lr: Float32) -> Tuple[
         # c2 = -lr mu_{t+1} / (1 - mu_product mu_{t+1}) (host float64)
         var md = Float64(cfg.f7)
         var b1 = Float64(cfg.f1)
-        var mu = b1 * (1.0 - 0.5 * identical_pow64(0.96, Float64(t) * md))
-        var mu_next = b1 * (1.0 - 0.5 * identical_pow64(0.96, Float64(t + 1) * md))
+        # CONTRACTION CENSUS (lane w95-census-b, 2026-12-14, box job cpc1-0018: this function fused 2 on host, sm_89
+        # and gfx942): every float64 product that meets an addition or subtraction is pinned (identical_mul64), so
+        # the step scalars do not rest on a backend's contraction choice (`1.0 - mp * mu_next` rounded once when
+        # fused). The same spelling as autograd/optim.mojo optimizer_scalars and autograd/amp_ops.mojo
+        # op_amp_prepare64. Bits change (NAdam's c2 and, where it fused, c1) on every column together.
+        var mu = identical_mul64(b1, 1.0 - identical_mul64(0.5, identical_pow64(0.96, Float64(t) * md)))
+        var mu_next = identical_mul64(b1, 1.0 - identical_mul64(0.5, identical_pow64(0.96, Float64(t + 1) * md)))
         st.mu_prod = ftz(identical_mul(st.mu_prod, Float32(mu)))
         var mp = Float64(st.mu_prod)
         var lr64 = Float64(lr)
         f5 = Float32(1.0) - st.pw2
         f6 = Float32(-lr64 * (1.0 - mu) / (1.0 - mp))
-        f7 = Float32(-lr64 * mu_next / (1.0 - mp * mu_next))
+        f7 = Float32(-lr64 * mu_next / (1.0 - identical_mul64(mp, mu_next)))
     elif cfg.kind == OPT_ADAGRAD:
         f5 = ftz(identical_div(lr, Float32(1.0) + ftz(identical_mul(Float32(t - 1), cfg.f1))))
     return (f5, f6, f7)

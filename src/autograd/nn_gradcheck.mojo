@@ -41,6 +41,7 @@ from autograd.program import OpsProgram, PROGRAM_IN_FLOAT, PROGRAM_IN_IDS, same_
 from autograd.nn_cbw import OPS_CUSTOM_VJP, _split_nodes
 from autograd.rankn import ShapeN
 from autograd.program_io import ProgramInput
+from checks.numerics import identical_mul64
 
 # float32 unit roundoff (2 ** -24): the rounding of one float32 operation
 comptime _GC_FLOAT32_ROUNDOFF = Float64(5.9604644775390625e-08)
@@ -405,7 +406,9 @@ def gradcheck_session[E: Exec & Movable & Deinitable](
                 var a = Float64(entry.analytical)
                 var n = Float64(entry.numerical)
                 entry.difference = abs(a - n)
-                entry.tolerance = atol + rtol * max(abs(a), abs(n)) + noise
+                # CONTRACTION CENSUS (lane w95-census-b, 2026-12-14, box job cpc1-0018: fused 1 on host, sm_89, gfx942):
+                # the product is pinned so the reported tolerance and the verdict do not rest on a contraction choice
+                entry.tolerance = atol + identical_mul64(rtol, max(abs(a), abs(n))) + noise
                 entry.agrees = entry.difference <= entry.tolerance  # a NaN disagrees
                 if not entry.agrees:
                     result.passed = False

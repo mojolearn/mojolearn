@@ -6,6 +6,7 @@ UNCHANGED out of autograd/scvi_model.mojo (which imports them back) so the SCVI 
 nnscvi unit) admits, sizes and holds them without compiling the model's programs; the whole fit and the whole inference
 go through the stack unit (autograd/seam_nnrt_scvi.mojo). A LEAF: no tape, no session, no kernel."""
 from core.cast_in import CastIn
+from checks.numerics import identical_mul64
 
 # ---------------------------------------------------------------- the configuration words (the door's ints)
 # cfg ints: [genes, batches, labels, hidden, latent, layers, dispersion, likelihood, latent_kind, observed_lib,
@@ -256,7 +257,10 @@ struct ScviFitOptions(Copyable, Movable):
             raise Error("native SCVI: invalid fit descriptor")
         self.epochs = ints[0]
         if self.epochs == 0:
-            self.epochs = max(1, min(Int(Float64(20000) / Float64(n) * 400.0 + 0.5), 400))
+            # CONTRACTION CENSUS (lane w95-census-b, 2026-12-14, box job cpc1-0018: scvi_member fused 1 on host,
+            # sm_89 and gfx942): the product is pinned so the rounding to the epoch count does not rest on a fused
+            # `x * 400 + 0.5`. Bits change (where it fused at a rounding boundary) on every column together.
+            self.epochs = max(1, min(Int(identical_mul64(Float64(20000) / Float64(n), 400.0) + 0.5), 400))
         self.batch = ints[1]
         self.seed = (UInt64(ints[3]) << 32) | UInt64(ints[2] & 0xFFFFFFFF)
         self.shuffle_split = ints[4] != 0
