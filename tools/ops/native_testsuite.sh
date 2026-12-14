@@ -181,7 +181,12 @@ link_build() {
     # build recorded its keys with it set and the run step's key guard (check_overlay.py libkeys) computed this
     # checkout's keys with it unset: all 25 unit keys read as another build's and 551 checks were NOT RUN beside
     # units this very job had built. The build and the guard now see the same environment, whatever it is
-    bash tools/ops/capi_build.sh --target "$target" --mode identical --split --out-dir "$LNK_DIR" > "$log" 2>&1 || rc=$?
+    # THE UNIT STORE (tools/ops/unit_store.py build, lane w101-unit-store): the units a store holds by key are fetched,
+    # only the misses are built (capi_build.sh --split, chosen units), what was built is put; with no store configured
+    # (MOJOLEARN_UNIT_STORE_URLS, MOJOLEARN_UNIT_STORE) it runs exactly `capi_build.sh --target T --mode identical
+    # --split --out-dir LNK_DIR`, the line it replaced. Its summary line is said here
+    python3 tools/ops/unit_store.py build --target "$target" --mode identical --out-dir "$LNK_DIR" > "$log" 2>&1 || rc=$?
+    grep -m 1 "^unit_store: $target identical: libraries" "$log" || true
     [ "$rc" = 0 ] && return 0
     echo "testsuite link: the lib$name build failed (rc $rc, logs/${log##*/})"
     if [ "$target" = host ]; then

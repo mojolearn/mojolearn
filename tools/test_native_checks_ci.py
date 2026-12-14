@@ -992,8 +992,10 @@ sched_on_done build-cpu 0
 
 
 def _link_prepare_script(tmp_path, body: str, fail: str = "") -> str:
-    """link_prepare and its helpers with capi_build.sh stubbed: the stub records each build's target and writes its
-    front (a build of target `fail` writes its front and fails, as a split build whose unit failed would)."""
+    """link_prepare and its helpers with the library build stubbed (`python3 tools/ops/unit_store.py build --target T
+    ...`, lane w101-unit-store; before it `bash tools/ops/capi_build.sh --target T ...`): the stub records each build's
+    target and writes its front (a build of target `fail` writes its front and fails, as a split build whose unit failed
+    would)."""
     funcs = _shell_functions("tools/ops/native_testsuite.sh", "lib_target", "link_env", "host_lib_file", "link_build",
                              "host_beside_why", "link_prepare")
     lib = tmp_path / "lib"
@@ -1004,11 +1006,11 @@ set -u
 export MOJOLEARN_LIB_DIR={lib} NC_LIB_TARGET=sm_89 NC_LINK_BUILD_LIB=1 TS_OUT={tmp_path}/out
 unset MOJOLEARN_LIB_NAME
 TS_TARGET=""; CALLS={tmp_path}/calls; : > "$CALLS"
-bash() {{
-    echo "$3" >> "$CALLS"
-    if [ "$3" = host ]; then : > "$MOJOLEARN_LIB_DIR/libmojolearn_core.so"
-    else : > "$MOJOLEARN_LIB_DIR/libmojolearn_core_$3_identical.so"; fi
-    [ "$3" != "{fail}" ]
+python3() {{
+    echo "$4" >> "$CALLS"
+    if [ "$4" = host ]; then : > "$MOJOLEARN_LIB_DIR/libmojolearn_core.so"
+    else : > "$MOJOLEARN_LIB_DIR/libmojolearn_core_$4_identical.so"; fi
+    [ "$4" != "{fail}" ]
 }}
 {funcs}
 {body}
@@ -1035,7 +1037,8 @@ def test_a_device_column_builds_the_cpu_columns_library_beside_its_own(tmp_path)
     build = text[text.index("\nlink_build() {"):text.index("\n}\n", text.index("\nlink_build() {"))]
     # the guard computes keys in the job's own environment (GPU job nvc1-0002): no KEY_ENV variable on the build
     assert "MOJOLEARN_COMPILE_JOBS=" not in build.replace("# NO `env MOJOLEARN_COMPILE_JOBS=1` HERE", "")
-    assert '--split --out-dir "$LNK_DIR"' in build and "link-library-$column-$target.log" in build
+    assert ('python3 tools/ops/unit_store.py build --target "$target" --mode identical --out-dir "$LNK_DIR"' in build
+            and "link-library-$column-$target.log" in build)
 
 
 def test_a_failed_cpu_library_build_is_said_once_and_leaves_no_front(tmp_path):
@@ -1054,7 +1057,7 @@ def test_a_failed_cpu_library_build_is_said_once_and_leaves_no_front(tmp_path):
 def test_no_cpu_library_build_beside_a_device_library_that_did_not_build(tmp_path):
     # audit w73a-cpu-beside: a device build that leaves no front fails every check of the column; the CPU build would
     # only add its wall to a red job, so it is not started
-    body = ('bash() { echo "$3" >> "$CALLS"; return 1; }\n'
+    body = ('python3() { echo "$4" >> "$CALLS"; return 1; }\n'
             'link_prepare gpu "$TS_OUT/bin" || echo NOLIB\n')
     res = subprocess.run(["bash", "-c", _link_prepare_script(tmp_path, body)], cwd=ROOT, capture_output=True, text=True)
     assert "NOLIB" in res.stdout, res.stdout + res.stderr

@@ -149,7 +149,10 @@ MACHINERY = ("tools/ops/native_testsuite_cache.py", "tools/ops/native_checks_rep
              # THE UNIT FRONT FOR CHECKS (lane w44-unit-checks): the check tree's staging; what it changes in what a
              # check compiles is keyed where it lands (the tree's bytes in the program keys, the library key in the
              # verdict of a check that reaches a front-replaced module)
-             "tools/ops/check_overlay.py")
+             "tools/ops/check_overlay.py",
+             # THE UNIT STORE (lane w101-unit-store): where a library's units come from (fetched by key, else built);
+             # what it places is judged by the same key guard as a fresh build (check_overlay.py library_keys_problem)
+             "tools/ops/unit_store.py", "tools/ops/unit_store_mint.sh")
 #: the library's build inputs besides its Mojo sources
 LIBRARY_BUILD = ("tools/ops/capi_build.sh", "tools/ops/capi_split.py", "tools/ops/capi_units.json",
                  "tools/ops/host_math.py", "tools/ops/write_build_sources.sh", "pixi.toml", "pixi.lock")
@@ -989,21 +992,35 @@ def cmd_lib(a) -> int:
     doc = {"target": a.target, "mode": a.mode, "units": now}
     if built is not None:
         doc["build"] = built
+    # THE UNIT STORE (tools/ops/unit_store.py, lane w101-unit-store): this store is the box's front cache of the shared
+    # one. The libraries of the plan whose store key the shared store holds are fetched into it, only the rest are built
+    # (`[pixi run] bash tools/ops/capi_build.sh ... --split --out-dir <store> [--split-args "--units <rest>"]`, as
+    # before, holding the library's claim), and every library of the store the shared store lacks is put (plan none
+    # included: the libraries this box built before the store existed seed it). With no shared store configured
+    # (MOJOLEARN_UNIT_STORE_URLS, MOJOLEARN_UNIT_STORE) the build is exactly the one of before and nothing is put.
+    import unit_store
+    env = dict(os.environ, MOJOLEARN_COMPILE_JOBS="1")
     if plan != "none":
         record.unlink(missing_ok=True)  # a failed or partial build leaves no record: the next build is whole
-        cmd = ["pixi", "run", "bash", "tools/ops/capi_build.sh", "--target", a.target, "--mode", a.mode, "--split",
-               "--out-dir", str(store)]
-        if plan != "all":
-            cmd += ["--split-args", "--units " + plan]
-        env = dict(os.environ, MOJOLEARN_COMPILE_JOBS="1")
-        rc = run_claiming(cmd, repo, env, library_need_kb(store, plan, now))
+        rc = unit_store.assemble(a.target, a.mode, store, repo=repo, env=env, prefix=("pixi", "run"), put_all=True,
+                                 wanted=None if plan == "all" else plan.split(","),
+                                 run=lambda cmd, e, left: run_claiming(cmd, repo, e, library_need_kb(store, left, now)))
         if rc != 0:
             print(f"check_tiers lib: the build failed (rc {rc}) after {int(time.time() - t0)}s")
             return rc
         record.write_text(json.dumps(doc, sort_keys=True, indent=1))
-    elif built is not None and "build" not in kept:
-        # nothing rebuilt by the verify keys: the record gains the build keys (no build needed to know them)
-        record.write_text(json.dumps(doc, sort_keys=True, indent=1))
+    else:
+        if built is not None and "build" not in kept:
+            # nothing rebuilt by the verify keys: the record gains the build keys (no build needed to know them)
+            record.write_text(json.dumps(doc, sort_keys=True, indent=1))
+        stores = unit_store.stores_from_env(env)
+        if stores:
+            try:
+                keys = unit_store.checkout_keys(a.target, a.mode)
+                said = unit_store.put(stores, keys, store, keys.names)
+                print(f"check_tiers lib: the store's libraries into the shared store: {unit_store.put_summary(said)}")
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:  # the library stands; only the put is lost
+                print(f"check_tiers lib: WARNING: nothing put into the shared store ({exc})")
     if out.resolve() != store.resolve():
         shutil.rmtree(out, ignore_errors=True)
         shutil.copytree(store, out, symlinks=True)

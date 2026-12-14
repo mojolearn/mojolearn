@@ -118,6 +118,9 @@ NAMESPACES = {
     # `fields` rows, so a box that misses can name the nearest stored key and the first field that differs
     # (tools/ops/native_testsuite_cache.py nearest; rel-fix-1, 2026-11-27)
     "ts": dict(objects="tscache/v1", sabotage=None, inbox="tscache/inbox", fields=True),
+    # THE UNIT STORE (tools/ops/unit_store.py, lane w101-unit-store 2026-12-14): the split C library's built units by
+    # their store key, shared by every box and pod; no negative control (a fault build uses no store)
+    "lib": dict(objects="libstore/v1", sabotage=None, inbox="libstore/inbox"),
 }
 KEY_ENV_PREFIXES = ("MOJOLEARN_", "MOJO_", "MODULAR_")
 # Variables that name a commit, a thread count for RUNNING, a log or this
@@ -2290,7 +2293,8 @@ def cmd_plan(argv):
     ap.add_argument("--negative", action="store_true",
                     help="also list the sabotage namespace as sget rows (negative controls)")
     ap.add_argument("--namespace", choices=sorted(NAMESPACES), default="bin",
-                    help="bin: the binding archives (default); ts: the native-check programs")
+                    help="bin: the binding archives (default); ts: the native-check programs; lib: the C library's "
+                         "built units (tools/ops/unit_store.py)")
     a = ap.parse_args(argv)
     lines, n_get, n_sget = plan_lines(creds_from_env(), a.partition, a.image, a.leg_id, a.slots,
                                       max_get=a.max_get, expires=a.expires, negative=a.negative,
@@ -2440,7 +2444,7 @@ def cmd_promote(argv, store=None):
     if argv[:1] == ["--namespace"] and len(argv) >= 2:
         namespace, argv = argv[1], argv[2:]
     if len(argv) != 1 or namespace not in NAMESPACES:
-        raise SystemExit("usage: bincache.py promote [--namespace bin|ts] <leg out>/remote/bincache")
+        raise SystemExit("usage: bincache.py promote [--namespace bin|ts|lib] <leg out>/remote/bincache")
     d = Path(argv[0])
     up = d / "uploads.tsv"
     if not up.is_file():

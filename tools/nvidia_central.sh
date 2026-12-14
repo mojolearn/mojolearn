@@ -451,6 +451,11 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
                 say "native-check programs in R2: off for this job ($(tail -n 1 "$TMPD/tsmap.err" 2> /dev/null | cut -c1-160)); its box's own cache still applies" >&2
             fi
         fi
+        # THE UNIT STORE IN R2 (tools/ops/unit_store.py; the map: tools/ops/unit_store_mint.sh): the jobs that build the
+        # split C library fetch its stored units and put what they build
+        . "$ROOT/tools/ops/unit_store_mint.sh"
+        unit_store_plan "$(basename "$1")" "$TMPD"
+        [ -z "$LSMAP" ] || jobenv="$jobenv MOJOLEARN_UNIT_STORE_URLS=$LSMAP"
         {
             printf '[ -f %s ] || { echo "nvidia_central: no script %s on the box" >&2; exit 4; }\n' "$(sq "$abs")" "$abs"
             cat "$TMPD/persist.sh"
@@ -459,6 +464,7 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
                 cat "$TMPD/tsmap.tsv"
                 printf 'TS_MAP_EOF\n'
             fi
+            unit_store_stage "$TMPD"
             printf "cat > %s <<'BOX_PERSIST_JOB_EOF'\n" "$(sq "$jobsh")"
             printf '#!/bin/bash\n# tools/nvidia_central.sh submit: %s under tools/box_persist_run.sh (results persist to R2 from the box)\n' "$abs"
             # --env values are checked plain above, so they need no quoting here
