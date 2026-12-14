@@ -3013,7 +3013,11 @@ def radius_neighbors_fill(
 
     if nnz > 0:
         var adj_ja = ctx.enqueue_create_buffer[DType.int32](nnz)
-        var out_dist = ctx.enqueue_create_buffer[DType.float32](nnz)
+        # a NULL `out_dist_ptr`: radius_neighbors(return_distance=False), whose RESULT holds no distances: the edge
+        # distances are neither computed nor downloaded (the neighbour lists above and below do not read them). One
+        # compare per call
+        var wants_dist = Int(out_dist_ptr) != 0
+        var out_dist = ctx.enqueue_create_buffer[DType.float32](nnz if wants_dist else 1)
         ctx.synchronize()
         # Under IDENTICAL this call also canonicalizes each row's column
         # order (DEVIATION 551), which is what makes the CSR below the same
@@ -3040,23 +3044,25 @@ def radius_neighbors_fill(
         # returned distances have to be in the metric the caller asked for,
         # and a mismatch here would hand back Euclidean numbers beside an L1
         # neighbour list -- plausible, wrong, and invisible.
-        rbc_edge_distances(
-            ctx,
-            adj_ia,
-            adj_ja,
-            queries,
-            x,
-            out_dist,
-            n_queries,
-            n_features,
-            nnz,
-            nnz,
-            return_sqrt,
-            metric,
-            metric_arg,
-        )
+        if wants_dist:
+            rbc_edge_distances(
+                ctx,
+                adj_ia,
+                adj_ja,
+                queries,
+                x,
+                out_dist,
+                n_queries,
+                n_features,
+                nnz,
+                nnz,
+                return_sqrt,
+                metric,
+                metric_arg,
+            )
         ctx.enqueue_copy(dst_ptr=out_idx_ptr, src_buf=adj_ja)
-        ctx.enqueue_copy(dst_ptr=out_dist_ptr, src_buf=out_dist)
+        if wants_dist:
+            ctx.enqueue_copy(dst_ptr=out_dist_ptr, src_buf=out_dist)
         ctx.synchronize()
         _ = adj_ja^
         _ = out_dist^

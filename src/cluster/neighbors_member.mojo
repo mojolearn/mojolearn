@@ -2620,7 +2620,8 @@ def _fp_radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64
 
 
 def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, self_query: Bool, sort: Bool,
-                mut starts: List[Int32], mut ids: List[Int64], mut dist: List[Float32]) raises -> Int:
+                mut starts: List[Int32], mut ids: List[Int64], mut dist: List[Float32],
+                want_dist: Bool = True) raises -> Int:
     """THE MEMBER FORM's radius search (the door's `radius_query_csr` RUN, one call): the count pass into `starts`
     (n_queries + 1 int32 words, sized by the caller), its finite word refused in the door's words, `ids` / `dist`
     sized to the edge count, then the second pass (`_radius_fill_wide`: the fill, the optional row sort, the
@@ -2641,8 +2642,12 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
         admitted_finite_refuse(count.status, estimator)
     var edges = count.edges
     ids = List[Int64](length=max(edges, 1), fill=Int64(0))
-    dist = List[Float32](length=max(edges, 1), fill=Float32(0.0))
-    _radius_fill_wide(call, request, edges, sort, Int(ids.unsafe_ptr()), Int(dist.unsafe_ptr()))
+    # radius_neighbors(return_distance=False) on a device column (`want_dist` False; never with sort_results, which
+    # needs them): the distances are neither computed nor downloaded (neighbors/estimator.mojo `radius_neighbors_fill`,
+    # a NULL distance address) and `dist` stays empty; the host column's fill keeps writing them. One compare per call
+    var no_dist = not want_dist and not sort and call[].route.vendor != 0
+    dist = List[Float32](length=0 if no_dist else max(edges, 1), fill=Float32(0.0))
+    _radius_fill_wide(call, request, edges, sort, Int(ids.unsafe_ptr()), 0 if no_dist else Int(dist.unsafe_ptr()))
     return edges
 
 
@@ -2688,7 +2693,10 @@ def _member_radius(slot: _SlotPtr, call: _CallPtr, graph: Bool) raises:
     var starts = List[Int32](length=nq + 1, fill=Int32(0))
     var ids = List[Int64]()
     var dist = List[Float32]()
-    var edges = _radius_csr(slot, call, estimator, r, self_query, sort, starts, ids, dist)
+    # (`distances` False: radius_neighbors(return_distance=False), whose RESULT holds no distances: a device column
+    # computes and downloads none, `_radius_csr`)
+    var edges = _radius_csr(slot, call, estimator, r, self_query, sort, starts, ids, dist, distances)
+    var no_dist = len(dist) == 0  # none computed: the compaction below writes 1.0 into data no RESULT holds
     _csr_drop(slot)
     var skip = self_query and kind != 3
     if skip or graph:
@@ -2706,11 +2714,15 @@ def _member_radius(slot: _SlotPtr, call: _CallPtr, graph: Bool) raises:
         else:
             var ids64 = List[Int64](length=max(kept, 1), fill=Int64(0))
             radius_compact_run(Int(starts.unsafe_ptr()), Int(ids.unsafe_ptr()), Int(dist.unsafe_ptr()), nq, skip,
-                Int(kept_starts.unsafe_ptr()), Int(ids64.unsafe_ptr()), True, Int(data.unsafe_ptr()), False)
+                Int(kept_starts.unsafe_ptr()), Int(ids64.unsafe_ptr()), True, Int(data.unsafe_ptr()), no_dist)
             slot[].csr_ids = ids64^
         _ = len(starts) + len(ids) + len(dist)  # read by the compaction above
         slot[].csr_starts = kept_starts^
-        slot[].csr_data = data^
+        if no_dist:
+            slot[].csr_data = List[Float32]()  # no distances held (the compaction's 1.0 words are not an answer)
+            _ = len(data)  # written by the compaction above
+        else:
+            slot[].csr_data = data^
         edges = kept
     else:
         slot[].csr_starts = starts^
@@ -3052,6 +3064,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             call[].dst = MemberMatrix(Int(slot[].csr_ids32.unsafe_ptr()), 1, slot[].csr_edges, MEMBER_I32)
         elif block == NEIGHBORS_BLOCK_CSR_IDS:
             call[].dst = MemberMatrix(Int(slot[].csr_ids.unsafe_ptr()), 1, slot[].csr_edges, MEMBER_I64)
+        elif len(slot[].csr_data) < slot[].csr_edges:
+            # radius_neighbors(return_distance=False) on a device column held no distances (`_radius_csr`): none to
+            # export (the core leaves that output out of the RESULT and marks it absent, so it does not ask)
+            call[].dst = MemberMatrix(0, 0, 0, MEMBER_F32)
         else:
             call[].dst = MemberMatrix(Int(slot[].csr_data.unsafe_ptr()), 1, slot[].csr_edges)
     else:
