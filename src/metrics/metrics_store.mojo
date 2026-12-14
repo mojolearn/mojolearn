@@ -79,3 +79,30 @@ struct MetricsStoreAPI(Defaultable, Movable):
 comptime METRICS_STORE_API = SharedSlot[MetricsStoreAPI, ("MojolearnMetricsStoreAPIIdenticalV1"
                                                           if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
                                                           else "MojolearnMetricsStoreAPIFastV1")]
+
+
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from metrics.metrics_store_ref import metrics_store_publish, metrics_store_find
+
+
+def metrics_store_publish_column() raises:
+    """Publish this GPU column's store entry in the metrics store table unless it is published (lane w74-tables,
+    2026-12-14). The Python spectral and UMAP GPU images published it at module init (bindings/_mojolearn_spectral.mojo
+    and bindings/_mojolearn_umap.mojo, deleted by e8b04101e1: `metrics_store_publish` of `METRICS_STORE_API`'s entry
+    with that slot's entry list as the publisher word); the C library loads no image, so nothing published it and a
+    SpectralClustering or UMAP member under a resident scope on a GPU column found no store
+    (metrics/metrics_store_ref.mojo `metrics_store_find` answered none) and took its host-gather path. The same words
+    now: the entry and the publisher come from the process-wide `METRICS_STORE_API` slot, so every image of the
+    process (the split library's units, a check program) publishes the one entry its first creator made, and a second
+    publication of it is accepted as the same (core/entry_table.mojo). The key is this library's (mode, vendor): the
+    words the route rows put in the member's `route.entry`, which the member resolves by. The host column, and a GPU
+    build with no vendor word, publish nothing.
+
+    WHEN: once per SpectralClustering / UMAP route row of a GPU column whose table is unpublished (core/seam_metrics_store.mojo;
+    in a split build the prep unit's). After the first: one table read. Serial by nature: metadata."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST and MEMBER_ROUTE_VENDOR > 0:
+        if metrics_store_find(MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR):
+            return
+        var store_api = METRICS_STORE_API.get_or_create_ptr()
+        metrics_store_publish(MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, Int(store_api[].entries.unsafe_ptr()),
+                              store_api[].entries[0])

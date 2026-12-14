@@ -21,6 +21,7 @@
    "core/seam_meta_state.mojo": "capi/split/front/core/seam_meta_state.mojo",
    "core/seam_trees.mojo": "capi/split/front/core/seam_trees.mojo",
    "core/seam_store.mojo": "capi/split/front/core/seam_store.mojo",
+   "core/seam_metrics_store.mojo": "capi/split/front/core/seam_metrics_store.mojo",
    "core/seam_dart.mojo": "capi/split/front/core/seam_dart.mojo",
    "core/seam_metrics.mojo": "capi/split/front/core/seam_metrics.mojo",
    "core/seam_sequence.mojo": "capi/split/front/core/seam_sequence.mojo",

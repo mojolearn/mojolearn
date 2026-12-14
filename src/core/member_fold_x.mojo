@@ -73,9 +73,9 @@ struct MemberFoldX(Movable):
 
 def member_fold_store(call: _Call) raises -> EntryRef:
     """The x_prep family store of the image the member's route resolved to
-    (same mode and vendor words): the resident store entry its base binding
-    publishes (core/store_entry_table.mojo); raises when none is published
-    (a host route, or a tier whose base binding is not loaded)."""
+    (same mode and vendor words): the resident store entry
+    (core/store_entry_table.mojo), which the first resolve of a GPU column
+    publishes for its own key; raises on a host route or another key."""
     var route = call[].route
     return xp_store_ref(entry_ref_mode(route.entry), entry_ref_vendor(route.entry))
 

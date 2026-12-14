@@ -19,8 +19,11 @@ published. The x_prep transport is unchanged: it keeps all its operations
 (the store ones run the same body on the same store), and x_prep's own
 program callers and the scaler cores still resolve it.
 
-One publisher per table name (the base binding of that tier and vendor), one
-store state per tier (the process slots of x_prep/store_slot.mojo). The
+One publisher per table name (the base binding of that tier and vendor until
+bindings/ was deleted by e8b04101e1; in the C library this column's own entry,
+published by the reader's first miss: `xp_store_ref` below, through
+core/seam_store.mojo, in a split build the prep unit's, so every unit resolves
+the one copy and no second endpoint is published), one store state per tier (the process slots of x_prep/store_slot.mojo). The
 resolved ref carries the same layout word as an x_prep transport ref of the
 same tier and vendor (`entry_ref_word(mode, vendor, XP_OP_COUNT)`), so a
 scope cache's route word (bindings/arena_cache_run.mojo `arena_cache_route`)

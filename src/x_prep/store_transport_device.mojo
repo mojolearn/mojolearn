@@ -12,7 +12,9 @@ on one store.
 
 `store_transport_device_v1` is a transport entry with the x_prep numbering
 and signature (x_prep/transport_abi.mojo), published at `_mojolearn` init
-(`publish_store_transport_device`). The program operations (XP_RUN*) are
+(`publish_store_transport_device`) until bindings/ was deleted (e8b04101e1);
+in the C library by the store table reader's first miss on a GPU column
+(core/store_entry_table.mojo `xp_store_ref`). The program operations (XP_RUN*) are
 refused: programs run in the x_prep image, through its own transport entry.
 Device image only: a host image has no device store and publishes nothing.
 
