@@ -171,6 +171,8 @@ def run_language(lang, patches, out_dir, stand_in):
         with open(path, "rb") as fh:
             old = fh.read()
         log = os.path.join(out_dir, "%s_%s.log" % (lang, kind))
+        # (each kind its own forms directory: the language's test log of every mistake is kept, never overwritten)
+        env["ADAPTER_FORMS_DIR"] = os.path.join(out_dir, lang, kind)
         rc = None
         try:
             with open(path, "w", encoding="utf-8") as fh:
