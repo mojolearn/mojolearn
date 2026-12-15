@@ -1980,7 +1980,8 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
 def _state_blob(state: Int) raises -> String:
     """The stand-in's model file / state blob of live state `state`: the canned magic, NUL, the class name, NUL, then
     its stored values, each "key US kind US number bits (hex) US integer US has-text US text RS" (US 0x1F, RS 0x1E), so
-    a state loaded from it holds the values it was saved with (a pickle's get_params). Nothing else is encoded."""
+    a state loaded from it holds the values it was saved with (a pickle's get_params); a fitted state adds the row
+    "@fitted" (the shape its fit left), so the loaded state is fitted too. Nothing else is encoded."""
     var cls = _state_class(state)
     var blob = _words("file_magic") + chr(0) + cls + chr(0)
     var slot = _stand_in()
@@ -1994,6 +1995,11 @@ def _state_blob(state: Int) raises -> String:
             blob += _hex16(bitcast[DType.uint64](slot[].states[s].numbers[i])) + us
             blob += String(slot[].states[s].integers[i]) + us + ("1" if slot[].states[s].has_text[i] else "0") + us
             blob += slot[].states[s].texts[i] + chr(0x1E)
+        if slot[].states[s].fitted:
+            # the fitted mark and the shape the fit left, as one more row (key "@fitted": its integer the features,
+            # its number bits the outputs), so a state loaded from a fitted one answers its canned attributes
+            blob += String("@fitted") + us + "0" + us + _hex16(UInt64(slot[].states[s].outputs)) + us
+            blob += String(slot[].states[s].features) + us + "0" + us + chr(0x1E)
     shared_slot_unlock(word)
     return blob^
 
@@ -2061,7 +2067,11 @@ def _restore_values(handle: Int, bytes: Int, length: Int, cls: String) raises:
             continue
         var number = bitcast[DType.float64](_hex_word(String(parts[2])))
         shared_slot_lock(word)
-        if s >= 0:
+        if s >= 0 and String(parts[0]) == "@fitted":
+            slot[].states[s].fitted = True
+            slot[].states[s].features = atol(String(parts[3]))
+            slot[].states[s].outputs = Int(_hex_word(String(parts[2])))
+        elif s >= 0:
             slot[].states[s].set_value(String(parts[0]), atol(String(parts[1])), number, atol(String(parts[3])),
                                        String(parts[5]), String(parts[4]) == "1")
         shared_slot_unlock(word)
