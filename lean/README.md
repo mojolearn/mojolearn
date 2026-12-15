@@ -36,7 +36,7 @@ the same directory). Other platforms (Windows, Linux on Arm, Intel macOS) have n
 In your `lakefile.lean`:
 
 ```lean
-require mojolearn from git "https://github.com/mojolearn/mojolearn-lean4" @ "v<version>"
+require mojolearn from git "https://github.com/mojolearn/mojolearn" @ "v<version>" / "lean"
 ```
 
 or in a `lakefile.toml`:
@@ -44,13 +44,14 @@ or in a `lakefile.toml`:
 ```toml
 [[require]]
 name = "mojolearn"
-git = "https://github.com/mojolearn/mojolearn-lean4"
+git = "https://github.com/mojolearn/mojolearn"
 rev = "v<version>"
+subDir = "lean"
 ```
 
 `<version>` is the Mojolearn release (the library's version: the package checks that the two agree when the library
-loads). The same package is also in the Mojolearn repository itself, a much larger download:
-`require mojolearn from git "https://github.com/mojolearn/mojolearn" @ "v<version>" / "lean"`.
+loads). The package is the `lean` directory of the Mojolearn repository. Lake checks out that one release of the
+repository, about 540 MB on disk (less over the network), not its history.
 
 On Linux, add to your own package (Lake gives a program its own package's link arguments, not a dependency's):
 
