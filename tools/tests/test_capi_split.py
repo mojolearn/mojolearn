@@ -319,6 +319,29 @@ def test_a_shell_step_is_keyed_without_its_whole_line_comments_outside_data():
         assert cs.key_file_bytes("t.sh", raw) == raw, raw
 
 
+def test_a_command_substitution_inside_double_quotes_is_read_only_while_its_inner_strings_are_plain():
+    # the scan reads the inner quotes of "$(...)" as the outer string closing and opening again: exact for plain words
+    ok = b'cd "$(dirname "$0")/../.."\n# c\ncase "$(uname -s)/$(uname -m)" in\n*) ;;\nesac\n'
+    assert cs.key_file_bytes("t.sh", ok).startswith(b"mojolearn.key-code.v1 shell\n")
+    assert _same("t.sh", ok, ok.replace(b"# c\n", b"# d\n\n"))
+    # a lone ' inside the inner string (bash is in no quote after the line, the scan would be in one), a comment, a
+    # $'...' or a here-document after such a $( on its line: the file is keyed raw, so no line of it is dropped
+    for raw in (b'x="$(echo "it\'s")"\ncat <<EOF\n# body\nEOF\n', b'x="$(a)" # c\n# d\n',
+                b'x="$(a)"; y=$\'\\n\'\n# d\n', b'x="$(a)"; cat <<E\n# body\nE\n'):
+        assert cs.key_file_bytes("t.sh", raw) == raw, raw
+
+
+def test_every_key_reads_an_unset_compile_jobs_as_the_builds_default(monkeypatch):
+    # capi_split.KEY_ENV_DEFAULTS: the library build key, the store key on it and the verify key read unset as "1"
+    # (the build's default); any other count is its own value
+    monkeypatch.delenv("MOJOLEARN_COMPILE_JOBS", raising=False)
+    assert cs.key_env_value("MOJOLEARN_COMPILE_JOBS") == "1"
+    monkeypatch.delenv("MOJOLEARN_LINUX_CPU", raising=False)
+    assert cs.key_env_value("MOJOLEARN_LINUX_CPU") == "-"
+    monkeypatch.setenv("MOJOLEARN_COMPILE_JOBS", "4")
+    assert cs.key_env_value("MOJOLEARN_COMPILE_JOBS") == "4"
+
+
 def test_the_real_build_steps_are_read_without_their_comments():
     for rel, comment, code in (
             ("tools/ops/capi_build.sh", (b"\n# --split [--split-args", b"\n# --SPLIT [--split-args"),

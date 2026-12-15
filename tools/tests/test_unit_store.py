@@ -377,7 +377,7 @@ def test_a_fault_build_uses_no_store_and_the_stores_come_in_order(tmp_path):
 def test_the_store_key_reads_an_unset_compile_jobs_as_the_builds_default_and_keeps_the_c_compiler(monkeypatch):
     # audit w101a-unit-store: the lane left the C compiler out of the store key; `mojo build` links every unit with the
     # box's system linker, so the compiler stays in, as in the library build key
-    # (2026-12-15: the rule is core_reach.BUILD_ENV_DEFAULTS, read by every library build key; unit_store.store_common,
+    # (2026-12-15: the rule is capi_split.KEY_ENV_DEFAULTS, read by every library build key; unit_store.store_common,
     # which set and restored the variable around the call for the store key only, is removed)
     import core_reach
     monkeypatch.delenv("MOJOLEARN_COMPILE_JOBS", raising=False)

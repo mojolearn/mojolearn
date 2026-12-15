@@ -49,7 +49,7 @@ either), for a unit also its SEAM with the front (capi_split.seam_digests, the d
 unit against, so a unit whose key held is never refused as stale beside a rebuilt front), the target and mode, the
 column's flags, the build environment (capi_split.KEY_ENV), the C compiler, the toolchain pin (capi_split.KEY_TOOLCHAIN)
 and the build steps that rewrite or admit a library's bytes (capi_split.KEY_BUILD less LIBRARY_FREE_STEPS, read
-without their comments: capi_split.key_file_bytes), MOJOLEARN_COMPILE_JOBS unset read as "1" (BUILD_ENV_DEFAULTS). Not the
+without their comments: capi_split.key_file_bytes), MOJOLEARN_COMPILE_JOBS unset read as "1" (capi_split.KEY_ENV_DEFAULTS). Not the
 front's closure in a unit's key, not the verify index, references or reached units (the verify's reuse needs those;
 compiling a unit does not), not the selector or the wheel packer (built or run on every build, after the units).
 
@@ -64,7 +64,6 @@ import argparse
 import concurrent.futures
 import hashlib
 import json
-import os
 import re
 import shutil
 import sys
@@ -280,14 +279,6 @@ def key_walk(tree: Path, roots: list[tuple[str, str]], workers: int) -> dict[str
 
 # ---------------------------------------------------------------- THE LIBRARY BUILD KEY
 
-#: build environment values the build reads the same as unset: MOJOLEARN_COMPILE_JOBS unset is "1" (capi_split.py build
-#: `os.environ.get(..., "1")`, capi_build.sh `${MOJOLEARN_COMPILE_JOBS:-1}`). The release job and check_tiers build with
-#: it set to 1 and the GPU job with it unset (tools/ops/unit_store.py THE KEY, where this rule was, for the store key
-#: only): keyed as written, one library's key differed between the evidence keys, check_tiers' record and the store.
-#: Moved here (2026-12-15) so every library build key reads it alike; each key's value moved once.
-BUILD_ENV_DEFAULTS = {"MOJOLEARN_COMPILE_JOBS": "1"}
-
-
 def build_common(target: str, mode: str, flags=None) -> bytes:
     """The column part of every library's build key (module note THE LIBRARY BUILD KEY). The build steps are read
     without their comments (capi_split.key_file_bytes: THE BUILD STEPS ARE KEYED WITHOUT THEIR COMMENTS)."""
@@ -295,9 +286,9 @@ def build_common(target: str, mode: str, flags=None) -> bytes:
     h.update(BUILD_KEY_SCHEMA.encode() + b"\0" + target.encode() + b"\0" + mode.encode())
     h.update(b"flags\0" + " ".join(flags if flags is not None else capi_split.target_flags(target, mode)).encode())
     for env_name in capi_split.KEY_ENV:
-        value = os.environ.get(env_name)
-        value = BUILD_ENV_DEFAULTS.get(env_name, "-") if value is None else value
-        h.update(b"env\0" + env_name.encode() + b"\0" + value.encode())
+        # MOJOLEARN_COMPILE_JOBS unset read as "1" (capi_split.KEY_ENV_DEFAULTS, the rule every key reads; it was
+        # tools/ops/unit_store.py's, for the store key only, until 2026-12-15: each key's value moved once)
+        h.update(b"env\0" + env_name.encode() + b"\0" + capi_split.key_env_value(env_name).encode())
     h.update(b"cc\0" + capi_split._cc_identity().encode())
     tools = capi_split.key_file_digests(capi_split.KEY_TOOLCHAIN + build_steps(), REPO)
     for rel in capi_split.KEY_TOOLCHAIN:

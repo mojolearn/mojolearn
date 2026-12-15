@@ -1369,6 +1369,19 @@ KEY_BUILD = ("tools/ops/capi_build.sh", "tools/ops/capi_split.py", "tools/ops/ho
 #: flags when they are passed; keyed here for a key computed without --flags). Their values, "-" when unset.
 KEY_ENV = ("MOJOLEARN_PTX_RN_PIN", "MOJOLEARN_HOST_MATH_OWNED", "MOJOLEARN_CUDA_CODE_FORMAT", "MOJOLEARN_COMPILE_JOBS",
            "MOJOLEARN_LINUX_CPU", "MOJOLEARN_LINUX_CPU_FEATURES", "MOJOLEARN_APPLE_ACCELERATOR", "CC")
+#: KEY_ENV values the build reads the same as unset, keyed as that value by every key (`key_env_value`: the library build
+#: key, tools/ops/core_reach.py build_common, the store key on it, and `verify_keys`): MOJOLEARN_COMPILE_JOBS unset is
+#: "1" (`build` here `os.environ.get(..., "1")`, capi_build.sh `${MOJOLEARN_COMPILE_JOBS:-1}`). The release job and
+#: check_tiers build with it set to 1 and the GPU job with it unset: keyed as written, one library's key differed between
+#: the evidence keys, check_tiers' record and the store. Any other count is its own value (the -j all build came out with
+#: other bytes, above), so a library built with another count is never taken for this one.
+KEY_ENV_DEFAULTS = {"MOJOLEARN_COMPILE_JOBS": "1"}
+
+
+def key_env_value(name: str) -> str:
+    """The value every key reads for KEY_ENV variable `name`: as set, else KEY_ENV_DEFAULTS', else "-"."""
+    value = os.environ.get(name)
+    return KEY_ENV_DEFAULTS.get(name, "-") if value is None else value
 #: a pixi.toml task table header: [tasks], [tasks.<name>], [feature.<f>.tasks(.<name>)], [target.<t>.tasks(.<name>)],
 #: [feature.<f>.target.<t>.tasks(.<name>)]. AUDIT cicd-eval: was `(?:[^\]]*\.)?tasks(?:\.[^\]]*)?`, which also
 #: matched a FEATURE NAMED tasks ([feature.tasks.dependencies]) and dropped its dependencies from the key
@@ -1418,7 +1431,12 @@ def _pin_bytes(rel, data):
 #   inside a string). The line scan follows quotes (`'`, `"`, `$'`), `${...}`, backslashes, here-documents
 #   (`<<WORD`, `<<-WORD`, quoted or backslashed words) and the comment that `#` starts at a word's start; a backtick,
 #   a here-document word it cannot read, or a file that ends inside a quote, a `${` or a here-document makes the whole
-#   file keyed raw.
+#   file keyed raw. A command substitution inside double quotes (`"$(dirname "$0")"`) opens quotes of its own, which
+#   the scan reads as the outer string closing and opening again: exact while those inner strings are plain words, so
+#   after such a `$(` the rest of its line may hold no `'`, `$'`, here-document or comment (audit, 2026-12-15: a lone
+#   `'` inside the inner string would have left the scan in a quote bash is not in, and the first here-document after
+#   it unread, its `#` body lines dropped); any of them makes the file keyed raw.
+#   Also the line scan's `#` at a word's start ends only the scan of that line: it never drops a line by itself.
 # Every other line is kept byte for byte, so any edit of a flag, a path or code moves the key
 # (tools/tests/test_capi_split.py: a comment-only edit keeps it, a one-character code edit moves it).
 _KEY_CODE_FORM = b"mojolearn.key-code.v1 "
@@ -1486,6 +1504,7 @@ def _shell_scan(line, quote, depth):
     `${` still open): (quote, depth, the here-documents it opens as (word, tabs stripped), whether it ends in a
     backslash), or None for a construct this scan does not read (`_shell_code_bytes` then keys the file raw)."""
     i, n, opens, continues = 0, len(line), [], False
+    nested = False  # a `$(` was read inside double quotes on this line (THE BUILD STEPS ... WITHOUT THEIR COMMENTS)
     while i < n:
         c = line[i]
         if quote == "'":
@@ -1509,19 +1528,31 @@ def _shell_scan(line, quote, depth):
             depth += 1
             i += 2
             continue
+        if quote == '"' and line.startswith("$(", i):
+            nested = True  # its own quotes follow, read as the outer string's (module note above)
+            i += 2
+            continue
         if c == "}" and depth:
             depth -= 1
         elif quote == '"':
             quote = "" if c == '"' else quote
         elif c in "'\"":
+            if nested and c == "'":
+                return None
             quote = c
         elif c == "$" and line.startswith("$'", i):
+            if nested:
+                return None
             quote = "$'"
             i += 2
             continue
         elif c == "#" and depth == 0 and (i == 0 or line[i - 1] in _WORD_ENDS):
+            if nested:
+                return None
             break  # a comment to the end of the line
         elif c == "<" and line.startswith("<<", i) and not line.startswith("<<<", i) and (i == 0 or line[i - 1] != "<"):
+            if nested:
+                return None
             m = _HEREDOC_RE.match(line, i)
             if not m or (m.end() < n and line[m.end()] not in _WORD_ENDS):
                 return None
@@ -1630,7 +1661,7 @@ def verify_keys(m, target, mode, flags=None):
         common.update(b"column\0" + target.encode() + b"\0" + mode.encode())
         common.update(b"flags\0" + " ".join(flags if flags is not None else target_flags(target, mode)).encode())
         for env_name in KEY_ENV:
-            common.update(b"env\0" + env_name.encode() + b"\0" + os.environ.get(env_name, "-").encode())
+            common.update(b"env\0" + env_name.encode() + b"\0" + key_env_value(env_name).encode())
         common.update(b"cc\0" + _cc_identity().encode())
         for rel in KEY_TOOLCHAIN:
             common.update(rel.encode() + b"\0" + tools[rel])

@@ -1010,7 +1010,7 @@ def cmd_lib(a) -> int:
     # staging and walk (unit_store.checkout_keys, core_reach.tree_facts) give the library build keys, the store keys,
     # the seams and the closures THE SEAM REACH reads; `assemble` takes them and runs no generator and no staging of
     # its own. Was: `library_facts` here, then write_build_sources.sh and checkout_keys again inside `assemble`. The
-    # record's build keys moved once with it (MOJOLEARN_COMPILE_JOBS unset is "1", core_reach.BUILD_ENV_DEFAULTS).
+    # record's build keys moved once with it (MOJOLEARN_COMPILE_JOBS unset is "1", capi_split.KEY_ENV_DEFAULTS).
     if subprocess.run(["pixi", "run", "bash", "tools/ops/write_build_sources.sh", "check_tiers"], cwd=repo,
                       env=env).returncode:
         print("check_tiers lib: the build-written sources failed (tools/ops/write_build_sources.sh): nothing built")
