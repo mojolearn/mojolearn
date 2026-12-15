@@ -192,14 +192,16 @@ check(ischar(k{2}) && isa(k{3}, 'int64') && k{3} == -1 && k{4} == 0.5 && islogic
       isempty(k{7}) && isa(k{8}, 'int64') && k{8} == 3, 'key values');
 check(isequal(mojolearn.Model.path_parts('d.%T.%s7.a%2Eb'), {'d', 'true', '7', 'a.b'}), 'path_parts');
 % a path or a shared table is decoded by the core once per session, then read from memory (+internal/ml_keys.m; as
-% Python's _segment and R's .ml_segments): the second read of the same path gives the same parts, and a forgotten
-% memory decodes again to the same parts
+% Python's _segment and R's .ml_segments): the second read of the same path gives the same parts with no gateway call,
+% and a forgotten memory decodes again to the same parts
 mojolearn.internal.ml_keys();
-[t1, k1] = mojolearn.internal.ml_keys('d.%T.%s7.a%2Eb');
-[t2, k2] = mojolearn.internal.ml_keys('d.%T.%s7.a%2Eb');
+[t1, k1, d1] = mojolearn.internal.ml_keys('d.%T.%s7.a%2Eb');
+[t2, k2, d2] = mojolearn.internal.ml_keys('d.%T.%s7.a%2Eb');
 check(isequal(t1, {'d', 'True', '7', 'a.b'}) && isequal(t1, t2) && isequal(k1, k2), 'a path read twice: the same keys');
-[t3, ~] = mojolearn.internal.ml_keys('3.%i-1', {'3', '%i-1'});
-check(isequal(t3, {'3', '-1'}), 'a shared table by its joined key');
+check(d1 && ~d2, 'a path read twice: the gateway asked once');
+[t3, ~, d3] = mojolearn.internal.ml_keys('3.%i-1', {'3', '%i-1'});
+[~, ~, d4] = mojolearn.internal.ml_keys('3.%i-1', {'3', '%i-1'});
+check(isequal(t3, {'3', '-1'}) && d3 && ~d4, 'a shared table by its joined key, the gateway asked once');
 mojolearn.internal.ml_keys();
 check(isequal(mojolearn.Model.path_parts('d.%T.%s7.a%2Eb'), {'d', 'true', '7', 'a.b'}), 'path_parts after forget');
 m = mojolearn.Model.read_result({'3', '%i-1'}, {1.5}, struct('ml_form', [6 0]));
