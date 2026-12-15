@@ -138,6 +138,19 @@ def test_a_wrong_answer_every_column_shares_is_not_admitted(tmp_path):
     assert not ok
 
 
+def test_an_unjudged_answer_of_a_lane_that_ran_is_not_admitted(tmp_path):
+    # 2026-12-15: a lane that gave its digest with its stated expectations left unjudged is no pass
+    # (core/verify_documents.mojo `answer_counted`); a lane not on a column is not judged there and is no failure
+    docs = {c: evidence(c) for c in ("cpu", "hip")}
+    for c in docs:
+        docs[c]["cells"][0]["answer"] = "UNJUDGED"
+        docs[c]["cells"][1]["answer"] = "CORRECT"
+    reports, admit = admitted(tmp_path, docs)
+    doc = json.loads(admit.read_text())
+    assert doc["exit"] == 1 and len(doc["wrong"]) == 2
+    assert all("not judged" in w["text"] for w in doc["wrong"])
+
+
 def test_the_ledger_fails_when_columns_disagree(tmp_path):
     docs = {c: evidence(c) for c in ("cpu", "hip")}
     docs["hip"]["cells"][1]["digest"] = "f" * 64

@@ -108,8 +108,12 @@ def admit(version, reports):
             answer = str(c.get("answer", "")).upper()
             answers.setdefault(column, {}).setdefault(answer or "ABSENT", 0)
             answers[column][answer or "ABSENT"] += 1
-            if answer == "WRONG":
-                wrong.append({"lane": key[1], "kind": key[0], "column": column, "text": c.get("answer_text", "")})
+            # (2026-12-15: core/verify_documents.mojo `answer_counted`: a lane that ran to a digest with its stated
+            # expectations UNJUDGED is no pass either; the documents admitted are untampered)
+            if answer == "WRONG" or (answer == "UNJUDGED" and outcome in RAN):
+                wrong.append({"lane": key[1], "kind": key[0], "column": column,
+                              "text": c.get("answer_text", "") if answer == "WRONG" else
+                              "its stated expectations were not judged in its run"})
         columns[column]["answers"] = answers.get(column, {})
     disagree = []
     for key, by_column in sorted(lanes.items()):

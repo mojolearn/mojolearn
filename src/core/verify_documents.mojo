@@ -75,6 +75,7 @@ from core.verify_profiles import outcome_word
 from core.verify_profiles import answer_word
 from core.verify_types import (
     VERIFY_ANSWER_NONE, VERIFY_ANSWER_CORRECT, VERIFY_ANSWER_WRONG, VERIFY_FLAG_TAMPER_ANSWER,
+    VERIFY_ANSWER_UNJUDGED,
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
@@ -349,11 +350,24 @@ def run_selection_units(lanes_text: String, units_text: String, profile: String,
     return r^
 
 
+def answer_counted(o: VerifyOutcome, tamper: Bool) -> Int:
+    """The answer a lane's row counts as (2026-12-15): its own, except that an UNTAMPERED lane that ran to a digest
+    (MATCHED, DIFFERS, OWED, UNSTABLE) with its stated expectations UNJUDGED counts as WRONG: a check that did not run
+    is never a pass (the run makes such a lane WRONG already, core/verify_run.mojo `_outcome_run`; this keeps every
+    reader of a row to the same rule). UNJUDGED stays UNJUDGED for a tamper run (judged by its digest alone), a lane
+    not on this column and a refused lane (each is no pass by its outcome)."""
+    if o.answer != VERIFY_ANSWER_UNJUDGED or tamper:
+        return o.answer
+    if o.outcome == VERIFY_OUTCOME_NOT_ON_COLUMN or o.outcome == VERIFY_OUTCOME_REFUSED:
+        return o.answer
+    return VERIFY_ANSWER_WRONG
+
+
 def _counts_of(r: VerifyRun) -> _Counts:
     var c = _Counts()
     for i in range(len(r.outcomes)):  # small-loop(the run's lanes)
         c.add(r.outcomes[i].outcome)
-        c.add_answer(r.outcomes[i].answer)
+        c.add_answer(answer_counted(r.outcomes[i], r.tamper))
     return c^
 
 
@@ -454,7 +468,7 @@ def _run_lines(r: VerifyRun, smoke: Bool) raises -> List[String]:
     var lane_names = verify_lane_names()  # the table split once (audit-move-b: was once per lane)
     for i in range(len(r.lanes)):  # small-loop(the run's lanes)
         var o = r.outcomes[i].outcome
-        var wrong = r.outcomes[i].answer == VERIFY_ANSWER_WRONG
+        var wrong = answer_counted(r.outcomes[i], r.tamper) == VERIFY_ANSWER_WRONG  # (an unjudged check: wrong)
         if o == VERIFY_OUTCOME_MATCHED and not wrong:
             continue
         var line = outcome_word(o) + "  " + lane_names[r.lanes[i]]
@@ -466,7 +480,10 @@ def _run_lines(r: VerifyRun, smoke: Bool) raises -> List[String]:
             line += "  " + r.outcomes[i].text
         if wrong:
             # 2026-12-14: the answer, judged in the same fit (a wrong answer fails the lane whatever its digest)
-            line += "  answer WRONG: " + r.outcomes[i].answer_text
+            var why = String("its stated expectations were not judged in its run")
+            if r.outcomes[i].answer == VERIFY_ANSWER_WRONG:
+                why = r.outcomes[i].answer_text.copy()
+            line += "  answer WRONG: " + why
         line += "  ms " + _ms_text(r.outcomes[i].ns)  # lane fixtures-fast round 2 (additive, last)
         lines.append(line^)
     var c = _counts_of(r)
