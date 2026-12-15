@@ -31,8 +31,8 @@
       ],
       "attributes": [
         {"name": "y_", "block": "FAMILY", "shape": "[s,o]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): sequence/forecast_seq_member.mojo _BLOCK_SERIES, the fitted series predict fits and forecasts from (:519, :537, :575); hashed by digest_ (before: the settings only)", "doc": "The fitted series, one row per series."},
-        {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\")."},
-        {"name": "model_", "block": "FAMILY+3", "shape": "[s]", "dtype": "text", "text_codes": ["STM", "OTM", "DSTM", "DOTM"], "doc": "The theta model used for each series.", "note": "lane P3-M-FCST: the member's int32 code block (sequence/forecast_seq_member.mojo `_BLOCK_CODES`: column 4 of the info rows truncated toward zero, sequence/xseq_forecast_run.mojo `forecast_run_theta_codes`, the Python door's reading), printed as the connected names (old mojolearn._x_sequence_theta _MODELS order). Set by predict, as in Python."}
+        {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\"). Set by `predict`."},
+        {"name": "model_", "block": "FAMILY+3", "shape": "[s]", "dtype": "text", "text_codes": ["STM", "OTM", "DSTM", "DOTM"], "doc": "The theta model used for each series. Set by `predict`.", "note": "lane P3-M-FCST: the member's int32 code block (sequence/forecast_seq_member.mojo `_BLOCK_CODES`: column 4 of the info rows truncated toward zero, sequence/xseq_forecast_run.mojo `forecast_run_theta_codes`, the Python door's reading), printed as the connected names (old mojolearn._x_sequence_theta _MODELS order). Set by predict, as in Python."}
       ]
     },
     {
@@ -64,8 +64,8 @@
       ],
       "attributes": [
         {"name": "y_", "block": "FAMILY", "shape": "[s,o]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): sequence/forecast_seq_member.mojo _BLOCK_SERIES, the fitted series predict fits and forecasts from (:519, :537, :575); hashed by digest_ (before: the settings only)", "doc": "The fitted series, one row per series."},
-        {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\")."},
-        {"name": "model_", "block": "FAMILY+3", "shape": "[s]", "dtype": "text", "text_codes": ["STM", "OTM", "DSTM", "DOTM"], "doc": "The theta model used for each series.", "note": "lane P3-M-FCST: the member's int32 code block (sequence/forecast_seq_member.mojo `_BLOCK_CODES`: column 4 of the info rows truncated toward zero, sequence/xseq_forecast_run.mojo `forecast_run_theta_codes`, the Python door's reading), printed as the connected names (old mojolearn._x_sequence_theta _MODELS order). Set by predict, as in Python."}
+        {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\"). Set by `predict`."},
+        {"name": "model_", "block": "FAMILY+3", "shape": "[s]", "dtype": "text", "text_codes": ["STM", "OTM", "DSTM", "DOTM"], "doc": "The theta model used for each series. Set by `predict`.", "note": "lane P3-M-FCST: the member's int32 code block (sequence/forecast_seq_member.mojo `_BLOCK_CODES`: column 4 of the info rows truncated toward zero, sequence/xseq_forecast_run.mojo `forecast_run_theta_codes`, the Python door's reading), printed as the connected names (old mojolearn._x_sequence_theta _MODELS order). Set by predict, as in Python."}
       ]
     },
     {
@@ -97,8 +97,8 @@
       ],
       "attributes": [
         {"name": "y_", "block": "FAMILY", "shape": "[s,o]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): sequence/forecast_seq_member.mojo _BLOCK_SERIES, the fitted series predict fits and forecasts from (:519, :537, :575); hashed by digest_ (before: the settings only)", "doc": "The fitted series, one row per series."},
-        {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\")."},
-        {"name": "model_", "block": "FAMILY+3", "shape": "[s]", "dtype": "text", "text_codes": ["STM", "OTM", "DSTM", "DOTM"], "doc": "The theta model used for each series.", "note": "lane P3-M-FCST: the member's int32 code block (sequence/forecast_seq_member.mojo `_BLOCK_CODES`: column 4 of the info rows truncated toward zero, sequence/xseq_forecast_run.mojo `forecast_run_theta_codes`, the Python door's reading), printed as the connected names (old mojolearn._x_sequence_theta _MODELS order). Set by predict, as in Python."}
+        {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\"). Set by `predict`."},
+        {"name": "model_", "block": "FAMILY+3", "shape": "[s]", "dtype": "text", "text_codes": ["STM", "OTM", "DSTM", "DOTM"], "doc": "The theta model used for each series. Set by `predict`.", "note": "lane P3-M-FCST: the member's int32 code block (sequence/forecast_seq_member.mojo `_BLOCK_CODES`: column 4 of the info rows truncated toward zero, sequence/xseq_forecast_run.mojo `forecast_run_theta_codes`, the Python door's reading), printed as the connected names (old mojolearn._x_sequence_theta _MODELS order). Set by predict, as in Python."}
       ]
     },
     {
@@ -130,8 +130,8 @@
       ],
       "attributes": [
         {"name": "y_", "block": "FAMILY", "shape": "[s,o]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): sequence/forecast_seq_member.mojo _BLOCK_SERIES, the fitted series predict fits and forecasts from (:519, :537, :575); hashed by digest_ (before: the settings only)", "doc": "The fitted series, one row per series."},
-        {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\")."},
-        {"name": "model_", "block": "FAMILY+3", "shape": "[s]", "dtype": "text", "text_codes": ["STM", "OTM", "DSTM", "DOTM"], "doc": "The theta model used for each series.", "note": "lane P3-M-FCST: the member's int32 code block (sequence/forecast_seq_member.mojo `_BLOCK_CODES`: column 4 of the info rows truncated toward zero, sequence/xseq_forecast_run.mojo `forecast_run_theta_codes`, the Python door's reading), printed as the connected names (old mojolearn._x_sequence_theta _MODELS order). Set by predict, as in Python."}
+        {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\"). Set by `predict`."},
+        {"name": "model_", "block": "FAMILY+3", "shape": "[s]", "dtype": "text", "text_codes": ["STM", "OTM", "DSTM", "DOTM"], "doc": "The theta model used for each series. Set by `predict`.", "note": "lane P3-M-FCST: the member's int32 code block (sequence/forecast_seq_member.mojo `_BLOCK_CODES`: column 4 of the info rows truncated toward zero, sequence/xseq_forecast_run.mojo `forecast_run_theta_codes`, the Python door's reading), printed as the connected names (old mojolearn._x_sequence_theta _MODELS order). Set by predict, as in Python."}
       ]
     },
     {
@@ -163,8 +163,8 @@
       ],
       "attributes": [
         {"name": "y_", "block": "FAMILY", "shape": "[s,o]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): sequence/forecast_seq_member.mojo _BLOCK_SERIES, the fitted series predict fits and forecasts from (:519, :537, :575); hashed by digest_ (before: the settings only)", "doc": "The fitted series, one row per series."},
-        {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\")."},
-        {"name": "model_", "block": "FAMILY+3", "shape": "[s]", "dtype": "text", "text_codes": ["STM", "OTM", "DSTM", "DOTM"], "doc": "The theta model used for each series.", "note": "lane P3-M-FCST: the member's int32 code block (sequence/forecast_seq_member.mojo `_BLOCK_CODES`: column 4 of the info rows truncated toward zero, sequence/xseq_forecast_run.mojo `forecast_run_theta_codes`, the Python door's reading), printed as the connected names (old mojolearn._x_sequence_theta _MODELS order). Set by predict, as in Python."}
+        {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\"). Set by `predict`."},
+        {"name": "model_", "block": "FAMILY+3", "shape": "[s]", "dtype": "text", "text_codes": ["STM", "OTM", "DSTM", "DOTM"], "doc": "The theta model used for each series. Set by `predict`.", "note": "lane P3-M-FCST: the member's int32 code block (sequence/forecast_seq_member.mojo `_BLOCK_CODES`: column 4 of the info rows truncated toward zero, sequence/xseq_forecast_run.mojo `forecast_run_theta_codes`, the Python door's reading), printed as the connected names (old mojolearn._x_sequence_theta _MODELS order). Set by predict, as in Python."}
       ]
     },
     {
@@ -195,7 +195,7 @@
       ],
       "attributes": [
         {"name": "y_", "block": "FAMILY", "shape": "[s,o]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): sequence/forecast_seq_member.mojo _BLOCK_SERIES, the fitted series predict fits and forecasts from (:519, :537, :575); hashed by digest_ (before: the settings only)", "doc": "The fitted series, one row per series."},
-        {"name": "info_", "block": "FAMILY+1", "shape": "[s,10]", "dtype": "F32", "doc": "Per-series fit summary."},
+        {"name": "info_", "block": "FAMILY+1", "shape": "[s,10]", "dtype": "F32", "doc": "Per-series fit summary. Set by `predict`."},
         {"name": "seasonal_states_", "block": "FAMILY+2", "shape": "[s,m]", "rank_by_y": true, "dtype": "F32", "doc": "Final seasonal states, for seasonal models only."}
       ]
     },
@@ -226,7 +226,7 @@
       ],
       "attributes": [
         {"name": "y_", "block": "FAMILY", "shape": "[s,o]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): sequence/forecast_seq_member.mojo _BLOCK_SERIES, the fitted series predict fits and forecasts from (:519, :537, :575); hashed by digest_ (before: the settings only)", "doc": "The fitted series, one row per series."},
-        {"name": "info_", "block": "FAMILY+1", "shape": "[s,10]", "dtype": "F32", "doc": "Per-series fit summary."},
+        {"name": "info_", "block": "FAMILY+1", "shape": "[s,10]", "dtype": "F32", "doc": "Per-series fit summary. Set by `predict`."},
         {"name": "seasonal_states_", "block": "FAMILY+2", "shape": "[s,m]", "rank_by_y": true, "dtype": "F32", "doc": "Final seasonal states, for seasonal models only.", "note": "lane lack-a: the attribute the old class inherits from ETS (old mojolearn._x_sequence_ets, class DampedETS(ETS) :204). DampedETS fits ETS(A,Ad,N), which keeps no season, so the member's EXPORT of FAMILY+2 refuses it in Python's words ('DampedETS' object has no attribute 'seasonal_states_', sequence/forecast_seq_member.mojo:356 / :711-720), exactly as the old class answers."}
       ]
     }
