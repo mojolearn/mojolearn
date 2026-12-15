@@ -38,26 +38,35 @@ under GNU Octave and says so in its toolchain column. The default is one worker 
 
 ## Where the evidence lands
 
-Only in the repository, in one place: `docs/paper/cross_language/`, emptied by the tool and written whole each time:
+Only in the repository, in one place: `docs/paper/cross_language/` of the checkout the tool sits in (never a path from
+an argument or the environment; checked to be exactly that directory, with no symbolic link in it, before the run and
+again before it is emptied). The run writes its evidence into its temporary directory first; when the run has
+finished, the repository's directory is emptied and the new evidence copied in whole, so a run stopped half way leaves
+the repository as it was:
 
 - `README.md`: written by the tool. The header (the commit, the library file's sha256, the library version, schema
   hash and C interface version as the library reports them, the machine's CPU and OS, the date, and the sentence that
   the run was ordered by Andrew with the date he gave), the result per estimator, the settings and the toolchains.
 - `results.tsv`: one row per combination: language, interpreter or compiler version, estimator, settings digest
-  (sha256 of the settings text the program used), state digest, prediction sha256, dtype, shape, seconds, outcome.
+  (sha256 of the settings text the program used), state digest, prediction sha256, dtype, shape, seconds, outcome,
+  and notes (how that language hands the inputs over and holds the answer: the table below).
 - `inputs/`: the three input files the programs read and their `SHA256SUMS`.
 - `logs/`: one small log per combination (`<language>-<estimator>.log`: the command, exit code, seconds and the last
   200 lines of output) and one per language build (`<language>-build.log`).
 
 No dated or sha-named file, no upload (no R2, no `box_persist`, nothing under `~/mojolearn-evidence/`). This is
 narrower than the general evidence rule on purpose: Andrew's words above, for this experiment. The builds, the
-prediction files and every other working file go to one temporary directory that is removed at the end.
+prediction files and every other working file go to one temporary directory (refused when it lies inside the
+repository or `~/mojolearn-evidence/`) that is removed at the end, on success and on failure. The logs name that
+temporary directory; the programs read the bytes that are in `inputs/` (`inputs/SHA256SUMS`).
 
 ## What a clean result looks like
 
-Every row's outcome is `same` (the reference row, C, says `same (the reference)`; the R row says `same (... exact
-widening ...)`, see below), the tool exits 0, and the result per estimator reads "all 10 languages the same" with the
-one state digest and the one prediction sha256. A difference is a result, written as such: the language, the
+Every row's outcome is `same` (the reference row, C, says `same (the reference)`; the R rows of the float32 answers
+(GradientBoostingClassifier, MLPClassifier) say `same (state digest equal; prediction values equal by exact widening:
+this language's F64 against the reference's F32)`, see below), the tool exits 0, and the result per estimator reads
+"all 10 languages the same" with the one state digest and the one prediction sha256. C is the reference; when C did
+not run, the first language that ran is, and the summary names it. A difference is a result, written as such: the language, the
 estimator, and the state digest that differs or the first differing byte (or element) of the prediction. The tool
 never retries, never rounds and never excludes a language to get agreement; a language that cannot build or run is a
 row that says so.
@@ -104,30 +113,43 @@ whole number below 2^12 over 256, exact in float32), so the bytes are the same w
 
 ## What each language hands over, and what may honestly differ
 
-| Language | Program | X | y | Prediction as written |
+| Language | Program | X: how the row-major float32 reaches the library | y | Prediction as written |
 |---|---|---|---|---|
-| C | `c/xlang_paper.c` (calls only) | the file's float32 words | int32 labels, `MOJOLEARN_CLASSES_LABELS` | the dtype `mojolearn_member_outputs` answers |
-| C++ | `cpp/xlang_paper.cpp` | `MatrixView<const float>` | `std::vector<int32_t>` (1-D) | the method's default element type |
-| Go | `go/main.go` | `Matrix[float32]` | `Vector([]int32)` (1-D) | the method's element type |
-| Rust | `rust/main.rs` | `MatrixView<f32>` | `&[i32]` | the method's element type |
-| Julia | `julia/xlang_paper.jl` | `Matrix{Float32}` (column-major, transposed from the file) | `Vector{Int32}` | its element type, written row-major |
-| Python | `python/xlang_paper.py` | numpy float32 | numpy int32 | its dtype, C order |
-| R | `r/xlang_paper.R` | R doubles holding the float32 values exactly | R integers | R doubles as F64, R integers as I32 |
-| MATLAB | `matlab/xlang_paper.m` (GNU Octave) | `single`, transposed from the file | `int32` column | its class (single, double, int32), written row-major |
-| Lean | `lean/Main.lean` | the file's bytes, `NDArray.ofBytes .f32` | `NDArray.ofBytes .i32` | the array's bytes as the core wrote them |
-| Mojo | `mojo/xlang_paper.mojo` | `List[Float32]` | `List[Int32]` with the class count 2 (class codes) | the generated method's element type |
+| C | `c/xlang_paper.c` (calls only) | the file's float32 words, read in place | int32, `MOJOLEARN_CLASSES_GIVEN` | the dtype `mojolearn_member_outputs` answers |
+| C++ | `cpp/xlang_paper.cpp` | `MatrixView<const float>` over the file's words (no copy) | `std::vector<int32_t>` (1-D), as given | the method's documented element type |
+| Go | `go/main.go` | `Matrix[float32]` holding the file's words | `Vector([]int32)` (1-D), as given | the method's documented element type |
+| Rust | `rust/main.rs` | `MatrixView<f32>` over the file's words | `&[i32]`, as given | the method's documented element type |
+| Julia | `julia/xlang_paper.jl` | `Matrix{Float32}`, column-major (the file reshaped and permuted); the core lays it row-major once, values unchanged | `Vector{Int32}`, as given | its element type, written row-major |
+| Python | `python/xlang_paper.py` | numpy float32, C order (`np.fromfile`, no copy) | numpy int32, as given | its dtype, C order |
+| R | `r/xlang_paper.R` | R doubles holding the float32 values exactly (`readBin(size = 4)`), column-major; the core narrows them to float32 once (exact) and lays them row-major | R integers (int32), as given | R doubles as F64, R integers as I32 |
+| MATLAB | `matlab/xlang_paper.m` (GNU Octave) | `single` (`fread 'single=>single'`), transposed into MATLAB's column-major rows x features; the core lays it row-major once | `int32` column (a vector: rank 1), as given | its class (single, double, int32), written row-major |
+| Lean | `lean/Main.lean` | the file's bytes, `NDArray.ofBytes .f32` (row-major) | the file's bytes, `NDArray.ofBytes .i32`, as given | the array's bytes as the core wrote them |
+| Mojo | `mojo/xlang_paper.mojo` | `List[Float32]` of the file's words | `List[Int32]` through the int32 `fit` with `MEMBER_CLASSES_GIVEN`, as given | the generated method's element type |
 
+- The labels are the same in every language: the int32 values 0 and 1, handed AS GIVEN (C passes
+  `MOJOLEARN_CLASSES_GIVEN` to `mojolearn_member_fit`; every adapter's fit is `mojolearn_member_call_named`, which routes
+  y the same way; Mojo's int32 `fit` overload hands it as given when its classes word is `MEMBER_CLASSES_GIVEN`). The
+  core routes y by the fit's schema and encodes the labels, so `classes_`, which the fitted-state digest hashes, is
+  int64 [0, 1] in every language (`src/core/member_labels.mojo`: int32 labels keep int64 classes). A class count in
+  Mojo's `fit` would hand class codes instead (a second route; their `classes_` is also int64 0 .. k-1,
+  `src/core/member_schema_run.mojo` SCHEMA_ATTR_LABELS) and float labels would make `classes_` float64: neither is used.
 - R has no float32. X is read with `readBin(size = 4)` into doubles holding the float32 values exactly; the R
   adapter's estimator methods take X as doubles (its float32 values, `as_float32()`, are for the functions that take
-  float32 only), and the core converts them to float32 once at admission, which is exact for these values. A float32
-  or float64 answer comes back as R doubles and the R adapter does not expose which the library returned, so the R
-  program writes the doubles it holds as F64 and the tool compares them with the reference's float32 values widened
-  exactly to float64 (compared as float64 bits); the row says so. Nothing is narrowed or rounded.
-- The typed adapters (C++, Go, Rust, Mojo) ask for the method's documented element type; when the library answers
-  another (the binary GradientBoostingClassifier's predict_proba is documented float32), the library converts once
-  into that type. C writes the type the library answers. A different dtype between them is a result, not hidden.
+  float32 only), and the core converts them to float32 once at admission, which is exact for any float32 value. A
+  float32 or float64 answer comes back as R doubles and the R adapter does not expose which the library returned, so
+  the R program writes the doubles it holds as F64 and the tool compares them with the reference's float32 values
+  widened exactly to float64 (compared as float64 bits); the row says so. Nothing is narrowed or rounded.
+- R and MATLAB send a numeric setting given as a double (tol=0.0001, oversampling_factor=2.0, l2_leaf_reg=3.0, ...)
+  as an untyped number (`MOJOLEARN_VALUE_UNTYPED`); the core applies its int-or-float rule by the parameter's type,
+  and every such parameter here takes a float, so it is the same float C passes. Their integers are given as R
+  integers (`3L`) and MATLAB `int32`, the integer C passes.
+- The typed adapters (C++, Go, Rust, Mojo) ask for the method's documented element type. For these four estimators
+  that is the type the member writes: KMeans predict int32, RandomForestClassifier predict_proba float64,
+  GradientBoostingClassifier and MLPClassifier predict_proba float32 (`src/gbdt/gbdt_member.mojo` `_classify` writes
+  float32 rows x 2; the float64 answer of a binary model belongs to the loss-generic `GradientBoosting` class, not to
+  GradientBoostingClassifier). C writes the type the library answers. A different dtype between them is a result,
+  not hidden.
+- Lean may hand an integer answer back as int64 (`Value.integers`); the tool compares it with C's int32 by exact
+  widening and the row says so.
 - MATLAB, Julia and R hold matrices column-major; their programs write the rows one after the other, as the file and
   every other language do.
-- The labels: C gives them as labels (`MOJOLEARN_CLASSES_LABELS`), as the adapters do; the Mojo adapter's int32
-  overload of `fit` gives class codes with their count. The labels are 0 and 1, so codes and labels are the same
-  numbers; a digest that differs there is a result about the two forms.
