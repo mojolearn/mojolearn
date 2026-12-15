@@ -8956,11 +8956,15 @@ def _function_order(function: Int, keys: Int, n: Int) raises -> List[String]:
     return names^
 
 
+#| /* The number of functions the library describes, and the public path of function `index` ("metrics.r2_score"; a
+#|  * top-level function its name) into buf (NUL-terminated, at most cap-1 bytes), *length its full length. */
+#| int64_t mojolearn_function_count(void);
 @export
 def mojolearn_function_count() abi("C") -> Int:
     return function_count()
 
 
+#| int64_t mojolearn_function_name(int64_t index, char *buf, int64_t cap, int64_t *length);
 @export
 def mojolearn_function_name(index: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
     try:
@@ -9074,6 +9078,8 @@ def verify_publish_c_entries() raises:
     _ = attribute_shape
 
 
+#| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */
+#| int64_t mojolearn_function_find(const char *name, int64_t *function);
 @export
 def mojolearn_function_find(name: Int, function: Int) abi("C") -> Int:
     if name == 0 or function == 0:
@@ -9086,6 +9092,14 @@ def mojolearn_function_find(name: Int, function: Int) abi("C") -> Int:
         return _refused(String(error))
 
 
+#| /* Its parameter, array and VISIBLE output counts, the devices / modes this library serves it on (as
+#|  * mojolearn_member_capabilities answers them), and *flags (ABI 9 amended, lane P3-W1B) its thread word:
+#|  * MOJOLEARN_GIL_FREE when calls of it may run on several threads at once ("THREADS"). No function is traced for that
+#|  * yet: every function answers 0 today (one call of it at a time per process). *flags also carries
+#|  * MOJOLEARN_FUNCTION_PROCESS_STATE when the function reads or writes process state (lane fnfix). Every pointer may be
+#|  * NULL. */
+#| int64_t mojolearn_function_describe(int64_t function, int64_t *n_params, int64_t *n_arrays, int64_t *n_outputs,
+#|                                     int64_t *devices, int64_t *modes, int64_t *flags);
 @export
 def mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_outputs: Int, devices: Int,
                                 modes: Int, flags: Int) abi("C") -> Int:
@@ -9119,6 +9133,9 @@ def mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_o
         return _refused(String(error))
 
 
+#| /* Parameter `index`: as mojolearn_estimator_param answers an estimator's. */
+#| int64_t mojolearn_function_param(int64_t function, int64_t index, char *name_buf, int64_t name_cap, int64_t *reads,
+#|                                  int64_t *default_kind, double *default_number, char *text_buf, int64_t text_cap);
 @export
 def mojolearn_function_param(function: Int, index: Int, name_buf: Int, name_cap: Int, reads: Int, default_kind: Int,
                              default_number: Int, text_buf: Int, text_cap: Int) abi("C") -> Int:
@@ -9147,6 +9164,11 @@ def mojolearn_function_param(function: Int, index: Int, name_buf: Int, name_cap:
         return _refused(String(error))
 
 
+#| /* Array `index`: its name, the dtypes it takes as given (*dtypes, MOJOLEARN_FUNCTION_DTYPE_* bits: any other is
+#|  * converted once, or refused), its *rank (MOJOLEARN_FUNCTION_RANK_1_OR_2: a vector or a matrix) and whether it is
+#|  * optional. */
+#| int64_t mojolearn_function_array(int64_t function, int64_t index, char *name_buf, int64_t cap, int64_t *dtypes,
+#|                                  int64_t *rank, int64_t *optional);
 @export
 def mojolearn_function_array(function: Int, index: Int, name_buf: Int, cap: Int, dtypes: Int, rank: Int,
                              optional: Int) abi("C") -> Int:
@@ -9168,6 +9190,11 @@ def mojolearn_function_array(function: Int, index: Int, name_buf: Int, cap: Int,
         return _refused(String(error))
 
 
+#| /* Visible output `index`: its name into name_buf with its NUL, *length the name's length in bytes (always written; a
+#|  * buffer too short is refused, nothing written into it: the text buffer protocol of mojolearn_estimator_get_param;
+#|  * ABI 9 amended, lane P3-W1B), *kind (MOJOLEARN_OUTPUT_KIND_*), *dtype and *rank. */
+#| int64_t mojolearn_function_output(int64_t function, int64_t index, char *name_buf, int64_t cap, int64_t *length,
+#|                                   int64_t *kind, int64_t *dtype, int64_t *rank);
 @export
 def mojolearn_function_output(function: Int, index: Int, name_buf: Int, cap: Int, length: Int, kind: Int, dtype: Int,
                               rank: Int) abi("C") -> Int:
@@ -9192,6 +9219,13 @@ def mojolearn_function_output(function: Int, index: Int, name_buf: Int, cap: Int
         return _refused(String(error))
 
 
+#| /* THE DTYPE AN OUTPUT FOLLOWS (lane thin2-core): mojolearn_function_outputs sizes from the shapes alone; then this
+#|  * call, given the arrays' keys and their dtype words (as mojolearn_function_call takes them), sets dst_dtypes[k] of
+#|  * each visible output k < n_dst whose dtype follows an input array (linalg.matmul's product of a float64 `a`) to
+#|  * MOJOLEARN_DTYPE_F64 when that array is float64, and leaves every other entry as it is. A function with no such
+#|  * output returns at once. */
+#| int64_t mojolearn_function_output_dtypes(int64_t function, int64_t n_arrays, const char *const *array_keys,
+#|                                          const int64_t *array_dtypes, int64_t n_dst, int64_t *dst_dtypes);
 @export
 def mojolearn_function_output_dtypes(function: Int, n_arrays: Int, array_keys: Int, array_dtypes: Int, n_dst: Int,
                                      dst_dtypes: Int) abi("C") -> Int:
@@ -9230,6 +9264,26 @@ def mojolearn_function_output_dtypes(function: Int, n_arrays: Int, array_keys: I
         return _refused(String(error))
 
 
+#| /* The size of each visible output for these values and array shapes, BEFORE a call (to allocate the dsts): per
+#|  * output k, dst_ranks[k], dst_dtypes[k] and its MOJOLEARN_FUNCTION_RANK_MAX extents at dst_shapes[8k .. 8k+7] (the
+#|  * unused ones 0). A data-sized output answers a first extent of -1 (read it from the RESULT after the call); an output
+#|  * that does not exist for these values answers rank 0 and dtype -1. An output the ENTRY makes answers rank -1 (its rank
+#|  * and extents known after the call) with its dtype, which is -1 when the entry also decides the dtype per call (the
+#|  * schema's "dtype": "entry": accuracy_score's score, the confusion matrices): rank -1 with dtype -1 EXISTS and is read
+#|  * from the RESULT; only rank >= 0 with dtype -1 is absent. An array output the call keeps in the RESULT and takes no
+#|  * dst for (a result object's field, an item list, one cut by or cutting another) answers rank -1 too. An entry output the entry writes for some calls only (the
+#|  * schema's and the manifest's "entry_omits": lfilter / sosfilt zf without zi, rank_genes_groups pts_rest, lu_factor's a
+#|  * for a plain pair) cannot be told absent before the call: it is sized rank -1 and, when the entry left it out, is 0 in
+#|  * the RESULT's "@present" (mojolearn_function_call); every adapter reads it absent there, as the language's
+#|  * None / nil / missing. A function this library does not run is refused in the words mojolearn_function_call says,
+#|  * before any argument is admitted, or, where the call would be forwarded to the library beside this one (a CPU-only
+#|  * function asked of a GPU library, a function with no fast kernel asked of a fast library), answered by that library.
+#|  * No data is read. */
+#| int64_t mojolearn_function_outputs(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
+#|                                    const double *numbers, const int64_t *integers, const char *const *texts,
+#|                                    const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,
+#|                                    const char *const *array_keys, const int64_t *ranks, const int64_t *const *shapes,
+#|                                    int64_t *dst_ranks, int64_t *dst_shapes, int64_t *dst_dtypes);
 @export
 def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
                                tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, ranks: Int, shapes: Int,
@@ -9364,6 +9418,12 @@ def _function_output_form(plan_outputs: List[FunctionOutputSpec], k: Int, rank: 
     return _FUNCTION_FORM_DST
 
 
+#| int64_t mojolearn_function_call_form(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
+#|                                      const double *numbers, const int64_t *integers, const char *const *texts,
+#|                                      const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,
+#|                                      const char *const *array_keys, const int64_t *ranks,
+#|                                      const int64_t *const *shapes, const int64_t *array_dtypes, int64_t *dst_ranks,
+#|                                      int64_t *dst_shapes, int64_t *dst_dtypes, int64_t *dst_forms);
 @export
 def mojolearn_function_call_form(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
                                  tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, ranks: Int, shapes: Int,
@@ -9429,6 +9489,29 @@ def _function_present(function: Int, handle: Int, var present: List[UInt8]) rais
     return handle
 
 
+#| /* ONE CALL. dsts[k] is visible output k's buffer (dst_ranks[k], dst_shapes[k], dst_dtypes[k] as an array's; the
+#|  * function's own dtype or any other, converted once), NULL to keep that output in the RESULT. `values` receives the
+#|  * visible SCALAR outputs in order (n_values places; an output absent for these values keeps its place as NaN); a
+#|  * function whose result is a result object keeps them in the RESULT as well, and may be given values NULL.
+#|  * *result receives the RESULT handle when an output is kept (0 otherwise; result NULL: nothing is kept). ABI 11: a call
+#|  * that leaves WARNINGS keeps a RESULT for them even when every output went into a dst (its only fields then the
+#|  * reserved "notices" / "notice_categories": core/function_call.mojo appends them before it decides to mint), so an
+#|  * adapter reads mojolearn_result_notice from any nonzero *result. A RESULT asked (result not NULL) carries the form
+#|  * field "@present" (uint8, one byte per visible output in mojolearn_function_output's order, 1 exists / 0 absent for
+#|  * these values; read by name, never enumerated) when any visible output is absent; a scalar absent keeps its place in
+#|  * `values` as NaN. A call whose outputs all exist has no such field. A dst given for an output absent for these
+#|  * values is left UNTOUCHED (not written); a method's output absent by its call's keywords is treated the same.
+#|  * Lane core-audit3: a dst is described by ITS OWN rank and extents (a language's out= buffer as the caller holds it):
+#|  * one of another element count than the output is refused in the core's words ("<fn>() out= for '<output>' holds m
+#|  * elements; this output has n"), and a row-major one of the same count in another shape takes the output's
+#|  * row-major words, so no adapter checks an out= count of its own. */
+#| int64_t mojolearn_function_call(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
+#|                                 const double *numbers, const int64_t *integers, const char *const *texts,
+#|                                 const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,
+#|                                 const char *const *array_keys, const void *const *arrays, const int64_t *ranks,
+#|                                 const int64_t *const *shapes, const int64_t *dtypes, int64_t n_dst,
+#|                                 void *const *dsts, const int64_t *dst_ranks, const int64_t *const *dst_shapes,
+#|                                 const int64_t *dst_dtypes, double *values, int64_t n_values, int64_t *result);
 @export
 def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
                             tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
