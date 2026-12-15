@@ -91,7 +91,9 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     The admitted columns join the evidence table as its `verify <column>` rows (verdict_table.py
                     add-columns)
   publish           --publish testpypi|pypi: THE RELEASE GATE again, now over every device column (cpu, metal, cuda,
-                    ptx, hip), before any external action; then .github/workflows/release-provenance.yml dispatched with
+                    ptx, hip) and every install row, the MATLAB toolbox's included (.github/workflows/matlab-toolbox.yml
+                    run on the candidate tag, its result written by `verdict_table.py install --unit mltbx`:
+                    docs/release/MATLAB.md), before any external action; then .github/workflows/release-provenance.yml dispatched with
                     the candidate tag
                     and the SHA256SUMS digest (core first, then the vendors, then mojolearn; the Trusted Publisher
                     environments pypi[-core|-nvidia|-amd] and testpypi[...]), then watched
@@ -570,6 +572,13 @@ class Release:
         sums = self.dist("linux") / "SHA256SUMS"
         return sha256(sums) if sums.is_file() else ""
 
+    def native_artifacts(self):
+        """The sha256 of the candidate's NATIVE-SHA256SUMS (native_assets wrote it), "" before it exists: the native
+        archives the toolbox's install row must be made of (verdict_table.install_gate, THE MLTBX ROW;
+        .github/workflows/matlab-toolbox.yml downloads them from the candidate, docs/release/MATLAB.md)."""
+        sums = self.rel / "NATIVE-SHA256SUMS"
+        return sha256(sums) if sums.is_file() else ""
+
     def release_installs(self, job, dest):
         """THE INSTALL ROWS of the release (tools/ops/verdict_table.py install_gate; AGENTS.md part 2 "One install check
         per language at the release"). The release's Linux build job ran tools/ops/install_checks.sh ONCE over the wheels
@@ -1003,8 +1012,11 @@ class Release:
         # languages' forms rows, every unit's verify on the CPU and the admitted columns cpu, metal, cuda, ptx and hip
         # passed, and each language's install check of this release's package executed at the frozen commit over these
         # very wheels (verdict_table.install_gate with the digest of dist/linux/SHA256SUMS; AGENTS.md part 2 "One
-        # install check per language at the release"; build-linux wrote the rows). No waiver.
-        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS), install=self.linux_artifacts())
+        # install check per language at the release"; build-linux wrote the rows), and the MATLAB toolbox's row, made
+        # of the candidate's native archives (the digest of NATIVE-SHA256SUMS; .github/workflows/matlab-toolbox.yml's
+        # result, written with `verdict_table.py install --unit mltbx`: docs/release/MATLAB.md). No waiver.
+        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS), install=self.linux_artifacts(),
+                                       native=self.native_artifacts())
         if not ok:
             raise Failed("the release gate blocks publication (%s/verdicts.tsv; %d items): %s" % (
                 LATEST_DIR, len(problems), "; ".join(problems[:15])
