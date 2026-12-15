@@ -2591,14 +2591,15 @@ def _method_expects(m, call, dims, labels=None, nonfinite=False):
     elif form == "rows":
         x = {"of": ""}
         role = output.get("role")
-        if output.get("dtype") in DTYPES and role != "class_codes":
-            # (class codes come back as the caller's labels, in the labels' dtype: no dtype then)
+        if output.get("dtype") in DTYPES and role != "class_codes" and not output.get("dtype_from_block"):
+            # (class codes come back as the caller's labels, in the labels' dtype: no dtype then; an output in a loaded
+            # model's own dtype, "dtype_from_block", has none the schema fixes)
             x["dtype"] = output["dtype"]
         shape = _expected_shape(output.get("shape"), dims)
         if shape is not None and -1 not in shape:
             # (a symbol the inputs do not bind, a target axis "t", may be absent from the answer: no extents then)
             x["shape"] = shape
-        if output.get("dtype") in FINITE_DTYPES and role == "values" and not nonfinite:
+        if output.get("dtype") in FINITE_DTYPES and role not in ("class_codes", "cluster_labels") and not nonfinite:
             x["finite"] = True
         if m.get("answer_kind") == "probabilities":
             x["rows_sum"] = 1.0

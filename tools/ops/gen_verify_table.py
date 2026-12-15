@@ -74,9 +74,10 @@ TABLES (sub-lane split-verify, 2026-12-08: the verify untangled by unit of the s
   core/verify_coverage.tsv       lane verify-cover2: per estimator and function, the lanes that execute it and their
                                  arms (read by tools/ops/check_verify_coverage.py; data, not compiled)
   core/verify_expectations.tsv   (2026-12-14) per lane, what its run judges beside its digest: its case's stated
-                                 values, structure or refusal words, or none (digest only: the work list of the
-                                 default-settings cases), and whether its expectations are independent of this
-                                 library (`expectations_tsv_text`; data, not compiled)
+                                 values, structure or refusal words, (2026-12-15) the structure and declared
+                                 properties the schema implies for its own call (`schema_expectations`), or none and
+                                 why, and whether its expectations are independent of this library
+                                 (`expectations_tsv_text`; data, not compiled)
   core/verify_lanes.mojo         the single library's ask of a table (direct calls)
   capi/split/front/core/verify_lanes.mojo   its split-build overlay (the unit's entry, SPLIT_OP_VERIFY)
 --check compares every one of them, and refuses a core/verify_table_<unit>.mojo of a unit the map no longer has.
