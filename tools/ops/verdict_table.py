@@ -103,7 +103,7 @@ file, no second copy. `add-columns` joins the release's admitted device columns;
     gate --sha S [--columns cpu,metal,cuda,ptx,hip] [--install --install-artifacts SHA256SUMS] [--repo R]
         (--install: the publish gate; the install rows must be of the wheels SHA256SUMS lists)
     forms [--run build/adapter_forms] [--repo R]       the laptop's forms run into verdicts-forms.tsv (THE FORMS ROWS)
-    install --run DIR [--repo R]                       the release's install checks into verdicts-install.tsv (THE
+    install --run DIR [--job J] [--repo R]             the release's install checks into verdicts-install.tsv (THE
                                                        INSTALL ROWS)
 
 THE RELEASE (tools/release_capi.py, `check <sha> release`) reads the same table: rows proven at an earlier sha with the
@@ -340,7 +340,8 @@ def adapter_reads(adapter: str, path: str) -> bool:
     """A file whose change can change ADAPTER's suite: its own files, its generator template (another adapter's
     template is not its input), what every adapter reads, the case file, the toolchain pin."""
     name = Path(path).name
-    if path in ADAPTER_MACHINERY:
+    if path in ADAPTER_MACHINERY or install_program(path):
+        # (an install-check program is its language's install row's input only: INSTALL_PROGRAMS)
         return False
     if path.startswith("tools/ops/adapter_templates/") and name in CT.TEMPLATE_ADAPTER:
         return CT.TEMPLATE_ADAPTER[name] == adapter
@@ -376,12 +377,23 @@ FORMS_SHARED = ("src/capi/tests/stand_in/", "tools/ops/gen_stand_in.py", "tools/
                 "src/core/text_utf8.mojo")
 #: what runs the forms (its scheduler, the toolchain installs): in no key
 FORMS_MACHINERY = ("tools/ops/adapter_forms.sh", "tools/ops/adapter_toolchains.sh", "tools/ops/adapter_tests_job.sh")
+#: each language's install-check program, kept beside its adapter (tools/ops/install_checks.sh runs it): an input of that
+#: language's INSTALL row only. No adapter's forms test, deliberate-mistake check or own suite builds or reads it (each
+#: sits outside the package its adapter builds: go/install_check/ beside the go/mojolearn module, rust/install_check/
+#: outside the workspace's members, r/install_check/ beside the r/mojolearn package, ...), so a change of it re-executes
+#: none of them (2026-12-15: adding the nine programs had moved every language's forms and deliberate-mistake key).
+INSTALL_PROGRAMS = {a: CT.ADAPTER_PATHS[a][0] + "install_check/" for a in CT.FORMS_ADAPTERS}
+
+
+def install_program(path: str) -> bool:
+    """PATH is one language's install-check program (INSTALL_PROGRAMS)."""
+    return CT._under(path, tuple(INSTALL_PROGRAMS.values()))
 
 
 def forms_reads(adapter: str, path: str) -> bool:
     """A file whose change can change ADAPTER's forms test (THE FORMS ROWS)."""
     name = Path(path).name
-    if path in FORMS_MACHINERY:
+    if path in FORMS_MACHINERY or install_program(path):
         return False
     if path.startswith("tools/ops/adapter_templates/") and name in CT.TEMPLATE_ADAPTER:
         return CT.TEMPLATE_ADAPTER[name] == adapter
@@ -473,8 +485,10 @@ INSTALL_TOOL = ("tools/ops/install_checks.sh",)
 
 
 def install_key(blobs: dict, adapter: str, artifacts: str) -> str:
+    # (its own program, INSTALL_PROGRAMS, is in this key and in no forms key)
     files = {p: b for p, b in blobs.items()
-             if (forms_reads(adapter, p) and not CT._under(p, FORMS_SHARED)) or p in INSTALL_TOOL}
+             if (forms_reads(adapter, p) and not CT._under(p, FORMS_SHARED)) or p in INSTALL_TOOL
+             or CT._under(p, (INSTALL_PROGRAMS[adapter],))}
     return key_of({"schema": KEY_SCHEMA, "kind": "install", "adapter": adapter, "files": files,
                    "artifacts": artifacts})
 
@@ -490,11 +504,19 @@ def install_artifacts(run: Path) -> str:
 def write_install(repo: Path, run: Path, job: str = "laptop") -> tuple[int, str]:
     """docs/tests/latest/verdicts-install.tsv and logs/install/ from the release's install checks (THE INSTALL ROWS):
     (0, what was written) or (1, why nothing was written); refused, every language named, as write_forms is, and when
-    the run names no artifacts (artifacts.sha256). JOB: the box job that ran them (the release build's)."""
+    the run names no artifacts (artifacts.sha256) or ran at another commit than the checkout's HEAD (commit: the
+    checkout the box read the programs and the adapters' sources from). JOB: the box job that ran them (the release
+    build's)."""
     artifacts = install_artifacts(run)
     if not artifacts:
         return 1, (f"REFUSED: {run} names no artifacts (artifacts.sha256, the sha256 of the SHA256SUMS installed): not "
                    "an install checks' directory of tools/ops/install_checks.sh")
+    commit_file = Path(run) / "commit"
+    ran = commit_file.read_text().strip() if commit_file.is_file() else ""
+    head = CT.git(Path(repo).resolve(), "rev-parse", "HEAD").strip()
+    if ran != head:
+        return 1, (f"REFUSED: {run} ran at {ran[:12] or 'no named commit (commit)'}, not the checkout's {head[:12]}: "
+                   "an install row is of the commit whose sources were installed")
     return write_language_rows(repo, run, "install", INSTALL_TABLE, INSTALL_LOGS,
                                lambda blobs, a: install_key(blobs, a, artifacts),
                                "the language's release package installed and its program run over the real library",
@@ -529,7 +551,8 @@ def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str,
             continue
         own = run / "detail" / a
         # (one line, no tab: a table field)
-        text = " ".join(own.read_text(errors="replace").split())[:300] if own.is_file() else ""
+        # (400: the install detail's version, schema hash, column and what it installed from)
+        text = " ".join(own.read_text(errors="replace").split())[:400] if own.is_file() else ""
         rows[(kind, a)] = dict(kind=kind, name=a, verdict="passed", key=key_fn(blobs, a), ran_sha=sha,
                                ran_date=date, job=job, seconds=secs, log=f"{logs}{a}.log", detail=text or detail)
     if problems:
@@ -2029,6 +2052,7 @@ def main(argv=None) -> int:
     s.add_argument("--run", default="build/adapter_forms", help="tools/ops/adapter_forms.sh's output directory")
     s = sub.add_parser("install")
     s.add_argument("--run", required=True, help="the release's install checks' directory (rc/, seconds/, logs/)")
+    s.add_argument("--job", default="laptop", help="the box job that ran them (the rows' job field)")
     a = p.parse_args(argv)
     return {"keys": cmd_keys, "plan": cmd_plan, "update": cmd_update, "last": cmd_last, "write": cmd_write,
             "add-columns": cmd_add_columns, "gate": cmd_gate, "merge": cmd_merge, "import": cmd_import,
@@ -2040,7 +2064,7 @@ def cmd_install(a) -> int:
     run = Path(a.run)
     if not run.is_absolute():
         run = Path(a.repo) / run
-    rc, line = write_install(Path(a.repo), run)
+    rc, line = write_install(Path(a.repo), run, job=a.job)
     print(f"verdict_table install: {line}")
     return rc
 
