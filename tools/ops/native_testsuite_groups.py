@@ -690,8 +690,17 @@ class FrontRecord:
         # into every program of their unit. cpc1c-0004 admitted decomposition_0..3 at 13.6 GiB each and measured 2.3,
         # 1.7, 11.9 and 2.6 GiB; nnsession_0..10 at 9.4 GiB each against 3.1 to 5.8 GiB. Its first 19 programs reserved
         # 191.5 of the box's 202.7 GiB for about 98 GiB of peaks, so the library ran 3 units while 26 waited 150 to
-        # 417 s (logs/lib-cpu.log `wait=`). A member whose code grew since is guarded twice: PEAK_MARGIN, and the gate's
-        # fresh reading of the memory at every admission (capi_split.MemoryGate), which counts what running compiles use.
+        # 417 s (logs/lib-cpu.log `wait=`).
+        # WHAT THE RECORD CAN SAY (audit, 2026-12-15): peaks are recorded per PROGRAM (compile_unit: /usr/bin/time's
+        # maximum resident set of the one compiler), never per check, so a member's own peak is unknown. The smallest
+        # program it was in is still an upper bound of it (that program compiled its whole closure); a program's peak is
+        # not shared among its members (memory is not additive: the module note's trees programs peaked at their largest
+        # member's), so no division. What is NOT bounded is a NEW mix whose closures' union compiles larger than any
+        # program measured. Guards: PEAK_MARGIN; the gate's reading at each admission (capi_split.MemoryGate counts what
+        # running compiles hold now, not what they will grow to; it neither waits on nor kills a running compile); and
+        # a compile the out-of-memory killer stops is a machine fault, never a check's (OOM_RETRY_FACTOR,
+        # CHECK_COMPILE_OOM_SCORE_ADJ, native_checks_report.py OUT OF MEMORY). Most programs are not new mixes: THE
+        # DEALING HOLDS keeps recorded programs, which take their own measured peak (above).
         seen = [min(p for _, _, p in self.share[m]) for m in members if m in self.share]
         peak = max(seen) if seen and len(seen) == len(members) else max([base[1]] + seen)
         return secs, peak
