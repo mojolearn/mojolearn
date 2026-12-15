@@ -7,8 +7,9 @@
 # MOJOLEARN_PAR_VERIFY): the reference table is one-device only. This gate is
 # the comparison that remains: every training/checks/*_parallel_check.mojo
 # fits on one device and on two and compares the bits, then the core's
-# multi-GPU evidence (tools/ops/multi_gpu_evidence.py run --device sm_89 --devices 2,
-# on the C library tools/ops/capi_build.sh builds; it replaced the old
+# multi-GPU parts (the release check tests/native/release_multi_gpu_check.mojo,
+# on the C library tools/ops/capi_build.sh builds; it replaced
+# tools/ops/multi_gpu_evidence.py on 2026-12-15, which had replaced the old
 # tools/multi_gpu/verify_distributed.py, deleted in lane verify-in-core). Run it after any change under a family's multi_gpu.mojo, the
 # device plan (core/device_plan.mojo) or a shard owner.
 #
@@ -61,8 +62,11 @@ done
 # (lane verify-in-core, 2026-12-08: tools/multi_gpu/verify_distributed.py, the old package's sharded-driver check, is
 # deleted; the core's multi-GPU evidence runs on the sm_89 identical C library, built here)
 phase capi-build bash tools/ops/capi_build.sh --target sm_89 --mode identical
-phase multi-gpu-evidence python3 tools/ops/multi_gpu_evidence.py run --device sm_89 --devices 2 \
-    --out "$OUT/multi-gpu" --write "$OUT/multi-gpu-record"
+# (2026-12-15: the multi-GPU evidence tool, tools/ops/multi_gpu_evidence.py, is the release check
+# tests/native/release_multi_gpu_check.mojo: the same core parts through the same C function, on this machine's GPUs;
+# NC_LINK_BUILD_LIB=1 builds the CPU column's library beside the sm_89 one when it is absent)
+phase multi-gpu-release-check env NC_LIB_TARGET=sm_89 NC_LINK_BUILD_LIB=1 NC_ONE_DIR="$OUT/multi-gpu" \
+    bash tools/ops/native_testsuite.sh one gpu release_multi_gpu_check
 
 # 3. Summary.
 {

@@ -149,14 +149,15 @@ REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_core_citation", "mojole
                     "mojolearn_result_dlpack", "mojolearn_result_arrow", "mojolearn_dlpack_lend",
                     "mojolearn_arrow_lend")
 
-#: Evidence tests (verification/EVIDENCE.md; AGENTS.md "Public verify and evidence tests"): the library's INTERNAL
-#: entries, by NAME with their argument count. Each is exported by capi/mojolearn_core_capi.mojo for one internal
-#: evidence tool and is NOT public: the header must NOT declare it and the manifest must NOT carry it (an adapter is
-#: generated from those two), and the library must export it with exactly this argument count. Every other export
-#: still needs its header declaration; adding a name here needs Andrew's word that the entry is internal.
+#: The library's INTERNAL entries (AGENTS.md "Public verify and evidence tests"), by NAME with their argument count.
+#: Each is exported by capi/mojolearn_core_capi.mojo for one internal caller and is NOT public: the header must NOT
+#: declare it and the manifest must NOT carry it (an adapter is generated from those two), and the library must export
+#: it with exactly this argument count. Every other export still needs its header declaration; adding a name here needs
+#: Andrew's word that the entry is internal.
 INTERNAL_EXPORTS = {
-    # lane mgpu-evidence: tools/ops/multi_gpu_evidence.py's entry (out_path, max_devices, processes, parts, mode);
-    # lane mgpu-procs added `mode` (the OS-process form's role words)
+    # lane mgpu-evidence: the multi-GPU entry (out_path, max_devices, processes, parts, mode); lane mgpu-procs added
+    # `mode` (the OS-process form's role words); its caller since 2026-12-15 is the release check
+    # tests/native/release_multi_gpu.mojo (was tools/ops/multi_gpu_evidence.py)
     "mojolearn_verify_multi_gpu": 5,
     # lane reuse-probe (2026-12-11): THE VERSION PROBE's word (tools/ops/core_verify_probe.py; tools/release_changed.py)
     "mojolearn_core_version_probe": 1,

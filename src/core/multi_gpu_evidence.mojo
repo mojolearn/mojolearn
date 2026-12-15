@@ -3,9 +3,9 @@
 composed models i only want it to be a test that we run and store evidence. it should be in core. and it should not
 be exposed publicly"). An internal evidence test, in the form of the custom-models evidence: NOT a public function (no
 schema row, no manifest row, no adapter, no docs page); the C library exports one symbol for it,
-`mojolearn_verify_multi_gpu` (capi/mojolearn_core_capi.mojo, beside the core verify's own symbols), which only
-tools/ops/multi_gpu_evidence.py calls (ctypes, by the symbol). Not in `python -m mojolearn verify`'s default run, not
-in CI, not in the release gate.
+`mojolearn_verify_multi_gpu` (capi/mojolearn_core_capi.mojo, beside the core verify's own symbols), which only the
+release check tests/native/release_multi_gpu.mojo calls (2026-12-15; it replaced tools/ops/multi_gpu_evidence.py): a
+Mojo check of the release tier, run once at the release on one two-GPU machine. Not in `python -m mojolearn verify`.
 
 ONE MECHANISM: every case is a LANE OF THE CORE VERIFY (core/schema/verify_lanes.json, generated into
 core/verify_table.mojo; the lanes the old `verify-distributed-program` / `verify-partitioned-program` commands ran,
@@ -43,7 +43,7 @@ THE PARTS (`parts`, a bit mask; the tool runs each part as its own process, modu
   8 PROFILES. (e) DistributedProgram and PartitionedProgram as their existing lanes check them: the profile bodies of
     the old commands (core/verify_profiles.mojo `verify_program_profile`), their reports written beside the record.
 (f), each fault of the dist lanes' sabotage patches caught, is the existing native-faults runner's
-(tools/algos_lane_check.py --native-faults --rows dist_: a rebuild per patch), run and recorded by the tool.
+(tools/ops/native_fault_runner.py --rows dist_: a rebuild per patch), run by that runner, not by the release check.
 
 THE RECORD: one JSON document written to `out_path` (format MGPU_FORMAT): the install block (version, mode, vendor,
 column, schema hash), max_devices, processes, the parts run, one case per lane and part with its digest per device
@@ -542,7 +542,7 @@ def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: S
         gate = String("the joined workers run in one process here, and on a GPU column each worker's fit holds the ")
         gate += "device's work lock (core/device_work_lock.mojo) while it waits on the Coordinator's round: run this "
         gate += "part on the CPU column (the same protocol and fold); the GPU column's case is the OS-process form "
-        gate += "(tools/ops/multi_gpu_evidence.py unit processes_os: one process per worker, each its own lock)"
+        gate += "(tests/native/release_multi_gpu.mojo part processes_os: one process per worker, each its own lock)"
     elif processes > 1:
         # lane w110-verify-c-interface (2026-12-14): the lane run goes through the library's public functions now
         # (core/verify_run.mojo THROUGH THE C FUNCTIONS), as a caller's does, and a worker's lane is a neural session's
@@ -558,7 +558,7 @@ def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: S
         gate = String("the joined workers run in one process here, and each worker's calls go through the library's ")
         gate += "public functions, which hold the process lock for a neural session's call (core/process_lock.mojo): "
         gate += "a worker's joined fit holds it while it waits on the Coordinator's round, which waits on the other "
-        gate += "workers: the case is the OS-process form (tools/ops/multi_gpu_evidence.py unit processes_os: one "
+        gate += "workers: the case is the OS-process form (tests/native/release_multi_gpu.mojo part processes_os: one "
         gate += "process per worker, each its own lock)"
     elif host_in_region():
         gate = String("called inside a host split, whose tasks run one after another (core/host_parallel.mojo "
@@ -633,8 +633,8 @@ def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: S
 
 
 # ---------------------------------------------------------------- part 2, THE OS-PROCESS FORM (mgpu-procs)
-# The claim "P processes joined to a Coordinator give the bits of one process", shown with REAL processes: the tool
-# (tools/ops/multi_gpu_evidence.py) starts one OS process in the role "coordinator" and P in the role "worker" per
+# The claim "P processes joined to a Coordinator give the bits of one process", shown with REAL processes: the caller
+# (the release check tests/native/release_multi_gpu.mojo) starts one OS process in the role "coordinator" and P in the role "worker" per
 # joined lane, each loading the library and calling the internal entry with a mode word; then one process in the role
 # "compare", which runs the one-process lane and makes the verdict. Every role's document is written beside the
 # record's unit document (`_role_path`), so the compare reads them by the same rule. Each worker is its own process,
