@@ -847,11 +847,14 @@ def read_lib_facts(path, target: str, mode: str, repo) -> tuple[dict, dict] | No
         doc = json.loads(Path(path).read_text()) if path else None
     except (OSError, ValueError):
         return None
-    if not isinstance(doc, dict) or doc.get("schema") != LIB_FACTS or (doc.get("target"), doc.get("mode")) != (
-            target, mode) or doc.get("env") != key_environment():
-        return None
-    tree = doc.get("tree")
-    if not isinstance(tree, dict) or not tree.get("commit") or tree != tree_identity(repo):
+    try:
+        if not isinstance(doc, dict) or doc.get("schema") != LIB_FACTS or (doc.get("target"), doc.get("mode")) != (
+                target, mode) or doc.get("env") != key_environment():
+            return None
+        tree = doc.get("tree")
+        if not isinstance(tree, dict) or not tree.get("commit") or tree != tree_identity(repo):
+            return None
+    except (OSError, ValueError, subprocess.SubprocessError):
         return None
     build, seams = doc.get("build"), doc.get("seams")
     if not isinstance(build, dict) or not build or not isinstance(seams, dict):
