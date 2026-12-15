@@ -2203,8 +2203,12 @@ def _case_reading(m, expects, undecided):
     (member_cases_run.h mc_read_quiet): Sequential.train_step / evaluate / loss_and_grads read "no output loss" by
     name; an "absent_is_none" output (an optimizer step's total_norm, answered only with max_norm given) is stated
     absent where its "when" says so (a default call: "no output total_norm") and left to the entry where present."""
-    scalar = next((o.get("name") for o in m.get("outputs") or [] if isinstance(o, dict) and o.get("kind") == "scalar"),
-                  None)
+    outputs = [o for o in m.get("outputs") or [] if isinstance(o, dict)]
+    scalar = next((o.get("name") for o in outputs if o.get("kind") == "scalar"), None)
+    if scalar is None and len(outputs) == 1 and outputs[0].get("kind") == "int":
+        # (the fifth replay: an admit method whose one output is an int, HFConfig.contains' found (Python's
+        # __contains__ bool), answers it as the call's value word too: "no output found")
+        scalar = outputs[0].get("name")
     absent_none = {o.get("name") for o in m.get("outputs") or [] if isinstance(o, dict) and o.get("absent_is_none")}
     out, undecided = [], list(undecided)
     for x in expects:
