@@ -60,6 +60,10 @@ comptime VERIFY_EXPECT_FINITE = 64
 comptime VERIFY_EXPECT_RANGE = 128
 comptime VERIFY_EXPECT_ROWS_SUM = 256
 comptime VERIFY_EXPECT_IN_SET = 512
+#: the call answers NO output of the entry's name (neither a visible scalar nor a RESULT field): an output the schema
+#: leaves out for the settings the test passes (its `when`). The answer tamper flips it: the moved entry states the
+#: output present, so a right answer reads wrong
+comptime VERIFY_EXPECT_ABSENT = 1024
 #: lane core-verify-commands: the most a selected run repeats each lane (the old `--repeats`; two already catch a lane
 #: that moves on this box)
 comptime VERIFY_REPEATS_MAX = 8

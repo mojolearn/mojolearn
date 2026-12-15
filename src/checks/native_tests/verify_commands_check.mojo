@@ -29,6 +29,7 @@ from core.verify_types import VerifyLane, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUN
 from core.verify_types import (
     VERIFY_EXPECT_VALUES, VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE,
     VERIFY_EXPECT_SHAPE, VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET,
+    VERIFY_EXPECT_ABSENT,
 )
 # the expected answer of a verify test (2026-12-14: core/verify_run.mojo `_answer_check`, which replaced the oracle's
 # `_expect_check`)
@@ -321,6 +322,50 @@ def test_answer_member_checks() raises:
     two_public.append(_f32_field(String("b"), proba))
     require(_wrong(lane, scalars, two_public).find("no one output for ''") >= 0,
             "an expectation of '' read a call that answers two outputs")
+
+
+def test_answer_absent_and_moved_extent() raises:
+    # the structure the schema implies for a call (tools/ops/gen_verify_table.py `schema_expectations`), stated by rule:
+    # an output its `when` leaves out is answered under no name (neither a visible scalar nor a RESULT field; the
+    # "@present" form field is no output); and the answer tamper flips a first absence and moves a first stated extent
+    # by one, so a right answer reads wrong
+    var vec: List[Float32] = [1.0, 2.0, 3.0]
+    var fields = List[ResultArray]()
+    fields.append(_text_field(String("@present"), String("x")))
+    fields.append(_f32_field(String("indices"), vec))
+    var scalars = List[ResultArray]()
+    scalars.append(_f64_scalar(String("n"), 3.0))
+    var none = List[Int]()
+    var no_values = List[Float64]()
+    var lane = VerifyLane(String("f.absent"), VERIFY_KIND_FUNCTION, String(""), False)
+    _expect(lane, String("distances"), VERIFY_EXPECT_ABSENT, no_values, 0.0, String(""), -1, none)
+    var three: List[Int] = [3]
+    _expect(lane, String("indices"), VERIFY_EXPECT_SHAPE | VERIFY_EXPECT_DTYPE, no_values, 0.0, String(""), MEMBER_F32,
+            three)
+    require(_wrong(lane, scalars, fields) == "", "a right answer was refused: " + _wrong(lane, scalars, fields))
+    lane.expect_names[0] = String("indices")
+    require(_wrong(lane, scalars, fields).find("answers 'indices', which its schema leaves out") >= 0,
+            "an output stated absent was answered and passed")
+    lane.expect_names[0] = String("n")
+    require(_wrong(lane, scalars, fields).find("answers 'n'") >= 0, "a visible scalar stated absent passed")
+    lane.expect_names[0] = String("@present")
+    require(_wrong(lane, scalars, fields) == "", "the form field '@present' was read as an output")
+    lane.expect_names[0] = String("distances")
+    lane.tamper_answer = True
+    require(_wrong(lane, scalars, fields).find("which the moved expectation states present") >= 0,
+            "the answer tamper left an absence right")
+    var shape_first = VerifyLane(String("f.shape"), VERIFY_KIND_FUNCTION, String(""), False)
+    _expect(shape_first, String("indices"), VERIFY_EXPECT_SHAPE, no_values, 0.0, String(""), -1, three)
+    require(_wrong(shape_first, scalars, fields) == "", "a right shape was refused: "
+        + _wrong(shape_first, scalars, fields))
+    shape_first.tamper_answer = True
+    require(_wrong(shape_first, scalars, fields).find("has extent 3 on axis 0, its case states 4") >= 0,
+            "the answer tamper did not move the first stated extent")
+    var scalar_first = VerifyLane(String("f.scalar"), VERIFY_KIND_FUNCTION, String(""), False)
+    _expect(scalar_first, String("n"), VERIFY_EXPECT_SHAPE, no_values, 0.0, String(""), -1, none)
+    scalar_first.tamper_answer = True
+    require(_wrong(scalar_first, scalars, fields).find("has rank 0, its case states 1") >= 0,
+            "the answer tamper did not move a rank-0 shape's rank")
 
 
 def test_show_paths_record() raises:

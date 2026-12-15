@@ -252,7 +252,7 @@ from std.math import isinf, isnan
 from core.verify_types import (
     VERIFY_ANSWER_NONE, VERIFY_ANSWER_CORRECT, VERIFY_ANSWER_WRONG, VERIFY_ANSWER_UNJUDGED, VERIFY_EXPECT_VALUES,
     VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE, VERIFY_EXPECT_SHAPE,
-    VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET,
+    VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET, VERIFY_EXPECT_ABSENT,
 )
 from core.result_store import result_copy
 from core.result_array import RESULT_NOTICES, RESULT_NOTICE_CATEGORIES  # `_one_public`: a member case's "" output
@@ -2313,13 +2313,21 @@ def _expectation_check(lane: VerifyLane, e: Int, at: Int, at_extent: Int, f: Res
             raise Error(label + " has dtype " + String(f.dtype) + ", its case states " + String(want_dtype))
     if (form & VERIFY_EXPECT_SHAPE) != 0:
         var want_rank = lane.expect_ranks[e]
+        var moved_extent = False
         if move:
-            want_rank += 1  # a rank this field does not have (the extents below are then never read)
+            # the first stated extent moved by one; with none stated (rank 0, or every extent any) a rank this field
+            # does not have (the extents below are then never read)
+            if want_rank > 0 and lane.expect_extents[at_extent] >= 0:
+                moved_extent = True
+            else:
+                want_rank += 1
             move = False
         if f.rank != want_rank:
             raise Error(label + " has rank " + String(f.rank) + ", its case states " + String(want_rank))
         for a in range(want_rank):  # small-loop(the field's axes: at most 8)
             var want_extent = lane.expect_extents[at_extent + a]
+            if moved_extent and a == 0:
+                want_extent += 1
             # (an extent stated -1 is any extent: the member cases' "shape_any", capi/tests/member_cases_run.h)
             if want_extent >= 0 and f.extent(a) != want_extent:
                 raise Error(label + " has extent " + String(f.extent(a)) + " on axis " + String(a)
@@ -2369,7 +2377,8 @@ def _answer_check(lane: VerifyLane, scalars: List[ResultArray], fields: List[Res
     not answer is raised too. A member case's "" (a joined estimator lane: VERIFY_EXPECT_LEADING not set) is the
     call's one public field (`_one_public`). Under the answer tamper, a first expectation that states no value, text,
     dtype or shape (finite, range, rows_sum, in_set, answered) is moved by its NAME (one byte no output name holds), so
-    the lane reads WRONG. One pass over a few stated values per judged call."""
+    the lane reads WRONG; a first absence is flipped (`_absent_check`). One pass over a few stated values per judged
+    call."""
     var at = 0
     var at_extent = 0
     var stated = (VERIFY_EXPECT_VALUES | VERIFY_EXPECT_TEXT | VERIFY_EXPECT_CONTAINS | VERIFY_EXPECT_DTYPE
@@ -2378,6 +2387,8 @@ def _answer_check(lane: VerifyLane, scalars: List[ResultArray], fields: List[Res
         var form = lane.expect_forms[e]
         if (form & VERIFY_EXPECT_LEADING) != 0:
             _leading_check(lane, e, at, fields)
+        elif (form & VERIFY_EXPECT_ABSENT) != 0:
+            _absent_check(lane, e, scalars, fields)
         else:
             var name = lane.expect_names[e].copy()
             if lane.tamper_answer and e == 0 and (form & stated) == 0:
@@ -2405,6 +2416,28 @@ def _answer_check(lane: VerifyLane, scalars: List[ResultArray], fields: List[Res
         at += lane.expect_counts[e]
         if lane.expect_ranks[e] > 0:
             at_extent += lane.expect_ranks[e]
+
+
+def _absent_check(lane: VerifyLane, e: Int, scalars: List[ResultArray], fields: List[ResultArray]) raises:
+    """Expectation `e` of the VERIFY_EXPECT_ABSENT form: the call answers no output of its name, neither a visible
+    scalar (`scalars` holds only the ones its "@present" field marks present: `_function_c`) nor a RESULT field. Under
+    the answer tamper a first absence is flipped (the moved entry states the output present), so a right answer reads
+    wrong. Reads names only: no field's bytes. A scan of the call's few outputs, once per such expectation."""
+    var name = lane.expect_names[e].copy()
+    var answered = False
+    for q in range(len(scalars)):  # small-loop(the call's visible scalars: a few)
+        if scalars[q].name == name:
+            answered = True
+    for q in range(len(fields)):  # small-loop(the RESULT's fields: a handful)
+        if fields[q].name == name and name != _PRESENT_FIELD:
+            answered = True
+    var flipped = lane.tamper_answer and e == 0
+    if answered and not flipped:
+        raise Error("ValueError: " + _WORDS + lane.name + ": its call answers '" + name
+            + "', which its schema leaves out for the settings it passes")
+    if flipped and not answered:
+        raise Error("ValueError: " + _WORDS + lane.name + ": its call answers no output named '" + name
+            + "', which the moved expectation states present")
 
 
 def _judge(lane: VerifyLane, scalars: List[ResultArray], fields: List[ResultArray], mut judged: VerifyJudged):
