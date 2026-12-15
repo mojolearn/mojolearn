@@ -699,14 +699,63 @@ def front_bins(members: list[str], rec: FrontRecord, base: tuple[float, float], 
     every estimate is within max(target, FRONT_SPLIT_FACTOR x the unit's library compile), measured or not (lane
     w46-plan: split only after a measurement, the first run compiled trees' 158 checks as one program of about 4,970 s,
     1,021 s base plus 25 s a check, against a limit of 2,042 s: now four programs of about 2,000 s from the first run);
-    one a check when even that is over. `deal` places each member in exactly one program (THE ACCOUNTING checks it)."""
+    one a check when even that is over. `deal` places each member in exactly one program (THE ACCOUNTING checks it).
+    The programs recorded on this box are kept as they were dealt (`dealing_holds`), the rest dealt so."""
     limit = max(target, FRONT_SPLIT_FACTOR * base[0])
-    secs = {m: rec.own(m, base[0], FRONT_MEMBER_SECONDS) for m in members}
-    for k in range(1, len(members) + 1):
-        bins = [b for b in deal(members, secs, k) if b]
-        if all(rec.estimate(b, base)[0] <= limit for b in bins):
-            return bins
-    return [[m] for m in sorted(members)]
+
+    def fresh(ms: list[str]) -> list[list[str]]:
+        secs = {m: rec.own(m, base[0], FRONT_MEMBER_SECONDS) for m in ms}
+        for k in range(1, len(ms) + 1):
+            bins = [b for b in deal(ms, secs, k) if b]
+            if all(rec.estimate(b, base)[0] <= limit for b in bins):
+                return bins
+        return [[m] for m in sorted(ms)]
+    return dealing_holds(members, rec, limit, fresh)
+
+
+#: THE DEALING HOLDS (2026-12-15): a recorded program is dealt again as it was while its measured compile is within
+#: this many times the limit a new program is dealt to (a re-deal would miss every program of the unit in the cache)
+REUSE_SLACK = 1.5
+#: ... and while the programs kept plus those dealt for the rest are at most this many more than a fresh dealing's
+#: (each program compiles its unit's code once, so the count is bounded against piecemeal programs piling up)
+REUSE_EXTRA_PROGRAMS = 1
+
+
+def dealing_holds(members: list[str], rec: FrontRecord, limit: float, fresh, rest=None) -> list[list[str]]:
+    """A unit's programs (THE DEALING HOLDS, 2026-12-15): the programs recorded on this box (FrontRecord, newest first)
+    whose members are all among `members`, none in an earlier kept one, of more than one check (a single's record is a
+    failed group's file compiled alone, never a dealing) unless it is the unit's only check, and measured within
+    REUSE_SLACK x `limit`; the members no kept program holds dealt by `rest` (members -> programs; default `fresh`, the
+    dealing of before). The fresh dealing of all `members` instead when nothing is kept or when keeping would make more
+    than REUSE_EXTRA_PROGRAMS programs beyond it.
+
+    Why: a program's cache key holds its member list (native_testsuite_cache.py: the generated driver), and the dealing
+    read the box's record of compiles, which every build moves. Box jobs cpc1c-0002 and cpc1c-0003 planned the same
+    416 checks, one file apart (src/capi/split/unit_nntrain.mojo, a library unit's root); 0002 dealt them into 32
+    programs, 0003 into 39, and only 9 member lists were the same. 29 of 0003's 30 cache misses were `first differing
+    field generated.driver` (native/logs/build-cpu.log): the programs of the split units (shared, prepsel,
+    decomposition, nnsession) compiled again, 12,966 compiler seconds and 18:43 of wall; the units dealt as one program
+    (stats, cluster, trees ...) were reused. A program kept here has the members it had, so its key moves only with its
+    sources. Deterministic from the record and the names."""
+    wanted = set(members)
+    taken: set[str] = set()
+    kept: list[list[str]] = []
+    for prog in rec.newest:
+        held = set(prog)
+        if not held <= wanted or held & taken or (len(prog) == 1 and len(wanted) > 1):
+            continue
+        if max(s for s, _ in rec.program[prog]) > REUSE_SLACK * limit:
+            continue
+        kept.append(sorted(prog))
+        taken |= held
+        if taken == wanted:
+            break
+    new = fresh(sorted(members))
+    if not kept:
+        return new
+    left = sorted(wanted - taken)
+    bins = kept + ((rest or fresh)(left) if left else [])
+    return bins if len(bins) <= len(new) + REUSE_EXTRA_PROGRAMS else new
 
 
 def plan_front(a, repo: Path, gen: Path, entries, copies: dict[str, str], grouped: list[str],
@@ -744,9 +793,16 @@ def plan_front(a, repo: Path, gen: Path, entries, copies: dict[str, str], groupe
     bins = {u: front_bins(ms, rec, base(u), a.target_seconds) for u, ms in units.items() if u != "shared"}
     if units.get("shared"):
         # the checks of no library unit share no unit's code: split for wall time as the whole-core plan splits its
-        # light checks (split_bins: the target, and the cores the unit programs leave)
-        bins["shared"] = split_bins({"shared": units["shared"]}, lambda m: rec.own(m, 0.0, DEFAULT_CHECK_SECONDS),
-                                    max(1, a.cores - sum(len(b) for b in bins.values())), a.target_seconds)["shared"]
+        # light checks (split_bins: the target, and the cores the unit programs leave); THE DEALING HOLDS as for a
+        # unit's programs, the checks no kept program holds split by the target alone (no core floor: a floor would
+        # deal two new checks into two programs and outnumber a fresh dealing)
+        def shared_secs(m):
+            return rec.own(m, 0.0, DEFAULT_CHECK_SECONDS)
+        left = max(1, a.cores - sum(len(b) for b in bins.values()))
+        bins["shared"] = dealing_holds(
+            units["shared"], rec, a.target_seconds,
+            lambda ms: split_bins({"shared": ms}, shared_secs, left, a.target_seconds)["shared"],
+            lambda ms: split_bins({"shared": ms}, shared_secs, 1, a.target_seconds)["shared"])
     programs = name_programs(bins)
     plan, est, progs = [f"tree {tree}"], [], []
     for gid, members in programs.items():
