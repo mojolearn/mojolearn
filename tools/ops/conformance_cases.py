@@ -2129,6 +2129,26 @@ def method_call_expects(e, m, call, labels=None):
     return expects, undecided, numeric
 
 
+def _case_reading(m, expects, undecided):
+    """A default-settings case's reading of method `m`'s answer where the case runner reads it otherwise than the core
+    verify, which answers both by name (so `method_call_expects`, shared with gen_verify_table, keeps them):
+    (expectations, undecided). 2026-12-15, the third replay: an admit method's first SCALAR output is the call's
+    value word (core/verify_run.mojo `_value_scalars`), read by the case as "value", the call's *value
+    (member_cases_run.h mc_read_quiet): Sequential.train_step / evaluate / loss_and_grads read "no output loss" by
+    name; an "absent_is_none" output (an optimizer step's total_norm, answered only with max_norm given) is the
+    member's to decide at a default call: "no output total_norm"."""
+    scalar = next((o.get("name") for o in m.get("outputs") or [] if isinstance(o, dict) and o.get("kind") == "scalar"),
+                  None)
+    absent_none = {o.get("name") for o in m.get("outputs") or [] if isinstance(o, dict) and o.get("absent_is_none")}
+    out, undecided = [], list(undecided)
+    for x in expects:
+        if x.get("of") in absent_none:
+            undecided.append("entry")
+            continue
+        out.append(dict(x, of="value") if m.get("admit") and scalar is not None and x.get("of") == scalar else x)
+    return out, undecided
+
+
 #: the method marks of an answer laid out in X's terms whatever X's rank (core/member_schema_types.mojo
 #: METHOD_X_FIELD*, capi `_x_answer_result`)
 X_TERMS = ("x_field_axes", "x_any_rank")
@@ -4012,6 +4032,7 @@ def _method_candidates(world, e, m, found):
             continue
         labels = state.fixture["y_codes"] if state.codes and state.fixture else None
         call["expect"], undecided, numeric = method_call_expects(e, m, call, labels)
+        call["expect"], undecided = _case_reading(m, call["expect"], undecided)
         if call.get("on") == "$self":
             call.pop("on")
         raw = dict(base, calls=calls + [call], column="gpu" if (world.e_records.get(e["name"]) or {}).get(
@@ -4111,6 +4132,7 @@ def _method_from_member(world, e, m, found):
             carried = []  # (an earlier call on the state passed a setting, or is of no method this reading knows)
             break
     expects, undecided, numeric = method_call_expects(e, m, call)
+    expects, undecided = _case_reading(m, expects, undecided)
     call["expect"] = expects + copy.deepcopy(carried)
     raw = {"calls": calls, "column": "any",
            "fixture": "default settings of %s.%s: the inputs of %s up to the call, the state made with its required "
