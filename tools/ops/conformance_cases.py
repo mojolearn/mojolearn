@@ -2108,15 +2108,15 @@ def method_call_expects(e, m, call, labels=None):
         # (w315: a composite's one rows answer is its member's: GridSearchCV / RFE predict answers the best
         # estimator's labels in their own dtype, MultiOutputRegressor / StackingRegressor / TransformedTargetRegressor
         # the regressor's float32, FeatureUnion its transformers' (ensemble_search.json predict's note: "a classifier
-        # search fitted on labels answers labels"); the schema's one dtype is no statement about it. 27 verify tests
-        # read WRONG "has dtype N" at the first strict verify. Its shape, finiteness and properties stay judged)
-        expects = [x if set(x) - {"of", "dtype"} else dict(x, answered=True)
+        # search fitted on labels answers labels"); the schema's one dtype is no statement about it. 20 verify tests
+        # (of the first 400 WRONG lines) read WRONG "has dtype N" at the first strict verify. Its shape, finiteness and properties stay judged)
+        expects = [x if set(x) - {"of"} else dict(x, answered=True)
                    for x in ({k: v for k, v in x.items() if k != "dtype"} for x in expects)]
     if (m.get("output") or {}).get("form") == "rows" and any(m.get(k) for k in X_TERMS):
         # (w315: an answer laid out in X's terms, its leading axes then one field's extents (x_field_axes: the
         # spherical transforms answer (n, nlat, nlon), rank 3 or 4, where "F32[n,c]" says rank 2), X's shape
         # (x_lead_rows, x_any_rank) or X's rank (x_vector_*): the declared rows x cols is no statement of its shape)
-        expects = [x if set(x) - {"of", "shape"} else dict(x, answered=True)
+        expects = [x if set(x) - {"of"} else dict(x, answered=True)
                    for x in ({k: v for k, v in x.items() if not (k == "shape" and x.get("of") == "")} for x in expects)]
     return expects, undecided, numeric
 
