@@ -28,6 +28,7 @@ from core.split_verify import VerifyOutcome  # sub-lane split-verify: moved from
 from core.verify_types import (
     VERIFY_OUTCOME_MATCHED, VERIFY_OUTCOME_OWED, VERIFY_OUTCOME_NOT_ON_COLUMN, VERIFY_OUTCOME_WORDS,
 )
+from core.verify_types import VERIFY_ANSWER_WORDS, VERIFY_ANSWER_WRONG  # 2026-12-14: a lane's answer
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_hash import SCHEMA_HASH  # generated; the table's word (split-verify W6)
@@ -91,6 +92,17 @@ def outcome_word(outcome: Int) -> String:
     return word^
 
 
+def answer_word(answer: Int) -> String:
+    """VERIFY_ANSWER_*'s word (core/verify_types.mojo VERIFY_ANSWER_WORDS: NONE, CORRECT, WRONG, UNJUDGED)."""
+    var all = String(VERIFY_ANSWER_WORDS)
+    var words = all.split("\n")
+    if answer < 0 or answer >= len(words):
+        return String("UNKNOWN")
+    var word = String(words[answer])
+    _ = all.byte_length()  # the slices above read it
+    return word^
+
+
 def _answer(lines: List[String], code: Int, report_text: String) raises -> String:
     """THE ANSWER of a verify command: {"lines": the old printed lines, "exit": the old exit code, "report": ...}."""
     var t = String('{"lines": [')
@@ -129,8 +141,19 @@ def _case_name(lane: String, prefix: String) -> String:
     return lane.copy()
 
 
-def _passes(outcome: Int) -> Bool:
-    return outcome == VERIFY_OUTCOME_MATCHED or outcome == VERIFY_OUTCOME_OWED
+def _passes(o: VerifyOutcome) -> Bool:
+    """A profile case passes when its digest MATCHES (or is OWED) and its answer is not WRONG (2026-12-14: the old
+    oracle's failure was a refusal; it is the lane's answer now, beside its digest)."""
+    return (o.outcome == VERIFY_OUTCOME_MATCHED or o.outcome == VERIFY_OUTCOME_OWED) and o.answer != VERIFY_ANSWER_WRONG
+
+
+def _failure_text(o: VerifyOutcome) -> String:
+    """A failing case's words: the refusal's or the note's, else (a wrong answer) the expectation that does not hold."""
+    if o.answer == VERIFY_ANSWER_WRONG and o.answer_text.byte_length() > 0:
+        if o.text.byte_length() > 0:
+            return o.text + "; answer WRONG: " + o.answer_text
+        return String("answer WRONG: ") + o.answer_text
+    return o.text.copy()
 
 
 def _install(mut doc: JsonDoc) raises -> Int:
@@ -239,18 +262,19 @@ def verify_graph(vendor: String, expect_path: String, out_path: String, as_json:
         if outcomes[i].outcome == VERIFY_OUTCOME_NOT_ON_COLUMN:
             status = String("cannot_run")
             cannot += 1
-        elif _passes(outcomes[i].outcome):
+        elif _passes(outcomes[i]):
             passed += 1
         else:
             status = String("failed")
             failed += 1
         json_put(doc, row, String("status"), json_add_string(doc, status))
         json_put(doc, row, String("outcome"), json_add_string(doc, outcome_word(outcomes[i].outcome)))
+        json_put(doc, row, String("answer"), json_add_string(doc, answer_word(outcomes[i].answer)))
         json_put(doc, row, String("digest"), json_add_string(doc, outcomes[i].digest))
         json_put(doc, row, String("expected"), json_add_string(doc, outcomes[i].expected))
-        if outcomes[i].text.byte_length() > 0:
-            json_put(doc, row, String("error") if status != "passed" else String("note"),
-                     json_add_string(doc, outcomes[i].text))
+        var said = _failure_text(outcomes[i])
+        if said.byte_length() > 0:
+            json_put(doc, row, String("error") if status != "passed" else String("note"), json_add_string(doc, said))
         json_put(doc, row, String("native_calls"), json_add_string(doc, String("core")))
         json_put(doc, cases, name, row)
     json_put(doc, root, String("expected_cases"), expected_cases)
@@ -362,20 +386,22 @@ def verify_program_profile(which: String, expect_path: String, out_path: String)
         var lane_names = verify_lane_names()  # the table split once (audit-move-b: was once per lane)
         for i in range(len(lanes)):  # small-loop(the profile's lanes)
             var name = _case_name(lane_names[lanes[i]], prefix)
-            var ok = _passes(outcomes[i].outcome)
+            var ok = _passes(outcomes[i])
             var node = json_add_object(doc)
             json_put(doc, node, String("name"), json_add_string(doc, name))
             json_put(doc, node, String("status"), json_add_string(doc, String("PASS") if ok else String("FAIL")))
             json_put(doc, node, String("digest"), json_add_string(doc, outcomes[i].digest))
             json_put(doc, node, String("outcome"), json_add_string(doc, outcome_word(outcomes[i].outcome)))
+            json_put(doc, node, String("answer"), json_add_string(doc, answer_word(outcomes[i].answer)))
             json_put(doc, node, String("expected"), json_add_string(doc, outcomes[i].expected))
-            if outcomes[i].text.byte_length() > 0:
-                json_put(doc, node, String("note") if ok else String("error"), json_add_string(doc, outcomes[i].text))
+            var said = _failure_text(outcomes[i])
+            if said.byte_length() > 0:
+                json_put(doc, node, String("note") if ok else String("error"), json_add_string(doc, said))
             json_push(doc, cases, node)
             names.append(name.copy())
             statuses.append(String("PASS") if ok else String("FAIL"))
             if not ok and failure.byte_length() == 0:
-                failure = name + ": " + outcome_word(outcomes[i].outcome) + " " + outcomes[i].text
+                failure = name + ": " + outcome_word(outcomes[i].outcome) + " " + said
         json_put(doc, root, String("cases"), cases)
         if failure.byte_length() == 0 and expect_path.byte_length() > 0:
             var rows = _program_compare(_doc_text(doc, root), _read_text(expect_path), format)
