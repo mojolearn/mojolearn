@@ -30,6 +30,8 @@ FORMS = {
     "r/mojolearn/DESCRIPTION": "Package: mojolearn\nVersion: {v}\nTitle: x\n",
     "cpp/CMakeLists.txt": 'cmake_minimum_required(VERSION 3.20)\nproject(mojolearn_cpp\n        VERSION {v}\n'
                           '        LANGUAGES CXX)\n',
+    "packaging/r-universe/packages.json": '[\n  {{\n    "package": "mojolearn",\n    "subdir": "r/mojolearn",\n'
+                                          '    "branch": "v{v}"\n  }}\n]\n',
 }
 
 

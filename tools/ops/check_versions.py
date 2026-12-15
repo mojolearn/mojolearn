@@ -10,7 +10,8 @@ states the package version must say the same:
     __version__ (python_capi/pyproject.toml reads it), Mojo, Rust, Go, Julia, C++, R, Lean, MATLAB
   HAND (each language's own package manifest, which no generator writes; `--write` sets them):
     rust/Cargo.toml [workspace.package] version, rust/mojolearn/Cargo.toml's mojolearn-sys dependency version,
-    julia/Mojolearn.jl/Project.toml version, r/mojolearn/DESCRIPTION Version, cpp/CMakeLists.txt project VERSION
+    julia/Mojolearn.jl/Project.toml version, r/mojolearn/DESCRIPTION Version, cpp/CMakeLists.txt project VERSION,
+    packaging/r-universe/packages.json "branch" (the release tag v<version>)
 
     check_versions.py            every place against capi/VERSION.txt; one `VERSION <path> says X, capi/VERSION.txt Y` line
                                  per difference (or a missing place); exit 1 on any
@@ -49,6 +50,8 @@ PLACES = (
     ("julia/Mojolearn.jl/Project.toml", r'^version\s*=\s*"' + V + '"', "hand"),
     ("r/mojolearn/DESCRIPTION", r"^Version:\s*" + V + r"\s*$", "hand"),
     ("cpp/CMakeLists.txt", r"^project\([^)]*?\bVERSION\s+" + V + r"\b", "hand"),
+    # the release tag R-universe builds the R package from (docs/release/R.md)
+    ("packaging/r-universe/packages.json", r'"branch":\s*"v' + V + '"', "hand"),
 )
 
 
