@@ -1114,6 +1114,15 @@ count. "The library's public functions" means the C functions the library export
   programme Andrew has paused: its opt-in arms and never-run experiment cards stay in the code, opt-in and default
   off, until reopened. Deleting on a calendar rule is for arms that could have been run and were not; nothing is
   classed as waste because its programme is paused. `fast` is now active again.
+- **The paper's cross-language experiment runs only on Andrew's express word; its evidence is only in the repository
+  (Andrew, 2026-12-15: "i don't want it run EVER without my express permission and it should save the evidence INSIDE
+  the repo and ONLY inside the repo and OVERWRITE when it is redone").** `experiments/paper/cross_language/` (four
+  estimators through the ten language interfaces against one released library, CPU, `identical`) starts only with
+  `--andrew-said-run <the date he said it>` and `MOJOLEARN_PAPER_EXPERIMENT_PERMISSION=express`; no agent runs it
+  without his word (its tool test runs only the refusal and `--plan`, which build, run and write nothing). No gate,
+  tier, check, workflow or release step names it. It writes
+  `docs/paper/cross_language/` only, emptied and written whole each time (narrower than "Evidence is stored once": no
+  copy in R2 or `~/mojolearn-evidence/`). It is not a cross-language identity test ("All testing is in verify").
 
 #### Deleting an experiment
 
