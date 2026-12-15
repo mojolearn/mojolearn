@@ -153,10 +153,10 @@ def ss_uc_kernel[W: Int](
 
 
 def ss_uc_forecast_kernel[W: Int](
-    nf: Int32, steps: Int32, n: Int32, flags: Int32, period: Int32, xs: SP, out: SP, st: IP, arena: SP,
+    nf: Int32, steps: Int32, n: Int32, flags: Int32, period: Int32, xs: SP, dst: SP, st: IP, arena: SP,
 ):
     """The structural forecasts of series b = this thread (statespace/structural.mojo `uc_forecast_one`): xs the
-    series' last filtered states (nf x n), out nf x steps."""
+    series' last filtered states (nf x n), dst nf x steps."""
     var b = _tid()
     if b >= Int(nf):
         return
@@ -164,7 +164,7 @@ def ss_uc_forecast_kernel[W: Int](
     var lw = Array[Float32, LW](uninitialized=True)
     var lw_p: SP = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var ws = _thread_ws(arena, b, W, lw_p)
-    st[b] = uc_forecast_one[W](b, Int(steps), Int(n), W, Int(flags), Int(period), xs, out, ws)
+    st[b] = uc_forecast_one[W](b, Int(steps), Int(n), W, Int(flags), Int(period), xs, dst, ws)
     _ = lw^
 
 
@@ -246,6 +246,10 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
     var d_im0 = _up(ctx, r.im0 if r.info0 != 0 else 0, _model_words(r.im0_per, nf, n * n))
     var mean_words = nf * nt * n if keep != 0 else 1
     var cov_words = nf * nt * n * n if keep != 0 else 1
+    if forecast:
+        # the forecasts only (nf x steps); no covariance is written
+        mean_words = nf * nt
+        cov_words = 1
     var d_mean = ctx.enqueue_create_buffer[DType.float32](max(1, mean_words))
     var d_cov = ctx.enqueue_create_buffer[DType.float32](max(1, cov_words))
     var d_pm = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n if keep_all else 1))

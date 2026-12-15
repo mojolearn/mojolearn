@@ -1050,18 +1050,24 @@ def _uc_outputs(slot: _SlotPtr, call: _CallPtr):
 
 
 def _uc_forecast_job(slot: _SlotPtr, steps: Int) raises -> SsMemberJob:
-    """The forecast request of `steps` steps past the sample (SS_OP_UC_FORECAST): the model's flags and period from
-    the NEW words (checked against the fitted state count), the last filtered state of each series (the smoothed
-    state's last column, which the smoother leaves as the filter wrote it), nf x steps outputs."""
+    """The forecast request of `steps` steps past the sample (SS_OP_UC_FORECAST): the transition and observation of
+    the FIT (its period, scalars[5], and its state count, scalars[3], which say whether it has a trend: never the
+    constructor's words, which set_params may have changed since the fit), the last filtered state of each series
+    (the smoothed state's last column, which the smoother leaves as the filter wrote it), nf x steps outputs. F and h
+    depend on the trend and the period only, never on which variances are stochastic. The irregular-only model is
+    forecast with the level's F = 1: its kept state is 0 at every step (`_uc_irregular_one`), so every forecast is
+    0, the same words `uc_forecast_one`'s irregular branch writes."""
     var who = String("UnobservedComponents.forecast")
     var nf = Int(slot[].scalars[0])
     var nt = Int(slot[].scalars[1])
     var n = Int(slot[].scalars[3])
-    var fp = ss_structural_flags(slot[].words, who)
-    var flags = fp[0]
-    var period = fp[1]
+    var period = Int(slot[].scalars[5])
+    var flags = SS_UC_LEVEL
+    var seasonal_states = period - 1 if period >= 2 else 0
+    if n - seasonal_states == 2:
+        flags |= SS_UC_TREND
     if uc_states(flags, period) != n or len(slot[].b4) != nf * n * nt:
-        raise Error("ValueError: " + who + ": the model's settings no longer match its fit; fit it again")
+        raise Error("ValueError: " + who + ": this state's fitted blocks do not match its shape; fit it again")
     var job = SsMemberJob()
     job.req.op = SS_OP_UC_FORECAST
     job.req.kind = SS_KIND_UC
@@ -1171,7 +1177,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var uc = slot[].kind == SS_MEMBER_UC
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0 and uc:
         # lane w19-core: THE STATE WALK of a fitted UnobservedComponents (core/member_walk.mojo; was refused "has no
-        # block 0", so the C smoke's restore check skipped it): SCALARS, then its six fitted blocks, which `_uc_import`
+        # block 0", so the C smoke's restore check skipped it): SCALARS, then its seven fitted blocks, which `_uc_import`
         # reads back by name. The filters have no fit (their blocks are a call's last results): no walk
         block = walk_name(_uc_walk(), block, "UnobservedComponents")
         call[].block = block
@@ -1276,7 +1282,8 @@ def _uc_import(slot: _SlotPtr, call: _CallPtr) raises:
             or slot[].b4_rows != nf * n or slot[].b5_rows != nf * n * n or slot[].b_cols_uc != nt
             or len(slot[].b4) != nf * n * nt or len(slot[].b5) != nf * n * n * nt or len(slot[].b6) != nf * nt):
         raise Error("member ABI: a loaded " + _UC + " state needs its scalars and its seven fitted blocks in the fit's "
-            + "sizes (series, steps, k, states)")
+            + "sizes (series, steps, k, states); a state saved before its one-step-ahead predictions were kept has "
+            + "six: fit it again")
     slot[].has_result = True
 
 

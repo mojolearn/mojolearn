@@ -265,14 +265,14 @@ def _uc_observe[W: Int](v: SP, n: Int, xs: SP) -> Float32:
 
 
 @always_inline
-def uc_forecast_one[W: Int](b: Int, steps: Int, n: Int, nb: Int, flags: Int, period: Int, xs: SP, out: SP,
+def uc_forecast_one[W: Int](b: Int, steps: Int, n: Int, nb: Int, flags: Int, period: Int, xs: SP, dst: SP,
                             ws: SP) -> Int32:
     """THE OUT-OF-SAMPLE FORECASTS of series b (statsmodels' UnobservedComponentsResults.forecast and the part of
     predict past the sample): from its last filtered state (xs + b n: the smoothed state at the last step, which the
     smoother leaves as the filter wrote it), `steps` predictions of the state by the transition (the filter's own
-    predict step, x <- F x + 0) and of the observation (`_uc_observe`), to out + b steps. The irregular-only model's
+    predict step, x <- F x + 0) and of the observation (`_uc_observe`), to dst + b steps. The irregular-only model's
     state does nothing (design 0): every forecast is 0, as statsmodels'. Returns 0."""
-    var o = out + b * steps
+    var o = dst + b * steps
     if (flags & SS_UC_LEVEL) == 0:
         for s in range(steps):  # the steps ahead of the irregular-only model (design 0)
             o[s] = Float32(0.0)
