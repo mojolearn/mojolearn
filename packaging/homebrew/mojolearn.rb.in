@@ -44,8 +44,12 @@ class Mojolearn < Formula
 
   def caveats
     <<~EOS
-      Compile and link a C or C++ program:
+      Compile and link a C program:
         cc program.c -I#{opt_include} -L#{opt_lib} -lmojolearn_core -Wl,-rpath,#{opt_lib}
+      A C++ project (CMake): find_package(mojolearn) and mojolearn::cpp, configured with
+        -DCMAKE_PREFIX_PATH=#{opt_prefix}
+      A Mojo program: mojo build -I #{opt_lib}/mojo ... (src/mojo_api/LINKING.md)
+      #{opt_lib}/mojolearn_select #{opt_lib} names the library a GPU machine links.
       The language packages read:
         export MOJOLEARN_CAPI_DIR=#{opt_include}
         export MOJOLEARN_LIB_DIR=#{opt_lib}
