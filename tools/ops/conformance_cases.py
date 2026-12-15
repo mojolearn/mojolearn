@@ -2848,9 +2848,19 @@ def _method_expects(m, call, dims, labels=None, nonfinite=False):
         return [{"of": "dsts", "answered": True}], undecided, numeric  # (the call answers its dsts block only)
     if m.get("outputs"):
         # (its outputs by name, whatever its form: kneighbors' rows are its distances and indices)
-        presence = _method_presence(m, {v.get("key"): _value_truth(v) for v in call.get("values") or []
-                                        if isinstance(v, dict)},
-                                    {a.get("key") for a in call.get("arrays") or [] if isinstance(a, dict)})
+        truths = {v.get("key"): _value_truth(v) for v in call.get("values") or [] if isinstance(v, dict)}
+        keys = {a.get("key") for a in call.get("arrays") or [] if isinstance(a, dict)}
+        names = [o.get("name") for o in m["outputs"] if isinstance(o, dict)]
+        shared = {n for n in names if names.count(n) > 1}
+        if shared:
+            # (the fifth replay: two forms of one output under one name, chosen by a "when" (SCVI.get_elbo's mean
+            # scalar at return_mean=True, each cell's array otherwise): the form whose own "when" does not hold is no
+            # output of this call, and the name is the other form's; read by name, the last form's absence was stated
+            # for both, "elbo: absent from the RESULT, but the core does not mark it absent")
+            m = dict(m, outputs=[o for o in m["outputs"] if not (
+                isinstance(o, dict) and o.get("name") in shared
+                and _method_presence(dict(m, outputs=[o]), truths, keys).get(o.get("name")) is False)])
+        presence = _method_presence(m, truths, keys)
         ragged = m.get("python_ragged_output")
         if isinstance(ragged, dict) and ragged.get("values") and ragged.get("counts"):
             # (the fifth replay: a ragged answer, its values cut by its per-row counts, is answered as the list of one
