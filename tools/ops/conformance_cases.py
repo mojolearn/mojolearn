@@ -2010,7 +2010,17 @@ def constant_feature(specs, arrays):
             return None
     else:
         tested = range(cols)
-    return any(len({data[i * cols + j] for i in range(rows)}) == 1 for j in tested)
+    # (2026-12-15 audit: compared as the function reads them, float32 ("cast": "F32", spatial_autocorr's and
+    # f_regression's X): two values that differ only below float32 precision are one value there, and the column is
+    # constant. Rounding can only make more columns constant, so a finite check is never asserted where the call sees
+    # a constant column. A non-finite or out-of-range value: not judged)
+    try:
+        if not all(math.isfinite(v) for v in data):
+            return None
+        words = [struct.unpack("<f", struct.pack("<f", float(v)))[0] for v in data]
+    except (OverflowError, struct.error):
+        return None
+    return any(len({words[i * cols + j] for i in range(rows)}) == 1 for j in tested)
 
 
 def function_nonfinite(f):
