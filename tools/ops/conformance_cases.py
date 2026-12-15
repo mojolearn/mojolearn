@@ -1961,6 +1961,85 @@ def states_nonfinite(*texts):
     return any(isinstance(t, str) and NONFINITE_RE.search(t) for t in texts)
 
 
+#: an output's manifest "nonfinite" mark (`nonfinite_mark`) when its doc states NaN only for a constant feature (a
+#: tested column of the call's X holding one value: spatial_autocorr's statistic, p-values and variances "NaN for a
+#: constant feature ... as squidpy's"; f_regression's p_values "NaN for a constant feature or target", the target its
+#: y): judged finite on a call whose X (and y, where the call has one) shows its values and holds no constant tested
+#: column and no constant target (`constant_feature`), else not judged finite. 2026-12-15: read as "never finite", the
+#: mark had taken the finite checks of the verify tests whose tested columns are not constant
+#: (identity.x-neighbors-spatial-autocorr.raw, function test spatial_autocorr)
+NONFINITE_CONSTANT = "constant_feature"
+#: the doc's statement of that condition, with the parenthesis that explains it ("(zero variance)", "(its statistic is
+#: NaN)", "(its kurtosis is 0 / 0)"); "or target" when a constant y gives NaN too (x_prep/stats.mojo
+#: `f_regression_unit`: NaN when either sum of squares is 0, force_finite off)
+NONFINITE_CONSTANT_RE = re.compile(r"\bnan for a constant feature(?: or target)?\b(?:\s*\([^()]*\))?", re.I)
+#: a doc's "NaN where <output> is" (a corrected p-value keeps its source's NaN): that output's condition
+NONFINITE_WHERE_RE = re.compile(r"\bnan where (\w+) is\b", re.I)
+
+
+def nonfinite_mark(doc, siblings=None):
+    """An output's manifest "nonfinite" mark from its doc: None when it states no NaN or infinity; NONFINITE_CONSTANT
+    when every such statement is "NaN for a constant feature", or "NaN where <output> is" for an output of `siblings`
+    ({name: doc}, the same call's outputs) whose own mark is NONFINITE_CONSTANT; else True (never judged finite)."""
+    if not states_nonfinite(doc):
+        return None
+    rest = NONFINITE_CONSTANT_RE.sub("", doc)
+    for name in NONFINITE_WHERE_RE.findall(rest):
+        if nonfinite_mark((siblings or {}).get(name)) != NONFINITE_CONSTANT:
+            return True
+    return True if states_nonfinite(NONFINITE_WHERE_RE.sub("", rest)) else NONFINITE_CONSTANT
+
+
+def _float32_words(data):
+    """`data` as the float32 values a function reads (its "cast": "F32"), or None when a value is no number, not
+    finite or out of float32's range (not judged)."""
+    if not isinstance(data, list) or not all(_is_num(v) and math.isfinite(v) for v in data):
+        return None
+    try:
+        return [struct.unpack("<f", struct.pack("<f", float(v)))[0] for v in data]
+    except (OverflowError, struct.error):
+        return None
+
+
+def constant_feature(specs, arrays):
+    """Whether a tested feature of a call's X is constant (one value in every row), or its target y is (the given
+    array of role "y", where the call declares one): True, False, or None when the call does not show those values (a
+    fill, a reference, a fixture by name). X is the declared array of role "x" (`specs`: the manifest's arrays); the
+    tested features its columns the given array of role "columns" names (spatial_autocorr's genes, "Columns of X to
+    test"), else every column."""
+    roles = {s.get("role"): s.get("name") for s in specs or [] if isinstance(s, dict) and s.get("role")}
+    given = {a.get("key"): a for a in arrays or [] if isinstance(a, dict)}
+    x = given.get(roles.get("x")) if roles.get("x") else None
+    shape = _given_shape(x) if x is not None else None
+    # (2026-12-15 audit: compared as the function reads them, float32 ("cast": "F32", spatial_autocorr's and
+    # f_regression's X and y): two values that differ only below float32 precision are one value there, and the column
+    # is constant. Rounding can only make more columns constant, so a finite check is never asserted where the call
+    # sees a constant column)
+    words = _float32_words(x.get("data")) if x is not None else None
+    if shape is None or len(shape) not in (1, 2) or words is None:
+        return None
+    rows, cols = shape[0], (shape[1] if len(shape) == 2 else 1)
+    if rows < 1 or rows * cols != len(words):
+        return None
+    picked = given.get(roles["columns"]) if roles.get("columns") else None
+    if picked is not None:
+        tested = picked.get("data")
+        if not isinstance(tested, list) or not all(_is_int(j) and 0 <= j < cols for j in tested):
+            return None
+    else:
+        tested = range(cols)
+    if any(len({words[i * cols + j] for i in range(rows)}) == 1 for j in tested):
+        return True
+    if roles.get("y"):
+        # (2026-12-15 audit: a constant target gives NaN too, f_regression's with force_finite off (x_prep/stats.mojo
+        # `f_regression_unit`: NaN when either sum of squares is 0); a y the call does not show: not judged)
+        target = _float32_words((given.get(roles["y"]) or {}).get("data"))
+        if target is None or not target:
+            return None
+        return len(set(target)) == 1
+    return False
+
+
 def function_nonfinite(f):
     """Whether manifest function `f`'s docs (its own, its params') state that a value may be NaN or an infinity: then
     none of its outputs is judged finite (an output's own doc saying so is its manifest "nonfinite" mark)."""
@@ -1998,14 +2077,15 @@ def _bound_rows(bound, dims):
     return rows + (int(found.group(5)) if found.group(5) else 0)
 
 
-def _output_expect(o, dims, function=True, nonfinite=False):
+def _output_expect(o, dims, function=True, nonfinite=False, constant=None):
     """The structure expectation of one present output `o` (a manifest function output or method output): its dtype
     where the schema fixes it, its extents where its shape is plain, else that it is answered; a floating output
     (FINITE_DTYPES) finite unless `nonfinite` (its call's docs state NaN or an infinity) or its own "nonfinite" mark
-    says so; an int32 output's range; None for an output answered under other names: a function's split parts, list
-    items or container items as its first part "<name>.0" (core/function_call.mojo `_nest_outputs` /
-    `_contain_outputs`, the names nested_expect gives); fields named by the data's keys, a sparse output's parts, or a
-    method's nested output: the UNDECIDED word."""
+    says so (a NONFINITE_CONSTANT mark: unless `constant` is False, the call's X shown with no constant tested
+    feature, `constant_feature`); an int32 output's range; None for an output answered under other names: a
+    function's split parts, list items or container items as its first part "<name>.0" (core/function_call.mojo
+    `_nest_outputs` / `_contain_outputs`, the names nested_expect gives); fields named by the data's keys, a sparse
+    output's parts, or a method's nested output: the UNDECIDED word."""
     if o.get("fields_by_key") or o.get("named") or o.get("per_output"):
         # (2026-12-15: "per_output", one field per program output, "parameters_0", "parameters_1": named by the data
         # too; the fourth replay read "no output parameters_" on DistributedProgram.state / PartitionedProgram.state)
@@ -2031,7 +2111,9 @@ def _output_expect(o, dims, function=True, nonfinite=False):
         return "form"
     x = {"of": o["name"]}
     kind = o.get("kind")
-    finite = o.get("dtype") in FINITE_DTYPES and "text" not in o and not nonfinite and not o.get("nonfinite")
+    mark = o.get("nonfinite")
+    finite = o.get("dtype") in FINITE_DTYPES and "text" not in o and not nonfinite and (
+        not mark or (mark == NONFINITE_CONSTANT and constant is False))
     if kind == "scalar" and function:
         x["shape"] = []  # (a function's scalar output: the values buffer's number, rank 0, member_cases_run.h)
         if finite:
@@ -2134,11 +2216,11 @@ UNDECIDED = {"entry": "the entry decides it (entry_omits)",
              "form": "a method answer named by the data (a dict of outputs, nodes, steps)"}
 
 
-def _outputs_expects(outputs, presence, dims, function, nonfinite=False):
+def _outputs_expects(outputs, presence, dims, function, nonfinite=False, constant=None):
     """The structure expectations of a call's declared `outputs` (`presence` {name: True / False / None, or the
     UNDECIDED word why not known}), and the UNDECIDED words of the outputs not checked. A layout output (another
     output's lengths or families: split_lengths, layout_of) is no output of its own and is neither. `nonfinite`: the
-    call's docs state NaN or an infinity (`_output_expect`)."""
+    call's docs state NaN or an infinity; `constant`: whether a tested feature of its X is constant (`_output_expect`)."""
     out, undecided = [], []
     for o in outputs or []:
         name = o.get("name")
@@ -2159,7 +2241,7 @@ def _outputs_expects(outputs, presence, dims, function, nonfinite=False):
         if present is False:
             out.append({"of": name, "absent": True})
         elif present is True:
-            x = _output_expect(o, dims, function, nonfinite)
+            x = _output_expect(o, dims, function, nonfinite, constant)
             if isinstance(x, str):
                 undecided.append(x)
             else:
@@ -2197,7 +2279,8 @@ def function_call_expects(f, presence, arrays):
             else:
                 o = dict(o, shape=None, rank="any")
         outputs.append(o)
-    return _outputs_expects(outputs, presence, dims, True, function_nonfinite(f))
+    return _outputs_expects(outputs, presence, dims, True, function_nonfinite(f),
+                            constant_feature(f.get("arrays"), arrays))
 
 
 def method_call_expects(e, m, call, labels=None):
@@ -3309,12 +3392,19 @@ def _method_call(world, state, m, calls, given=None):
         if isinstance(refused, dict):
             bcall["refusal"] = {"contains": refused["contains"], "column": refused["column"]}
         calls.append(bcall)
+    # (2026-12-15: a tensor method of a class that is no session, the layers' forward_tensor / backward_tensor and
+    # Generator's dropout tensors: its session made first and its tensor made on it, or its forward first
+    # (`_tensor_operands`); the old cases passed the integer 2 where a live tensor id was needed and never passed)
+    tensor, pair = _tensor_operands(world, state, m, calls, op)
     fixture = state.fixture or world.fixtures.get("shared") or {}
     rows, cols = fixture.get("rows", 6), fixture.get("cols", 3)
     values, arrays = [], []
     inputs = {i.get("name"): i for i in m.get("inputs") or []}
     for name in sorted(required):
         p = params.get(name)
+        if tensor is not None and name in tensor:
+            values.append(tensor.pop(name))
+            continue
         if name in inputs and p is None:
             continue  # (a required input array: below, a listed example's or the fixture's)
         if (m.get("name"), name) in TENSOR_TUPLE_PARAMS and name not in examples:
@@ -3488,7 +3578,11 @@ def _method_call(world, state, m, calls, given=None):
                 p.get("name") not in {v.get("key") for v in values}:
             values.append(examples.get(p["name"]) or {"key": p["name"], "kind": "numbers",
                                                       "tuple": [float(i // 2) for i in range(rows)]})
-    return {"method": m["name"], "on": state.name, "values": values, "arrays": arrays}
+    answer = {"method": m["name"], "on": state.name, "values": values, "arrays": arrays}
+    if tensor is not None:
+        answer["values"] += list(tensor.values())  # (its session, and an optional gradient tensor a backward takes)
+        answer[TENSOR_PAIR] = pair
+    return answer
 
 
 def _stacked_fit_array(state, a):
@@ -3762,6 +3856,278 @@ def _session_tensor(world, state, name, calls, op, p=None, array=None):
                 "data": [i % 2 for i in range(6)] if ints else _query_column(6)}
     calls.append({"method": "ids" if ints else "tensor", "on": state.name, "values": [], "as": t, "arrays": [made]})
     return {"key": name, "from": "%s.result" % t, "kind": "tensors" if _takes_tensor_list(p or {}) else "int"}
+
+
+#: the private key on a method call `_method_call` made through `_tensor_operands`: what `_tensor_pair_calls` reads
+#: to state the pair check after the case's call; popped before the case is written
+TENSOR_PAIR = "_tensor_pair"
+#: the suffix of a method that differentiates a tensor method of the same session (`_tensor_forward_of`)
+BACKWARD_TENSOR = "backward_tensor"
+
+
+def _tensor_session_param(state, m):
+    """The param of method `m` that names the ops.Session holding its tensor operand (a param of kind Session whose
+    "c_added" is a REQUIRED param read as a tensor id: the layers' forward_tensor(x, session=) and
+    backward_tensor(grad_out, session=), Generator.dropout_tensor(x, ...)), when `state` is no session itself; else
+    None. A method whose tensor operand is optional (LayerNorm.backward_tensor's dy_tensor) is not one: its host form
+    is its default call."""
+    if state.entry is None or _Manifest.method(state.entry, "tensor") is not None:
+        return None
+    params = {p.get("name"): p for p in m.get("params") or [] if isinstance(p, dict)}
+    for p in params.values():
+        held = params.get(p.get("c_added"))
+        if "Session" in (p.get("kinds") or []) and isinstance(held, dict) and held.get("reading") == "tensor" \
+                and held.get("required"):
+            return p
+    return None
+
+
+def _tensor_forward_of(state, m):
+    """The tensor method whose answer method `m` differentiates (`<a>backward_tensor` takes the output of
+    `<a>forward_tensor`, else of `<a>_tensor`: backward_tensor's forward_tensor, Generator.dropout_backward_tensor's
+    dropout_tensor), when `m` is such a backward; else None."""
+    name = str(m.get("name") or "")
+    if not name.endswith(BACKWARD_TENSOR):
+        return None
+    prefix = name[:-len(BACKWARD_TENSOR)]
+    for cand in (prefix + "forward_tensor", (prefix.rstrip("_") + "_tensor") if prefix.rstrip("_") else None):
+        f = _Manifest.method(state.entry, cand) if cand else None
+        if f is not None and f is not m and _tensor_session_param(state, f) is not None:
+            return f
+    return None
+
+
+def _first_output(m, kinds):
+    """The name of method `m`'s first output of one of `kinds`, or None."""
+    return next((o.get("name") for o in m.get("outputs") or [] if isinstance(o, dict) and o.get("kind") in kinds
+                 and o.get("name")), None)
+
+
+def _plain_input(world, state, m):
+    """The input array of the host form of tensor method `m` (its "python_name", the method Python calls with a host
+    array: forward_tensor's forward): the x or X that form's default call takes on `state` (`_method_call`: the
+    verify form's own input of the layer, or the fixture's rows), or None when `m` has no host form. _NoCase when the
+    host form takes no input this case can state."""
+    plain = _Manifest.method(state.entry, m.get("python_name")) if m.get("python_name") else None
+    if plain is None or plain is m:
+        return None
+    scratch = []
+    pcall = _method_call(world, state, plain, scratch)
+    x = next((a for a in pcall.get("arrays") or [] if isinstance(a, dict) and a.get("key") in ("x", "X")
+              and "ref" not in a), None)
+    if scratch or x is None:
+        raise _NoCase("other", "%s.%s's host form %s takes no input of its own (%s)" % (
+            state.cls, m.get("name"), plain.get("name"), "it needs calls first" if scratch else "no x"))
+    return copy.deepcopy(x)
+
+
+def _tensor_operands(world, state, m, calls, op):
+    """The tensor operands of a tensor method of a class that is no session (`_tensor_session_param`): ({param: call
+    value}, the pair record for `_tensor_pair_calls`), or (None, None) for any other method.
+
+    A forward: an ops.Session made at its defaults (Session()), the input made on it with Session.tensor (the host
+    form's own input, `_plain_input`; a 2 x 3 float tensor when there is no host form), its id passed with the session.
+    A backward (`_tensor_forward_of`): its forward first (made this way, as `$f`), then the backward on the forward's
+    session: its gradient operand (a GRAD_ARRAYS name, or a param that is the tensor form of one, "form_of") the
+    forward's output tensor, of the output's shape by construction; a tensor operand the forward took (MoEBlock's x) the
+    same id; a required value the forward answers by name (dropout's seed, stream, p, scale) that answer. The old
+    cases passed the integer 2 where a live tensor id was needed (refused "not a live tensor")."""
+    session_p = _tensor_session_param(state, m)
+    if session_p is None:
+        return None, None
+    params = {p.get("name"): p for p in m.get("params") or [] if isinstance(p, dict)}
+    forward = _tensor_forward_of(state, m)
+    out = {}
+    if forward is None:
+        if m.get("name", "").endswith(BACKWARD_TENSOR):
+            raise _NoCase("state", "%s's gradient is the output of a forward on the same session, and %s has no "
+                                   "tensor forward" % (op, state.cls))
+        mark = len(calls)
+        x = _plain_input(world, state, m)
+        made = _made_state(world, session_p, calls, op)
+        holder = _State(made["ref"], "Session", world.man.estimator("Session"))
+        out[session_p["name"]] = made
+        for name, p in params.items():
+            if p.get("reading") == "tensor" and p.get("required"):
+                out[name] = _session_tensor(world, holder, name, calls, op, p, x)
+        return out, {"mark": mark, "x": x, "session": holder.name, "plain": m.get("python_name"), "forward": None}
+    refused = world.refused.get("%s.%s" % (state.cls, forward.get("name")))
+    if refused is not None:
+        # (2026-12-15 audit: a forward listed refused (MoEBlock.forward_tensor on the CPU column: "this binding has no
+        # device forward", sequence/nn_graph_layer_member.mojo `_moe_forward_tensor`) answers no tensor there, so the
+        # backward's gradient, the forward's output, cannot be stated; the case read `from $f.y` of a refused call)
+        column = refused.get("column") if isinstance(refused, dict) else None
+        raise _NoCase("gpu" if column == "cpu" else "state",
+                      "%s's gradient is the output of %s on the same session, which is refused by design%s "
+                      "(capi/tests/default_cases_listed.json \"refused\")" % (
+                          op, forward.get("name"), " on the %s column" % column if column else ""))
+    fcall = _method_call(world, state, forward, calls)
+    fpair = fcall.pop(TENSOR_PAIR, None)
+    y = _first_output(forward, ("tensor",))
+    if fpair is None or y is None:
+        raise _NoCase("other", "%s's forward %s answers no tensor of its session" % (op, forward.get("name")))
+    fcall["as"] = world.fresh("f")
+    calls.append(fcall)
+    given = {v.get("key"): v for v in fcall.get("values") or [] if isinstance(v, dict)}
+    answers = {o.get("name"): o for o in forward.get("outputs") or [] if isinstance(o, dict)}
+    out[session_p["name"]] = {"key": session_p["name"], "ref": fpair["session"]}
+    for name, p in params.items():
+        if name == session_p["name"]:
+            continue
+        if p.get("reading") == "tensor":
+            if name in GRAD_ARRAYS or p.get("form_of") in GRAD_ARRAYS:
+                out[name] = {"key": name, "from": "%s.%s" % (fcall["as"], y), "kind": "int"}
+            elif p.get("required") and "from" in (given.get(name) or {}):
+                out[name] = dict(copy.deepcopy(given[name]), key=name)  # (the forward's own input tensor)
+            elif p.get("required"):
+                raise _NoCase("other", "%s's required tensor %s is neither the forward's input nor a gradient" % (
+                    op, name))
+        elif p.get("required") and answers.get(name, {}).get("kind") not in (None, "tensor"):
+            out[name] = {"key": name, "from": "%s.%s" % (fcall["as"], name),
+                         "kind": "float" if answers[name].get("dtype") in FINITE_DTYPES else "int"}
+    return out, dict(fpair, forward=fcall["as"])
+
+
+def _plain_call(m, on, x, grad):
+    """The host form `m`'s call on state `on`: its x / X the pair's input `x`, its gradient (a GRAD_ARRAYS array, or an
+    input the method names so) the reference `grad`; None when it takes another required operand (no pair then)."""
+    params, required, _ = _method_specs(m)
+    arrays, keys = [], set()
+    names = m.get("input_names") or {}
+    for a in list(m.get("inputs") or []) + list(m.get("arrays") or []):
+        if not isinstance(a, dict) or a.get("optional") or a.get("variadic"):
+            continue
+        name = a.get("name")
+        role = names.get(name, name)
+        if role in GRAD_ARRAYS or name in GRAD_ARRAYS:
+            if grad is None:
+                return None
+            arrays.append({"key": name, "ref": grad})
+        elif name in ("x", "X") or role in ("x", "X"):
+            arrays.append(dict(copy.deepcopy(x), key=name))
+        else:
+            return None
+        keys.add(name)
+    if any(n not in keys for n in required) or not arrays:
+        return None
+    return {"method": m["name"], "on": on, "values": [], "arrays": arrays}
+
+
+def _renamed(value, names):
+    """`value` (a copied call) with every text that names a state or an answer of `names` ("$k" or "$k.field")
+    renamed to its new name."""
+    if isinstance(value, dict):
+        return {k: _renamed(v, names) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_renamed(v, names) for v in value]
+    if isinstance(value, str) and value.startswith("$"):
+        head, dot, rest = value.partition(".")
+        if head in names:
+            return names[head] + dot + rest
+    return value
+
+
+#: the call forms a twin replays (`_twin_calls`): the make and the calls that change the state
+TWIN_FORMS = ("make", "method", "set_params")
+#: the call forms that only read a state: a twin does not replay them
+READ_FORMS = ("attribute", "result", "get_params", "get_param", "present", "digest")
+
+
+#: the name of the case's own state, made by the case's "estimator" and "construct" (`_member_case`), not by a make
+CASE_STATE = "$self"
+
+
+def _on_state(c, name):
+    """Is call `c` a call on state `name`? A call without "on" is on the case's own state (CASE_STATE), unless it is a
+    make or a function call, which is on none."""
+    on = c.get("on")
+    if on is None and name == CASE_STATE and "make" not in c and "function" not in c:
+        return True
+    return on == name
+
+
+def _twin_calls(world, state, before, base=None):
+    """A second state of `state`'s class made by the same calls (`before`: the case's calls before its tensor operands
+    were made): the make of `state` and every later call on it, copied in order, each answer renamed. (twin name,
+    calls), or (None, []) when `state` is not made by a make among them (nor is the case's own state, `base` its
+    {"estimator", "construct"}) or a call on it is of another form, refused or takes states. Its history is `state`'s
+    own: the same construction, weights and call count, so a forward that draws from a counter-based stream
+    (Dropout2d's mask of (random_state, calls)) draws the same on both."""
+    names = {state.name: world.fresh("w")}
+    out = []
+    if state.name == CASE_STATE:
+        # (2026-12-15 audit: the case's own state, made by the case's estimator and construct (the estimator-record
+        # source, `_e_state`): its twin is a make of the same class and construction; before, no make named "$self"
+        # was found and the pair check was dropped without a word)
+        if not isinstance(base, dict) or not isinstance(base.get("estimator"), str):
+            return None, []
+        out.append({"make": {"estimator": base["estimator"], "construct": copy.deepcopy(base.get("construct") or [])},
+                    "as": names[state.name]})
+        made, start = None, 0
+    else:
+        made = next((k for k, c in enumerate(before) if isinstance(c, dict) and isinstance(c.get("make"), dict)
+                     and c.get("as") == state.name), None)
+        if made is None:
+            return None, []
+        start = made
+    for k in range(start, len(before)):
+        c = before[k]
+        if not isinstance(c, dict) or not (k == made or _on_state(c, state.name)) or any(f in c for f in READ_FORMS):
+            continue  # (another state's call, or a read of this one, which changes nothing)
+        if "refusal" in c or "states" in c or not any(f in c for f in TWIN_FORMS):
+            return None, []
+        t = _renamed({k2: copy.deepcopy(v) for k2, v in c.items() if k2 not in ("expect", "note", "as")}, names)
+        if k == made:
+            t["as"] = names[state.name]
+            out.append(t)
+            continue
+        t["on"] = names[state.name]  # (a call on the case's own state may state no "on")
+        if c.get("as"):
+            names[c["as"]] = world.fresh("w")
+            t["as"] = names[c["as"]]
+        out.append(t)
+    return names[state.name], out
+
+
+def _tensor_pair_calls(world, state, m, call, calls, pair, base=None):
+    """The pair check after tensor method `m`'s call (`call`, its answer `call["as"]`): where the product offers the
+    host form too (its "python_name": forward_tensor's forward, backward_tensor's backward), a twin of the state
+    (`_twin_calls`; `base` the case's {"estimator", "construct"} when the state is the case's own) runs the host form
+    on the same input (a backward: the host forward, then the host backward of the forward's own answer), and the
+    tensor the call answered, read back with Session.numpy, holds the same values, element for element, as the host
+    form's answer: the same kernel on the same column, an answer check independent of stored numbers. [] when there is
+    no host form or no twin can be made (the case keeps its schema expectations)."""
+    plain_fwd = _Manifest.method(state.entry, pair.get("plain")) if pair.get("plain") else None
+    plain_bwd = None
+    if pair.get("forward") is not None:
+        plain_bwd = _Manifest.method(state.entry, m.get("python_name")) if m.get("python_name") else None
+        if plain_bwd is None or plain_bwd is m:
+            return []
+    held = _first_output(m, ("tensor",))
+    if plain_fwd is None or pair.get("x") is None or held is None or not call.get("as"):
+        return []
+    twin, out = _twin_calls(world, state, calls[:pair["mark"]], base)
+    if twin is None:
+        return []
+    pcall = _plain_call(plain_fwd, twin, pair["x"], None)
+    if pcall is None:
+        return []
+    pcall["as"] = world.fresh("p")
+    out.append(pcall)
+    named = _first_output(plain_fwd, ("data", None))
+    answer = pcall["as"] + ("." + named if named else "")
+    if plain_bwd is not None:
+        qcall = _plain_call(plain_bwd, twin, pair["x"], answer)
+        if qcall is None:
+            return []
+        qcall["as"] = world.fresh("q")
+        out.append(qcall)
+        named = _first_output(plain_bwd, ("data", None))
+        answer = qcall["as"] + ("." + named if named else "")
+    out.append({"method": "numpy", "on": pair["session"], "as": world.fresh("n"), "arrays": [],
+                "values": [{"key": "h", "from": "%s.%s" % (call["as"], held), "kind": "int"}],
+                "expect": [{"of": "array", "same_as": answer}]})
+    return out
 
 
 def _method_y(state, spec, fixture, rows):
@@ -4895,6 +5261,17 @@ def _method_candidates(world, e, m, found):
                 _gradient_of_forward(world, state, m, call, calls)
             else:
                 call = _method_call(world, state, m, calls, given)
+            pair = call.pop(TENSOR_PAIR, None)
+            pair_after = []
+            if pair is not None and "%s.%s" % (e["name"], m.get("name")) not in world.refused:
+                # (2026-12-15: a tensor method's answer read back and compared with its host form's on a twin of the
+                # state, `_tensor_pair_calls`. 2026-12-15 audit: not after a call listed refused, on one column or
+                # every one: there its answer does not exist and the pair's read of it broke the case;
+                # MoEBlock.forward_tensor, refused by design on the CPU column, failed the CPU replay so)
+                call["as"] = call.get("as") or world.fresh("y")
+                pair_after = _tensor_pair_calls(world, state, m, call, calls, pair, base)
+            for c in calls:
+                c.pop(TENSOR_PAIR, None)  # (a tensor method called first by another rule: its pair is not stated)
             member_after = _own_member_refs(world, e, base, state, m, call, calls)
             if VERIFY_DIR_WORD in json.dumps(calls + [call]):
                 # (the fifth replay: a verify call's path under the verify's own scratch directory, "{verify_dir}"
@@ -4916,7 +5293,7 @@ def _method_candidates(world, e, m, found):
         trip = call.pop("_round_trip", None)
         call["expect"], undecided, numeric = method_call_expects(e, m, call, labels)
         call["expect"], undecided = _case_reading(m, call["expect"], undecided)
-        after = list(member_after)
+        after = list(member_after) + pair_after
         if trip is not None:
             # (the round trip's last call, `_round_trip_call`: the getter again, every field the same bits as its first
             # answer's; the tested call stays the case's call (meta "after" counts the calls after it))
@@ -4947,6 +5324,13 @@ def _method_candidates(world, e, m, found):
             raw["fixture"] += ("; a round trip: the arrays are every field of the state's own %s answer, each under its "
                                "own name, and %s called again answers every field with the same bits"
                                % (after[-1]["method"], after[-1]["method"]))
+        if pair is not None:
+            raw["fixture"] += ("; its tensor operand made on an ops.Session first (a backward: the forward first on "
+                               "that session, its output tensor the gradient)")
+        if pair_after:
+            raw["fixture"] += ("; the answered tensor read back with Session.numpy equals, element for element, the "
+                               "host form %s on a twin of the state made by the same calls, on the same input"
+                               % ("forward then backward" if pair.get("forward") else m.get("python_name")))
         if member_after:
             raw["fixture"] += ("; the value is the bag's own estimators_ read back, the bag then fitted again with "
                                "another random_state%s, %s then answering otherwise, and %s after the set answers "

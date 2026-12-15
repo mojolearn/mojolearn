@@ -7515,11 +7515,13 @@ def manifest_output(o):
         item["absent_when_empty"] = True  # nn3b (2): the field may be missing from the RESULT (Python leaves it out)
     if o.get("named"):
         item["named"] = True  # nn-cnn W3: the member names the fields (read every field the RESULT gives)
-    if _conformance_cases().states_nonfinite(o.get("doc")):
+    mark = _conformance_cases().nonfinite_mark(o.get("doc"))
+    if mark is not None:
         # the output's own doc states it may hold NaN or an infinity (an IVF search's distances "padded with inf"):
         # no generated expectation judges it finite (tools/ops/conformance_cases.py `_output_expect`), as a function
-        # output's (gen_function_schema.py `manifest_output`); manifest only
-        item["nonfinite"] = True
+        # output's (gen_function_schema.py `manifest_output`, its "constant_feature" condition included; a method's
+        # call is judged as not showing its X: never finite then); manifest only
+        item["nonfinite"] = mark
     if o.get("none_negative") or (isinstance(o.get("given"), dict) and "param" in o["given"]):
         # the output may be answered as None: a "none_negative" one (the member's -1 is None, a schedule's
         # total_steps) or a construction value answered as given (a schedule's device, "None when not given"): no

@@ -815,6 +815,44 @@ def test_an_output_that_may_be_none_states_no_dtype_and_a_nonfinite_one_no_finit
     assert "finite" not in x
 
 
+def test_nan_for_a_constant_feature_is_judged_by_the_call_s_own_x():
+    # (spatial_autocorr's docs: NaN only for a constant feature; a corrected p-value NaN where its source is)
+    docs = {"I": "Moran's I; NaN for a constant feature (zero variance), as squidpy's.",
+            "pval_norm": "p-values; NaN for a constant feature (its statistic is NaN), as squidpy's.",
+            "pval_norm_fdr_bh": "Corrected pval_norm; NaN where pval_norm is (statsmodels keeps it).",
+            "x": "The primal solution; NaN for an infeasible problem.", "y": "The dual solution; NaN where x is.",
+            "genes": "The columns, sorted by the statistic, NaN last.", "var_norm": "Normality variances."}
+    marks = {name: cc.nonfinite_mark(doc, docs) for name, doc in docs.items()}
+    assert marks == {"I": "constant_feature", "pval_norm": "constant_feature", "pval_norm_fdr_bh": "constant_feature",
+                     "x": True, "y": True, "genes": True, "var_norm": None}
+    specs = [{"name": "X", "role": "x"}, {"name": "genes", "role": "columns"}]
+    x = {"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [0.5, 0.3, 2.5, 1.0, 0.9, 2.5, 2.1, 0.1, 2.5]}
+    assert cc.constant_feature(specs, [x]) is True  # (the third column holds 2.5 in every row)
+    assert cc.constant_feature(specs, [x, {"key": "genes", "dtype": "I32", "rows": 2, "cols": 0, "data": [1, 0]}]) \
+        is False  # (only columns 1 and 0 are tested)
+    assert cc.constant_feature(specs, [dict(x, data=None, fill={"rule": "arange"})]) is None
+    # (the function reads X as float32: two values equal there are one value, so the column is constant)
+    near = {"key": "X", "dtype": "F64", "rows": 2, "cols": 1, "data": [1.0, 1.0 + 2.0 ** -40]}
+    assert cc.constant_feature(specs, [near]) is True
+    assert cc.constant_feature(specs, [dict(near, data=[1.0, 1.5])]) is False
+    assert cc.constant_feature(specs, [dict(near, data=[1.0, float("nan")])]) is None
+    assert cc.constant_feature(specs, [dict(near, data=[1.0, 1e300])]) is None
+    # (f_regression: NaN for a constant feature or target, the target its y)
+    assert cc.nonfinite_mark("p-value; with force_finite=False NaN for a constant feature or target, as scikit-learn's.") \
+        == "constant_feature"
+    assert cc.nonfinite_mark("F; with force_finite=False a constant feature or target gives NaN, a perfect one inf.") \
+        is True
+    xy = [{"name": "X", "role": "x"}, {"name": "y", "role": "y"}]
+    two = {"key": "X", "dtype": "F64", "rows": 3, "cols": 1, "data": [1.0, 2.0, 4.0]}
+    assert cc.constant_feature(xy, [two, {"key": "y", "rows": 3, "cols": 0, "data": [1.0, 0.5, 3.0]}]) is False
+    assert cc.constant_feature(xy, [two, {"key": "y", "rows": 3, "cols": 0, "data": [2.0, 2.0, 2.0]}]) is True
+    assert cc.constant_feature(xy, [two, {"key": "y", "rows": 3, "cols": 0, "fill": {"rule": "arange"}}]) is None
+    o = {"name": "I", "kind": "data", "dtype": "F32", "nonfinite": "constant_feature"}
+    assert cc._output_expect(o, {}, constant=False)["finite"] is True
+    assert "finite" not in cc._output_expect(o, {}, constant=True)
+    assert "finite" not in cc._output_expect(o, {}, constant=None)
+
+
 def test_an_admit_method_s_one_int_output_is_the_value_word():
     m = {"name": "contains", "call": "admit", "outputs": [{"name": "found", "kind": "int", "dtype": "I64"}]}
     out, _ = cc._case_reading(m, [{"of": "found", "answered": True}], [])
@@ -837,3 +875,106 @@ def test_a_set_method_takes_its_state_s_own_attribute_of_the_array_s_name():
     m = {"name": "set_weights", "arrays": [{"name": "weight"}, {"name": "bias", "optional": True}]}
     assert cc._setter_getters(state, m) == {"weight": "weight_"}
     assert cc._setter_getters(state, dict(m, name="load")) == {}
+
+
+TENSOR_SESSION = {"name": "Session", "params": [], "methods": [
+    {"name": "tensor", "op": "PREDICT", "arrays": [{"name": "x"}], "outputs": [{"name": "result", "kind": "tensor"}]},
+    {"name": "numpy", "op": "PREDICT", "params": [{"name": "h", "required": True, "reading": "tensor", "value": "int"}],
+     "outputs": [{"name": "array", "kind": "data"}]}]}
+
+
+def _tensor_layer():
+    session = {"reading": "estimator", "value": "estimator|None", "kinds": ["Session"], "fitted": "borrow"}
+    return {"name": "Layer", "params": [], "methods": [
+        {"name": "forward", "op": "PREDICT", "arrays": [{"name": "x", "rank": [4, 4]}],
+         "outputs": [{"name": "y", "kind": "data"}]},
+        {"name": "backward", "op": "PREDICT", "arrays": [{"name": "grad_out", "rank": [4, 4]},
+                                                         {"name": "x", "optional": True}],
+         "outputs": [{"name": "dx", "kind": "data"}]},
+        {"name": "forward_tensor", "op": "PREDICT", "python_name": "forward",
+         "params": [{"name": "x", "required": True, "reading": "tensor", "value": "int"},
+                    dict(session, name="session", c_added="x")], "outputs": [{"name": "y", "kind": "tensor"}]},
+        {"name": "backward_tensor", "op": "PREDICT", "python_name": "backward",
+         "params": [{"name": "grad_out", "required": True, "reading": "tensor", "value": "int"},
+                    {"name": "x", "reading": "tensor", "value": "int|None", "none": True},
+                    dict(session, name="session", c_added="grad_out")], "outputs": [{"name": "dx", "kind": "tensor"}]},
+        {"name": "backward_alone", "op": "PREDICT",
+         "params": [{"name": "dy_tensor", "reading": "tensor", "value": "int|None", "form_of": "dy"},
+                    dict(session, name="session", c_added="dy_tensor")], "outputs": [{"name": "dx", "kind": "tensor"}]}]}
+
+
+def test_a_layer_s_tensor_methods_make_their_session_and_check_the_host_form():
+    # (a tensor method of a class that is no session: an ops.Session made first, the layer's own input made on it, its
+    # id passed with the session; the answered tensor read back equals the host form's answer on a twin of the layer)
+    layer = _tensor_layer()
+    world = cc._World(cc._Manifest({"estimators": [layer, TENSOR_SESSION]}), {}, {}, {})
+    state = cc._State("$s", "Layer", layer)
+    state.sample_x = {"key": "x", "dtype": "F32", "shape": [1, 1, 2, 2], "data": [0.0, 0.25, 0.5, 0.75]}
+    setup = [{"make": {"estimator": "Layer", "construct": []}, "as": "$s"},
+             {"method": "forward", "on": "$s", "arrays": [copy.deepcopy(state.sample_x)]}]
+    calls = copy.deepcopy(setup)
+    call = cc._method_call(world, state, cc._Manifest.method(layer, "forward_tensor"), calls)
+    pair = call.pop(cc.TENSOR_PAIR)
+    make_session, tensor = calls[2:]
+    assert make_session["make"]["estimator"] == "Session" and tensor["method"] == "tensor"
+    assert tensor["on"] == make_session["as"] and tensor["arrays"][0]["data"] == state.sample_x["data"]
+    values = {v["key"]: v for v in call["values"]}
+    assert values["x"] == {"key": "x", "from": tensor["as"] + ".result", "kind": "int"}
+    assert values["session"] == {"key": "session", "ref": make_session["as"]}
+    call["as"] = "$y"
+    twin_make, twin_forward, plain, read = cc._tensor_pair_calls(
+        world, state, cc._Manifest.method(layer, "forward_tensor"), call, calls, pair)
+    assert twin_make["make"]["estimator"] == "Layer" and twin_forward["on"] == twin_make["as"] != "$s"
+    assert plain["method"] == "forward" and plain["on"] == twin_make["as"]
+    assert read["method"] == "numpy" and read["on"] == make_session["as"]
+    assert read["values"] == [{"key": "h", "from": "$y.y", "kind": "int"}]
+    assert read["expect"] == [{"of": "array", "same_as": plain["as"] + ".y"}]
+    # (a backward: its forward first on a session of its own, the forward's output tensor its gradient; the pair is the
+    # host forward then the host backward of that forward's answer)
+    calls = copy.deepcopy(setup)
+    m = cc._Manifest.method(layer, "backward_tensor")
+    call = cc._method_call(world, state, m, calls)
+    pair = call.pop(cc.TENSOR_PAIR)
+    forward = calls[-1]
+    assert forward["method"] == "forward_tensor" and cc.TENSOR_PAIR not in forward
+    values = {v["key"]: v for v in call["values"]}
+    assert values["grad_out"] == {"key": "grad_out", "from": forward["as"] + ".y", "kind": "int"}
+    assert values["session"]["ref"] == calls[2]["as"] and "x" not in values
+    call["as"] = "$b"
+    after = cc._tensor_pair_calls(world, state, m, call, calls, pair)
+    assert [c.get("method") for c in after] == [None, "forward", "forward", "backward", "numpy"]
+    plain, back, read = after[2:]
+    assert back["arrays"] == [{"key": "grad_out", "ref": plain["as"] + ".y"}]
+    assert read["expect"] == [{"of": "array", "same_as": back["as"] + ".dx"}]
+    # (an optional tensor operand is no tensor method's: its default call is its host form)
+    assert cc._tensor_session_param(state, cc._Manifest.method(layer, "backward_alone")) is None
+    # (a session's own methods keep their own form)
+    assert cc._tensor_session_param(cc._State("$k", "Session", TENSOR_SESSION),
+                                    cc._Manifest.method(layer, "forward_tensor")) is None
+
+
+def test_the_case_s_own_state_has_its_twin_and_a_refused_forward_has_no_backward_case():
+    # (the case's own state, made by the case's estimator and construct, its calls stating no "on": its twin is a make
+    # of the same class and construction and the same calls; before, the pair check was dropped without a word)
+    layer = _tensor_layer()
+    world = cc._World(cc._Manifest({"estimators": [layer, TENSOR_SESSION]}), {}, {}, {})
+    state = cc._State(cc.CASE_STATE, "Layer", layer)
+    state.sample_x = {"key": "x", "dtype": "F32", "shape": [1, 1, 2, 2], "data": [0.0, 0.25, 0.5, 0.75]}
+    calls = [{"method": "forward", "arrays": [copy.deepcopy(state.sample_x)], "values": []}]
+    m = cc._Manifest.method(layer, "forward_tensor")
+    call = cc._method_call(world, state, m, calls)
+    pair = call.pop(cc.TENSOR_PAIR)
+    call["as"] = "$y"
+    base = {"estimator": "Layer", "construct": [{"param": "p", "kind": "int", "value": 1}]}
+    twin_make, twin_forward, plain, read = cc._tensor_pair_calls(world, state, m, call, calls, pair, base)
+    assert twin_make == {"make": {"estimator": "Layer", "construct": base["construct"]}, "as": twin_make["as"]}
+    assert twin_make["as"] != cc.CASE_STATE and twin_forward["on"] == plain["on"] == twin_make["as"]
+    assert twin_forward["method"] == "forward" and plain["method"] == "forward"
+    assert read["expect"] == [{"of": "array", "same_as": plain["as"] + ".y"}]
+    assert cc._tensor_pair_calls(world, state, m, call, calls, pair) == []  # (no base: no twin, no pair)
+    # (a forward listed refused on a column answers no tensor there: its backward has no case, a reason of kind gpu)
+    refused = cc._World(world.man, {}, {}, {"refused": {"Layer.forward_tensor": {"contains": "no device", "column":
+                                                                                "cpu"}}})
+    with pytest.raises(cc._NoCase) as err:
+        cc._method_call(refused, cc._State("$s", "Layer", layer), cc._Manifest.method(layer, "backward_tensor"), [])
+    assert err.value.kind == "gpu" and "refused by design on the cpu column" in err.value.words
