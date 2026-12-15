@@ -34,7 +34,8 @@ WHAT IT RUNS, step by step, each through THE SAME core entries the C calls take 
 A C library is ONE column. This library answers its own column; on a GPU column the CPU column's library (`library`,
 else $MOJOLEARN_LIB_DIR/libmojolearn_core, else the libmojolearn_core beside this library:
 core/package_version_read.mojo `cpu_library_path`) is opened by its C ABI and asked the same recipe with
-`result_only` (its column's result record alone), so a GPU install compares the CPU and the GPU as the old command did, each a fresh fit.
+`result_only` (its column's result record alone), so a GPU install compares the CPU and the GPU as the old command
+did, each a fresh fit.
 The record (Python's: format, recipe, recipe_sha256, data_sha256, version, vendor, machine, system, made, results,
 verdict) is written to `record_out`, else `<stem>.record.json` beside the recipe path (`example-<name>.record.json`
 for a shipped one; none for a recipe given as JSON text), as json.dump(indent=1, sort_keys=True) writes it

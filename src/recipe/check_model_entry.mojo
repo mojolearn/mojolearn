@@ -15,7 +15,8 @@ recipe/function_rows_misc_b.mojo (table mojolearn.check_model.v1):
   3. the rows of `inputs` (an .npy file, or an .npz file: its array X, else its first) are read in their own dtype
      (float32, float64, int32 or int64; C order) and the loaded model is checked on them by the ONE check body
      (recipe/check_entry.mojo `check_state_text`, mojolearn.check's): `method` answered by this library and by the
-     other column's library (`library`, else the CPU library in MOJOLEARN_LIB_DIR, else beside this one), compared bit for bit;
+     other column's library (`library`, else the CPU library in MOJOLEARN_LIB_DIR, else beside this one), compared
+     bit for bit;
   4. the report: format, model {path, class, file_sha256, model_sha256 (core/model_sha256.mojo, the loaded state's)},
      integrity, the check's own JSON under "check", the verdict, the lines the command prints and its exit code
      (0 MATCH; 1 MISMATCH or TAMPERED; 3 a fast library or model, refused as the old check refused it; 4 no second
