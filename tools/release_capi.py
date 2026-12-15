@@ -70,8 +70,11 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
   smoke-macos       this Mac: THE APPLE COLUMN, tools/ops/core_verify_column.sh --target metal over the Apple libraries
                     build-macos packed (--macos-libs, kept in the state) under the Metal lock (tools/mac_slot.py metal):
                     the core verify of every lane, its tamper test and the per-lane time budget; then the macOS wheel
-                    in a fresh venv (the CPU and Metal identical columns quick, the Metal fast column imported)
-  candidate         ONE GitHub prerelease `release-candidate-<version>-<commit12>` at the frozen commit holding every
+                    in a fresh venv (the CPU and Metal identical columns quick, the Metal fast column imported); then
+                    THE BREW ROW: tools/ops/install_checks.sh brew over dist/macos and native/macos (the Homebrew
+                    formula from a local tap, brew install, brew test), written by tools/ops/verdict_table.py brew;
+                    the publish gate wants it (docs/release/HOMEBREW.md)
+  candidate        ONE GitHub prerelease `release-candidate-<version>-<commit12>` at the frozen commit holding every
                     wheel and SHA256SUMS: the exact bytes the gates install and the publication uploads; beside them
                     the native archives of both platforms, NATIVE-SHA256SUMS and the Homebrew formula over them,
                     mojolearn.rb (tools/ops/native_archive.py formula; its URLs this prerelease's downloads), the file the
