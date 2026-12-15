@@ -742,3 +742,72 @@ def test_a_red_build_keeps_the_record_of_what_built_and_the_next_build_rebuilds_
     # and a unit whose seam held is built alone
     build["alpha"] = "8" * 64
     assert tiers.cmd_lib(_lib_args(tmp_path, store)) == 0 and calls[7][0] == ["alpha"]
+
+
+# ---- THE LIBRARY'S CLAIM FROM ITS FIRST SECOND and ONE STAGING OF THE LIBRARY PER JOB (2026-12-15) ----------------
+
+def test_the_library_claims_from_its_first_second_and_reads_the_keys_steps_facts(tmp_path, monkeypatch):
+    # box job cpc1c-0004: the check compiles took 191.5 of 202.7 GiB before the library's claim existed, and lib staged
+    # and walked the library a second time (194 s before its build)
+    import capi_split
+    import unit_store as us
+    gib = 1048576
+    monkeypatch.setenv("MOJOLEARN_COMPILE_JOBS", "1")
+    store = tmp_path / "store"
+    store.mkdir()
+    (store / "peaks.tsv").write_text("unit\tseconds\tpeak_gib\test_gib\trc\nfront\t300\t2.00\t2.0\t0\n"
+                                     "alpha\t100\t3.00\t3.0\t0\nbeta\t100\t4.00\t4.0\t0\n")
+    args = _lib_args(tmp_path, store)
+    # 1. not a box job's unit: no claim; one: every library the store measured, by its peak, at once
+    monkeypatch.delenv("SCHED_LEDGER_ENTRY", raising=False)
+    assert tiers.early_claim(store, Path(args.unit_keys)) is None
+    home = tmp_path / "sched"
+    (home / "ledger").mkdir(parents=True)
+    monkeypatch.setenv("SCHED_LEDGER_ENTRY", str(home / "ledger" / "job-lib-cpu"))
+    claim_file = home / "claim" / "job-lib-cpu"
+    early = tiers.early_claim(store, Path(args.unit_keys))
+    assert claim_file.read_text().split()[1] == str(9 * gib)
+    early.close()
+    assert not claim_file.exists()
+    # 2. the keys step's facts, read back only for the same column and key environment
+    build = {"front": "f" * 64, "alpha": "a" * 64, "beta": "b" * 64}
+    seams = {"alpha": "sa", "beta": "sb"}
+    facts = tmp_path / "lib-facts.json"
+    tiers.write_lib_facts(facts, "host", "identical", build, seams)
+    assert tiers.read_lib_facts(str(facts), "host", "identical") == (build, seams)
+    assert tiers.read_lib_facts(str(facts), "metal", "identical") is None
+    monkeypatch.setenv("MOJOLEARN_PTX_RN_PIN", "0")
+    assert tiers.read_lib_facts(str(facts), "host", "identical") is None
+    monkeypatch.delenv("MOJOLEARN_PTX_RN_PIN")
+    assert tiers.read_lib_facts("", "host", "identical") is None
+    # 3. lib with them: no build-written sources and no staging again; the claim held from the start, narrowed to the
+    #    plan while the build runs, gone at the end
+    walks, runs, seen = [], [], []
+    monkeypatch.setattr(us, "checkout_keys", lambda *a, **k: walks.append(1))
+    monkeypatch.setattr(us, "system_fields", lambda environ=None: {"os": {}, "apple": {}, "build_env": {},
+                                                                   "stage_env": {}})
+    monkeypatch.setattr(capi_split, "target_flags", lambda target, mode: [])
+    monkeypatch.setattr(tiers.subprocess, "run", lambda cmd, **kw: runs.append(cmd) or subprocess.CompletedProcess(cmd, 0))
+
+    def assemble(target, mode, out_dir, **kw):
+        seen.append((kw.get("wanted"), dict(kw["keys"].build), claim_file.read_text().split()[1]))
+        for n in kw["keys"].names if kw.get("wanted") is None else kw["wanted"]:
+            (Path(out_dir) / us.library_file(n, target, mode)).write_bytes(b"built " + n.encode())
+        return 0
+    monkeypatch.setattr(us, "assemble", assemble)
+    args.lib_facts = str(facts)
+    assert tiers.cmd_lib(args) == 0
+    assert seen[0] == (None, build, str(9 * gib)) and walks == [] and runs == []
+    assert not claim_file.exists()
+    # beta moved (its seam too): the front and beta are built, the claim narrowed to their peaks
+    build["beta"], seams["beta"] = "9" * 64, "sb2"
+    tiers.write_lib_facts(facts, "host", "identical", build, seams)
+    assert tiers.cmd_lib(args) == 0
+    assert seen[1][0] == ["front", "beta"] and seen[1][2] == str(6 * gib) and walks == [] and runs == []
+    # nothing moved: nothing built, no claim left
+    assert tiers.cmd_lib(args) == 0 and len(seen) == 2 and not claim_file.exists()
+    # no facts (or none for this environment): the sources and one staging, as before
+    args.lib_facts = str(tmp_path / "absent.json")
+    monkeypatch.setattr(us, "checkout_keys", lambda *a, **k: walks.append(1) or us.Keys("host", "identical", build,
+                                                                                        seams, []))
+    assert tiers.cmd_lib(args) == 0 and walks == [1] and len(runs) == 1
