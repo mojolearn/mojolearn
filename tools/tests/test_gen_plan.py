@@ -12,6 +12,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 
@@ -375,6 +377,15 @@ def test_the_c_words_header_holds_the_words_and_the_c_files_core_entries():
     source = ("static int ml_c(int x) { return x; }\n"
               "/* ml_d(1) */ void f(void) { ml_a(1); ml_b(2); ml_c(3); g(\"ml_d(4)\"); }\n")
     assert r_glue.adapter_entries(data, source) == ["b", "a"]
+    # a use the reading cannot see whole is refused by name: a pasting macro other than the ones expanded over
+    # ML_ENTRIES (the file's declare and resolve), and a core function's pointer taken without a call
+    entries_ok = ("#define D(n) static int ml_##n;\nML_ENTRIES(D)\n" + source)
+    assert r_glue.adapter_entries(data, entries_ok) == ["b", "a"]
+    for bad, words in (("#define CALL(n, x) ml_##n(x)\n" + source, ["CALL", "##"]),
+                       ("static void *T[] = {ml_d};\n" + source, ["ml_d", "without calling"])):
+        with pytest.raises(ValueError) as refused_entries:
+            r_glue.adapter_entries(data, bad)
+        assert all(w in str(refused_entries.value) for w in words), str(refused_entries.value)
     # the two C files as they are: the core functions each calls, which it resolves at load
     real = json.loads((ROOT / "src/capi/mojolearn_core_header.json").read_text())
     for rel in ("matlab/mojolearn/private/mojolearn_mex.c", "lean/c/mojolearn_lean.c"):

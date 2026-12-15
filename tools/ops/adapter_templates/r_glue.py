@@ -135,6 +135,8 @@ def word_function(name, codes, what, default="unknown", word=WORD):
 #: a helper of a hand-written C file that calls the core through its table: `static ... ml_<name>(` at a line's start
 #: (or LEAN_EXPORT), so a helper whose name is also a core function's (`ml_member_call`) is not taken for one
 _DEFINED = re.compile(r"^(?:static|LEAN_EXPORT)\b[^;=(]*\bml_(\w+)\s*\(", re.M)
+#: a macro definition with its continuation lines: its name and its body
+_DEFINE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)((?:[^\n]*\\\n)*[^\n]*)", re.M)
 
 
 def adapter_entries(data, source, prefix="ml_"):
@@ -142,10 +144,28 @@ def adapter_entries(data, source, prefix="ml_"):
     `mojolearn_<name>`): every `<prefix><name>(` of `source` (comments and string literals blanked: c_code) whose
     `mojolearn_<name>` is a function item of the core header's data, less the helpers the file defines itself
     (_DEFINED), in the data's order, without the `mojolearn_` prefix. The MATLAB gateway and the Lean C file resolve
-    exactly these at load (their words header's ML_ENTRIES, plan.c_words_header). ValueError when it finds none."""
+    exactly these at load (their words header's ML_ENTRIES, plan.c_words_header). ValueError when it finds none, and
+    ValueError naming it for a use this reading cannot see whole: a macro that pastes names (`##`) other than the ones
+    the file expands over ML_ENTRIES itself (its declare and resolve), or a core function's pointer taken without a
+    call (`<prefix><name>` with no `(`: a table of function pointers), so such a file is refused here, by name, and
+    never left to a compile error on a user's machine."""
     code = c_code(source)
-    called = set(re.findall(r"\b%s(\w+)\s*\(" % re.escape(prefix), code))
-    called -= set(_DEFINED.findall(code))
+    over_entries = set(re.findall(r"\bML_ENTRIES\s*\(\s*(\w+)\s*\)", code))
+    for m in _DEFINE.finditer(code):
+        if "##" in m.group(2) and m.group(1) not in over_entries:
+            raise ValueError("r_glue: the C file's macro %s (line %d) pastes a name (##): a core function reached "
+                             "through it is not seen by adapter_entries; call it as %s<name>(...)"
+                             % (m.group(1), code.count("\n", 0, m.start()) + 1, prefix))
+    core = {item["function"][len("mojolearn_"):] for item in data["items"]
+            if "function" in item and item["function"].startswith("mojolearn_")}
+    defined = set(_DEFINED.findall(code))
+    called = set(re.findall(r"\b%s(\w+)\s*\(" % re.escape(prefix), code)) - defined
+    named = set(re.findall(r"\b%s(\w+)\b" % re.escape(prefix), code)) - defined
+    unseen = sorted((named - called) & core)
+    if unseen:
+        raise ValueError("r_glue: the C file names %s without calling it (a pointer taken, a table of functions): "
+                         "adapter_entries lists only calls %s<name>(...)" % (", ".join(prefix + n for n in unseen),
+                                                                           prefix))
     out = [item["function"][len("mojolearn_"):] for item in data["items"]
            if "function" in item and item["function"].startswith("mojolearn_")
            and item["function"][len("mojolearn_"):] in called]
