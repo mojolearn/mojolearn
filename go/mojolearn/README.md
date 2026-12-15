@@ -63,34 +63,71 @@ A splitter's `Split` answers its (train, test) splits, `[][2]Array` (a lazy one,
 The package documentation (`go doc mojolearn.org/go/mojolearn`, from `doc.go`) describes estimators, class labels
 (numbers or text), saving a model, arrays, errors, `Release` and goroutines, and the names rule (a generated method keeps the core's name).
 
-## Building
+## Installing
 
-Go 1.21 or later (generics, `runtime.Pinner`), a C compiler for cgo, and a built core library. cgo cannot read
-environment variables inside `#cgo` lines, so the core library's directories reach the compiler and the linker
-through the standard `CGO_CFLAGS` and `CGO_LDFLAGS`, built from the same three variables the R package reads:
+Go 1.21 or later (generics, `runtime.Pinner`) and a C compiler for cgo. `go get` fetches the Go source only; the
+package compiles against the library's header and links the library itself, so install the library first, one of:
 
 ```
-export MOJOLEARN_CAPI_DIR="$REPO/src/capi"                            # mojolearn_core.h
-export MOJOLEARN_LIB_DIR="$REPO/build/capi"                       # libmojolearn_core.so / .dylib
+brew install mojolearn/tap/mojolearn          # macOS (Apple silicon) and Linux (x86-64)
+```
+
+or the release's native archive for your platform (`mojolearn-<version>-<platform>.tar.gz`, a file of the GitHub
+release) unpacked into `/opt/mojolearn`:
+
+```
+sudo mkdir -p /opt/mojolearn
+sudo tar -xzf mojolearn-<version>-<platform>.tar.gz -C /opt/mojolearn --strip-components=1
+```
+
+Then, in your module:
+
+```
+go get mojolearn.org/go/mojolearn
+go build ./...
+```
+
+Nothing needs setting. With no variable set the package looks for `mojolearn_core.h` and `libmojolearn_core` in
+the Homebrew formula at Homebrew's default prefix (`/opt/homebrew/opt/mojolearn` on macOS,
+`/home/linuxbrew/.linuxbrew/opt/mojolearn` on Linux), then in `/opt/mojolearn`, and links the CPU library. Both
+directories are written into your program as rpaths, so it runs with no `DYLD_LIBRARY_PATH` or `LD_LIBRARY_PATH`.
+When neither has the library, the build stops at `#error "mojolearn: mojolearn_core.h was not found ..."`, naming
+the places it looked. On macOS the linker warns about whichever of the two library directories is absent; the
+build is not affected.
+
+## Another place, a development build, or a GPU library
+
+`mojolearn_env.sh` (in the package directory: `$(go env GOMODCACHE)/mojolearn.org/go/mojolearn@<version>/`, or
+`go/mojolearn/` in a checkout) builds `CGO_CFLAGS` and `CGO_LDFLAGS` from, in order, the `MOJOLEARN_*` variables
+(the same ones the R package reads), the Homebrew formula at any prefix (`brew --prefix mojolearn`), or
+`/opt/mojolearn`. It also adds the build tag `mojolearn_env` to `GOFLAGS`, which leaves the default places out, so
+the library it names is the only one linked. A command line that gives `-tags` itself must name `mojolearn_env` too.
+
+```
+export MOJOLEARN_CAPI_DIR="$REPO/src/capi"                            # mojolearn_core.h (an archive's include/)
+export MOJOLEARN_LIB_DIR="$REPO/build/capi"                       # libmojolearn_core.so / .dylib (an archive's lib/)
 export MOJOLEARN_RUNTIME_LIB_DIR="$REPO/.pixi/envs/default/lib"   # libKGENCompilerRTShared, libAsyncRTMojoBindings
-. go/mojolearn/mojolearn_env.sh                                   # checks the three, then exports:
+                                                                  # (default: MOJOLEARN_LIB_DIR, as in the archive)
+. go/mojolearn/mojolearn_env.sh                                   # checks the directories, then exports:
 #   CGO_ENABLED=1
 #   CGO_CFLAGS="-I$MOJOLEARN_CAPI_DIR"
 #   CGO_LDFLAGS="-L$MOJOLEARN_LIB_DIR -lmojolearn_core -Wl,-rpath,$MOJOLEARN_LIB_DIR -Wl,-rpath,$MOJOLEARN_RUNTIME_LIB_DIR"
 #   (on Linux with -Wl,--disable-new-dtags before the rpaths)
+#   GOFLAGS="... -tags=mojolearn_env"
 cd go/mojolearn && go vet ./... && go test ./...
 ```
 
-`mojolearn_env.sh` names a missing directory and exports nothing; without it, a build without `CGO_CFLAGS` stops at
-`#error "mojolearn: mojolearn_core.h was not found ..."`. The two rpaths let the program find the core library and
-the Mojo runtime libraries it links (`@rpath`) with no `DYLD_LIBRARY_PATH` / `LD_LIBRARY_PATH`. On Linux they are
-written as `DT_RPATH` (`--disable-new-dtags`), which also serves the core library's own dependencies; the default
-`DT_RUNPATH` serves only the program's. No header is copied into the package: `#include "mojolearn_core.h"` is found
-through `CGO_CFLAGS`.
+`mojolearn_env.sh` names a missing directory and exports nothing. The two rpaths let the program find the core
+library and the Mojo runtime libraries it links (`@rpath`) with no `DYLD_LIBRARY_PATH` / `LD_LIBRARY_PATH`. On Linux
+they are written as `DT_RPATH` (`--disable-new-dtags`), which also serves a build tree's library's own dependencies;
+the default `DT_RUNPATH` serves only the program's (the archive's and the formula's libraries find theirs beside
+them). No header is copied into the package: `#include "mojolearn_core.h"` is found through the flags.
 
 A GPU column: build its library (`pixi run capi-build --target sm_89 --mode identical`, or `--target metal` on
-macOS) and set `MOJOLEARN_LIB_NAME=mojolearn_core_sm_89_identical` before sourcing `mojolearn_env.sh`: the program
-then runs every model on that GPU in that numeric mode (`mojolearn.Column()` says which).
+macOS), or unpack the release's NVIDIA or AMD archive over the core one, and set
+`MOJOLEARN_LIB_NAME=mojolearn_core_sm_89_identical` before sourcing `mojolearn_env.sh`: the program then runs every
+model on that GPU in that numeric mode (`mojolearn.Column()` says which). The macOS archive and the Homebrew formula
+hold the Metal libraries beside the CPU one (`MOJOLEARN_LIB_NAME=mojolearn_core_metal_identical`).
 
 The estimator types, options, methods, accessors, functions and constants are generated
 (`estimators_generated.go`, `functions_generated.go`, `constants_generated.go`) from the core's description of
@@ -165,7 +202,9 @@ goroutine to its OS thread for the whole block and closes the scope on every pat
 `ResidentClose` yourself, call `runtime.LockOSThread()` first and keep every call of the block on that goroutine.
 Do not write into an array passed inside the block until it ends.
 
-## Module path
+## Module path and versions
 
-`mojolearn.org/go/mojolearn` (in `go.mod`). Use it from this repository with a `replace` directive pointing at
-`go/mojolearn`.
+`mojolearn.org/go/mojolearn`, the directory `go/mojolearn` of `github.com/mojolearn/mojolearn`. Each Mojolearn
+release `X.Y.Z` is the module version `vX.Y.Z` (the repository tag `go/mojolearn/vX.Y.Z`), with the library of the
+same release. To use a checkout instead, add `replace mojolearn.org/go/mojolearn => <checkout>/go/mojolearn` to
+your `go.mod`.
