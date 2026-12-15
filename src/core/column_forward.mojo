@@ -58,7 +58,7 @@ from core.device_route import DEVICE_CPU, VENDOR_CPU
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_column_name,
 )
-from core.member_schema_hash import SCHEMA_HASH  # (lane w55-schema-tables: the one-word module, not the table)
+from core.package_version_read import schema_hash  # this library's schema word, read at run time (no generated module)
 # lane meta-cross (wave 6): the process-wide last-refusal slot, read by `column_forward_clone` / `column_forward_free`
 # below (a nested META of the other library, ensemble/meta_admit.mojo). Lane final-core: core imports nothing from the
 # C layer: the slot moved to core/last_error.mojo, and the C interface's version is COLUMN_FORWARD_ABI_VERSION below
@@ -299,10 +299,11 @@ def _open(slot: _ColumnPtr, abi_version: Int, target: Int) raises:
             + "library built with this one there")
     var abi = _call0(_symbol(library, String("mojolearn_core_abi_version"), path))
     var schema = _call0(_symbol(library, String("mojolearn_core_schema_hash"), path))
-    if abi != abi_version or schema != SCHEMA_HASH:
+    var own_schema = schema_hash()  # THIS library's front's word (never the other library's), once per opening
+    if abi != abi_version or schema != own_schema:
         raise Error("RuntimeError: mojolearn core: " + _what(target) + ", and " + path
             + " was built from another version of Mojolearn (C interface " + String(abi) + ", schema " + String(schema)
-            + "; this " + member_route_column_name() + " library: " + String(abi_version) + ", " + String(SCHEMA_HASH)
+            + "; this " + member_route_column_name() + " library: " + String(abi_version) + ", " + String(own_schema)
             + "); install the library built with this one there")
     slot[].opened[target] = len(slot[].libraries)
     slot[].libraries.append(library^)

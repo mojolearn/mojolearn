@@ -32,6 +32,8 @@ recipe/recipe_run_entry.mojo, recipe/check_entry.mojo, transformer/verify_lm_cap
 sequence/sequential_member.mojo verify report). The first read of a process without the handshake opens the front once
 under the slot's lock. Serial by nature: one word of metadata.
 
+The schema hash is read at run time too, per image (`schema_hash`: THE SCHEMA HASH, READ AT RUN TIME, below).
+
 Imports no family and no generated module (a leaf: the C root and every unit may import it)."""
 from std.atomic import Atomic, Ordering
 from std.ffi import OwnedDLHandle, c_int, external_call
@@ -95,11 +97,17 @@ def _c_text(address: Int, limit: Int) -> String:
     return text^
 
 
-def _own_path() -> String:
-    """The file this code was loaded from (dladdr of `_package_version_anchor`); "" when it cannot be located."""
+def _image_anchor() -> Int:
+    """The address of `_package_version_anchor` in THIS image: one per loaded library or program."""
     var anchor: _AnchorCall = _package_version_anchor
     var code = UnsafePointer(to=anchor).bitcast[Int]()[]
     _ = anchor
+    return code
+
+
+def _own_path() -> String:
+    """The file this code was loaded from (dladdr of `_package_version_anchor`); "" when it cannot be located."""
+    var code = _image_anchor()
     var info = Array[Int, 4](uninitialized=True)  # Dl_info: dli_fname, dli_fbase, dli_sname, dli_saddr
     var found = external_call["dladdr", c_int](_U8P(unsafe_from_address=code), info.unsafe_ptr())
     if found == 0 or info[0] == 0:
@@ -236,3 +244,102 @@ def package_version() -> String:
         return out^
     except:
         return String(PACKAGE_VERSION_UNKNOWN)
+
+
+# ---- THE SCHEMA HASH, READ AT RUN TIME (2026-12-15) ------------------------------------------------------------------
+#
+# WHY. The schema hash was the comptime word of core/member_schema_hash.mojo (generated from core/schema/*.json) in
+# the closure of every unit reaching the state blob (core/member_meta_archive.mojo), the column forward
+# (core/column_forward.mojo), the runtime report (core/runtime_fn_entry.mojo) or the language-model capture
+# (transformer/verify_lm_capture.mojo): one estimator's or one function's schema mark rebuilt every such unit (CPU check
+# cpc1-0029 rebuilt 10 of 26 units, most for this word alone). Those readers now call `schema_hash()`, which answers
+# THIS image's front's `mojolearn_core_schema_hash` (the C root's word, core/member_schema_table.mojo SCHEMA_HASH: the
+# same generated number the old constant held, so every saved blob, refusal, report and capture digest is unchanged).
+#
+# PER IMAGE, NOT PER PROCESS: a GPU library and the CPU library may run in one process (core/column_forward.mojo), and
+# the column forward refuses another library whose schema is not this one's. So the answer is this image's own front
+# (`_front_path`: the image itself when it is libmojolearn_core*, the libmojolearn_core<suffix> beside it when it is a
+# unit), never a word another library published. Kept per image in the process slot `MojolearnSchemaHashV1`, keyed by
+# the image's anchor address (`_image_anchor`), so the front is opened and asked once per image; a program with no
+# front beside it (a native test that compiled the core in) reads SCHEMA_HASH_UNKNOWN.
+#
+# COST. A read is one slot lookup, one uncontended lock and a scan of the few images that asked (a front and its
+# units); the first read of an image opens its front once. Read where the old code used the word: a state blob's save
+# and load (once per pickle, once per nested estimator of another library), a column library's opening (once per
+# process per target), the runtime report and a capture's source digest. None of them is per row, per element, per
+# batch or per step of a fit, predict, transform or forward.
+
+#: What an image with no Mojolearn front beside it reads (a program that compiled the core in: a native test): no
+#: library's word, so its own blobs round-trip and every library refuses them.
+comptime SCHEMA_HASH_UNKNOWN: Int = 0
+comptime _C0 = def() thin abi("C") -> Int
+
+
+struct SchemaHashWords(Defaultable, Movable):
+    """`words[0]` the lock word; `images[i]` the anchor address of an image of this process that asked and `hashes[i]`
+    its front's word; `libraries` the fronts this process opened to ask (never closed)."""
+    var words: List[Int64]
+    var images: List[Int]
+    var hashes: List[Int]
+    var libraries: List[OwnedDLHandle]
+
+    def __init__(out self):
+        # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
+        self.words = List[Int64](length=1, fill=Int64(0))
+        self.images = List[Int]()
+        self.hashes = List[Int]()
+        self.libraries = List[OwnedDLHandle]()
+
+
+comptime _HASH_SLOT = SharedSlot[SchemaHashWords, "MojolearnSchemaHashV1", 1]
+comptime _HashPtr = UnsafePointer[SchemaHashWords, MutUntrackedOrigin]
+
+
+def _ask_front_schema_hash(slot: _HashPtr) -> Int:
+    """This image's front's mojolearn_core_schema_hash, or SCHEMA_HASH_UNKNOWN when this image is no Mojolearn library
+    or the front does not answer. Under the slot's lock, once per image."""
+    var path = _front_path(_own_path())
+    if path.byte_length() == 0:
+        return SCHEMA_HASH_UNKNOWN
+    var flags = 2  # RTLD_NOW | RTLD_LOCAL (Linux RTLD_LOCAL is 0): the front is already loaded, this takes its handle
+    comptime if CompilationTarget.is_macos():
+        flags = 2 | 4
+    try:
+        var library = OwnedDLHandle(path, flags=flags)
+        var found = library.get_symbol[UInt8]("mojolearn_core_schema_hash")
+        var address = Int(found.value()) if found else 0
+        slot[].libraries.append(library^)
+        if address == 0:
+            return SCHEMA_HASH_UNKNOWN
+        var word = address
+        var callee = UnsafePointer(to=word).bitcast[_C0]()[]
+        _ = word
+        return callee()
+    except:
+        return SCHEMA_HASH_UNKNOWN
+
+
+def schema_hash() -> Int:
+    """The schema hash of the Mojolearn C library this code belongs to (THE SCHEMA HASH, READ AT RUN TIME, above): its
+    front's mojolearn_core_schema_hash, asked once per image; SCHEMA_HASH_UNKNOWN in a program with no front. Never
+    raises."""
+    try:
+        var slot = _HASH_SLOT.get_or_create_ptr()
+        var image = _image_anchor()
+        var words = rebind[_WordPtr](slot[].words.unsafe_ptr())
+        shared_slot_wait_lock(words)
+        var answer: Int = SCHEMA_HASH_UNKNOWN
+        var found = False
+        for i in range(len(slot[].images)):  # small-loop(the images of this process that asked: a front and its units)
+            if slot[].images[i] == image:
+                answer = slot[].hashes[i]
+                found = True
+                break
+        if not found:
+            answer = _ask_front_schema_hash(slot)
+            slot[].images.append(image)
+            slot[].hashes.append(answer)
+        shared_slot_unlock(words)
+        return answer
+    except:
+        return SCHEMA_HASH_UNKNOWN

@@ -43,7 +43,7 @@ from checks.numerics import pinned_mul_f64
 from core.member_abi import MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
-from core.member_schema_hash import SCHEMA_HASH  # (lane w55-schema-tables: the one-word module, not the table)
+from core.package_version_read import schema_hash  # the library's schema word, read at run time (no generated module)
 from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.verify_scratch import verify_scratch_dir
 from core.native_json_value import (
@@ -571,7 +571,7 @@ def _admit_identical(what: String) raises:
 def capture_source() -> String:
     """The capture's source identity (the old source_sha256: the bytes that decide comparability): this library's
     version and schema hash."""
-    return sha256_hex_text(String("mojolearn ") + package_version() + " schema " + String(SCHEMA_HASH))
+    return sha256_hex_text(String("mojolearn ") + package_version() + " schema " + String(schema_hash()))
 
 
 def _scratch_case(label: String) raises -> String:

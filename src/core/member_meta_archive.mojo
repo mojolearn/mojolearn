@@ -198,7 +198,7 @@ from core.member_host_params import member_host_set_params
 from core.member_host_params import member_host_pending_drop  # audit w80a-state: `_saved_values_apply`
 from core.member_schema import _same_value
 from core.member_schema_types import SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
-from core.member_schema_hash import SCHEMA_HASH  # (lane w55-schema-tables: the one-word module, not the table)
+from core.package_version_read import schema_hash  # the library's schema word, read at run time (no generated module)
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.member_schema_types import SCHEMA_NAMED_ARRAYS  # lane w80-state-tail: `_blocks_param`
 from core.archive_member_common import (
@@ -403,7 +403,7 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     var w = _Writer()
     var total_at = _open_file(w, String(STATE_BLOB_FORMAT), STATE_BLOB_VERSION)
     w.word(abi)
-    w.word(SCHEMA_HASH)
+    w.word(schema_hash())
     w.text(member_host_class(record))
     w.word(1 if fitted else 0)
     w.word(_device_word_of(record))
@@ -562,10 +562,11 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
     var saved_abi = r.word("the C API version")
     var saved_schema = r.word("the schema hash")
     var name = r.text("the class")
-    if saved_abi != abi or saved_schema != SCHEMA_HASH:
+    var library_schema = schema_hash()  # read once per load (core/package_version_read.mojo)
+    if saved_abi != abi or saved_schema != library_schema:
         raise Error("ValueError: this " + name + " was saved with C API version " + String(saved_abi) + " and schema "
             + String(saved_schema) + "; the loaded library has version " + String(abi) + " and schema "
-            + String(SCHEMA_HASH) + ": fit it again")
+            + String(library_schema) + ": fit it again")
     _expect_class(name, expected)
     _ = r.word("the fitted mark")  # (the inner bytes say it themselves: kept for a reader of the blob alone)
     var saved_device = r.word("the device")

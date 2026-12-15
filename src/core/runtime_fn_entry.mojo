@@ -67,7 +67,7 @@ from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_mode_refusal,
 )
 from core.member_used import member_used_mode_name, member_used_vendor_name
-from core.member_schema_hash import SCHEMA_HASH  # (lane w55-schema-tables: the one-word module, not the table)
+from core.package_version_read import schema_hash  # the library's schema word, read at run time (no generated module)
 from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.fitted_digest import fitted_digest_hex
 from core.runtime_digest_value import runtime_digest_value
@@ -226,7 +226,7 @@ def runtime_report_json() raises -> String:
     out += ", \"bindings\": {}, \"fallbacks\": []"
     out += ", \"harness_source\": null, \"source_commit\": null, \"checkout_root\": null, \"package_dir\": null"
     out += ", \"library\": " + np_json_text(member_used_vendor_name(MEMBER_ROUTE_VENDOR) + " " + mode)
-    out += ", \"schema_hash\": " + String(SCHEMA_HASH) + "}"
+    out += ", \"schema_hash\": " + String(schema_hash()) + "}"
     return out^
 
 
