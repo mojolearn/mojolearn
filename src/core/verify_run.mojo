@@ -244,7 +244,7 @@ from core.verify_c import (
     verify_c_new, verify_c_fit, verify_c_call, verify_c_digest, verify_c_result_digest, verify_c_free,
     verify_c_function_call, verify_c_result_free, verify_c_grid, verify_c_set_params, verify_c_saved_bytes,
     verify_c_loaded, verify_c_param_names, verify_c_param_text, verify_c_attribute_text, verify_c_values_carried,
-    VERIFY_C_X_STEPS_SHIFT, VERIFY_C_CLASSES_KEYWORD,
+    verify_c_attribute_shape, VERIFY_C_X_STEPS_SHIFT, VERIFY_C_CLASSES_KEYWORD,
 )
 from core.member_abi import MEMBER_STATE_LOCKED  # lane w110-verify-c-interface: a pool lane's and the peer's lock test
 # THE ANSWER (2026-12-14): a lane's outputs judged against its stated expectations in the same fit (`_answer_check`)
@@ -253,7 +253,9 @@ from core.verify_types import (
     VERIFY_ANSWER_NONE, VERIFY_ANSWER_CORRECT, VERIFY_ANSWER_WRONG, VERIFY_ANSWER_UNJUDGED, VERIFY_EXPECT_VALUES,
     VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE, VERIFY_EXPECT_SHAPE,
     VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET, VERIFY_EXPECT_ABSENT,
+    VERIFY_CALL_ATTRIBUTES,
 )
+from core.result_array import result_shaped  # `_attributes_judge`: an attribute's descriptor as a field of no bytes
 from core.result_store import result_copy
 from core.result_array import RESULT_NOTICES, RESULT_NOTICE_CATEGORIES  # `_one_public`: a member case's "" output
 from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_DATETIME_NS, MEMBER_DATETIME, MEMBER_TIMEDELTA
@@ -1024,7 +1026,7 @@ def _fixture_fit_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: Verif
     if len(lane.fit_arrays) > 0:
         # lane verify-forms: the fit on the lane's own arrays, its fit output digested (`_own_fit_digest`; the
         # generator gives such a lane no call, no calls and no fixture fit). One length test for every other lane
-        return _own_fit_digest(handle, index, lane, tamper)
+        return _own_fit_digest(handle, index, lane, tamper, judged)
     var calls = lane.call_method.byte_length() > 0
     var multi = len(lane.calls) > 0 and not lane.calls_first
     var call_reads = (calls and lane.call_input != VERIFY_INPUT_NONE) or multi
@@ -1050,7 +1052,10 @@ def _fixture_fit_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: Verif
         # (THE ANSWER: judged only when the LANE's run is not tampered, wherever its tamper landed)
         return _calls_digest(lane, handle, held, tamper and not tampered, not tamper, judged)
     if not calls:
-        return verify_c_digest(_family_of(handle), handle)
+        var fitted = verify_c_digest(_family_of(handle), handle)
+        if not tamper and _has_call_entries(lane, VERIFY_CALL_ATTRIBUTES):
+            _attributes_judge(lane, handle, judged)  # THE ANSWER: the fitted attributes' shapes, after the digest
+        return fitted^
     return _call_digest(handle, index, lane, fx, tamper and not tampered, held, not tamper, judged)
 
 
@@ -1062,7 +1067,7 @@ def _set_params(handle: Int, lane: VerifyLane) raises:
     verify_c_set_params(handle, lane.set_keys, lane.set_values)
 
 
-def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool) raises -> String:
+def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged) raises -> String:
     """lane verify-forms (2026-12-08; VerifyLane.fit_arrays; coverage round 4's "not covered": the core verify fitted
     label transformers on class codes only and ran no fit output, so MultiLabelBinarizer's classes=, LabelBinarizer's
     2-D indicator y and TargetEncoder's cv, which only fit_transform reads, had no lane): the lane's own state fitted
@@ -1072,7 +1077,11 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool) rai
     the core: MOJOLEARN_CLASSES_GIVEN). The digest: the fit output's (the dst the call wrote; a fit whose outputs are
     a RESULT: that RESULT's, through mojolearn_result_digest) under "<class>.<method>", or the fitted state's for a
     method without a fit_output. Under VERIFY_FLAG_TAMPER the first numeric word of the first array is moved
-    (`_bump_first`; a lane lists y first to tamper with a label). Once per such lane run."""
+    (`_bump_first`; a lane lists y first to tamper with a label). Once per such lane run.
+    THE ANSWER (an untampered run, 2026-12-15): the fit output is judged against the lane's expectations as any call's
+    output (`_judge_result` on the RESULT read in place before it is freed; `_judge` on the dst the call wrote, the
+    field "output"), before its digest reads the same bytes; a fit with no fit output is the fitted state's digest
+    (`_attributes_judge`: its fitted attributes' shapes)."""
     ref e = schema_estimator_ref(index)[]
     var m = schema_method_find(e, lane.fit_method)
     if m < 0:
@@ -1134,7 +1143,10 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool) rai
         _ = len(own)  # the fit read the arrays through their addresses: alive past it (AGENTS.md part 6)
         _ = len(x_words)  # lane verify-in-core round 3: a CSR X's descriptor
         _ = len(block.descs)  # and the declared arrays' descriptors
-        return verify_c_digest(family, handle)
+        var fitted = verify_c_digest(family, handle)
+        if not tamper and _has_call_entries(lane, VERIFY_CALL_ATTRIBUTES):
+            _attributes_judge(lane, handle, judged)  # THE ANSWER: the fitted attributes' shapes, after the digest
+        return fitted^
     if lane.fit_dst_dtype < 0 or len(lane.fit_dst_shape) == 0 or len(lane.fit_dst_shape) > 2:
         raise Error("RuntimeError: " + _WORDS + lane.name + "'s " + lane.fit_method + " writes a fit output: the "
             + "lane gives its dst's shape (rank 1 or 2) and dtype")
@@ -1153,6 +1165,8 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool) rai
     if result != 0:
         # a fit whose outputs are a RESULT (its width known only after the fit: the call wrote no dst): the RESULT's
         # digest, as a caller reads it
+        if not tamper and len(lane.expect_names) > 0:
+            _judge_result(lane, List[ResultArray](), result, judged)  # THE ANSWER: its fields in place
         var answered = String("")
         try:
             answered = verify_c_result_digest(result, name)
@@ -1164,6 +1178,8 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool) rai
         return answered^
     var kept = List[ResultArray]()
     kept.append(ResultArray(String("output"), lane.fit_dst_dtype, len(lane.fit_dst_shape), out_rows, out_cols, dst^))
+    if not tamper and len(lane.expect_names) > 0:
+        _judge(lane, List[ResultArray](), kept, judged)  # THE ANSWER: the dst the call wrote, as its digest reads it
     return result_digest_hex(name, kept)
 
 
@@ -1495,7 +1511,8 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
     `lane.digest_call` names (or marked `digest`). `calls_first` lanes run their calls in `_run_calls` before the fit
     and digest the fitted state instead (`_fixture_fit_digest`).
     THE ANSWER (`judge`: the lane's run is not an input tamper): each digested call that made no state is judged
-    against the lane's expectations (`_judge`: the kept fields its digest reads) into `judged`."""
+    against the lane's expectations of the digested call (`_judge`: the kept fields its digest reads), and each call
+    that made no state against the entries of that call (VerifyLane.expect_calls), into `judged`."""
     var minted = List[Int]()
     var digest = String("")
     # lane nn1b: a shards lane's tamper is its fixture's (_estimator_state); lane leftovers3: a lane with files, its
@@ -1525,6 +1542,10 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                 marked_done = tampered
             for k in range(len(done.made)):  # small-loop(the states one call made: one)
                 minted.append(done.made[k])
+            if judge and len(done.made) == 0 and _has_call_entries(lane, c):
+                # THE ANSWER of call c itself (2026-12-15: the schema's structure for each call of the lane,
+                # VerifyLane.expect_calls): its kept RESULT fields, read as they are (no extra call, no copy)
+                _judge(lane, List[ResultArray](), done.kept, judged, c)
             if digested:
                 var part = String("")
                 if len(done.made) > 0:
@@ -2370,22 +2391,41 @@ def _expectation_check(lane: VerifyLane, e: Int, at: Int, at_extent: Int, f: Res
                 + " (tolerance " + String(tol) + (String(": the same float64 bits)") if tol == 0.0 else String(")")))
 
 
-def _answer_check(lane: VerifyLane, scalars: List[ResultArray], fields: List[ResultArray]) raises:
+def _entry_call(lane: VerifyLane, e: Int) -> Int:
+    """The call entry `e` of `lane` judges (VerifyLane.expect_calls): -1 the lane's one judged call (every entry of a
+    lane whose list is empty), k call k of a multi-call lane."""
+    if e < len(lane.expect_calls):
+        return lane.expect_calls[e]
+    return -1
+
+
+def _has_call_entries(lane: VerifyLane, call: Int) -> Bool:
+    """Whether some entry of `lane` judges call `call` (a scan of the lane's few entries; empty list: none for k >= 0)."""
+    for e in range(len(lane.expect_calls)):  # small-loop(the lane's expectations: a few)
+        if lane.expect_calls[e] == call:
+            return True
+    return False
+
+
+def _answer_check(lane: VerifyLane, scalars: List[ResultArray], fields: List[ResultArray], call: Int = -1) raises:
     """Every expectation of `lane` against one call's outputs: its visible scalars (`scalars`, rank-0 float64 fields
     by name: `_function_c`) and its RESULT's fields (`fields`), each by name (the old oracle's "": the first numeric
     field of `fields`, `_leading_check`). The first that does not hold is raised in its words; a name the call does
     not answer is raised too. A member case's "" (a joined estimator lane: VERIFY_EXPECT_LEADING not set) is the
     call's one public field (`_one_public`). Under the answer tamper, a first expectation that states no value, text,
     dtype or shape (finite, range, rows_sum, in_set, answered) is moved by its NAME (one byte no output name holds), so
-    the lane reads WRONG; a first absence is flipped (`_absent_check`). One pass over a few stated values per judged
-    call."""
+    the lane reads WRONG; a first absence is flipped (`_absent_check`). `call`: only the entries that judge that call
+    (`_entry_call`: -1 the lane's one judged call, k call k of a multi-call lane). One pass over a few stated values per
+    judged call."""
     var at = 0
     var at_extent = 0
     var stated = (VERIFY_EXPECT_VALUES | VERIFY_EXPECT_TEXT | VERIFY_EXPECT_CONTAINS | VERIFY_EXPECT_DTYPE
                   | VERIFY_EXPECT_SHAPE)
     for e in range(len(lane.expect_names)):  # small-loop(the lane's expectations: a few)
         var form = lane.expect_forms[e]
-        if (form & VERIFY_EXPECT_LEADING) != 0:
+        if _entry_call(lane, e) != call:
+            pass  # another call's entry: its values and extents are skipped below
+        elif (form & VERIFY_EXPECT_LEADING) != 0:
             _leading_check(lane, e, at, fields)
         elif (form & VERIFY_EXPECT_ABSENT) != 0:
             _absent_check(lane, e, scalars, fields)
@@ -2440,11 +2480,37 @@ def _absent_check(lane: VerifyLane, e: Int, scalars: List[ResultArray], fields: 
             + "', which the moved expectation states present")
 
 
-def _judge(lane: VerifyLane, scalars: List[ResultArray], fields: List[ResultArray], mut judged: VerifyJudged):
-    """`_answer_check` of one call into `judged` (CORRECT, or WRONG with the first failing expectation's words).
-    Never raises: a wrong answer is reported beside the digest, never in its place."""
+def _attributes_judge(lane: VerifyLane, handle: Int, mut judged: VerifyJudged):
+    """THE FITTED ATTRIBUTES of a fit-only lane (its digest is the fitted state; 2026-12-15): each entry of
+    VERIFY_CALL_ATTRIBUTES names an attribute the schema declares; its run-time shape is read through
+    mojolearn_estimator_attribute_shape_n (core/verify_c.mojo `verify_c_attribute_shape`: a descriptor, no element
+    copied, no download) and judged as a field of that rank and those extents holding no bytes (`_answer_check`: its
+    rank and extents only; the schema's dtype and finiteness need the elements, which only the digest's own walk reads,
+    core/member_digest.mojo `_attributes`, and it hands none back). One descriptor read per such entry, after the fit
+    and its digest. Never raises: an attribute the state does not hold is a WRONG answer in the refusal's words."""
     try:
-        _answer_check(lane, scalars, fields)
+        var cls = member_state_find(handle)[].record.name.copy()
+        var fields = List[ResultArray]()
+        for e in range(len(lane.expect_names)):  # small-loop(the lane's expectations: the class's few attributes)
+            if _entry_call(lane, e) != VERIFY_CALL_ATTRIBUTES:
+                continue
+            var shape = verify_c_attribute_shape(cls, handle, lane.expect_names[e])
+            var extents = List[Int](capacity=max(len(shape) - 1, 1))
+            for a in range(1, len(shape)):  # small-loop(the attribute's axes: at most 8)
+                extents.append(shape[a])
+            fields.append(result_shaped(lane.expect_names[e].copy(), -1, extents, List[UInt8]()))
+        _judge(lane, List[ResultArray](), fields, judged, VERIFY_CALL_ATTRIBUTES)
+    except error:
+        judged.wrong(String("ValueError: ") + _WORDS + lane.name + ": its fitted attributes: " + String(error))
+
+
+def _judge(lane: VerifyLane, scalars: List[ResultArray], fields: List[ResultArray], mut judged: VerifyJudged,
+           call: Int = -1):
+    """`_answer_check` of one call into `judged` (CORRECT, or WRONG with the first failing expectation's words; a
+    WRONG stays WRONG, so a multi-call lane is WRONG when any call is). `call`: the entries of that call only
+    (`_entry_call`). Never raises: a wrong answer is reported beside the digest, never in its place."""
+    try:
+        _answer_check(lane, scalars, fields, call)
         judged.correct()
     except error:
         judged.wrong(String(error))

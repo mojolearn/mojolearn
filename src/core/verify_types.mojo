@@ -64,6 +64,11 @@ comptime VERIFY_EXPECT_IN_SET = 512
 #: leaves out for the settings the test passes (its `when`). The answer tamper flips it: the moved entry states the
 #: output present, so a right answer reads wrong
 comptime VERIFY_EXPECT_ABSENT = 1024
+#: VerifyLane.expect_calls' word of an entry that judges a FITTED ATTRIBUTE of the lane's state (a fit-only lane: its
+#: digest is the fitted state): the entry's name is the attribute, its shape is compared with the attribute's run-time
+#: shape read through mojolearn_estimator_attribute_shape_n (core/verify_run.mojo `_attributes_judge`); -1 is the
+#: lane's one judged call, k >= 0 call k of a multi-call lane
+comptime VERIFY_CALL_ATTRIBUTES = -2
 #: lane core-verify-commands: the most a selected run repeats each lane (the old `--repeats`; two already catch a lane
 #: that moves on this box)
 comptime VERIFY_REPEATS_MAX = 8
@@ -460,6 +465,12 @@ struct VerifyLane(Movable):
     var expect_dtypes: List[Int]
     var expect_ranks: List[Int]
     var expect_extents: List[Int]
+    # (2026-12-15) THE CALL EACH ENTRY JUDGES, for a multi-call lane (`calls`): entry e is judged on call
+    # `expect_calls[e]`'s outputs (-1: the digested call's, as every entry of a lane with one call; VERIFY_CALL_ATTRIBUTES:
+    # a fitted attribute of the lane's state, its shape). Empty (no
+    # allocation) when every entry is -1; else one per entry (tools/ops/gen_verify_table.py `schema_expectations`).
+    # Judged in the same run, on each call's kept RESULT fields (core/verify_run.mojo `_calls_digest`): no extra call
+    var expect_calls: List[Int]
     # THE ANSWER TAMPER of this run (VERIFY_FLAG_TAMPER_ANSWER; set by the front, core/core_verify.mojo `_ask`, never
     # written by the generator): the lane's first expectation is moved before it is judged, so the lane must read WRONG
     var tamper_answer: Bool
@@ -612,6 +623,7 @@ struct VerifyLane(Movable):
         self.expect_dtypes = List[Int]()
         self.expect_ranks = List[Int]()
         self.expect_extents = List[Int]()
+        self.expect_calls = List[Int]()  # (empty: every entry is the lane's one judged call's)
         self.tamper_answer = False
         self.needs_float64 = False
         self.source_batch = 0
