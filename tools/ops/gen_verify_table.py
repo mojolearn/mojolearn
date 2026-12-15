@@ -1146,8 +1146,11 @@ def _case_fit_is(c, form):
         return c.get("classes", 0) == 0
     y_shapes = [[form["rows"]], [form["rows"], 1]]
     if form["codes"]:
+        # the codes with their count, or the same numbers given as labels (MOJOLEARN_CLASSES_LABELS, -1: a
+        # default-settings case's form) when they are every code 0 .. classes - 1: the fit sees the same classes
+        labels_are_codes = sorted({int(v) for v in form["y"]}) == list(range(int(form["classes"] or 0)))
         return (_array_is(arrays[1], "y", ("I32", "F32"), y_shapes, form["y"])
-                and c.get("classes") == form["classes"])
+                and (c.get("classes") == form["classes"] or (c.get("classes") == -1 and labels_are_codes)))
     return _array_is(arrays[1], "y", ("F32",), y_shapes, form["y"]) and c.get("classes", 0) == 0
 
 

@@ -190,8 +190,11 @@ def test_a_member_case_on_other_data_is_counted_never_joined():
     # another construction, another class count: no join, each for its reason
     assert "other settings" in T.member_join(_est_lane(), [_member_case(construct_value=1e-9)], {"shared": FIXTURE},
                                              {"GaussianNB": MANIFEST_E})[4]
-    assert T.member_join(_est_lane(), [_member_case(y_classes=-1)], {"shared": FIXTURE},
+    assert T.member_join(_est_lane(), [_member_case(y_classes=3)], {"shared": FIXTURE},
                          {"GaussianNB": MANIFEST_E})[1] == []
+    # the codes given as labels (-1) are the same fit when they are every code 0 .. classes - 1
+    assert T.member_join(_est_lane(), [_member_case(y_classes=-1)], {"shared": FIXTURE},
+                         {"GaussianNB": MANIFEST_E})[1] == ["csmoke_a.proba"]
     # a lane whose digest is its fitted state has no call output to judge
     generic = dict(_est_lane(), src={"construct": [], "fit_keywords": []})
     assert T.join_kind(T.member_join(generic, [_member_case()], {"shared": FIXTURE},
