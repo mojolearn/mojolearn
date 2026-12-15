@@ -511,6 +511,11 @@ BREW_FILES = ("packaging/homebrew/", "src/capi/mojolearn_core.h", "src/capi/mojo
               "src/capi/mojolearn_functions.h")
 #: every unit tools/ops/install_checks.sh knows (its ALL): the languages (the Linux run's rows), then brew (the Mac's)
 INSTALL_UNITS = tuple(CT.FORMS_ADAPTERS) + (BREW,)
+#: what one language's install check reads besides its adapter's files and its program (2026-12-15, Julia's General
+#: registration, docs/release/JULIA.md): the julia unit writes the package's Artifacts.toml from the template with the
+#: generator (tools/ops/julia_artifacts.jl) and checks that the package's LICENSE is the repository's: in that row's key
+#: only (no forms test reads them)
+INSTALL_EXTRA = {"julia": ("packaging/julia/", "tools/ops/julia_artifacts.jl", "LICENSE")}
 
 
 def install_key(blobs: dict, adapter: str, artifacts: str) -> str:
@@ -521,7 +526,7 @@ def install_key(blobs: dict, adapter: str, artifacts: str) -> str:
     # (its own program, INSTALL_PROGRAMS, is in this key and in no forms key)
     files = {p: b for p, b in blobs.items()
              if (forms_reads(adapter, p) and not CT._under(p, FORMS_SHARED)) or p in INSTALL_TOOL
-             or CT._under(p, (INSTALL_PROGRAMS[adapter],))}
+             or CT._under(p, (INSTALL_PROGRAMS[adapter],) + INSTALL_EXTRA.get(adapter, ()))}
     return key_of({"schema": KEY_SCHEMA, "kind": "install", "adapter": adapter, "files": files,
                    "artifacts": artifacts})
 

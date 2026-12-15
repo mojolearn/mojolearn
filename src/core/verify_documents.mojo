@@ -81,6 +81,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, 
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_hash import SCHEMA_HASH  # generated; the table's word (split-verify W6)
 from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
+from core.package_version_read import cpu_library_path  # the CPU column's library: library=, the variable, or beside
 from core.sha256 import Sha256, sha256_hex_text
 from core.native_string import unsafe_string_from_utf8_cstr, library_last_error
 from core.native_json_value import (
@@ -678,16 +679,8 @@ def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
 # ---------------------------------------------------------------- the cross-check (the CPU column's library)
 
 
-def _library_path(given: String) -> String:
-    if given.byte_length() > 0:
-        return given.copy()
-    var root = String(getenv("MOJOLEARN_LIB_DIR", ""))
-    if root.byte_length() == 0:
-        return String("")
-    comptime if CompilationTarget.is_macos():
-        return root + "/libmojolearn_core.dylib"
-    else:
-        return root + "/libmojolearn_core.so"
+# _library_path: the CPU column's library is found by core/package_version_read.mojo `cpu_library_path` (one body for
+# the cross-check, the check and the recipe run; it also looks beside the loaded library when no variable is set).
 
 
 def _c_text(text: String) -> List[UInt8]:
@@ -777,9 +770,10 @@ def _cpu_column_document(path: String, lanes_text: String) raises -> String:
 def verify_cross_check(scope: String, lanes_text: String, library: String, as_json: Bool) raises -> String:
     """The old --cross-check [quick|default|all]: COMPARE THIS GPU AGAINST THIS MACHINE'S CPU. The lanes (`scope`:
     quick one per family, default up to 24, all every lane; or `lanes_text`) run on this GPU column and on the CPU
-    column's library (`library`, else MOJOLEARN_LIB_DIR's libmojolearn_core) through its C ABI; each lane's two digests
-    compared: MATCH or MISMATCH (a lane with no digest on a side is MISSING). Exit 0 every lane matched, 1 a mismatch, 4
-    a missing or failed check; on the CPU column it says so (exit 4: nothing to compare against)."""
+    column's library (`library`, else MOJOLEARN_LIB_DIR's libmojolearn_core, else the one beside this library:
+    core/package_version_read.mojo `cpu_library_path`) through its C ABI; each lane's two digests compared: MATCH or
+    MISMATCH (a lane with no digest on a side is MISSING). Exit 0 every lane matched, 1 a mismatch, 4 a missing or
+    failed check; on the CPU column it says so (exit 4: nothing to compare against)."""
     var lines = List[String]()
     if MEMBER_ROUTE_COLUMN_HOST:
         lines.append(String("--cross-check compares a GPU column with the CPU column: this library is the CPU column, "
@@ -805,10 +799,10 @@ def verify_cross_check(scope: String, lanes_text: String, library: String, as_js
             if i > 0:
                 names += ","
             names += lane_names[chosen[i]]
-        var path = _library_path(library)
+        var path = cpu_library_path(library)
         if path.byte_length() == 0:
-            lines.append(String("the CPU column's library was not found (library=, or MOJOLEARN_LIB_DIR), so the GPU "
-                + "side cannot be compared"))
+            lines.append(String("the CPU column's library was not found (library=, MOJOLEARN_LIB_DIR, or "
+                + "libmojolearn_core beside this library), so the GPU side cannot be compared"))
             return _answer(lines, EXIT_CANNOT_RUN, String(""))
         var cpu_text = _cpu_column_document(path, names)
         var r = run_selection(names, String(""), False, 1, False)

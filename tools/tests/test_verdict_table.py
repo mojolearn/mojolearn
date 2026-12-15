@@ -1058,6 +1058,22 @@ def test_the_brew_row_is_keyed_by_the_formula_the_headers_the_archive_tool_and_t
         assert VT.install_key(moved, a, ARTIFACTS) == VT.install_key(blobs, a, ARTIFACTS), a
 
 
+def test_the_julia_artifacts_template_generator_and_licence_move_the_julia_install_row_only():
+    """Julia's General registration (2026-12-15): the julia unit writes the package's Artifacts.toml from
+    packaging/julia/ with tools/ops/julia_artifacts.jl and compares the package's LICENSE with the repository's, so
+    each of the three moves julia's install key, and no other row's install, forms or deliberate-mistake key."""
+    blobs = {"packaging/julia/Artifacts.toml.in": "1" * 40, "tools/ops/julia_artifacts.jl": "2" * 40,
+             "LICENSE": "3" * 40, "julia/Mojolearn.jl/src/runtime.jl": "4" * 40, "go/mojolearn/x.go": "5" * 40}
+    for path in ("packaging/julia/Artifacts.toml.in", "tools/ops/julia_artifacts.jl", "LICENSE"):
+        moved = dict(blobs, **{path: "9" * 40})
+        for a in VT.INSTALL_UNITS:
+            same = VT.install_key(moved, a, ARTIFACTS) == VT.install_key(blobs, a, ARTIFACTS)
+            assert same == (a != "julia"), (path, a)
+        for a in CT.FORMS_ADAPTERS:
+            assert VT.forms_key(moved, a) == VT.forms_key(blobs, a), (path, a)
+            assert VT.sabotage_key(moved, a) == VT.sabotage_key(blobs, a), (path, a)
+
+
 def test_an_install_check_program_is_an_input_of_its_install_row_only():
     """The nine install-check programs sit in the adapters' trees (INSTALL_PROGRAMS, the real directories) but no
     adapter builds them: a change of one moves its language's install key, and no forms key, deliberate-mistake key or

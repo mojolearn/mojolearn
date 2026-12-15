@@ -22,8 +22,11 @@
 #           go/mojolearn/mojolearn_env.sh; go/install_check/main.go built and run
 #   rust    a fresh Cargo project depending on the checkout's rust/mojolearn by path; rust/install_check/main.rs
 #   cpp     a fresh CMake project: add_subdirectory(<checkout>/cpp), cpp/install_check/install_check.cpp
-#   julia   a fresh project environment: Pkg.develop(path = <checkout>/julia/Mojolearn.jl);
-#           julia/install_check/install_check.jl
+#   julia   a CLEAN depot and environment: the commit's julia/Mojolearn.jl as a git package of its own, `Pkg.add` (as
+#           General installs it), its Artifacts.toml naming the release's native archives (tools/ops/julia_artifacts.jl,
+#           file:// URLs; INSTALL_JULIA_ARTIFACTS=committed: the commit's own file and its GitHub URLs); with no
+#           MOJOLEARN_* variable: julia/install_check/install_check.jl (its library under the depot), then
+#           Pkg.test("Mojolearn") (julia/Mojolearn.jl/test/runtests.jl)
 #   r       `R CMD build` of a copy of r/mojolearn, `R CMD INSTALL --library=<fresh>` of that tarball;
 #           r/install_check/install_check.R with that library
 #   matlab  a copy of matlab/mojolearn, `build_mojolearn` there (GNU Octave; MATLAB where `matlab` is on the PATH);
@@ -39,17 +42,17 @@
 #           dist/macos and native/macos; tools/ops/verdict_table.py brew writes the row, the publish gate requires it).
 #           Anywhere else (the Linux release build, where the box runs as root and has no Homebrew) the unit is not
 #           run: its rc word is `elsewhere` and its SUMMARY line says "not on this machine", never green, never red
-# Every language but Python and brew takes the core library, its units and its runtime closure (MOJOLEARN_LIB_DIR =
+# Every language but Python, brew and Julia takes the core library, its units and its runtime closure (MOJOLEARN_LIB_DIR =
 # MOJOLEARN_RUNTIME_LIB_DIR) and the headers (MOJOLEARN_CAPI_DIR) from the release's NATIVE ARCHIVE (INSTALL_NATIVE:
 # the core wheel's library files byte for byte with the commit's headers, tools/ops/native_archive.py archive; unpacked
 # once), what a user of those languages downloads; the per-language packages the release does not build yet are
-# listed in each program's header. So Python, brew and the archive install what a user installs; every other language
+# listed in each program's header. So Python, brew, Julia and the archive install what a user installs; every other language
 # installs its adapter's SOURCE from the checkout over the archive, and its row says so: each unit prints
 # `INSTALL_CHECK from <what it installed>`, which its detail line and its row carry.
 #
 # NETWORK. The checks download only what installing that language needs, and nothing of ours: python numpy from PyPI
-# (the package's numpy extra); julia the General registry when the depot has none (the adapter's own dependencies are
-# standard libraries); lean the toolchain of lean/lean-toolchain through elan when absent. Go (GOPROXY=off,
+# (the package's numpy extra); julia the General registry into its clean depot (the adapter's own dependencies are
+# standard libraries; its artifacts are the local archives, file://, unless INSTALL_JULIA_ARTIFACTS=committed); lean the toolchain of lean/lean-toolchain through elan when absent. Go (GOPROXY=off,
 # GOTOOLCHAIN=local) and Rust (cargo --offline) are run offline: the adapters have no third-party dependency, so a
 # download there would be a defect. R, C++, MATLAB/Octave and Mojo need none. The toolchains themselves come from
 # tools/ops/adapter_toolchains.sh (apt, go.dev, rustup, julialang, elan; kept in AT_TOOLCHAINS); brew is the Mac's own
@@ -62,6 +65,8 @@
 #                        file is checked against SHA256SUMS before anything is installed
 #       INSTALL_NATIVE   the release's native archives and their NATIVE-SHA256SUMS (default: native/ beside INSTALL_DIST,
 #                        as tools/ops/capi_release_build_job.sh writes them); checked the same way
+#       INSTALL_JULIA_ARTIFACTS  generated (default) or committed: where the julia unit's Artifacts.toml comes from (its
+#                        unit, below)
 #       INSTALL_PYTHON   the Python of the venv (default python3; 3.10 or later)
 #       INSTALL_TIMEOUT  seconds per language (default 1800); the language's whole process group is stopped after it
 #       INSTALL_WORK     the fresh install directories (default: a new directory under ${TMPDIR:-/tmp}, never inside
@@ -231,11 +236,63 @@ unit_cpp() {
     cmake -S "$W/cpp" -B "$W/cpp/build" && cmake --build "$W/cpp/build" -j "$CORES" && "$W/cpp/build/install_check"
 }
 unit_julia() {
-    from "the checkout's julia/Mojolearn.jl (Pkg.develop, no registered package), the release's native archive (library)"
-    need julia || return 1
-    mkdir -p "$W/julia/env" || return 1
-    ML_JL="$TREE/julia/Mojolearn.jl" julia --project="$W/julia/env" -e 'using Pkg; Pkg.develop(path = ENV["ML_JL"]); Pkg.instantiate()' \
-        && julia --project="$W/julia/env" "$TREE/julia/install_check/install_check.jl"
+    # THE PACKAGE AS GENERAL WILL INSTALL IT (docs/release/JULIA.md): the commit's julia/Mojolearn.jl alone, as a git
+    # package of its own (Pkg.add, as from the registry: installed read-only into the depot, never developed in place),
+    # its Artifacts.toml naming the release's native archives, into a CLEAN depot; then the install program and
+    # Pkg.test with no MOJOLEARN_* variable set, so the library can come only from the artifact Pkg installed.
+    #   INSTALL_JULIA_ARTIFACTS=generated (default; the release's build, before the file is committed): Artifacts.toml
+    #     written here by tools/ops/julia_artifacts.jl from the archives of $NATIVE, URLs file://$NATIVE (Pkg downloads
+    #     them, checks their sha256 and tree hash and unpacks them as it would from GitHub)
+    #   INSTALL_JULIA_ARTIFACTS=committed (after the release commits the file): the commit's own Artifacts.toml as it is,
+    #     first checked to name exactly the archives of $NATIVE (julia_artifacts.jl --against: no empty hash, the same
+    #     git-tree-sha1 and sha256), then installed from its URLs, the release's GitHub assets (network)
+    local J="$W/julia" mode=${INSTALL_JULIA_ARTIFACTS:-generated} committed="$TREE/julia/Mojolearn.jl/Artifacts.toml"
+    local pkg="$W/julia/Mojolearn.jl" clean=() v
+    case "$mode" in
+        generated) from "the commit's julia/Mojolearn.jl added as a git package (Pkg.add) into a clean depot, its" \
+                       "Artifacts.toml written by tools/ops/julia_artifacts.jl from the release's native archives" \
+                       "(file:// URLs), no MOJOLEARN_* variable" ;;
+        committed) from "the commit's julia/Mojolearn.jl with its committed Artifacts.toml (the release's GitHub assets)," \
+                       "added as a git package (Pkg.add) into a clean depot, no MOJOLEARN_* variable" ;;
+        *) echo "INSTALL_CHECK error: INSTALL_JULIA_ARTIFACTS is generated or committed, not '$mode'"; return 1 ;;
+    esac
+    need julia git || return 1
+    cmp -s "$TREE/LICENSE" "$TREE/julia/Mojolearn.jl/LICENSE" \
+        || { echo "INSTALL_CHECK error: julia/Mojolearn.jl/LICENSE is not the repository's LICENSE"; return 1; }
+    [ ! -e "$TREE/julia/Mojolearn.jl/deps/build.jl" ] \
+        || { echo "INSTALL_CHECK error: julia/Mojolearn.jl/deps/build.jl exists (nothing is built at install)"; return 1; }
+    mkdir -p "$J/env" && cp -R "$TREE/julia/Mojolearn.jl" "$pkg" || return 1
+    if [ "$mode" = generated ]; then
+        rm -f "$pkg/Artifacts.toml"
+        julia --startup-file=no -t auto "$TREE/tools/ops/julia_artifacts.jl" --native "$NATIVE" --url-base "file://$NATIVE" \
+            --platforms "$BREW_PLATFORM" --out "$pkg/Artifacts.toml" || return 1
+    else
+        [ -f "$committed" ] || { echo "INSTALL_CHECK error: this commit has no julia/Mojolearn.jl/Artifacts.toml"; return 1; }
+        julia --startup-file=no -t auto "$TREE/tools/ops/julia_artifacts.jl" --native "$NATIVE" --url-base "file://$NATIVE" \
+            --platforms "$BREW_PLATFORM" --out "$J/generated-Artifacts.toml" --against "$committed" || return 1
+    fi
+    if grep -n -E '^[[:space:]]*(git-tree-sha1|sha256|url)[[:space:]]*=[[:space:]]*""' "$pkg/Artifacts.toml"; then
+        echo "INSTALL_CHECK error: an empty hash or URL in Artifacts.toml (the lines above)"; return 1
+    fi
+    ( cd "$pkg" && git init -q && git add -A \
+        && git -c user.name=install-check -c user.email=install-check@localhost -c commit.gpgsign=false \
+            commit -q -m "julia/Mojolearn.jl of $(git -C "$TREE" rev-parse --short=12 HEAD)" ) || return 1
+    # no MOJOLEARN_* variable reaches Julia (the job exports the archive's directories for the other languages); the
+    # depot is new: the General registry is downloaded into it, the package and its artifact installed by Pkg
+    for v in $(compgen -e); do case "$v" in MOJOLEARN_*) clean+=(-u "$v") ;; esac; done
+    cd "$J/env" || return 1
+    env ${clean[@]+"${clean[@]}"} JULIA_DEPOT_PATH="$J/depot" ML_PKG="$pkg" \
+        julia --startup-file=no --project="$J/env" -e 'using Pkg; Pkg.add(path = ENV["ML_PKG"]); Pkg.instantiate()' \
+        || return 1
+    env ${clean[@]+"${clean[@]}"} JULIA_DEPOT_PATH="$J/depot" \
+        julia --startup-file=no --project="$J/env" "$TREE/julia/install_check/install_check.jl" > "$J/program.log" 2>&1
+    v=$?
+    cat "$J/program.log"
+    [ "$v" = 0 ] || return "$v"
+    grep -q "^INSTALL_CHECK library $J/depot/" "$J/program.log" \
+        || { echo "INSTALL_CHECK error: the library was not loaded from the depot's artifacts ($J/depot/)"; return 1; }
+    env ${clean[@]+"${clean[@]}"} JULIA_DEPOT_PATH="$J/depot" \
+        julia --startup-file=no --project="$J/env" -e 'using Pkg; Pkg.test("Mojolearn")'
 }
 unit_r() {
     from "a tarball R CMD build made here of the checkout's r/mojolearn (no released tarball), the release's native" \
@@ -404,7 +461,7 @@ for u in "${US[@]}"; do
         # what this unit downloads (the NETWORK note above): a failed download in its log is the network's, not ours
         case "$u" in
             python) net="downloads numpy from PyPI" ;;
-            julia) net="downloads the General registry when the depot has none" ;;
+            julia) net="downloads the General registry into its clean depot$([ "${INSTALL_JULIA_ARTIFACTS:-generated}" = committed ] && echo ", and the release's archives from GitHub")" ;;
             lean) net="downloads the Lean toolchain through elan when absent" ;;
             brew) net="downloads nothing of ours (the archive is a local file; Homebrew may fetch its own Ruby)" ;;
             *) net="downloads nothing" ;;
@@ -422,7 +479,8 @@ BUSY=$( { declare -F busy_of > /dev/null && busy_of "$RES/busy_cores.txt"; } || 
     echo
     printf '%s\n' "${LINES[@]}"
     echo
-    echo "- python installs the release's wheels and brew its formula over the release's native archive; every other" \
+    echo "- python installs the release's wheels, brew its formula over the release's native archive and julia its" \
+        "package with the archives as its artifacts; every other" \
         "language installs its adapter's source from the checkout over that archive's library and headers (the release" \
         "builds no package for them yet); each line says what it installed from"
     echo "- native archives $(cat "$RES/native.sha256") (NATIVE-SHA256SUMS); this machine's: $(basename "$NATIVE_CORE")"

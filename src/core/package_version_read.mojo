@@ -32,11 +32,15 @@ recipe/recipe_run_entry.mojo, recipe/check_entry.mojo, transformer/verify_lm_cap
 sequence/sequential_member.mojo verify report). The first read of a process without the handshake opens the front once
 under the slot's lock. Serial by nature: one word of metadata.
 
-The schema hash is read at run time too, per image (`schema_hash`: THE SCHEMA HASH, READ AT RUN TIME, below).
+The schema hash is read at run time too, per image (`schema_hash`: THE SCHEMA HASH, READ AT RUN TIME, below). The CPU
+column's library a GPU column compares itself with is found here too (`cpu_library_path`), by the same location of
+this image's front (dladdr), so an install that sets no variable finds it in the directory the library was loaded from.
 
 Imports no family and no generated module (a leaf: the C root and every unit may import it)."""
 from std.atomic import Atomic, Ordering
 from std.ffi import OwnedDLHandle, c_int, external_call
+from std.os import getenv
+from std.os.path import exists
 from std.sys.info import CompilationTarget
 from core.shared_slot import SharedSlot, shared_slot_wait_lock, shared_slot_unlock
 
@@ -340,6 +344,28 @@ def _cpu_front_beside(front: String) -> String:
     if cpu == front:
         return String("")
     return cpu^
+
+
+def cpu_library_path(given: String) raises -> String:
+    """THE CPU COLUMN'S LIBRARY that a GPU column's library compares itself with (core/verify_documents.mojo
+    verify_cross_check, recipe/check_entry.mojo, recipe/recipe_run_entry.mojo): `given` (the call's `library`), else
+    libmojolearn_core in the directory $MOJOLEARN_LIB_DIR names (a library of your own), else the libmojolearn_core
+    beside this image's front, in the directory the library was loaded from (dladdr of this image), when that file is
+    there: an install with no variable set (the Julia package's artifacts, the Homebrew keg, the release's native
+    archive) keeps the CPU library in the same directory as the GPU libraries. "" when none names one, and on the CPU
+    column's own library (no other library to compare with). Read once per cross-check, never in a loop."""
+    if given.byte_length() > 0:
+        return given.copy()
+    var root = String(getenv("MOJOLEARN_LIB_DIR", ""))
+    if root.byte_length() > 0:
+        comptime if CompilationTarget.is_macos():
+            return root + "/libmojolearn_core.dylib"
+        else:
+            return root + "/libmojolearn_core.so"
+    var beside = _cpu_front_beside(_front_path(_own_path()))
+    if beside.byte_length() == 0 or not exists(beside):
+        return String("")
+    return beside^
 
 
 def schema_hash() -> Int:
