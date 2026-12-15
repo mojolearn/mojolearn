@@ -415,11 +415,23 @@ def test_every_field_round_trip_names_its_word():
     assert x["of"] == "*" and x["same_as"] == "$a.*"
 
 
+def test_every_field_differs_from_is_read():
+    # (a round trip's guard: the getter on the changed state answers something else than what is set)
+    case = {"name": "c", "fixture": "f", "estimator": "Net",
+            "calls": [{"method": "state_dict", "as": "$a"},
+                      {"method": "state_dict", "as": "$b", "expect": [{"of": "*", "differs_from": "$a.*"}]}]}
+    rec = cc.member_records([("lane", {"source": "a test", "cases": [case]})], EVERY_MANIFEST)[0]
+    (x,) = rec["calls"][1]["expect"]
+    assert x["of"] == "*" and x["differs_from"] == "$a.*" and "same_as" not in x
+
+
 @pytest.mark.parametrize("call, words", [
     ({"method": "forward", "arrays": [{"key": "ids", "ref": "$a.*"}]}, "whose arrays the caller names"),
     ({"method": "load_state_dict", "arrays": [{"key": "", "ref": "$zz.*"}]}, "whose arrays the caller names"),
-    ({"method": "state_dict", "expect": [{"of": "*", "same_as": "$a.state"}]}, "same_as: \"$k.*\""),
-    ({"method": "state_dict", "expect": [{"of": "*", "same_as": "$a.*", "finite": True}]}, "same_as: \"$k.*\""),
+    ({"method": "state_dict", "expect": [{"of": "*", "same_as": "$a.state"}]}, "differs_from: \"$k.*\""),
+    ({"method": "state_dict", "expect": [{"of": "*", "same_as": "$a.*", "finite": True}]}, "differs_from: \"$k.*\""),
+    ({"method": "state_dict", "expect": [{"of": "*", "same_as": "$a.*", "differs_from": "$a.*"}]},
+     "differs_from: \"$k.*\""),
 ])
 def test_every_field_errors(call, words):
     case = {"name": "c", "fixture": "f", "estimator": "Net", "calls": [{"method": "state_dict", "as": "$a"}, call]}

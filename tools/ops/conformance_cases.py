@@ -1146,13 +1146,19 @@ def _expect(case, items, outputs, call, positions=frozenset()):
             out.append(n)
             continue
         if n["of"] == EVERY_FIELD:
-            # (EVERY_FIELD: every field of the call's answer the same bits as the field of the same name of an earlier
-            # answer, the two holding the same names; alone: nothing else to check)
-            every = EVERY_FIELD_RE.match(x.get("same_as")) if isinstance(x.get("same_as"), str) else None
-            if every is None or every.group(1) not in case.outputs or set(x) - {"of", "column", "same_as", "note"} \
+            # (EVERY_FIELD: same_as, every field of the call's answer the same bits as the field of the same name of an
+            # earlier answer, the two holding the same names; differs_from, the two answers NOT so (a name or a field's
+            # bits differ: a round trip's set is observable, the state does not already hold what is set); one of the
+            # two, alone: nothing else to check)
+            relation = [k for k in ("same_as", "differs_from") if k in x]
+            other = x.get(relation[0]) if len(relation) == 1 else None
+            every = EVERY_FIELD_RE.match(other) if isinstance(other, str) else None
+            if every is None or every.group(1) not in case.outputs \
+                    or set(x) - {"of", "column", "same_as", "differs_from", "note"} \
                     or x.get("column", "any") not in COLUMNS:
-                case.fail("an expectation of \"*\" is {of: \"*\", same_as: \"$k.*\"}, $k an earlier call's as", call)
-            n["same_as"] = x["same_as"]
+                case.fail("an expectation of \"*\" is {of: \"*\", same_as or differs_from: \"$k.*\"}, $k an earlier "
+                          "call's as", call)
+            n[relation[0]] = other
             case.words.add("every_field")
             out.append(n)
             continue
@@ -3566,11 +3572,66 @@ def _round_trip_call(world, state, m, calls, op):
                       % (op, state.cls))
     gcall = _method_call(world, state, getter, calls)
     again = {k: copy.deepcopy(v) for k, v in gcall.items()}
+    before = {k: copy.deepcopy(v) for k, v in gcall.items()}
+    # (2026-12-15 audit: a set of what the state already holds proves nothing: a setter that ignored its arrays passed
+    # the round trip. The state is changed between the first answer and the set (`_round_trip_change`), and the getter
+    # called on the changed state must answer something else (differs_from) before the set is made)
+    change = _round_trip_change(world, state, m, calls)
     first = world.fresh("r")
     gcall["as"] = first
     calls.append(gcall)
+    calls.extend(change)
+    before["as"] = world.fresh("r")
+    before["expect"] = [{"of": EVERY_FIELD, "differs_from": first + "." + EVERY_FIELD}]
+    calls.append(before)
     return {"method": m["name"], "on": state.name, "values": [], "arrays": [{"key": "", "ref": first + ".*"}],
             "_round_trip": (again, first)}
+
+
+#: the constructor parameters a re-fit draws its initial state from (a round trip's state change, `_round_trip_change`)
+SEED_PARAMS = ("random_state", "seed")
+#: methods that move a state from where it is without a re-initialization (an optimizer's step, a partial fit)
+STATE_STEPS = ("step", "partial_fit")
+
+
+def _round_trip_change(world, state, m, calls):
+    """The calls that change `state` between a round trip's first answer and its set (`_round_trip_call`): the last
+    call on the state that moves it (a FIT / PARTIAL_FIT method, or step / partial_fit; never the tested method `m`)
+    made again, as it was made; before a fit (op FIT: it starts again from the state's seed) a set_params moving the
+    class's seed (SEED_PARAMS) to another value, so the fit lands elsewhere; a step or a partial fit moves on from where
+    the state is and needs none. Without such a call the class's generic fit (`state.fit`, its fixture's arrays) is
+    the change. _NoCase "case word" when nothing changes the state: the round trip would set what it holds.
+    The getter after the change must answer something else (`_round_trip_call`'s differs_from), so a change that
+    lands on the same state fails the case in words, never passes it."""
+    moved = None
+    for c in reversed(calls):
+        if not isinstance(c, dict) or not isinstance(c.get("method"), str) or c.get("on", "$self") != state.name \
+                or c["method"] == m.get("name"):
+            continue
+        cm = _Manifest.method(state.entry, c["method"])
+        if cm is not None and (cm.get("op") in ("FIT", "PARTIAL_FIT") or c["method"] in STATE_STEPS):
+            moved = {k: copy.deepcopy(v) for k, v in c.items() if k not in ("as", "expect", "refusal")}
+            break
+    if moved is None and state.fit is not None and state.fit_arrays is not None:
+        moved = {"method": state.fit["name"], "on": state.name, "arrays": copy.deepcopy(state.fit_arrays),
+                 "values": copy.deepcopy(state.fit_values)}
+    if moved is None:
+        raise _NoCase("case word", "%s.%s: no call of %s changes its state between the round trip's first answer and "
+                                   "the set (no fit, partial fit or step): the set would be of what it already holds"
+                      % (state.cls, m.get("name"), state.cls))
+    out = []
+    cm = _Manifest.method(state.entry, moved["method"])
+    if (cm or {}).get("op") == "FIT" and moved["method"] not in STATE_STEPS:
+        params = {p.get("name"): p for p in (state.entry or {}).get("params") or [] if isinstance(p, dict)}
+        seed = next((p for p in SEED_PARAMS if p in params), None)
+        if seed is not None:
+            default = params[seed].get("default")
+            # (another seed than the default; a construction that gave this one explicitly is caught by the
+            # differs_from after the change)
+            value = default + 1 if _is_int(default) else 1
+            out.append({"set_params": [{"key": seed, "kind": "int", "integer": value}], "on": state.name})
+    out.append(moved)
+    return out
 
 
 def _setter_getters(state, m):
