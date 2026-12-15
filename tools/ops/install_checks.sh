@@ -29,7 +29,10 @@
 #           by a directory source of those two .crate files, built offline with an empty CARGO_HOME and only
 #           MOJOLEARN_LIB_DIR (the archive's lib/) set; the two crates' documentation built as docs.rs does, with no
 #           library; rust/install_check/main.rs (and its build.rs, the README's rpath lines) run with nothing set
-#   cpp     a fresh CMake project: add_subdirectory(<checkout>/cpp), cpp/install_check/install_check.cpp
+#   cpp     a fresh CMake project outside the checkout over the core archive ALONE: find_package(mojolearn <version>)
+#           with CMAKE_PREFIX_PATH at the unpacked archive (its include/mojolearn/ headers and lib/cmake/mojolearn/
+#           package, tools/ops/native_archive.py; no add_subdirectory, no MOJOLEARN_* variable: the library is the one
+#           lib/mojolearn_select chooses); cpp/install_check/install_check.cpp
 #   julia   a CLEAN depot and environment: the commit's julia/Mojolearn.jl as a git package of its own, `Pkg.add` (as
 #           General installs it), its Artifacts.toml naming the release's native archives (tools/ops/julia_artifacts.jl,
 #           file:// URLs; INSTALL_JULIA_ARTIFACTS=committed: the commit's own file and its GitHub URLs); with no
@@ -48,8 +51,10 @@
 #           this repository (`require ... from git "file://..." @ "v<version>" / "lean"`), built with only
 #           MOJOLEARN_LIB_DIR set (the core archive unpacked in a user directory); lean/install_check/Main.lean run with
 #           NO variable set, its library required to be that directory's
-#   mojo    `mojo build -I <checkout>/src` linked as src/mojo_api/LINKING.md says; src/mojo_api/install_check/
-#           install_check.mojo
+#   mojo    the core archive ALONE: `mojo build -I <archive>/lib/mojo` (the Mojo API's precompiled package
+#           mojo_api.mojoc, tools/ops/native_archive.py mojo) linked as src/mojo_api/LINKING.md says, the library the
+#           one lib/mojolearn_select chooses, by the checkout's pinned Mojo (a user's own toolchain; no source of the
+#           checkout on the import path); src/mojo_api/install_check/install_check.mojo, copied out of the checkout
 #   brew    the release's Homebrew formula (tools/ops/native_archive.py formula from packaging/homebrew/mojolearn.rb.in,
 #           its URL the core archive's file here) in a LOCAL tap (a git directory of this run), `brew install`, `brew
 #           test` (the formula's own test: a C program compiled against the installed header and library, its library
@@ -59,16 +64,17 @@
 #           Anywhere else (the Linux release build, where the box runs as root and has no Homebrew) the unit is not
 #           run: its rc word is `elsewhere` and its SUMMARY line says "not on this machine", never green, never red
 # Every language but Python, Go, brew, Julia, R (whose package installs the archive itself, install_mojolearn(), as
-# a user's does) and Lean 4 (its own unpacked copy of the archive, one variable at build time) takes the core library,
-# its units and its runtime closure (MOJOLEARN_LIB_DIR = MOJOLEARN_RUNTIME_LIB_DIR) and the headers (MOJOLEARN_CAPI_DIR)
-# from the release's NATIVE ARCHIVE (INSTALL_NATIVE: the core wheel's library files byte for byte with the commit's
-# headers, tools/ops/native_archive.py archive; unpacked once), what a user of those languages downloads; the
+# a user's does), Lean 4 (its own unpacked copy of the archive, one variable at build time), C++ and Mojo (the archive
+# alone, with no variable) takes the core library, its units and its runtime closure (MOJOLEARN_LIB_DIR =
+# MOJOLEARN_RUNTIME_LIB_DIR) and the headers (MOJOLEARN_CAPI_DIR) from the release's NATIVE ARCHIVE (INSTALL_NATIVE: the
+# core wheel's library files byte for byte with the commit's headers, the C++ adapter's CMake package and the Mojo
+# API's package, tools/ops/native_archive.py archive; unpacked once), what a user of those languages downloads; the
 # per-language packages the release does not build yet are listed in each program's header. So Python, Go, Rust, brew,
-# Julia, Lean 4 and the archive install what a user installs (Go's module zip is made here from the commit, as the
-# module proxy makes it from the release's tag; Rust's are the .crate files cargo packs for crates.io; Lean 4's
-# package is the commit's lean/ required by tag with subDir, as from the release's tag); every other language installs
-# its adapter's SOURCE from the checkout over the archive, and its row says so: each unit prints `INSTALL_CHECK from
-# <what it installed>`, which its detail line and its row carry.
+# Julia, Lean 4, C++, Mojo and the archive install what a user installs (Go's module zip is made here from the commit,
+# as the module proxy makes it from the release's tag; Rust's are the .crate files cargo packs for crates.io; Lean 4's
+# package is the commit's lean/ required by tag with subDir, as from the release's tag; C++'s and Mojo's are in the
+# archive); every other language installs its adapter's SOURCE from the checkout over the archive, and its row says
+# so: each unit prints `INSTALL_CHECK from <what it installed>`, which its detail line and its row carry.
 #
 # NETWORK. The checks download only what installing that language needs, and nothing of ours: python numpy from PyPI
 # (the package's numpy extra); julia the General registry into its clean depot (the adapter's own dependencies are
@@ -196,6 +202,9 @@ INC=$(ls -d "$W"/native/mojolearn-*/include 2> /dev/null | head -n 1)
 [ -n "$LIB" ] && { [ -f "$LIB/lib$LIB_NAME.so" ] || [ -f "$LIB/lib$LIB_NAME.dylib" ]; } \
     || setup_fail "no lib/lib$LIB_NAME in the core archive $(basename "$NATIVE_CORE")"
 [ -n "$INC" ] && [ -f "$INC/mojolearn_core.h" ] || setup_fail "no include/mojolearn_core.h in the core archive $(basename "$NATIVE_CORE")"
+# the library choice as a program (tools/ops/capi_wheel.py SELECT_PROGRAM), which the adapters that link when they are
+# built run (Go's mojolearn_env.sh, Rust's build.rs, the C++ package): it must come out of the archive runnable
+[ -x "$LIB/mojolearn_select" ] || setup_fail "no runnable lib/mojolearn_select in the core archive $(basename "$NATIVE_CORE")"
 PIXI_LIB="$TREE/.pixi/envs/default/lib"   # the Mojo toolchain's own runtime, for the Mojo program (its compiler's)
 export MOJOLEARN_CAPI_DIR="$INC" MOJOLEARN_LIB_DIR="$LIB" MOJOLEARN_RUNTIME_LIB_DIR="$LIB"
 export MOJOLEARN_LIB_NAME="$LIB_NAME"
@@ -367,12 +376,30 @@ unit_rust() {
     cd "$W/rust" && "${clean[@]}" "$app/target/debug/install_check"
 }
 unit_cpp() {
-    from "the checkout's cpp/ (add_subdirectory, no installed CMake package), the release's native archive (library, header)"
+    from "the release's native archive alone: its C++ headers and CMake package, find_package(mojolearn) with" \
+        "CMAKE_PREFIX_PATH at the unpacked archive (no checkout, no MOJOLEARN_* variable)"
     need cmake c++ || return 1
+    # THE PACKAGE AS A USER FINDS IT (cpp/README.md): a project outside the checkout, the unpacked core archive as its
+    # prefix, the release's version asked (the version file's check: X.Y.Z of the archive's VERSION); the library is
+    # the one the archive's lib/mojolearn_select chooses (the CPU library on this machine, which has no GPU)
+    local prefix ver clean found
+    prefix=$(dirname "$LIB")
+    ver=$(sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+).*$/\1/' "$prefix/VERSION")
+    [ -f "$prefix/lib/cmake/mojolearn/mojolearnConfig.cmake" ] && [ -f "$prefix/include/mojolearn/mojolearn.hpp" ] \
+        || { echo "INSTALL_CHECK error: the core archive has no C++ package (lib/cmake/mojolearn/, include/mojolearn/)"; return 1; }
     mkdir -p "$W/cpp" && cp "$TREE/cpp/install_check/install_check.cpp" "$W/cpp/" || return 1
-    printf 'cmake_minimum_required(VERSION 3.20)\nproject(mojolearn_install_check LANGUAGES CXX)\nadd_subdirectory("%s" mojolearn_cpp)\nadd_executable(install_check install_check.cpp)\ntarget_link_libraries(install_check PRIVATE mojolearn::cpp)\n' \
-        "$TREE/cpp" > "$W/cpp/CMakeLists.txt"
-    cmake -S "$W/cpp" -B "$W/cpp/build" && cmake --build "$W/cpp/build" -j "$CORES" && "$W/cpp/build/install_check"
+    printf 'cmake_minimum_required(VERSION 3.20)\nproject(mojolearn_install_check LANGUAGES CXX)\nfind_package(mojolearn %s REQUIRED)\nadd_executable(install_check install_check.cpp)\ntarget_link_libraries(install_check PRIVATE mojolearn::cpp)\n' \
+        "$ver" > "$W/cpp/CMakeLists.txt"
+    clean=(env -u MOJOLEARN_CAPI_DIR -u MOJOLEARN_LIB_DIR -u MOJOLEARN_RUNTIME_LIB_DIR -u MOJOLEARN_LIB_NAME -u CMAKE_PREFIX_PATH
+           -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH)
+    ( cd "$W/cpp" && "${clean[@]}" cmake -S "$W/cpp" -B "$W/cpp/build" -DCMAKE_PREFIX_PATH="$prefix" \
+        && "${clean[@]}" cmake --build "$W/cpp/build" -j "$CORES" ) || return 1
+    # the package CMake found is the archive's (its mojolearn_DIR, compared as real paths)
+    found=$(sed -n 's/^mojolearn_DIR:PATH=//p' "$W/cpp/build/CMakeCache.txt")
+    [ -n "$found" ] && [ "$(cd "$found" 2> /dev/null && pwd -P)" = "$(cd "$prefix/lib/cmake/mojolearn" && pwd -P)" ] \
+        || { echo "INSTALL_CHECK error: find_package took ${found:-no package}, not the archive's $prefix/lib/cmake/mojolearn"; return 1; }
+    echo "INSTALL_CHECK cpp package $found, library $(sed -n 's/^MOJOLEARN_LIB_NAME:STRING=//p' "$W/cpp/build/CMakeCache.txt")"
+    cd "$W/cpp" && "${clean[@]}" "$W/cpp/build/install_check"
 }
 unit_julia() {
     # THE PACKAGE AS GENERAL WILL INSTALL IT (docs/release/JULIA.md): the commit's julia/Mojolearn.jl alone, as a git
@@ -534,17 +561,25 @@ unit_lean() {
         || { echo "INSTALL_CHECK error: the library was not loaded from the directory the package was built with ($own)"; return 1; }
 }
 unit_mojo() {
-    from "the checkout's src/mojo_api compiled in (-I src, no Mojo package), the release's native archive (library)"
+    from "the release's native archive alone: the Mojo API's package (-I lib/mojo, mojo_api.mojoc) and the library" \
+        "lib/mojolearn_select chooses, built by the pinned Mojo (no source of the checkout on the import path)"
     need pixi || return 1
-    mkdir -p "$W/mojo" || return 1
-    # src/mojo_api/LINKING.md: the program and the Mojo API compiled, the release's library linked; the program's own
-    # Mojo runtime comes from the toolchain that compiled it. --frozen: the checkout's environment as locked, never a
-    # lock file rewritten in the checkout. Every core on a rented Linux box; one compiler worker on the laptop
-    local jobs=1; [ "$(uname -s)" = Linux ] && jobs=$CORES
-    ( cd "$TREE" && pixi run --frozen mojo build -j "$jobs" -I "$TREE/src" -o "$W/mojo/install_check" \
-        -Xlinker -L"$LIB" -Xlinker -l"$LIB_NAME" -Xlinker -rpath -Xlinker "$LIB" -Xlinker -rpath -Xlinker "$PIXI_LIB" \
-        "$TREE/src/mojo_api/install_check/install_check.mojo" ) || return 1
-    LD_LIBRARY_PATH="$LIB:$PIXI_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$W/mojo/install_check"
+    # src/mojo_api/LINKING.md "Without a checkout": the program compiled against the archive's precompiled Mojo API
+    # (lib/mojo/mojo_api.mojoc), the library linked; the program's own Mojo runtime comes from the toolchain that
+    # compiled it (a user's own; here the checkout's, the same pinned version the package was precompiled with). The
+    # program is copied out of the checkout and built there, so nothing of src/ can be imported. --frozen: the
+    # checkout's environment as locked, never a lock file rewritten. Every core on a rented Linux box; one compiler
+    # worker on the laptop
+    [ -f "$LIB/mojo/mojo_api.mojoc" ] \
+        || { echo "INSTALL_CHECK error: no lib/mojo/mojo_api.mojoc in the core archive (tools/ops/native_archive.py mojo)"; return 1; }
+    mkdir -p "$W/mojo" && cp "$TREE/src/mojo_api/install_check/install_check.mojo" "$W/mojo/" || return 1
+    local jobs=1 name; [ "$(uname -s)" = Linux ] && jobs=$CORES
+    name=$(env -u MOJOLEARN_LIB_NAME "$LIB/mojolearn_select" "$LIB") || return 1
+    echo "INSTALL_CHECK mojo package $LIB/mojo/mojo_api.mojoc, library $name"
+    ( cd "$W/mojo" && pixi run --frozen --manifest-path "$TREE/pixi.toml" mojo build -j "$jobs" -I "$LIB/mojo" \
+        -o "$W/mojo/install_check" -Xlinker -L"$LIB" -Xlinker -l"$name" -Xlinker -rpath -Xlinker "$LIB" \
+        -Xlinker -rpath -Xlinker "$PIXI_LIB" "$W/mojo/install_check.mojo" ) || return 1
+    cd "$W/mojo" && LD_LIBRARY_PATH="$LIB:$PIXI_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$W/mojo/install_check"
 }
 unit_brew() {
     from "the release's Homebrew formula (packaging/homebrew/mojolearn.rb.in) in a local tap, its URL the release's" \
@@ -690,11 +725,11 @@ BUSY=$( { declare -F busy_of > /dev/null && busy_of "$RES/busy_cores.txt"; } || 
     echo
     echo "- python installs the release's wheels, brew its formula over the release's native archive, go its module" \
         "(a module zip of the commit, fetched as go get fetches it) over that archive in /opt/mojolearn, rust the two" \
-        "crates as cargo packs them for crates.io, julia its package with the archives as its artifacts and lean its" \
+        "crates as cargo packs them for crates.io, julia its package with the archives as its artifacts, lean its" \
         "package by tag with subDir lean (a local git repository of the commit's lean/) over that archive in a user" \
-        "directory; every other" \
-        "language installs its adapter's source from the checkout over that archive's library and headers (the release" \
-        "builds no package for them yet); each line says what it installed from"
+        "directory, cpp the archive's CMake package (find_package) and mojo the archive's Mojo package (-I lib/mojo)," \
+        "with no checkout; every other language installs its adapter's source from the checkout over that archive's" \
+        "library and headers (the release builds no package for them yet); each line says what it installed from"
     echo "- native archives $(cat "$RES/native.sha256") (NATIVE-SHA256SUMS); this machine's: $(basename "$NATIVE_CORE")"
     echo "- $(hostname): busy cores of $CORES: $BUSY; wall $(( $(date +%s) - START ))s"
 } > "$RES/SUMMARY.md"
