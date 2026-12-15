@@ -4262,6 +4262,11 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
         if builder_for is not None and lane_state.cls == cls:
             at = next((i for i, c in enumerate(lane_calls) if c.get("method") == builder_for),
                       max(len(lane_calls) - 1, 0))
+            if at < len(lane_calls) and lane_calls[at].get("method") == builder_for and \
+                    lane_calls[at].get("on") == name:
+                # (the fifth replay: the build's own call of the method is the case's call, its operands the lane's:
+                # Sequential.train_steps' stacked (3, 12, 3) batches, residual_block's made body and shortcut)
+                lane_state.verify_call = lane_calls[at]
             return {}, calls + lane_calls[:at], lane_state, kept
         calls += lane_calls
         lane_calls = []
@@ -4364,7 +4369,11 @@ def _verify_lane_state(world, e, m, builder, recipe):
     for _gpu, at, _k, v in sorted(found, key=lambda x: x[:3]):
         cut = dict(v, calls=copy.deepcopy(v["calls"][:at + 1]))
         try:
-            return _verify_state(world, e, {"verify": cut}, builder, True, recipe, name)
+            # (the fifth replay: on a lane that builds its state by calls first (Sequential's layer calls, then
+            # compile), the method is one step of the build: the case is the build before it and the method, never
+            # the lane's fit after a build cut short of its compile, "call compile before fit" (residual_block))
+            return _verify_state(world, e, {"verify": cut}, name if v.get("calls_first") else builder, True, recipe,
+                                 name)
         except _NoCase as err:
             errors.append(err)
     raise errors[0]
