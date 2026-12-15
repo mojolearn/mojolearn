@@ -1169,6 +1169,15 @@ def build(m, args):
             old_rows, old_fronts = [], {}
     front = results.get("front")
     front_built = bool(front and front[1] == 0)
+    # a library that compiled but links Python fails (its row and the front's sha256 are not written below: only a
+    # library that passed every check of its own is recorded, so tools/ops/unit_store.py may store it after a red build)
+    python_linked = set()
+    for _name, (out, rc, _s, _p) in results.items():
+        if rc == 0 and "python" in linked(out).lower():
+            print("capi_split: %s links Python" % out.name)
+            status = 1
+            python_linked.add(_name)
+    front_ok = front_built and "front" not in python_linked
     # the seams the front in this directory was built with (THE SEAMS): this build's when it built the front, else the
     # record of the build that did
     front_seams = dict(seams_now) if front_built else dict(old_fronts.get(front_name, {}).get("seams", {}))
@@ -1181,6 +1190,7 @@ def build(m, args):
             if fn not in syms:
                 print("capi_split: %s (%s) is not exported by the front" % (fn, HEADER))
                 status = 1
+                front_ok = False
     elif args.units:
         print("capi_split: REFUSING: no front %s in %s beside the units built (build it: --units front)"
               % (front_name, out_dir))
@@ -1204,12 +1214,14 @@ def build(m, args):
     built_rows = []
     for u in m["units"]:
         got = results.get(u["unit"])
-        if not got or got[1] != 0:
+        if not got or got[1] != 0 or u["unit"] in python_linked:
             continue
         syms = unit_exports_ok(got[0], u["unit"])
         if syms is None:
+            # a unit that fails its export check gets no row (was: a row beside the failure, which a store could take
+            # for a unit that passed; tools/ops/unit_store.py WHAT IS STORED)
             status = 1
-            syms = exported(got[0])
+            continue
         seam = seams_now.get(u["unit"], "")
         if not front_built and front_seams.get(u["unit"]) != seam:
             # a unit rebuilt beside a front this build did not rebuild: the code both compile must be the front's
@@ -1227,10 +1239,6 @@ def build(m, args):
             "other_exports": len([s for s in syms if s != entry]),
             "seam": seam,
         })
-    for _name, (out, rc, _s, _p) in results.items():
-        if rc == 0 and "python" in linked(out).lower():
-            print("capi_split: %s links Python" % out.name)
-            status = 1
     # every column built into this directory keeps its rows (one front's rows are replaced); one unit per line, as
     # columns.json (tools/ops/capi_wheel.py pack ships it with the digests of the shipped bytes). A build of chosen
     # units (--units) replaces only the rows of the units it built: this column's other units stay, as their
@@ -1258,7 +1266,12 @@ def build(m, args):
                 status = 1
     fronts = dict(old_fronts)
     if front_built:
+        # the front's seams, and its sha256 only when it passed every check of its own (front_ok: its compile and
+        # audits, its header exports, no Python link): tools/ops/unit_store.py stores a front after a red build only
+        # by this recorded sha256 (module note WHAT IS STORED there)
         fronts[front_name] = {"seams": seams_now}
+        if front_ok:
+            fronts[front_name]["sha256"] = hashlib.sha256(front[0].read_bytes()).hexdigest()
     lines = [json.dumps(r, sort_keys=True) for r in kept + built_rows]
     manifest.write_text('{"schema": "mojolearn.capi-units-built.v1", "fronts": %s, "units": [\n%s\n]}\n'
                         % (json.dumps(fronts, sort_keys=True), ",\n".join(" " + x for x in sorted(lines))))
@@ -1386,7 +1399,7 @@ def _pin_bytes(rel, data):
     return b"\n".join(keep)
 
 
-# THE BUILD STEPS ARE KEYED WITHOUT THEIR COMMENTS (2026-12-15; tools/ops measurement of the 2026-12-14 CPU checks: a
+# THE BUILD STEPS ARE KEYED WITHOUT THEIR COMMENTS (2026-12-15; read from the 2026-12-14 CPU checks' logs: a
 # two-line comment edit of capi_build.sh moved all 26 library keys, check cpc1-0027 rebuilt every unit; capi_split.py
 # and capi_build.sh took 36 edits in a week, most of them comments). A keyed tool file is read as `key_file_bytes`
 # reads it: what can change what the tool does, and nothing else.
