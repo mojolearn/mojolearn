@@ -769,17 +769,35 @@ def test_the_library_claims_from_its_first_second_and_reads_the_keys_steps_facts
     assert claim_file.read_text().split()[1] == str(9 * gib)
     early.close()
     assert not claim_file.exists()
-    # 2. the keys step's facts, read back only for the same column and key environment
+    # 2. the keys step's facts, read back only for the same column, key environment, C compiler and tree
+    monkeypatch.setattr(capi_split, "_cc_identity", lambda: "cc (test) 1.0")
     build = {"front": "f" * 64, "alpha": "a" * 64, "beta": "b" * 64}
     seams = {"alpha": "sa", "beta": "sb"}
     facts = tmp_path / "lib-facts.json"
-    tiers.write_lib_facts(facts, "host", "identical", build, seams)
-    assert tiers.read_lib_facts(str(facts), "host", "identical") == (build, seams)
-    assert tiers.read_lib_facts(str(facts), "metal", "identical") is None
+    tiers.write_lib_facts(facts, "host", "identical", build, seams, ROOT)
+    assert tiers.read_lib_facts(str(facts), "host", "identical", ROOT) == (build, seams)
+    assert tiers.read_lib_facts(str(facts), "metal", "identical", ROOT) is None
     monkeypatch.setenv("MOJOLEARN_PTX_RN_PIN", "0")
-    assert tiers.read_lib_facts(str(facts), "host", "identical") is None
+    assert tiers.read_lib_facts(str(facts), "host", "identical", ROOT) is None
     monkeypatch.delenv("MOJOLEARN_PTX_RN_PIN")
-    assert tiers.read_lib_facts("", "host", "identical") is None
+    assert tiers.read_lib_facts("", "host", "identical", ROOT) is None
+    monkeypatch.setattr(capi_split, "_cc_identity", lambda: "cc (test) 2.0")      # another C compiler
+    assert tiers.read_lib_facts(str(facts), "host", "identical", ROOT) is None
+    monkeypatch.setattr(capi_split, "_cc_identity", lambda: "cc (test) 1.0")
+    # THE TREE (check_tiers.py LIB_FACTS): another checkout, another commit, another build-written source's bytes, or a
+    # commit git cannot name: never used, the full path instead
+    doc = json.loads(facts.read_text())
+    assert doc["tree"]["commit"] and doc["tree"]["generated"]
+    assert tiers.read_lib_facts(str(facts), "host", "identical", tmp_path) is None
+    for field, value in (("commit", "0" * 40), ("repo", str(tmp_path)),
+                         ("generated", {k: "0" * 64 for k in doc["tree"]["generated"]})):
+        other = tmp_path / f"facts-{field}.json"
+        other.write_text(json.dumps(dict(doc, tree=dict(doc["tree"], **{field: value}))))
+        assert tiers.read_lib_facts(str(other), "host", "identical", ROOT) is None, field
+    not_git = tmp_path / "not-a-checkout"
+    not_git.mkdir()
+    tiers.write_lib_facts(tmp_path / "facts-no-commit.json", "host", "identical", build, seams, not_git)
+    assert tiers.read_lib_facts(str(tmp_path / "facts-no-commit.json"), "host", "identical", not_git) is None
     # 3. lib with them: no build-written sources and no staging again; the claim held from the start, narrowed to the
     #    plan while the build runs, gone at the end
     walks, runs, seen = [], [], []
@@ -801,7 +819,7 @@ def test_the_library_claims_from_its_first_second_and_reads_the_keys_steps_facts
     assert not claim_file.exists()
     # beta moved (its seam too): the front and beta are built, the claim narrowed to their peaks
     build["beta"], seams["beta"] = "9" * 64, "sb2"
-    tiers.write_lib_facts(facts, "host", "identical", build, seams)
+    tiers.write_lib_facts(facts, "host", "identical", build, seams, ROOT)
     assert tiers.cmd_lib(args) == 0
     assert seen[1][0] == ["front", "beta"] and seen[1][2] == str(6 * gib) and walks == [] and runs == []
     # nothing moved: nothing built, no claim left

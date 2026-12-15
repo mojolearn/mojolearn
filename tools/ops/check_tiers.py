@@ -793,31 +793,65 @@ def library_facts(m: dict, target: str, mode: str, workers: int | None = None, s
 # before any compile, on the job's longest path. The keys step now writes what `lib` needs (LIB_FACTS: the library
 # build keys and the seams of the same walk, with the key environment they were made under) and `lib --lib-facts`
 # reads it. Valid because both read one checkout in one job after one run of the build-written sources
-# (tools/ops/cpu_box_checks_job.sh), and the file is used only when its target, mode and every KEY_ENV value are this
-# process's; anything else (no file, another environment, unreadable) stages and walks as before.
-LIB_FACTS = "mojolearn.library-facts.v1"
+# (tools/ops/cpu_box_checks_job.sh), and the file is used only when its target, mode, every KEY_ENV value, the C
+# compiler and THE TREE (tree_identity: the checkout, its commit and the bytes of every build-written source) are this
+# process's; anything else (no file, another environment or tree, unreadable) stages and walks as before.
+# THE TREE (audit of this change, 2026-12-15): the keys step runs tools/ops/write_build_sources.sh with the job's
+# python3 and `lib` used to run it again under `pixi run`. Read: every build-written file is a function of tracked
+# inputs whatever the interpreter (the Unicode tables are written only by a Python whose unicodedata is the pinned
+# version, else by `pixi exec` of the pinned CPython, and tools/generated_sources.py verifies their pinned sha256; the
+# catalog and framework tables are renderings of tracked JSON), so the two cannot differ. The digest makes that a
+# check instead of a reading: a library is built from the bytes the evidence keys were made of, or it stages again.
+LIB_FACTS = "mojolearn.library-facts.v2"
 
 
 def key_environment() -> dict[str, str]:
-    """{KEY_ENV name: the value every library build key reads} in this process (capi_split.key_env_value)."""
+    """{KEY_ENV name: the value every library build key reads, and "cc": the C compiler's identity the build key
+    reads (capi_split._cc_identity)} in this process (capi_split.key_env_value)."""
     import capi_split
-    return {n: capi_split.key_env_value(n) for n in capi_split.KEY_ENV}
+    out = {n: capi_split.key_env_value(n) for n in capi_split.KEY_ENV}
+    out["cc"] = capi_split._cc_identity()
+    return out
 
 
-def write_lib_facts(path, target: str, mode: str, build: dict, seams: dict) -> None:
+def tree_identity(repo) -> dict:
+    """THE TREE a LIB_FACTS file was made of (above): the checkout's path, its commit (`git rev-parse HEAD`, "" when git
+    cannot say) and {build-written source (native_testsuite_cache.generated_inputs): its sha256, "-" when absent}. A
+    few small files and one git call; Popen, so a caller's stand-in for subprocess.run (the tool tests) is not asked."""
+    import hashlib
+    import native_testsuite_cache as ntc
+    root = Path(repo).resolve()
+    try:
+        with subprocess.Popen(["git", "-C", str(root), "rev-parse", "HEAD"], stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, text=True) as proc:
+            out = proc.communicate()[0]
+        head = out.strip() if proc.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        head = ""
+    generated = {rel: hashlib.sha256((root / rel).read_bytes()).hexdigest() if (root / rel).is_file() else "-"
+                 for rel in sorted(ntc.generated_inputs())}
+    return {"repo": str(root), "commit": head, "generated": generated}
+
+
+def write_lib_facts(path, target: str, mode: str, build: dict, seams: dict, repo) -> None:
     Path(path).write_text(json.dumps({"schema": LIB_FACTS, "target": target, "mode": mode, "env": key_environment(),
-                                      "build": build, "seams": seams}, sort_keys=True, indent=1))
+                                      "tree": tree_identity(repo), "build": build, "seams": seams},
+                                     sort_keys=True, indent=1))
 
 
-def read_lib_facts(path, target: str, mode: str) -> tuple[dict, dict] | None:
-    """(build keys, seams) of a LIB_FACTS file made for TARGET and MODE under this process's key environment, else
-    None (then the caller stages and walks)."""
+def read_lib_facts(path, target: str, mode: str, repo) -> tuple[dict, dict] | None:
+    """(build keys, seams) of a LIB_FACTS file made for TARGET and MODE under this process's key environment, of THIS
+    tree (tree_identity of REPO: same checkout, same known commit, same build-written bytes), else None (then the caller
+    stages and walks)."""
     try:
         doc = json.loads(Path(path).read_text()) if path else None
     except (OSError, ValueError):
         return None
     if not isinstance(doc, dict) or doc.get("schema") != LIB_FACTS or (doc.get("target"), doc.get("mode")) != (
             target, mode) or doc.get("env") != key_environment():
+        return None
+    tree = doc.get("tree")
+    if not isinstance(tree, dict) or not tree.get("commit") or tree != tree_identity(repo):
         return None
     build, seams = doc.get("build"), doc.get("seams")
     if not isinstance(build, dict) or not build or not isinstance(seams, dict):
@@ -1107,7 +1141,10 @@ def _lib(a, claim) -> int:
     keys = None
     reach = read_reach(a.unit_reach)
     facts_path = getattr(a, "lib_facts", "")
-    held = read_lib_facts(facts_path, a.target, a.mode) if reach is not None else None
+    held = read_lib_facts(facts_path, a.target, a.mode, repo) if reach is not None else None
+    if facts_path and reach is not None and held is None:
+        print(f"check_tiers lib: the keys step's library facts ({facts_path}) are absent or not of this tree, column "
+              f"and key environment: staging here")
     if held is not None:
         try:
             keys = unit_store.Keys(a.target, a.mode, held[0], held[1], capi_split.target_flags(a.target, a.mode))

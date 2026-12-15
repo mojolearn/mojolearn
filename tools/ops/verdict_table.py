@@ -2185,7 +2185,7 @@ def cmd_keys(a) -> int:
     if lib_facts_out:
         Path(lib_facts_out).unlink(missing_ok=True)
         if build:
-            CT.write_lib_facts(lib_facts_out, "host", "identical", build, seams)
+            CT.write_lib_facts(lib_facts_out, "host", "identical", build, seams, repo)
     with tempfile.TemporaryDirectory(prefix="verdict_check_tree_") as tmp:
         tree = check_overlay.stage_tree(Path(tmp) / "tree")
         rows = compute_keys(repo, a.sha, names, a.flags.split(), a.timeout, adapters, units, build=build,
