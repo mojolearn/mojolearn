@@ -1041,6 +1041,19 @@ def cmd_lib(a) -> int:
     names = keys.names if keys is not None else unit_store.column_names(m)
     plan = with_missing(plan, [n for n in names if not (store / unit_store.library_file(n, a.target, a.mode)).is_file()],
                         names)
+    # THE SEAMS (capi_split.py build): a unit rebuilt beside a front that is not rebuilt is refused unless its seam is
+    # the one recorded for that front. A unit's seam can move while the front's build key holds (the unit's own
+    # closure reaches one more module of the front's), so the front is planned whenever a planned unit's seam is not
+    # the recorded one (audit 2026-12-15: with the record kept after a red build, that refusal would otherwise be
+    # planned again by every later build; before, the record was deleted and the next build was whole)
+    if keys is not None and plan not in ("all", "none") and "front" not in plan.split(","):
+        fronts = unit_store.read_units(store)[1]
+        recorded = (fronts.get(unit_store.front_file(a.target, a.mode)) or {}).get("seams") or {}
+        stale = [u for u in plan.split(",") if keys.seams.get(u) != recorded.get(u)]
+        if stale:
+            print(f"check_tiers lib: the front is built too: the seam of {','.join(stale)} with it is not the one its "
+                  f"record names")
+            plan = with_missing(plan, ["front"], names)
     t0 = time.time()
     by = ("the build keys of %d libraries" % len(built)) if built is not None and "build" in kept else "the verify keys"
     print(f"check_tiers lib: {a.target} {a.mode}: libraries to build: {plan} (by {by}; store {store})")

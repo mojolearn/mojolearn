@@ -638,10 +638,11 @@ def test_a_red_build_keeps_the_record_of_what_built_and_the_next_build_rebuilds_
     build = {"front": "f" * 64, "alpha": "a" * 64, "beta": "b" * 64}
     system = {"os": {}, "apple": {}, "build_env": {}, "stage_env": {}}
     walks = []
+    seams = {"alpha": "sa", "beta": "sb"}
 
     def keys_of(target, mode, workers=None, m=None):
         walks.append(target)
-        return us.Keys(target, mode, build, {"alpha": "sa", "beta": "sb"}, [], system,
+        return us.Keys(target, mode, build, seams, [], system,
                        closures={"front": set(), "alpha": set(), "beta": set()})
     monkeypatch.setattr(us, "checkout_keys", keys_of)
     monkeypatch.setattr(tiers.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0))
@@ -708,3 +709,11 @@ def test_a_red_build_keeps_the_record_of_what_built_and_the_next_build_rebuilds_
     assert json.loads(record.read_text()) == {"target": "host", "mode": "identical", "units": {}}
     failing = set()
     assert tiers.cmd_lib(_lib_args(tmp_path, store)) == 0 and calls[5][0] is None  # every library again
+    # 5. a unit whose seam with the front moved while the front's key held (its closure reaches one more module of the
+    #    front's): the front is built with it, never the unit alone beside a front whose record names the old seam
+    build["beta"] = "9" * 64
+    seams["beta"] = "sb2"
+    assert tiers.cmd_lib(_lib_args(tmp_path, store)) == 0 and calls[6][0] == ["front", "beta"]
+    # and a unit whose seam held is built alone
+    build["alpha"] = "8" * 64
+    assert tiers.cmd_lib(_lib_args(tmp_path, store)) == 0 and calls[7][0] == ["alpha"]
