@@ -2994,6 +2994,12 @@ def _made_state(world, p, calls, where):
     name = world.fresh("m")
     calls += before
     calls.append({"make": {"estimator": cls, "construct": construct}, "as": name})
+    if p.get("family") and not kinds:
+        # (2026-12-15: a value named by its family only is a sub-model to build from (Sequential.gated's gate,
+        # residual_block's body, transformer_encoder's layer): built by its own verify form's layer calls, as the
+        # verify builds it (calls_first), never fitted; the empty Sequential was refused "body must hold at least one
+        # layer", "the layer must hold at least one layer")
+        calls += _build_calls(world, cls, name)
     has_fit = any(x.get("op") == "FIT" for x in world.man.estimator(cls).get("methods") or [])
     if p.get("fitted") in ("borrow", "prefit") and has_fit and not (p.get("family") and not kinds):
         # (a class with no fit, a schedule or an optimizer, is borrowed as made; w316: so is a value named by its
@@ -3008,6 +3014,28 @@ def _made_state(world, p, calls, where):
     if _first_kind(p.get("value")) == "estimator_list":
         return {"key": p["name"], "refs": [name]}  # (a list of one made state)
     return {"key": p["name"], "ref": name}
+
+
+#: the calls that end a build of layer calls (`_build_calls`): the model is then compiled for a fit
+BUILD_END = ("compile",)
+
+
+def _build_calls(world, cls, name):
+    """The layer calls that build a state `name` of class `cls` as its verify form builds it (calls_first): its calls
+    on the lane up to the first BUILD_END call, as member case calls on `name`; [] when its form builds nothing."""
+    rec = world.e_records.get(cls) or {}
+    v = rec.get("verify") if isinstance(rec.get("verify"), dict) else {}
+    if not v.get("calls_first") or not isinstance(v.get("calls"), list):
+        return []
+    raw = []
+    for c in v["calls"]:
+        if not isinstance(c, dict) or c.get("method") in BUILD_END or "make" in c or "function" in c \
+                or c.get("on", -1) not in (-1, "lane"):
+            break
+        raw.append(c)
+    fixture = world.fixtures.get(v.get("fixture", "shared")) or world.fixtures.get("shared") or {}
+    out, _made = _verify_calls_m(world, raw, [], [], name, world.man.made_class(cls), fixture)
+    return out
 
 
 def _method_call(world, state, m, calls, given=None):
@@ -3298,6 +3326,15 @@ def _method_x(world, state, m, spec, fit_x, fixture, calls):
         c = state.construct_arrays[0]
         flat = [x for row in c["value"] for x in row]
         return {"key": "X", "dtype": "F32", "rows": len(c["value"]), "cols": c["cols"], "data": flat}
+    square = _square_attribute(state, mine, fits)
+    if square is not None:
+        # (2026-12-15: a features x features input, "[d,d]" where the fit's X is "[n,d]": the covariance estimators'
+        # error_norm(comp_cov), scikit-learn's (n_features, n_features) matrix. The state's own fitted matrix of that
+        # shape (covariance_), read first and passed by reference: a valid operand, no invented one; the fixture's
+        # 12 x 3 rows were refused "operands could not be broadcast together with shapes (12,3) (3,3)")
+        g = world.fresh("g")
+        calls.append({"attribute": square, "on": state.name, "as": g})
+        return {"key": "X", "ref": "%s.%s" % (g, square)}
     same = fit_x is None or mine == fits or (mine is not None and fits is not None and len(mine) == len(fits)
                                              and mine[1:] == fits[1:])
     fitted_x = next((copy.deepcopy(a) for a in state.fit_arrays or [] if a.get("key") == "X"), None)
@@ -3319,6 +3356,17 @@ def _method_x(world, state, m, spec, fit_x, fixture, calls):
             calls.append({"method": "transform", "on": state.name, "arrays": [source], "as": name})
             return {"key": "X", "ref": name}
     raise _NoCase("other", "%s.%s's X (%s) takes no fixture form" % (state.cls, m.get("name"), spec.get("shape")))
+
+
+def _square_attribute(state, mine, fits):
+    """The attribute of `state`'s class declared "[d,d]" (its first in the schema's order) when a method's X `mine` is
+    that square of the fit's feature axis (`fits` [n, d]), else None."""
+    if not (mine and fits and len(mine) == 2 and mine[0] == mine[1] == fits[-1] and len(fits) == 2
+            and fits[0] != fits[-1]):
+        return None
+    want = "[%s,%s]" % (mine[0], mine[0])
+    return next((x.get("name") for x in (state.entry or {}).get("attributes") or []
+                 if isinstance(x, dict) and str(x.get("shape", "")).replace(" ", "") == want), None)
 
 
 def _e_state(world, e, recipe=False):
