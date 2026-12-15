@@ -2499,14 +2499,22 @@ def _method_specs(m):
     return params, required, specs
 
 
-def _method_presence(m, given):
+def _method_presence(m, given, arrays_given=()):
     """{output name: True / False / an UNDECIDED word} of a method's outputs at its defaults: an output with "when"
     {param, truthy} is present when the param's default is (or is not) truthy; "given" when the call gives that
     param; "unknown" for a condition of another form."""
     params = {p.get("name"): p for p in m.get("params") or [] if isinstance(p, dict)}
+    optional_y = any(i.get("name") == "y" and i.get("optional") for i in m.get("inputs") or [])
     out = {}
     for o in m.get("outputs") or []:
         when = o.get("when")
+        if optional_y and str(o.get("name", "")).startswith("y_") and not isinstance(when, dict):
+            # (w313: the y half of a two-block answer, PLS's y_scores and y_reconstructed, exists only when the
+            # optional y is given ("only when y is given", pls.json:69); the schema has no `when` form for an input,
+            # so this reads the input: present when the call gives y. The verify answer check found a joined case
+            # stating y_scores of transform(X) with no y)
+            out[o.get("name")] = "y" in arrays_given
+            continue
         if not isinstance(when, dict):
             out[o.get("name")] = True
             continue
@@ -2530,7 +2538,8 @@ def _method_expects(m, call, dims, labels=None):
         return [{"of": "dsts", "answered": True}], undecided, numeric  # (the call answers its dsts block only)
     if m.get("outputs"):
         # (its outputs by name, whatever its form: kneighbors' rows are its distances and indices)
-        presence = _method_presence(m, {v.get("key") for v in call.get("values") or [] if isinstance(v, dict)})
+        presence = _method_presence(m, {v.get("key") for v in call.get("values") or [] if isinstance(v, dict)},
+                                    {a.get("key") for a in call.get("arrays") or [] if isinstance(a, dict)})
         out, undecided = _outputs_expects(m["outputs"], presence, dims, False)
     elif form == "rows":
         x = {"of": ""}
@@ -2851,8 +2860,8 @@ def _method_call(world, state, m, calls, given=None):
             # (w313: an optional X or y is the data, not a setting, as a function's x / y role is (DATA_ROLES): a
             # splitter's split(X, y) refused "model selection requires an ordinary sample container" without it; a
             # data input the fixture cannot give is left out)
-            if name not in ("X", "y"):
-                continue
+            if name not in ("X", "y") or (name == "y" and m.get("op") == "INVERSE_TRANSFORM"):
+                continue  # (an inverse's optional y is in the transform's space, not the fixture's targets)
             try:
                 arrays.append(_method_x(world, state, m, spec, fit_x, fixture, calls) if name == "X" else
                               _method_y(state, spec, fixture, rows))
