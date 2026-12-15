@@ -812,8 +812,8 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
             lines.append("    lane.same_as = String(%s)" % mojo_string(v["same_as"]))
         for oracle in v.get("expect") or []:
             # the analytic oracles, each ONE expectation of the old form (2026-12-14: VERIFY_EXPECT_LEADING, name "":
-            # the digested call's first numeric field, its leading values within the oracle's atol; core/verify_run.mojo
-            # `_leading_check`), judged beside the digest; 2026-12-15: a list, each with its own tolerance
+            # the digested call's first numeric field, its leading values within the oracle's atol;
+            # core/verify_run.mojo `_leading_check`), judged beside the digest; 2026-12-15: a list, each its own atol
             lines += oracle_lines(oracle["values"], oracle.get("atol", 0.0))
         lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                       "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
