@@ -488,10 +488,26 @@ def write_sabotage(repo: Path, results: dict) -> Path:
 # same commit is refused (the gate takes the digest of the release's own dist/linux/SHA256SUMS).
 INSTALL_TABLE = "verdicts-install.tsv"
 INSTALL_LOGS = "logs/install/"
-INSTALL_TOOL = ("tools/ops/install_checks.sh",)
+# (2026-12-15) the install script and the tool that writes the native archive every language but python installs
+# from (tools/ops/capi_wheel.py archive: the wheels' library files with the commit's headers) and brew's formula
+INSTALL_TOOL = ("tools/ops/install_checks.sh", "tools/ops/capi_wheel.py")
+# THE BREW ROW (2026-12-15; docs/release/HOMEBREW.md): one more install row beside the languages, kind `install`, name
+# `brew`: the release's Homebrew formula installed from a local tap over the release's core archive and its own test
+# run (tools/ops/install_checks.sh unit_brew). Its key: the formula's template and the tap's README
+# (packaging/homebrew/), the headers the archive carries, the install script and the archive and formula tool
+# (INSTALL_TOOL), and the artifacts (the archives are repackaged from those wheels)
+BREW = "brew"
+BREW_FILES = ("packaging/homebrew/", "src/capi/mojolearn_core.h", "src/capi/mojolearn_estimators.h",
+              "src/capi/mojolearn_functions.h")
+#: the install rows: every language's, then brew's
+INSTALL_UNITS = tuple(CT.FORMS_ADAPTERS) + (BREW,)
 
 
 def install_key(blobs: dict, adapter: str, artifacts: str) -> str:
+    if adapter == BREW:
+        files = {p: b for p, b in blobs.items() if CT._under(p, BREW_FILES) or p in INSTALL_TOOL}
+        return key_of({"schema": KEY_SCHEMA, "kind": "install", "adapter": adapter, "files": files,
+                       "artifacts": artifacts})
     # (its own program, INSTALL_PROGRAMS, is in this key and in no forms key)
     files = {p: b for p, b in blobs.items()
              if (forms_reads(adapter, p) and not CT._under(p, FORMS_SHARED)) or p in INSTALL_TOOL
@@ -527,15 +543,16 @@ def write_install(repo: Path, run: Path, job: str = "laptop") -> tuple[int, str]
     return write_language_rows(repo, run, "install", INSTALL_TABLE, INSTALL_LOGS,
                                lambda blobs, a: install_key(blobs, a, artifacts),
                                "the language's release package installed and its program run over the real library",
-                               job=job)
+                               job=job, names=INSTALL_UNITS)
 
 
 def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str, key_fn, detail: str,
-                        job: str = "laptop") -> tuple[int, str]:
+                        job: str = "laptop", names=CT.FORMS_ADAPTERS) -> tuple[int, str]:
     """The one writer of the per-language rows run on this machine (THE FORMS ROWS, THE INSTALL ROWS): TABLE and LOGS
-    under docs/tests/latest/ from RUN, one row of KIND per language of check_tiers.FORMS_ADAPTERS, keyed by KEY_FN at
-    the checkout's HEAD; nothing written unless every language passed and the checkout is that commit. A row's detail is
-    RUN/detail/<language> when the run wrote one (the install checks: what the program printed), else DETAIL."""
+    under docs/tests/latest/ from RUN, one row of KIND per name of NAMES (the languages of check_tiers.FORMS_ADAPTERS;
+    the install rows add brew, INSTALL_UNITS), keyed by KEY_FN at the checkout's HEAD; nothing written unless every one
+    passed and the checkout is that commit. A row's detail is RUN/detail/<name> when the run wrote one (the install
+    checks: what the program printed), else DETAIL."""
     repo, run = Path(repo).resolve(), Path(run)
     sha = CT.git(repo, "rev-parse", "HEAD").strip()
     # every changed or untracked FILE outside the evidence directory and build/ (2026-12-14: plain `--porcelain` names
@@ -549,7 +566,7 @@ def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str,
     blobs = tree_blobs(repo, sha)
     date = time.strftime("%Y-%m-%d", time.gmtime())
     rows, problems = {}, []
-    for a in CT.FORMS_ADAPTERS:
+    for a in names:
         rc_path = run / "rc" / a
         rc = rc_path.read_text().strip() if rc_path.is_file() else "none"
         secs = (run / "seconds" / a).read_text().strip() if (run / "seconds" / a).is_file() else ""
@@ -571,7 +588,7 @@ def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str,
     _remove(dest / table)
     _remove(dest / logs.rstrip("/"))
     dropped = 0
-    for a in CT.FORMS_ADAPTERS:
+    for a in names:
         src = run / "logs" / f"{a}.log"
         text, n = clean_text(src.read_text(errors="replace")) if src.is_file() else ("", 0)
         dropped += n
@@ -1786,8 +1803,8 @@ INSTALL_HOW = ("the release's Linux build runs them (tools/ops/install_checks.sh
 def install_gate(repo: Path, sha: str, artifacts: str) -> list[str]:
     """What is missing, red, stale, of another commit or of other artifacts among the install rows (THE INSTALL ROWS)
     for the release of SHA whose wheels' SHA256SUMS has the sha256 ARTIFACTS: every language of
-    check_tiers.FORMS_ADAPTERS needs its row passed, executed at SHA (never carried) and at the key its files have at
-    the checkout's HEAD with those artifacts. No ARTIFACTS ("") checks nothing and says so."""
+    check_tiers.FORMS_ADAPTERS and brew (INSTALL_UNITS) needs its row passed, executed at SHA (never carried) and at the
+    key its files have at the checkout's HEAD with those artifacts. No ARTIFACTS ("") checks nothing and says so."""
     if not re.fullmatch(r"[0-9a-f]{64}", artifacts or ""):
         return ["install: the release's artifacts are not named (the sha256 of its dist/linux/SHA256SUMS): no install "
                 f"row can be checked for {sha[:12]}"]
@@ -1799,7 +1816,7 @@ def install_gate(repo: Path, sha: str, artifacts: str) -> list[str]:
     except (subprocess.CalledProcessError, OSError) as e:
         return [f"install: the checkout's files could not be read ({e}): no install row can be checked for {sha[:12]}"]
     problems = []
-    for x in CT.FORMS_ADAPTERS:
+    for x in INSTALL_UNITS:
         row = rows.get(("install", x))
         if row is None:
             problems.append(f"install {x}: no verdict in the install table")
