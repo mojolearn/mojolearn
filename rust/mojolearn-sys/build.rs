@@ -133,9 +133,9 @@ fn main() {
     } else {
         explicit.unwrap_or_else(|| CPU_LIBRARY.to_owned())
     };
-    let Some(library) = library_file(&lib_dir, &format!("lib{lib_name}")) else {
+    if library_file(&lib_dir, &format!("lib{lib_name}")).is_none() {
         fail(&format!("no lib{lib_name}.so or .dylib in {}", lib_dir.display()));
-    };
+    }
     for rt in ["libKGENCompilerRTShared", "libAsyncRTMojoBindings"] {
         if library_file(&runtime_dir, rt).is_none() {
             fail(&format!(
@@ -144,8 +144,9 @@ fn main() {
             ));
         }
     }
-    // the library replaced or removed, or a selector's table changed, runs this script again
-    println!("cargo:rerun-if-changed={}", library.display());
+    // a library installed or removed in a directory with a selector changes the choice above: its table runs this script
+    // again (not the library file itself: a rebuilt library of the same name needs a new link, never a new compile of
+    // both crates)
     if lib_dir.join("columns.json").is_file() {
         println!("cargo:rerun-if-changed={}", lib_dir.join("columns.json").display());
     }
