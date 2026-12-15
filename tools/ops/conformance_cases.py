@@ -3296,6 +3296,13 @@ def _method_call(world, state, m, calls, given=None):
             # int 2 synthesized before was refused "ops: 2 is not an optimizer of this session"); a step's block the
             # int64 words its block op answers ("the int64 words mamba_block returned"), that op called first)
             values.append(_answer_of(world, state, _made_by_method(state, m, name), name, calls))
+        elif (m.get("name"), name) in MADE_BY_METHOD or ("*", name) in MADE_BY_METHOD:
+            # (the fifth replay: a value another method answers on ANOTHER state, an optimizer id of the session a
+            # captured Program came from (Program.fit / partition / distribute): no call of this state makes it; the
+            # synthesized 2 was refused "ops: 2 is not an optimizer of this session")
+            maker = (MADE_BY_METHOD.get((m.get("name"), name)) or MADE_BY_METHOD.get(("*", name)))[0]
+            raise _NoCase("state", "%s's required %s is what %s answers on the state that made this one (another "
+                                   "call's)" % (op, name, maker))
         elif p.get("reading") == "tensor" or p.get("type") == "tensor" or (
                 name in INDEX_TENSORS and _first_kind(p.get("value")) == "int"
                 and _Manifest.method(state.entry, "ids") is not None):
@@ -3334,6 +3341,16 @@ def _method_call(world, state, m, calls, given=None):
             # tensors, 6 floats)", "-1 microbatch gradient lists", "the replica gradient lists must each hold one
             # gradient per parameter")
             arrays += given_arrays
+            continue
+        last = next((c for c in reversed(calls) if a.get("variadic") and a["name"] not in examples
+                     and isinstance(c, dict) and c.get("on") == state.name
+                     and any(isinstance(x, dict) and x.get("key") == a["name"] for x in c.get("arrays") or [])), None)
+        if last is not None:
+            # (the fifth replay: a variadic input block the state's earlier call filled (a captured Program's
+            # run(arrays)) takes the same arrays, the last such call's: the program's own inputs; with none, profile,
+            # run_dynamic and decode were refused "this program takes 1 input arrays, got 0")
+            arrays += [copy.deepcopy(x) for x in last.get("arrays") or []
+                       if isinstance(x, dict) and x.get("key") == a["name"]]
             continue
         if a.get("optional") or a.get("variadic"):
             continue  # (a variadic block takes zero arrays)
@@ -4329,7 +4346,18 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
             e["name"], "makes" if with_calls or not v.get("calls") else "(without its calls) makes", cls))
     if found.fixture is None:
         found.fixture = world.fixtures.get("shared")
-    found.verify_call = verify_call if found is lane_state else None
+    other_call = None
+    if method is not None and found is not lane_state:
+        # (the fifth replay: a state another call of the form makes (the Program Session.capture answers, the
+        # DistributedProgram distribute answers): the form's own first call of the method on it is the case's call,
+        # its operands the form's (fit's targets, run's inputs); before, the form's calls ran it and a synthesized call
+        # followed, "targets is required", "input count differs from captured program")
+        k = next((i for i, c in enumerate(calls) if isinstance(c, dict) and c.get("method") == method
+                  and c.get("on") == found.name), None)
+        if k is not None:
+            other_call = calls[k]
+            calls = calls[:k]
+    found.verify_call = verify_call if found is lane_state else other_call
     found.sample_x = sample_x if found is lane_state else None
     found.recipe_arrays = recipe_arrays if found is lane_state else {}
     found.gpu_only = bool(v.get("gpu_only"))
