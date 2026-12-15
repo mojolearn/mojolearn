@@ -22,7 +22,7 @@
       ],
       "methods": [
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "note": "the copy's own predict (labels of a classifier, decoded by the copy's call; values of a regressor), its dtype the copy's OUTPUTS answer (parallel/parallel_member.mojo `_outputs`)"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."},
@@ -106,7 +106,7 @@
            {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["TypeError: return_distance must be a bool", "TypeError: return_distance must be a bool", "", "TypeError: return_distance must be a bool", "TypeError: return_distance must be a bool"], "stage": "call", "value": "bool", "doc": "Also return the distances.", "note": "parity-main G02: only a bool, as origin/main (old door parallel_shard_native_door `_reference_query`: 'TypeError: return_distance must be a bool')"}
          ]},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "note": "the estimator's predict (labels of a classifier, values of a regressor), its dtype the estimator's OUTPUTS answer"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
       ],
       "attributes": [
         {"name": "last_shards_", "block": "FAMILY+3", "shape": "[m,6]", "dtype": "I64", "container": "records", "item_keys": ["query_start", "query_end", "reference_start", "reference_end", "reference_bytes", "device"], "doc": "One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.", "note": "parity-main G02: reference bytes restored (origin/main's record word, old door parallel_shard_native_door); the rows as origin/main's list of dicts is WIRING (parity-main-G02.md)"}

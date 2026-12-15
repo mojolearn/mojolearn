@@ -13,8 +13,9 @@ mojolearn_member_fit (a plain fit), mojolearn_member_digest, mojolearn_member_fr
 mojolearn_result_free, mojolearn_estimator_grid, mojolearn_member_call_named (a method call, a fit given handles, an
 array block or a fit output), mojolearn_estimator_set_params, mojolearn_model_save, mojolearn_model_load_as,
 mojolearn_result_digest, mojolearn_estimator_get_param / _param_names / _get_param_sizes / _get_param_items (a lane's
-get_params reads), mojolearn_estimator_attribute (a TEXT attribute a lane's value names) and mojolearn_state_save /
-mojolearn_state_load (the saved state's round trip of a class with no model file).
+get_params reads), mojolearn_estimator_attribute (a TEXT attribute a lane's value names), mojolearn_state_save /
+mojolearn_state_load (the saved state's round trip of a class with no model file) and (2026-12-15)
+mojolearn_estimator_attribute_shape_n (a fit-only lane's fitted attributes' run-time shapes: descriptors only).
 
 WHERE THE ENTRIES COME FROM (the layering: only capi/ imports capi/, and core/verify_run.mojo is core, compiled into
 the front). The C root PUBLISHES the addresses of its own entries into THIS library's slot (capi/mojolearn_core_capi.mojo
@@ -115,7 +116,9 @@ comptime VERIFY_C_GET_PARAM_ITEMS = 16  # mojolearn_estimator_get_param_items (V
 comptime VERIFY_C_ATTRIBUTE = 17  # mojolearn_estimator_attribute (VerifyC9)
 comptime VERIFY_C_STATE_SAVE = 18  # mojolearn_state_save (VerifyC5)
 comptime VERIFY_C_STATE_LOAD = 19  # mojolearn_state_load (VerifyC6)
-comptime VERIFY_C_ENTRIES = 20
+# (2026-12-15) a fit-only lane's fitted attributes, their descriptor only (core/verify_run.mojo `_attributes_judge`)
+comptime VERIFY_C_ATTRIBUTE_SHAPE = 20  # mojolearn_estimator_attribute_shape_n (VerifyC6)
+comptime VERIFY_C_ENTRIES = 21
 
 #: The C interface's words this module writes (capi/capi_abi.mojo and capi/mojolearn_core.h; restated so the core
 #: imports nothing of capi/: the C root asserts each equal to its own in `verify_publish_c_entries`).
@@ -147,14 +150,15 @@ struct VerifyCEntries(Defaultable, Movable):
         self.words = List[Int64](length=VERIFY_C_ENTRIES, fill=Int64(0))
 
 
-comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V1", 1]
-comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V1", 1]
-comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V1", 1]
-comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V1", 1]
-comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V1", 1]
-comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V1", 1]
-comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V1", 1]
-comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V1", 1]
+# (the trailing V2, 2026-12-15: the table holds 21 entries; a build of 20 keeps its own slot, never this one)
+comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V2", 1]
+comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V2", 1]
+comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V2", 1]
+comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V2", 1]
+comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V2", 1]
+comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V2", 1]
+comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V2", 1]
+comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V2", 1]
 
 comptime _EntriesPtr = MutPointer[VerifyCEntries, MutUntrackedOrigin]
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
@@ -925,6 +929,36 @@ def verify_c_param_text(state: Int, key: String) raises -> String:
     _ = len(integers)
     _ = len(texts)
     return written^
+
+
+def verify_c_attribute_shape(class_name: String, state: Int, attribute: String) raises -> List[Int]:
+    """THE RUN-TIME SHAPE of fitted attribute `attribute` of C state `state` (a state of class `class_name`) through
+    mojolearn_estimator_attribute_shape_n, as a caller reads it: [rank, extent 0, ..., extent rank - 1]. What it
+    reads (core/member_schema_run.mojo `schema_attribute_shape` -> `schema_attribute_read`): the member's EXPORT of the
+    attribute's block, a view of the words the fitted state holds (the same export the digest's attribute walk made
+    just before, core/member_digest.mojo `_attributes`), under the one-state lock rule every entry of a lane's state
+    takes; an element copy only for an attribute the schema converts (`_converted`: negated, as I64 / bool), a TEXT or
+    labels read (a few bytes), never a device download the digest's walk did not already make (a member keeps the
+    words it downloaded: decomposition/xdecomp_member.mojo `_mani_download`, training/optim_member.mojo
+    `_download_moments` when stale). Refused in the caller's words (an attribute this state does not hold). Once per
+    attribute a fit-only lane judges."""
+    var cls = _c_text(class_name)
+    var name = _c_text(attribute)
+    var rank = List[Int64](length=1, fill=Int64(0))
+    var extents = List[Int64](length=8, fill=Int64(0))  # MOJOLEARN_SHAPE_MAX: every attribute's rank
+    var rc = column_call6(_entry(VERIFY_C_ATTRIBUTE_SHAPE), Int(cls.unsafe_ptr()), state, Int(name.unsafe_ptr()),
+                          Int(rank.unsafe_ptr()), Int(extents.unsafe_ptr()), 8)
+    _ = len(cls)  # read through their addresses during the call
+    _ = len(name)
+    _check(rc)
+    var r = Int(rank[0])
+    var out = List[Int](capacity=1 + max(min(r, 8), 0))
+    out.append(r)
+    for a in range(min(r, 8)):  # small-loop(the attribute's axes: at most 8)
+        out.append(Int(extents[a]))
+    _ = len(rank)  # written through their addresses above
+    _ = len(extents)
+    return out^
 
 
 def verify_c_attribute_text(class_name: String, state: Int, attribute: String) raises -> String:

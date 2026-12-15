@@ -51,7 +51,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "predict_log_proba", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "size_as": "predict_proba"},
         {"name": "predict_joint_log_proba", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "size_as": "predict_proba"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
@@ -123,7 +123,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "predict_log_proba", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "size_as": "predict_proba"},
         {"name": "predict_joint_log_proba", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "size_as": "predict_proba"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
@@ -203,7 +203,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "predict_log_proba", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "size_as": "predict_proba"},
         {"name": "predict_joint_log_proba", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "size_as": "predict_proba"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
@@ -281,7 +281,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "predict_log_proba", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "size_as": "predict_proba"},
         {"name": "predict_joint_log_proba", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "size_as": "predict_proba"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
@@ -364,7 +364,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "predict_log_proba", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "size_as": "predict_proba"},
         {"name": "predict_joint_log_proba", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "size_as": "predict_proba"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}

@@ -658,6 +658,7 @@
         {
           "name": "predict_proba",
           "op": "PREDICT_PROBA",
+          "answer_kind": "probability_parts",
           "rows_independent": true,
           "inputs": [
             "X:F32[n,d]"

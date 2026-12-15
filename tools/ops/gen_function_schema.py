@@ -33,7 +33,7 @@ nothing) and writes:
                                            keyword, the data outputs; then the default-settings cases, one per
                                            public function and method (conformance_cases.py `default_records`,
                                            each function output's presence at the defaults from
-                                           `default_presence`; capi/tests/default_cases_listed.json the operations
+                                           `call_presence`; capi/tests/default_cases_listed.json the operations
                                            without one and why). (lane cases-one, 2026-12-10: the two JSON
                                            documents it was written from, capi/tests/conformance.json and
                                            function_conformance.json, are in-memory only: no file)
@@ -511,18 +511,38 @@ def conformance_cases():
 
 
 def cases_from_texts(member_json_text, function_json_text, defaults=None):
-    """tools/ops/conformance_cases.py `cases_from_texts` (lane adapters-thin, Layer 3); `defaults` (`default_presence`
-    by function path) adds the default-settings cases."""
+    """tools/ops/conformance_cases.py `cases_from_texts` (lane adapters-thin, Layer 3); `defaults` (`call_presence`
+    at the defaults, by function path) adds the default-settings cases."""
     return conformance_cases().cases_from_texts(member_json_text, function_json_text, defaults=defaults)
 
 
-def _default_words(p):
-    """The request ints a function param writes when the call leaves it at its default, as far as the schema states
-    them: {int index: value}. A truthy param its default's truth (1 / 0); an enum its default's spelling code; an
-    integer param (not read as a float) its default; a union left at None the words of its "none" form. Any other
-    param writes words this reading does not know (nothing)."""
-    d, kind_of = p.get("default"), p.get("type")
+#: a case value (tools/ops/conformance_cases.py's call form) that this reading takes as a plain value: its kind and how
+#: its value reads
+_GIVEN_PLAIN = {"bool": lambda v: bool(v.get("integer", 0)), "int": lambda v: v.get("integer"),
+                "float": lambda v: v.get("number"), "str": lambda v: v.get("text"), "None": lambda v: None}
+#: no plain value (a reference, a saved path, a list, a state): the words it writes are not known here
+_UNREAD = object()
+
+
+def _given_value(v):
+    """The plain value a call gives in case value `v` ({key, kind, integer | number | text}), or _UNREAD for a value of
+    another form (a reference to a make or an earlier answer, a saved path, a list, an array)."""
+    if not isinstance(v, dict) or any(k in v for k in ("ref", "refs", "saved", "from")):
+        return _UNREAD
+    read = _GIVEN_PLAIN.get(v.get("kind"))
+    return _UNREAD if read is None else read(v)
+
+
+def _param_words(p, d):
+    """The request ints function param `p` writes when the call passes it the value `d` (its default when the call
+    leaves it out), as far as the schema states them: {int index: value}. A truthy param the value's truth (1 / 0; a
+    bool, a number or None only); an enum the value's spelling code; an integer param (not read as a float) the
+    integer; a union at None the words of its "none" form. Any other value, or a value _UNREAD, writes words this
+    reading does not know (nothing)."""
+    kind_of = p.get("type")
     out = {}
+    if d is _UNREAD:
+        return out
     pack = p.get("pack")
     if isinstance(pack, dict) and len(pack) == 1:
         kind, index = next(iter(pack.items()))
@@ -548,21 +568,40 @@ def _default_words(p):
     return out
 
 
-def default_presence(f):
-    """Each visible output of function `f` with every optional setting at its default (the default-settings cases,
-    tools/ops/conformance_cases.py `default_records`): {name: {"present": True / False / None, "param": the param whose
-    int its `when` reads, or None}}. An output without `when` or `entry_omits` is present; one whose `when` reads an
-    int a param writes at its default (`_default_words`) is present exactly when that int meets the condition (absent
-    when it does not, entry_omits or not); one the entry decides (entry_omits), or whose `when` reads an int no
-    default states (a shape symbol's, a param this reading does not know), is None: not checked."""
-    words, owner = {}, {}
+def call_presence(f, values=None, bound=None):
+    """THE PRESENCE OF EACH OUTPUT FOR ONE CALL: each visible output of function `f` (a schema function, as
+    core/schema/functions/*.json states it) for a call that passes the case values `values` ({key, kind, integer |
+    number | text}: tools/ops/conformance_cases.py's call form) and leaves every other setting at its default:
+    {name: {"present": True / False / None, "param": the param whose int its `when` reads, or None, "why": None or the
+    word why not known}}. The one reading of a `when` for every generated expectation: the default-settings cases
+    (values None: every setting at its default, conformance_cases.py `default_records`) and the verify tests'
+    structure (tools/ops/gen_verify_table.py `schema_expectations`, the test's own values). An output without `when` or
+    `entry_omits` is present; one whose `when` reads an int a param writes for the value it has in the call
+    (`_param_words`) is present exactly when that int meets the condition (absent when it does not, entry_omits or
+    not); one the entry decides (entry_omits, why "entry"), whose `when` reads an int a given value of no plain reading
+    writes (why "given"), or an int no value states (a shape symbol's, a param this reading does not know; why
+    "unknown"), is None: not checked. `bound` ({shape symbol: extent}, the call's arrays bind them): a `when` on a
+    shape symbol's int reads that extent (the schema's "dims" name the int each symbol is packed in)."""
+    given = {}
+    for v in values or []:
+        if isinstance(v, dict) and isinstance(v.get("key"), str):
+            given[v["key"]] = _given_value(v)
+    words, owner, unread = {}, {}, set()
     for p in f.get("params") or []:
         if not isinstance(p, dict):
             continue
-        for index, value in _default_words(p).items():
+        d = p.get("default")
+        if p.get("name") in given:
+            d = given[p["name"]]
+            if p.get("type") == "truthy" and isinstance(d, str):
+                d = _UNREAD  # (a text's truth is the entry's reading, not stated here)
+            if d is _UNREAD and isinstance(p.get("pack"), dict):
+                unread |= {i for i in p["pack"].values() if isinstance(i, int)}
+        for index, value in _param_words(p, d).items():
             if index not in words:
                 words[index], owner[index] = value, p.get("name")
-    dims = {next(iter(d.values())) for d in (f.get("dims") or {}).values() if isinstance(d, dict) and len(d) == 1}
+    dim_of = {next(iter(d.values())): sym for sym, d in (f.get("dims") or {}).items()
+              if isinstance(d, dict) and len(d) == 1}
     out = {}
     for o in f.get("outputs") or []:
         if not isinstance(o, dict) or o.get("hidden"):
@@ -572,10 +611,10 @@ def default_presence(f):
         param = None
         if isinstance(when, dict):
             index = when.get("int", when.get("word"))
-            value = words.get(index) if index not in dims else None
+            value = words.get(index) if index not in dim_of else (bound or {}).get(dim_of[index])
             param = owner.get(index)
             if value is None:
-                present, why = None, "unknown"
+                present, why = None, ("given" if index in unread else "unknown")
             elif ("equals" in when and value != when["equals"]) or ("not" in when and value == when["not"]):
                 present, why = False, None
         out[o["name"]] = {"present": present, "param": param, "why": why}
@@ -2275,6 +2314,10 @@ def manifest_output(gen, f, o):
     if o.get("entry_omits") is True:
         # lane owed-py: an adapter reads "@present" for it (the entry decides it; the sizing cannot)
         out["entry_omits"] = True
+    if conformance_cases().states_nonfinite(o.get("doc")):
+        # (2026-12-15) the output's doc states it may hold NaN or an infinity: no generated expectation judges it
+        # finite (tools/ops/conformance_cases.py `_output_expect`); manifest only
+        out["nonfinite"] = True
     if "text" in o:
         out["text"] = o["text"]  # lane P3-F9 SN 5: how an adapter decodes a U8 output's bytes ("json")
     for key in ("entry", "list", "sparse", "positions"):
@@ -3985,7 +4028,7 @@ def outputs_of(gen, functions, abi, digest, estimators=None):
         # (2026-12-15) and the default-settings cases, one per public function and method (conformance_cases.py
         # `default_records`): each function's outputs present or absent at its defaults, read from the schema here
         out[LINE_CASES_OUT] = cases_from_texts(member_doc, function_doc,
-                                               defaults={f["_path"]: default_presence(f) for f in functions
+                                               defaults={f["_path"]: call_presence(f) for f in functions
                                                          if "c_pending" not in f})
     return out
 

@@ -770,6 +770,11 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane core-forms (B3): a ParameterGrid / ParameterSampler candidate answered as its values ("one" /
                # "list"; SchemaMethod.grid_candidates)
                "grid_candidates",
+               # (2026-12-15) what the method's answer IS, a property every valid answer has (ANSWER_KINDS):
+               # "probabilities" each row sums to one and every element lies in [0, 1]; "probability_parts" every
+               # element in [0, 1]. Manifest only: the verify tests and the default-settings cases judge it
+               # (tools/ops/conformance_cases.py `_method_expects`)
+               "answer_kind",
                # parity-classic W2 (lane parity): Python's second name of an optional input ({"Y": "y"}:
                # _PLS.transform(X, y=None, Y=None), Y the deprecated alias of y; the input's own name wins when both
                # are given, as the old door chose); manifest only: Python takes it `Y=None` at its python_positional
@@ -2920,6 +2925,10 @@ def check_method(e, m, where):
             problem(w, "result_object is {\"class\": <Python class>, \"attributes\": [attributes of %s]}" % e.get("name"))
     if "grid_candidates" in m and m["grid_candidates"] not in GRID_CANDIDATES:
         problem(w, "grid_candidates is \"one\" (a candidate's values) or \"list\" (every candidate's)")
+    if "answer_kind" in m and (m["answer_kind"] not in ANSWER_KINDS or m.get("op") not in ANSWER_KINDS.get(
+            m["answer_kind"], ())):
+        problem(w, "answer_kind is %s" % "; ".join("\"%s\" on a %s method" % (k, " / ".join(ops))
+                                                  for k, ops in sorted(ANSWER_KINDS.items())))
     if "rows_independent" in m and (m["rows_independent"] is not True or m.get("op") not in (
             "PREDICT", "PREDICT_PROBA", "DECISION", "TRANSFORM", "INVERSE_TRANSFORM", "PREDICT_STD", "SCORE_SAMPLES")):
         # lane core-forms (T1): stated true only, on a per-row call (a fit, a score or a names call has no row answers)
@@ -5653,6 +5662,12 @@ def container_lines(e, a, k):
 #: lane core-forms (B3): SchemaMethod.grid_candidates by the method's "grid_candidates" key (capi
 #: _GRID_CANDIDATES_ONE / _LIST)
 GRID_CANDIDATES = {"one": 1, "list": 2}
+#: (2026-12-15) a method's "answer_kind" and the ops that may declare it: "probabilities" (each row of the one rows
+#: answer sums to one, every element in [0, 1]); "probability_parts" (every element in [0, 1], the row made of parts
+#: that each sum to one: one per output of a multi-output fit, one per label of a multilabel one, or whatever the
+#: estimator it delegates to answers), on a PREDICT_PROBA method (predict_log_proba shares the op and answers
+#: logarithms: it declares none)
+ANSWER_KINDS = {"probabilities": ("PREDICT_PROBA",), "probability_parts": ("PREDICT_PROBA",)}
 #: lane core-forms (B1): SchemaAttribute.text_form by the attribute's "text" key (core/member_schema_types.mojo
 #: SCHEMA_TEXT_FORM_*)
 TEXT_FORMS = {"utf8": 1, "json": 2, "bool": 3, "uint8": 4}
@@ -7413,6 +7428,8 @@ def manifest_method(m):
         out["grid_candidates"] = m["grid_candidates"]
     if "query" in m:
         out["query"] = m["query"]
+    if "answer_kind" in m:
+        out["answer_kind"] = m["answer_kind"]  # (2026-12-15) the property every answer has (ANSWER_KINDS)
     if m.get("score", "member") != "member":
         out["score"] = m["score"]
     if "c_pending" in m:
@@ -8177,6 +8194,12 @@ def manifest_estimators(estimators):
                     attr[key] = True
             if "ragged_lengths" in a:
                 attr["ragged_lengths"] = True
+            if "when_word" in a:
+                # (2026-12-15) the attribute exists only for some settings (lane AUDIT-RSCE's flavors): manifest only,
+                # so a verify test judges no fitted attribute whose presence a setting decides
+                attr["when_word"] = True
+            if "refuse_unless_zero" in a:
+                attr["refuse_unless_zero"] = True  # (2026-12-15) refused unless a word is 0: its presence is the state's
             # (lane thin7-core: "item_shapes_from" is the core's now, SchemaAttribute.item_shapes_at: no manifest word)
             if "text" in a:
                 attr["text"] = a["text"]  # lm1 G2: a U8 attribute a template decodes ("json")

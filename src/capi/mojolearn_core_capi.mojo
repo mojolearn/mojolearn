@@ -8294,7 +8294,7 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
-    comptime assert VERIFY_C_ENTRIES == 20, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_ENTRIES == 21, "VERIFY_C_ENTRIES: one address below per entry, in its order"
     if verify_c_published():
         return
     # each entry as a value of its C type (lane w110f: the type checks the entry's word count against the wrapper's),
@@ -8319,6 +8319,7 @@ def verify_publish_c_entries() raises:
     var attribute: VerifyC9 = mojolearn_estimator_attribute
     var state_save: VerifyC5 = mojolearn_state_save
     var state_load: VerifyC6 = mojolearn_state_load
+    var attribute_shape: VerifyC6 = mojolearn_estimator_attribute_shape_n  # (2026-12-15) a fit-only lane's attributes
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(UnsafePointer(to=new_named).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=new_with_handles).bitcast[Int]()[])
@@ -8340,6 +8341,7 @@ def verify_publish_c_entries() raises:
     addresses.append(UnsafePointer(to=attribute).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=state_save).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=state_load).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=attribute_shape).bitcast[Int]()[])
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -8361,6 +8363,7 @@ def verify_publish_c_entries() raises:
     _ = attribute
     _ = state_save
     _ = state_load
+    _ = attribute_shape
 
 
 @export

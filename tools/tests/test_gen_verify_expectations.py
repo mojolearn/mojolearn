@@ -124,10 +124,10 @@ def test_the_listing_names_every_lane_and_counts_the_digest_only_ones():
     assert T.lane_expectations(oracle)[:3] == (["values"], 1, "independent")
     assert T.lane_expectations(none) == ([], 0, "-", "", {})
     text = T.expectations_tsv_text([values, refusal, oracle, none])
-    assert ("# lanes 4: with an expectation 3 (function lanes 2, estimator lanes 1; values 2, structure 0, refusal 1), "
-            "none 1.") in text
+    assert ("# lanes 4: with an expectation 3 (function lanes 2, estimator lanes 1; values 2, structure 0, property 0, "
+            "refusal 1), none 1.") in text
     assert "independent 2" in text and "own-words 1" in text
-    assert "\ndigest.only\tfunction\tnone\t0\t0\t0\t0\t-\t-\t\n" in text
+    assert "\ndigest.only\tfunction\tnone\t0\t0\t0\t0\t-\t-\t-\t\n" in text
 
 
 #: the shared fixture's form (capi/tests/conformance.cases F record "shared": 12 rows of 3 float32, two classes)
@@ -178,7 +178,7 @@ def test_a_member_case_that_is_the_lanes_call_gives_its_expectations():
     assert "    lane.expect_extents.append(-1)" in lines and "    lane.expect_values.append(Float64(1.0))" in lines
     lane = dict(_est_lane(), lines=lines, expect_source="smoke_fam2b.h: rows of predict_proba sum to one")
     kinds, n, _origin, _source, tally = T.lane_expectations(lane)
-    assert kinds == ["values", "structure"] and n == 2 and tally == {"structure": 1, "independent": 1}
+    assert kinds == ["structure", "property"] and n == 2 and tally == {"structure": 1, "independent": 1}
 
 
 def test_a_member_case_on_other_data_is_counted_never_joined():
@@ -223,3 +223,222 @@ def test_member_expectations_by_the_member_runners_rule():
                              "values": [1.0]})[1] == "rtol / abs"
     assert T.member_entries({"of": "y", "column": "any", "tolerance": 0.0, "rtol": 0.0, "abs": False,
                              "dtype": "F16"})[1] == "dtype F16"  # (a word the C member runner does not know)
+
+
+# ---- what the schema implies for each verify test's own call (`schema_expectations`, 2026-12-15)
+
+#: a function whose `distances` output exists only with return_distance (the schema's `when` on the int it packs)
+KN_SCHEMA = {"name": "kn", "params": [{"name": "return_distance", "type": "truthy", "default": True,
+                                       "pack": {"int": 8}}],
+             "outputs": [{"name": "distances", "kind": "array", "dtype": "F32", "shape": "[n,k]",
+                          "when": {"int": 8, "equals": 1}},
+                         {"name": "indices", "kind": "array", "dtype": "I64", "shape": "[n,k]"}]}
+KN_MANIFEST = {"path": "m.kn", "params": [{"name": "return_distance", "doc": "Return the distances as well."}],
+               "arrays": [{"name": "X", "shape": "[n,d]"}],
+               "outputs": [{"name": "distances", "kind": "array", "dtype": "F32", "shape": "[n,k]", "rank": 2,
+                            "conditional": True},
+                           {"name": "indices", "kind": "array", "dtype": "I64", "shape": "[n,k]", "rank": 2,
+                            "conditional": False}]}
+#: a classifier's manifest entry: its fit takes the class codes, predict_proba declares its answer probabilities
+CLF_MANIFEST = {"name": "Clf", "role": "classifier", "methods": [
+    {"name": "fit", "op": "FIT", "inputs": [{"name": "X", "shape": "[n,d]"},
+                                            {"name": "y", "shape": "[n]", "class_codes": True}],
+     "output": {"form": "self"}},
+    {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities",
+     "inputs": [{"name": "X", "shape": "[n,d]", "optional": False}],
+     "output": {"form": "rows", "dtype": "F32", "shape": "[n,c]", "role": "values"}},
+    {"name": "predict", "op": "PREDICT", "inputs": [{"name": "X", "shape": "[n,d]", "optional": False}],
+     "output": {"form": "rows", "dtype": "I32", "shape": "[n]", "role": "class_codes"}}]}
+
+
+def _forms(lines):
+    return [int(x.rsplit("(", 1)[1].rstrip(")")) for x in lines if x.startswith("    lane.expect_forms.append(")]
+
+
+def _schema_lines(expects):
+    lines = []
+    for x in expects:
+        entries, why = T.member_entries(x)
+        assert why == "", why
+        for entry in entries:
+            lines += T.entry_lines(*entry)
+    return lines
+
+
+def _kn_lane(flag):
+    return {"name": "m.kn", "kind": 1, "function": "m.kn", "gpu_only": False, "fixture": 0, "fit_form": 0,
+            "before_fit": False, "lines": [],
+            "src": {"values": [{"key": "return_distance", "kind": "bool", "integer": flag}],
+                    "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0, 1, 2, 3, 4, 5]}]}}
+
+
+def test_a_when_output_is_absent_or_present_as_the_tests_own_setting_says():
+    # return_distance False: distances absent, indices present with its dtype and the rows of X (k: any extent)
+    expects, undecided, why = T._lane_schema_expects(_kn_lane(0), {"m.kn": KN_MANIFEST}, {}, {"m.kn": KN_SCHEMA}, {})
+    assert why == "" and undecided == []
+    assert {"of": "distances", "absent": True} in expects
+    assert {"of": "indices", "dtype": "I64", "shape": [3, -1]} in expects
+    lines = _schema_lines(expects)
+    assert _forms(lines) == [T.EXPECT_ABSENT, T.EXPECT_DTYPE | T.EXPECT_SHAPE]
+    assert "    lane.expect_extents.append(3)" in lines and "    lane.expect_extents.append(-1)" in lines
+    # return_distance True: distances present, float32 and finite
+    on, _undecided, _why = T._lane_schema_expects(_kn_lane(1), {"m.kn": KN_MANIFEST}, {}, {"m.kn": KN_SCHEMA}, {})
+    assert {"of": "distances", "dtype": "F32", "shape": [3, -1], "finite": True} in on
+    assert not any(x.get("absent") for x in on)
+    # a value of no plain reading (a reference): the output is not decided, never assumed
+    ref = _kn_lane(0)
+    ref["src"]["values"] = [{"key": "return_distance", "ref": {"make": 0}}]
+    got, undecided, _why = T._lane_schema_expects(ref, {"m.kn": KN_MANIFEST}, {}, {"m.kn": KN_SCHEMA}, {})
+    assert undecided == ["given"] and all(x["of"] != "distances" for x in got)
+    # a doc stating NaN: no output of the call is judged finite
+    nan_doc = dict(KN_MANIFEST, params=[{"name": "return_distance", "doc": "NaN for a row with no neighbor."}])
+    got, _u, _w = T._lane_schema_expects(_kn_lane(1), {"m.kn": nan_doc}, {}, {"m.kn": KN_SCHEMA}, {})
+    assert not any(x.get("finite") for x in got)
+
+
+def _clf_lane(method):
+    return {"name": "Clf", "kind": 0, "own": "Clf", "gpu_only": False, "fixture": 0, "fit_form": 0,
+            "before_fit": False, "lines": [],
+            "src": {"estimator": "Clf", "fixture": "shared", "fit_method": "fit", "fit_form": "xy", "construct": [],
+                    "fit_keywords": [], "makes": [], "refs": [], "grid": [],
+                    "call": {"method": method, "input": "x", "keywords": []}}}
+
+
+def test_predict_proba_rows_sum_to_one_and_class_codes_are_the_fitted_labels():
+    # the method's declared answer_kind: each row sums to one (1e-5) and every element lies in [0, 1]; finite; the
+    # classes axis is no input's, so no extents
+    expects, _undecided, why = T._lane_schema_expects(_clf_lane("predict_proba"), {}, {"Clf": CLF_MANIFEST}, {},
+                                                      {"shared": FIXTURE})
+    assert why == ""
+    lines = _schema_lines(expects)
+    assert _forms(lines) == [T.EXPECT_DTYPE, T.EXPECT_FINITE, T.EXPECT_ROWS_SUM, T.EXPECT_RANGE]
+    assert "    lane.expect_tolerances.append(Float64(1e-05))" in lines
+    lane = dict(_clf_lane("predict_proba"), lines=lines, schema_entries=4)
+    kinds, n, origin, source, tally = T.lane_expectations(lane)
+    assert kinds == ["structure", "property"] and n == 4 and origin == "schema" and source == T.SCHEMA_SOURCE
+    assert tally == {"structure": 2, "independent": 2}
+    # a classifier's predict (role class_codes) answers among the codes it was fitted on, X's rows of them
+    expects, _undecided, _why = T._lane_schema_expects(_clf_lane("predict"), {}, {"Clf": CLF_MANIFEST}, {},
+                                                       {"shared": FIXTURE})
+    assert {"of": "", "shape": [2]} in expects and {"of": "", "in_set": [0.0, 1.0]} in expects
+    assert _forms(_schema_lines(expects)) == [T.EXPECT_SHAPE, T.EXPECT_IN_SET]
+
+
+def test_a_fit_only_test_and_a_test_with_no_output_say_why():
+    # a test whose digest is the fitted state (no call): no output in its run; its attributes are read by no call
+    generic = dict(_clf_lane("predict"), src={"construct": [], "fit_keywords": []})
+    expects, _undecided, why = T._lane_schema_expects(generic, {}, {"Clf": CLF_MANIFEST}, {}, {"shared": FIXTURE})
+    assert expects == [] and why.startswith("fit only") and T.schema_kind(why) == "fit only"
+    # a function that answers no output
+    none = dict(_kn_lane(0), name="m.none", function="m.none")
+    expects, _undecided, why = T._lane_schema_expects(none, {"m.none": dict(KN_MANIFEST, outputs=[])}, {}, {}, {})
+    assert expects == [] and T.schema_kind(why) == "no outputs"
+    # a refusal test: its answer is the refusal's words
+    refused = dict(_kn_lane(0), lines=['    lane.expect_refusal = String("ValueError: no")'])
+    assert T.schema_kind(T._lane_schema_expects(refused, {"m.kn": KN_MANIFEST}, {}, {}, {})[2]) == "refusal"
+    # the listing: the schema column says why, and the header counts it
+    lane = dict(generic, schema_why=why, schema_entries=0)
+    text = T.expectations_tsv_text([lane])
+    assert "none, by why: no outputs 1." in text
+
+
+def test_an_absence_is_one_entry_and_never_a_check_of_a_present_output():
+    entries, why = T.member_entries({"of": "distances", "column": "any", "tolerance": 0.0, "rtol": 0.0, "abs": False,
+                                     "absent": True})
+    assert why == "" and entries == [("distances", T.EXPECT_ABSENT, [], 0.0, "", -1, None)]
+    assert T.member_entries({"of": "d", "absent": True, "dtype": "F32"})[0] == []
+
+
+#: a regressor with fitted attributes: two plain ones, one a setting decides (when_word), one a list
+REG_MANIFEST = {"name": "Reg", "role": "regressor", "methods": [
+    {"name": "fit", "op": "FIT", "fit_output": None, "inputs": [{"name": "X", "shape": "[n,d]"},
+                                                                {"name": "y", "shape": "[n]"}],
+     "output": {"form": "self"}},
+    {"name": "predict", "op": "PREDICT", "inputs": [{"name": "X", "shape": "[n,d]", "optional": False}],
+     "output": {"form": "rows", "dtype": "F32", "shape": "[n]", "role": "values"}},
+    {"name": "fit_transform", "op": "FIT", "fit_output": "transform",
+     "inputs": [{"name": "X", "shape": "[n,d]", "optional": False}],
+     "output": {"form": "rows", "dtype": "F32", "shape": "[n,k]", "role": "values"}}],
+    "attributes": [{"name": "coef_", "shape": "[d]", "rank": 1, "dtype": "F32"},
+                   {"name": "n_features_in_", "shape": "scalar", "rank": 0, "dtype": "I64"},
+                   {"name": "dispersions_", "shape": "[d]", "rank": 1, "dtype": "F32", "when_word": True},
+                   {"name": "coefs_", "shape": "[l]", "rank": 1, "dtype": "F32", "list": True}]}
+
+
+def _reg_lane(**src):
+    base = {"estimator": "Reg", "fixture": "shared", "fit_method": "fit", "fit_form": "xy", "construct": [],
+            "fit_keywords": [], "makes": [], "refs": [], "grid": []}
+    base.update(src)
+    return {"name": "Reg", "kind": 0, "own": "Reg", "gpu_only": False, "fixture": 0, "fit_form": 0,
+            "before_fit": False, "lines": [], "src": base}
+
+
+def test_a_fit_only_test_judges_its_fitted_attributes_shapes():
+    # the digest is the fitted state: each plainly declared attribute's shape, its extents from the fit's X (d = the
+    # fixture's columns), read in the run as a descriptor (tagged -2); a setting-decided or list attribute is not
+    expects, undecided, why = T._lane_schema_expects(_reg_lane(), {}, {"Reg": REG_MANIFEST}, {}, {"shared": FIXTURE})
+    assert why == "" and sorted(undecided) == ["attribute form", "attribute form"]
+    assert expects == [{"of": "coef_", "shape": [2], "_call": T.VERIFY_CALL_ATTRIBUTES},
+                       {"of": "n_features_in_", "shape": [], "_call": T.VERIFY_CALL_ATTRIBUTES}]
+    lane = _reg_lane()
+    T.schema_expectations([lane], {"fixtures": {"shared": FIXTURE}}, {"estimators": [REG_MANIFEST]})
+    assert lane["schema_entries"] == 2 and lane["schema_attributes"] == 2
+    assert [x for x in lane["lines"] if x.startswith("    lane.expect_calls.")] == [
+        "    lane.expect_calls.append(-2)", "    lane.expect_calls.append(-2)"]
+    assert _forms(lane["lines"]) == [T.EXPECT_SHAPE, T.EXPECT_SHAPE]
+
+
+def test_a_conditional_or_text_attribute_and_a_constructor_entry():
+    # an attribute whose doc declares its presence conditional is not judged (RandomForest's feature_importances_ is
+    # refused at the default settings); a TEXT attribute's extents are any (its run-time extent is its byte count); a
+    # constructor entry ("Reg.from_file": no methods of its own) is judged by the class it constructs
+    reg = dict(REG_MANIFEST, attributes=[
+        {"name": "coef_", "shape": "[d]", "rank": 1, "dtype": "F32"},
+        {"name": "feature_importances_", "shape": "[d]", "rank": 1, "dtype": "F32",
+         "doc": "Impurity importances; present when `fit` was called with `feature_importances=True`."},
+        {"name": "scale_", "shape": "[d]", "rank": 1, "dtype": "F32", "doc": "Per-feature scale; None when `with_std=False`."},
+        {"name": "names_", "shape": "[d]", "rank": 1, "dtype": "text", "doc": "Each column's name."},
+        {"name": "_left_child", "shape": "[d]", "rank": 1, "dtype": "I32", "doc": "Each node's left child (a leaf has none)."}])
+    expects, undecided, why = T._lane_schema_expects(_reg_lane(), {}, {"Reg": reg}, {}, {"shared": FIXTURE})
+    assert why == "" and sorted(undecided) == ["attribute conditional", "attribute conditional"]
+    assert expects == [{"of": "coef_", "shape": [2], "_call": T.VERIFY_CALL_ATTRIBUTES},
+                       {"of": "names_", "shape": [-1], "_call": T.VERIFY_CALL_ATTRIBUTES},
+                       {"of": "_left_child", "shape": [2], "_call": T.VERIFY_CALL_ATTRIBUTES}]
+    made = {"name": "Reg.from_file", "constructs": "Reg", "constructor": "from_file", "methods": [], "attributes": []}
+    lane = _reg_lane(estimator="Reg.from_file", call={"method": "predict", "input": "x"})
+    expects, _undecided, why = T._lane_schema_expects(lane, {}, {"Reg": reg, "Reg.from_file": made}, {},
+                                                      {"shared": FIXTURE})
+    assert why == "" and expects == [{"of": "", "dtype": "F32", "shape": [2], "finite": True}]
+
+
+def test_each_call_of_a_multi_call_test_is_judged_by_its_index():
+    # calls: fit (self: nothing to judge), predict on the fixture's X (rows bound), a function call (not judged here)
+    lane = _reg_lane(calls=[{"method": "fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]},
+                            {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": True},
+                            {"function": "m.kn", "method": ""}])
+    T._FIXTURES.clear()
+    T._FIXTURES.update({"shared": FIXTURE})
+    expects, _undecided, why = T._lane_schema_expects(lane, {}, {"Reg": REG_MANIFEST}, {}, {"shared": FIXTURE})
+    assert why == ""
+    assert expects == [{"of": "", "dtype": "F32", "shape": [2], "finite": True, "_call": 1}]
+    # the lane's own entries (an oracle, judged on the digested call) keep -1, the schema's carry their call
+    lane["lines"] = T.oracle_lines([0.5], 0.0)
+    T.schema_expectations([lane], {"fixtures": {"shared": FIXTURE}}, {"estimators": [REG_MANIFEST]})
+    assert [x for x in lane["lines"] if x.startswith("    lane.expect_calls.")] == [
+        "    lane.expect_calls.append(-1)", "    lane.expect_calls.append(1)", "    lane.expect_calls.append(1)"]
+
+
+def test_a_fit_output_is_judged_as_a_call_output():
+    # fit_transform's output from the lane's own arrays (n bound by X's rows); a dst the lane gives: its dtype and
+    # shape are the caller's, only finite stays
+    arrays = [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [0, 1, 2, 3, 4, 5]}]
+    lane = _reg_lane(fit_method="fit_transform", fit_output={"arrays": arrays})
+    expects, _undecided, why = T._lane_schema_expects(lane, {}, {"Reg": REG_MANIFEST}, {}, {"shared": FIXTURE})
+    assert why == "" and expects == [{"of": "", "dtype": "F32", "finite": True}]
+    dst = _reg_lane(fit_method="fit_transform", fit_output={"arrays": arrays, "dst": {"dtype": "F64", "shape": [3, 2]}})
+    expects, _undecided, _why = T._lane_schema_expects(dst, {}, {"Reg": REG_MANIFEST}, {}, {"shared": FIXTURE})
+    assert expects == [{"of": "", "finite": True}]
+    # a fit with no fit output: its fitted attributes, no extent bound (its own arrays are no fixture)
+    plain = _reg_lane(fit_output={"arrays": arrays})
+    expects, _undecided, _why = T._lane_schema_expects(plain, {}, {"Reg": REG_MANIFEST}, {}, {"shared": FIXTURE})
+    assert {"of": "coef_", "shape": [-1], "_call": T.VERIFY_CALL_ATTRIBUTES} in expects

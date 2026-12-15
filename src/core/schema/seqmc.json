@@ -98,7 +98,7 @@
            {"name": "log_prob", "kind": "scalar", "dtype": "F64", "doc": "The log-likelihood of X (the sum over the sequences)."},
            {"name": "posteriors", "dtype": "F64", "shape": "[n,k]", "doc": "The posterior probability of each state at each observation; the rows of a sequence with zero probability are NaN."}
          ]},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "python_positional": ["lengths"],
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
@@ -242,7 +242,7 @@
            {"name": "log_prob", "kind": "scalar", "dtype": "F64", "doc": "The log-likelihood of X (the sum over the sequences)."},
            {"name": "posteriors", "dtype": "F64", "shape": "[n,k]", "doc": "The posterior probability of each state at each observation; the rows of a sequence with zero probability are NaN."}
          ]},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "python_positional": ["lengths"],
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],

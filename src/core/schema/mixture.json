@@ -212,7 +212,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
         {"name": "bic", "op": "SCORE", "query": 71, "note": "MIXTURE_BIC (mixture/mixture_member.mojo, MEMBER_BLOCK_FAMILY + 7; lane P3-M-MIX): `call.value` = word 1 of the entry's score words (default route) or `gmm_information`'s bic over the option route's score, as the Python door's `_gmm_bic_aic` (old door mixture_public_native_pack). Was query 69 (the three words in one call), c_pending.", "inputs": ["X:F32[n,d]"], "output": "F64"},

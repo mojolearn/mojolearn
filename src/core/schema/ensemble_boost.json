@@ -78,7 +78,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,t]", "doc": "Average of the members' decision functions over their feature subsets; available when the base estimator has decision_function.", "note": "lane w24-audit: ensemble/ensemble_member.mojo `_predict_bag` (scikit-learn 1.9.1 _bagging.py decision_function); the width is the base's (`_outputs`: one column for two classes, presented as shape (n,) as AdaBoost's \"[n,t]\"); a base without one, or THE BATCHED ROUTE's forest, raises scikit-learn's available_if AttributeError (`_bag_no_decision`)"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "_BoostClassifierScore.score (old mojolearn._trees_common): the accuracy of predict, weighted with sample_weight"},
         {"name": "set_estimators", "op": "PREDICT", "query": 40, "admit": "ensemble/ensemble_member.mojo ensemble_member_v2", "python_property_setter": "estimators_", "inputs": [], "params": [
@@ -254,7 +254,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,t]", "note": "the member answers ONE column for two classes (ensemble/ensemble_member.mojo `_outputs_ada`); \"[n,t]\" presents that one column as shape (n,) (core/member_present.mojo `member_present_rank_words`, y is a vector), as origin/main's door did (old door trees_public_boost_door `ada_decision_function`, k == 2 a vector); parity-main G20: was F64[n,c], an (n, 1) matrix"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "_BoostClassifierScore.score (old mojolearn._trees_common)"}
       ],
