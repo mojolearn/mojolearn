@@ -25,23 +25,19 @@ from core.seam_ids_nnrt import (
 # ParallelByteLanguageModelTrainer construction by the meta unit (training/seam_byte_schedule.mojo's split form); the
 # sessions run on training/byte_lm.mojo, which this unit also compiles for byte_lm_native_v1
 from core.seam_ids_nnrt import NNRT_ENTRY_BYTE_LM_SCHEDULE, NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL
-from training.byte_lm_door_run import byte_lm_schedule_v1, byte_lm_schedule_cell_v1
 # lane w58-finish (2026-12-13): the schedule session's destruction, which cannot raise (its own function type and its
 # own seam: core/byte_lm_schedule_cell_words.mojo); asked once per trainer construction, called once per trainer free
 from core.seam_ids_nnrt import SEAM_NNRT_BYTE_SCHEDULE_RELEASE
 from core.byte_lm_schedule_cell_words import ByteScheduleRelease
-from training.byte_lm_door_run import byte_lm_schedule_session_release_v1
-from training.byte_lm_host_session_entry import byte_lm_host_sessions_v1
-from training.byte_lm_host_trainer_dispatch import host_trainer_native_v1
-from training.byte_lm_host_glue_entry import byte_lm_host_glue_v1
-from training.byte_lm_session_entry import byte_lm_sessions_v1
-from training.byte_lm_native_dispatch import byte_lm_native_v1
-from training.byte_lm_glue_entry import byte_lm_glue_v1
-from training.host.native_primitive_dispatch import host_primitive_v1
-from training.native_primitive_dispatch import native_primitive_v1
-from training.host.optimizer_native import optimizer_host_v1
-from training.optimizer_native_gpu import optimizer_gpu_v1
 from training.fn_entry_nn2b import nn2b_fn_entry_v1
+# ONE COLUMN'S FORMS, IMPORTED IN ITS OWN BRANCH. Every entry below but nn2b's has a host form and a GPU form; each is
+# imported inside the `comptime if MEMBER_ROUTE_COLUMN_HOST` branch that names it (function-local, as
+# x_cnn/max_conv_arm.mojo names MAX's conv only in the build that uses it), never at module level. A module-level
+# import is parsed and type-checked on every column whether or not the branch naming it is compiled. Box job
+# cpc1c-0001 (2026-12-15, Linux CPU column): this unit took 350 s for 1.8 MB of code, the lmbyte unit 113 s for 1.9 MB
+# in the same job. The host forms reach 136 modules (45k lines, lmbyte's size); the module-level GPU forms brought
+# the unit to 384 modules (167k lines) that the CPU column never calls. In the nnrt unit before the cut those modules
+# were reached by its other entries anyway, so the cost only showed once this unit stood alone.
 
 
 def _release_address_of(entry: ByteScheduleRelease) -> Int:
@@ -56,40 +52,47 @@ def _release_address_of(entry: ByteScheduleRelease) -> Int:
 def _entry(which: Int) raises -> NativeDescriptorCall:
     """Entry `which` (core/seam_ids_nnrt.mojo NNRT_ENTRY_*) of this unit on its column: the same names
     autograd/seam_nnrt_entries.mojo's and training/seam_byte_schedule.mojo's single forms return."""
-    if which == NNRT_ENTRY_BYTE_LM_SESSIONS:
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            return byte_lm_host_sessions_v1
-        else:
-            return byte_lm_sessions_v1
-    if which == NNRT_ENTRY_BYTE_LM_TRAINER:
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            return host_trainer_native_v1
-        else:
-            return byte_lm_native_v1
-    if which == NNRT_ENTRY_BYTE_LM_GLUE:
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            return byte_lm_host_glue_v1
-        else:
-            return byte_lm_glue_v1
-    if which == NNRT_ENTRY_TRAIN_PRIMITIVE:
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            return host_primitive_v1
-        else:
-            return native_primitive_v1
-    if which == NNRT_ENTRY_OPTIMIZER:
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            return optimizer_host_v1
-        else:
-            return optimizer_gpu_v1
     if which == NNRT_ENTRY_NN2B_FN:
         return nn2b_fn_entry_v1
-    # The cooperative schedule's sessions are GPU byte-LM code (device launches in training/byte_lm_parallel.mojo,
-    # byte_lm_offload.mojo and the pools): they are named on a GPU column only, as training/
-    # cross_vendor_trainer_member.mojo named `byte_lm_schedule_v1` before lane w57-trainer and still asks for them
-    # (`comptime if not MEMBER_ROUTE_COLUMN_HOST`). Named on every column, the host build elaborated the device
-    # kernels: box job cpc1-0002 (2026-12-13, Linux CPU, no GPU target), "target 'unknown' is not supported by this
-    # build", the unit did not build. The host column refuses (split_not_here); it never asks.
-    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        from training.byte_lm_host_session_entry import byte_lm_host_sessions_v1
+        from training.byte_lm_host_trainer_dispatch import host_trainer_native_v1
+        from training.byte_lm_host_glue_entry import byte_lm_host_glue_v1
+        from training.host.native_primitive_dispatch import host_primitive_v1
+        from training.host.optimizer_native import optimizer_host_v1
+        if which == NNRT_ENTRY_BYTE_LM_SESSIONS:
+            return byte_lm_host_sessions_v1
+        if which == NNRT_ENTRY_BYTE_LM_TRAINER:
+            return host_trainer_native_v1
+        if which == NNRT_ENTRY_BYTE_LM_GLUE:
+            return byte_lm_host_glue_v1
+        if which == NNRT_ENTRY_TRAIN_PRIMITIVE:
+            return host_primitive_v1
+        if which == NNRT_ENTRY_OPTIMIZER:
+            return optimizer_host_v1
+        # The cooperative schedule's sessions are GPU byte-LM code (device launches in training/byte_lm_parallel.mojo,
+        # byte_lm_offload.mojo and the pools): they are named on a GPU column only, as training/
+        # cross_vendor_trainer_member.mojo named `byte_lm_schedule_v1` before lane w57-trainer and still asks for them
+        # (`comptime if not MEMBER_ROUTE_COLUMN_HOST`). Named on every column, the host build elaborated the device
+        # kernels: box job cpc1-0002 (2026-12-13, Linux CPU, no GPU target), "target 'unknown' is not supported by
+        # this build", the unit did not build. The host column refuses (split_not_here); it never asks.
+    else:
+        from training.byte_lm_session_entry import byte_lm_sessions_v1
+        from training.byte_lm_native_dispatch import byte_lm_native_v1
+        from training.byte_lm_glue_entry import byte_lm_glue_v1
+        from training.native_primitive_dispatch import native_primitive_v1
+        from training.optimizer_native_gpu import optimizer_gpu_v1
+        from training.byte_lm_door_run import byte_lm_schedule_v1, byte_lm_schedule_cell_v1
+        if which == NNRT_ENTRY_BYTE_LM_SESSIONS:
+            return byte_lm_sessions_v1
+        if which == NNRT_ENTRY_BYTE_LM_TRAINER:
+            return byte_lm_native_v1
+        if which == NNRT_ENTRY_BYTE_LM_GLUE:
+            return byte_lm_glue_v1
+        if which == NNRT_ENTRY_TRAIN_PRIMITIVE:
+            return native_primitive_v1
+        if which == NNRT_ENTRY_OPTIMIZER:
+            return optimizer_gpu_v1
         if which == NNRT_ENTRY_BYTE_LM_SCHEDULE:
             return byte_lm_schedule_v1
         if which == NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL:
@@ -107,6 +110,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             raise split_not_here("nntrain", "seam " + String(seam))
         else:
+            from training.byte_lm_door_run import byte_lm_schedule_session_release_v1
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _release_address_of(
                 byte_lm_schedule_session_release_v1)
     else:

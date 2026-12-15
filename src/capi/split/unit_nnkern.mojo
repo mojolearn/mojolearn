@@ -20,31 +20,32 @@ from core.split_unit import (
 )
 from core.split_unit_names import SPLIT_UNIT_NNKERN
 from core.seam_ids_nnrt import SEAM_NNRT_ENTRY, NNRT_ENTRY_XSEQ_GLUE, NNRT_ENTRY_XCNN, NNRT_ENTRY_MAMBA_STATE
-from sequence.xseq_glue_host import x_sequence_glue_host_v1
-from sequence.xseq_glue_device import x_sequence_glue_device_v1
-from x_cnn.host.entry_runs_host import x_cnn_host_entry_v1
-from x_cnn.entry_runs import x_cnn_entry_v1
-from mamba.host.native_block_dispatch import mamba_host_state_v1
-from mamba.native_state_dispatch import mamba_state_v1
 
 
 def _entry(which: Int) raises -> NativeDescriptorCall:
     """Entry `which` (core/seam_ids_nnrt.mojo NNRT_ENTRY_*) of this unit on its column: the same names
     autograd/seam_nnrt_entries.mojo's single form returns."""
-    if which == NNRT_ENTRY_XSEQ_GLUE:
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
+    # Each column's forms are imported inside its own branch, never at module level (capi/split/unit_nntrain.mojo says
+    # why and what it cost): the three device forms reach 90 modules (39k lines) the host forms do not.
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        from sequence.xseq_glue_host import x_sequence_glue_host_v1
+        from x_cnn.host.entry_runs_host import x_cnn_host_entry_v1
+        from mamba.host.native_block_dispatch import mamba_host_state_v1
+        if which == NNRT_ENTRY_XSEQ_GLUE:
             return x_sequence_glue_host_v1
-        else:
-            return x_sequence_glue_device_v1
-    if which == NNRT_ENTRY_XCNN:
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
+        if which == NNRT_ENTRY_XCNN:
             return x_cnn_host_entry_v1
-        else:
-            return x_cnn_entry_v1
-    if which == NNRT_ENTRY_MAMBA_STATE:
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
+        if which == NNRT_ENTRY_MAMBA_STATE:
             return mamba_host_state_v1
-        else:
+    else:
+        from sequence.xseq_glue_device import x_sequence_glue_device_v1
+        from x_cnn.entry_runs import x_cnn_entry_v1
+        from mamba.native_state_dispatch import mamba_state_v1
+        if which == NNRT_ENTRY_XSEQ_GLUE:
+            return x_sequence_glue_device_v1
+        if which == NNRT_ENTRY_XCNN:
+            return x_cnn_entry_v1
+        if which == NNRT_ENTRY_MAMBA_STATE:
             return mamba_state_v1
     raise split_not_here("nnkern", "entry " + String(which))
 
