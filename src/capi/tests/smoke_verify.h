@@ -10,10 +10,13 @@
  *     and a float64 lane on the Apple GPU column (no float64 there).
  *     Each row is printed in the form tools/ops/gen_verify_table.py --record reads:
  *       capi_smoke: verify column device <d> vendor <v> mode <m> schema <hash>
- *       capi_smoke: verify lane <name> kind <k> outcome <word> digest <hex|-> expected <hex|->
+ *       capi_smoke: verify lane <name> kind <k> outcome <word> digest <hex|-> expected <hex|-> [ms <t>] answer <word>
+ *   THE ANSWER (2026-12-14): every row's answer (the lane's outputs against its case's stated expectations, judged in
+ *     the same fit): NO LANE ANSWERS WRONG, in any mode; a lane that reached a digest left none unjudged.
  *   THE SAME BITS TWICE: one lane run alone gives the digest the whole run gave it (the parallel split decides nothing).
  *   IT CAN FAIL: MinMaxScaler with MOJOLEARN_VERIFY_FLAG_TAMPER (its fixture's X[0] one ULP away: data_min_ moves) reports
- *     DIFFERS; the same lane without the flag does not.
+ *     DIFFERS; the same lane without the flag does not. And with MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER (its first stated
+ *     expectation moved) a lane of each expectation form answers WRONG with its digest unchanged (verify_tamper_answer).
  *   REFUSALS: an unknown lane name (mojolearn_verify_find), a lane outside 0 .. count - 1 (mojolearn_verify_name and _run),
  *     an unknown flag, NULL results; a fast library refuses the run in its words.
  *   COVERAGE (mojolearn_verify_coverage): one row per estimator and function of the library; the four counts printed
@@ -97,7 +100,22 @@ typedef struct {
     /* lane fixtures-fast round 2: each lane's wall time in nanoseconds (field "ns"; NULL from a library without it) */
     int64_t *ns;
     int64_t n_ns;
+    /* 2026-12-14: each lane's ANSWER (MOJOLEARN_VERIFY_ANSWER_*: the same fit's outputs against the expectations its
+       case states) and the first expectation that does not hold */
+    int64_t *answer;
+    char *answer_text;
+    int64_t answer_text_bytes;
 } verify_report;
+
+static const char *verify_answer_word(int64_t answer) {
+    switch (answer) {
+    case MOJOLEARN_VERIFY_ANSWER_NONE: return "none";
+    case MOJOLEARN_VERIFY_ANSWER_CORRECT: return "correct";
+    case MOJOLEARN_VERIFY_ANSWER_WRONG: return "wrong";
+    case MOJOLEARN_VERIFY_ANSWER_UNJUDGED: return "unjudged";
+    default: return "unknown";
+    }
+}
 
 static int verify_report_read(int64_t result, verify_report *r) {
     int64_t n_lane = 0, n_kind = 0, n_outcome = 0, n_digest = 0, n_expected = 0, n_text = 0;
@@ -121,6 +139,14 @@ static int verify_report_read(int64_t result, verify_report *r) {
         free(r->ns);
         r->ns = NULL;
     }
+    /* 2026-12-14: the answer is part of the verdict, so its two fields are required, one row a lane */
+    int64_t n_answer = 0, n_answer_text = 0;
+    r->answer = verify_ints(result, "answer", &n_answer);
+    r->answer_text = verify_text(result, "answer_text", &n_answer_text, &r->answer_text_bytes);
+    CHECK(r->answer != NULL && r->answer_text != NULL && n_answer == n_lane && n_answer_text == n_lane,
+          "the verify report's answer fields: %lld and %lld rows for %lld lanes (%s)", (long long)n_answer,
+          (long long)n_answer_text, (long long)n_lane, last_error());
+    whole = whole && r->answer != NULL && r->answer_text != NULL && n_answer == n_lane && n_answer_text == n_lane;
     return whole;
 }
 
@@ -137,12 +163,18 @@ static void verify_report_free(verify_report *r) {
     free(r->kind);
     free(r->outcome);
     free(r->ns);
+    free(r->answer);
+    free(r->answer_text);
 }
 
-/* one lane run alone (flags 0 or TAMPER): its outcome and digest (65 bytes); 1 when the run answered one row */
-static int verify_one(int64_t lane, int64_t flags, int64_t *outcome, char *digest, char *text, size_t text_cap) {
+/* one lane run alone (flags 0, TAMPER or TAMPER_ANSWER): its outcome, digest (65 bytes) and, when `answer` is not NULL,
+   its MOJOLEARN_VERIFY_ANSWER_* (the answer's words replace `text` when the answer is WRONG); 1 when the run answered
+   one row */
+static int verify_one_answer(int64_t lane, int64_t flags, int64_t *outcome, char *digest, char *text, size_t text_cap,
+                             int64_t *answer) {
     int64_t result = 0;
     *outcome = -1;
+    if (answer) *answer = -1;
     digest[0] = text[0] = '\0';
     OK(mojolearn_verify_run(lane, flags, &result));
     if (result == 0) return 0;
@@ -155,10 +187,21 @@ static int verify_one(int64_t lane, int64_t flags, int64_t *outcome, char *diges
         digest[64] = '\0';
         strncpy(text, verify_text_at(r.text, r.text_bytes, 0), text_cap - 1);
         text[text_cap - 1] = '\0';
+        if (answer) {
+            *answer = r.answer[0];
+            if (r.answer[0] == MOJOLEARN_VERIFY_ANSWER_WRONG) {
+                strncpy(text, verify_text_at(r.answer_text, r.answer_text_bytes, 0), text_cap - 1);
+                text[text_cap - 1] = '\0';
+            }
+        }
     }
     verify_report_free(&r);
     OK(mojolearn_result_free(result));
     return got;
+}
+
+static int verify_one(int64_t lane, int64_t flags, int64_t *outcome, char *digest, char *text, size_t text_cap) {
+    return verify_one_answer(lane, flags, outcome, digest, text, text_cap, NULL);
 }
 
 /* lane w6-core: THE STRICT WORD. MOJOLEARN_VERIFY_STRICT=1 (set by the release run, tools/ops/capi_release_build_job.sh,
@@ -210,6 +253,7 @@ static void verify_every_lane(void) {
     }
     CHECK(r.n == count, "the verify report has %lld rows for %lld lanes", (long long)r.n, (long long)count);
     int64_t tally[5] = {0, 0, 0, 0, 0};
+    int64_t answers[4] = {0, 0, 0, 0};  /* MOJOLEARN_VERIFY_ANSWER_*: none, correct, wrong, unjudged */
     double total_ms = 0.0, slowest_ms = -1.0;
     int64_t slowest = -1;
     for (int64_t i = 0; i < r.n; i++) {
@@ -219,6 +263,8 @@ static void verify_every_lane(void) {
         const char *text = verify_text_at(r.text, r.text_bytes, i);
         int64_t outcome = r.outcome[i];
         if (outcome >= 0 && outcome < 5) tally[outcome]++;
+        int64_t answer = r.answer[i];
+        if (answer >= 0 && answer < 4) answers[answer]++;
         /* the row's name and kind are the lane's (mojolearn_verify_name) */
         char name[512];
         int64_t length = 0, kind = -1;
@@ -234,13 +280,25 @@ static void verify_every_lane(void) {
                 slowest_ms = ms;
                 slowest = i;
             }
-            printf("capi_smoke: verify lane %s kind %lld outcome %s digest %s expected %s ms %.3f\n", lane,
+            printf("capi_smoke: verify lane %s kind %lld outcome %s digest %s expected %s ms %.3f answer %s\n", lane,
                    (long long)r.kind[i], verify_outcome_word(outcome), digest[0] ? digest : "-",
-                   expected[0] ? expected : "-", ms);
+                   expected[0] ? expected : "-", ms, verify_answer_word(answer));
         } else {
-            printf("capi_smoke: verify lane %s kind %lld outcome %s digest %s expected %s\n", lane, (long long)r.kind[i],
-                   verify_outcome_word(outcome), digest[0] ? digest : "-", expected[0] ? expected : "-");
+            printf("capi_smoke: verify lane %s kind %lld outcome %s digest %s expected %s answer %s\n", lane,
+                   (long long)r.kind[i], verify_outcome_word(outcome), digest[0] ? digest : "-",
+                   expected[0] ? expected : "-", verify_answer_word(answer));
         }
+        /* 2026-12-14: THE ANSWER, judged in the lane's one fit against the expectations its case states: a WRONG answer
+           fails in every mode (strict or not: it is no stale reference, it is a wrong result), whatever the digest */
+        CHECK(answer != MOJOLEARN_VERIFY_ANSWER_WRONG, "verify lane %s answer WRONG: %s", lane,
+              verify_text_at(r.answer_text, r.answer_text_bytes, i));
+        CHECK(answer >= MOJOLEARN_VERIFY_ANSWER_NONE && answer <= MOJOLEARN_VERIFY_ANSWER_UNJUDGED,
+              "verify lane %s answer %lld is no MOJOLEARN_VERIFY_ANSWER_*", lane, (long long)answer);
+        /* an untampered lane that ran to a digest has judged what it states (the core makes an unreached check WRONG) */
+        if (outcome == MOJOLEARN_VERIFY_OUTCOME_MATCHED || outcome == MOJOLEARN_VERIFY_OUTCOME_OWED
+            || outcome == MOJOLEARN_VERIFY_OUTCOME_DIFFERS)
+            CHECK(answer != MOJOLEARN_VERIFY_ANSWER_UNJUDGED, "verify lane %s reached a digest and left its answer "
+                  "unjudged", lane);
         /* lane w6-core (AGENTS.md "RELEASE-ONLY WORK": a stale reference in a round is RECORD OWED, never a red): a lane
            that DIFFERS fails the part only under MOJOLEARN_VERIFY_STRICT=1 (the release run and the verify smoke set it;
            the Lean "verify and coverage" test reads the same word); otherwise it is counted and named as record owed
@@ -267,6 +325,10 @@ static void verify_every_lane(void) {
     printf("capi_smoke: verify %lld lanes: %lld matched, %lld differ, %lld owed, %lld refused, %lld not on this column\n",
            (long long)r.n, (long long)tally[0], (long long)tally[1], (long long)tally[2], (long long)tally[3],
            (long long)tally[4]);
+    printf("capi_smoke: verify answers: %lld correct, %lld wrong, %lld state no expectation (digest only), %lld not "
+           "judged\n", (long long)answers[MOJOLEARN_VERIFY_ANSWER_CORRECT],
+           (long long)answers[MOJOLEARN_VERIFY_ANSWER_WRONG], (long long)answers[MOJOLEARN_VERIFY_ANSWER_NONE],
+           (long long)answers[MOJOLEARN_VERIFY_ANSWER_UNJUDGED]);
     if (slowest >= 0)
         printf("capi_smoke: verify time %.3f ms over %lld lanes (each lane's own clock; the parallel run's wall time is "
                "less), slowest %s %.3f ms\n", total_ms, (long long)r.n, verify_text_at(r.lane, r.lane_bytes, slowest),
@@ -341,6 +403,41 @@ static void verify_tamper(void) {
            "reference, so the outcome proves nothing");
 }
 
+/* 2026-12-14: THE ANSWER CAN FAIL. Every vendor returning the same wrong answer would pass a digest check alone, so a
+   lane's outputs are also judged against the expectations its conformance case states, in the same fit. For one lane
+   of each expectation form (a function's stated values: metrics.r2_score, scikit-learn's docstring 0.94860813...; the
+   old analytic oracle: distributed.analytic_sgd; a refusal's words: identity.metadata-set-params.unknown-refused) the
+   untampered run's answer is CORRECT, and with MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER (its first expectation moved, no
+   input moved) the answer is WRONG while the digest is the untampered one: the answer is judged apart from the bits. */
+static void verify_tamper_answer(void) {
+    static const char *const lanes[] = {"metrics.r2_score", "distributed.analytic_sgd",
+                                        "identity.metadata-set-params.unknown-refused"};
+    for (size_t k = 0; k < sizeof lanes / sizeof lanes[0]; k++) {
+        int64_t lane = -1, outcome = -1, moved_outcome = -1, answer = -1, moved_answer = -1;
+        char digest[65], moved[65], text[512], moved_text[512];
+        OK(mojolearn_verify_find(lanes[k], &lane));
+        if (lane < 0) continue;
+        if (!verify_one_answer(lane, 0, &outcome, digest, text, sizeof text, &answer)) continue;
+        if (outcome == MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN) {
+            printf("capi_smoke: verify tamper answer %s: not on this column\n", lanes[k]);
+            continue;
+        }
+        CHECK(answer == MOJOLEARN_VERIFY_ANSWER_CORRECT, "verify lane %s untampered: answer %s (%s): its stated "
+              "expectations do not hold", lanes[k], verify_answer_word(answer), text);
+        if (!verify_one_answer(lane, MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER, &moved_outcome, moved, moved_text,
+                               sizeof moved_text, &moved_answer))
+            continue;
+        CHECK(moved_answer == MOJOLEARN_VERIFY_ANSWER_WRONG, "verify lane %s with its first expectation moved: answer "
+              "%s: the answer check cannot fail", lanes[k], verify_answer_word(moved_answer));
+        CHECK(moved_outcome == outcome && !strcmp(moved, digest), "verify lane %s with its first expectation moved: "
+              "outcome %s digest %s, untampered %s digest %s: the answer tamper moved the bits", lanes[k],
+              verify_outcome_word(moved_outcome), moved, verify_outcome_word(outcome), digest);
+        printf("capi_smoke: verify tamper answer %s: untampered %s, expectation moved %s, digest %s (%s)\n", lanes[k],
+               verify_answer_word(answer), verify_answer_word(moved_answer),
+               !strcmp(moved, digest) ? "unchanged" : "MOVED", moved_text);
+    }
+}
+
 static void verify_refusals(void) {
     int64_t lane = -1, result = 0, length = 0, kind = -1;
     char name[64];
@@ -353,9 +450,14 @@ static void verify_refusals(void) {
     REFUSED(mojolearn_verify_name(-1, name, (int64_t)sizeof name, &length, &kind), "a negative verify lane");
     REFUSED(mojolearn_verify_run(count, 0, &result), "a verify run of a lane past the end");
     /* audit verify-parts (2026-12-09): 2 is the core's activity-record flag (core/verify_types.mojo VERIFY_FLAG_ACTIVITY), a
-       KNOWN flag, so it was accepted; the unknown flag is the first bit above VERIFY_FLAGS_KNOWN (3): 4, and a negative word */
-    REFUSED(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, 4, &result), "a verify run with an unknown flag");
-    CHECK(strstr(last_error(), "the known bits are 3") != NULL, "unknown flag words: %s", last_error());
+       KNOWN flag, so it was accepted; the unknown flag is the first bit above VERIFY_FLAGS_KNOWN (2026-12-14: 7, with
+       MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER 4): 8, and a negative word */
+    REFUSED(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, 8, &result), "a verify run with an unknown flag");
+    CHECK(strstr(last_error(), "the known bits are 7") != NULL, "unknown flag words: %s", last_error());
+    /* the input tamper and the answer tamper are two runs: both at once is refused in words */
+    REFUSED(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, MOJOLEARN_VERIFY_FLAG_TAMPER | MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER,
+                                 &result), "a verify run with both tampers");
+    CHECK(strstr(last_error(), "are two runs") != NULL, "both tampers' words: %s", last_error());
     REFUSED(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, -1, &result), "a verify run with a negative flag word");
     REFUSED(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, 0, NULL), "a verify run with a NULL result");
     REFUSED(mojolearn_verify_coverage(NULL), "a coverage listing with a NULL result");
@@ -522,6 +624,12 @@ static void verify_units_lanes(const char *units) {
           "%.400s", units, text);
     CHECK(refused == 0, "verify units %s: %lld lanes were refused", units, (long long)refused);
     CHECK(unstable == 0, "verify units %s: %lld lanes gave two digests", units, (long long)unstable);
+    /* 2026-12-14: the answers (the evidence document's counts): a wrong answer fails in every mode */
+    int64_t wrong = verify_answer_int(text, "answer_wrong"), correct = verify_answer_int(text, "answer_correct");
+    CHECK(wrong == 0 && correct >= 0, "verify units %s: %lld lanes answer WRONG (%lld correct): %.400s", units,
+          (long long)wrong, (long long)correct, text);
+    printf("capi_smoke: verify units %s answers: %lld correct, %lld wrong\n", units, (long long)correct,
+           (long long)wrong);
     if (verify_strict())
         CHECK(differs == 0, "verify units %s: %lld lanes DIFFER from their references", units, (long long)differs);
     else if (differs > 0)
@@ -564,6 +672,7 @@ static void smoke_verify(void) {
             printf("capi_smoke: verify scope none: no lane run (the tamper check below still runs)\n");
     }
     verify_tamper();
+    verify_tamper_answer();  /* 2026-12-14: a moved expectation makes the answer WRONG, the bits unchanged */
 }
 
 #endif /* MOJOLEARN_SMOKE_VERIFY_H */
