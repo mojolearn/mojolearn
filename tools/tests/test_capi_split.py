@@ -264,3 +264,90 @@ def test_the_key_reads_modules_as_raw_bytes(tmp_path):
     first = cs._closure_digest(tmp_path, "m.mojo")
     (tmp_path / "m.mojo").write_text('"""phi\'\'\' = 1."""\ncomptime T = """\nx \'\'\'\n# row two\n"""\n')
     assert cs._closure_digest(tmp_path, "m.mojo") != first
+
+
+# ---- THE BUILD STEPS ARE KEYED WITHOUT THEIR COMMENTS (2026-12-15): a comment-only edit keeps the key, any code edit
+# moves it
+
+def _same(rel, a, b):
+    return cs.key_file_bytes(rel, a) == cs.key_file_bytes(rel, b)
+
+
+def test_a_python_step_is_keyed_without_its_comments_and_blank_lines():
+    base = b'"""Doc."""\nimport os\n\nX = 1  # one\n\n\ndef f():\n    # inside\n    return "# kept"\n'
+    assert cs.key_file_bytes("t.py", base).startswith(b"mojolearn.key-code.v1 python\n")
+    assert _same("t.py", base, base.replace(b"# one", b"# another comment"))
+    assert _same("t.py", base, base.replace(b"    # inside\n", b"    # inside\n    # and more\n\n"))
+    assert _same("t.py", base, base.replace(b"X = 1  # one", b"X = 1"))
+    assert _same("t.py", base, b"\n\n" + base + b"\n# a last comment\n")
+    # a one-character code edit, a string's `#`, the docstring, a blank line inside a string: the key moves
+    assert not _same("t.py", base, base.replace(b"X = 1", b"X = 2"))
+    assert not _same("t.py", base, base.replace(b'"# kept"', b'"# kepT"'))
+    assert not _same("t.py", base, base.replace(b"Doc.", b"Doc!"))
+    s = b'T = """a\n\n# data\nb"""\n'
+    assert not _same("t.py", s, s.replace(b"\n\n# data", b"\n# data"))
+    assert not _same("t.py", s, s.replace(b"# data", b"# date"))
+    # indentation is code
+    assert not _same("t.py", base, base.replace(b'    return "# kept"', b'    if 1:\n        return "# kept"'))
+    # the coding line decides how the file is read: kept
+    assert not _same("t.py", b"# -*- coding: latin-1 -*-\nX = 1\n", b"# -*- coding: utf-8 -*-\nX = 1\n")
+    # a file the tokenizer refuses is keyed raw
+    bad = b"def f(:\n    return 1\n"
+    assert cs.key_file_bytes("t.py", bad) == bad
+
+
+def test_a_shell_step_is_keyed_without_its_whole_line_comments_outside_data():
+    base = (b"#!/bin/bash\n# a note\nset -u\n\nsplit=0  # inline stays\nn=${#arr[@]}\ngrep -q x <<< \"$s\"\n"
+            b"python3 - <<'PY'\n# a body line\n\nprint(1)\nPY\necho \"one\n# inside a string\ntwo\"\n"
+            b"cmd a \\\n# after a continuation\n    b\ncat <<-EOF\n\t# tab body\n\tEOF\necho done\n")
+    assert cs.key_file_bytes("t.sh", base).startswith(b"mojolearn.key-code.v1 shell\n")
+    assert _same("t.sh", base, base.replace(b"# a note\n", b"# another note\n#\n\n   # indented\n"))
+    assert _same("t.sh", base, base + b"# a last comment\n\n")
+    # a one-character code edit: the key moves
+    assert not _same("t.sh", base, base.replace(b"split=0", b"split=1"))
+    assert not _same("t.sh", base, base.replace(b"arr[@]", b"arb[@]"))
+    # an inline comment is never touched (it can be inside a string)
+    assert not _same("t.sh", base, base.replace(b"# inline stays", b"# inline moves"))
+    # here-document bodies (<<'PY', <<-EOF), a string across lines and the line after a continuation are data
+    for line in (b"# a body line", b"# inside a string", b"# after a continuation", b"\t# tab body"):
+        assert not _same("t.sh", base, base.replace(line, line + b"!")), line
+    assert not _same("t.sh", base, base.replace(b"'PY'\n# a body line\n\n", b"'PY'\n# a body line\n"))
+    # a here-string is no here-document: the comment after it is a comment
+    assert _same("t.sh", b"grep x <<< \"$y\"\n# c1\necho z\n", b"grep x <<< \"$y\"\n# c2\necho z\n")
+    # what the scan does not read: the whole file raw
+    for raw in (b"x=`date`\n# c\n", b"echo \"open\n# c\n", b"cat <<$X\n# c\n$X\n", b"cat <<EOF\n# c\n"):
+        assert cs.key_file_bytes("t.sh", raw) == raw, raw
+
+
+def test_the_real_build_steps_are_read_without_their_comments():
+    for rel, comment, code in (
+            ("tools/ops/capi_build.sh", (b"\n# --split [--split-args", b"\n# --SPLIT [--split-args"),
+             (b"\nsplit=0\n", b"\nsplit=1\n")),
+            ("tools/ops/capi_split.py", (b"# THE BUILD STEPS ARE KEYED WITHOUT THEIR COMMENTS",
+                                         b"# the build steps are keyed without their comments"),
+             (b"SPLIT_UNIT_SLOTS = 32", b"SPLIT_UNIT_SLOTS = 33"))):
+        data = (cs.REPO / rel).read_bytes()
+        assert comment[0] in data and data.count(code[0]) == 1, rel
+        assert cs.key_file_bytes(rel, data).startswith(b"mojolearn.key-code.v1 "), rel  # read, not keyed raw
+        assert _same(rel, data, data.replace(comment[0], comment[1])), rel
+        assert _same(rel, data, data + b"\n# a comment at the end\n\n"), rel
+        assert not _same(rel, data, data.replace(code[0], code[1])), rel
+
+
+def test_the_library_build_key_moves_with_a_code_edit_of_a_build_step_and_not_with_a_comment(tmp_path, monkeypatch):
+    import shutil
+    import core_reach
+    for rel in cs.KEY_TOOLCHAIN + cs.KEY_BUILD:
+        if (cs.REPO / rel).is_file():
+            (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(cs.REPO / rel, tmp_path / rel)
+    monkeypatch.setattr(core_reach, "REPO", tmp_path)
+    monkeypatch.setattr(cs, "_cc_identity", lambda: "cc 1")
+    flags = ["--target-cpu", "x86-64-v3"]
+    base = core_reach.build_common("host", "identical", flags)
+    script = tmp_path / "tools/ops/capi_build.sh"
+    text = script.read_bytes()
+    script.write_bytes(text.replace(b"\n# --split [--split-args", b"\n# --SPLIT [--split-args") + b"\n# more\n")
+    assert core_reach.build_common("host", "identical", flags) == base
+    script.write_bytes(text.replace(b"\nsplit=0\n", b"\nsplit=1\n"))
+    assert core_reach.build_common("host", "identical", flags) != base
