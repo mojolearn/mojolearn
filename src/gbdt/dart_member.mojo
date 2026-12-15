@@ -1121,10 +1121,11 @@ def _member(operation: Int, address: Int) raises -> Int:
             call[].out_dtype = MEMBER_F64
         else:
             call[].out_cols = 1
-            # predict: int32 codes; a regressor writes float64 or float32
-            # (`_predict`): float32 is said, the type callers place.
+            # predict: int32 codes; a regressor writes float64 or float32 (`_predict`): float64 is said, the dtype it
+            # computes in and LightGBM's predict answers (schema dart.json "F64[n]"; written straight from `_raw`, no
+            # narrowing copy). A caller's float32 buffer is still narrowed into
             if call[].flags == MEMBER_OP_PREDICT:
-                call[].out_dtype = MEMBER_I32 if classifier else MEMBER_F32
+                call[].out_dtype = MEMBER_I32 if classifier else MEMBER_F64
         return 0
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if call[].row_index.rows > 0 and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
