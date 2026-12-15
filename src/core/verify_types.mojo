@@ -50,7 +50,16 @@ comptime VERIFY_EXPECT_TEXT = 4      # a TEXT field's exact value (its bytes up 
 comptime VERIFY_EXPECT_CONTAINS = 8  # a TEXT field holding the text (its NULs read as newlines)
 comptime VERIFY_EXPECT_DTYPE = 16    # the field's MOJOLEARN_DTYPE_* (a visible scalar's is never judged: it is read as
                                      # float64, as capi/tests/function_smoke.c reads it)
-comptime VERIFY_EXPECT_SHAPE = 32    # the field's rank and extents
+comptime VERIFY_EXPECT_SHAPE = 32    # the field's rank and extents (an extent stated -1: any, a member case's
+                                     # "shape_any")
+#: the member cases' checks a joined estimator lane carries (capi/tests/member_cases_run.h `mc_expect`, the same rule):
+#: every element finite; every element in [lo, hi] (its two stated values); each row's sum within the tolerance of the
+#: one stated value (a rank-2 field's rows, else the whole field one row); every element within the tolerance of one of
+#: the stated values. An entry of no form bit is the member cases' "answered": the output exists by name.
+comptime VERIFY_EXPECT_FINITE = 64
+comptime VERIFY_EXPECT_RANGE = 128
+comptime VERIFY_EXPECT_ROWS_SUM = 256
+comptime VERIFY_EXPECT_IN_SET = 512
 #: lane core-verify-commands: the most a selected run repeats each lane (the old `--repeats`; two already catch a lane
 #: that moves on this box)
 comptime VERIFY_REPEATS_MAX = 8
