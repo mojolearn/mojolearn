@@ -1401,7 +1401,8 @@ _ATTRIBUTE_UNJUDGED = ("when_word", "none", "none_sentinel", "none_negative", "r
 _ATTRIBUTE_CONDITIONAL_RE = re.compile(
     r"\bNone\b|(?i:\bpresent (?:only )?(?:when|with|after|if|for|once)\b|\bonly (?:when|if|after|with|for|once)\b"
     r"|\bempty (?:when|with|for|unless|if|before|after|without|while|otherwise)\b|\babsent\b|\bset by\b"
-    r"|\((?:with|without) `|\bthe last (?:backward|forward|search|step)\b)|\ban? [A-Z][A-Za-z]* has none\b")
+    r"|\((?:with|without) `|\bthe last (?:backward|forward|search|step)\b"
+    r"|\b(?:does|do) not (?:compute|keep|store|set|hold)\b)|\ban? [A-Z][A-Za-z]* has none\b")
 
 
 def _attribute_expects(lane, src, e, fixtures):
