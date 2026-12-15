@@ -157,11 +157,16 @@ end
 mkdir(dst);
 files = dir(libdir);
 kept = 0;
-for k = 1:numel(files)   % (the archive's lib/ files)
-    if files(k).isdir || any(strcmp(files(k).name, leave))
+for k = 1:numel(files)   % (the archive's lib/ entries)
+    name = files(k).name;
+    if any(strcmp(name, {'.', '..'})) || any(strcmp(name, leave))
         continue;
     end
-    copy_or_fail(fullfile(libdir, files(k).name), dst);
+    if files(k).isdir
+        copy_or_fail(fullfile(libdir, name), fullfile(dst, name));   % (a subdirectory of lib/, whole)
+    else
+        copy_or_fail(fullfile(libdir, name), dst);
+    end
     kept = kept + 1;
 end
 cpu = columns(cellfun(@(c) strcmp(c.vendor, 'cpu'), columns));
