@@ -696,7 +696,50 @@ class Release:
         if "fast" in modes:
             cmd += ["--import-column", "mojolearn_core_metal_fast"]
         run(cmd, self.rel / "logs" / "smoke-macos.log")
-        return "Apple column verified (%s); macOS wheel installed and smoked (%s)" % (column, out)
+        return "Apple column verified (%s); macOS wheel installed and smoked (%s); %s" % (column, out,
+                                                                                         self.release_brew())
+
+    def macos_artifacts(self):
+        """The sha256 of the release's dist/macos/SHA256SUMS (the macOS wheel build-macos packed), "" before it exists:
+        the artifacts the brew row must be of (verdict_table.install_gate, THE BREW ROW)."""
+        sums = self.dist("macos") / "SHA256SUMS"
+        return sha256(sums) if sums.is_file() else ""
+
+    def release_brew(self):
+        """THE BREW ROW of the release (docs/release/HOMEBREW.md; tools/ops/verdict_table.py write_brew), on this Mac,
+        once: tools/ops/install_checks.sh brew over the macOS wheel build-macos packed (dist/macos) and its native
+        archive (native/macos): the Homebrew formula generated for that archive, tapped from a local directory,
+        `brew install` and `brew test` (the formula's own C program against the installed header and library). The
+        Linux build states brew "not on this machine"; its row is this one. Written at the frozen commit, of these
+        wheels; a red brew FAILS the step with its SUMMARY line."""
+        want = self.macos_artifacts()
+        native = self.native("macos")
+        if not want or not (native / "NATIVE-SHA256SUMS").is_file():
+            raise Failed("the brew install check needs the macOS wheel and its native archive (build-macos): %s, %s"
+                         % (self.dist("macos") / "SHA256SUMS", native / "NATIVE-SHA256SUMS"))
+        if git("rev-parse", "HEAD") != self.commit:
+            raise Failed("the checkout is at %s, not the frozen %s: the brew row is written at the frozen commit" % (
+                git("rev-parse", "HEAD")[:12], self.commit[:12]))
+        run_dir = self.rel / "brew-check"
+        if run_dir.exists():
+            shutil.rmtree(run_dir)
+        rc = run(["bash", "tools/ops/install_checks.sh", "brew"], self.rel / "logs" / "brew-check.log",
+                 env=dict(os.environ, MOJOLEARN_RESULTS_DIR=str(run_dir), INSTALL_DIST=str(self.dist("macos")),
+                          INSTALL_NATIVE=str(native), INSTALL_PYTHON=PY,
+                          AT_TOOLCHAINS=str(self.rel / "toolchains")), check=False)
+        summary = run_dir / "SUMMARY.md"
+        lines = summary.read_text(errors="replace").splitlines() if summary.is_file() else []
+        if rc != 0:
+            raise Failed("the brew install check (tools/ops/install_checks.sh brew) exited %d: %s (%s)" % (
+                rc, " | ".join(ln for ln in lines if ln.startswith(("- brew", "result:"))) or "no SUMMARY.md",
+                self.rel / "logs" / "brew-check.log"))
+        if VT.install_artifacts(run_dir) != want:
+            raise Failed("the brew install check installed other wheels (%s) than the release's dist/macos/SHA256SUMS "
+                         "(%s)" % (VT.install_artifacts(run_dir)[:12] or "none", want[:12]))
+        rc, written = VT.write_brew(ROOT, run_dir, job="laptop")
+        if rc != 0:
+            raise Failed("the brew row (%s): %s" % (run_dir, written))
+        return "brew install check green (%s/%s)" % (LATEST_DIR, VT.INSTALL_TABLE)
 
     @property
     def record_all(self):
@@ -1003,8 +1046,10 @@ class Release:
         # languages' forms rows, every unit's verify on the CPU and the admitted columns cpu, metal, cuda, ptx and hip
         # passed, and each language's install check of this release's package executed at the frozen commit over these
         # very wheels (verdict_table.install_gate with the digest of dist/linux/SHA256SUMS; AGENTS.md part 2 "One
-        # install check per language at the release"; build-linux wrote the rows). No waiver.
-        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS), install=self.linux_artifacts())
+        # install check per language at the release"; build-linux wrote the rows), and the brew row of the macOS wheel
+        # (the digest of dist/macos/SHA256SUMS; smoke-macos wrote it). No waiver.
+        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS), install=self.linux_artifacts(),
+                                       brew=self.macos_artifacts())
         if not ok:
             raise Failed("the release gate blocks publication (%s/verdicts.tsv; %d items): %s" % (
                 LATEST_DIR, len(problems), "; ".join(problems[:15])

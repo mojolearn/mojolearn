@@ -881,11 +881,11 @@ def _install_run(path: Path, rc=None, artifacts=ARTIFACTS, commit=None) -> Path:
     detail/ of every green language, artifacts.sha256 (ARTIFACTS; None: not written) and commit (COMMIT, the checkout
     the box ran; None: not written)."""
     run = _forms_run(path, rc)
-    # (the brew row, VT.BREW, beside the languages: tools/ops/install_checks.sh unit_brew)
-    (run / "rc" / VT.BREW).write_text(((rc or {}).get(VT.BREW, "0")) + "\n")
-    (run / "seconds" / VT.BREW).write_text("12\n")
-    (run / "logs" / f"{VT.BREW}.log").write_text("brew: install, test\nAPI_TOKEN=s\n")
-    for a in VT.INSTALL_UNITS:
+    # (brew on the Linux run: not on this machine, its rc word `elsewhere`; THE BREW ROW is the Mac's, _brew_run)
+    (run / "rc" / VT.BREW).write_text("elsewhere\n")
+    (run / "seconds" / VT.BREW).write_text("0\n")
+    (run / "logs" / f"{VT.BREW}.log").write_text("INSTALL_CHECK not on this machine: brew's row is the Mac's\n")
+    for a in CT.FORMS_ADAPTERS:
         (run / "detail").mkdir(parents=True, exist_ok=True)
         if (rc or {}).get(a, "0") == "0":
             (run / "detail" / a).write_text(f"version 0.9.2, schema hash 7, vendor cpu;\tcolumn cpu; 6 rows ({a})\n")
@@ -938,17 +938,21 @@ def test_the_publish_gate_needs_every_languages_install_check_executed_at_the_re
     sums.write_text("b" * 64 + "  mojolearn_core-0.9.2.whl\n")
     seen = []
     with monkeypatch.context() as m:
-        m.setattr(VT, "release_gate", lambda repo, sha, columns, install=False: seen.append(install) or (False, ["x"]))
+        m.setattr(VT, "release_gate",
+                  lambda repo, sha, columns, install=False, brew=None: seen.append(install) or (False, ["x"]))
         assert VT.main(["--repo", str(repo), "gate", "--sha", SHA, "--install", "--install-artifacts", str(sums)]) == 1
         assert VT.main(["--repo", str(repo), "gate", "--sha", SHA, "--install"]) == 1
     assert seen == [hashlib.sha256(sums.read_bytes()).hexdigest(), True]
-    # executed at the checkout's commit, not at the release's SHA: every language named                      (3)
+    # executed at the checkout's commit, not at the release's SHA: every language named; the publish gate names no
+    # macOS wheels here, so the brew row is refused as not named (THE BREW ROW, its own test)                   (3)
     problems = VT.release_gate(repo, SHA, ("cpu",), install=ARTIFACTS)[1]
     assert sorted(p.split(":")[0] for p in problems) == sorted(f"install {a}" for a in VT.INSTALL_UNITS)
-    assert all(f"not the release's {SHA[:10]}" in p for p in problems)
-    # of other wheels than the release's: every language and brew named                                       (4)
+    assert all(f"not the release's {SHA[:10]}" in p for p in problems if not p.startswith("install brew"))
+    assert [p for p in problems if p.startswith("install brew:")][0].startswith(
+        "install brew: the macOS release's artifacts are not named")
+    # of other wheels than the release's: every language named                                                 (4)
     problems = VT.install_gate(repo, head, "b" * 64)
-    assert sorted(p.split(":")[0] for p in problems) == sorted(f"install {a}" for a in VT.INSTALL_UNITS)
+    assert sorted(p.split(":")[0] for p in problems) == sorted(f"install {a}" for a in CT.FORMS_ADAPTERS)
     assert all("not the release's bbbbbbbbbbbb" in p for p in problems)
     # kept by the CPU column's write
     assert VT.write_latest(repo, _job(tmp_path, tier="release", name="g2"))[0] == 0
@@ -972,24 +976,81 @@ def test_the_publish_gate_needs_every_languages_install_check_executed_at_the_re
     _tree(repo, {"go/mojolearn/x.go": "package mojolearn // edited\n"})          # (5) the adapter's files changed
     assert VT.install_gate(repo, head, ARTIFACTS) == [f"install go: {stale}"]
     _tree(repo, {"tools/ops/install_checks.sh": "# another install\n"})        # the install script: every row
-    assert sorted(VT.install_gate(repo, head, ARTIFACTS)) == sorted(f"install {a}: {stale}" for a in VT.INSTALL_UNITS)
+    assert sorted(VT.install_gate(repo, head, ARTIFACTS)) == sorted(f"install {a}: {stale}" for a in CT.FORMS_ADAPTERS)
     _tree(repo, {"src/capi/mojolearn_core.h": "/* regenerated */\n"})             # the header: every row stale
-    assert sorted(VT.install_gate(repo, head, ARTIFACTS)) == sorted(f"install {a}: {stale}" for a in VT.INSTALL_UNITS)
+    assert sorted(VT.install_gate(repo, head, ARTIFACTS)) == sorted(f"install {a}: {stale}" for a in CT.FORMS_ADAPTERS)
+
+
+MAC_ARTIFACTS = "c" * 64   # the sha256 of a release's dist/macos/SHA256SUMS (the Mac's brew run's artifacts.sha256)
+
+
+def _brew_run(path: Path, rc="0", artifacts=MAC_ARTIFACTS, commit=None) -> Path:
+    """The Mac's `tools/ops/install_checks.sh brew` results directory: rc/, seconds/, logs/, detail/ of brew (RC its
+    word; detail only when green), artifacts.sha256 and commit (None: not written)."""
+    for d in ("rc", "seconds", "logs", "detail"):
+        (path / d).mkdir(parents=True, exist_ok=True)
+    (path / "rc" / VT.BREW).write_text(rc + "\n")
+    (path / "seconds" / VT.BREW).write_text("30\n")
+    (path / "logs" / f"{VT.BREW}.log").write_text("brew install\nAPI_TOKEN=s\nINSTALL_CHECK brew passed version 0.9.2\n")
+    if rc == "0":
+        (path / "detail" / VT.BREW).write_text("version 0.9.2; brew install and brew test\n")
+    if artifacts is not None:
+        (path / "artifacts.sha256").write_text(artifacts + "\n")
+    if commit is not None:
+        (path / "commit").write_text(commit + "\n")
+    return path
+
+
+def test_the_brew_row_is_the_macs_and_the_publish_gate_wants_it(tmp_path):
+    """THE BREW ROW (2026-12-15): the Linux run states brew not on this machine (rc word `elsewhere`) and writes the
+    languages only, blocked by nothing; the Mac's run writes the brew row (kind brew, its log in logs/brew/), refused
+    red or of another commit; each write keeps the other's rows and the CPU column's write keeps both; the publish
+    gate (brew = the macOS wheels' digest) wants it, refusing it missing, unnamed, of another commit or of other
+    wheels; build-linux's check (brew None) asks for the languages only."""
+    repo = _gate_repo(tmp_path)
+    head = _git(repo, "rev-parse", "HEAD")
+    assert VT.write_install(repo, _install_run(tmp_path / "linux", commit=head))[0] == 0
+    rows = VT.read_table(repo / VT.LATEST, VT.INSTALL_TABLE)[1]
+    assert sorted(n for _, n in rows) == sorted(CT.FORMS_ADAPTERS)
+    assert VT.install_gate(repo, head, ARTIFACTS) == []
+    assert VT.install_gate(repo, head, ARTIFACTS, brew=MAC_ARTIFACTS) == ["install brew: no verdict in the install table"]
+    rc, line = VT.write_brew(repo, _brew_run(tmp_path / "bred", rc="1", commit=head))
+    assert rc == 1 and "brew brew: rc 1" in line
+    rc, line = VT.write_brew(repo, _brew_run(tmp_path / "bother", commit="e" * 40))
+    assert rc == 1 and f"not the checkout's {head[:12]}" in line
+    assert VT.main(["--repo", str(repo), "brew", "--run", str(_brew_run(tmp_path / "bgreen", commit=head))]) == 0
+    rows = VT.read_table(repo / VT.LATEST, VT.INSTALL_TABLE)[1]
+    assert rows[(VT.BREW_KIND, VT.BREW)]["detail"] == "version 0.9.2; brew install and brew test"
+    assert ("install", "go") in rows and (repo / VT.LATEST / "logs/install/go.log").is_file()
+    assert (repo / VT.LATEST / "logs/brew/brew.log").is_file()
+    assert VT.install_gate(repo, head, ARTIFACTS, brew=MAC_ARTIFACTS) == []
+    assert VT.install_gate(repo, head, ARTIFACTS, brew="d" * 64) == [
+        f"install brew: stale (its inputs or the wheels it installed are not the release's {'d' * 12})"]
+    assert VT.install_gate(repo, head, ARTIFACTS, brew="")[0].startswith(
+        "install brew: the macOS release's artifacts are not named")
+    other = VT.install_gate(repo, "e" * 40, ARTIFACTS, brew=MAC_ARTIFACTS)
+    assert sorted(p.split(":")[0] for p in other) == sorted(f"install {a}" for a in VT.INSTALL_UNITS)
+    # the languages' write keeps the brew row, the CPU column's write keeps both
+    assert VT.write_install(repo, _install_run(tmp_path / "linux2", commit=head))[0] == 0
+    assert VT.write_latest(repo, _job(tmp_path, tier="release", name="g3"))[0] == 0
+    assert (repo / VT.LATEST / "logs/brew/brew.log").is_file()
+    assert VT.install_gate(repo, head, ARTIFACTS, brew=MAC_ARTIFACTS) == []
 
 
 def test_the_brew_row_is_keyed_by_the_formula_the_headers_the_archive_tool_and_the_wheels():
     """THE BREW ROW (2026-12-15): the formula's template, the headers the archive carries, the install script, the
-    archive and formula tool and the wheels move brew's install key; a language's adapter or program does not, and the
-    formula moves no language's key."""
+    archive and formula tool (tools/ops/native_archive.py) and the macOS wheels move brew's install key; a language's
+    adapter or program and the wheel packer (capi_wheel.py, whose output the wheels' digest already is) do not, and
+    the formula moves no language's key."""
     assert VT.INSTALL_UNITS[-1] == VT.BREW and VT.BREW not in CT.FORMS_ADAPTERS
     blobs = {"packaging/homebrew/mojolearn.rb.in": "1" * 40, "src/capi/mojolearn_core.h": "2" * 40,
-             "tools/ops/capi_wheel.py": "3" * 40, "tools/ops/install_checks.sh": "4" * 40,
-             "go/mojolearn/x.go": "5" * 40, "go/install_check/main.go": "6" * 40}
+             "tools/ops/native_archive.py": "3" * 40, "tools/ops/install_checks.sh": "4" * 40,
+             "go/mojolearn/x.go": "5" * 40, "go/install_check/main.go": "6" * 40, "tools/ops/capi_wheel.py": "7" * 40}
     base = VT.install_key(blobs, VT.BREW, ARTIFACTS)
-    for path in ("packaging/homebrew/mojolearn.rb.in", "src/capi/mojolearn_core.h", "tools/ops/capi_wheel.py",
+    for path in ("packaging/homebrew/mojolearn.rb.in", "src/capi/mojolearn_core.h", "tools/ops/native_archive.py",
                  "tools/ops/install_checks.sh"):
         assert VT.install_key(dict(blobs, **{path: "9" * 40}), VT.BREW, ARTIFACTS) != base, path
-    for path in ("go/mojolearn/x.go", "go/install_check/main.go"):
+    for path in ("go/mojolearn/x.go", "go/install_check/main.go", "tools/ops/capi_wheel.py"):
         assert VT.install_key(dict(blobs, **{path: "9" * 40}), VT.BREW, ARTIFACTS) == base, path
     assert VT.install_key(blobs, VT.BREW, "b" * 64) != base
     moved = dict(blobs, **{"packaging/homebrew/mojolearn.rb.in": "9" * 40})

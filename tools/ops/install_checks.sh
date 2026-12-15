@@ -31,10 +31,14 @@
 #   lean    a fresh Lake package requiring mojolearn from <checkout>/lean; lean/install_check/Main.lean
 #   mojo    `mojo build -I <checkout>/src` linked as src/mojo_api/LINKING.md says; src/mojo_api/install_check/
 #           install_check.mojo
-#   brew    the release's Homebrew formula (tools/ops/capi_wheel.py formula from packaging/homebrew/mojolearn.rb.in, its
-#           URL the core archive's file here) in a LOCAL tap (a git directory of this run), `brew install`, `brew test`
-#           (the formula's own test: a C program compiled against the installed header and library, its library
-#           version and C interface version checked); then uninstalled and untapped
+#   brew    the release's Homebrew formula (tools/ops/native_archive.py formula from packaging/homebrew/mojolearn.rb.in,
+#           its URL the core archive's file here) in a LOCAL tap (a git directory of this run), `brew install`, `brew
+#           test` (the formula's own test: a C program compiled against the installed header and library, its library
+#           version and C interface version checked); then uninstalled and untapped. ON macOS arm64 ONLY: its row is
+#           the macOS release leg's (tools/release_capi.py smoke-macos runs `install_checks.sh brew` on the Mac over
+#           dist/macos and native/macos; tools/ops/verdict_table.py brew writes the row, the publish gate requires it).
+#           Anywhere else (the Linux release build, where the box runs as root and has no Homebrew) the unit is not
+#           run: its rc word is `elsewhere` and its SUMMARY line says "not on this machine", never green, never red
 # Every language but Python and brew takes the core library, its units and its runtime closure (MOJOLEARN_LIB_DIR =
 # MOJOLEARN_RUNTIME_LIB_DIR) and the headers (MOJOLEARN_CAPI_DIR) from the release's NATIVE ARCHIVE (INSTALL_NATIVE:
 # the core wheel's library files byte for byte with the commit's headers, tools/ops/native_archive.py archive; unpacked
@@ -48,13 +52,14 @@
 # standard libraries); lean the toolchain of lean/lean-toolchain through elan when absent. Go (GOPROXY=off,
 # GOTOOLCHAIN=local) and Rust (cargo --offline) are run offline: the adapters have no third-party dependency, so a
 # download there would be a defect. R, C++, MATLAB/Octave and Mojo need none. The toolchains themselves come from
-# tools/ops/adapter_toolchains.sh (apt, go.dev, rustup, julialang, elan, Homebrew's git repository on Linux; kept in
-# AT_TOOLCHAINS); brew's first command downloads Homebrew's own Ruby when it has none. A red language whose
+# tools/ops/adapter_toolchains.sh (apt, go.dev, rustup, julialang, elan; kept in AT_TOOLCHAINS); brew is the Mac's own
+# Homebrew and downloads nothing of ours (the archive is a local file). A red language whose
 # log shows a failed download is the network's, not ours: its SUMMARY line names what that unit downloads; run it again
 # alone (`... install_checks.sh <lang>`).
 #
-#   env INSTALL_DIST     (required) the release's Linux wheels and their SHA256SUMS (tools/ops/capi_release_build_job.sh
-#                        dist/); every file is checked against SHA256SUMS before anything is installed
+#   env INSTALL_DIST     (required) the release's wheels of this machine's platform and their SHA256SUMS (Linux:
+#                        tools/ops/capi_release_build_job.sh dist/; the Mac, brew only: the release's dist/macos); every
+#                        file is checked against SHA256SUMS before anything is installed
 #       INSTALL_NATIVE   the release's native archives and their NATIVE-SHA256SUMS (default: native/ beside INSTALL_DIST,
 #                        as tools/ops/capi_release_build_job.sh writes them); checked the same way
 #       INSTALL_PYTHON   the Python of the venv (default python3; 3.10 or later)
@@ -75,10 +80,21 @@
 # directory, log and exit word), run side by side, as many at once as the allocation has cores (at most ten); inside a unit the
 # builds use every core (cargo's and Lake's defaults, `cmake --build -j <cores>`, go's, `mojo build -j <cores>` on
 # Linux; on the laptop `mojo build -j 1`, its one-compiler-worker rule). Busy cores of total are sampled into busy_cores.txt. Exit status: 0 when
-# every language passed, 1 when one did not, 2 when the inputs are not there (SUMMARY.md then says why).
+# every language run here passed (a unit not on this machine, brew off the Mac, is neither), 1 when one did not, 2 when the inputs are not there (SUMMARY.md then says why).
 set -u
 TREE=$(pwd)
 say() { echo "[$(date -u +%H:%M:%S) install-checks] $*"; }
+# THE MAC (the brew unit's run, tools/release_capi.py smoke-macos): macOS has no GNU sha256sum or timeout. shasum -a 256
+# reads and writes the same "<sha256>  <file>" lines (-c, --quiet); gtimeout (GNU coreutils) is GNU timeout; without it
+# perl's alarm stops the unit's shell at the deadline (exit 142, read as the deadline below)
+command -v sha256sum > /dev/null 2>&1 || sha256sum() { shasum -a 256 "$@"; }
+deadline() {  # <seconds> <command...>: the command, stopped at the deadline
+    local secs=$1; shift
+    if command -v timeout > /dev/null 2>&1; then timeout -k 30 "$secs" "$@"
+    elif command -v gtimeout > /dev/null 2>&1; then gtimeout -k 30 "$secs" "$@"
+    else perl -e 'alarm shift @ARGV; exec @ARGV or exit 127' "$secs" "$@"
+    fi
+}
 RES=${MOJOLEARN_RESULTS_DIR:?install_checks.sh needs MOJOLEARN_RESULTS_DIR (the results directory)}
 DIST=${INSTALL_DIST:?install_checks.sh needs INSTALL_DIST (the release dist/ with the wheels and SHA256SUMS)}
 ALL=python,go,rust,cpp,julia,r,matlab,lean,mojo,brew
@@ -282,6 +298,15 @@ unit_brew() {
         || return 1
     export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1 HOMEBREW_NO_ENV_HINTS=1 HOMEBREW_NO_INSTALL_CLEANUP=1 \
         HOMEBREW_CACHE="$W/brew/cache"
+    # the keg stands alone: no library variable of this run points brew's test at the unpacked archive
+    unset MOJOLEARN_CAPI_DIR MOJOLEARN_LIB_DIR MOJOLEARN_RUNTIME_LIB_DIR MOJOLEARN_LIB_NAME
+    # a keg of the same name from another tap (a user's own mojolearn/tap install) shares Homebrew's Cellar/mojolearn:
+    # this check never replaces or removes it, it stops and says so
+    if ! brew tap 2> /dev/null | grep -qx "$name" && brew list --versions mojolearn > /dev/null 2>&1; then
+        echo "INSTALL_CHECK error: a mojolearn keg not of this check is installed ($(brew list --versions mojolearn));" \
+            "uninstall it, then run this check again"
+        return 1
+    fi
     # a keg or tap left by an earlier run of this check goes first (the tap's name is this check's own, never a user's)
     brew uninstall --force "$name/mojolearn" > /dev/null 2>&1; brew untap --force "$name" > /dev/null 2>&1
     brew tap "$name" "$tap" && brew install "$name/mojolearn" && brew test "$name/mojolearn"
@@ -306,24 +331,37 @@ running_units() {  # how many of the started units are still running
     echo "$n"
 }
 for u in "${US[@]}"; do
+    if [ "$u" = brew ] && [ "$BREW_PLATFORM" != macos-arm64 ]; then
+        # NOT ON THIS MACHINE: brew's row is the macOS release leg's (the header's `brew`); stated, never run, never red
+        echo elsewhere > "$RES/rc/$u"; echo 0 > "$RES/seconds/$u"
+        echo "INSTALL_CHECK not on this machine: brew's row is the macOS release leg's (tools/release_capi.py" \
+            "smoke-macos runs this unit on the Mac over dist/macos and native/macos)" > "$RES/logs/$u.log"
+        continue
+    fi
     # (never a bare `wait`: the busy-core sampler is a background job of this shell that never ends)
     while [ "$(running_units)" -ge "$JOBS" ]; do sleep 2; done
     (
         s=$(date +%s)
-        # GNU timeout leads a new process group and stops the whole of it at the deadline
-        timeout -k 30 "$TIMEOUT" bash -c "unit_$u" < /dev/null
+        # GNU timeout leads a new process group and stops the whole of it at the deadline (deadline above)
+        deadline "$TIMEOUT" bash -c "unit_$u" < /dev/null
         echo $? > "$RES/rc/$u"
         echo $(( $(date +%s) - s )) > "$RES/seconds/$u"
     ) > "$RES/logs/$u.log" 2>&1 &
     pids+=($!)
 done
-for p in "${pids[@]}"; do wait "$p"; done
+for p in ${pids[@]+"${pids[@]}"}; do wait "$p"; done
 [ -z "$SAMPLER" ] || kill "$SAMPLER" 2> /dev/null
 
 # ---- the verdict of each language: its exit 0 AND the three lines its program prints; the detail its row carries
-GREEN=0; RED=0; LINES=()
+GREEN=0; RED=0; ELSEWHERE=0; LINES=()
 for u in "${US[@]}"; do
     log="$RES/logs/$u.log"; rc=$(cat "$RES/rc/$u" 2> /dev/null || echo none); secs=$(cat "$RES/seconds/$u" 2> /dev/null || echo ?)
+    if [ "$rc" = elsewhere ]; then
+        # not run here, by rule (the launch loop): neither green nor red; its row is written where it is run
+        ELSEWHERE=$(( ELSEWHERE + 1 ))
+        LINES+=("- $u: not on this machine: $(grep -a -m 1 '^INSTALL_CHECK not on this machine: ' "$log" | cut -c36-)")
+        continue
+    fi
     report=$(grep -a -m 1 '^INSTALL_CHECK report ' "$log" | cut -c22-)
     version=$(printf '%s' "$report" | grep -a -o -m 1 '"version": *"[^"]*"' | sed 's/.*: *"//; s/"$//')
     schema=$(printf '%s' "$report" | grep -a -o -m 1 '"schema_hash": *"\{0,1\}-\{0,1\}[0-9]*' | sed 's/.*: *"\{0,1\}//')
@@ -337,7 +375,7 @@ for u in "${US[@]}"; do
     why=""
     if [ "$rc" != 0 ]; then
         case "$rc" in
-            124|137) why="stopped at the ${TIMEOUT}s deadline" ;;
+            124|137|142) why="stopped at the ${TIMEOUT}s deadline" ;;
             none) why="not run" ;;
             *) why="rc $rc: $( { grep -a -m 1 '^INSTALL_CHECK error' "$log" || grep -a -m 1 -i -E 'error|fail' "$log"; } | cut -c1-200)" ;;
         esac
@@ -367,7 +405,7 @@ for u in "${US[@]}"; do
             python) net="downloads numpy from PyPI" ;;
             julia) net="downloads the General registry when the depot has none" ;;
             lean) net="downloads the Lean toolchain through elan when absent" ;;
-            brew) net="downloads Homebrew's own Ruby when it has none (the archive is a local file)" ;;
+            brew) net="downloads nothing of ours (the archive is a local file; Homebrew may fetch its own Ruby)" ;;
             *) net="downloads nothing" ;;
         esac
         LINES+=("- $u: red: $why (logs/$u.log; this unit $net)")
@@ -378,7 +416,7 @@ BUSY=$( { declare -F busy_of > /dev/null && busy_of "$RES/busy_cores.txt"; } || 
 {
     echo "# install checks $(cat "$RES/commit") wheels $(cat "$RES/artifacts.sha256")"
     echo
-    echo "languages: ${#US[@]} green: $GREEN red: $RED"
+    echo "languages: ${#US[@]} green: $GREEN red: $RED not on this machine: $ELSEWHERE"
     echo "result: $RESULT"
     echo
     printf '%s\n' "${LINES[@]}"

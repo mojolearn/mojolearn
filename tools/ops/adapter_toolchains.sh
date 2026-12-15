@@ -11,8 +11,7 @@
 #   at_toolchains_install <a,b,..> <log>
 #                                  installs what the named adapters need and the box lacks, once, kept in $TC (AGENTS.md
 #                                  "Keep caches"): apt (CMake and g++ for c/cpp, R and testthat, Octave) in one call, then
-#                                  Go, Rust, Julia, Lean and (for `brew`, Linux) Homebrew side by side (independent
-#                                  downloads). One install at a time on
+#                                  Go, Rust, Julia and Lean side by side (independent downloads). One install at a time on
 #                                  the box ($TC/.install.lock: two jobs' apt-get calls would fight over apt's lock).
 #                                  Exit status 0 always: an adapter whose toolchain did not install reports it in its
 #                                  own row. Go and Julia are downloaded on Linux only, for the box's CPU. On macOS
@@ -34,7 +33,7 @@ at_toolchains_env() {
     export RUSTUP_TOOLCHAIN="$RUST_VERSION"   # cargo / rustc through rustup run the pinned toolchain
     at_platform
     if [ -n "$AT_GO_PLAT" ]; then
-        export PATH="$TC/go-$GO_VERSION/bin:$CARGO_HOME/bin:$ELAN_HOME/bin:$TC/julia-$JULIA_VERSION/bin:$TC/homebrew/bin:$PATH"
+        export PATH="$TC/go-$GO_VERSION/bin:$CARGO_HOME/bin:$ELAN_HOME/bin:$TC/julia-$JULIA_VERSION/bin:$PATH"
     else   # not Linux: the system Go and Julia, never a $TC copy (a Linux one may be left there from before)
         export PATH="$CARGO_HOME/bin:$ELAN_HOME/bin:$PATH"
     fi
@@ -93,15 +92,6 @@ at_toolchains_install() {
     if at_wanted lean && ! "$ELAN_HOME/bin/elan" --version > /dev/null 2>&1; then
         ( curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --no-modify-path --default-toolchain none ) >> "$log.lean" 2>&1 & tc_pids+=($!)
-    fi
-    # brew (the install check of the Homebrew formula, tools/ops/install_checks.sh): on Linux Homebrew's own git
-    # repository in $TC/homebrew (its documented "untar anywhere" install; the formula is a prebuilt archive with no
-    # dependency, so no bottle is needed and the prefix is free), its first command fetching its Ruby; on macOS the
-    # brew on PATH, nothing downloaded
-    if at_wanted brew && [ -n "$AT_GO_PLAT" ] && ! "$TC/homebrew/bin/brew" --version > /dev/null 2>&1; then
-        ( rm -rf "$TC/homebrew.x" && git clone -q --depth 1 https://github.com/Homebrew/brew "$TC/homebrew.x" \
-            && rm -rf "$TC/homebrew" && mv "$TC/homebrew.x" "$TC/homebrew" \
-            && HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1 "$TC/homebrew/bin/brew" --version ) >> "$log.brew" 2>&1 & tc_pids+=($!)
     fi
     for p in ${tc_pids[@]+"${tc_pids[@]}"}; do wait "$p"; done
     for f in "$log".*; do [ -f "$f" ] && { echo "== $f"; cat "$f"; } >> "$log" && rm -f "$f"; done
