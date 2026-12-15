@@ -837,3 +837,79 @@ def test_a_set_method_takes_its_state_s_own_attribute_of_the_array_s_name():
     m = {"name": "set_weights", "arrays": [{"name": "weight"}, {"name": "bias", "optional": True}]}
     assert cc._setter_getters(state, m) == {"weight": "weight_"}
     assert cc._setter_getters(state, dict(m, name="load")) == {}
+
+
+TENSOR_SESSION = {"name": "Session", "params": [], "methods": [
+    {"name": "tensor", "op": "PREDICT", "arrays": [{"name": "x"}], "outputs": [{"name": "result", "kind": "tensor"}]},
+    {"name": "numpy", "op": "PREDICT", "params": [{"name": "h", "required": True, "reading": "tensor", "value": "int"}],
+     "outputs": [{"name": "array", "kind": "data"}]}]}
+
+
+def _tensor_layer():
+    session = {"reading": "estimator", "value": "estimator|None", "kinds": ["Session"], "fitted": "borrow"}
+    return {"name": "Layer", "params": [], "methods": [
+        {"name": "forward", "op": "PREDICT", "arrays": [{"name": "x", "rank": [4, 4]}],
+         "outputs": [{"name": "y", "kind": "data"}]},
+        {"name": "backward", "op": "PREDICT", "arrays": [{"name": "grad_out", "rank": [4, 4]},
+                                                         {"name": "x", "optional": True}],
+         "outputs": [{"name": "dx", "kind": "data"}]},
+        {"name": "forward_tensor", "op": "PREDICT", "python_name": "forward",
+         "params": [{"name": "x", "required": True, "reading": "tensor", "value": "int"},
+                    dict(session, name="session", c_added="x")], "outputs": [{"name": "y", "kind": "tensor"}]},
+        {"name": "backward_tensor", "op": "PREDICT", "python_name": "backward",
+         "params": [{"name": "grad_out", "required": True, "reading": "tensor", "value": "int"},
+                    {"name": "x", "reading": "tensor", "value": "int|None", "none": True},
+                    dict(session, name="session", c_added="grad_out")], "outputs": [{"name": "dx", "kind": "tensor"}]},
+        {"name": "backward_alone", "op": "PREDICT",
+         "params": [{"name": "dy_tensor", "reading": "tensor", "value": "int|None", "form_of": "dy"},
+                    dict(session, name="session", c_added="dy_tensor")], "outputs": [{"name": "dx", "kind": "tensor"}]}]}
+
+
+def test_a_layer_s_tensor_methods_make_their_session_and_check_the_host_form():
+    # (a tensor method of a class that is no session: an ops.Session made first, the layer's own input made on it, its
+    # id passed with the session; the answered tensor read back equals the host form's answer on a twin of the layer)
+    layer = _tensor_layer()
+    world = cc._World(cc._Manifest({"estimators": [layer, TENSOR_SESSION]}), {}, {}, {})
+    state = cc._State("$s", "Layer", layer)
+    state.sample_x = {"key": "x", "dtype": "F32", "shape": [1, 1, 2, 2], "data": [0.0, 0.25, 0.5, 0.75]}
+    setup = [{"make": {"estimator": "Layer", "construct": []}, "as": "$s"},
+             {"method": "forward", "on": "$s", "arrays": [copy.deepcopy(state.sample_x)]}]
+    calls = copy.deepcopy(setup)
+    call = cc._method_call(world, state, cc._Manifest.method(layer, "forward_tensor"), calls)
+    pair = call.pop(cc.TENSOR_PAIR)
+    make_session, tensor = calls[2:]
+    assert make_session["make"]["estimator"] == "Session" and tensor["method"] == "tensor"
+    assert tensor["on"] == make_session["as"] and tensor["arrays"][0]["data"] == state.sample_x["data"]
+    values = {v["key"]: v for v in call["values"]}
+    assert values["x"] == {"key": "x", "from": tensor["as"] + ".result", "kind": "int"}
+    assert values["session"] == {"key": "session", "ref": make_session["as"]}
+    call["as"] = "$y"
+    twin_make, twin_forward, plain, read = cc._tensor_pair_calls(
+        world, state, cc._Manifest.method(layer, "forward_tensor"), call, calls, pair)
+    assert twin_make["make"]["estimator"] == "Layer" and twin_forward["on"] == twin_make["as"] != "$s"
+    assert plain["method"] == "forward" and plain["on"] == twin_make["as"]
+    assert read["method"] == "numpy" and read["on"] == make_session["as"]
+    assert read["values"] == [{"key": "h", "from": "$y.y", "kind": "int"}]
+    assert read["expect"] == [{"of": "array", "same_as": plain["as"] + ".y"}]
+    # (a backward: its forward first on a session of its own, the forward's output tensor its gradient; the pair is the
+    # host forward then the host backward of that forward's answer)
+    calls = copy.deepcopy(setup)
+    m = cc._Manifest.method(layer, "backward_tensor")
+    call = cc._method_call(world, state, m, calls)
+    pair = call.pop(cc.TENSOR_PAIR)
+    forward = calls[-1]
+    assert forward["method"] == "forward_tensor" and cc.TENSOR_PAIR not in forward
+    values = {v["key"]: v for v in call["values"]}
+    assert values["grad_out"] == {"key": "grad_out", "from": forward["as"] + ".y", "kind": "int"}
+    assert values["session"]["ref"] == calls[2]["as"] and "x" not in values
+    call["as"] = "$b"
+    after = cc._tensor_pair_calls(world, state, m, call, calls, pair)
+    assert [c.get("method") for c in after] == [None, "forward", "forward", "backward", "numpy"]
+    plain, back, read = after[2:]
+    assert back["arrays"] == [{"key": "grad_out", "ref": plain["as"] + ".y"}]
+    assert read["expect"] == [{"of": "array", "same_as": back["as"] + ".dx"}]
+    # (an optional tensor operand is no tensor method's: its default call is its host form)
+    assert cc._tensor_session_param(state, cc._Manifest.method(layer, "backward_alone")) is None
+    # (a session's own methods keep their own form)
+    assert cc._tensor_session_param(cc._State("$k", "Session", TENSOR_SESSION),
+                                    cc._Manifest.method(layer, "forward_tensor")) is None
