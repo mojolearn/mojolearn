@@ -367,7 +367,8 @@ def test_runtime_names_cover_the_forms():
 def test_never_raises_on_sparse_manifest():
     bare = {"name": "Bare", "doc": "", "role": "spec", "params": [], "methods": [], "attributes": [], "devices": [],
             "modes": []}
-    files = mt.render({"estimators": [bare, {"name": "_bad", "role": "spec"}]}, {}, None)
+    # (sparse entries, never raising; the core's facts are the manifest's, which every render requires)
+    files = mt.render(manifest_facts.with_facts({"estimators": [bare, {"name": "_bad", "role": "spec"}]}), {}, None)
     assert PKG + "Bare.m" in files
     assert "_bad" in files[PKG + "+internal/ml_generated.m"]
 
