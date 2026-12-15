@@ -247,8 +247,8 @@
             "kind_texts": ["ValueError: NearestNeighborMatch: treatment must be one-dimensional", "ValueError: NearestNeighborMatch: treatment must be one-dimensional", "ValueError: NearestNeighborMatch: treatment must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
             "stage": "call", "value": "array|list", "doc": "Treatment indicator of each row (0 or 1)."}],
          "outputs": [
-           {"name": "att", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Mean over matched treated rows of y minus the mean y of its controls."},
-           {"name": "stderr", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Its standard error."}]},
+           {"name": "att", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Mean over matched treated rows of y minus the mean y of its controls; NaN when no treated row is matched."},
+           {"name": "stderr", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Its standard error (the effects' sd, ddof 1, over sqrt of their count); NaN with fewer than two matched treated rows."}]},
         {"name": "att_interval", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["alpha"],
          "params": [
            {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 0}, "text_read": "float",

@@ -65,7 +65,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the diagnostics run: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "mcse", "kind": "array", "dtype": "F64", "shape": "[k]", "tail_of": "data", "pack": {"address": 1}, "doc": "The Monte Carlo standard error of each parameter, in the shape of data's parameter axes (a number for a (chain, draw) array)."}
+        {"name": "mcse", "kind": "array", "dtype": "F64", "shape": "[k]", "tail_of": "data", "pack": {"address": 1}, "doc": "The Monte Carlo standard error of each parameter, in the shape of data's parameter axes (a number for a (chain, draw) array); method='sd' of a constant parameter is NaN, as ArviZ's."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "median", "text": "ValueError: mojolearn.bayes.mcse: method must be 'mean' or 'sd' ('median' and 'quantile' are not available), not 'median'"}}
     },
@@ -89,10 +89,10 @@
         {"name": "mean", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 2}, "doc": "The mean of the draws."},
         {"name": "sd", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 3}, "doc": "The standard deviation (ddof 1)."},
         {"name": "mcse_mean", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 4}, "doc": "The Monte Carlo standard error of the mean."},
-        {"name": "mcse_sd", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 5}, "doc": "The Monte Carlo standard error of the standard deviation."},
+        {"name": "mcse_sd", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 5}, "doc": "The Monte Carlo standard error of the standard deviation; NaN for a constant parameter (ArviZ's formula divides by the draws' variance, 0 there)."},
         {"name": "ess_bulk", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 6}, "doc": "The bulk effective sample size."},
         {"name": "ess_tail", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 7}, "doc": "The tail effective sample size (quantiles 0.11 and 0.89)."},
-        {"name": "r_hat", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 8}, "doc": "The rank-normalized split R-hat."}
+        {"name": "r_hat", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 8}, "doc": "The rank-normalized split R-hat; NaN for a single chain or a split chain of fewer than two draws (ArviZ's)."}
       ],
       "conformance": {"refusal": {"param": "var_names", "kind": "str", "value": "x", "text": "ValueError: mojolearn.bayes.summary: var_names selects keys of a dict of arrays; leave it None for one array"}}
     }

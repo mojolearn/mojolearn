@@ -89,13 +89,13 @@
       "outputs": [
         {"name": "bin_edges", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(bins + 1,)."},
         {"name": "bin_count", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "(strata, bins)."},
-        {"name": "bin_mid", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(strata, bins)."},
-        {"name": "obs_quantiles", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(strata, bins, levels)."},
-        {"name": "sim_quantiles", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(replicates, strata, bins, levels)."},
-        {"name": "sim_quantiles_ci", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(strata, bins, levels, ci levels)."},
-        {"name": "obs_blq_fraction", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(strata, bins)."},
-        {"name": "sim_blq_fraction_ci", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(strata, bins, ci levels)."},
-        {"name": "pred_bin_median", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(strata, bins)."},
+        {"name": "bin_mid", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(strata, bins); NaN for a bin that holds no observation (bin_mid='mean')."},
+        {"name": "obs_quantiles", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(strata, bins, levels); NaN for an empty bin, and for a quantile that touches a censored value (the vpc package's quantile_cens)."},
+        {"name": "sim_quantiles", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(replicates, strata, bins, levels); NaN for an empty bin, and for a quantile that touches a censored value."},
+        {"name": "sim_quantiles_ci", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(strata, bins, levels, ci levels); NaN for an empty bin (NaN replicates are left out)."},
+        {"name": "obs_blq_fraction", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(strata, bins); NaN for an empty bin."},
+        {"name": "sim_blq_fraction_ci", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(strata, bins, ci levels); NaN for an empty bin."},
+        {"name": "pred_bin_median", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(strata, bins): the median of pred in each bin, which pred_corr=True computes; NaN without pred_corr and for an empty bin."},
         {"name": "pi", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The levels used, (levels,)."},
         {"name": "ci", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The confidence levels used, (ci levels,)."}
       ],
@@ -121,10 +121,10 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "npde", "kind": "array", "dtype": "F32", "shape": "[n]", "pack": {"address": 24}, "doc": "Normalised prediction distribution errors."},
-        {"name": "npd", "kind": "array", "dtype": "F32", "shape": "[n]", "pack": {"address": 25}, "doc": "Normalised prediction discrepancies."},
-        {"name": "pde", "kind": "array", "dtype": "F32", "shape": "[n]", "pack": {"address": 26}, "doc": "Prediction distribution errors."},
-        {"name": "pd", "kind": "array", "dtype": "F32", "shape": "[n]", "pack": {"address": 27}, "doc": "Prediction discrepancies."},
+        {"name": "npde", "kind": "array", "dtype": "F32", "shape": "[n]", "pack": {"address": 24}, "doc": "Normalised prediction distribution errors; NaN for an observation below lloq (omitted, as the npde package's cens_method='omit')."},
+        {"name": "npd", "kind": "array", "dtype": "F32", "shape": "[n]", "pack": {"address": 25}, "doc": "Normalised prediction discrepancies; NaN for an omitted observation."},
+        {"name": "pde", "kind": "array", "dtype": "F32", "shape": "[n]", "pack": {"address": 26}, "doc": "Prediction distribution errors; NaN for an omitted observation."},
+        {"name": "pd", "kind": "array", "dtype": "F32", "shape": "[n]", "pack": {"address": 27}, "doc": "Prediction discrepancies; NaN for an omitted observation."},
         {"name": "npde_tests", "kind": "array", "dtype": "F32", "shape": "[11]", "pack": {"address": 28}, "python_fields": ["n", "mean", "variance", "skewness", "kurtosis", "t_statistic", "p_mean", "p_variance", "w_statistic", "p_normality", "p_global"], "doc": "n, mean, variance, skewness, kurtosis, t_statistic, p_mean, p_variance, w_statistic, p_normality, p_global of npde (Python: a dict of floats by those names)."},
         {"name": "npd_tests", "kind": "array", "dtype": "F32", "shape": "[11]", "pack": {"address": 29}, "python_fields": ["n", "mean", "variance", "skewness", "kurtosis", "t_statistic", "p_mean", "p_variance", "w_statistic", "p_normality", "p_global"], "doc": "The same eleven values of npd."}
       ],

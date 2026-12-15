@@ -367,6 +367,7 @@ from core.member_abi import (
     MEMBER_SEEDS_LENT, MEMBER_OP_PREDICT, MEMBER_SPLITS_GIVEN,
 )
 from core.member_abi import MEMBER_IGNORES_Y  # lane w35-core: the y-free kinds say so (CAPABILITIES)
+from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # HighlyVariableGenes with no gene kept: an (n, 0) output
 from core.member_families import MEMBER_FAMILY_PREP
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -5355,6 +5356,8 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
     var count = sx.n * k
     if not given and call[].dst.rows * call[].dst.cols != count:
         raise Error("ValueError: the output buffer holds " + String(count) + " values")
+    if k == 0 and not given:
+        return  # no gene kept: the (n, 0) answer holds nothing to write (X was checked above)
     seconds.append(Int(slot[].inf_words.unsafe_ptr()))
     var o = select_dense_stage(prog, sx.x, len(seconds), k, (call[].route.flags & PREP_ROUTE_OUT) != 0)
     var at = _enc_arena_at(call, prog, given, estimator, True)
@@ -7006,6 +7009,10 @@ def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:
     if block == PREP_BLOCK_EXTRA:
         if slot[].extra_at != 0:
             return _target_enc(slot)
+        if slot[].kind() == PREP_KIND_QUANTILE and slot[].features > 0 and len(slot[].extra) > 0 and (
+                len(slot[].extra) % slot[].features == 0):
+            # quantiles_ is n_quantiles_ x features (`_fit_quantile`), scikit-learn's shape; it was exported 1 x (q*d)
+            return MemberMatrix(Int(slot[].extra.unsafe_ptr()), len(slot[].extra) // slot[].features, slot[].features)
         return MemberMatrix(Int(slot[].extra.unsafe_ptr()), 1, len(slot[].extra))
     if block == PREP_BLOCK_ANCHOR:
         if _label_c(slot):
@@ -7542,8 +7549,10 @@ def _outputs(call: _Call) raises:
     if slot[].kind() == PREP_KIND_SC_HVG:
         # the k kept genes (n_highly_variable_, SCALARS [1]): the count `_hvg_transform` checks its dst against
         # (lane cfix-f: was X's width, so the C path sized a d-wide buffer and the transform refused it,
-        # smoke_fam2f.h:152)
-        call[].out_cols = Int(slot[].scalars[1])
+        # smoke_fam2f.h:152). No gene kept: ZERO COLUMNS (scanpy's subset is (n, 0)), never 0, which the core reads
+        # as "not sized" and refused the RESULT call ("pass its dsts")
+        var kept = Int(slot[].scalars[1])
+        call[].out_cols = kept if kept > 0 else MEMBER_COLS_ZERO_WIDTH
         return
     call[].out_cols = slot[].features
 

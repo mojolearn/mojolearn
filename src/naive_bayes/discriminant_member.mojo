@@ -672,6 +672,13 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block >= MEMBER_BLOCK_FAMILY and block < MEMBER_BLOCK_FAMILY + DA_BLOCKS:
         var index = block - MEMBER_BLOCK_FAMILY
+        if len(slot[].blocks[index]) == 0 and (block == DA_BLOCK_COV or block == DA_BLOCK_SCAL) and (
+                slot[].kind() == DA_KIND_LDA and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
+            # covariance_ of an 'svd' fit without store_covariance, and scalings_ of an 'lsqr' fit, do not exist
+            # (scikit-learn's AttributeError); each was answered as an empty block, read as a (0, d) matrix. By name
+            # only: the state walk keeps the empty block. One compare for every other export
+            raise Error("AttributeError: 'LinearDiscriminantAnalysis' object has no attribute '"
+                        + (String("covariance_") if block == DA_BLOCK_COV else String("scalings_")) + "'")
         if len(slot[].blocks[index]) == 0:
             call[].dst = MemberMatrix(0, 0, 0)
         else:

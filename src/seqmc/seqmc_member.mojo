@@ -1269,6 +1269,9 @@ def _outputs(slot: _SlotPtr, call: _CallPtr):
         call[].out_dtype = MEMBER_I64
     elif operation == MEMBER_OP_SCORE_SAMPLES:
         call[].out_cols = 1
+        # the SECOND output's width (the posteriors, n x K in call.y), answered as `dst.cols` as a member answers a
+        # second output of another width than the first (core/member_host_door.mojo `member_host_call_result`)
+        call[].dst.cols = Int(slot[].words[1])
 
 
 def _seqmc_member(operation: Int, address: Int) raises -> Int:

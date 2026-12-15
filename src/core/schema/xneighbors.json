@@ -190,7 +190,7 @@
         {"name": "_lrd", "block": "FAMILY+2", "shape": "[n]", "dtype": "F32", "note": "rt4r2-walk: LOF_BLOCK_DENSITIES, the training local reachability densities the novelty queries read", "doc": "Local reachability density of each training row (scikit-learn's private _lrd)."},
         {"name": "offset_", "block": "FAMILY+4", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Offset subtracted from score_samples to give decision_function."},
         {"name": "n_neighbors_", "block": "FAMILY+1", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "doc": "Number of neighbors actually used (at most the training rows minus one)."},
-        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training rows."},
+        {"name": "n_samples_fit_", "block": "FAMILY+1", "block_dim": "rows", "shape": "scalar", "dtype": "I64", "note": "the rows of LOF_BLOCK_DISTANCES (one per training row); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of training rows."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },

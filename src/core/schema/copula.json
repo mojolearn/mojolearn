@@ -33,12 +33,12 @@
          "params": [
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "Parameters to use in place of the copula's own."}
          ],
-         "output": "F32[n]", "note": "X is u, the points (n x k_dim) in the open unit cube; NaN outside it."},
+         "output": "F32[n]", "doc": "The log density at each point of the open unit cube; NaN at a point outside it, as statsmodels answers there.", "note": "X is u, the points (n x k_dim) in the open unit cube; NaN outside it."},
         {"name": "pdf", "op": "PREDICT", "x_vector_row": true, "inputs": ["X:F32[n,d]"], "input_names": {"X": "u"}, "python_positional": ["args"],
          "params": [
            {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"count_tail": 0}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: mojolearn core C API: args is a tuple of numbers (flat on the C path), got {repr}", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "Parameters to use in place of the copula's own."}
          ],
-         "output": "F32[n]", "note": "X is u."},
+         "output": "F32[n]", "doc": "The density at each point of the open unit cube; NaN at a point outside it, as statsmodels answers there.", "note": "X is u."},
         {"name": "fit_corr_param", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"], "input_names": {"X": "data"},
          "outputs": [
            {"name": "param", "kind": "data", "dtype": "F64", "shape": "[k,k]", "block": "FAMILY+1", "doc": "1 x 1: the one correlation of a bivariate copula (Python's float); else the k_dim x k_dim correlation matrix."}

@@ -17,7 +17,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the widening runs: None uses this library's column; every column returns the same bits."}
       ],
       "outputs": [
-        {"name": "values", "kind": "array", "dtype": "F32", "shape_of": "bits", "pack": {"address": 9}, "doc": "The float32 values, the bits' shape."}
+        {"name": "values", "kind": "array", "dtype": "F32", "shape_of": "bits", "pack": {"address": 9}, "doc": "The float32 values, the bits' shape; an infinity or a NaN of the input stays one (numpy's astype)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     }
