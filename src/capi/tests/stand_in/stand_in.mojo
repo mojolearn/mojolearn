@@ -1873,6 +1873,32 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
         return _fail(CAPI_REFUSED, String(error))
 
 
+def _raising_mojolearn_member_call_form_named(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int,
+                                              cols: Int, x_dtype: Int, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int,
+                                              n_keywords: Int, keywords: Int, kinds: Int, numbers: Int, integers: Int,
+                                              tuples: Int, n_arrays: Int, form: Int) raises -> Int:
+    """THE FORM OF THE COMING CALL, ASKED WITH ITS KEYWORDS: an X given as its columns (the named values "X.0", "X.1",
+    ..) is sized as the core stacks it, float64 with as many columns as were named and a column's rows (its element
+    count integers[i], over numbers[i] when it is a matrix); then the form mojolearn_member_call_form answers. A call
+    given no column is answered exactly as mojolearn_member_call_form. No element is read."""
+    var n_columns = 0
+    var column_rows = 0
+    for i in range(n_keywords):  # small-loop(the call's keywords)
+        if keywords == 0 or _word(keywords, i) == 0:
+            continue
+        if _c_text(_word(keywords, i)).startswith("X."):
+            if n_columns == 0 and integers != 0:
+                var per = Int(_f64(numbers, i)) if numbers != 0 else 0
+                column_rows = _word(integers, i) // per if per > 0 else _word(integers, i)
+            n_columns += 1
+    if n_columns == 0:
+        return mojolearn_member_call_form(family, state, op, flags, x, rows, cols, x_dtype, y, y_rows, y_cols, y_dtype,
+                                          n_keywords, form)
+    # (x 1: the columns stand for X, which the sizing call never reads; the columns are not keywords of the call)
+    return mojolearn_member_call_form(family, state, op, flags, 1, column_rows, n_columns, H_DTYPE_F64, y, y_rows,
+                                      y_cols, y_dtype, n_keywords - n_columns, form)
+
+
 @export
 def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: Int, cols: Int, x_dtype: Int, y: Int,
                                 y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int,
