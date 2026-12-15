@@ -3085,15 +3085,11 @@ def _method_call(world, state, m, calls, given=None):
             raise _NoCase("other", "%s's required input %s takes no fixture form" % (op, name))
         elif _takes_state(p):
             values.append(_made_state(world, p, calls, op))
-        elif _session_made(state, m, name) is not None:
+        elif _made_by_method(state, m, name) is not None:
             # (2026-12-15: a session's optimizer id is what Session.optimizer answers, made first at its defaults (the
             # int 2 synthesized before was refused "ops: 2 is not an optimizer of this session"); a step's block the
             # int64 words its block op answers ("the int64 words mamba_block returned"), that op called first)
-            maker, field, kind = _session_made(state, m, name)
-            mcall = _method_call(world, state, maker, calls)
-            mcall["as"] = world.fresh("o")
-            calls.append(mcall)
-            values.append({"key": name, "from": "%s.%s" % (mcall["as"], field), "kind": kind})
+            values.append(_answer_of(world, state, _made_by_method(state, m, name), name, calls))
         elif p.get("reading") == "tensor" or p.get("type") == "tensor":
             values.append(_session_tensor(world, state, name, calls, op, p))
         else:
@@ -3107,6 +3103,9 @@ def _method_call(world, state, m, calls, given=None):
     calls_forward = [False]  # (a backward's forward is called once)
     holds = any(isinstance(p, dict) and p.get("type") == "held_arrays" for p in (state.entry or {}).get("params") or [])
     for a in m.get("arrays") or []:
+        if a["name"] not in examples and _made_by_method(state, m, a["name"]) is not None:
+            arrays.append(_answer_of(world, state, _made_by_method(state, m, a["name"]), a["name"], calls))
+            continue
         listed_arrays = (examples.get(a["name"]) or {}).get("arrays")
         if isinstance(listed_arrays, list):
             # (2026-12-15: a listed example of a variadic block, {"arrays": [case arrays]}: each under the block's
@@ -3242,21 +3241,43 @@ INDEX_TENSORS = ("ids", "index", "indices", "lengths", "input_lengths", "target_
                  "rows", "batch", "src", "dst", "rev", "segment_ids")
 #: the session ops whose target is class ids (`_session_tensor`)
 CLASS_ID_OPS = ("nll_loss", "cross_entropy", "ctc_loss")
-#: a session op's param that another session method answers: {(op, or "*" for any, param): (that method, its output,
-#: the `from` kind)}; the method is called first at its defaults (`_method_call`)
-SESSION_MADE = {("*", "optimizer"): ("optimizer", "optimizer", "int"),
-                ("mamba_step", "block"): ("mamba_block", "block", "integers"),
-                ("attention_step", "block"): ("attention_block", "block", "integers")}
+#: a method's param or array that another method of the same state answers: {(method, or "*" for any, param or
+#: array): (that method, its output, the `from` kind; "array": an array by reference)}; that method is called first at
+#: its defaults (`_method_call`)
+MADE_BY_METHOD = {("*", "optimizer"): ("optimizer", "optimizer", "int"),
+                  ("mamba_step", "block"): ("mamba_block", "block", "integers"),
+                  ("attention_step", "block"): ("attention_block", "block", "integers"),
+                  # (the rows state of a generation, Session.lm_rows's, which lm_pick and lm_alive read and write:
+                  # autograd/ops_block_frontend.mojo session_lm_rows)
+                  ("lm_pick", "rows"): ("lm_rows", "rows", "int"),
+                  ("lm_alive", "rows"): ("lm_rows", "rows", "int"),
+                  # (Sequential.apply_gradients takes one value per parameter in params_ order, what loss_and_grads
+                  # answers: "apply_gradients takes a vector of 21 gradient values")
+                  ("apply_gradients", "grads"): ("loss_and_grads", "grads", "array")}
 
 
-def _session_made(state, m, name):
-    """(the method of `state`'s class that answers param `name` of method `m`, its output, the `from` kind) when
-    SESSION_MADE names one and the class has it, else None."""
-    made = SESSION_MADE.get((m.get("name"), name)) or SESSION_MADE.get(("*", name))
+def _made_by_method(state, m, name):
+    """(the method of `state`'s class that answers param or array `name` of method `m`, its output, the `from` kind)
+    when MADE_BY_METHOD names one and the class has it, else None."""
+    made = MADE_BY_METHOD.get((m.get("name"), name)) or MADE_BY_METHOD.get(("*", name))
     if made is None:
         return None
     maker = _Manifest.method(state.entry, made[0])
-    return None if maker is None else (maker, made[1], made[2])
+    return None if maker is None or maker is m else (maker, made[1], made[2])
+
+
+def _answer_of(world, state, made, key, calls):
+    """The value (or, kind "array", the array) `key` read from the answer of the method `made` names (`_made_by_method`:
+    (method, output, kind)), that method called first on `state` at its defaults (its call appended to `calls`)."""
+    maker, field, kind = made
+    mcall = _method_call(world, state, maker, calls)
+    mcall["as"] = world.fresh("o")
+    calls.append(mcall)
+    if kind == "array":
+        return {"key": key, "ref": "%s.%s" % (mcall["as"], field)}
+    return {"key": key, "from": "%s.%s" % (mcall["as"], field), "kind": kind}
+
+
 #: the dtypes of a tensor made with Session.ids (`_session_tensor`)
 ID_DTYPES = ("I8", "I32", "I64", "U8", "U32")
 
