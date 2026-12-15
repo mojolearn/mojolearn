@@ -187,9 +187,15 @@ JOBS=$CORES; [ "$JOBS" -gt ${#US[@]} ] && JOBS=${#US[@]}; [ "$JOBS" -ge 1 ] || J
 say "PARALLEL PLAN: ${#US[@]} languages, $JOBS at once (the allocation's $CORES cores), each in its own process group and fresh directory"
 export -f need unit_python unit_go unit_rust unit_cpp unit_julia unit_r unit_matlab unit_lean unit_mojo
 export TREE W DIST LIB LIB_NAME PIXI_LIB PY CORES
-running=0
+pids=()
+running_units() {  # how many of the started units are still running
+    local n=0 p
+    for p in ${pids[@]+"${pids[@]}"}; do kill -0 "$p" 2> /dev/null && n=$(( n + 1 )); done
+    echo "$n"
+}
 for u in "${US[@]}"; do
-    while [ "$running" -ge "$JOBS" ]; do wait -n; running=$(( running - 1 )); done
+    # (never a bare `wait`: the busy-core sampler is a background job of this shell that never ends)
+    while [ "$(running_units)" -ge "$JOBS" ]; do sleep 2; done
     (
         s=$(date +%s)
         # GNU timeout leads a new process group and stops the whole of it at the deadline
@@ -197,9 +203,9 @@ for u in "${US[@]}"; do
         echo $? > "$RES/rc/$u"
         echo $(( $(date +%s) - s )) > "$RES/seconds/$u"
     ) > "$RES/logs/$u.log" 2>&1 &
-    running=$(( running + 1 ))
+    pids+=($!)
 done
-wait
+for p in "${pids[@]}"; do wait "$p"; done
 [ -z "$SAMPLER" ] || kill "$SAMPLER" 2> /dev/null
 
 # ---- the verdict of each language: its exit 0 AND the three lines its program prints; the detail its row carries
