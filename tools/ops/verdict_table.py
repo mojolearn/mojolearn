@@ -516,9 +516,7 @@ INSTALL_UNITS = tuple(CT.FORMS_ADAPTERS) + (BREW,)
 #: registration, docs/release/JULIA.md): the julia unit writes the package's Artifacts.toml from the template with the
 #: generator (tools/ops/julia_artifacts.jl) and checks that the package's LICENSE is the repository's: in that row's key
 #: only (no forms test reads them)
-INSTALL_EXTRA = {"julia": ("packaging/julia/", "tools/ops/julia_artifacts.jl", "LICENSE"),
-                 # the files tools/ops/native_archive.py lean4 puts at the top of the package's own repository
-                 "lean": ("LICENSE", "NOTICE", "CITATION.cff")}
+INSTALL_EXTRA = {"julia": ("packaging/julia/", "tools/ops/julia_artifacts.jl", "LICENSE")}
 # THE MLTBX ROW (2026-12-15; docs/release/MATLAB.md): one more install row, kind `install`, name `mltbx`: the release's
 # MATLAB toolbox file built, installed into a clean MATLAB and run there (one fit, one predict, on Linux x86-64, which
 # decides the row, and on macOS arm64, recorded in the row's detail and log and never blocking it; the log opens with

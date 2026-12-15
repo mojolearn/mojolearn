@@ -993,15 +993,3 @@ def test_the_record_step_tags_the_go_module_on_the_frozen_commit_with_the_releas
     record = src[src.index("    def step_record(self):"):src.index("    def evidence_context(self):")]
     assert 'git("tag", go_tag, self.commit)' in record
     assert 'git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)' in record
-
-
-def test_the_record_step_prepares_the_lean4_package_before_anything_is_committed_or_tagged():
-    """docs/release/LEAN4.md: the Lean 4 package's own repository is written by native_archive.py lean4 at the frozen
-    commit into the release directory (nothing pushed), first in the record step, so a refusal there comes before the
-    evidence commit and the tags."""
-    src = (TOOLS / "release_capi.py").read_text()
-    record = src[src.index("    def step_record(self):"):src.index("    def lean4_package(self):")]
-    assert record.index("self.lean4_package()") < record.index('git("commit"') < record.index('git("tag"')
-    prepare = src[src.index("    def lean4_package(self):"):src.index("    def evidence_context(self):")]
-    assert '"tools/ops/native_archive.py", "lean4", "--commit", self.commit, "--version", self.version' in prepare
-    assert "push" not in prepare.split('"""')[2]

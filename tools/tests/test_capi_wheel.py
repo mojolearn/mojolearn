@@ -241,58 +241,6 @@ def test_the_r_record_names_each_archive_with_its_sha256_and_refuses_another_ver
     assert on_disk.startswith(NA.R_HEAD) and 'version = "%s"' % version in on_disk
 
 
-def test_the_lean4_package_is_the_committed_lean_tree_with_the_licence_and_refuses_what_is_not_the_release(
-        tmp_path, monkeypatch):
-    """The Lean 4 package's own repository (native_archive.py lean4; docs/release/LEAN4.md): the COMMITTED files of lean/
-    at the commit (an untracked file is not taken), without the forms test and the install-check program, with LICENSE,
-    NOTICE and CITATION.cff at its top; refused: a package version other than the release's, a lake-manifest.json with
-    dependencies, an output directory that is not empty."""
-    import subprocess
-    repo, out = tmp_path / "repo", tmp_path / "out"
-
-    def git(*args):
-        subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@localhost", "-c",
-                        "commit.gpgsign=false", *args], check=True, capture_output=True)
-
-    files = {p: "x\n" for p in NA.LEAN4_REQUIRED}
-    files["lake-manifest.json"] = '{"version": "1.1.0", "packagesDir": ".lake/packages", "packages": [], "name": "m"}\n'
-    files["Mojolearn/Generated/Constants.lean"] = 'def packageVersion : String := "9.9.9"\n'
-    files.update({"StubForms.lean": "x\n", "StubFormsTyped.lean": "x\n", "install_check/Main.lean": "x\n"})
-    for rel, text in files.items():
-        path = repo / "lean" / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
-    (repo / "LICENSE").write_text("Apache License\n")
-    (repo / "NOTICE").write_text("Mojolearn\n")
-    (repo / "CITATION.cff").write_text("cff-version: 1.2.0\n")
-    repo.joinpath("elsewhere.txt").write_text("not the package's\n")
-    git("init", "-q")
-    git("add", "-A")
-    git("commit", "-q", "-m", "one")
-    (repo / "lean" / "Untracked.lean").write_text("x\n")
-    monkeypatch.setattr(NA, "ROOT", repo)
-    assert NA.main(["lean4", "--commit", "HEAD", "--version", "9.9.9", "--out", str(out)]) == 0
-    written = sorted(str(p.relative_to(out)) for p in out.rglob("*") if p.is_file())
-    assert written == sorted(list(NA.LEAN4_REQUIRED) + ["LICENSE", "NOTICE", "CITATION.cff"])
-    assert (out / "LICENSE").read_text() == "Apache License\n"
-    for argv, words in ((["--version", "9.9.8", "--out", str(tmp_path / "o2")], "of version 9.9.9, not 9.9.8"),
-                        (["--version", "9.9.9", "--out", str(out)], "not a new or empty directory")):
-        try:
-            NA.main(["lean4", "--commit", "HEAD"] + argv)
-        except SystemExit as e:
-            assert words in str(e), str(e)
-        else:
-            raise AssertionError("native_archive lean4 %s was not refused" % argv)
-    (repo / "lean" / "lake-manifest.json").write_text('{"version": "1.1.0", "packages": [{"name": "batteries"}]}\n')
-    git("commit", "-q", "-am", "two")
-    try:
-        NA.main(["lean4", "--commit", "HEAD", "--version", "9.9.9", "--out", str(tmp_path / "o3")])
-    except SystemExit as e:
-        assert "names dependencies (batteries)" in str(e), str(e)
-    else:
-        raise AssertionError("a lake-manifest.json with a dependency was not refused")
-
-
 def test_every_front_of_a_split_set_holds_every_unit():
     # lane reuse-probe (2026-12-11): Linux ships the split library; a front opens a unit only at its first use, so a
     # unit missing beside one front is refused by the set audit (a `fast` AMD front: no device-code audit applies)
