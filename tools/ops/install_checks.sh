@@ -77,7 +77,8 @@
 # after the release's Linux build). A missing toolchain is RED, naming it, never skipped.
 #
 # PARALLEL PLAN (AGENTS.md hard rules). The units are the nine languages and brew, independent (each its own fresh
-# directory, log and exit word), run side by side, as many at once as the allocation has cores (at most ten); inside a unit the
+# directory, log and exit word), run side by side, as many at once as the allocation has cores (at most ten; go and brew
+# take turns, as both write Homebrew's default prefix or read it: homebrew_prefix_lock); inside a unit the
 # builds use every core (cargo's and Lake's defaults, `cmake --build -j <cores>`, go's, `mojo build -j <cores>` on
 # Linux; on the laptop `mojo build -j 1`, its one-compiler-worker rule). Busy cores of total are sampled into busy_cores.txt. Exit status: 0 when
 # every language passed, 1 when one did not, 2 when the inputs are not there (SUMMARY.md then says why).
@@ -182,6 +183,16 @@ need() {  # <command>...: every one on PATH, else the unit is red naming the mis
 from() {  # <what>: what this unit installs from (its row's detail carries it: a row never claims more than it did)
     echo "INSTALL_CHECK from $*"
 }
+# THE GO UNIT AND THE BREW UNIT NEVER RUN THEIR INSTALLS AT THE SAME TIME (the other units run beside both): the brew
+# unit installs the formula at Homebrew's default prefix, which the Go package searches BEFORE /opt/mojolearn
+# (go/mojolearn/runtime_library.go), so a keg appearing during the go unit's build would be compiled and linked in
+# place of the archive the go unit proves, and the brew unit's uninstall could remove it under that link. A directory
+# made with mkdir is the lock (portable: macOS has no flock); the unit's process removes it when it exits.
+HOMEBREW_PREFIX_LOCK="$W/homebrew-prefix.lock"
+homebrew_prefix_lock() {
+    until mkdir "$HOMEBREW_PREFIX_LOCK" 2> /dev/null; do sleep 2; done
+    trap 'rmdir "$HOMEBREW_PREFIX_LOCK" 2> /dev/null' EXIT
+}
 unit_python() {
     from "the release's wheels (pip --no-index --find-links dist), numpy from PyPI"
     need "$PY" || return 1
@@ -217,7 +228,9 @@ unit_go() {
         && git -C "$TREE" archive --format=zip --prefix="$mod@$gv/" -o "$proxy/$mod/@v/$gv.zip" HEAD:go/mojolearn \
         || return 1
     # THE LIBRARY where the package looks with nothing set (go/mojolearn/runtime_library.go), as go/mojolearn/README.md
-    # tells a user to unpack the archive; never over another install, and never behind a Homebrew one (searched first)
+    # tells a user to unpack the archive; never over another install, and never behind a Homebrew one (searched first;
+    # the brew unit waits on the same lock until this unit has ended)
+    homebrew_prefix_lock
     brewed=/home/linuxbrew/.linuxbrew/opt/mojolearn; [ "$(uname -s)" = Darwin ] && brewed=/opt/homebrew/opt/mojolearn
     if [ -e "$brewed/include/mojolearn_core.h" ]; then
         echo "INSTALL_CHECK error: a Homebrew mojolearn at $brewed is searched before $GO_DEFAULT_DIR (runtime_library.go):" \
@@ -336,6 +349,8 @@ unit_brew() {
         || return 1
     export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1 HOMEBREW_NO_ENV_HINTS=1 HOMEBREW_NO_INSTALL_CLEANUP=1 \
         HOMEBREW_CACHE="$W/brew/cache"
+    # not while the go unit builds over /opt/mojolearn (homebrew_prefix_lock)
+    homebrew_prefix_lock
     # a keg or tap left by an earlier run of this check goes first (the tap's name is this check's own, never a user's)
     brew uninstall --force "$name/mojolearn" > /dev/null 2>&1; brew untap --force "$name" > /dev/null 2>&1
     brew tap "$name" "$tap" && brew install "$name/mojolearn" && brew test "$name/mojolearn"
@@ -351,8 +366,9 @@ declare -F busy_sampler > /dev/null && SAMPLER=$(busy_sampler "$RES/busy_cores.t
 for u in "${US[@]}"; do rm -f "$RES/rc/$u" "$RES/detail/$u"; done
 JOBS=$CORES; [ "$JOBS" -gt ${#US[@]} ] && JOBS=${#US[@]}; [ "$JOBS" -ge 1 ] || JOBS=1
 say "PARALLEL PLAN: ${#US[@]} languages, $JOBS at once (the allocation's $CORES cores), each in its own process group and fresh directory"
-export -f need from unit_python unit_go unit_rust unit_cpp unit_julia unit_r unit_matlab unit_lean unit_mojo unit_brew
-export TREE W DIST LIB INC LIB_NAME PIXI_LIB PY CORES NATIVE NATIVE_CORE BREW_PLATFORM GO_DEFAULT_DIR
+export -f need from homebrew_prefix_lock unit_python unit_go unit_rust unit_cpp unit_julia unit_r unit_matlab unit_lean \
+    unit_mojo unit_brew
+export TREE W DIST LIB INC LIB_NAME PIXI_LIB PY CORES NATIVE NATIVE_CORE BREW_PLATFORM GO_DEFAULT_DIR HOMEBREW_PREFIX_LOCK
 pids=()
 running_units() {  # how many of the started units are still running
     local n=0 p
