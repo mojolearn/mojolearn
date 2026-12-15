@@ -103,7 +103,8 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     ledger (which must still pass over those very files), the references' summary, the audit, the
                     sums, the steps and the manifest (every wheel and item by sha256); committed with
                     docs/tests/latest/ (the evidence table of the frozen commit and its logs: written after the freeze, so never
-                    in the frozen commit), pushed, tagged v<version>
+                    in the frozen commit), pushed, tagged v<version> and go/mojolearn/v<version> (the Go module's tag,
+                    pushed with it: docs/release/GO.md)
 
 CHANGED ONLY (lane changed-only, 2026-12-10; AGENTS.md part 4 "A release rebuilds and re-records only the families
 that changed": the default; a full record is `--record-all`). Every column (cpu on the CPU box, metal on this Mac, cuda
@@ -199,6 +200,26 @@ def sha256(path):
     return h.hexdigest()
 
 
+#: the Go module (go/mojolearn/go.mod: module mojolearn.org/go/mojolearn) is the repository's subdirectory go/mojolearn
+GO_MODULE_DIR = "go/mojolearn"
+
+
+def go_module_tag(version):
+    """THE GO MODULE's tag of a release version (docs/release/GO.md): GO_MODULE_DIR/v<semver>, the form the go command
+    reads for a module in a subdirectory. 0.9.1 -> go/mojolearn/v0.9.1; a pre-release 0.9.2rc1 -> go/mojolearn/v0.9.2-rc.1
+    (a1 -> -a.1, b1 -> -b.1: dotted, so rc.10 sorts after rc.2; `go get` takes a pre-release only when it is named).
+    Below v2 the module path needs no /vN suffix; a v2 release would need module mojolearn.org/go/mojolearn/v2."""
+    m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:(a|b|rc)(\d+))?$", version)
+    if not m:
+        raise Failed("%s is not a release version the Go module can carry (X.Y.Z or X.Y.Z(a|b|rc)N)" % version)
+    major = int(m.group(1))
+    if major >= 2:
+        raise Failed("version %s needs the Go module path mojolearn.org/go/mojolearn/v%d (go.mod), which is not set"
+                     % (version, major))
+    pre = "-%s.%s" % (m.group(4), int(m.group(5))) if m.group(4) else ""
+    return "%s/v%d.%d.%d%s" % (GO_MODULE_DIR, major, int(m.group(2)), int(m.group(3)), pre)
+
+
 def git(*args, check=True):
     return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=check).stdout.strip()
 
@@ -287,6 +308,9 @@ class Release:
 
     # ---- freeze
     def step_freeze_version(self):
+        # the Go module's tag (made by record, after publication) is refused here, before anything, when the version
+        # cannot be one (a v2 needs a new module path)
+        go_module_tag(self.version)
         v = read_versions()
         logs = self.dir / "logs"
         # every other place that states the version (each adapter's generated constants, the Rust / Julia / R / C++
@@ -1064,10 +1088,16 @@ class Release:
         git("add", "--sparse", str(byte_path))
         git("commit", "-q", "-m", "Release evidence for %s" % self.version)
         git("push", "-q", "origin", "HEAD")
+        # the release's tag and THE GO MODULE's (docs/release/GO.md: mojolearn.org/go/mojolearn lives in the
+        # repository's go/mojolearn, so its versions are the tags go/mojolearn/v<semver>), both on the frozen commit,
+        # pushed together. Once anyone fetches a Go tag, the Go module proxy and the checksum database keep its
+        # contents for ever: a tag is never moved, deleted or reused, a fix is a new version.
+        go_tag = go_module_tag(self.version)
         git("tag", "v" + self.version, self.commit)
-        git("push", "-q", "origin", "v" + self.version)
-        return "evidence committed (%d items); tagged v%s at %s" % (len(manifest["items"]), self.version,
-                                                                   self.commit[:12])
+        git("tag", go_tag, self.commit)
+        git("push", "-q", "origin", "v" + self.version, go_tag)
+        return "evidence committed (%d items); tagged v%s and %s at %s" % (len(manifest["items"]), self.version,
+                                                                          go_tag, self.commit[:12])
 
     def evidence_context(self):
         """tools/release_evidence_set.py's view of this release: the core records and what the steps left."""
