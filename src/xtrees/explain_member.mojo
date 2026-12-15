@@ -585,6 +585,9 @@ def _tree_new(mut s: ExplainState, w: _F64Words, data_given: Bool) raises:
     if family == MEMBER_FAMILY_GBDT:
         _gbdt_forest(s, data_given)
         return
+    if data_given and s.nb < 1:
+        # (given data of no rows: no covers to count; `_tree_prepare` reads nb 0 as the training counts' form)
+        raise Error("ValueError: TreeExplainer: data must hold at least one row")
     if family == MEMBER_FAMILY_DART:
         _dart_forest(s, data_given)
     else:
