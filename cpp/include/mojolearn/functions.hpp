@@ -17,7 +17,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(139243107160705353LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(242252363943384401LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -13904,6 +13904,8 @@ struct VerifyRow {
     std::string digest;
     std::string expected;
     std::string text;
+    std::int64_t answer;
+    std::string answer_text;
 };
 
 /// Verify this library's bits: every estimator and function lane of the core's verify runs on its small
@@ -13914,7 +13916,7 @@ struct VerifyRow {
 /// it is not verified. `test` names one lane to run (an estimator's class name or a function's path); empty
 /// runs every lane.
 inline std::vector<VerifyRow> verify(bool tamper = false, const std::string &test = std::string()) {
-    const std::vector<detail::VerifyColumn> c = detail::verify_columns(false, tamper ? 1 : 0, test.empty() ? -1 : detail::verify_lane(test), {"lane", "kind", "outcome", "digest", "expected", "text"});
+    const std::vector<detail::VerifyColumn> c = detail::verify_columns(false, tamper ? 1 : 0, test.empty() ? -1 : detail::verify_lane(test), {"lane", "kind", "outcome", "digest", "expected", "text", "answer", "answer_text"});
     std::vector<VerifyRow> rows(c[0].texts.size());
     for (std::size_t i = 0; i < rows.size(); i++) {
         rows[i].lane = i < c[0].texts.size() ? c[0].texts[i] : std::string();
@@ -13923,6 +13925,8 @@ inline std::vector<VerifyRow> verify(bool tamper = false, const std::string &tes
         rows[i].digest = i < c[3].texts.size() ? c[3].texts[i] : std::string();
         rows[i].expected = i < c[4].texts.size() ? c[4].texts[i] : std::string();
         rows[i].text = i < c[5].texts.size() ? c[5].texts[i] : std::string();
+        rows[i].answer = c[6].ints.size() > i ? c[6].ints[i] : -1;
+        rows[i].answer_text = i < c[7].texts.size() ? c[7].texts[i] : std::string();
     }
     return rows;
 }
