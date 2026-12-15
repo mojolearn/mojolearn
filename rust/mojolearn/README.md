@@ -20,16 +20,44 @@ fn main() -> mojolearn::Result<()> {
 
 ## Building
 
-The crate links the core library. Set, before `cargo build`:
+The crate links the core library, `libmojolearn_core`, which is installed apart from it (it is per platform). Install
+it first, one of:
 
-- `MOJOLEARN_LIB_DIR`: the directory holding `libmojolearn_core.so` (Linux) or `.dylib` (macOS);
-- `MOJOLEARN_RUNTIME_LIB_DIR`: the directory holding the Mojo runtime libraries the core library loads
-  (`libKGENCompilerRTShared`, `libAsyncRTMojoBindings`);
-- `MOJOLEARN_LIB_NAME` (optional): `mojolearn_core` (the CPU, the default) or `mojolearn_core_<target>_<mode>` for a
-  GPU (`<target>` is `metal`, `sm_80`, `sm_89` or `gfx942`; `<mode>` is `identical` or `fast`).
+```sh
+brew install mojolearn/tap/mojolearn                      # macOS (Apple silicon) and Linux (x86-64)
+```
 
-The build stops with a message naming the missing variable. At run time a program finds both libraries through its
-rpaths (this crate's tests and examples have them) or `LD_LIBRARY_PATH` / `DYLD_LIBRARY_PATH`.
+or the release's native archive for your platform (`mojolearn-<version>-<platform>.tar.gz`, a file of the GitHub
+release) unpacked into `/opt/mojolearn`:
+
+```sh
+sudo mkdir -p /opt/mojolearn
+sudo tar -xzf mojolearn-<version>-<platform>.tar.gz -C /opt/mojolearn --strip-components=1
+```
+
+Then add the crate (`mojolearn = "<version>"`, the library's version). The build looks in `MOJOLEARN_LIB_DIR` (the
+directory of `libmojolearn_core`: an archive unpacked anywhere else, its `lib/`), then in the Homebrew formula, then in
+`/opt/mojolearn/lib`, and stops with one message naming these three ways when none has the library. Optional:
+`MOJOLEARN_RUNTIME_LIB_DIR` (the Mojo runtime libraries the core library loads, `libKGENCompilerRTShared` and
+`libAsyncRTMojoBindings`; default: the library's directory, where the archive and the formula keep them) and
+`MOJOLEARN_LIB_NAME`: `mojolearn_core` (the CPU, the default) or `mojolearn_core_<target>_<mode>` for a GPU
+(`<target>` is `metal`, `sm_80`, `sm_89` or `gfx942`; `<mode>` is `identical` or `fast`).
+
+At run time your program finds the library through rpaths. Cargo lets a crate's build script set them for its own
+package only, so add this `build.rs` beside your program's `Cargo.toml`; it writes the directories the build found:
+
+```rust,ignore
+fn main() {
+    for key in ["DEP_MOJOLEARN_LIB_DIR", "DEP_MOJOLEARN_RUNTIME_LIB_DIR"] {
+        if let Ok(dir) = std::env::var(key) {
+            println!("cargo:rustc-link-arg=-Wl,-rpath,{dir}");
+        }
+    }
+}
+```
+
+Without it, set `LD_LIBRARY_PATH` (Linux) or `DYLD_LIBRARY_PATH` (macOS) to the library's directory when you run the
+program. This crate's own tests and examples have the rpaths.
 
 ## Estimators
 
