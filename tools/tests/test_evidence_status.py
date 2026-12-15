@@ -22,7 +22,7 @@ def example():
         rows[i-1]["checkpoint"] = "f" * 64
     runs = {}
     for d, peer in zip(lm.COLUMNS, ("metal", "gfx942", "metal", "sm_89")):
-        box = dict(evidence_key="a", keys={"lmbyte": "a"*64, "nnrt": "b"*64},
+        box = dict(evidence_key="a", keys={"lmbyte": "a"*64, "nntrain": "b"*64},
                    commit="c"*40, device=d, gpu=["test"], host="example", mode="identical", dirty=False,
                    diagnostic=False, status="ok", library=dict(sha256=lm.digest(d.encode()),
                    column=dict(device=int(d == "cpu"), vendor=lm.VENDOR[d], mode=1)))
@@ -50,7 +50,7 @@ def test_bad_evidence_never_passes(bad):
     elif bad == "device":
         box["library"]["column"]["vendor"] = 0
     elif bad == "stale":
-        box["keys"]["nnrt"] = "1"*64
+        box["keys"]["nntrain"] = "1"*64
     elif bad == "absent":
         del box["rows"][2]["v"]
     elif bad == "empty":
@@ -75,7 +75,7 @@ def test_release_receipt(tmp_path, monkeypatch):
         (tmp_path/(name+".record.json.gz")).write_bytes(gzip.compress(json.dumps(body).encode()))
         for box in doc["runs"][d].values():
             box["keys"] = lm.unit_keys(native)
-        native["units"]["nnrt"]["library_sha256"] = "1"*64
+        native["units"]["nntrain"]["library_sha256"] = "1"*64
         assert lm.unit_keys(native) != box["keys"]
     (tmp_path/"record.json").write_text(json.dumps(doc))
     assert es.gate(args) == 0

@@ -26,6 +26,10 @@ VENDOR = {"cpu": 0, "metal": 1, "sm_89": 2, "gfx942": 3}
 FIELDS = ("parameters", "m", "v", "gradient", "loss", "logits")
 STEPS, HANDOFF, SIZE = 128, 64, 34944
 SHA = re.compile("[0-9a-f]{64}")
+#: the library units whose code a byte-LM trajectory runs: the LmByte family's unit and the stack unit that holds the
+#: byte-LM sessions, trainer, glue, optimizers and training primitives its routes ask for (nntrain since the neural
+#: runtime unit nnrt was cut into four units on 2026-12-15; a record keyed on "nnrt" is stale and is collected again)
+UNITS = ("lmbyte", "nntrain")
 
 
 def digest(data):
@@ -44,7 +48,7 @@ def unit_keys(doc):
         inputs = [row["key"], binary, doc["target"], doc["form"], doc.get("runtime") or {},
                   {k: v for k, v in doc["libraries"].items() if k != doc["library"]}]
         return digest(json.dumps(inputs, sort_keys=True).encode())
-    return {u: identity(u) for u in ("lmbyte", "nnrt")}
+    return {u: identity(u) for u in UNITS}
 
 
 def tensor(a, size, dtype):
@@ -222,7 +226,7 @@ def validate(record, expected=None):
                     or not re.fullmatch("[0-9a-f]{40,64}", box["commit"]) or not box["host"]
                     or (d != "cpu" and not box["gpu"])):
                 raise ValueError(f"unqualified {d} {kind}")
-            if set(box["keys"]) != {"lmbyte", "nnrt"} or not all(SHA.fullmatch(v) for v in box["keys"].values()):
+            if set(box["keys"]) != set(UNITS) or not all(SHA.fullmatch(v) for v in box["keys"].values()):
                 raise ValueError("missing unit key")
             if box["keys"] != pair["continuous"]["keys"] or (expected and box["keys"] != expected[d]):
                 raise ValueError(f"stale {d} unit keys")

@@ -311,7 +311,7 @@ def input_key(name):
     """Hash tracked inputs at HEAD, including paths and deletions, independently of
     sparse checkout. Results, dates and docs never invalidate the experiment.
     A single git tree walk supplies object IDs without rehashing file contents.
-    Byte-LM also requires the release's exact lmbyte and nnrt unit keys at publication.
+    Byte-LM also requires the release's exact lmbyte and nntrain unit keys at publication (byte_lm_evidence.UNITS).
     """
     common = ["pixi.toml", "pixi.lock", "packaging/native", "tools/ops/capi_build.sh",
               "tools/ops/capi_split.py", "tools/ops/capi_units.json", "tools/ops/capi_wheel.py",
@@ -321,7 +321,7 @@ def input_key(name):
         "multi-gpu": ["src", "tools/ops/multi_gpu_evidence.py", "tools/ops/native_fault_runner.py"],
         "byte-lm": ["tools/ops/byte_lm_evidence.py", "python_capi/mojolearn_capi",
                     "src/training", "src/core", "src/gemm", "src/transformer", "src/autograd",
-                    "src/sequence", "src/parallel", "src/capi/split/unit_nnrt.mojo",
+                    "src/sequence", "src/parallel", "src/capi/split/unit_nntrain.mojo",
                     "src/capi/split/unit_lmbyte.mojo", "src/capi/mojolearn_core_capi.mojo"],
     }[name]
     tree = subprocess.check_output(["git", "-C", str(ROOT), "ls-tree", "-r", "-z", "HEAD", "--",
