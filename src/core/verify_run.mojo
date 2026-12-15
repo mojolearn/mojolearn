@@ -2136,7 +2136,12 @@ def _short(text: String) -> String:
     """A text for a refusal's words: at most 600 bytes of it (as the C runner prints `%.600s`)."""
     if text.byte_length() <= 600:
         return text.copy()
-    return String(text[byte=0:600]) + "..."
+    # (cut at a character's first byte: a UTF-8 continuation byte is 10xxxxxx, so the words stay well formed)
+    var cut = 600
+    var bytes = text.as_bytes()
+    while cut > 0 and (bytes[cut] & UInt8(0xC0)) == UInt8(0x80):  # small-loop(at most three continuation bytes)
+        cut -= 1
+    return String(text[byte=0:cut]) + "..."
 
 
 def _field_text(f: ResultArray, whole: Bool) -> String:
