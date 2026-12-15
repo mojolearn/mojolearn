@@ -18,9 +18,14 @@ module path itself) is new in Go 1.25, and older Go does not match a tag with fo
 repository URL when that is on github.com (from memory, not checked).
 
 Because the prefix is shorter than the path asked, the go command also fetches `https://mojolearn.org/?go-get=1` and
-requires the same tag there; `go get` of a path also tries the shorter module paths (`mojolearn.org/go`,
-`mojolearn.org`), which resolve to the same repository and find no `go.mod` in those directories, a "not found" that
-`go get` passes over. The Go module proxy does the same lookups.
+requires the same tag there (the same three fields; the go command reads tags only before `<body>`). `go get` of a
+path also tries the shorter module paths, which resolve to the same repository: `mojolearn.org/go` is no module (no
+`go.mod` in `go/`, no `go/v...` tag); `mojolearn.org` is the repository's root, which the go command takes as a module
+without a `go.mod` at the root tag `v<version>` (or a pseudo-version), and which does not hold the package (a
+directory with its own `go.mod` belongs to that module only). The longest path that holds the package wins and the
+shorter ones' answers are passed over. The Go module proxy does the same lookups, so a fetch of
+`mojolearn.org/go/mojolearn@vX.Y.Z` can also make the proxy keep the root at `vX.Y.Z` (the public repository's files,
+if under the proxy's 500 MB): harmless, and nothing imports it.
 
 | request | page | made by |
 |---|---|---|
@@ -55,13 +60,19 @@ page the mojolearn.org build already has and checks the tag, once, in the `<head
 
 ## The native library
 
-`go get` fetches Go source only. The package uses cgo: it compiles against `mojolearn_core.h` and links
-`libmojolearn_core` when the program is built. With nothing set (`go/mojolearn/runtime_library.go`) it looks in the
-Homebrew formula at Homebrew's default prefix (`/opt/homebrew/opt/mojolearn`, `/home/linuxbrew/.linuxbrew/opt/mojolearn`),
-then in `/opt/mojolearn` (the native archive unpacked there with `--strip-components=1`), links the CPU library and
-writes both as rpaths. The explicit override (`MOJOLEARN_*` variables, a Homebrew at another prefix, a GPU library)
-is `mojolearn_env.sh`, which sets the flags and the build tag `mojolearn_env` that leaves the defaults out. None found:
-the build stops at the header check naming the places. No `mojolearn.pc` is shipped: the package names its default
+`go get` fetches Go source only (since Go 1.18 it builds nothing, so it needs no library). The package uses cgo by
+design: `runtime.go` calls the C functions directly and takes its Go constants from the header, so it compiles
+against `mojolearn_core.h` and links `libmojolearn_core` when the program is built (`go build`, `go vet` and `go test`
+need both; pkg.go.dev renders the documentation from the source without building). With nothing set
+(`go/mojolearn/runtime_library.go`, lines for darwin/arm64 and linux/amd64 only, the platforms the library is built
+for) it looks in the Homebrew formula at Homebrew's default prefix (`/opt/homebrew/opt/mojolearn`,
+`/home/linuxbrew/.linuxbrew/opt/mojolearn`), then in `/opt/mojolearn` (the native archive unpacked there with
+`--strip-components=1`; root), links the CPU library and writes both as rpaths. The explicit override is
+`mojolearn_env.sh`: the `MOJOLEARN_*` variables (the archive in a directory of one's own: `MOJOLEARN_LIB_DIR` alone,
+no root), a Homebrew at another prefix, a GPU library (`MOJOLEARN_LIB_NAME`); it sets the flags and the build tag
+`mojolearn_env` that leaves the defaults out, so one library is linked. None found: the build stops at the header
+check naming the places; on another platform the same check says the library is not built for it; without cgo
+`cgo_required.go` says so. No `mojolearn.pc` is shipped: the package names its default
 places itself, and a `#cgo pkg-config:` line would make pkg-config and a `PKG_CONFIG_PATH` (a keg-only formula's
 `.pc` is not on pkg-config's default path) a requirement of every build.
 
