@@ -4011,6 +4011,18 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
             made = None
             tally.constructions["not made"] += 1
             tally.not_made.append("%s: %s" % (name, err.words))
+        refused_make = listed.get("refused", {}).get(name)
+        if made is not None and refused_make is not None:
+            # (w316: a class whose default construction is refused by design, as the mirrored API refuses it: Upsample
+            # with neither size nor scale_factor, as torch's nn.Upsample. Its case expects that refusal of the make:
+            # the case-level refusal, which member_cases_run.h `mc_run_case` checks for the case's estimator)
+            if made.get("estimator") is None:
+                tally.problems.append("DEFAULT-CASE listed refusal %s: its default construction makes estimator values "
+                                      "first, and only the case's own estimator carries a refusal" % name)
+                made = None
+            else:
+                made["refusal"] = {"contains": refused_make}
+                made["fixture"] += "; its default construction is refused by design: the refusal is expected"
         if made is not None:
             cname = _case_name("e", name)
             raw, _, record = _first_admitted([(made, {})], cname if cname not in names else cname + "_e", man,
@@ -4036,7 +4048,8 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
         tally.problems.append("DEFAULT-CASE listed function %s is no public function: delete its entry" % path)
     for op in sorted(set(listed["methods"]) - methods):
         tally.problems.append("DEFAULT-CASE listed method %s is no public method: delete its entry" % op)
-    for op in sorted(set(listed.get("refused", {})) - functions - methods):
+    for op in sorted(set(listed.get("refused", {})) - functions - methods - {e.get("name") for e in
+                                                                              manifest.get("estimators") or []}):
         tally.problems.append("DEFAULT-CASE listed refusal %s is no public operation: delete its entry" % op)
     classes = {e.get("name") for e in manifest.get("estimators") or []}
     for op in sorted(set(listed.get("examples", {})) - functions - methods - classes):

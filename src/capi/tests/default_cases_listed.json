@@ -66,6 +66,7 @@
   "ColumnTransformer.get_feature_names_out": "as ColumnTransformer.fit: its transformers are estimators inside a nested value, which the member case form has no word for"
  },
  "recipe": {
+  "Session": "its default session records nothing (record=False), and the recipe's calls that make its tensors pass requires_grad=True, which a session refuses outside a recording ('ops: requires_grad needs a recording session (Session(record=True))', the second replay, 230 cases): the recipe's record=True is kept",
   "DiffusionMap": "its default n_comps is not below the fixture's node count (the first replay: 'n_comps=N must be below the number of nodes')",
   "SelfOrganizingMap": "its default 10 x 10 grid exceeds the fixture's 12 rows ('xdim * ydim must not exceed n_samples' when the codes start from samples)",
   "FlowSOM": "its default 10 x 10 grid exceeds the fixture's 12 rows ('xdim * ydim must not exceed n_samples')",
@@ -88,6 +89,7 @@
   "NonlinearMixedEffects": "its theta (initial estimates) defaults to None, which the fit refuses ('theta (initial estimates) is required', member case conv_b no_theta): the recipe gives them"
  },
  "refused": {
+  "Upsample": "upsample takes either size or scale_factor",
   "SVC.predict_proba": "predict_proba is not available when probability=False",
   "SVC.predict_log_proba": "predict_proba is not available when probability=False",
   "SGDClassifier.predict_proba": "probability estimates are not available for this SGDClassifier's loss",
