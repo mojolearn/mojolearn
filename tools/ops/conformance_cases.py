@@ -2167,6 +2167,18 @@ def method_call_expects(e, m, call, labels=None):
     _params, _required, specs = _method_specs(m)
     dims = _bind(specs, call.get("arrays"))
     expects, undecided, numeric = _method_expects(m, call, dims, labels, estimator_nonfinite(e, m))
+    fit_y = next((i for x in (e or {}).get("methods") or [] if isinstance(x, dict) and x.get("op") == "FIT"
+                  for i in x.get("inputs") or [] if isinstance(i, dict) and i.get("name") == "y"), None)
+    if m.get("split_by_attribute") and (m.get("output") or {}).get("form") == "rows" and fit_y is not None \
+            and len(_shape_symbols(fit_y.get("shape")) or []) >= 2:
+        # (the fifth replay: an answer split by an attribute of the state into one part per output
+        # (split_by_attribute n_classes_per_output_) of a class fitted on a y with a target axis, MultiOutputClassifier
+        # ("y:I32[n,t]"): the call answers one output per target, which an expectation of the whole answer cannot
+        # name, "the call answers 2 outputs: the expectation names one"; named by the data. A one-target class, a
+        # tree's or a forest's "[n]", answers the one array and stays judged)
+        expects = [x for x in expects if x.get("of") != ""]
+        undecided = list(undecided) + ["form"]
+        numeric = [k for k in numeric if k not in ("rows_sum", "range", "in_set")]
     x_shape = next((a.get("shape") for a in call.get("arrays") or []
                     if isinstance(a, dict) and a.get("key") == "X"), None)
     x_rank = len(x_shape) if isinstance(x_shape, list) else None
@@ -2835,12 +2847,6 @@ def _method_expects(m, call, dims, labels=None, nonfinite=False):
             out = [dict(x, of=names[x["of"]]) if x.get("of") in names else x for x in out]
         if any("range" in x for x in out):
             numeric.append("range")
-    elif form == "rows" and m.get("split_by_attribute"):
-        # (the fifth replay: an answer split by an attribute of the state into one part per output,
-        # MultiOutputClassifier.predict_proba's list of each output's probabilities (split_by_attribute
-        # n_classes_per_output_): the call answers as many outputs as the state has, which one expectation of the
-        # whole answer cannot name, "the call answers 2 outputs: the expectation names one"; named by the data)
-        undecided.append("form")
     elif form == "rows":
         x = {"of": ""}
         role = output.get("role")
