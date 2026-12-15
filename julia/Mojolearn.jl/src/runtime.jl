@@ -279,6 +279,8 @@ const _fp_estimator_get_params_read = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_core_last_error_result = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 11 (THE ONE LIST row 2): the warnings a function's or a method's RESULT carries
 const _fp_result_notice = Ref{Ptr{Cvoid}}(C_NULL)
+# THE KEY SEGMENTS, decoded by the core for every adapter (`_key`)
+const _fp_result_key = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 12 (lane CORE-VERIFY): the verify inside the core (its report and coverage are RESULT handles)
 const _fp_verify_run = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_verify_coverage = Ref{Ptr{Cvoid}}(C_NULL)
@@ -339,6 +341,7 @@ const _ENTRIES = (
     :mojolearn_estimator_get_params_read => _fp_estimator_get_params_read,
     :mojolearn_core_last_error_result => _fp_core_last_error_result,
     :mojolearn_result_notice => _fp_result_notice,
+    :mojolearn_result_key => _fp_result_key,
     :mojolearn_verify_run => _fp_verify_run,
     :mojolearn_verify_coverage => _fp_verify_coverage,
     :mojolearn_verify_find => _fp_verify_find,
@@ -4487,20 +4490,27 @@ function _child_any!(node::Vector{Pair{String,Any}}, key::String)
     return child
 end
 
-# THE KEY SEGMENTS (header beside MOJOLEARN_NESTING_MAPPING; core/result_store.mojo): a path segment decoded, in the
-# header's order: a whole-segment mark ("%T" true, "%F" false, "%N" nothing), then "%r" (a float key: Python's repr),
-# "%i" (a negative int key), "%s" (a text that is empty or all digits), then "%2E" -> '.' and "%25" -> '%'; a segment of
-# decimal digits alone is an Int key (a list position, an int dict key). Names the core writes itself hold no '%'.
+# THE KEY SEGMENTS (header beside MOJOLEARN_NESTING_MAPPING), decoded by the core (mojolearn_result_key): a segment as
+# the key it encodes, by its value kind: an Int (a list position, an int dict key) or a Bool from the key's integer,
+# `nothing`, and a String or a float's repr from the key's text, read only when the decoding changed the segment (a
+# second call). One call per segment; the grammar is the core's.
 function _key(k::String)
-    '%' in k || return (!isempty(k) && all(isdigit, k)) ? parse(Int, k) : k
-    k == "%T" && return true
-    k == "%F" && return false
-    k == "%N" && return nothing
-    unescape(s) = replace(replace(s, "%2E" => "."), "%25" => "%")
-    startswith(k, "%r") && return parse(Float64, unescape(k[3:end]))
-    startswith(k, "%i") && return parse(Int, k[3:end])
-    startswith(k, "%s") && return unescape(k[3:end])
-    return unescape(k)
+    kind, integer, len = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
+    _check("result_key", ccall(_fp_result_key[], Int64,
+                               (Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{UInt8}, Int64, Ptr{Int64}),
+                               k, sizeof(k), kind, integer, C_NULL, 0, len))
+    kind[] == _VALUE.int && return integer[]
+    kind[] == _VALUE.bool && return integer[] != 0
+    kind[] == _VALUE.None && return nothing
+    text = k
+    if len[] != sizeof(k)
+        buf = Vector{UInt8}(undef, len[] + 1)
+        _check("result_key", ccall(_fp_result_key[], Int64,
+                                   (Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{UInt8}, Int64, Ptr{Int64}),
+                                   k, sizeof(k), C_NULL, C_NULL, buf, length(buf), len))
+        text = String(resize!(buf, len[]))
+    end
+    return kind[] == _VALUE.float ? parse(Float64, text) : text
 end
 
 # A placed tree made Julia's: a mapping a NamedTuple of its (text) keys, a Dict where a key is not a text (an Int key
