@@ -9,7 +9,8 @@ states the package version must say the same:
     (tools/ops/gen_member_schema.py); the adapters' constants (tools/ops/gen_adapters.py --lang all): Python
     __version__ (python_capi/pyproject.toml reads it), Mojo, Rust, Go, Julia, C++, R, Lean, MATLAB
   HAND (each language's own package manifest, which no generator writes; `--write` sets them):
-    rust/Cargo.toml [workspace.package] version, rust/mojolearn/Cargo.toml's mojolearn-sys dependency version,
+    rust/Cargo.toml [workspace.package] version, rust/mojolearn/Cargo.toml's mojolearn-sys dependency version (`=`;
+    both in Cargo's semver form, cargo_version: 0.9.2rc1 is 0.9.2-rc.1 there),
     julia/Mojolearn.jl/Project.toml version, r/mojolearn/DESCRIPTION Version, cpp/CMakeLists.txt project VERSION
 
     check_versions.py            every place against capi/VERSION.txt; one `VERSION <path> says X, capi/VERSION.txt Y` line
@@ -45,11 +46,32 @@ PLACES = (
     ("lean/Mojolearn/Generated/Constants.lean", r'def packageVersion\s*:\s*String\s*:=\s*"' + V + '"', "generated"),
     ("matlab/mojolearn/+mojolearn/+internal/ml_generated.m", r"c\.package_version\s*=\s*'" + V + "'", "generated"),
     ("rust/Cargo.toml", r'^\[workspace\.package\][^\[]*?^version\s*=\s*"' + V + '"', "hand"),
-    ("rust/mojolearn/Cargo.toml", r'^mojolearn-sys\s*=\s*\{[^}\n]*version\s*=\s*"' + V + '"', "hand"),
+    # the exact requirement `=X.Y.Z` (the version after the `=`): mojolearn is generated against exactly its release's
+    # mojolearn-sys
+    ("rust/mojolearn/Cargo.toml", r'^mojolearn-sys\s*=\s*\{[^}\n]*version\s*=\s*"=?' + V + '"', "hand"),
     ("julia/Mojolearn.jl/Project.toml", r'^version\s*=\s*"' + V + '"', "hand"),
     ("r/mojolearn/DESCRIPTION", r"^Version:\s*" + V + r"\s*$", "hand"),
     ("cpp/CMakeLists.txt", r"^project\([^)]*?\bVERSION\s+" + V + r"\b", "hand"),
 )
+
+
+#: the places Cargo reads, which state the version in its semver form (cargo_version)
+CARGO = ("rust/Cargo.toml", "rust/mojolearn/Cargo.toml")
+
+
+def cargo_version(version):
+    """VERSION (capi/VERSION.txt's form, X.Y.Z or X.Y.Z(a|b|rc)N) as Cargo's semver: 0.9.1 -> 0.9.1, 0.9.2rc1 ->
+    0.9.2-rc.1 (a1 -> -a.1, b1 -> -b.1: dotted, so rc.10 sorts after rc.2; the Go module's tag maps it the same way,
+    tools/release_capi.py go_module_tag). Cargo refuses 0.9.2rc1 in a manifest. ValueError for any other form."""
+    m = re.match(r"^(\d+\.\d+\.\d+)(?:(a|b|rc)(\d+))?$", version)
+    if not m:
+        raise ValueError("%s is not a version Cargo can carry (X.Y.Z or X.Y.Z(a|b|rc)N)" % version)
+    return m.group(1) + ("-%s.%d" % (m.group(2), int(m.group(3))) if m.group(2) else "")
+
+
+def stated(path, version):
+    """The form in which PATH states VERSION: Cargo's semver in the Cargo manifests, the version itself elsewhere."""
+    return cargo_version(version) if path in CARGO else version
 
 
 def source(root):
@@ -70,13 +92,18 @@ def problems(root):
     out = []
     for path, pattern, kind in PLACES:
         m, text = find(root, path, pattern)
+        try:
+            form = stated(path, want)
+        except ValueError as e:
+            out.append("VERSION %s cannot state %s %s: %s" % (path, SOURCE, want, e))
+            continue
         if text is None:
             out.append("VERSION %s is missing (%s place)" % (path, kind))
         elif m is None:
             out.append("VERSION %s states no package version this check can read (%s place)" % (path, kind))
-        elif m.group(1) != want:
-            out.append("VERSION %s says %s, %s %s (%s place%s)" % (
-                path, m.group(1), SOURCE, want, kind,
+        elif m.group(1) != form:
+            out.append("VERSION %s says %s, %s %s%s (%s place%s)" % (
+                path, m.group(1), SOURCE, want, "" if form == want else " (here %s)" % form, kind,
                 ": run tools/ops/gen_member_schema.py, then tools/ops/gen_adapters.py --lang all" if kind == "generated"
                 else ": tools/ops/check_versions.py --write"))
     return out
@@ -90,9 +117,13 @@ def write(root):
         if kind != "hand":
             continue
         m, text = find(root, path, pattern)
-        if m is None or m.group(1) == want:
+        try:
+            form = stated(path, want)
+        except ValueError:
+            continue   # problems() names it
+        if m is None or m.group(1) == form:
             continue
-        (Path(root) / path).write_text(text[:m.start(1)] + want + text[m.end(1):])
+        (Path(root) / path).write_text(text[:m.start(1)] + form + text[m.end(1):])
         changed.append(path)
     return changed
 

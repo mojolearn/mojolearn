@@ -25,7 +25,7 @@ FORMS = {
     "rust/Cargo.toml": '[workspace]\nmembers = ["a"]\n\n[workspace.package]\n# the version (no bracket here)\n'
                        'version = "{v}"\nedition = "2021"\n',
     "rust/mojolearn/Cargo.toml": '[package]\nversion.workspace = true\n\n[dependencies]\n'
-                                 'mojolearn-sys = {{ path = "../mojolearn-sys", version = "{v}" }}\n',
+                                 'mojolearn-sys = {{ path = "../mojolearn-sys", version = "={v}" }}\n',
     "julia/Mojolearn.jl/Project.toml": 'name = "Mojolearn"\nversion = "{v}"\n\n[compat]\njulia = "1.9"\n',
     "r/mojolearn/DESCRIPTION": "Package: mojolearn\nVersion: {v}\nTitle: x\n",
     "cpp/CMakeLists.txt": 'cmake_minimum_required(VERSION 3.20)\nproject(mojolearn_cpp\n        VERSION {v}\n'
@@ -68,6 +68,35 @@ def test_write_sets_the_hand_places_only(tmp_path):
     # the generated place is the generators' to fix: still named
     assert [b.split()[1] for b in CV.problems(root)] == ["go/mojolearn/estimators_generated.go"]
     assert (root / "cpp" / "CMakeLists.txt").read_text().startswith("cmake_minimum_required(VERSION 3.20)")
+
+
+def test_the_cargo_manifests_state_the_version_in_cargos_semver(tmp_path):
+    assert CV.cargo_version("0.9.1") == "0.9.1"
+    assert CV.cargo_version("0.9.2rc1") == "0.9.2-rc.1"
+    assert CV.cargo_version("1.0.0a12") == "1.0.0-a.12"
+    assert CV.cargo_version("1.0.0b3") == "1.0.0-b.3"
+    for bad in ("0.9.2.dev1", "0.9", "0.9.2-rc.1"):
+        try:
+            CV.cargo_version(bad)
+        except ValueError:
+            continue
+        raise AssertionError("cargo_version took %s" % bad)
+    # a pre-release: the Cargo manifests say 0.9.2-rc.1, every other place 0.9.2rc1, and that agrees
+    root = tree(tmp_path / "agree", version="0.9.2rc1", **{p: "0.9.2-rc.1" for p in CV.CARGO})
+    assert CV.problems(root) == []
+    # the version written verbatim into a Cargo manifest (Cargo cannot parse it) is named, and --write sets the semver
+    root = tree(tmp_path / "verbatim", version="0.9.2rc1")
+    bad = CV.problems(root)
+    assert sorted(b.split()[1] for b in bad) == sorted(CV.CARGO), bad
+    assert all("(here 0.9.2-rc.1)" in b for b in bad), bad
+    assert sorted(CV.write(root)) == sorted(CV.CARGO)
+    assert 'version = "=0.9.2-rc.1"' in (root / "rust" / "mojolearn" / "Cargo.toml").read_text()
+    assert 'version = "0.9.2-rc.1"' in (root / "rust" / "Cargo.toml").read_text()
+    assert CV.problems(root) == []
+    # a version no Cargo manifest can carry is named for both, not written
+    root = tree(tmp_path / "dev", version="0.9.2.dev1")
+    assert sorted(b.split()[1] for b in CV.problems(root)) == sorted(CV.CARGO)
+    assert CV.write(root) == []
 
 
 def test_the_repository_agrees():
