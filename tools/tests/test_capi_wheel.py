@@ -219,6 +219,15 @@ def test_the_native_archives_hold_the_wheels_library_bytes_and_are_deterministic
         raise AssertionError("a Mojo package of another name was archived")
 
 
+def test_the_mojo_package_is_the_adapters_modules_only():
+    """The Mojo API's package (native_archive.py mojo) holds the .mojo files directly in src/mojo_api, never its
+    tests/ or install_check/ programs (main() is refused in a package), and none of its modules defines main()."""
+    names = [p.name for p in NA.mojo_modules()]
+    assert "estimators_generated.mojo" in names and "capi_extern.mojo" in names and "member.mojo" in names
+    assert "stub_forms.mojo" not in names and "install_check.mojo" not in names
+    assert all(p.parent == NA.MOJO_API for p in NA.mojo_modules())
+
+
 def test_the_archive_refuses_wheels_that_are_not_the_releases(tmp_path):
     dist = _release_dist(tmp_path / "dist")
     core = next(dist.glob("mojolearn_core-*.whl"))
