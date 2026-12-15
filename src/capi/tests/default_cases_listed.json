@@ -14,6 +14,7 @@
   "HFConfig.get": {"note": "a key of HFConfig's verify construction {\"model_type\": \"llama\", \"hidden_size\": 8}", "values": {"key": {"kind": "str", "text": "model_type"}}},
   "HFConfig.getitem": {"note": "a key of HFConfig's verify construction", "values": {"key": {"kind": "str", "text": "model_type"}}},
   "HFConfig.contains": {"note": "a key of HFConfig's verify construction", "values": {"key": {"kind": "str", "text": "model_type"}}},
+  "InverseRealVectorSHT.__call__": {"note": "the coefficients of its verify construction's grid at the default lmax and mmax (nlat 3, nlon 4): complex64 (2, 3, 3), the (2, nlat, nlon // 2 + 1) form of member case conv_c's InverseRealVectorSHT(8, 16) of (2, 8, 9); real parts (k mod 3 + 1) / 4, imaginary parts 0", "values": {"X": {"dtype": "C64", "shape": [2, 3, 3], "data": [0.25, 0.0, 0.5, 0.0, 0.75, 0.0, 0.25, 0.0, 0.5, 0.0, 0.75, 0.0, 0.25, 0.0, 0.5, 0.0, 0.75, 0.0, 0.25, 0.0, 0.5, 0.0, 0.75, 0.0, 0.25, 0.0, 0.5, 0.0, 0.75, 0.0, 0.25, 0.0, 0.5, 0.0, 0.75, 0.0]}}},
   "Session.einsum": {"note": "a transpose (numpy's einsum notation)", "values": {"equation": {"kind": "str", "text": "ij->ji"}}},
   "Session.scatter_reduce": {"note": "torch's scatter_reduce reductions: 'sum'", "values": {"reduce": {"kind": "str", "text": "sum"}}},
   "GridSearchCV": {"note": "the smallest grid of the default estimator (Ridge): alpha over two values, as a nested value (core/member_param_tree.mojo tree_grid_entries)", "construct": {"param_grid": {"kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "alpha"}, {"kind": "list", "count": 2}, {"kind": "float", "number": 0.5}, {"kind": "float", "number": 1.0}]}}},
@@ -61,8 +62,7 @@
   "ColumnTransformer.fit": "its required transformers are (name, estimator, columns) tuples: an estimator inside a nested value, which the member case form has no word for (a TREE node of kind estimator); make_column_transformer's and the hand-written cases make it in C",
   "ColumnTransformer.transform": "as ColumnTransformer.fit: its transformers are estimators inside a nested value, which the member case form has no word for",
   "ColumnTransformer.fit_transform": "as ColumnTransformer.fit: its transformers are estimators inside a nested value, which the member case form has no word for",
-  "ColumnTransformer.get_feature_names_out": "as ColumnTransformer.fit: its transformers are estimators inside a nested value, which the member case form has no word for",
-  "InverseRealVectorSHT.__call__": "its X is the complex spherical-harmonic coefficients, (lmax + 1) x (mmax + 1) of them as the construction decides, a shape the schema states only as [n,c]: other"
+  "ColumnTransformer.get_feature_names_out": "as ColumnTransformer.fit: its transformers are estimators inside a nested value, which the member case form has no word for"
  },
  "refused": {
   "SVC.predict_proba": "predict_proba is not available when probability=False",
