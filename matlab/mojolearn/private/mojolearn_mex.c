@@ -92,8 +92,9 @@
 #ifdef ML_HAVE_PATHS
 #include "mojolearn_mex_paths.h"
 #endif
-/* the manifest's vendor words and state-keeping operations, ml_vendor_word / ml_op_keeps_state (generated:
- * tools/ops/gen_adapters.py --lang matlab) */
+/* the manifest's words (ml_vendor_word, ml_device_name, ml_mode_name, ml_category_name), its state-keeping operations
+ * (ml_op_keeps_state) and ML_ENTRIES, the core functions this file calls (generated: tools/ops/gen_adapters.py --lang
+ * matlab) */
 #include "mojolearn_mex_words.h"
 
 #ifndef ML_DEFAULT_LIB_DIR
@@ -119,24 +120,10 @@
 #define ML_SEP "\x1f"
 
 /* ---- 1. the C entries: one typed pointer each, resolved ONCE at load (dlsym); __typeof__ of the header's own
- * prototype, so every call below is type-checked against capi/mojolearn_core.h ------------------------------------ */
-
-#define ML_ENTRIES(X)                                                                                                   \
-    X(core_abi_version) X(core_schema_hash) X(core_version) X(core_last_error_result) X(core_column) X(member_free)   \
-    X(member_digest) X(member_training_digest) X(member_used) X(member_call_form)                                    \
-    X(state_save) X(state_load) X(model_load_as) X(member_shape) X(model_save) X(model_load)                        \
-    X(model_format) X(estimator_describe) X(estimator_method) X(estimator_attribute_form) X(estimator_attribute)       \
-    X(estimator_new_with_handles) X(estimator_new_with_block) X(member_call_named) X(estimator_method_output)          \
-    X(estimator_attribute_items) X(estimator_attribute_item) X(estimator_result) X(estimator_clone)                     \
-    X(estimator_class) X(estimator_set_params) X(estimator_get_param)                                                \
-    X(estimator_get_param_items) X(estimator_get_param_sizes) X(estimator_notice) X(function_find)                    \
-    X(function_describe) X(function_output) X(device_word)                                                              \
-    X(function_call_form) X(function_call) X(result_get) X(result_shape)                                               \
-    X(result_notice) X(result_free) X(verify_run) X(verify_coverage) X(verify_find)                                \
-    X(result_read) X(estimator_present_read) X(estimator_get_params_read)                                             \
-    X(estimator_attribute_shape_n) X(estimator_get_param_times) X(estimator_index_base)                              \
-    X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)                                \
-    X(estimator_closed_text) X(state_class)
+ * prototype, so every call below is type-checked against capi/mojolearn_core.h. The list, ML_ENTRIES, is GENERATED
+ * into mojolearn_mex_words.h from the core functions this file calls (`ml_<name>(`: tools/ops/adapter_templates/
+ * r_glue.py `adapter_entries`); a new call here is listed by rerunning python3 tools/ops/gen_adapters.py --lang matlab
+ * (its --check fails until then) ------------------------------------------------------------------------------------ */
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -2759,9 +2746,10 @@ static mxArray *ml_column_struct(void) {
     ML_CHECK("core_column", ml_core_column(&device, &vendor, &mode));
     static const char *fields[] = {"device", "vendor", "numeric_mode", "library", "path"};
     mxArray *s = mxCreateStructMatrix(1, 1, 5, fields);
-    mxSetField(s, 0, "device", ml_cstr(device == MOJOLEARN_DEVICE_GPU ? "gpu" : "cpu"));
+    /* (the manifest's device and mode words, generated: was a ternary of this file's own per word) */
+    mxSetField(s, 0, "device", ml_cstr(ml_device_name(device)));
     mxSetField(s, 0, "vendor", ml_cstr(ml_vendor_word(vendor)));
-    mxSetField(s, 0, "numeric_mode", ml_cstr(mode == MOJOLEARN_MODE_IDENTICAL ? "identical" : "fast"));
+    mxSetField(s, 0, "numeric_mode", ml_cstr(ml_mode_name(mode)));
     mxSetField(s, 0, "library", ml_cstr(g_lib_name));
     mxSetField(s, 0, "path", ml_cstr(g_lib_path));
     return s;
@@ -4412,7 +4400,7 @@ static void cmd_used(ML_ARGS) {
     ML_CHECK("member_used", ml_member_used(ml_i64(prhs[2], "family"), ml_i64(prhs[1], "handle"), NULL, &vendor, &mode));
     static const char *f[] = {"numeric_mode", "vendor"};
     plhs[0] = mxCreateStructMatrix(1, 1, 2, f);
-    mxSetField(plhs[0], 0, "numeric_mode", ml_cstr(mode == MOJOLEARN_MODE_IDENTICAL ? "identical" : "fast"));
+    mxSetField(plhs[0], 0, "numeric_mode", ml_cstr(ml_mode_name(mode)));
     mxSetField(plhs[0], 0, "vendor", ml_cstr(ml_vendor_word(vendor)));
 }
 

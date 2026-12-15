@@ -92,8 +92,9 @@
 #include <sys/stat.h>
 
 #include "mojolearn_core.h"
-/* the manifest's vendor words and state-keeping operations, ml_vendor_word / ml_op_keeps_state (generated:
- * tools/ops/gen_adapters.py --lang lean) */
+/* the manifest's words (ml_vendor_word, ml_device_name, ml_mode_name, ml_category_name), its state-keeping operations
+ * (ml_op_keeps_state) and ML_ENTRIES, the core functions this file calls (generated: tools/ops/gen_adapters.py --lang
+ * lean) */
 #include "mojolearn_lean_words.h"
 
 #if defined(_WIN32)
@@ -114,24 +115,10 @@
 
 _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojolearn_strided is 22 words");
 
-/* ---- 1. the C entries: one typed pointer each, resolved ONCE at load ------------------------------------------- */
-
-#define ML_ENTRIES(X)                                                                                                 \
-    X(core_abi_version) X(core_schema_hash) X(core_version) X(core_last_error) X(core_column) X(member_free)        \
-    X(member_capabilities) X(member_digest) X(member_training_digest) X(member_used)                                \
-    X(member_call_named) X(member_call_form) X(estimator_method)                                                     \
-    X(estimator_method_output)                                                                                       \
-    X(estimator_attribute_items) X(estimator_attribute) X(estimator_attribute_shape_n)                              \
-    X(estimator_new_with_block) X(estimator_new_with_handles) X(estimator_set_params) X(estimator_get_param)         \
-    X(estimator_get_param_items) X(estimator_get_param_sizes) X(estimator_param_names) X(estimator_clone)           \
-    X(estimator_class) X(estimator_describe) X(estimator_notice)                                                     \
-    X(state_save) X(state_load) X(model_save) X(model_load_as) X(model_format) X(function_find) X(function_describe) \
-    X(function_output) X(function_array) X(function_call_form) X(function_call) X(result_get) X(result_shape)       \
-    X(result_notice) X(result_free) X(verify_run) X(verify_coverage) X(verify_find)                                  \
-    X(estimator_get_param_times) X(member_list_counts)                                                               \
-    X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)                               \
-    X(state_class) X(estimator_closed_text) X(core_last_error_result)   \
-    X(result_read) X(estimator_present_read) X(estimator_get_params_read)
+/* ---- 1. the C entries: one typed pointer each, resolved ONCE at load. The list, ML_ENTRIES, is GENERATED into
+ * mojolearn_lean_words.h from the core functions this file calls (`ml_<name>(`: tools/ops/adapter_templates/r_glue.py
+ * `adapter_entries`); a new call here is listed by rerunning python3 tools/ops/gen_adapters.py --lang lean (its --check
+ * fails until then) --------------------------------------------------------------------------------------------- */
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -222,14 +209,9 @@ static int64_t ml_tx_function_output(const ml_text_ctx *c, char *buf, int64_t ca
     return ml_function_output(c->a, c->b, buf, cap, len, &c->outs[0], &c->outs[1], &c->outs[2]);
 }
 
-/* capi/mojolearn_estimators.h MOJOLEARN_NOTICE_CATEGORY_* 1 .. 8 (lane forms-c: 4 .. 7 were printed "Warning"; lane
- * deleted-api-audit: 8 FitFailedWarning) */
-static const char *const ML_CATEGORY[] = {"Warning", "UserWarning", "RuntimeWarning", "UndefinedMetricWarning",
-                                          "DataConversionWarning", "DeprecationWarning", "ComplexWarning",
-                                          "NumericProfileSpeedWarning", "FitFailedWarning"};
-#define ML_NCATEGORIES ((int64_t)(sizeof ML_CATEGORY / sizeof ML_CATEGORY[0]))
-
-static const char *ml_category(int64_t c) { return (c >= 0 && c < ML_NCATEGORIES) ? ML_CATEGORY[c] : "Warning"; }
+/* (Deleted: ML_CATEGORY and ml_category, a hand copy of the core's warning classes (src/core/member_notice_text.mojo
+ * `member_notice_category_name`): ml_category_name, generated from the manifest's notice_categories, which
+ * tools/ops/gen_member_schema.py reads from the core's own lines; "Warning" for a code it does not name, as before) */
 
 /* ---- 5. the estimator object ------------------------------------------------------------------------------------ */
 
@@ -1843,7 +1825,7 @@ static void ml_notices(const ml_est *e, int64_t result) {
         if (t == NULL) return;
         rc = e != NULL ? ml_estimator_notice(e->family, e->state, k, t, len + 1, &len, &cat, NULL)
                        : ml_result_notice(result, k, &cat, t, len + 1, &len);
-        if (rc == 0) fprintf(stderr, "mojolearn: %s: %s\n", ml_category(cat), t);
+        if (rc == 0) fprintf(stderr, "mojolearn: %s: %s\n", ml_category_name(cat), t);
         free(t);
     }
 }
@@ -4324,16 +4306,14 @@ LEAN_EXPORT lean_obj_res ml_lean_digest(b_lean_obj_arg est, uint8_t training, le
     return lean_io_result_mk_ok(lean_mk_string_from_bytes(buf, (size_t)len));
 }
 
-static const char *const ML_DEVICE_WORD[] = {"gpu", "cpu"};
-/* (the vendor words are the manifest's vendor_codes, generated: ml_vendor_word in mojolearn_lean_words.h; was a fixed
- * table ML_VENDOR_WORD here, which answered "?" for a code it lacked where the others answer "unknown") */
-static const char *const ML_MODE_WORD[] = {"fast", "identical"};
-
+/* (the device, vendor and mode words are the manifest's device_codes, vendor_codes and mode_codes, generated:
+ * ml_device_name, ml_vendor_word, ml_mode_name in mojolearn_lean_words.h, "unknown" for a code it does not name; were
+ * fixed tables ML_DEVICE_WORD, ML_VENDOR_WORD and ML_MODE_WORD here, which answered "?" for such a code) */
 static lean_object *ml_words3(int64_t device, int64_t vendor, int64_t mode) {
     lean_object *a = ml_empty_array();
-    a = lean_array_push(a, lean_mk_string(device >= 0 && device <= 1 ? ML_DEVICE_WORD[device] : "?"));
+    a = lean_array_push(a, lean_mk_string(ml_device_name(device)));
     a = lean_array_push(a, lean_mk_string(ml_vendor_word(vendor)));
-    a = lean_array_push(a, lean_mk_string(mode >= 0 && mode <= 1 ? ML_MODE_WORD[mode] : "?"));
+    a = lean_array_push(a, lean_mk_string(ml_mode_name(mode)));
     return a;
 }
 
