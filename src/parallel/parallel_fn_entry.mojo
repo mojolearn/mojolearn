@@ -84,6 +84,7 @@ from core.member_schema_run import schema_attribute_find, schema_attribute_read,
 from core.result_store import ResultArray
 from core.fn_entry_kit import FnResult
 from ensemble.forest_member_flags import FM_FLAG_TREE_START  # lane untangle2-meta: the word, not the forest run
+from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS  # the node counts' block number (the words leaf)
 from parallel.parallel_drive import (
     ParIntP, ParF64P, ParF32P, ParU8P, ParStrP, par_devices, par_route_admit, par_state,
     par_class_admit, par_fitted_admit, par_named_admit, par_width, par_coop_enter, par_coop_exit, par_twin_unfitted,
@@ -559,9 +560,10 @@ def _fit_forest(a: _IntP, q: _IntP) raises -> Int:
 
 def _forest_publish(entry: MemberStatePtr, parts: List[_Blocks], count: Int) raises:
     """The joined model imported into the caller's state: offsets rebased, colid / quesval / left_child (1 x nodes)
-    and leaves (nodes x outputs) joined in range order, the first range's SCALARS with the joined tree and node
-    counts; the importances, out-of-bag outputs and fit loop of a range are not the forest's (a tree-range fit reports
-    none, as the old PACK: `forest_fit_loop_store(fields, -1, 0)`)."""
+    and leaves (nodes x outputs) joined in range order, the node counts joined the same way when the ranges hold them
+    (`_join_node_counts`), the first range's SCALARS with the joined tree and node counts; the importances,
+    out-of-bag outputs and fit loop of a range are not the forest's (a tree-range fit reports none, as the old PACK:
+    `forest_fit_loop_store(fields, -1, 0)`)."""
     if len(parts) == 0 or len(parts[0].names) < _FOREST_MODEL_BLOCKS:
         raise Error("RuntimeError: mojolearn core C API: fit_forest: a tree range exported no model")
     var offsets = List[List[Int32]]()
@@ -602,6 +604,7 @@ def _forest_publish(entry: MemberStatePtr, parts: List[_Blocks], count: Int) rai
         at += bytes
     _import_block(entry, parts[0].names[4], nodes, outputs, parts[0].dtypes[4], Int(leaves.unsafe_ptr()), False, 0)
     _ = len(leaves)
+    _join_node_counts(entry, parts, nodes)
     # SCALARS (float64): word 1 the trees, word 2 the nodes, word 4 the classes (the import's class count)
     var words = parts[0].cols[5]
     var scalars = List[Float64](length=max(words, 1), fill=0.0)
@@ -614,6 +617,46 @@ def _forest_publish(entry: MemberStatePtr, parts: List[_Blocks], count: Int) rai
     var classes = Int(scalars[4]) if words > 4 else 0
     _import_block(entry, parts[0].names[5], 1, words, MEMBER_F64, Int(scalars.unsafe_ptr()), True, classes)
     _ = len(scalars)
+
+
+def _counts_index(part: _Blocks) -> Int:
+    """The walk position of a range's node counts block (FM_BLOCK_NODE_COUNTS), or -1 when the range holds none."""
+    for i in range(len(part.names)):  # small-loop(one range's fitted blocks: under a dozen)
+        if part.names[i] == FM_BLOCK_NODE_COUNTS:
+            return i
+    return -1
+
+
+def _join_node_counts(entry: MemberStatePtr, parts: List[_Blocks], nodes: Int) raises:
+    """THE NODE COUNTS (2026-12-15): each node's training row count, joined in range order like colid (a tree is a pure
+    function of its global ID, so each range's counts are the plain fit's counts of the same trees) and imported before
+    the completing scalars, so the joined state holds exactly what `RandomForest*.fit` / `ExtraTrees*.fit` keeps. The
+    ranges fit with the caller's parameters and weights, so they hold counts all together (an unweighted fit) or none
+    (a fit with sample_weight or class_weight: the forest member keeps none, and neither does the joined state). Once
+    per call: one copy of n_nodes int32 words, after the ranges' fits."""
+    var first = _counts_index(parts[0])
+    for p in range(1, len(parts)):  # driver-loop: over the tree ranges
+        if (_counts_index(parts[p]) < 0) != (first < 0):
+            var which = String(" holds no node counts while range 0 does")
+            if first < 0:
+                which = String(" holds node counts while range 0 does not")
+            raise Error("RuntimeError: mojolearn core C API: fit_forest: tree range " + String(p) + which)
+    if first < 0:
+        return
+    var flat = List[Int32](length=max(nodes, 1), fill=Int32(0))
+    var at = 0
+    for p in range(len(parts)):  # driver-loop: over the tree ranges
+        var k = _counts_index(parts[p])
+        var count = parts[p].rows[k] * parts[p].cols[k]
+        if count != parts[p].cols[1] or at + count > nodes:
+            raise Error("RuntimeError: mojolearn core C API: fit_forest: tree range " + String(p) + " holds "
+                + String(count) + " node counts for " + String(parts[p].cols[1]) + " nodes")
+        if count > 0:
+            unsafe_memcpy(dest=ParU8P(unsafe_from_address=Int(flat.unsafe_ptr()) + 4 * at),
+                          src=ParU8P(unsafe_from_address=Int(parts[p].data[k].unsafe_ptr())), count=4 * count)
+        at += count
+    _import_block(entry, FM_BLOCK_NODE_COUNTS, 1, nodes, MEMBER_I32, Int(flat.unsafe_ptr()), False, 0)
+    _ = len(flat)
 
 
 # ------------------------------------------------------------ fit_scaler (op 14): column blocks
