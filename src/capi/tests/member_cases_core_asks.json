@@ -86,6 +86,35 @@
                            {"key": "params", "dtype": "F32", "shape": [3], "data": [1.5, 0.0, -0.5]}]},
                {"method": "set_exp_avg",
                 "arrays": [{"key": "value", "dtype": "F32", "shape": [6], "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}],
-                "refusal": {"contains": "an optimizer with parameter groups gives its state through state_dict()"}}]}
+                "refusal": {"contains": "an optimizer with parameter groups gives its state through state_dict()"}}]},
+    {"name": "program_decode_ids_body_tokens_int32",
+     "fixture": "Program.decode's tokens are in the dtype of the body's state 0 (autograd/program_control.mojo, the record's int_words; core/schema/nn_session.json decode tokens dtype \"entry\"): a captured step whose state 0 is int32 token ids (the rows of an (8, 8) ramp table at ids (3, 5), argmax over the features as the next int32 ids, the verify test identity.nn-pg-program-decode's step) run 12 steps answers int32 tokens.",
+     "estimator": "Session",
+     "construct": [{"param": "record", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "tensor", "as": "$table", "arrays": [{"key": "x", "dtype": "F32", "shape": [8, 8], "fill": {"rule": "linspace", "start": 0.0, "stop": 1.0}}]},
+       {"method": "ids", "as": "$ids", "arrays": [{"key": "x", "dtype": "I32", "shape": [2, 1], "data": [3, 5]}]},
+       {"method": "embedding", "as": "$e", "values": [{"key": "table", "from": "$table.result", "kind": "int"}, {"key": "ids_tensor", "from": "$ids.result", "kind": "int"}]},
+       {"method": "argmax", "as": "$next", "values": [{"key": "x", "from": "$e.result", "kind": "int"}, {"key": "axis", "kind": "int", "integer": -1}, {"key": "keepdims", "kind": "bool", "integer": 1}, {"key": "int32", "kind": "bool", "integer": 1}]},
+       {"method": "capture", "values": [{"key": "inputs", "from": "$ids.result", "kind": "tensors"}, {"key": "outputs", "from": "$next.result", "kind": "tensors"}],
+        "states": [{"of": "program", "at": 0, "as": "$step"}]},
+       {"method": "decode", "on": "$step", "values": [{"key": "n", "kind": "int", "integer": 12}],
+        "arrays": [{"key": "arrays", "dtype": "I32", "shape": [2, 1], "data": [3, 5]}],
+        "expect": [{"of": "tokens", "dtype": "I32"}]}
+     ]},
+    {"name": "program_decode_state_body_tokens_float32",
+     "fixture": "Program.decode's tokens are in the dtype of the body's state 0: a captured step whose state 0 is a float32 tensor (relu of x = [[0.5, -1.5, 2.0, -0.25]], which keeps state 0's shape) run 3 steps answers float32 state words as its tokens.",
+     "estimator": "Session",
+     "construct": [{"param": "record", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "tensor", "as": "$x", "values": [{"key": "requires_grad", "kind": "bool", "integer": 0}],
+        "arrays": [{"key": "x", "dtype": "F32", "rows": 1, "cols": 4, "data": [0.5, -1.5, 2.0, -0.25]}]},
+       {"method": "relu", "as": "$relu", "values": [{"key": "x", "from": "$x.result", "kind": "int"}]},
+       {"method": "capture", "values": [{"key": "inputs", "from": "$x.result", "kind": "tensors"}, {"key": "outputs", "from": "$relu.result", "kind": "tensors"}],
+        "states": [{"of": "program", "at": 0, "as": "$step"}]},
+       {"method": "decode", "on": "$step", "values": [{"key": "n", "kind": "int", "integer": 3}],
+        "arrays": [{"key": "arrays", "dtype": "F32", "rows": 1, "cols": 4, "data": [0.5, -1.5, 2.0, -0.25]}],
+        "expect": [{"of": "tokens", "dtype": "F32"}]}
+     ]}
   ]
 }
