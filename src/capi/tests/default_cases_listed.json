@@ -1,13 +1,19 @@
 {
  "source": "The public operations that have no default-settings case (tools/ops/conformance_cases.py `default_records`, the lane \"defaults\" of capi/tests/conformance.cases), each with the reason no case form carries its default call. The generator reads this file: an operation with neither a generated case nor an entry here fails it, and so does an entry that names no public operation.",
- "note": "Reasons read from the manifest (capi/mojolearn_api.json): a required file path, a state made by other calls, a list of names, a call that runs the whole verify or changes the process for every later case. estimator_skips: the reason for every method of an estimator whose generic conformance case is a whole skip (its E record's skip word) and that no hand-written member case calls. refused: an operation its defaults refuse by design (scikit-learn's rule), with a phrase of the refusal (src/svm/kernel_svm_member.mojo, src/x_linear/sgd_member.mojo, src/neighbors/neighbors_local_run.mojo lof_check_novelty, src/cluster/xneighbors_member.mojo _kp_inverse): its case expects that refusal.",
- "estimator_skips": {
-  "spec": "a specification the library makes by name and other calls read (a splitter, a kernel, a scorer): it has no fit the generic case can make, and no hand-written member case calls this method",
-  "nested": "a meta-estimator made from nested estimator handles the generic case cannot make, and no hand-written member case calls this method",
-  "own_smoke": "its fit needs inputs the conformance fixture cannot give (the schema's own smoke case covers it), and no hand-written member case calls this method"
+ "note": "functions / methods: an operation that cannot have a case, by name, with its reason (a file, a verify run, the process-wide resident scope, a state only another call makes). Besides these the generator lists, from the schema itself: a required param marked as a path (a file); a required estimator value no state made by name can give (a state made by another call); a method of a class whose schema says why it has no verify lane (its verify_none sentence). refused: an operation its defaults refuse by design (scikit-learn's rule), with a phrase of the refusal (src/svm/kernel_svm_member.mojo, src/x_linear/sgd_member.mojo, src/neighbors/neighbors_local_run.mojo lof_check_novelty, src/cluster/xneighbors_member.mojo _kp_inverse): its case expects that refusal. examples: the smallest valid value of a required input the schema states no plain form or choices for, given once (each with its source). default_estimator: the class an estimator value with no declared kinds is made of (a regressor any model-selection function fits on a numeric y).",
+ "default_estimator": "Ridge",
+ "examples": {
+  "model_selection.validation_curve": {"note": "Ridge's alpha (the default estimator's parameter) over two values", "values": {"param_name": {"kind": "str", "text": "alpha"}, "param_range": {"kind": "numbers", "tuple": [0.5, 1.0]}}},
+  "model_selection.get_scorer": {"note": "a name of get_scorer_names", "values": {"scoring": {"kind": "str", "text": "r2"}}},
+  "model_selection.scorer_call": {"note": "a name of get_scorer_names", "values": {"scoring": {"kind": "str", "text": "r2"}}},
+  "mcrisk.mc_american": {"note": "the flag's doc: 'c' (call) or 'p' (put) (core/schema/functions/mcrisk.json)", "values": {"flag": {"kind": "str", "text": "c"}}},
+  "mcrisk.mc_barrier": {"note": "the docs of flag and barrier_type (core/schema/functions/mcrisk.json); the barrier above the spot (0.5)", "values": {"flag": {"kind": "str", "text": "c"}, "barrier_type": {"kind": "str", "text": "up-and-out"}, "barrier": {"kind": "float", "number": 1.0}}},
+  "pharmacometrics.read_nmtran": {"note": "the theophylline control stream of src/checks/native_tests/nmtran_check.mojo _theo", "values": {"control_stream": {"kind": "str", "text": "$PROBLEM theophylline, one-compartment oral (lane nmtran-1 fixture)\n$INPUT ID TIME AMT=DOSE DV=CONC WT CMT MDV EVID\n$DATA theo.csv IGNORE=@ IGNORE=(ID.EQ.13)\n$SUBROUTINES ADVAN2 TRANS2\n$PK\n  TVCL = THETA(1)*(WT/70)**THETA(4)\n  TVV  = THETA(2)\n  TVKA = THETA(3)\n  CL = TVCL*EXP(ETA(1))\n  V  = TVV*EXP(ETA(2))\n  KA = TVKA*EXP(ETA(3))\n  S2 = V\n  F1 = 1\n$ERROR\n  IPRED = F\n  Y = IPRED + IPRED*EPS(1) + EPS(2)\n$THETA (0, 0.04) ; CL\n (0, 0.5)        ; V\n (0, 1.5, 10)    ; KA\n 0.75            ; WT on CL\n$OMEGA 0.1 0.1 0.5\n$SIGMA 0.01 ; proportional\n 0.1        ; additive\n$ESTIMATION METHOD=1 INTERACTION MAXEVAL=500 SIGDIGITS=3 NOABORT PRINT=5\n$COVARIANCE MATRIX=R\n$TABLE ID TIME DV PRED IPRED CWRES ETA1 ETA(2) NOPRINT ONEHEADER FILE=sdtab1\n"}}},
+  "WaveletPacket.__setitem__": {"note": "a node path of the default level (pywt: 'a' the approximation node)", "values": {"path": {"kind": "str", "text": "a"}}}
  },
  "functions": {
-  "LanguageModelTrainer.parameter_registry": "needs a LanguageModelTrainer state made by other calls (its estimator param); no case gives one",
+  "lm_corpus.require_vocabulary": "needs a trained tokenizer state and a model's vocabulary made by other calls (its required model and tokenizer)",
+  "lm_corpus.tokenizer_for": "needs a trained tokenizer or a model state made by other calls",
   "adapters.h5ad.read_h5ad": "reads the file at its required path",
   "adapters.medimage.read_image": "reads the image file or files at its required source path",
   "adapters.medimage.read_mask": "reads the mask file or files at its required source path",
@@ -18,14 +24,11 @@
   "adapters.single_cell.intersect_names": "its required names are lists of name lists the schema does not size",
   "adapters.single_cell.name_positions": "its required index is a list of names the schema does not size",
   "adapters.single_cell.single_cell_plan": "its required function and container are names the schema states no choices for",
-  "check": "needs an estimator state made by other calls (its required estimator)",
   "conformance_export": "writes the case file at its required out path",
   "host_model": "reads the model file at its required path",
   "import_model": "needs a saved model file or an estimator state (its required source)",
-  "model_selection.get_scorer": "its required scoring is a scorer name or specification the schema states no choices for",
   "models.verify_catalog_entry": "needs a catalog entry's name (the schema states no choices) and runs that entry's verify",
   "ops.BatchSource.seal": "writes the sealed batch file at its required path",
-  "recipe": "needs a fitted model state made by other calls (its required model)",
   "resident_open": "opens a resident scope on the calling thread: every later case of the replay would run inside it",
   "resident_close": "closes the resident scope resident_open made (its required scope handle)",
   "verify_causal_lm": "runs the core verify's causal language model lanes (eight models): a verify run, not a case of the replay",

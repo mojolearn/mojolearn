@@ -931,7 +931,10 @@ def _arrays(case, items, method, call, lenient=False, function=None):
             case.fail("an array has a key", call)
         if function is not None:
             to = "block"
-            if function and key not in _names(function.get("arrays")) and not lenient:
+            # (an item of an ARRAY LIST is keyed "<list>.<name or i>": function_smoke.c passes it so)
+            lists = {a.get("name") for a in function.get("arrays") or [] if isinstance(a, dict) and a.get("list")}
+            if function and key not in _names(function.get("arrays")) and key.split(".")[0] not in lists \
+                    and not lenient:
                 case.fail("array %s is no array of the function (%s)" % (
                     key, ", ".join(sorted(_names(function.get("arrays")))) or "none"), call)
         elif key in declared:
@@ -1671,7 +1674,7 @@ def member_records(member_case_docs, manifest):
 
 DEFAULT_LANE = "defaults"
 DEFAULT_LISTED = TESTS_DIR / "default_cases_listed.json"
-DEFAULT_LISTED_KEYS = {"source", "note", "estimator_skips", "functions", "methods", "refused"}
+DEFAULT_LISTED_KEYS = {"source", "note", "functions", "methods", "refused", "examples", "default_estimator"}
 #: the last default-settings generation: {"problems": [texts], "lines": [the summary], "verify_joined": [names]}
 DEFAULT_REPORT = {}
 #: the extent of a synthesized array's shape symbol (the same symbol, the same extent: "[n,n]" is square)
@@ -1700,27 +1703,40 @@ SHAPE_OR_RE = re.compile(r"^\[([a-z0-9_]+)\] or \[")
 
 
 def read_listed(path=None):
-    """capi/tests/default_cases_listed.json: {"estimator_skips": {skip word: reason}, "functions": {path: reason},
-    "methods": {"Class.method": reason}, "refused": {path or "Class.method": a phrase of the refusal}} (each a
-    nonempty text). "refused": an operation that its defaults refuse by design (scikit-learn's rule: SVC's
-    predict_proba without probability=True): its case expects that refusal instead of an answer. Raises
-    MemberCaseError on another form."""
+    """capi/tests/default_cases_listed.json: {"functions": {path: reason}, "methods": {"Class.method": reason},
+    "refused": {path or "Class.method": a phrase of the refusal}} (each a nonempty text); "examples": {path,
+    "Class.method" or "Class": {"values": {key: a call value} (an array: a case array), "construct": {param: a
+    construct value}}}: the smallest valid value of a required input the schema states no plain form for, given once;
+    "default_estimator": the class an estimator value with no declared kinds is made of. "refused": an operation its
+    defaults refuse by design (scikit-learn's rule: SVC's predict_proba without probability=True): its case expects
+    that refusal. Raises MemberCaseError on another form."""
     path = Path(path or DEFAULT_LISTED)
+    out = {"functions": {}, "methods": {}, "refused": {}, "examples": {}, "default_estimator": None}
     if not path.exists():
-        return {"estimator_skips": {}, "functions": {}, "methods": {}, "refused": {}}
+        return out
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as err:
         raise MemberCaseError("%s: not JSON: %s" % (path.name, err))
     if not isinstance(doc, dict) or set(doc) - DEFAULT_LISTED_KEYS:
-        raise MemberCaseError("%s is {source, note, estimator_skips, functions, methods, refused}" % path.name)
-    out = {}
-    for key in ("estimator_skips", "functions", "methods", "refused"):
+        raise MemberCaseError("%s is {%s}" % (path.name, ", ".join(sorted(DEFAULT_LISTED_KEYS))))
+    for key in ("functions", "methods", "refused"):
         items = doc.get(key, {})
         if not isinstance(items, dict) or not all(isinstance(k, str) and isinstance(v, str) and v.strip()
                                                   for k, v in items.items()):
             raise MemberCaseError("%s: %s is {name: the reason, a nonempty text}" % (path.name, key))
         out[key] = dict(items)
+    examples = doc.get("examples", {})
+    if not isinstance(examples, dict) or not all(
+            isinstance(v, dict) and set(v) <= {"values", "construct", "note"} and all(
+                isinstance(v.get(k, {}), dict) and all(isinstance(x, dict) for x in v.get(k, {}).values())
+                for k in ("values", "construct")) for v in examples.values()):
+        raise MemberCaseError("%s: examples is {operation or class: {values: {key: value}, construct: {param: "
+                              "value}, note}}" % path.name)
+    out["examples"] = examples
+    if doc.get("default_estimator") is not None and not isinstance(doc["default_estimator"], str):
+        raise MemberCaseError("%s: default_estimator is a class name" % path.name)
+    out["default_estimator"] = doc.get("default_estimator")
     return out
 
 
@@ -1865,9 +1881,17 @@ def _expected_shape(shape, dims):
 def _output_expect(o, dims, function=True):
     """The structure expectation of one present output `o` (a manifest function output or method output): its dtype
     where the schema fixes it, its extents where its shape is plain, else that it is answered; None for an output
-    answered under other names (NESTED_OUTPUT_KEYS)."""
+    answered under other names: a function's split parts, list items or container items as its first part "<name>.0"
+    (core/function_call.mojo `_nest_outputs` / `_contain_outputs`, the names nested_expect gives); fields named by the
+    data's keys, a sparse output's parts, or a method's nested output: the UNDECIDED word."""
+    if o.get("fields_by_key"):
+        return "keys"
+    if o.get("sparse"):
+        return "sparse"
     if any(o.get(k) for k in NESTED_OUTPUT_KEYS):
-        return None
+        if not function:
+            return "form"
+        return {"of": o["name"] + ".0", "answered": True}
     x = {"of": o["name"]}
     kind = o.get("kind")
     if kind == "scalar" and function:
@@ -1898,11 +1922,13 @@ class _Tally:
 
     def __init__(self):
         self.ops = {"functions": {}, "methods": {}}  # kind -> {op: ("case", source) | ("listed", reason)}
-        self.expect = {"absent": 0, "present": 0, "dtype": 0, "shape": 0, "answered": 0, "undecided": 0}
+        self.expect = {"absent": 0, "present": 0, "dtype": 0, "shape": 0, "answered": 0}
+        self.undecided = {w: 0 for w in UNDECIDED}  # outputs not checked, by why (UNDECIDED)
         self.numeric = {k: 0 for k in DEFAULT_NUMERIC}
         self.problems = []
         self.verify_joined = []
         self.constructions = {"made": 0, "not made": 0}  # (not made: a required value of no plain kind, or refused by name)
+        self.not_made = []  # "Class: why" of each construction not made
 
     def count(self, raw, meta):
         """The expectations of the chosen case's last call, its undecided outputs and its numerical kinds."""
@@ -1915,7 +1941,8 @@ class _Tally:
             for k in ("dtype", "shape", "answered"):
                 if k in x:
                     self.expect[k] += 1
-        self.expect["undecided"] += meta.get("undecided", 0)
+        for w in meta.get("undecided") or ():
+            self.undecided[w if w in self.undecided else "unknown"] += 1
         for k in meta.get("numeric", ()):
             self.numeric[k] += 1
         if meta.get("verify"):
@@ -1928,28 +1955,44 @@ def _function_presence(defaults, path, given):
     out = {}
     for name, mark in (defaults.get(path) or {}).items():
         present = mark.get("present") if isinstance(mark, dict) else None
-        if isinstance(mark, dict) and mark.get("param") in given:
-            present = None
+        if present is None:
+            present = (mark.get("why") if isinstance(mark, dict) else None) or "unknown"
+        if isinstance(mark, dict) and mark.get("param") is not None and mark.get("param") in given:
+            present = "given"
         out[name] = present
     return out
 
 
+#: why an output is not checked (the summary counts each)
+UNDECIDED = {"entry": "the entry decides it (entry_omits)",
+             "given": "its `when` reads a value the call gives",
+             "unknown": "its `when` reads an int no default of the schema states (a shape symbol's, a param's whose "
+                        "default this reading does not know)",
+             "keys": "its fields are named by the data's keys (fields_by_key)",
+             "sparse": "a sparse output, answered as its parts",
+             "form": "a method answer named by the data (a dict of outputs, nodes, steps)"}
+
+
 def _outputs_expects(outputs, presence, dims, function):
-    """The structure expectations of a call's declared `outputs` ({name: True / False / None} `presence`), and the
-    count of outputs left undecided (the entry decides them, or they are answered under other names)."""
-    out, undecided = [], 0
+    """The structure expectations of a call's declared `outputs` (`presence` {name: True / False / None, or the
+    UNDECIDED word why not known}), and the UNDECIDED words of the outputs not checked. A layout output (another
+    output's lengths or families: split_lengths, layout_of) is no output of its own and is neither."""
+    out, undecided = [], []
     for o in outputs or []:
         name = o.get("name")
-        present = presence.get(name, None if o.get("conditional") else True)
-        x = None
+        if o.get("split_lengths") or o.get("layout_of"):
+            continue
+        present = presence.get(name, "entry" if o.get("conditional") else True)
         if present is False:
-            x = {"of": name, "absent": True}
+            out.append({"of": name, "absent": True})
         elif present is True:
             x = _output_expect(o, dims, function)
-        if x is None:
-            undecided += 1
+            if isinstance(x, str):
+                undecided.append(x)
+            else:
+                out.append(x)
         else:
-            out.append(x)
+            undecided.append(present if present in UNDECIDED else "unknown")
     return out, undecided
 
 
@@ -2169,9 +2212,10 @@ def _from_member_case(found, required, params, specs):
 
 def _synth_array(a, extents):
     """A required array of the declared dtype and shape at small extents (SYNTH_EXTENTS); None when its form is one no
-    plain array states (a list, a sparse array, parts of a record, an adapter's)."""
-    if any(a.get(k) for k in ("list", "sparse", "python_shards", "part_of", "from_result", "adapter_filled",
-                               "as_bytes", "as_bytes_text", "flatten")):
+    plain array states (shards, parts of a record, an adapter's, bytes). An array that also takes a sparse form is
+    given dense; an array list is its caller's (`_synthesized_function`)."""
+    if any(a.get(k) for k in ("python_shards", "part_of", "from_result", "adapter_filled", "as_bytes", "as_bytes_text",
+                               "flatten")):
         return None
     dtypes = [d for d in a.get("dtypes") or []]
     dtype = None
@@ -2215,37 +2259,59 @@ def _synth_array(a, extents):
     return {"key": a["name"], "dtype": dtype, "shape": extents_of, "data": data}
 
 
-def _synthesized_function(f):
-    """The call of function `f` from its schema alone: its required arrays at small extents, its required values of a
-    plain kind; None when one of them has no such form, or the function takes an estimator."""
-    if f.get("takes_estimator"):
-        return None
+def _synthesized_function(world, f):
+    """The call of function `f` from its schema: its required arrays at small extents (an unnamed array list one item
+    "<list>.0"; an estimator function's optional y too: the data its estimator fits), its required values of a plain
+    kind or the listed example, a required estimator value a state made by its default construction (`_made_state`,
+    fitted when the function borrows a fitted one), the calls that make them first. _NoCase when one has no form."""
     params, required, specs = _function_specs(f)
-    values = []
+    examples = _example_values(world, f["path"])
+    calls, values = [], []
     for name in sorted(required):
-        v = _synth_value(params[name])
-        if v is None:
-            return None
-        values.append(v)
-    extents, arrays = {}, []
+        p = params[name]
+        if name in examples:
+            values.append(examples[name])
+        elif p.get("path"):
+            raise _NoCase("file", "%s %ss the file at its required %s" % (f["path"], p["path"], name))
+        elif _takes_state(p):
+            values.append(_made_state(world, p, calls, f["path"]))
+        else:
+            v = _synth_value(p)
+            if v is None:
+                raise _NoCase(_reason_kind_of(p), "%s's required %s (%s) has no example" % (f["path"], name,
+                                                                                           p.get("value")))
+            values.append(v)
+    # (an estimator's function: ten rows, so a five-fold default split tests two rows a fold)
+    extents, arrays = ({"n": 10} if calls else {}), []
     for a in f.get("arrays") or []:
-        if a.get("optional"):
+        if a.get("optional") and not (calls and a.get("role") == "y"):
             continue
+        if a["name"] in examples:
+            arrays.append(dict(examples[a["name"]], key=a["name"]))
+            continue
+        if a.get("list") and a.get("named"):
+            raise _NoCase("state" if a.get("role") in ("parameter", "graph") else "other",
+                          "%s's required %s is a named list of arrays (a model's parameters, a record's columns) the "
+                          "schema states no names for" % (f["path"], a["name"]))
         made = _synth_array(a, extents)
         if made is None:
-            return None
+            raise _NoCase("other", "%s's required array %s takes no plain form" % (f["path"], a["name"]))
+        if a.get("list"):
+            made["key"] = a["name"] + ".0"  # (one item of the unnamed list)
         arrays.append(made)
-    return [{"function": f["path"], "values": values, "arrays": arrays}], [], \
+    return calls + [{"function": f["path"], "values": values, "arrays": arrays}], [], \
         "inputs synthesized from the schema: each required array at the extents %s of its declared shape, each " \
-        "required value of a plain kind" % ", ".join("%s=%d" % kv for kv in sorted(extents.items())), None, "any"
+        "required value of a plain kind or its listed example%s" % (
+            ", ".join("%s=%d" % kv for kv in sorted(extents.items())) or "of its shape",
+            ", each estimator value made by its default construction" if calls else ""), None, "any"
 
 
-def _function_candidates(f, entry, member_found, defaults):
+def _function_candidates(world, f, entry, member_found, defaults):
     """The default-settings cases of function `f` (its manifest entry; `entry` its X record) from each source in
-    order (the section note), each as (raw case, meta {source, undecided, numeric, verify}); the first that the case
-    rules admit is the function's case."""
+    order (the section note), each as (raw case, meta {source, undecided, numeric, verify}), the first that the case
+    rules admit being the function's case; and the _NoCase of the synthesis when it could make none."""
     params, required, specs = _function_specs(f)
-    sources = []
+    sources, reasons = [], []
     if entry is not None:
         sources += [({}, c) for c in _from_x_cases(entry, f)]
         sources += [({}, c) for c in _from_estimator_cases(entry, f)]
@@ -2256,9 +2322,11 @@ def _function_candidates(f, entry, member_found, defaults):
         verify_form = _from_verify_form(entry, f)
         if verify_form is not None:
             sources.append(({}, verify_form))
-    synthesized = _synthesized_function(f)
-    if synthesized is not None:
-        sources.append(({}, synthesized))
+    try:
+        sources.append(({}, _synthesized_function(world, f)))
+    except _NoCase as err:
+        reasons.append(err)
+    out = []
     for base, (calls, carried, source, verify, column) in sources:
         calls = copy.deepcopy(calls)
         last = calls[-1]
@@ -2277,55 +2345,101 @@ def _function_candidates(f, entry, member_found, defaults):
         case.update(copy.deepcopy(base))
         if verify:
             case["note"] = "the same inputs as %s" % verify
-        yield case, {"source": source.split(":")[0], "undecided": undecided,
-                     "numeric": ["carried"] if carried else [], "verify": verify}
+        out.append((case, {"source": source.split(":")[0], "undecided": undecided,
+                           "numeric": ["carried"] if carried else [], "verify": verify}))
+    return out, reasons
 
 
 # ---- a method's case from its estimator's E record: the conformance construction, the generic fit, the method
 
 
-def _fit_arrays(e_rec, fixture, fit):
-    """The generic fit's arrays of the E record (capi/tests/capi_smoke.c `case_fit_of`, for the forms a member case
-    states): X the fixture's rows x cols (rank 3: rows x cols x 1), y the fixture's codes (a class-codes y, given as
-    labels) or its targets; a fit with no X takes y alone (a series: 1 x rows); a fit with no inputs none. None for a
-    form it does not state (label counts, (event, time) pairs, epochs, a series with its times)."""
-    form = e_rec.get("fit_form", "xy")
-    if e_rec.get("fixture") == "series_times" or form not in ("xy", "y_only", "y_column"):
+def _fit_arrays(fit_form, fixture_name, fixture, fit):
+    """The generic fit's arrays (capi/tests/capi_smoke.c `case_fit_of`, every form it has): X the fixture's rows x
+    cols (rank 3: rows x cols x 1; "epochs": rows x 1 x cols, one channel of cols samples), y the fixture's codes (a
+    class-codes y, given as labels) or its targets; "y_pairs" y rows x 2 (each row's code, its target); a fit with no X
+    takes y alone (a series: 1 x rows); "series_times" X the rows' times and y one series of rows; a fit with no inputs
+    none. None for a form a member case cannot state (label counts: a ragged label input)."""
+    form = fit_form or "xy"
+    if form not in ("xy", "y_only", "y_column", "y_pairs", "epochs"):
         return None
     inputs = {i.get("name"): i for i in fit.get("inputs") or []}
     rows, cols = fixture.get("rows"), fixture.get("cols")
     if not _is_int(rows) or not _is_int(cols) or not isinstance(fixture.get("x"), list):
         return None
     out = []
-    if form == "xy" and "X" in inputs:
-        x = _fixture_x(inputs["X"], fixture)
+    if form in ("xy", "y_pairs", "epochs") and "X" in inputs:
+        x = _fixture_x(inputs["X"], fixture, epochs=form == "epochs")
         if x is None:
             return None
         out.append(x)
+    codes_y = [float(v) for v in fixture["y_codes"]]
     if form == "y_column":
         out.append({"key": "y", "dtype": "F32", "rows": rows, "cols": 0, "data": list(fixture["y"])})
+    elif form == "y_pairs":
+        pairs = [v for i in range(rows) for v in (codes_y[i], float(fixture["y"][i]))]
+        out.append({"key": "y", "dtype": "F32", "rows": rows, "cols": 2, "data": pairs})
     elif "y" in inputs:
         y = inputs["y"]
         codes = y.get("class_codes") or form == "y_only"
-        data = [float(v) for v in fixture["y_codes"]] if codes else list(fixture["y"])
-        if form == "xy" and "X" not in inputs and not codes:
+        data = codes_y if codes else list(fixture["y"])
+        if (form == "xy" and "X" not in inputs and not codes) or fixture_name == "series_times":
             out.append({"key": "y", "dtype": "F32", "shape": [1, rows], "data": data})  # one series of rows values
         else:
             out.append({"key": "y", "dtype": "F32", "rows": rows, "cols": 0, "data": data})
     return out
 
 
-def _fixture_x(spec, fixture):
-    """X of a method input `spec` from the fixture: rank 2 rows x cols, rank 3 rows x cols x 1 (None: another)."""
+def _fixture_x(spec, fixture, epochs=False):
+    """X of an input `spec` from the fixture: rank 2 rows x cols, rank 3 rows x cols x 1 (`epochs`: rows x 1 x cols);
+    an X taken in its "given" dtype is given as float32. None for texts, complex or another rank."""
     syms = _shape_symbols(spec.get("shape"))
-    dtype = spec.get("dtype")
+    dtype = {"given": "F32"}.get(spec.get("dtype"), spec.get("dtype"))
     if dtype not in ("F32", "F64"):
-        return None  # (an X the fit takes in its given dtype, texts, complex: not the fixture's numbers)
+        return None
     if syms is None or len(syms) == 2:
         return {"key": "X", "dtype": dtype, "rows": fixture["rows"], "cols": fixture["cols"], "data": list(fixture["x"])}
     if len(syms) == 3:
-        return {"key": "X", "dtype": dtype, "shape": [fixture["rows"], fixture["cols"], 1], "data": list(fixture["x"])}
+        shape = [fixture["rows"], 1, fixture["cols"]] if epochs else [fixture["rows"], fixture["cols"], 1]
+        return {"key": "X", "dtype": dtype, "shape": shape, "data": list(fixture["x"])}
     return None
+
+
+def _query_column(rows):
+    """A query column of `rows` values in (0, 1) (times, probabilities, positions along a fitted range):
+    (i * 7 mod 11 + 1) / 16."""
+    return [((i * 7) % 11 + 1) / 16.0 for i in range(rows)]
+
+
+def _synth_block_array(a, rows, cols):
+    """A method's required block array, stated by dtypes and rank only: rank 1 [rows], 2 [rows, cols], 3 [rows, cols,
+    1], 0 a scalar; its first plain dtype (a float one first); floats in (0, 1), integers 0 / 1. None for a list or a
+    dtype no case states."""
+    if a.get("list") or a.get("python_shards"):
+        return None
+    dtypes = a.get("dtypes") or []
+    dtype = next((d for d in ("F32", "F64", "I32", "I64", "U8") if d in dtypes), None)
+    rank = a.get("rank")
+    rank = rank[0] if isinstance(rank, list) and rank else (1 if rank in (None, "any") else rank)
+    if dtype is None or not _is_int(rank) or not 0 <= rank <= 3:
+        return None
+    shape = [rows, cols, 1][:rank]
+    count = 1
+    for e in shape:
+        count *= e
+    data = _query_column(count) if dtype in ("F32", "F64") else [i % 2 for i in range(count)]
+    return {"key": a["name"], "dtype": dtype, "shape": shape, "data": data}
+
+
+class _NoCase(Exception):
+    """Why a call's required inputs cannot be stated: `kind` one of REASON_KINDS, `words` the reason."""
+
+    def __init__(self, kind, words):
+        Exception.__init__(self, words)
+        self.kind, self.words = kind, words
+
+
+#: the kinds of a real reason (the summary counts listed operations by them)
+REASON_KINDS = ("file", "gpu", "processes", "callback", "state", "verify run", "alias", "other")
 
 
 def _method_specs(m):
@@ -2344,8 +2458,9 @@ def _method_specs(m):
 
 
 def _method_presence(m, given):
-    """{output name: True / False / None} of a method's outputs at its defaults: an output with "when" {param, truthy}
-    is present when the param's default is (or is not) truthy; None when the call gives that param."""
+    """{output name: True / False / an UNDECIDED word} of a method's outputs at its defaults: an output with "when"
+    {param, truthy} is present when the param's default is (or is not) truthy; "given" when the call gives that
+    param; "unknown" for a condition of another form."""
     params = {p.get("name"): p for p in m.get("params") or [] if isinstance(p, dict)}
     out = {}
     for o in m.get("outputs") or []:
@@ -2354,8 +2469,10 @@ def _method_presence(m, given):
             out[o.get("name")] = True
             continue
         p = params.get(when.get("param"))
-        if p is None or when.get("param") in given or "default" not in p or "truthy" not in when:
-            out[o.get("name")] = None
+        if when.get("param") in given:
+            out[o.get("name")] = "given"
+        elif p is None or "default" not in p or "truthy" not in when:
+            out[o.get("name")] = "unknown"
         else:
             out[o.get("name")] = bool(p["default"]) == bool(when["truthy"])
     return out
@@ -2366,9 +2483,9 @@ def _method_expects(m, call, dims, labels=None):
     undecided, numerical kinds). `labels`: the labels a classifier was fitted on (its predict answers among them)."""
     output = m.get("output") or {}
     form = output.get("form")
-    out, undecided, numeric = [], 0, []
+    out, undecided, numeric = [], [], []
     if "dsts" in call:
-        return out, undecided, numeric  # (the call answers its dsts block only)
+        return [{"of": "dsts", "answered": True}], undecided, numeric  # (the call answers its dsts block only)
     if m.get("outputs"):
         # (its outputs by name, whatever its form: kneighbors' rows are its distances and indices)
         presence = _method_presence(m, {v.get("key") for v in call.get("values") or [] if isinstance(v, dict)})
@@ -2394,92 +2511,375 @@ def _method_expects(m, call, dims, labels=None):
             numeric.append("in_set")
     elif form == "scalar":
         out.append({"of": "", "answered": True})
+    elif form == "tuple":
+        out.append({"of": "0", "answered": True})  # (the core nests a tuple answer: its items "0", "1", ...)
+    elif form == "pairs":
+        out.append({"of": "0.0", "answered": True})  # (a split's pairs: the first pair's train part)
     elif form not in ("self", "none"):
-        undecided += 1  # (a tuple, a dict of outputs, pairs, nodes: answered under names the manifest does not spell)
+        undecided.append("form")  # (a dict of outputs, nodes, steps: answered under names the data gives)
     return out, undecided, numeric
 
 
-def _method_from_e(e, m, e_rec, fixture):
-    """The default-settings case of method `m` of estimator `e` from its E record (its conformance construction, its
-    generic fit) as (raw case, meta), or None when the record, the fit or the method's inputs take a form a member
-    case does not state."""
-    if e_rec is None or e_rec.get("skip") in WHOLE_SKIPS or fixture is None:
+class _State:
+    """A state of a case under construction: its name, class, manifest entry, the fixture its fit read and that
+    fit (its arrays, its keyword values, whether y was class codes), the arrays of its construction (a
+    constructor-held series)."""
+
+    def __init__(self, name, cls, entry, fixture=None, fixture_name="shared", fit=None, fit_arrays=None,
+                 fit_values=(), codes=False, construct=()):
+        self.name, self.cls, self.entry = name, cls, entry
+        self.fixture, self.fixture_name = fixture, fixture_name
+        self.fit, self.fit_arrays, self.fit_values, self.codes = fit, fit_arrays, list(fit_values), codes
+        self.construct_arrays = [c for c in construct if c.get("kind") == "array" and c.get("cols")]
+
+
+class _World:
+    """What every case of one generation reads: the manifest, the E records and fixtures, the listed examples."""
+
+    def __init__(self, man, e_records, fixtures, listed):
+        self.man, self.e_records, self.fixtures = man, e_records, fixtures
+        self.examples = listed.get("examples", {})
+        self.default_estimator = listed.get("default_estimator")
+        self.counter = 0
+        self.depth = 0  # (states made for states: `_made_state`)
+
+    def fresh(self, prefix):
+        self.counter += 1
+        return "$%s%d" % (prefix, self.counter)
+
+
+def _example_values(world, op):
+    """The listed examples of operation `op`: {key: a call value (key set) or an array}."""
+    ex = world.examples.get(op) or {}
+    return {k: dict(v, key=k) for k, v in (ex.get("values") or {}).items()}
+
+
+def _e_fit(world, cls, fit_method=None):
+    """(fixture name, fixture, fit method, fit arrays, fit values, codes) of class `cls`'s generic fit from its E
+    record, or None when it has none a member case states."""
+    e = world.man.estimator(cls)
+    rec = world.e_records.get(cls) or {}
+    fit = _Manifest.method(e, fit_method or "fit") if e else None
+    if fit is None or fit.get("op") != "FIT" or fit.get("python_ragged"):
         return None
-    fit = _Manifest.method(e, "fit")
-    if fit is None or fit.get("op") != "FIT" or m.get("python_ragged") or fit.get("python_ragged"):
+    name = rec.get("fixture", "shared")
+    fixture = world.fixtures.get(name)
+    if fixture is None:
         return None
-    construct = _e_construct(e_rec.get("construct"))
-    fit_arrays = _fit_arrays(e_rec, fixture, fit)
-    keywords = [_construct_as_value(c) for c in e_rec.get("fit_keywords") or []]
-    if construct is None or fit_arrays is None or any(k is None for k in keywords):
+    arrays = _fit_arrays(rec.get("fit_form"), name, fixture, fit)
+    values = [_construct_as_value(c) for c in rec.get("fit_keywords") or []]
+    if arrays is None or any(v is None for v in values):
         return None
     codes = any(i.get("name") == "y" and i.get("class_codes") for i in fit.get("inputs") or []) \
-        or e_rec.get("fit_form") == "y_only"
+        or rec.get("fit_form") == "y_only"
+    return name, fixture, fit, arrays, values, codes
+
+
+def _required_construct(world, cls, given=()):
+    """The construct values of class `cls` with its required values only: each from `given` (a construction that
+    holds it: its conformance or verify construction), else a listed example, else a plain one; an estimator value
+    a made state (`_made_state`, its calls appended to the returned list). (construct, calls before) or _NoCase."""
+    e = world.man.estimator(cls)
+    if e is None:
+        raise _NoCase("other", "%s is no estimator of the manifest" % cls)
+    by_param = {c.get("param"): c for c in given or [] if isinstance(c, dict)}
+    examples = (world.examples.get(cls) or {}).get("construct") or {}
+    construct, calls = [], []
+    for p in e.get("params") or []:
+        if not isinstance(p, dict) or not p.get("required"):
+            continue
+        name = p.get("name")
+        if name in by_param:
+            construct.append(by_param[name])
+        elif name in examples:
+            construct.append(dict(examples[name], param=name))
+        elif _takes_state(p):
+            v = _made_state(world, p, calls, "%s(%s)" % (cls, name))
+            construct.append({"param": name, "ref": v["ref"]})
+        else:
+            v = _synth_value(p)
+            if v is None:
+                raise _NoCase(_reason_kind_of(p), "%s's required %s (%s) has no example" % (cls, name, p.get("value")))
+            value = {"int": "integer", "float": "number", "bool": "integer", "str": "text"}[v["kind"]]
+            construct.append({"param": name, "kind": v["kind"],
+                              "value": bool(v[value]) if v["kind"] == "bool" else v[value]})
+    return construct, calls
+
+
+def _takes_state(p):
+    return _first_kind(p.get("value")) in ("estimator", "estimator_list") or p.get("reading") == "estimator"
+
+
+def _reason_kind_of(p):
+    """The real reason kind of a required value no case form gives: a path is a file; a callback; else other."""
+    if p.get("path") or "path" in str(p.get("name", "")).lower():
+        return "file"
+    if "callable" in str(p.get("value", "")):
+        return "callback"
+    if _first_kind(p.get("value")) == "tensors":
+        return "state"  # (a session's tensor ids: tensors another call of the session made)
+    return "other"
+
+
+def _made_state(world, p, calls, where):
+    """A state for required estimator param `p`: the first of its declared kinds (or, with no kinds and no family,
+    the listed default estimator) made with its required values only and, when `p` borrows a fitted state, fitted by
+    its generic fit; the calls appended to `calls`; the call value {"key", "ref"}. _NoCase "state" when no such state
+    can be made by name (a state only another call makes)."""
+    kinds = p.get("kinds") or []
+    cls = kinds[0] if kinds else (world.default_estimator if not p.get("family") else None)
+    if _first_kind(p.get("value")) == "estimator_list" or cls is None or world.man.estimator(cls) is None:
+        raise _NoCase("state", "%s needs a state made by another call (%s)" % (where, ", ".join(kinds) or
+                                                                              p.get("family") or "an estimator"))
+    rec = world.e_records.get(cls) or {}
+    if rec.get("skip") in ("c_pending", "unrouted") or world.man.estimator(cls).get("constructs"):
+        raise _NoCase("state", "%s needs a %s state made by another call" % (where, cls))
+    if world.depth >= 3:
+        raise _NoCase("state", "%s needs a %s state made of states three deep" % (where, cls))
+    world.depth += 1
+    try:
+        construct, before = _required_construct(world, cls, _e_construct(rec.get("construct")) or [])
+    except _NoCase as err:
+        raise _NoCase("state", "%s needs a %s state: %s" % (where, cls, err.words))
+    finally:
+        world.depth -= 1
+    name = world.fresh("m")
+    calls += before
+    calls.append({"make": {"estimator": cls, "construct": construct}, "as": name})
+    if p.get("fitted") in ("borrow", "prefit"):
+        fitted = _e_fit(world, cls)
+        if fitted is None:
+            raise _NoCase("state", "%s needs a fitted %s state, which no generic fit gives" % (where, cls))
+        calls.append({"method": fitted[2]["name"], "on": name, "arrays": copy.deepcopy(fitted[3]),
+                      "values": list(fitted[4])})
+    return {"key": p["name"], "ref": name}
+
+
+def _method_call(world, state, m, calls, given=None):
+    """The call of method `m` on `state` with its required inputs only (the calls it needs first appended to
+    `calls`: a state a value needs, the transform an inverse reads): {"method", "on", "values", "arrays"}, or
+    _NoCase. `given`: values the schema's verify form calls the method with ({key: value}), taken before the listed
+    examples for a required one."""
+    op = "%s.%s" % (state.cls, m.get("name"))
     params, required, specs = _method_specs(m)
-    values = []
+    examples = dict(_example_values(world, op), **(given or {}))
+    fixture = state.fixture or world.fixtures.get("shared") or {}
+    rows, cols = fixture.get("rows", 6), fixture.get("cols", 3)
+    values, arrays = [], []
     for name in sorted(required):
-        v = _synth_value(params[name]) if name in params else None
-        if v is None:
-            return None  # a required input or value of no plain kind (a state, an array, a list)
-        values.append(v)
-    if any(not a.get("optional") for a in m.get("arrays") or []):
-        return None  # a required block array: its shape is stated by rank only
-    calls = []
-    if e_rec.get("before_fit_method"):
-        calls.append({"method": e_rec["before_fit_method"]})
-    is_fit = m.get("op") in ("FIT", "PARTIAL_FIT")
-    if not is_fit or m.get("op") == "PARTIAL_FIT":
-        # (a partial fit follows the fit, as a later batch: a first partial fit of a classifier must be given its
-        # classes, scikit-learn's rule, core/member_partial_classes.mojo)
-        calls.append({"method": "fit", "arrays": copy.deepcopy(fit_arrays), "values": copy.deepcopy(keywords)})
-    arrays = []
+        p = params.get(name)
+        if name in examples:
+            values.append(examples[name])
+        elif p is None:
+            raise _NoCase("other", "%s's required input %s takes no fixture form" % (op, name))
+        elif _takes_state(p):
+            values.append(_made_state(world, p, calls, op))
+        else:
+            v = _synth_value(p)
+            if v is None and _first_kind(p.get("value")) in ("array", "list"):
+                v = {"key": name, "kind": "array", "tuple": [float(i % 2) for i in range(rows)], "cols": 0}
+            if v is None:
+                raise _NoCase(_reason_kind_of(p), "%s's required %s (%s) has no example" % (op, name, p.get("value")))
+            values.append(v)
+    for a in m.get("arrays") or []:
+        if a.get("optional") or a.get("variadic"):
+            continue  # (a variadic block takes zero arrays)
+        made = examples.get(a["name"]) or _synth_block_array(a, rows, cols)
+        if made is None:
+            raise _NoCase("other", "%s's required array %s is a list or of a dtype no case states" % (op, a["name"]))
+        arrays.append(made)
     inputs = {i.get("name"): i for i in m.get("inputs") or []}
-    fit_x = {i.get("name"): i for i in fit.get("inputs") or []}.get("X")
-    if is_fit:
-        arrays = [a for a in fit_arrays if a["key"] in inputs]
-        if m.get("name") == "fit":
-            values = list(keywords) + values
-    else:
-        for name, spec in inputs.items():
-            if spec.get("optional"):
-                continue
-            if name == "X":
-                # the fixture's X when the method's X has the fit's rank and feature axes (its row symbol may differ:
-                # queries "[m,d]" against a fit's "[n,d]")
-                mine, fits = _shape_symbols(spec.get("shape")), _shape_symbols((fit_x or {}).get("shape"))
-                same = fit_x is not None and (mine == fits or (mine is not None and fits is not None and
-                                                              len(mine) == len(fits) and mine[1:] == fits[1:]))
-                if same:
-                    arrays.append(_fixture_x(spec, fixture))
-                elif m.get("op") == "INVERSE_TRANSFORM" and _Manifest.method(e, "transform") is not None \
-                        and _fixture_x(fit_x or spec, fixture) is not None:
-                    # (an inverse takes what the transform answers: the fitted state's transform of the fixture)
-                    calls.append({"method": "transform", "arrays": [_fixture_x(fit_x or spec, fixture)], "as": "$t"})
-                    arrays.append({"key": "X", "ref": "$t"})
-                else:
-                    return None
-            elif name == "y":
-                y = [a for a in fit_arrays if a["key"] == "y"]
-                if not y:
-                    return None
-                arrays.append(y[0])
-            else:
-                return None
-        if any(a is None for a in arrays):
-            return None
-    call = {"method": m["name"], "arrays": copy.deepcopy(arrays), "values": values}
-    dims = _bind(specs, arrays)
-    call["expect"], undecided, numeric = _method_expects(m, call, dims, fixture["y_codes"] if codes else None)
-    calls.append(call)
-    raw = {"estimator": e["name"], "construct": construct, "calls": calls,
-           "column": "gpu" if e_rec.get("gpu_only") else "any",
-           "fixture": "default settings of %s.%s: %s made with its conformance construction (the schema's "
-                      "conformance_construct) and fitted on the conformance fixture %s by its generic fit; the method "
-                      "called with its required inputs only; expectations: the method's outputs at the defaults "
-                      "(present or absent, dtype, extents)%s" % (
-                          e["name"], m["name"], e["name"], e_rec.get("fixture", "shared"),
-                          _numeric_note(call["expect"]))}
-    return raw, {"source": "estimator record", "undecided": undecided, "numeric": numeric, "verify": None}
+    if m.get("op") in ("FIT", "PARTIAL_FIT") and state.fit_arrays is not None:
+        arrays += [copy.deepcopy(a) for a in state.fit_arrays if a["key"] in inputs]
+        if state.fit is not None and m.get("name") == state.fit.get("name"):
+            values = list(state.fit_values) + values
+        return {"method": m["name"], "on": state.name, "values": values, "arrays": arrays}
+    fit_x = {i.get("name"): i for i in (state.fit or {}).get("inputs") or []}.get("X")
+    for name, spec in inputs.items():
+        if spec.get("optional"):
+            continue
+        if name == "X":
+            arrays.append(_method_x(world, state, m, spec, fit_x, fixture, calls))
+        elif name == "y":
+            codes = spec.get("class_codes") or spec.get("labels")
+            data = [float(v) for v in fixture["y_codes"]] if codes else list(fixture["y"])
+            arrays.append({"key": "y", "dtype": "F32", "rows": rows, "cols": 0, "data": data})
+        else:
+            raise _NoCase("other", "%s's required input %s takes no fixture form" % (op, name))
+    return {"method": m["name"], "on": state.name, "values": values, "arrays": arrays}
+
+
+def _method_x(world, state, m, spec, fit_x, fixture, calls):
+    """A method's X: the fixture's when it has the fit's rank and feature axes (or the state has no fit); a query
+    column ("[n,1]": times, probabilities) when the fit took no X; the construction's series when the fit took its
+    data from the construction; an inverse's X the state's transform of the fixture."""
+    mine, fits = _shape_symbols(spec.get("shape")), _shape_symbols((fit_x or {}).get("shape"))
+    if fit_x is None and mine is not None and len(mine) == 2 and mine[1] == "1":
+        return {"key": "X", "dtype": "F32", "rows": fixture["rows"], "cols": 1, "data": _query_column(fixture["rows"])}
+    if fit_x is None and state.construct_arrays and mine is not None and len(mine) == 2:
+        c = state.construct_arrays[0]
+        flat = [x for row in c["value"] for x in row]
+        return {"key": "X", "dtype": "F32", "rows": len(c["value"]), "cols": c["cols"], "data": flat}
+    same = fit_x is None or mine == fits or (mine is not None and fits is not None and len(mine) == len(fits)
+                                             and mine[1:] == fits[1:])
+    fitted_x = next((copy.deepcopy(a) for a in state.fit_arrays or [] if a.get("key") == "X"), None)
+    x = fitted_x if fitted_x is not None and fit_x is not None and len(mine or fits or []) == len(fits or []) \
+        else _fixture_x(spec, fixture)  # (the fit's own X when the method's has its form: its epochs layout too)
+    if same and x is not None:
+        return x
+    transform = _Manifest.method(state.entry, "transform")
+    if m.get("op") == "INVERSE_TRANSFORM" and transform is not None and fit_x is not None:
+        source = fitted_x if fitted_x is not None else _fixture_x(fit_x, fixture)
+        if source is not None:
+            # (an inverse takes what the transform answers: the fitted state's transform of the fixture)
+            name = world.fresh("t")
+            calls.append({"method": "transform", "on": state.name, "arrays": [source], "as": name})
+            return {"key": "X", "ref": name}
+    raise _NoCase("other", "%s.%s's X (%s) takes no fixture form" % (state.cls, m.get("name"), spec.get("shape")))
+
+
+def _e_state(world, e):
+    """The state of estimator `e` from its E record: made with its conformance construction, fitted by its generic
+    fit (the calls that fit it, its X-less stage first): (case base {estimator, construct}, calls, state), or
+    _NoCase (a whole skip: the verify form is tried instead)."""
+    rec = world.e_records.get(e["name"])
+    if rec is None or rec.get("skip") in WHOLE_SKIPS:
+        raise _NoCase("other", "no generic case")
+    construct = _e_construct(rec.get("construct"))
+    fitted = _e_fit(world, e["name"])
+    if construct is None or fitted is None:
+        raise _NoCase("other", "%s's generic fit takes a form no member case states" % e["name"])
+    fixture_name, fixture, fit, arrays, values, codes = fitted
+    calls = [{"method": rec["before_fit_method"]}] if rec.get("before_fit_method") else []
+    calls.append({"method": fit["name"], "arrays": copy.deepcopy(arrays), "values": copy.deepcopy(values)})
+    state = _State("$self", world.man.made_class(e["name"]), e, fixture, fixture_name, fit, arrays, values, codes,
+                   construct)
+    return {"estimator": e["name"], "construct": construct}, calls, state
+
+
+#: the keys of an E record's verify form that a member case does not state (a fill rule, a peer, files, a batch
+#: source, a fit's own output, shards, calls run before the fit, a resident scope, a state made by a call on a make)
+VERIFY_UNSTATED = ("arrays", "refs_call", "peer", "files", "fit_source", "fit_output", "shards", "calls_first",
+                   "resident")
+
+
+def _verify_state(world, e, rec):
+    """The state of class `e` built from its E record's verify form (core/schema conformance_verify: the makes,
+    the lane's estimator, its fit on the lane's fixture): (case base {}, calls, state of `e`'s class: the lane's state
+    or a make of that class), or _NoCase."""
+    v = rec.get("verify") if isinstance(rec, dict) else None
+    if not isinstance(v, dict):
+        raise _NoCase("other", "no verify form")
+    if any(v.get(k) for k in VERIFY_UNSTATED) or v.get("grid") or v.get("before_fit"):
+        raise _NoCase("other", "%s's verify form uses a form no member case states" % e["name"])
+    cls = world.man.made_class(e["name"])
+    calls, names, found = [], [], None
+    for k, mk in enumerate(v.get("makes") or []):
+        if not isinstance(mk, dict) or not mk.get("estimator") or mk.get("call_make") or mk.get("arrays") \
+                or mk.get("function"):
+            raise _NoCase("other", "%s's verify make %d is no construction by name" % (e["name"], k))
+        construct = _e_construct(mk.get("construct"))
+        if construct is None:
+            raise _NoCase("other", "%s's verify make %d holds a value no member case states" % (e["name"], k))
+        construct += _verify_refs_construct(mk.get("refs"), names)
+        name = world.fresh("k")
+        names.append(name)
+        calls.append({"make": {"estimator": mk["estimator"], "construct": construct}, "as": name})
+        if mk.get("fit"):
+            fit_arrays = mk.get("fit_arrays") or (_e_fit(world, mk["estimator"]) or [None] * 4)[3]
+            if fit_arrays is None:
+                raise _NoCase("other", "%s's verify make %d is fitted on a form no member case states" % (e["name"], k))
+            calls.append({"method": "fit", "on": name, "arrays": [_member_array(a) for a in fit_arrays]})
+        if world.man.made_class(mk["estimator"]) == cls and found is None:
+            found = _State(name, cls, e, world.fixtures.get(v.get("fixture", "shared")), v.get("fixture", "shared"),
+                           construct=construct)
+    lane = v.get("estimator") or e["name"]
+    construct = _e_construct(v.get("construct"))
+    if construct is None:
+        raise _NoCase("other", "%s's verify construction holds a value no member case states" % e["name"])
+    construct += _verify_refs_construct(v.get("refs"), names)
+    name = world.fresh("s")
+    calls.append({"make": {"estimator": lane, "construct": construct}, "as": name})
+    fixture_name = v.get("fixture", "shared")
+    fixture = world.fixtures.get(fixture_name)
+    lane_state = _State(name, world.man.made_class(lane), world.man.estimator(lane), fixture, fixture_name,
+                        construct=construct)
+    if v.get("fit_method"):
+        lane_entry = world.man.estimator(lane)
+        fit = _Manifest.method(lane_entry, v["fit_method"]) if lane_entry else None
+        arrays = _fit_arrays(v.get("fit_form"), fixture_name, fixture, fit) if fit and fixture else None
+        values = [_construct_as_value(c) for c in v.get("fit_keywords") or []]
+        if arrays is None or any(x is None for x in values):
+            raise _NoCase("other", "%s's verify fit takes a form no member case states" % e["name"])
+        calls.append({"method": v["fit_method"], "on": name, "arrays": copy.deepcopy(arrays), "values": values})
+        codes = any(i.get("name") == "y" and i.get("class_codes") for i in fit.get("inputs") or [])
+        lane_state = _State(name, lane_state.cls, lane_state.entry, fixture, fixture_name, fit, arrays, values, codes,
+                            construct)
+    if lane_state.cls == cls:
+        found = lane_state
+    if found is None:
+        raise _NoCase("other", "%s's verify form makes no state of %s" % (e["name"], cls))
+    if found.fixture is None:
+        found.fixture = world.fixtures.get("shared")
+    return {}, calls, found
+
+
+def _verify_refs_construct(refs, names):
+    """A verify form's refs ([{param, list, makes, names}]) as construct values naming the makes' states."""
+    out = []
+    for r in refs or []:
+        states = [names[k] for k in r.get("makes") or [] if _is_int(k) and k < len(names)]
+        if not states or len(states) != len(r.get("makes") or []):
+            raise _NoCase("other", "a verify ref names a make not made")
+        if r.get("list"):
+            out.append({"param": r["param"], "refs": states, "names": list(r.get("names") or [])})
+        else:
+            out.append({"param": r["param"], "ref": states[0]})
+    return out
+
+
+def _method_candidates(world, e, m, found):
+    """The default-settings cases of method `m` of estimator `e`, each (raw case, meta): from its E record's
+    generic state, from its verify form's state, from hand-written member cases that call it; and the first
+    _NoCase met (its reason when none is made)."""
+    out, reasons = [], []
+    for build, source in ((_e_state, "estimator record"), (lambda w, x: _verify_state(w, x, w.e_records.get(x["name"])),
+                                                           "verify form")):
+        try:
+            base, calls, state = build(world, e)
+            if m.get("op") == "FIT" and calls and calls[-1].get("method") == (state.fit or {}).get("name") \
+                    and calls[-1].get("on", "$self") == state.name:
+                calls = calls[:-1]  # (a fit method is the call itself: the state is not fitted first)
+            v = (world.e_records.get(e["name"]) or {}).get("verify") or {}
+            vcall = v.get("call") if isinstance(v.get("call"), dict) else {}
+            given = {}
+            if source == "verify form" and vcall.get("method") == m.get("name"):
+                for c in vcall.get("keywords") or []:
+                    value = _construct_as_value(c)
+                    if value is not None:
+                        given[value["key"]] = value
+            call = _method_call(world, state, m, calls, given)
+        except _NoCase as err:
+            reasons.append(err)
+            continue
+        params, required, specs = _method_specs(m)
+        dims = _bind(specs, call.get("arrays"))
+        labels = state.fixture["y_codes"] if state.codes and state.fixture else None
+        call["expect"], undecided, numeric = _method_expects(m, call, dims, labels)
+        if call.get("on") == "$self":
+            call.pop("on")
+        raw = dict(base, calls=calls + [call], column="gpu" if (world.e_records.get(e["name"]) or {}).get(
+            "gpu_only") or ((world.e_records.get(e["name"]) or {}).get("verify") or {}).get("gpu_only") else "any")
+        raw["fixture"] = ("default settings of %s.%s: the state made and fitted from its %s (%s); the method called "
+                          "with its required inputs only; expectations: its outputs at the defaults (present or absent, "
+                          "dtype, extents)%s" % (e["name"], m["name"], source, "the schema's conformance construction "
+                                                 "and generic fit" if source == "estimator record" else
+                                                 "the schema's conformance_verify makes, construction and fit",
+                                                 _numeric_note(call["expect"])))
+        out.append((raw, {"source": source, "undecided": undecided, "numeric": numeric, "verify": None}))
+    for one in found:
+        out.append(_method_from_member(e, m, one))
+    return out, [r for r in reasons if r.words not in ("no generic case", "no verify form")]
 
 
 def _numeric_note(expects):
@@ -2554,30 +2954,30 @@ def _existing_default_calls(manifest, member_doc, function_doc, member_case_docs
     return fns, methods
 
 
-def _construction_case(e, e_rec):
+def _construction_case(world, e):
     """The estimator made with its required values only (every other parameter at its default), nothing called: the
-    make is the check (version 2 `make_only`). A required value is its conformance construction's, else a plain one
-    (SYNTH_VALUES); None when one has neither (a nested estimator, an array), or the library refuses the class by name
-    (c_pending, unrouted)."""
-    if (e_rec or {}).get("skip") in ("c_pending", "unrouted") or e.get("constructs"):
-        return None
-    given = {c.get("param"): c for c in _e_construct((e_rec or {}).get("construct")) or []}
-    construct = []
-    for p in e.get("params") or []:
-        if not isinstance(p, dict) or not p.get("required"):
-            continue
-        if p.get("name") in given:
-            construct.append(given[p["name"]])
-            continue
-        v = _synth_value(p)
-        if v is None:
-            return None
-        value = {"int": "integer", "float": "number", "bool": "integer", "str": "text"}[v["kind"]]
-        construct.append({"param": p["name"], "kind": v["kind"],
-                          "value": bool(v[value]) if v["kind"] == "bool" else v[value]})
-    return {"estimator": e["name"], "construct": construct, "calls": [], "column": "any",
-            "fixture": "%s made with every parameter at its default (its required values: %s), nothing called: the "
-                       "construction is not refused" % (e["name"], ", ".join(c["param"] for c in construct) or "none")}
+    make is the check (version 2 `make_only`). A required value is its conformance or verify construction's (the
+    schema's own valid example), else a listed example, else a plain one; a required estimator a state made by its
+    default construction (then the makes are calls: the estimator's own make the last). _NoCase when one has no form
+    or the library refuses the class by name (c_pending, unrouted, a named constructor's)."""
+    rec = world.e_records.get(e["name"]) or {}
+    if rec.get("skip") in ("c_pending", "unrouted") or e.get("constructs"):
+        raise _NoCase("other", "made by name only through another constructor, or refused by name")
+    given = _e_construct(rec.get("construct")) or []
+    v = rec.get("verify") if isinstance(rec.get("verify"), dict) else {}
+    if (v.get("estimator") or e["name"]) == e["name"]:
+        given = given + (_e_construct(v.get("construct")) or [])
+    for mk in v.get("makes") or []:
+        if isinstance(mk, dict) and mk.get("estimator") == e["name"]:
+            given = given + (_e_construct(mk.get("construct")) or [])
+    construct, calls = _required_construct(world, e["name"], [c for c in given if "ref" not in c])
+    words = ", ".join(c["param"] for c in construct) or "none"
+    fixture = ("%s made with every parameter at its default (its required values: %s), nothing called: the "
+               "construction is not refused" % (e["name"], words))
+    if not calls:
+        return {"estimator": e["name"], "construct": construct, "calls": [], "column": "any", "fixture": fixture}
+    calls.append({"make": {"estimator": e["name"], "construct": construct}, "as": world.fresh("c")})
+    return {"calls": calls, "column": "any", "fixture": fixture + " (its estimator values made first)"}
 
 
 def _first_admitted(candidates, name, man, index):
@@ -2607,35 +3007,55 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
     found = _member_sources(member_case_docs, man)
     records, names = [], set()
 
-    def add(candidates, kind, op, name):
-        """The first admitted candidate of operation `op` as its record; the problem's words when every candidate
-        breaks a case rule, or when building them fails (None otherwise). `candidates`: a function returning them."""
+    world = _World(man, e_records, fixtures, listed)
+
+    def add(build, kind, op, name):
+        """The first admitted candidate of operation `op` as its record: (the problem's words when every candidate
+        breaks a case rule or building them fails, else None; the _NoCase reasons met). `build`: a function
+        returning (candidates, reasons)."""
         try:
-            candidates = list(candidates())
+            candidates, reasons = build()
+            candidates = list(candidates)
         except (KeyError, TypeError, AttributeError, ValueError, IndexError) as err:
-            return "DEFAULT-CASE %s %s: building its case failed (a source of a form the generator does not read): " \
-                   "%s: %s" % (kind[:-1], op, type(err).__name__, err)
+            return ("DEFAULT-CASE %s %s: building its case failed (a source of a form the generator does not read): "
+                    "%s: %s" % (kind[:-1], op, type(err).__name__, err)), []
         if not candidates:
-            return None
+            return None, reasons
         refused = listed.get("refused", {}).get(op)
         if refused is not None:
             # (its defaults refuse it by design, as listed: the call expects that refusal, no answer)
             for raw, meta in candidates:
                 raw["calls"][-1]["refusal"] = {"contains": refused}
                 raw["calls"][-1]["expect"] = []
-                meta["numeric"], meta["undecided"], meta["source"] = [], 0, meta["source"] + " (refused by design)"
+                meta["numeric"], meta["undecided"], meta["source"] = [], [], meta["source"] + " (refused by design)"
                 raw["fixture"] += "; its defaults refuse it by design: the refusal is expected"
         if name in names:
             name = "%s_%d" % (name, len(records))
         names.add(name)
         raw, meta, record = _first_admitted(candidates, name, man, len(records))
         if raw is None:
-            return "DEFAULT-CASE %s %s: every generated case (%d) breaks a case rule; the first: %s" % (
-                kind[:-1], op, len(candidates), record)
+            return ("DEFAULT-CASE %s %s: every generated case (%d) breaks a case rule; the first: %s" % (
+                kind[:-1], op, len(candidates), record)), reasons
         records.append(record)
         tally.ops[kind][op] = ("case", meta["source"])
         tally.count(raw, meta)
-        return None
+        return None, reasons
+
+    def no_case(kind, op, problem, reasons, stated=None):
+        """An operation with no case: listed with a real reason (`stated`: the schema's own sentence why, its
+        verify_none; else the first reason of a real kind met building it: a file, a state made by another call, a
+        callback), else a problem."""
+        real = [r for r in reasons if r.kind != "other"]
+        if stated:
+            tally.ops[kind][op] = ("listed", stated)
+        elif real:
+            tally.ops[kind][op] = ("listed", real[0].words)
+        else:
+            text = problem or ("DEFAULT-CASE %s %s: no default-settings case could be made (%s) and "
+                               "capi/tests/default_cases_listed.json gives no reason" % (
+                                   kind[:-1], op, reasons[0].words if reasons else "no source and no schema form"))
+            tally.problems.append(text)
+            tally.ops[kind][op] = ("problem", text)
 
     for f in manifest.get("functions") or []:
         path = f.get("path")
@@ -2650,10 +3070,10 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
             tally.ops["functions"][path] = ("listed", "process state (the schema's process_state): a default call "
                                                       "changes the process for every later case")
             continue
-        problem = add(lambda: _function_candidates(f, entry, found.get(("fn", path)), defaults), "functions", path,
-                      _case_name("fn", path))
-        if problem:
-            tally.problems.append(problem)
+        problem, reasons = add(lambda: _function_candidates(world, f, entry, found.get(("fn", path)), defaults),
+                               "functions", path, _case_name("fn", path))
+        if path not in tally.ops["functions"]:
+            no_case("functions", path, problem, reasons)
     seen = set()
     for e in manifest.get("estimators") or []:
         name = e.get("name")
@@ -2661,13 +3081,15 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
             continue
         seen.add(name)
         e_rec = e_records.get(name)
-        fixture = fixtures.get((e_rec or {}).get("fixture", "shared")) if e_rec is not None else None
         # the construction at its defaults (its own case: the method cases below make the estimator with its
         # conformance construction, which a fixture of 12 rows may need)
-        made = _construction_case(e, e_rec)
-        if made is None:
+        try:
+            made = _construction_case(world, e)
+        except _NoCase as err:
+            made = None
             tally.constructions["not made"] += 1
-        else:
+            tally.not_made.append("%s: %s" % (name, err.words))
+        if made is not None:
             cname = _case_name("e", name)
             raw, _, record = _first_admitted([(made, {})], cname if cname not in names else cname + "_e", man,
                                              len(records))
@@ -2690,21 +3112,13 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
             if m.get("c_pending") or e.get("c_pending"):
                 tally.ops["methods"][op] = ("listed", "c_pending: the library refuses it by name")
                 continue
-            def method_candidates(e=e, m=m, e_rec=e_rec, fixture=fixture, name=name):
-                from_e = _method_from_e(e, m, e_rec, fixture)
-                out = [from_e] if from_e is not None else []
-                for one in found.get(("m", man.made_class(name), m.get("name")), ()):
-                    out.append(_method_from_member(e, m, one))
-                return out
-
-            problem = add(method_candidates, "methods", op, _case_name("m", name, m.get("name") or ""))
-            skip = (e_rec or {}).get("skip")
-            if op not in tally.ops["methods"] and skip in listed["estimator_skips"]:
-                # (the estimator's generic case is a whole skip and no member case of the method is admitted: the
-                # listed reason of that skip word; a member case the rules refuse is then no problem of its own)
-                tally.ops["methods"][op] = ("listed", "%s: %s" % (skip, listed["estimator_skips"][skip]))
-            elif problem:
-                tally.problems.append(problem)
+            problem, reasons = add(
+                lambda: _method_candidates(world, e, m, found.get(("m", man.made_class(name), m.get("name")), ())),
+                "methods", op, _case_name("m", name, m.get("name") or ""))
+            if op not in tally.ops["methods"]:
+                # (no case: the schema's own sentence why its class has no verify lane, when it gives one, is the
+                # reason; else a real reason met building it; else a problem)
+                no_case("methods", op, problem, reasons, (e_rec or {}).get("verify_none"))
     # every operation has a case or a listed reason; every listed name is an operation
     functions = {f.get("path") for f in manifest.get("functions") or []}
     methods = {"%s.%s" % (e.get("name"), m.get("name")) for e in manifest.get("estimators") or []
@@ -2721,8 +3135,9 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
         tally.problems.append("DEFAULT-CASE listed method %s is no public method: delete its entry" % op)
     for op in sorted(set(listed.get("refused", {})) - functions - methods):
         tally.problems.append("DEFAULT-CASE listed refusal %s is no public operation: delete its entry" % op)
-    for skip in sorted(set(listed["estimator_skips"]) - set(WHOLE_SKIPS)):
-        tally.problems.append("DEFAULT-CASE listed estimator skip %s is no skip word (%s)" % (skip, ", ".join(WHOLE_SKIPS)))
+    classes = {e.get("name") for e in manifest.get("estimators") or []}
+    for op in sorted(set(listed.get("examples", {})) - functions - methods - classes):
+        tally.problems.append("DEFAULT-CASE listed example %s is no public operation or class: delete its entry" % op)
     lines = []
     before_fns, before_methods = _existing_default_calls(manifest, member_doc, function_doc, member_case_docs, man)
     lines.append("before these cases (the hand-written and verify-lane cases): functions %d of %d and methods %d of "
@@ -2735,16 +3150,43 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
         by_source = {}
         for _, source in cases:
             by_source[source] = by_source.get(source, 0) + 1
-        lines.append("default-settings cases: %s %d with a case (%s), %d listed with a reason, %d of %d without either"
-                     % (kind, len(cases), ", ".join("%s %d" % kv for kv in sorted(by_source.items())) or "none",
-                        sum(1 for v in ops.values() if v[0] == "listed"), len(total - set(ops)), len(total)))
+        by_reason = {k: 0 for k in REASON_KINDS}
+        for v in ops.values():
+            if v[0] == "listed":
+                by_reason[_reason_kind(v[1])] += 1
+        lines.append("default-settings cases: %s %d with a case (%s); %d listed with a reason (%s); %d of %d without "
+                     "either" % (kind, len(cases), ", ".join("%s %d" % kv for kv in sorted(by_source.items())) or "none",
+                                 sum(by_reason.values()), ", ".join("%s %d" % kv for kv in by_reason.items()),
+                                 sum(1 for v in ops.values() if v[0] == "problem") + len(total - set(ops)), len(total)))
     lines.append("default-settings constructions (an estimator made with its required values only): %s" % ", ".join(
         "%s %d" % kv for kv in tally.constructions.items()))
     lines.append("default-settings expectations: %s" % ", ".join("%s %d" % kv for kv in tally.expect.items()))
+    lines.append("default-settings outputs not checked: %s" % "; ".join(
+        "%d: %s" % (n, UNDECIDED[w]) for w, n in tally.undecided.items()))
     lines.append("default-settings numerical expectations: %s" % ", ".join(
         "%s %d (%s)" % (k, tally.numeric[k], DEFAULT_NUMERIC[k]) for k in DEFAULT_NUMERIC))
     lines.append("default-settings cases with a verify test of the same inputs: %d" % len(tally.verify_joined))
     DEFAULT_REPORT.clear()
     DEFAULT_REPORT.update({"problems": tally.problems, "lines": lines, "verify_joined": tally.verify_joined,
-                           "ops": tally.ops})
+                           "ops": tally.ops, "not_made": tally.not_made})
     return records
+
+
+#: the words that tell a listed reason's kind (REASON_KINDS), in this order
+REASON_WORDS = (("alias", ("its methods are",)),  # (a named constructor's methods: its class's, each with its case)
+                ("verify run", ("verify run", "verify lanes", "verify's", "a verify lane")),
+                ("file", ("file", "path", "on disk", "checkpoint", "directory", "reads the", "writes ")),
+                ("processes", ("process", "network", "peer", "worker", "thread")),
+                ("gpu", ("gpu", "device")),
+                ("callback", ("callback", "callable")),
+                ("state", ("state", "made by", "handle", "fitted", "a model", "named constructor", "is made from",
+                           "specification", "read only by"))))
+
+
+def _reason_kind(text):
+    """The kind of a listed reason (REASON_KINDS) by its words."""
+    t = (text or "").lower()
+    for kind, words in REASON_WORDS:
+        if any(w in t for w in words):
+            return kind
+    return "other"

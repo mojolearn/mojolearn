@@ -485,8 +485,8 @@ DEFAULT_MANIFEST = {
          "params": [], "arrays": [{"name": "a", "role": "x", "dtypes": ["F64"], "shape": "[n,n]", "rank": 2,
                                    "optional": False}],
          "outputs": [{"name": "z", "kind": "array", "dtype": "F64", "shape": "[n]", "rank": 1, "conditional": False}]},
-        {"path": "m.reads", "name": "reads", "devices": ["cpu"], "signature": [{"name": "path"}],
-         "params": [{"name": "path", "value": "str", "default": None, "required": True}], "arrays": [],
+        {"path": "m.reads", "name": "reads", "devices": ["cpu"], "signature": [{"name": "word"}],
+         "params": [{"name": "word", "value": "str", "default": None, "required": True}], "arrays": [],
          "outputs": []}],
     "estimators": [
         {"name": "Reg", "params": [{"name": "alpha"}],
@@ -515,7 +515,8 @@ DEFAULT_MEMBER = {
     "estimators": [{"name": "Reg", "fixture": "shared", "construct": [{"param": "alpha", "kind": "float", "value": 1.0}],
                     "fit_form": "xy"},
                    {"name": "Clf", "fixture": "shared", "construct": [], "fit_form": "xy"},
-                   {"name": "Layer", "fixture": "shared", "skip": "own_smoke"}]}
+                   {"name": "Layer", "fixture": "shared", "skip": "own_smoke",
+                    "verify_none": "its forward reads a session's tensors, a state made by other calls"}]}
 DEFAULT_FUNCTIONS = {"functions": [
     {"function": "m.f", "twice": True, "cases": [
         {"source": "an oracle", "refusal": None,
@@ -529,11 +530,10 @@ DEFAULT_PRESENCE = {"m.f": {"y": {"present": True, "param": None}, "extra": {"pr
                     "m.g": {"z": {"present": True, "param": None}}}
 
 
-def _defaults(listed=None):
-    listed = listed or {"estimator_skips": {"own_smoke": "its own smoke"},
-                        "functions": {"m.reads": "reads a file"}, "methods": {}}
-    records = cc.default_records(DEFAULT_MANIFEST, copy.deepcopy(DEFAULT_MEMBER), copy.deepcopy(DEFAULT_FUNCTIONS), [],
-                                 DEFAULT_PRESENCE, listed)
+def _defaults(listed=None, member=None):
+    listed = listed or {"functions": {"m.reads": "reads a file"}, "methods": {}}
+    records = cc.default_records(DEFAULT_MANIFEST, copy.deepcopy(member or DEFAULT_MEMBER),
+                                 copy.deepcopy(DEFAULT_FUNCTIONS), [], DEFAULT_PRESENCE, listed)
     return {r["name"]: r for r in records}, cc.DEFAULT_REPORT
 
 
@@ -584,7 +584,9 @@ def test_default_method_cases_from_the_estimator_record():
 
 
 def test_default_cases_report_an_operation_with_neither_a_case_nor_a_reason():
-    _, report = _defaults({"estimator_skips": {}, "functions": {"m.gone": "x"}, "methods": {}})
+    member = copy.deepcopy(DEFAULT_MEMBER)
+    del member["estimators"][2]["verify_none"]
+    _, report = _defaults({"functions": {"m.gone": "x"}, "methods": {}}, member)
     problems = "\n".join(report["problems"])
     assert "DEFAULT-CASE function m.reads: no default-settings case" in problems
     assert "DEFAULT-CASE method Layer.forward: no default-settings case" in problems

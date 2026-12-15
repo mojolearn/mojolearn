@@ -568,17 +568,17 @@ def default_presence(f):
         if not isinstance(o, dict) or o.get("hidden"):
             continue
         when = o.get("when")
-        present = None if o.get("entry_omits") is True else True
+        present, why = (None, "entry") if o.get("entry_omits") is True else (True, None)
         param = None
         if isinstance(when, dict):
             index = when.get("int", when.get("word"))
             value = words.get(index) if index not in dims else None
             param = owner.get(index)
             if value is None:
-                present = None
+                present, why = None, "unknown"
             elif ("equals" in when and value != when["equals"]) or ("not" in when and value == when["not"]):
-                present = False
-        out[o["name"]] = {"present": present, "param": param}
+                present, why = False, None
+        out[o["name"]] = {"present": present, "param": param, "why": why}
     return out
 
 
@@ -4010,6 +4010,12 @@ def main():
     report = conformance_cases().DEFAULT_REPORT
     for text in report.get("lines", ()):
         print("gen_function_schema: %s" % text)
+    for text in report.get("not_made", ()):
+        print("gen_function_schema: construction not made: %s" % text)
+    for kind in ("functions", "methods"):
+        for op, mark in sorted((report.get("ops") or {}).get(kind, {}).items()):
+            if mark[0] == "listed":
+                print("gen_function_schema: listed %s %s: %s" % (kind[:-1], op, mark[1]))
     for text in report.get("problems", ()):
         print(text)
     drift = drift + list(report.get("problems", ()))
