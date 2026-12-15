@@ -2034,7 +2034,7 @@ def _from_x_cases(entry, f):
     params, required, specs = _function_specs(f)
     first, out = [], []
     for c in entry.get("cases") or []:
-        if c.get("refusal") is not None or c.get("column", "any") not in ("any", "gpu"):
+        if c.get("refusal") or c.get("column", "any") not in ("any", "gpu"):
             continue
         values, arrays, defaulted = _strip(c.get("values"), c.get("arrays"), params, required, specs)
         if any(a.get("dtype") not in DTYPES for a in arrays):
@@ -2528,7 +2528,7 @@ def _existing_default_calls(manifest, member_doc, function_doc, member_case_docs
         if f is None:
             continue
         params, required, specs = _function_specs(f)
-        if any(c.get("refusal") is None and plain(c.get("values"), c.get("arrays"), params, required, specs)
+        if any(not c.get("refusal") and plain(c.get("values"), c.get("arrays"), params, required, specs)
                for c in x.get("cases") or []) or any(
                 plain([v for v in c.get("values") or [] if v.get("key") != c.get("estimator_key")], c.get("arrays"),
                       params, required, specs) for c in x.get("estimator_cases") or []):
