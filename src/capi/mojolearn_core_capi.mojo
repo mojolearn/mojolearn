@@ -9185,7 +9185,7 @@ def mojolearn_verify_multi_gpu(out_path: Int, max_devices: Int, processes: Int, 
     or "" for the in-process run of `parts`; else the NUL-ended mode words of one role of the OS-process form
     ("coordinator ...", "worker ...", "compare ...": core/multi_gpu_evidence.mojo THE OS-PROCESS FORM; lane mgpu-procs),
     whose other arguments are then unused. 0 when the record was written (PASS or FAIL: read it), 1 refused (words in
-    mojolearn_core_last_error). Only tools/ops/multi_gpu_evidence.py calls it."""
+    mojolearn_core_last_error). Only the release check tests/native/release_multi_gpu.mojo calls it."""
     if out_path == 0:
         return _arguments("mojolearn_verify_multi_gpu: out_path must not be NULL")
     try:

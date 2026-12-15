@@ -328,13 +328,11 @@ Andrew: "i want verifier to be public ONLY ONLY the multi gpu should be internal
 
 - **Public verify** is what any user runs from the installed package: `python -m mojolearn verify`, every verify
   command and function, their schema rows, adapter entries and docs. All of it stays public, whole.
-- **Maintained evidence experiments (Andrew, 2026-12-13).** Use `tools/ops/evidence.py status` for the experiments
-  in `verification/EVIDENCE.md`. Track the test inputs and provenance. Keep the latest record under
-  `verification/records/`, retaining previous records in Git and raw runs and failures in external evidence storage.
-  Cross-language, custom-model and multi-GPU evidence remain ad hoc. The 128-step byte-LM experiment is required
-  at release publication. At the freeze, reuse a qualifying record or collect missing or changed evidence during
-  the one verification campaign. Check its column keys against the frozen records. Never refresh it merely because
-  of a new date or version. Preserve the small public verification fixtures and development tiers.
+- **The evidence experiments are release checks (2026-12-15).** Multi-GPU training, real tree-model import, the
+  128-step byte LM and the six pretrained networks are Mojo checks run at the release tier only (part 2, "All testing
+  is in verify": "The release checks"; `verification/EVIDENCE.md`). Their inputs and provenance are tracked beside
+  them (`tests/native/fixtures/`, `tests/custom_models/cases.json`); a check is carried by its key like every native
+  check, never rerun for a new date or version. Preserve the small public verification fixtures and development tiers.
 - An evidence test is never a reason to take anything out of public verify. A public verify entry becomes internal
   only on Andrew's explicit word naming that entry. An evidence test's library entry is admitted by name in
   `INTERNAL_EXPORTS` of `tools/ops/check_capi_header.py`, never by weakening that check.
@@ -383,8 +381,8 @@ operation's math, on any column or in any kernel, is a defect.
   functions; one fit per lane. It checks the case's expected values and refusals (correct) and the digest against
   the lane's one reference (the same bits on every device). References and evidence are recorded from that run.
 - **Every shipped feature that one machine can check is a verify test:** the estimators and functions, model
-  import, the language models, custom models. Multi-GPU has NO verify test (it needs two rented GPUs): it is a
-  case of the end-to-end Mojo program below.
+  import, the language models, custom models. Multi-GPU has NO verify test (it needs two rented GPUs): it is one of
+  the release checks below.
 - **The digest never hashes the device.** Nothing of the device, the vendor, the route or the binary enters a
   digest; which device a verify execution was on is recorded beside it. No change may make a CPU digest differ
   from a GPU one.
@@ -397,10 +395,15 @@ operation's math, on any column or in any kernel, is a defect.
   values the adapter passes become exactly the right C calls and that what comes back converts correctly. No
   fits, no verify, no real library, no rented machine; independent of the replay above. A test that needs
   something not installed is red, never skipped. One install check per language at the release.
-- **One end-to-end program in Mojo, not shipped,** does through the C functions what does not belong in the wheel
-  or needs special machines: multi-GPU (on one two-GPU machine at the release), import of real LightGBM, CatBoost
-  and XGBoost model files, the 128-step byte language model, the six pretrained networks. The separate evidence
-  tools for these are folded into it and removed. There is no cross-language identity test.
+- **The release checks: ordinary Mojo checks, run at the release only (Andrew, 2026-12-15: "maybe we don't need
+  it? i think we can change it"; no separate end-to-end program).** What does not belong in the wheel or needs
+  special machines is four Mojo checks of `tests/native/`, through the C functions, marked `release`
+  (`# native-check: cpu gpu release`): multi-GPU training (`release_multi_gpu_check`, on one two-GPU machine at the
+  release; on fewer GPUs its row says NOT ASSERTED for the two-GPU part), import of real LightGBM, CatBoost and XGBoost
+  model files (`release_tree_import_check`), the 128-step byte language model (`release_byte_lm_check`) and the six
+  pretrained networks (`release_pretrained_check`). Only the release tier runs them; their rows are in
+  `docs/tests/latest/` and the release gate requires them. A required file that is absent makes the check red, never
+  skipped. The separate evidence tools are removed. There is no cross-language identity test.
 - **Mojo test programs outside verify stay where they are valuable (Andrew, 2026-12-15: "i think we should do it
   this way").** The Mojo checks hold numerical correctness, internal state, memory lifetimes and difficult edge
   cases; they are not shipped and they are not removed for being outside verify. Only a check whose coverage a

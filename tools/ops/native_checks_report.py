@@ -5,6 +5,7 @@ The unit of work is a check NAME: a TestSuite file (lane ts-pilot, 2026-11-22; d
 A file `checks/native_tests/<name>.mojo` (or, for the older standalone checks other checks import, `checks/<name>.mojo`)
 whose second line is `# native-check: cpu`, `# native-check: gpu` or `# native-check: cpu gpu` is a check named
 `<name>` on those columns: `test_*` functions run by the standard library's `TestSuite` from the file's own `main()`.
+The word `release` beside the columns marks a check that only the release tier runs (RELEASE_WORD, release_only).
 The names and columns are read from the sources here (no compile). `tools/ops/native_testsuite.sh build` compiles a
 column's files as group programs, `run` runs one file as one process, so one crashing check never hides the others;
 its `Summary [ s ] N tests run: P passed , F failed , S skipped` line gives the result file's cases, failed_cases and
@@ -77,13 +78,20 @@ TESTSUITE_DIRS = ("src/checks/native_tests", "src/checks", "tests/native", "src/
 # any other column by design). No runner plans the apple column yet, so such a check is listed by the cpu and gpu plans
 # and summaries as NOT RUN ON THIS COLUMN (other_columns) instead of being invisible.
 MARK_COLUMNS = COLUMNS + ("apple",)
-_SUITE_MARK = re.compile(r"\A[^\n]*\n(?:# Copyright[^\n]*\n)?# native-check:((?: (?:cpu|gpu|apple))+)[ \t]*\n")
+# THE RELEASE TIER WORD (2026-12-15; AGENTS.md part 2 "All testing is in verify": the four heavy things are Mojo checks
+# run at the release). `release` beside the columns (`# native-check: cpu gpu release`) is not a column: it marks a
+# check that only the release tier runs (tools/ops/check_tiers.py select: the affected and main tiers leave it out and
+# name it; the release tier and the device jobs, which run only at the release, run it). Such a check needs what a merge
+# does not have: two GPUs, model files kept outside the repository, a long trajectory.
+RELEASE_WORD = "release"
+_SUITE_MARK = re.compile(
+    r"\A[^\n]*\n(?:# Copyright[^\n]*\n)?# native-check:((?: (?:cpu|gpu|apple|release))+)[ \t]*\n")
 
 
-def testsuite_paths(root: Path) -> dict[str, tuple[str, tuple[bool, ...]]]:
-    """{name: (repo-relative path, (cpu, gpu, apple))} of every TestSuite check file (second line `# native-check:
-    <columns>`) in TESTSUITE_DIRS, the flags in MARK_COLUMNS order. A name marked in two directories is refused."""
-    out: dict[str, tuple[str, tuple[bool, ...]]] = {}
+def _marks(root: Path) -> dict[str, tuple[str, list[str]]]:
+    """{name: (repo-relative path, the marker's words)} of every TestSuite check file (second line `# native-check:
+    <words>`) in TESTSUITE_DIRS. A name marked in two directories is refused."""
+    out: dict[str, tuple[str, list[str]]] = {}
     for d in TESTSUITE_DIRS:
         for path in sorted((Path(root) / d).glob("*.mojo")):
             with path.open(errors="replace") as f:
@@ -92,9 +100,19 @@ def testsuite_paths(root: Path) -> dict[str, tuple[str, tuple[bool, ...]]]:
             if m:
                 if path.stem in out:
                     raise ValueError(f"{path.stem}: a TestSuite file in both {out[path.stem][0]} and {d}/")
-                cols = m.group(1).split()
-                out[path.stem] = (f"{d}/{path.name}", tuple(c in cols for c in MARK_COLUMNS))
+                out[path.stem] = (f"{d}/{path.name}", m.group(1).split())
     return out
+
+
+def testsuite_paths(root: Path) -> dict[str, tuple[str, tuple[bool, ...]]]:
+    """{name: (repo-relative path, (cpu, gpu, apple))} of every TestSuite check file (second line `# native-check:
+    <columns>`) in TESTSUITE_DIRS, the flags in MARK_COLUMNS order (the release word is no column: release_only)."""
+    return {name: (rel, tuple(c in words for c in MARK_COLUMNS)) for name, (rel, words) in _marks(root).items()}
+
+
+def release_only(root: Path) -> set[str]:
+    """The names of the checks marked with RELEASE_WORD: run by the release tier only (module note above)."""
+    return {name for name, (_, words) in _marks(root).items() if RELEASE_WORD in words}
 
 
 def testsuite_checks(root: Path) -> dict[str, tuple[bool, ...]]:

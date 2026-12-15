@@ -102,8 +102,14 @@ jobs:
             echo "::error::the candidate holds no evidence table (verdicts.tsv; tools/release_capi.py publish uploads it after its gate)"; exit 1; }
           mkdir -p docs/tests/latest
           cp dist/verdicts.tsv docs/tests/latest/verdicts.tsv
-          python3 tools/ops/verdict_table.py gate --sha "$(git rev-parse HEAD)" --columns cpu,metal,cuda,ptx,hip
-          python3 tools/ops/evidence.py gate --candidate dist/byte-lm.json --manifest "$(sha256sum dist/SHA256SUMS | cut -d' ' -f1)"
+          # the device tables tools/release_capi.py publish gated and uploaded beside it (2026-12-15: the release
+          # checks' rows of the GPU columns, one of them asserted on a two-GPU machine: verdict_table.py --devices)
+          for t in dist/verdicts-sm_*.tsv dist/verdicts-gfx*.tsv dist/verdicts-metal.tsv; do
+            if [ -f "$t" ]; then cp "$t" docs/tests/latest/; fi
+          done
+          python3 tools/ops/verdict_table.py gate --sha "$(git rev-parse HEAD)" --columns cpu,metal,cuda,ptx,hip --devices
+          # (the byte-LM evidence gate went 2026-12-15: the 128-step byte LM is the release check
+          # release_byte_lm_check, a native row the gate above requires)
       - name: Audit (tools/ops/capi_wheel.py)
         env:
           VERSION: ${{ steps.check.outputs.version }}

@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """PREPARES ONE PRETRAINED MODEL OF THE CUSTOM-MODEL EVIDENCE (lane custom-evidence2; the cases: the "pretrained" table
-of tests/custom_models/cases.json; the driver: tools/ops/custom_model_evidence.py `pin` and `fetch`, which call this
-once per model after the model's published files were fetched and their SHA-256 checked). TEST TOOLING ONLY: it runs
+of tests/custom_models/cases.json, whose files give each model's published URL and SHA-256). TEST TOOLING ONLY: it runs
 in the evidence's own environment, never in the product, and the product never runs a user's Python `forward`
 (AGENTS.md part 2): Mojolearn's import_model takes an ONNX file (opset 13 or later) and nothing else, so this writes
-that file once from the fetched bytes and the evidence imports it.
+that file once from the fetched bytes (fetched by hand, each checked against its pinned SHA-256; the evidence tool that
+fetched them, tools/ops/custom_model_evidence.py `pin` / `fetch`, went 2026-12-15). The prepared file's SHA-256 is
+pinned in the table (prepared.sha256) and the file is put once into the dataset store (tools/dataset_store.sh push
+models/custom_models/<file>), from which the release pulls it for the release check
+tests/native/release_pretrained.mojo, which imports it.
 
     python3 tests/custom_models/export_pretrained.py <cases.json> <model id> <sources dir> <out.onnx>
 

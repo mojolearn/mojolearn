@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE MULTI-GPU EVIDENCE TEST'S SEAM (sub-lane split-verify, 2026-12-08): the internal entry
-mojolearn_verify_multi_gpu (capi/mojolearn_core_capi.mojo; only tools/ops/multi_gpu_evidence.py calls it) runs the
+mojolearn_verify_multi_gpu (capi/mojolearn_core_capi.mojo; only the release check tests/native/release_multi_gpu.mojo
+calls it) runs the
 evidence of composed models, which runs verify lanes in-process (core/multi_gpu_evidence.mojo, over
 core/verify_run.mojo). In the single library the direct calls, inlined (the same code as before). A split build stages
 capi/split/front/core/seam_verify_evidence.mojo over this file: each command through the evidence unit's entry

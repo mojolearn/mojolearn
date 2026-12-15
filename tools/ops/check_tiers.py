@@ -33,6 +33,9 @@ through all ten adapters and ran every one of the ~3,600 verify lanes twice (C s
             rows proven at an earlier sha with the same key are carried, not rerun (`check <sha> release --all` carries
             nothing). Its record on the box is the next `affected` run's <since>; the evidence table it leaves,
             committed under docs/tests/latest/, is what the release tool's gate reads (verdict_table.py gate).
+            THE RELEASE CHECKS (2026-12-15): a check whose marker carries `release` (native_checks_report.py
+            RELEASE_WORD: multi-GPU training, real tree-model import, the 128-step byte LM, the six pretrained
+            networks) is planned by this tier only; affected and main leave it out and name it in selection.txt.
 Every tier, `affected` included, keys what it considers, carries what the table holds at the same key and updates the
 table with what it really ran (tools/ops/verdict_table.py: the one store of verdicts).
 NO TIER SELECTS TOOL TESTS OR ADAPTER FORMS (AGENTS.md part 5, Andrew 2026-12-14: "Our own tooling's tests do not run on
@@ -425,9 +428,19 @@ def cmd_select(a) -> int:
         # tree, so any .mojo change reaches it; each is named, never silent (the evidence plan prints the same count)
         lines.append(f"tree-hash fallbacks: {len(fallback)}"
                      + (f" ({'; '.join(f'{n}: {u[0]}' for n, u in sorted(fallback.items())[:5])})" if fallback else ""))
+    # THE RELEASE CHECKS (native_checks_report.RELEASE_WORD, 2026-12-15): a check marked `release` runs at the release
+    # tier only (two GPUs, model files kept outside the repository, the long byte-LM trajectory); the affected and main
+    # tiers leave it out and name it, so it is never silently missing from what a tier reports
+    import native_checks_report as ncr
+    held = sorted(n for n in ncr.release_only(repo) if n in native) if a.tier != "release" else []
+    for n in held:
+        del native[n]
+    if held:
+        lines.append(f"release tier only: {len(held)} checks not run by the {a.tier} tier ({', '.join(held)}); "
+                     "`check <sha> release` runs them")
     (out / "native.txt").write_text("".join(n + "\n" for n in sorted(native)))
     (out / "adapters.txt").write_text(",".join(x for x in ADAPTERS if x in adapters) + "\n")
-    skipped = [n for n in names if n not in native]
+    skipped = [n for n in names if n not in native and n not in held]
     (out / "native-skipped.txt").write_text("".join(n + "\n" for n in skipped))
     lines.append(f"native: {len(native)} of {len(names)} checks selected; {len(skipped)} skipped (no changed file in "
                  "their import closure or run-time data)")

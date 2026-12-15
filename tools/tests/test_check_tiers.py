@@ -340,6 +340,27 @@ def test_release_and_a_box_without_a_record_select_everything(tmp_path):
     assert "every verify unit" not in main
 
 
+def test_a_release_check_runs_at_the_release_only_and_is_named_by_the_other_tiers(tmp_path):
+    # 2026-12-15: a check marked `release` (native_checks_report.RELEASE_WORD) is planned by the release tier only; the
+    # affected and main tiers leave it out, name it in selection.txt and never list it as skipped
+    root = _tree(tmp_path / "r")
+    since, sha = _change(root, {"tests/native/th.mojo": "# SPDX-License-Identifier: Apache-2.0\n"
+                                                         "# native-check: cpu gpu release\nfrom mojo_api import api\n",
+                                "src/core/shared.mojo": "def shared() -> Int:\n    return 11\n"})
+    for tier, extra in (("release", []), ("main", []), ("affected", ["--since", since])):
+        out = tmp_path / tier
+        assert tiers.main(["--repo", str(root), "select", "--sha", sha, "--tier", tier, "--out", str(out),
+                           *extra]) == 0
+        native = (out / "native.txt").read_text().split()
+        text = (out / "selection.txt").read_text()
+        if tier == "release":
+            assert native == ["ta", "tb", "th", "tl"] and "release tier only" not in text
+        else:
+            assert native == ["ta", "tb", "tl"]
+            assert "release tier only: 1 checks not run by the %s tier (th)" % tier in text
+            assert "th" not in (out / "native-skipped.txt").read_text().split()
+
+
 def test_only_the_changed_units_are_rebuilt():
     before = {"a": "1", "b": "2", "c": "3"}
     assert tiers.plan_units(before, {}) == "all"

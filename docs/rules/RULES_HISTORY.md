@@ -1398,3 +1398,33 @@ overwritten every time" (2026-12-13, restated 2026-12-14), which wins.
 Later the same day Andrew added: "can we keep full history OUTSIDE OF THE REPO IN ADDITION to the latest only inside
 the repo". The part 4 sentence is back in that sense, and part 2 gained "THE FULL HISTORY IS ALSO KEPT OUTSIDE THE
 REPOSITORY": the archive is history, the repository's latest is the record.
+
+## 2026-12-15: the end-to-end Mojo program becomes the release checks (replaced text, verbatim)
+
+Replaced in AGENTS.md part 2 "All testing is in verify, at the C interface":
+
+> - **Every shipped feature that one machine can check is a verify test:** the estimators and functions, model
+>   import, the language models, custom models. Multi-GPU has NO verify test (it needs two rented GPUs): it is a
+>   case of the end-to-end Mojo program below.
+
+> - **One end-to-end program in Mojo, not shipped,** does through the C functions what does not belong in the wheel
+>   or needs special machines: multi-GPU (on one two-GPU machine at the release), import of real LightGBM, CatBoost
+>   and XGBoost model files, the 128-step byte language model, the six pretrained networks. The separate evidence
+>   tools for these are folded into it and removed. There is no cross-language identity test.
+
+Replaced in AGENTS.md part 2 "Public verify and evidence tests":
+
+> - **Maintained evidence experiments (Andrew, 2026-12-13).** Use `tools/ops/evidence.py status` for the experiments
+>   in `verification/EVIDENCE.md`. Track the test inputs and provenance. Keep the latest record under
+>   `verification/records/`, retaining previous records in Git and raw runs and failures in external evidence storage.
+>   Cross-language, custom-model and multi-GPU evidence remain ad hoc. The 128-step byte-LM experiment is required
+>   at release publication. At the freeze, reuse a qualifying record or collect missing or changed evidence during
+>   the one verification campaign. Check its column keys against the frozen records. Never refresh it merely because
+>   of a new date or version. Preserve the small public verification fixtures and development tiers.
+
+Why it changed: Andrew, 2026-12-15, on the planned end-to-end Mojo program: "maybe we don't need it? i think we can
+change it". No new program and no new mechanism: the four things it was for are ordinary Mojo checks of the existing
+native-check mechanism, marked to run at the release tier only (`tests/native/release_*_check.mojo`), and the evidence
+tools (`tools/ops/evidence.py`, `evidence_record.py`, `evidence_status.py`, `byte_lm_evidence.py`,
+`custom_model_evidence.py`, `multi_gpu_evidence.py`) were deleted with their tests; the byte-LM gate of the release
+became the release gate's native row.
