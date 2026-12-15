@@ -1909,11 +1909,78 @@ def _seq_state_items(slot: _SlotPtr, call: _CallPtr) raises:
     _put_nesting(call, nesting)
 
 
+def _adafactor_names(slot: _SlotPtr, i: Int) -> List[String]:
+    """The factor names of parameter tensor `i` (its slots 2i, 2i + 1): row_var and col_var for a matrix, variance for
+    a vector (torch.optim.Adafactor's per-parameter state keys)."""
+    var names = List[String]()
+    if slot[].ranks[i] == 2:
+        names.append(String("row_var"))
+        names.append(String("col_var"))
+    else:
+        names.append(String("variance"))
+    return names^
+
+
+def _adafactor_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
+    """Adafactor's `state_dict()` (torch.optim.Adafactor has one, as every torch optimizer): {"t", "lr", "state": one
+    dict per parameter tensor, row_var / col_var (a matrix) or variance (a vector)} flattened as the other sequence
+    optimizers' ("state.<i>.<factor>"), the factored state synchronized from the device once (`_seq_sync`, as the
+    `state` read). Was refused ("exposes state, without an optimizer checkpoint method"). Once per call."""
+    _seq_sync(slot)
+    _put_i64(call, "t", Int(slot[].words[0]))
+    _put_f64(call, "lr", slot[].lr)
+    for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (once per call)
+        var names = _adafactor_names(slot, i)
+        for k in range(len(names)):  # small-loop(one parameter's one or two factors)
+            ref s = slot[].slots[2 * i + k]
+            _put_f32s(call, "state." + String(i) + "." + names[k], Int(s.unsafe_ptr()), len(s))
+    var nesting = ResultNesting()
+    nesting.as_list(String("state"), len(slot[].ranks))
+    _put_nesting(call, nesting)
+
+
+def _adafactor_load(slot: _SlotPtr, call: _CallPtr) raises:
+    """Adafactor's `load_state_dict(sd)`: t, lr and every factor "state.<i>.<factor>" as `_adafactor_state_dict`
+    answers them; every factor checked (present, of its slot's size) before any is taken, then each cast once to
+    float32 into its slot and the host slots marked current, as the `state` setter does (`_set_state`: words 4 / 5 /
+    6). Once per call."""
+    var arr = _Arrays(call)
+    var v = _Vals(call[].values, call[].value_count)
+    var found = False
+    var t = v.dict_number(0, "t", found)
+    if not found:
+        raise Error("KeyError: 't'")
+    var lr = v.dict_number(0, "lr", found)
+    if not found:
+        raise Error("KeyError: 'lr'")
+    var copies = List[List[Float32]]()
+    for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (once per call)
+        var names = _adafactor_names(slot, i)
+        for k in range(len(names)):  # small-loop(one parameter's one or two factors)
+            var at = arr.find("state." + String(i) + "." + names[k])
+            var n = len(slot[].slots[2 * i + k])
+            if at < 0 or arr.elements(at) != n:
+                raise Error("ValueError: Adafactor state does not match the parameters")
+            copies.append(_cast_f32(arr, at, n, "state"))
+    var c = 0
+    for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (each factor swapped in)
+        var count = 2 if slot[].ranks[i] == 2 else 1
+        for k in range(count):  # small-loop(one parameter's one or two factors)
+            swap(slot[].slots[2 * i + k], copies[c])
+            c += 1
+    slot[].words[0] = Int64(Int(t))
+    slot[].lr = lr
+    slot[].words[4] = 1
+    slot[].words[5] = 1
+    slot[].words[6] = 0
+
+
 def _seq_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
     """`state_dict()` (SO_EXPORT): {"t", "lr", "state": [k copies], "options", "scalars": (sc_t, sc)} flattened."""
     _need_bound(slot)
     if slot[].kind == OPTIM_ADAFACTOR:
-        raise Error("TypeError: Adafactor exposes state, without an optimizer checkpoint method")
+        _adafactor_state_dict(slot, call)
+        return
     var k = len(slot[].slots)
     var n = slot[].n_total
     var sc_len = len(slot[].sc)
@@ -1969,7 +2036,8 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
     """`load_state_dict(sd)` (SO_IMPORT): t, lr, state.<i> arrays, scalars (optional pair)."""
     _need_bound(slot)
     if slot[].kind == OPTIM_ADAFACTOR:
-        raise Error("TypeError: Adafactor exposes state, without an optimizer checkpoint method")
+        _adafactor_load(slot, call)
+        return
     var arr = _Arrays(call)
     var v = _Vals(call[].values, call[].value_count)
     var k = len(slot[].slots)
