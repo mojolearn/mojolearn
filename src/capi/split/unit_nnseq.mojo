@@ -18,26 +18,31 @@ from core.split_unit import (
 )
 from core.split_unit_names import SPLIT_UNIT_NNSEQ
 from core.seam_ids_nnrt import SEAM_NNRT_ENTRY, NNRT_ENTRY_SEQ_MODEL, NNRT_ENTRY_SEQ_MEMBER_STORE
-from sequence.model_host_dispatch import model_native_v1 as _seq_model_host_v1
-from sequence.model_device_dispatch import model_native_v1 as _seq_model_device_v1
-# lane w75-seq-rows (2026-12-14): the x_sequence member device store of a GPU column, asked once per MLP / Sequence /
-# CNN route by the nnmodels unit's rows (sequence/member_route_rows_fam2g.mojo `fifth`); the store lives on the shared
-# sequence context, the one model_native_v1 resolves a slot word on
-from sequence.seq_member_store import seq_member_store_v1
 
 
 def _entry(which: Int) raises -> NativeDescriptorCall:
     """Entry `which` (core/seam_ids_nnrt.mojo NNRT_ENTRY_*) of this unit on its column: the same names
     autograd/seam_nnrt_entries.mojo's single form returns."""
-    if which == NNRT_ENTRY_SEQ_MODEL:
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
+    # Each column's forms are imported inside its own branch (function-local, as x_cnn/max_conv_arm.mojo names MAX's
+    # conv only in the build that uses it), never at module level: a module-level import is parsed and type-checked on
+    # every column whether or not the branch that names it is compiled, and on this box that costs about 1-1.8 s per
+    # thousand lines (capi/split/unit_nntrain.mojo says what it cost there). The model table's device form reaches 22
+    # modules (6k lines) the host form does not.
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        from sequence.model_host_dispatch import model_native_v1 as _seq_model_host_v1
+        if which == NNRT_ENTRY_SEQ_MODEL:
             return _seq_model_host_v1
-        else:
+        # the member device store: a GPU column only (device_store / sequence_ctx). Named on the host column, the host
+        # build would elaborate device kernels (capi/split/unit_nntrain.mojo, the schedule entries, says how that
+        # failed); the host column refuses (split_not_here), its rows never ask
+    else:
+        from sequence.model_device_dispatch import model_native_v1 as _seq_model_device_v1
+        # lane w75-seq-rows (2026-12-14): the x_sequence member device store of a GPU column, asked once per MLP /
+        # Sequence / CNN route by the nnmodels unit's rows (sequence/member_route_rows_fam2g.mojo `fifth`); the store
+        # lives on the shared sequence context, the one model_native_v1 resolves a slot word on
+        from sequence.seq_member_store import seq_member_store_v1
+        if which == NNRT_ENTRY_SEQ_MODEL:
             return _seq_model_device_v1
-    # the member device store: a GPU column only (device_store / sequence_ctx). Named on the host column, the host build
-    # would elaborate device kernels (capi/split/unit_nntrain.mojo, the schedule entries, says how that failed); the
-    # host column refuses (split_not_here), its rows never ask
-    comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if which == NNRT_ENTRY_SEQ_MEMBER_STORE:
             return seq_member_store_v1
     raise split_not_here("nnseq", "entry " + String(which))
