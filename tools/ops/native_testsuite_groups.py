@@ -655,10 +655,12 @@ class FrontRecord:
     def __init__(self, rows):
         self.program: dict[tuple[str, ...], list[tuple[float, float]]] = {}
         self.share: dict[str, list[tuple[float, int, float]]] = {}
+        self.newest: list[tuple[str, ...]] = []   # each recorded program's members, newest first (THE DEALING HOLDS)
         for members, secs, peak in rows:
             _keep_recent(self.program.setdefault(members, []), (secs, peak))
             for m in members:
                 _keep_recent(self.share.setdefault(m, []), (secs, len(members), peak))
+            self.newest.insert(0, members)
 
     def measured(self, m: str) -> bool:
         return m in self.share
@@ -677,8 +679,17 @@ class FrontRecord:
             return max(s for s, _ in got), max(p for _, p in got)
         secs = base[0] + sum(self.own(m, base[0], member) for m in members)
         # the reservation is the unit library's peak UNTIL MEASURED (lane w46-plan): every member measured, the largest
-        # of their programs' peaks; else that and the library's, whichever is more
-        seen = [max(p for _, _, p in self.share[m]) for m in members if m in self.share]
+        # of their own peaks; else that and the library's, whichever is more.
+        # A MEMBER'S OWN PEAK IS THE SMALLEST OF ITS RECENT PROGRAMS' (2026-12-15, box job cpc1c-0004). A program peaks
+        # at its largest member's (module note MEMORY-BOUND CHECKS), so every program a member was compiled in bounds
+        # that member's peak from above, and the smallest of them is the tightest bound measured. Before, the largest:
+        # one heavy member lent its peak to every program-mate for RECENT_RUNS runs, and the re-dealt mates carried it
+        # into every program of their unit. cpc1c-0004 admitted decomposition_0..3 at 13.6 GiB each and measured 2.3,
+        # 1.7, 11.9 and 2.6 GiB; nnsession_0..10 at 9.4 GiB each against 3.1 to 5.8 GiB. Its first 19 programs reserved
+        # 191.5 of the box's 202.7 GiB for about 98 GiB of peaks, so the library ran 3 units while 26 waited 150 to
+        # 417 s (logs/lib-cpu.log `wait=`). A member whose code grew since is guarded twice: PEAK_MARGIN, and the gate's
+        # fresh reading of the memory at every admission (capi_split.MemoryGate), which counts what running compiles use.
+        seen = [min(p for _, _, p in self.share[m]) for m in members if m in self.share]
         peak = max(seen) if seen and len(seen) == len(members) else max([base[1]] + seen)
         return secs, peak
 
