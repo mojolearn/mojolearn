@@ -2265,6 +2265,13 @@ def native_archive_holtwinters_plan(members: List[NativeArchiveDecoded], numpy: 
     var blocks3 = archive_mul(3, cl) if cl >= 0 else -1
     var head = archive_mul(2 * period, batch)
     var packed = blocks3 + head if blocks3 >= 0 and head >= 0 else -1
+    # a file of the older layout (the three blocks only) says what to do: its start state is not in the file, so
+    # the in-sample predictions before 2 * seasonal_periods cannot be rebuilt from it; the model is fitted again
+    var older = archive_exact(members, "components", "<f4")
+    if blocks3 >= 0 and members[older].layout.count == blocks3 and head > 0:
+        raise Error(archive_where() + " was saved by an earlier version of ExponentialSmoothing, whose model file "
+                    + "does not keep the in-sample predictions before 2 * seasonal_periods; fit the model again "
+                    + "on its series and save it again")
     var comps = _archive_series(members, "components", "<f4", archive_dims(packed))
     var sse = _archive_series(members, "sse", "<f4", archive_dims(batch))
     var alpha = _archive_series(members, "alpha", "<f4", archive_dims(batch))
