@@ -9,7 +9,8 @@ the estimator (`member_plan_of`, checks/native_tests/mf_ada_fits.mojo) on the RF
 oracle is what `RandomForest*.fit` runs with oob_score=True on the host column: the door's request
 (`forest_request` over `rf_config`, the column-major X `_x_for(X, False)` stages, the ForestFit oob and score words)
 and the host image's fit body `_rf_fit_forest` (core/mojolearn_rf_host_run.mojo, `rf_host_oob` inside it). Each
-case requires the member's five model blocks and both out-of-bag blocks equal to the oracle's word for word:
+case requires the member's five model blocks and both out-of-bag blocks equal to the oracle's word for word, and the
+node counts block equal to the oracle's counts for an unweighted fit (refused for a weighted one):
 
   0 rfc    RandomForestClassifier(n_estimators=8, max_depth=3, oob_score=True, random_state=0) on the labels
   1 rfcw   the same with sample_weight w_i = 1 + (i mod 3)
@@ -40,6 +41,7 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
 from ensemble.forest_member_run import FM_BLOCK_OOB, FM_BLOCK_OOB_SCORE
+from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
 from ensemble.mojolearn_rf_host_run import _rf_fit_forest
 from ensemble.forest_config_run import forest_request
 from xtrees.trees_forest_run import ForestFit
@@ -51,6 +53,7 @@ comptime CASES = 6
 comptime REFUSE_WEIGHTS = "sample_weight is not implemented together with oob_score"
 comptime REFUSE_ET = "the ExtraTrees fit computes no out-of-bag outputs"
 comptime REFUSE_PLAIN = "fitted without out-of-bag outputs"
+comptime REFUSE_NO_COUNTS = "holds no training node counts"
 
 
 def _labels(x: List[Float32]) -> List[Int32]:
@@ -80,6 +83,7 @@ struct Oracle(Movable):
     var quesval: List[Float32]
     var left: List[Int32]
     var leaves: List[Float32]
+    var counts: List[Int32]  # each node's training row count (the host fit keeps them on every fit)
     var oob: List[Float64]
     var score: List[Float64]
 
@@ -103,6 +107,7 @@ struct Oracle(Movable):
             self.quesval = r.quesval.copy()
             self.left = r.left_child.copy()
             self.leaves = r.leaves.copy()
+            self.counts = r.counts.copy()
         else:
             var r = _rf_fit_forest[False, False](request)
             self.offsets = r.offsets.copy()
@@ -110,6 +115,7 @@ struct Oracle(Movable):
             self.quesval = r.quesval.copy()
             self.left = r.left_child.copy()
             self.leaves = r.leaves.copy()
+            self.counts = r.counts.copy()
         self.oob = oob^  # the fit wrote these words through their addresses (their last named use)
         self.score = score^
         _ = staged^  # the fit read these words through their addresses
@@ -187,14 +193,27 @@ def _against_oracle(name: String, classifier: Bool, x: List[Float32], codes: Lis
                                          name + (": oob_decision_function_" if classifier else ": oob_prediction_"))
         assert_same_words[DType.float64](_block[DType.float64](plan, state, FM_BLOCK_OOB_SCORE), want.score,
                                          name + ": oob_score_")
-        # The index walk: six blocks (no importances), then the two out-of-bag blocks (oob output, oob_score_):
-        # lane META-SAVE (da3319829b, on purpose: a saved forest carries its oob outputs through the walk and import)
-        # added them to the walk; lane native-fix (2026-12-08) moved the count from 6 to 8.
+        # The node counts (FM_BLOCK_NODE_COUNTS, 2026-12-15): an unweighted fit keeps the fit's own counts, word for
+        # word the host fit body's; a fit with sample_weight keeps none (the forest member's `_fit` passes
+        # `not weighted` to `_store_export`) and the block is refused in words.
+        var weighted = len(weights) > 0
+        if weighted:
+            _refused(plan, state, FM_BLOCK_NODE_COUNTS, REFUSE_NO_COUNTS, name + ": node counts block")
+        else:
+            assert_same_words[DType.int32](_block[DType.int32](plan, state, FM_BLOCK_NODE_COUNTS), want.counts,
+                                           name + ": node counts")
+        # The index walk: six blocks (no importances), the node counts when held, then the two out-of-bag blocks
+        # (oob output, oob_score_; `_block_of` in ensemble/forest_member_run.mojo): lane META-SAVE (da3319829b, on
+        # purpose: a saved forest carries its oob outputs through the walk and import) added the out-of-bag blocks to
+        # the walk (lane native-fix, 2026-12-08, moved the count from 6 to 8); the node counts (2026-12-15, so a saved
+        # or cloned state keeps them) make it 9 for an unweighted fit. A weighted fit holds no counts: 8.
         var walk = member_call_of(plan, state)
         walk.block = 0
         walk.flags = MEMBER_BLOCK_BY_INDEX
         _ = member_call(plan.member, MEMBER_OP_EXPORT, walk)
-        require(walk.out_cols == 8, name + ": an out-of-bag state walks " + String(walk.out_cols) + " blocks")
+        var blocks = 8 if weighted else 9
+        require(walk.out_cols == blocks, name + ": an out-of-bag state walks " + String(walk.out_cols) + " blocks, not "
+                + String(blocks))
     finally:
         member_free(plan, call)
 
