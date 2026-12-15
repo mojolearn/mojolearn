@@ -1965,7 +1965,9 @@ def _output_expect(o, dims, function=True, nonfinite=False):
     items or container items as its first part "<name>.0" (core/function_call.mojo `_nest_outputs` /
     `_contain_outputs`, the names nested_expect gives); fields named by the data's keys, a sparse output's parts, or a
     method's nested output: the UNDECIDED word."""
-    if o.get("fields_by_key") or o.get("named"):
+    if o.get("fields_by_key") or o.get("named") or o.get("per_output"):
+        # (2026-12-15: "per_output", one field per program output, "parameters_0", "parameters_1": named by the data
+        # too; the fourth replay read "no output parameters_" on DistributedProgram.state / PartitionedProgram.state)
         # (a "named" output, a state_dict's or parameters' arrays, is answered as one field per name, "weight",
         # "bias", "lin.weight": never a field of its own name (25 cases: "no output parameters / state / params"))
         return "keys"
@@ -4017,15 +4019,16 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
                 lane_calls.pop()
     if verify_call is None and fill_call is not None:
         verify_call = fill_call  # (the tested method is the fill method: the fill is its call)
-    if not recipe and strip_lane and _recording_construct(v.get("construct")) and any(
-            isinstance(x, dict) and x.get("key") in RECORDING_VALUES and _value_truth(x)
-            for c in calls + lane_calls + ([verify_call] if verify_call is not None else [])
-            for x in c.get("values") or []):
-        # (2026-12-15: the calls the case keeps make a tensor with requires_grad=True, which a session refuses outside
-        # a recording, "ops: requires_grad needs a recording session (Session(record=True))": the recipe's record=True
-        # is the calls' own need: such a lane is taken only on the recipe's model, `_method_candidates`)
-        raise _NoCase("other", "%s's verify calls make a tensor with requires_grad=True, which a session refuses "
-                               "outside a recording (Session(record=True))" % e["name"])
+    if not recipe and strip_lane and _recording_construct(v.get("construct")):
+        # (2026-12-15: a recording lane at the defaults: its session is Session() as made by default (record dropped
+        # with every other setting), so its tensors are made at their default requires_grad=False too, which a
+        # non-recording session takes; requires_grad=True was refused there "ops: requires_grad needs a recording
+        # session". Its op's operands stay the verify's own (shapes, dtypes, values). The fourth replay: ~45 Session
+        # ops whose only lanes record took the synthesized 2 x 3 operands instead. An op whose own operands need the
+        # recording (vjp, step) is listed under "recipe")
+        for c in calls + lane_calls + ([verify_call] if verify_call is not None else []):
+            if isinstance(c.get("values"), list):
+                c["values"] = [x for x in c["values"] if not (isinstance(x, dict) and x.get("key") in RECORDING_VALUES)]
     if v.get("calls_first"):
         # (the calls build the state before its fit: Sequential's layer methods and compile; a builder method's
         # case is the build up to its own first call, else the build less its last call, no fit)
