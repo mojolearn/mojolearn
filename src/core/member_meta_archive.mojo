@@ -867,9 +867,7 @@ def meta_clone(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises 
     CURRENT settings (what scikit-learn's clone of the nested estimator object makes), its grid and folds; unfitted.
     Every other state: `member_host_clone` (unchanged: one compare chain more per clone). The CausalLM / parallel forms
     stay the C entry's (made by name again). Once per clone."""
-    if not record.named():
-        raise Error("ValueError: mojolearn core: a clone is made by the schema: make the state by name")
-    if record.made_as.byte_length() > 0:
+    if record.made_as.byte_length() > 0:  # (set only on a state made by name)
         # a state another class's construction made (MemberSchemaRecord.made_as: HostForest, whose parameters ARE the
         # saved trees): scikit-learn's clone makes that class again from its parameters, i.e. the same forest, so the
         # clone is the state blob's copy (Python's deepcopy form; `meta_state_load` marks it made as HostForest
@@ -880,6 +878,8 @@ def meta_clone(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises 
                                      member_host_class(record), _IN_PROCESS_ABI)
         _ = len(bytes)  # read in place by the load: alive past it
         return copied^
+    if not record.named():
+        raise Error("ValueError: mojolearn core: a clone is made by the schema: make the state by name")
     if (plan.family != MEMBER_FAMILY_ENSEMBLE and len(record.grid_keys) == 0 and len(record.fold_train_ends) == 0
             and len(record.fold_test_ends) == 0):
         return member_host_clone(record)
