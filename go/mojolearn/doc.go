@@ -7,11 +7,12 @@
 //
 // # Installing
 //
-// The package compiles against the Mojolearn library's header and links the library through cgo, so the library is
-// installed first: with Homebrew (brew install mojolearn/tap/mojolearn), or the release's native archive for the
-// platform unpacked into /opt/mojolearn. Then go get mojolearn.org/go/mojolearn; nothing needs setting, and the
-// program finds the library at run time by itself. README.md describes another place, a development build and the
-// GPU libraries (mojolearn_env.sh).
+// The package compiles against the Mojolearn library's header and links the library through cgo (a C compiler is
+// needed; the library is built for macOS on Apple silicon and Linux on x86-64), so the library is installed first:
+// with Homebrew (brew install mojolearn/tap/mojolearn), then go get mojolearn.org/go/mojolearn; nothing needs
+// setting, and the program finds the library at run time by itself. The release's native archive unpacked into a
+// directory of one's own needs MOJOLEARN_LIB_DIR=<that directory>/lib and mojolearn_env.sh; unpacked into
+// /opt/mojolearn it needs nothing. README.md describes these, a development build and the GPU libraries.
 //
 // # Estimators
 //
