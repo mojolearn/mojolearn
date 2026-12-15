@@ -425,18 +425,41 @@ def test_every_field_differs_from_is_read():
     assert x["of"] == "*" and x["differs_from"] == "$a.*" and "same_as" not in x
 
 
-def test_per_member_refs_fill_the_default_bag():
-    # (a bag's estimators_ = value takes one fitted estimator per member: the lane's three trees, given to a default
-    # bag of ten, are given cyclically, ten refs)
-    e = {"name": "Bag", "params": [{"name": "n_estimators", "default": 10}]}
-    m = {"name": "set_estimators", "python_property_setter": "estimators_"}
-    call = {"method": "set_estimators", "values": [{"key": "value", "refs": ["$v1", "$v2", "$v3"]}]}
-    cc._per_member_refs(e, {"estimator": "Bag", "construct": []}, m, call)
-    assert call["values"][0]["refs"] == ["$v1", "$v2", "$v3"] * 3 + ["$v1"]
-    # (a construction that gives n_estimators keeps its own count)
-    call = {"method": "set_estimators", "values": [{"key": "value", "refs": ["$v1", "$v2", "$v3"]}]}
-    cc._per_member_refs(e, {"construct": [{"param": "n_estimators", "kind": "int", "value": 3}]}, m, call)
-    assert call["values"][0]["refs"] == ["$v1", "$v2", "$v3"]
+def test_own_member_refs_give_the_bag_its_own_trees():
+    # (a bag's estimators_ = value takes the bag's own trees read back (one per member), then the bag is fitted again
+    # with another seed; its prediction after the set is the first fit's. The verify lane's trees, of another
+    # construction than the default bag's members, are no longer made)
+    e = {"name": "Bag", "params": [{"name": "n_estimators", "default": 3}, {"name": "random_state", "default": None}],
+         "methods": [{"name": "fit", "op": "FIT"}, {"name": "predict", "op": "PREDICT"},
+                     {"name": "set_estimators", "op": "PREDICT", "python_property_setter": "estimators_"}],
+         "attributes": [{"name": "estimators_"}]}
+    world = cc._World(cc._Manifest({"estimators": [e]}), {}, {}, {})
+    state = cc._State("$s", "Bag", e)
+    m = cc._Manifest.method(e, "set_estimators")
+    calls = [{"make": {"estimator": "Tree", "construct": []}, "as": "$k1"},
+             {"method": "fit", "on": "$k1", "arrays": []},
+             {"make": {"estimator": "Bag", "construct": []}, "as": "$s"},
+             {"method": "fit", "on": "$s", "arrays": []}]
+    call = {"method": "set_estimators", "on": "$s", "values": [{"key": "value", "refs": ["$k1"]}]}
+    after = cc._own_member_refs(world, e, {}, state, m, call, calls)
+    trees = call["values"][0]["refs"]
+    assert len(trees) == 3 and "$k1" not in json.dumps(calls)
+    read, first, seed, refit, guard = calls[2:]
+    assert read["result"] == "estimators_" and [s["as"] for s in read["states"]] == trees
+    assert read["expect"] == [{"of": "estimators_", "count": 3}]
+    assert first["method"] == "predict" and seed["set_params"] == [{"key": "random_state", "kind": "int", "integer": 1}]
+    assert refit["method"] == "fit" and guard["expect"] == [{"differs_from": first["as"]}]
+    (again,) = after
+    assert again["method"] == "predict" and again["expect"] == [{"same_as": first["as"]}]
+    # (a classifier's probabilities: no guard, the same for any draw on separated groups)
+    e["methods"].append({"name": "predict_proba", "op": "PREDICT_PROBA"})
+    calls = [{"make": {"estimator": "Bag", "construct": []}, "as": "$s"}, {"method": "fit", "on": "$s", "arrays": []}]
+    call = {"method": "set_estimators", "on": "$s", "values": [{"key": "value", "refs": ["$k1"]}]}
+    (again,) = cc._own_member_refs(world, e, {}, state, m, call, calls)
+    assert [c.get("method") for c in calls[2:]] == [None, "predict_proba", None, "fit"]
+    assert again["method"] == "predict_proba"
+    # (any other method: nothing is touched)
+    assert cc._own_member_refs(world, e, {}, state, {"name": "predict"}, call, calls) == []
 
 
 @pytest.mark.parametrize("call, words", [

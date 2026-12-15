@@ -4564,29 +4564,71 @@ def _own_case_dir(raw, name):
             f["name"] = name + "__" + f["name"]
 
 
-def _per_member_refs(e, base, m, call):
-    """`estimators_ = value` of a bag (python_property_setter "estimators_"): one fitted estimator per member, as
-    scikit-learn's estimators_ holds n_estimators of them (ensemble/ensemble_member.mojo `_set_bag_estimators`
-    refuses another count: three of ten would answer probabilities summing to 0.3). A verify lane's list, made for its
-    own n_estimators (identity.api.BaggingClassifier.set_estimators: three trees for a bag of three), is given
-    cyclically up to the case's n_estimators (its construction's value, else the class default: 10), so the default
-    construction's case sets ten fitted trees, not three. 2026-12-15 audit (replaces the recipe that moved the default
-    case onto the lane's three-member bag). In place; nothing else is touched."""
+def _own_member_refs(world, e, base, state, m, call, calls):
+    """`estimators_ = value` of a bag (python_property_setter "estimators_"): one fitted estimator per member, of the
+    member's own kind, as scikit-learn's estimators_ holds n_estimators of them (ensemble/ensemble_member.mojo
+    `_set_bag_estimators` refuses another count; `_set_bag_batched` refuses a tree that is not of the bag's base kind
+    in the RF layout, "is not a decision tree of its member's kind (splitter='best')"). The value is the bag's OWN
+    estimators_ read back (the RESULT's new tree states, taken as states of the case), then the bag is changed by a
+    second fit with another seed (`_round_trip_change`: a set_params of random_state, the fit again), and the set gives
+    the first fit's trees back: the bag's prediction after the set must be the first fit's, bit for bit, which a set
+    that ignored its trees does not give (the second fit's trees answer). Where the prediction is a regressor's
+    continuous answer, the prediction after the change must differ from the first (the guard: the set is observable);
+    a classifier's probabilities over two separated groups are the same for any draw, so no guard is stated on them.
+    2026-12-15, job cpc1-0001: the verify lane's three fitted trees (identity.api.BaggingClassifier.set_estimators, its
+    estimator a DecisionTreeClassifier(max_depth=2) the default construction drops) given cyclically to the default bag
+    of ten were refused "estimators_[0] is not a decision tree of its member's kind (splitter='best')": the trees of
+    another construction than the default bag's members. The lane's trees no longer referenced are not made. Appends
+    the calls before the set to `calls`, rewrites the call's refs in place, and answers the calls after it ([] for any
+    other method)."""
     if m.get("python_property_setter") != "estimators_":
-        return
+        return []
     params = {p.get("name"): p for p in e.get("params") or [] if isinstance(p, dict)}
     if "n_estimators" not in params:
-        return
+        return []
     count = params["n_estimators"].get("default")
     for c in base.get("construct") or []:
         if isinstance(c, dict) and c.get("param") == "n_estimators" and _is_int(c.get("value")):
             count = c["value"]
+    for c in calls:
+        made = c.get("make") if isinstance(c, dict) else None
+        if isinstance(made, dict) and c.get("as") == state.name:
+            for x in made.get("construct") or []:
+                if isinstance(x, dict) and x.get("param") == "n_estimators" and _is_int(x.get("value")):
+                    count = x["value"]
     if not _is_int(count) or count < 1:
-        return
-    for v in call.get("values") or []:
-        refs = v.get("refs") if isinstance(v, dict) else None
-        if isinstance(refs, list) and refs and len(refs) < count and not v.get("names"):
-            v["refs"] = [refs[i % len(refs)] for i in range(count)]
+        return []
+    value = next((v for v in call.get("values") or [] if isinstance(v, dict) and isinstance(v.get("refs"), list)
+                  and not v.get("names")), None)
+    if value is None:
+        return []
+    predictor = _Manifest.method(state.entry, "predict_proba") or _Manifest.method(state.entry, "predict")
+    if predictor is None:
+        raise _NoCase("other", "%s.%s: the bag answers no prediction to observe the set by" % (e["name"], m["name"]))
+    old = [r for r in value["refs"] if isinstance(r, str)]
+    trees = [world.fresh("t") for _ in range(count)]
+    calls.append({"result": "estimators_", "on": state.name, "expect": [{"of": "estimators_", "count": count}],
+                  "states": [{"of": "estimators_", "at": u, "as": t} for u, t in enumerate(trees)]})
+    first = _method_call(world, state, predictor, calls)
+    first["as"] = world.fresh("p")
+    calls.append(first)
+    change = _round_trip_change(world, state, m, calls)
+    calls.extend(change)
+    if predictor.get("name") == "predict" and _Manifest.method(state.entry, "predict_proba") is None:
+        guard = {k: copy.deepcopy(v) for k, v in first.items() if k not in ("as", "expect")}
+        guard["as"] = world.fresh("p")
+        guard["expect"] = [{"differs_from": first["as"]}]
+        calls.append(guard)
+    value["refs"] = trees
+    # (the lane's trees the set no longer names, and the calls on them, are not made)
+    for ref in set(old):
+        rest = [c for c in calls if not (isinstance(c, dict) and (c.get("as") == ref or c.get("on") == ref))]
+        if ref not in json.dumps([base, rest, call]):
+            calls[:] = rest
+    again = {k: copy.deepcopy(v) for k, v in first.items() if k not in ("as", "expect")}
+    again["as"] = world.fresh("p")
+    again["expect"] = [{"same_as": first["as"]}]
+    return [again]
 
 
 def _answered_classes(world, c, made, lane_cls):
@@ -4770,7 +4812,7 @@ def _method_candidates(world, e, m, found):
                 _gradient_of_forward(world, state, m, call, calls)
             else:
                 call = _method_call(world, state, m, calls, given)
-            _per_member_refs(e, base, m, call)
+            member_after = _own_member_refs(world, e, base, state, m, call, calls)
             if VERIFY_DIR_WORD in json.dumps(calls + [call]):
                 # (the fifth replay: a verify call's path under the verify's own scratch directory, "{verify_dir}"
                 # (core/verify_scratch.mojo VERIFY_DIR_MARK), which only the verify fills: the byte models'
@@ -4791,7 +4833,7 @@ def _method_candidates(world, e, m, found):
         trip = call.pop("_round_trip", None)
         call["expect"], undecided, numeric = method_call_expects(e, m, call, labels)
         call["expect"], undecided = _case_reading(m, call["expect"], undecided)
-        after = []
+        after = list(member_after)
         if trip is not None:
             # (the round trip's last call, `_round_trip_call`: the getter again, every field the same bits as its first
             # answer's; the tested call stays the case's call (meta "after" counts the calls after it))
@@ -4818,10 +4860,14 @@ def _method_candidates(world, e, m, found):
         raw["fixture"] = ("default settings of %s.%s: the state %s; the method called with its required inputs only; "
                           "expectations: its outputs at the defaults (present or absent, dtype, extents)%s" % (
                               e["name"], m["name"], made, _numeric_note(call["expect"])))
-        if after:
+        if trip is not None:
             raw["fixture"] += ("; a round trip: the arrays are every field of the state's own %s answer, each under its "
                                "own name, and %s called again answers every field with the same bits"
-                               % (after[0]["method"], after[0]["method"]))
+                               % (after[-1]["method"], after[-1]["method"]))
+        if member_after:
+            raw["fixture"] += ("; the value is the bag's own estimators_ read back, the bag then fitted again with "
+                               "another random_state, and %s after the set answers the first fit's bits"
+                               % member_after[0]["method"])
         meta = {"source": source + (RECIPE_SOURCE if kept else ""), "undecided": undecided, "numeric": numeric,
                 "verify": None, "after": len(after)}
         if kept:
