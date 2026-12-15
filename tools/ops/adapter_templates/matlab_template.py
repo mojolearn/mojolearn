@@ -1039,7 +1039,14 @@ def generated_file(words, left):
               "c.classes_labels = %d;" % int(words["classes_labels"]),
               "% the integer attributes and parameters whose definition bounds them to 32 bits (the manifest's "
               "int32_names): an int32; every other integer an int64 (Model.m attribute_plain)",
-              "c.int32_names = {%s};" % ", ".join(m_str(n) for n in words["int32_names"]),
+              "c.int32_names = {%s};" % ", ".join(m_str(n) for n in words["int32_names"])]
+    # a warning's Python class by its category code (the manifest's notice_categories, which gen_member_schema.py reads
+    # from the core's own lines): cell k is code k's class, 'Warning' for a code it does not name (+internal/ml_warn.m)
+    cats = words["stated"]["notice_categories"]
+    by_code = {int(v): k for k, v in cats.items()}
+    top = max([0] + list(by_code))
+    lines += ["% a warning's Python class by its category code (cell k: code k; 'Warning' where the core names none)",
+              "c.category_words = {%s};" % ", ".join(m_str(by_code.get(k, "Warning")) for k in range(1, top + 1)),
               "end"]
     return "\n".join(lines) + "\n"
 
