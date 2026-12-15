@@ -28,7 +28,7 @@
  *      value into its TREE nodes, and a RESULT field into its Lean array (the RESULT is the core's and is freed here).
  *   4. errors: a nonzero return becomes an `IO.userError` holding the core's full text (it begins with the Python
  *      exception class: "ValueError: ..."), read at once on the calling thread; this file's own refusals begin with
- *      "mojolearn (Lean adapter): ". Warnings (a call's MOJOLEARN_NOTICED, a fit's notices, a RESULT's notices) are
+ *      "mojolearn (Lean 4 adapter): ". Warnings (a call's MOJOLEARN_NOTICED, a fit's notices, a RESULT's notices) are
  *      written to stderr as "mojolearn: <Category>: <text>" (Lean has no warning system).
  *   5. lifetime: the core owns a state; a Lean `Estimator` is an external object whose finalizer frees it exactly once
  *      (mojolearn_member_free) and drops the Lean arrays it lent to the core. The core library is never closed.
@@ -110,7 +110,7 @@
 #define ML_ERR_CAP 4096
 #define ML_SEP '\x1f'
 #define ML_NO_SLOT 0xFFFFFFFFu
-#define ML_ADAPTER "mojolearn (Lean adapter): "
+#define ML_ADAPTER "mojolearn (Lean 4 adapter): "
 
 _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojolearn_strided is 22 words");
 
@@ -462,7 +462,7 @@ static const char *ml_load_locked(void) {
 #undef ML_RESOLVE
     int64_t abi = ml_core_abi_version();
     if (abi != MOJOLEARN_CORE_ABI_VERSION) {
-        return ml_fail("%s has C interface version %lld but the Lean adapter was built against version %d: rebuild "
+        return ml_fail("%s has C interface version %lld but the Lean 4 adapter was built against version %d: rebuild "
                        "it (lake build) against the header of the library it loads", path, (long long)abi,
                        MOJOLEARN_CORE_ABI_VERSION);
     }
