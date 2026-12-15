@@ -41,7 +41,7 @@ subDir = "lean"
 ## What makes the package stand alone in `lean/`
 
 - The C file includes the core's C header from beside itself: `lean/c/mojolearn_core.h`, written by
-  `tools/ops/gen_adapters.py --lang lean` (`lean_template.core_header`: `src/capi/mojolearn_core_header.json` rendered
+  `tools/ops/gen_adapters.py --lang lean` (`lean_template.core_header`: the model of `tools/ops/gen_core_header.py` rendered
   as `src/capi/mojolearn_core.h` is, with `MOJOLEARN_SCHEMA_HASH` from the manifest in place of the estimators header's
   include; the R package's header comes from the same renderer, `r_glue.api_header`). Before, the lakefile read
   `../src/capi`; now the package reads nothing outside `lean/`.

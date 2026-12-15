@@ -101,7 +101,7 @@
 #endif
 
 /* THE CORE'S FUNCTIONS, THROUGH ONE TABLE (tools/ops/adapter_templates/r_glue.py, from
- * src/capi/mojolearn_core_header.json: the 52 functions this file calls). The package links no Mojolearn
+ * src/capi/mojolearn_core_capi.mojo's C blocks: the 52 functions this file calls). The package links no Mojolearn
  * library: R/library.R opens it at load (dyn.load) and hands every function's address to ml_bind ONCE; each call
  * below goes through its pointer (the macros at the end of this block), as a call into a linked library goes
  * through its PLT slot: no lookup per call. Until then every pointer is its ABSENT stand-in: it returns 2

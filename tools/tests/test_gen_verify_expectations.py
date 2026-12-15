@@ -83,6 +83,26 @@ def test_the_oracle_is_one_leading_entry():
     assert "    lane.expect_tolerances.append(Float64(0.0))" in lines
 
 
+def test_a_function_verify_test_carries_its_expect_list():
+    # 2026-12-15: a function lane of core/schema/verify_lanes.d with "expect" (a case's expectation list) gets the
+    # same statements a case-sourced lane carries, after its call's values and arrays; its expect_source is read for
+    # the listing's origin
+    entry = {"name": "identity.t", "function": "metrics.r2_score", "values": [], "arrays": [],
+             "expect": [{"name": "I", "values": [0.5, "nan"], "tolerance": 1e-5, "dtype": "F32"}],
+             "expect_source": "computed by hand from the documented formula"}
+    manifest = {"functions": [{"path": "metrics.r2_score", "devices": ["cpu"]}]}
+    lanes = T.verify_function_lanes({"verify_lanes": [entry]}, manifest, {})
+    assert len(lanes) == 1
+    assert lanes[0]["lines"][-len(T.expectation_lines(entry["expect"], "x")):] == T.expectation_lines(
+        entry["expect"], "x")
+    _kinds, n, origin, _source, _tally = T.lane_expectations(lanes[0])
+    assert n == 1 and origin == "independent"
+    plain = dict(entry)
+    del plain["expect"], plain["expect_source"]
+    assert not any(x.startswith("    lane.expect_") for x in T.verify_function_lanes(
+        {"verify_lanes": [plain]}, manifest, {})[0]["lines"])
+
+
 def _lane(lines, kind=1, src=None):
     return {"name": "metrics.r2_score", "kind": kind, "gpu_only": False, "fixture": 0, "fit_form": 0,
             "before_fit": False, "lines": lines, "src": src or {}}

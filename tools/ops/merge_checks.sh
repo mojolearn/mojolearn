@@ -39,8 +39,8 @@
 #             adapter's, lane RELSPLIT: no file outside python_capi/, docs/, docs-site/ names the package-index
 #             publication unless it is on the check's explicit reasoned list)
 #   schema    tools/ops/gen_core_header.py --check              count = generated files that differ from their
-#             sources: first capi/mojolearn_core.h against capi/mojolearn_core_header.json and the library root's
-#             @export functions (a data problem counts the header as differing; lane w141); then
+#             sources: first capi/mojolearn_core.h against capi/mojolearn_core.h.in and the C blocks of the library
+#             root's @export functions (an input problem counts the header as differing; lane w141); then
 #             tools/ops/gen_member_schema.py --check against
 #             core/schema/*.json (core/member_schema_table.mojo, capi/mojolearn_estimators.h, the manifest
 #             capi/mojolearn_api.json), an invalid JSON, or a Python signature that differs from the schema's;

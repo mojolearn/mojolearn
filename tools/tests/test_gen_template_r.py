@@ -7,7 +7,6 @@ generated text checked for its form. No R, no build, no core.
 
 The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
 """
-import json
 import re
 import sys
 from pathlib import Path
@@ -391,8 +390,7 @@ def test_the_glue_opens_the_library_at_run_time_through_one_table():
     assert "typedef struct mojolearn_sparse" in header and '#include "mojolearn_estimators.h"' not in header
     assert re.search(r"^int64_t mojolearn_\w+\(", header, re.M) is None
     assert "do not edit." in header.split("\n")[2]
-    functions = r_glue.core_functions(json.loads((ROOT / r_glue.CORE_HEADER_DATA).read_text()),
-                                      r_glue.TEMPLATE.read_text())
+    functions = r_glue.core_functions(r_glue.core_header_model(ROOT), r_glue.TEMPLATE.read_text())
     names = [n for n, _ in functions]
     assert {"mojolearn_core_abi_version", "mojolearn_core_last_error", "mojolearn_member_call_named",
             "mojolearn_result_get", "mojolearn_member_free"} <= set(names)

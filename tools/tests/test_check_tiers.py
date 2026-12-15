@@ -175,11 +175,11 @@ def test_a_template_selects_its_replay_only_and_a_shared_input_selects_both_repl
 
 
 def test_the_core_header_counts_and_its_data_file_alone_does_not():
-    # audit w14xa: mojolearn_core.h is generated from mojolearn_core_header.json; the header is the library's and every
-    # adapter's input, the data file only its generator's; the R glue's generator files select R
-    assert tiers.library_changed(["src/capi/mojolearn_core_header.json"]) == []
+    # audit w14xa: mojolearn_core.h is generated from mojolearn_core.h.in and the library root's C blocks; the header is
+    # the library's and every adapter's input, the template only its generator's; the R glue's generator files select R
+    assert tiers.library_changed(["src/capi/mojolearn_core.h.in"]) == []
     assert tiers.library_changed(["src/capi/mojolearn_core.h"]) == ["src/capi/mojolearn_core.h"]
-    assert tiers.select_adapters(["src/capi/mojolearn_core_header.json"], []) == {}
+    assert tiers.select_adapters(["src/capi/mojolearn_core.h.in"], []) == {}
     assert sorted(tiers.select_adapters(["src/capi/mojolearn_core.h"], [])) == sorted(tiers.ADAPTERS)
     for p in ("tools/ops/adapter_templates/r_glue.py", "tools/ops/adapter_templates/r_glue.c.in"):
         assert list(tiers.select_adapters([p], [])) == []   # (R's forms test, on the laptop)
