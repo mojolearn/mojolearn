@@ -1,7 +1,7 @@
 diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
 --- a/xtrees/explain_member.mojo
 +++ b/xtrees/explain_member.mojo
-@@ -376,7 +376,7 @@ def _flat_forest(mut s: ExplainState, family: Int, data_given: Bool) raises:
+@@ -384,7 +384,7 @@ def _flat_forest(mut s: ExplainState, family: Int, data_given: Bool) raises:
      var count = len(s.offsets) - 1
      if count < 1 or count != Int(scalars[1]):
          raise Error("ValueError: inconsistent forest tree count")
