@@ -100,11 +100,15 @@ file, no second copy. `add-columns` joins the release's admitted device columns;
     last --table DIR --names FILE                     per check: the sha it last really ran at
     write --run DIR [--repo R]                        docs/tests/latest/ from a fetched job (tools/cpu_central.sh evidence)
     add-columns --sha S --column-report C=FILE ... [--repo R]   the release's admitted device columns join the table
-    gate --sha S [--columns cpu,metal,cuda,ptx,hip] [--install --install-artifacts SHA256SUMS] [--repo R]
-        (--install: the publish gate; the install rows must be of the wheels SHA256SUMS lists)
+    gate --sha S [--columns cpu,metal,cuda,ptx,hip] [--install --install-artifacts SHA256SUMS
+                 --brew-artifacts MACOS_SHA256SUMS] [--repo R]
+        (--install: the publish gate; the install rows must be of the wheels SHA256SUMS lists, the brew row of the
+        macOS wheels MACOS_SHA256SUMS lists)
     forms [--run build/adapter_forms] [--repo R]       the laptop's forms run into verdicts-forms.tsv (THE FORMS ROWS)
     install --run DIR [--job J] [--repo R]             the release's install checks into verdicts-install.tsv (THE
                                                        INSTALL ROWS)
+    brew --run DIR [--job J] [--repo R]                the Mac's brew install check into verdicts-install.tsv (THE
+                                                       BREW ROW)
 
 THE RELEASE (tools/release_capi.py, `check <sha> release`) reads the same table: rows proven at an earlier sha with the
 same key are carried. What still really runs at the release, once: every row with no stored verdict or a moved key,
@@ -488,10 +492,32 @@ def write_sabotage(repo: Path, results: dict) -> Path:
 # same commit is refused (the gate takes the digest of the release's own dist/linux/SHA256SUMS).
 INSTALL_TABLE = "verdicts-install.tsv"
 INSTALL_LOGS = "logs/install/"
-INSTALL_TOOL = ("tools/ops/install_checks.sh",)
+# (2026-12-15) the install script and the tool that writes the native archive every language but python installs
+# from and brew's formula (tools/ops/native_archive.py: the wheels' library files with the commit's headers; what pack
+# put in the wheels is in the key through the artifacts)
+INSTALL_TOOL = ("tools/ops/install_checks.sh", "tools/ops/native_archive.py")
+# THE BREW ROW (2026-12-15; docs/release/HOMEBREW.md): the release's Homebrew formula installed from a local tap over
+# the release's macOS core archive and its own test run (tools/ops/install_checks.sh unit_brew), ON THE MAC: the macOS
+# release leg (tools/release_capi.py smoke-macos) runs `install_checks.sh brew` and writes it here (`brew --run DIR`,
+# write_brew) as kind `brew`, name `brew`, in the install table, its log in logs/brew/; the Linux run states the unit
+# "not on this machine" (rc word `elsewhere`) and writes the languages only (write_install), each write keeping the
+# other's rows. Its key: the formula's template and the tap's README (packaging/homebrew/), the headers the archive
+# carries, the install script and the archive and formula tool (INSTALL_TOOL), and the artifacts: the sha256 of the
+# macOS dist/macos/SHA256SUMS (the archive is repackaged from that wheel). The publish gate wants it (install_gate)
+BREW = "brew"
+BREW_KIND = "brew"
+BREW_LOGS = "logs/brew/"
+BREW_FILES = ("packaging/homebrew/", "src/capi/mojolearn_core.h", "src/capi/mojolearn_estimators.h",
+              "src/capi/mojolearn_functions.h")
+#: every unit tools/ops/install_checks.sh knows (its ALL): the languages (the Linux run's rows), then brew (the Mac's)
+INSTALL_UNITS = tuple(CT.FORMS_ADAPTERS) + (BREW,)
 
 
 def install_key(blobs: dict, adapter: str, artifacts: str) -> str:
+    if adapter == BREW:
+        files = {p: b for p, b in blobs.items() if CT._under(p, BREW_FILES) or p in INSTALL_TOOL}
+        return key_of({"schema": KEY_SCHEMA, "kind": "install", "adapter": adapter, "files": files,
+                       "artifacts": artifacts})
     # (its own program, INSTALL_PROGRAMS, is in this key and in no forms key)
     files = {p: b for p, b in blobs.items()
              if (forms_reads(adapter, p) and not CT._under(p, FORMS_SHARED)) or p in INSTALL_TOOL
@@ -513,29 +539,51 @@ def write_install(repo: Path, run: Path, job: str = "laptop") -> tuple[int, str]
     (0, what was written) or (1, why nothing was written); refused, every language named, as write_forms is, and when
     the run names no artifacts (artifacts.sha256) or ran at another commit than the checkout's HEAD (commit: the
     checkout the box read the programs and the adapters' sources from). JOB: the box job that ran them (the release
-    build's)."""
+    build's). The languages only: brew is not on that machine (THE BREW ROW, write_brew); its row is kept."""
+    artifacts, why = _install_run(repo, run)
+    if why:
+        return 1, why
+    return write_language_rows(repo, run, "install", INSTALL_TABLE, INSTALL_LOGS,
+                               lambda blobs, a: install_key(blobs, a, artifacts),
+                               "the language's release package installed and its program run over the real library",
+                               job=job, names=CT.FORMS_ADAPTERS)
+
+
+def write_brew(repo: Path, run: Path, job: str = "laptop") -> tuple[int, str]:
+    """THE BREW ROW from the Mac's `install_checks.sh brew` run (tools/release_capi.py smoke-macos): kind `brew` in
+    verdicts-install.tsv, its log in logs/brew/, keyed with the artifacts the run names (the sha256 of dist/macos/
+    SHA256SUMS); refused as write_install is. The languages' rows are kept."""
+    artifacts, why = _install_run(repo, run)
+    if why:
+        return 1, why
+    return write_language_rows(repo, run, BREW_KIND, INSTALL_TABLE, BREW_LOGS,
+                               lambda blobs, a: install_key(blobs, a, artifacts),
+                               "the release's Homebrew formula installed over the release's core archive and its test run",
+                               job=job, names=(BREW,))
+
+
+def _install_run(repo: Path, run: Path) -> tuple[str, str]:
+    """(the artifacts' digest, "") of an install checks' directory run at the checkout's HEAD, else ("", why not)."""
     artifacts = install_artifacts(run)
     if not artifacts:
-        return 1, (f"REFUSED: {run} names no artifacts (artifacts.sha256, the sha256 of the SHA256SUMS installed): not "
-                   "an install checks' directory of tools/ops/install_checks.sh")
+        return "", (f"REFUSED: {run} names no artifacts (artifacts.sha256, the sha256 of the SHA256SUMS installed): "
+                    "not an install checks' directory of tools/ops/install_checks.sh")
     commit_file = Path(run) / "commit"
     ran = commit_file.read_text().strip() if commit_file.is_file() else ""
     head = CT.git(Path(repo).resolve(), "rev-parse", "HEAD").strip()
     if ran != head:
-        return 1, (f"REFUSED: {run} ran at {ran[:12] or 'no named commit (commit)'}, not the checkout's {head[:12]}: "
-                   "an install row is of the commit whose sources were installed")
-    return write_language_rows(repo, run, "install", INSTALL_TABLE, INSTALL_LOGS,
-                               lambda blobs, a: install_key(blobs, a, artifacts),
-                               "the language's release package installed and its program run over the real library",
-                               job=job)
+        return "", (f"REFUSED: {run} ran at {ran[:12] or 'no named commit (commit)'}, not the checkout's {head[:12]}: "
+                    "an install row is of the commit whose sources were installed")
+    return artifacts, ""
 
 
 def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str, key_fn, detail: str,
-                        job: str = "laptop") -> tuple[int, str]:
+                        job: str = "laptop", names=CT.FORMS_ADAPTERS) -> tuple[int, str]:
     """The one writer of the per-language rows run on this machine (THE FORMS ROWS, THE INSTALL ROWS): TABLE and LOGS
-    under docs/tests/latest/ from RUN, one row of KIND per language of check_tiers.FORMS_ADAPTERS, keyed by KEY_FN at
-    the checkout's HEAD; nothing written unless every language passed and the checkout is that commit. A row's detail is
-    RUN/detail/<language> when the run wrote one (the install checks: what the program printed), else DETAIL."""
+    under docs/tests/latest/ from RUN, one row of KIND per name of NAMES (the languages of check_tiers.FORMS_ADAPTERS;
+    THE BREW ROW: brew alone, kind `brew`), keyed by KEY_FN at the checkout's HEAD; nothing written unless every one
+    passed and the checkout is that commit; the table's rows of another kind are kept. A row's detail is
+    RUN/detail/<name> when the run wrote one (the install checks: what the program printed), else DETAIL."""
     repo, run = Path(repo).resolve(), Path(run)
     sha = CT.git(repo, "rev-parse", "HEAD").strip()
     # every changed or untracked FILE outside the evidence directory and build/ (2026-12-14: plain `--porcelain` names
@@ -549,7 +597,7 @@ def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str,
     blobs = tree_blobs(repo, sha)
     date = time.strftime("%Y-%m-%d", time.gmtime())
     rows, problems = {}, []
-    for a in CT.FORMS_ADAPTERS:
+    for a in names:
         rc_path = run / "rc" / a
         rc = rc_path.read_text().strip() if rc_path.is_file() else "none"
         secs = (run / "seconds" / a).read_text().strip() if (run / "seconds" / a).is_file() else ""
@@ -571,7 +619,7 @@ def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str,
     _remove(dest / table)
     _remove(dest / logs.rstrip("/"))
     dropped = 0
-    for a in CT.FORMS_ADAPTERS:
+    for a in names:
         src = run / "logs" / f"{a}.log"
         text, n = clean_text(src.read_text(errors="replace")) if src.is_file() else ("", 0)
         dropped += n
@@ -1508,7 +1556,8 @@ def clear_cpu(dest: Path) -> None:
         if p.name == "logs" and p.is_dir() and not p.is_symlink():
             for q in p.iterdir():
                 if not (q.is_dir() and (q.name in keep or q.name in (FORMS_LOGS.split("/")[1],
-                                                                     INSTALL_LOGS.split("/")[1]))):
+                                                                     INSTALL_LOGS.split("/")[1],
+                                                                     BREW_LOGS.split("/")[1]))):
                     _remove(q)
             continue
         _remove(p)
@@ -1780,14 +1829,18 @@ def forms_gate(repo: Path, sha: str) -> list[str]:
 
 INSTALL_HOW = ("the release's Linux build runs them (tools/ops/install_checks.sh in tools/ops/capi_release_build_job.sh), "
                "tools/release_capi.py build-linux writes them (python3 tools/ops/verdict_table.py install --run "
-               "<the build's install-checks/>)")
+               "<the build's install-checks/>); the brew row: tools/release_capi.py smoke-macos on the Mac "
+               "(install_checks.sh brew, then python3 tools/ops/verdict_table.py brew --run <its install-checks/>)")
 
 
-def install_gate(repo: Path, sha: str, artifacts: str) -> list[str]:
+def install_gate(repo: Path, sha: str, artifacts: str, brew=None) -> list[str]:
     """What is missing, red, stale, of another commit or of other artifacts among the install rows (THE INSTALL ROWS)
-    for the release of SHA whose wheels' SHA256SUMS has the sha256 ARTIFACTS: every language of
+    for the release of SHA whose Linux wheels' SHA256SUMS has the sha256 ARTIFACTS: every language of
     check_tiers.FORMS_ADAPTERS needs its row passed, executed at SHA (never carried) and at the key its files have at
-    the checkout's HEAD with those artifacts. No ARTIFACTS ("") checks nothing and says so."""
+    the checkout's HEAD with those artifacts. BREW (THE BREW ROW): None checks the languages only (build-linux, right
+    after their write: the Mac's row may come later); a string (the publish gate) also wants the brew row, of the macOS
+    wheels whose dist/macos/SHA256SUMS has that sha256, "" refused as not named. No ARTIFACTS ("") checks nothing and
+    says so."""
     if not re.fullmatch(r"[0-9a-f]{64}", artifacts or ""):
         return ["install: the release's artifacts are not named (the sha256 of its dist/linux/SHA256SUMS): no install "
                 f"row can be checked for {sha[:12]}"]
@@ -1798,19 +1851,26 @@ def install_gate(repo: Path, sha: str, artifacts: str) -> list[str]:
         blobs = tree_blobs(Path(repo), "HEAD")
     except (subprocess.CalledProcessError, OSError) as e:
         return [f"install: the checkout's files could not be read ({e}): no install row can be checked for {sha[:12]}"]
+    wanted = [("install", x, artifacts) for x in CT.FORMS_ADAPTERS]
     problems = []
-    for x in CT.FORMS_ADAPTERS:
-        row = rows.get(("install", x))
+    if brew is not None:
+        if re.fullmatch(r"[0-9a-f]{64}", brew):
+            wanted.append((BREW_KIND, BREW, brew))
+        else:
+            problems.append(f"install {BREW}: the macOS release's artifacts are not named (the sha256 of its "
+                            f"dist/macos/SHA256SUMS): the brew row cannot be checked for {sha[:12]}")
+    for kind, x, digest in wanted:
+        row = rows.get((kind, x))
         if row is None:
             problems.append(f"install {x}: no verdict in the install table")
         elif row["verdict"] != "passed":
             problems.append(f"install {x}: {row['verdict']}")
         elif row["ran_sha"] != sha:
             problems.append(f"install {x}: executed at {row['ran_sha'][:10]}, not the release's {sha[:10]}")
-        elif row["key"] != install_key(blobs, x, artifacts):
+        elif row["key"] != install_key(blobs, x, digest):
             # (its files at HEAD, or the wheels it installed: another build of the same commit is another key)
             problems.append(f"install {x}: stale (its inputs or the wheels it installed are not the release's "
-                            f"{artifacts[:12]})")
+                            f"{digest[:12]})")
     return problems
 
 
@@ -1840,15 +1900,16 @@ def sabotage_gate(repo: Path, sha: str) -> list[str]:
     return problems
 
 
-def release_gate(repo: Path, sha: str, columns=("cpu",), install=False) -> tuple[bool, list[str]]:
+def release_gate(repo: Path, sha: str, columns=("cpu",), install=False, brew=None) -> tuple[bool, list[str]]:
     """(ok, what is missing or failed) of docs/tests/latest/verdicts.tsv for EXACTLY SHA. Its writer checked every
     row's key against SHA; the gate wants every native check of the CPU column at the checkout passed (the Mojo check
     rows), the C program's replay of the conformance cases (`adapter c`, check_tiers.ADAPTERS) passed with every case,
     the nine languages' forms rows passed at their keys in the checkout (forms_gate), every unit's
     `verify cpu/<unit>` passed (never owed) when `cpu` is named, and each other named column's `verify <column>`
     passed and admitted at SHA; INSTALL (the publish gate: the sha256 of the release's dist/linux/SHA256SUMS; True, a
-    gate that names no artifacts, is refused): every language's install row too (install_gate). There is no
-    per-language end-to-end row. No waiver."""
+    gate that names no artifacts, is refused): every language's install row too, and THE BREW ROW of the macOS wheels
+    whose dist/macos/SHA256SUMS has the sha256 BREW (none named: refused) (install_gate). There is no per-language
+    end-to-end row. No waiver."""
     import native_checks_report as ncr
     head, rows = read_table(Path(repo) / LATEST)
     redo = (f"tools/cpu_central.sh check {sha} release (or main), then tools/cpu_central.sh evidence <id> "
@@ -1880,7 +1941,8 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install=False) -> tuple
     problems += forms_gate(Path(repo), sha)
     if install is not False and install is not None:
         # (an empty digest asks for the rows too, and is refused: never a gate that skips them)
-        problems += install_gate(Path(repo), sha, install if isinstance(install, str) else "")
+        problems += install_gate(Path(repo), sha, install if isinstance(install, str) else "",
+                                 brew=brew if isinstance(brew, str) else "")
     for c in columns:
         if c == "cpu":
             units = unit_names(repo)
@@ -1901,7 +1963,9 @@ def cmd_gate(a) -> int:
     if a.install and a.install_artifacts:
         # the release's dist/linux/SHA256SUMS: its sha256 is the artifacts every install row must be of
         install = hashlib.sha256(Path(a.install_artifacts).read_bytes()).hexdigest()
-    ok, problems = release_gate(Path(a.repo).resolve(), a.sha, columns, install=install)
+    # THE BREW ROW: the release's dist/macos/SHA256SUMS (with --install; none: the brew row is refused as not named)
+    brew = hashlib.sha256(Path(a.brew_artifacts).read_bytes()).hexdigest() if a.brew_artifacts else ""
+    ok, problems = release_gate(Path(a.repo).resolve(), a.sha, columns, install=install, brew=brew)
     for line in problems:
         print(f"GATE {line}")
     print(f"verdict_table gate: {a.sha[:12]} {'PASSED' if ok else 'REFUSED (%d)' % len(problems)}: native checks, the "
@@ -2073,15 +2137,20 @@ def main(argv=None) -> int:
     s.add_argument("--install", action="store_true", help="the publish gate: every language's install row too")
     s.add_argument("--install-artifacts", default="",
                    help="the release's dist/linux/SHA256SUMS: the install rows must be of these wheels (with --install)")
+    s.add_argument("--brew-artifacts", default="",
+                   help="the release's dist/macos/SHA256SUMS: the brew row must be of these wheels (with --install)")
     s = sub.add_parser("forms")
     s.add_argument("--run", default="build/adapter_forms", help="tools/ops/adapter_forms.sh's output directory")
     s = sub.add_parser("install")
     s.add_argument("--run", required=True, help="the release's install checks' directory (rc/, seconds/, logs/)")
     s.add_argument("--job", default="laptop", help="the box job that ran them (the rows' job field)")
+    s = sub.add_parser("brew")
+    s.add_argument("--run", required=True, help="the Mac's `install_checks.sh brew` directory (rc/, seconds/, logs/)")
+    s.add_argument("--job", default="laptop", help="the machine that ran it (the row's job field)")
     a = p.parse_args(argv)
     return {"keys": cmd_keys, "plan": cmd_plan, "update": cmd_update, "last": cmd_last, "write": cmd_write,
             "add-columns": cmd_add_columns, "gate": cmd_gate, "merge": cmd_merge, "import": cmd_import,
-            "blobs": cmd_blobs, "forms": cmd_forms, "install": cmd_install}[a.cmd](a)
+            "blobs": cmd_blobs, "forms": cmd_forms, "install": cmd_install, "brew": cmd_brew}[a.cmd](a)
 
 
 def cmd_install(a) -> int:
@@ -2091,6 +2160,16 @@ def cmd_install(a) -> int:
         run = Path(a.repo) / run
     rc, line = write_install(Path(a.repo), run, job=a.job)
     print(f"verdict_table install: {line}")
+    return rc
+
+
+def cmd_brew(a) -> int:
+    """`brew --run DIR` (THE BREW ROW): the Mac's brew install check into docs/tests/latest/verdicts-install.tsv."""
+    run = Path(a.run)
+    if not run.is_absolute():
+        run = Path(a.repo) / run
+    rc, line = write_brew(Path(a.repo), run, job=a.job)
+    print(f"verdict_table brew: {line}")
     return rc
 
 

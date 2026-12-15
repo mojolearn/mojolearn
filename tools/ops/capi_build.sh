@@ -123,6 +123,14 @@ if [ "$target" = host ] && [ "$plat" = darwin ]; then
     unset MACOSX_DEPLOYMENT_TARGET
     flags="$flags -Xlinker -platform_version -Xlinker macos -Xlinker 11.0 -Xlinker $(xcrun --sdk macosx --show-sdk-version)"
 fi
+if [ "$plat" = darwin ]; then
+    # ROOM FOR THE INSTALL NAMES (the native archive and its Homebrew formula, 2026-12-15): every macOS library is
+    # linked with the most header space ld64 can leave, so tools/ops/capi_wheel.py pack (LC_RPATH @loader_path, install
+    # name @rpath/<file>) and Homebrew, which renames every library of the formula's keg to its own path when it
+    # installs it, can rewrite the load commands; without it a longer name than the build tree's does not fit and the
+    # rewrite fails. Link layout only: no code, no section and no export changes
+    flags="$flags -Xlinker -headerpad_max_install_names"
+fi
 if [ "$target" != host ] && [ "$mode" = identical ]; then
     flags="$flags -D MOJOLEARN_NUMERIC_IDENTICAL=1"
 fi
@@ -194,7 +202,10 @@ if [ "$split" = 1 ]; then
     # Activate the pinned compiler and its standard library once for all split workers.
     pixi run --manifest-path "$PWD/pixi.toml" python3 tools/ops/capi_split.py build --target "$target" --mode "$mode" --out-dir "$out_dir" --flags="$flags" \
         $split_args || { echo "capi_build: the split library did not build ($target $mode): $out_dir/peaks.tsv, $out_dir/logs"; exit 1; }
-    sel_flags="-shared -fPIC"; [ "$ext" = dylib ] && sel_flags="-dynamiclib"
+    # macOS: the selector's install name is @rpath/<file> from the link (as tools/ops/capi_wheel.py pack would set it)
+    # and its header has room for Homebrew's rename of it to the keg's path (ROOM FOR THE INSTALL NAMES above)
+    sel_flags="-shared -fPIC"
+    [ "$ext" = dylib ] && sel_flags="-dynamiclib -Wl,-install_name,@rpath/libmojolearn_select.dylib -Wl,-headerpad_max_install_names"
     # the library choice and the columns file beside the front, as for the single library (below)
     # shellcheck disable=SC2086
     ${CC:-cc} -O2 $sel_flags -o "$out_dir/libmojolearn_select.$ext" adapters/select/mojolearn_select.c -ldl \
@@ -363,7 +374,10 @@ if [ $status = 0 ]; then
     # in a second: serial by nature, no cores rented for it), and the columns file it reads, rewritten from every core
     # library build/capi now holds (tools/ops/capi_wheel.py columns); a checkout's adapters then choose as an
     # installed package does
-    sel_flags="-shared -fPIC"; [ "$ext" = dylib ] && sel_flags="-dynamiclib"
+    # macOS: the selector's install name is @rpath/<file> from the link (as tools/ops/capi_wheel.py pack would set it)
+    # and its header has room for Homebrew's rename of it to the keg's path (ROOM FOR THE INSTALL NAMES above)
+    sel_flags="-shared -fPIC"
+    [ "$ext" = dylib ] && sel_flags="-dynamiclib -Wl,-install_name,@rpath/libmojolearn_select.dylib -Wl,-headerpad_max_install_names"
     # shellcheck disable=SC2086
     ${CC:-cc} -O2 $sel_flags -o "build/capi/libmojolearn_select.$ext" adapters/select/mojolearn_select.c -ldl \
         || { echo "capi_build: adapters/select/mojolearn_select.c did not build"; status=1; }
