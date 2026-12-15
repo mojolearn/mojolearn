@@ -2332,6 +2332,11 @@ def manifest_output(gen, f, o):
     for key in ("count_axis", "shape_of", "tail_of"):  # (lane thin5-core: tail_of, the core's layout)
         if key in o:
             out[key] = o[key]
+    if o["kind"] == "array" and isinstance(o.get("bound"), str):
+        # (2026-12-15) an array output's rows over its shape's first symbol ("m + 1": read_smiles' atom_ptr; "m // 2 +
+        # 1": rfft), as core/function_call.mojo `function_output_shape` sizes it: the generated expectations read its
+        # extent from it (tools/ops/conformance_cases.py `_bound_rows`); manifest only
+        out["bound"] = o["bound"]
     if "dtype_follows" in o:
         out["dtype_follows"] = o["dtype_follows"]["array"]  # lane wire6: the adapter allocates the product in its dtype
     if o["kind"] == "state":

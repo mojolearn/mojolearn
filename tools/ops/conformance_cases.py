@@ -1933,6 +1933,30 @@ def estimator_nonfinite(e, m):
                             *[p.get("doc") for p in e.get("params") or [] if isinstance(p, dict)])
 
 
+#: an output's "bound" (tools/ops/gen_function_schema.py BOUND_RE): a count, or "<symbol>[ * <count or symbol>][ //
+#: <count>][ + <count>]"
+_BOUND_RE = re.compile(r"^(?:(\d+)|([a-z][a-z0-9_]*)(?: \* (\d+|[a-z][a-z0-9_]*))?(?: // (\d+))?(?: \+ (\d+))?)$")
+
+
+def _bound_rows(bound, dims):
+    """The rows a "bound" gives for the bound shape symbols `dims` (`function_output_shape`'s rule); -1 (any extent)
+    when a symbol it reads is unbound or the form is another."""
+    found = _BOUND_RE.match(bound)
+    if found is None:
+        return -1
+    if found.group(1):
+        return int(found.group(1))
+    base = dims.get(found.group(2), -1)
+    mul = found.group(3)
+    factor = 1 if mul is None else (int(mul) if mul.isdigit() else dims.get(mul, -1))
+    if base < 0 or factor < 0:
+        return -1
+    rows = base * factor
+    if found.group(4):
+        rows //= int(found.group(4))
+    return rows + (int(found.group(5)) if found.group(5) else 0)
+
+
 def _output_expect(o, dims, function=True, nonfinite=False):
     """The structure expectation of one present output `o` (a manifest function output or method output): its dtype
     where the schema fixes it, its extents where its shape is plain, else that it is answered; a floating output
@@ -1986,6 +2010,12 @@ def _output_expect(o, dims, function=True, nonfinite=False):
     if isinstance(rank, list) and len(rank) == 2 and rank[0] == rank[1]:
         rank = rank[0]
     shape = _expected_shape(o.get("shape"), dims) if dtype != "TEXT" else None
+    if shape and kind == "array" and isinstance(o.get("bound"), str):
+        # an ARRAY output's rows are its "bound" over its shape's first symbol (core/function_call.mojo
+        # `function_output_shape`: dims[dim0] * mul // div + add; rfft "[m]" bound "m // 2 + 1", read_smiles'
+        # atom_ptr "[m]" bound "m + 1"): the symbol's extent alone is not its rows (the first strict verify read
+        # "atom_ptr has extent 3, its case states 2" for two molecules)
+        shape[0] = _bound_rows(o["bound"], dims)
     if shape is not None and (not _is_int(rank) or rank == len(shape)) and kind != "state":
         x["shape"] = shape
     elif _is_int(rank) and kind in ("array", "data") and dtype != "TEXT" and "text" not in o:
@@ -2112,8 +2142,11 @@ def function_call_expects(f, presence, arrays):
     for o in f.get("outputs") or []:
         if isinstance(o, dict) and o.get("tail_of"):
             tail = given.get(o["tail_of"])
-            o = dict(o, shape="[" + ",".join(str(x) for x in tail[2:]) + "]" if tail is not None and len(tail) >= 2
-                     else None)
+            if tail is not None and len(tail) >= 2:
+                # (the manifest's "rank" is the declared "[k]"'s: the tail's own rank replaces it)
+                o = dict(o, shape="[" + ",".join(str(x) for x in tail[2:]) + "]", rank=len(tail) - 2)
+            else:
+                o = dict(o, shape=None, rank="any")
         outputs.append(o)
     return _outputs_expects(outputs, presence, dims, True, function_nonfinite(f))
 
