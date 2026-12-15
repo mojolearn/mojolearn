@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //
-// The Rust install check (tools/ops/install_checks.sh): src/main.rs of a fresh Cargo project that depends on the
-// `mojolearn` crate (the release publishes no crate yet, so the check's Cargo.toml names the checkout's rust/mojolearn
-// by path) and links the release's core library (MOJOLEARN_LIB_DIR). One small fit and predict over the real library,
+// The Rust install check (tools/ops/install_checks.sh): src/main.rs of a fresh Cargo project, outside the repository,
+// that depends on `mojolearn = "=<version>"` resolved from the .crate files `cargo publish --dry-run` made of the two
+// crates at the commit (a directory source replacing crates.io; offline), with build.rs beside it (the rpaths), and
+// links the release's core library from its native archive (MOJOLEARN_LIB_DIR: the archive's lib/, the one variable
+// for a library outside the default places). One small fit and predict over the real library,
 // the same fit in every language's install check: KMeans with 2 clusters and seed 0 over the 6 rows below. It prints
 // what the library says it is (runtime_report: its version, vendor and schema hash), the column it runs on and the
 // predicted rows; exit 1 on an error or when the prediction is not one label per row.
