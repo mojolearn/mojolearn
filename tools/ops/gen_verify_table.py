@@ -1405,16 +1405,38 @@ _ATTRIBUTE_UNJUDGED = ("when_word", "none", "none_sentinel", "none_negative", "r
 #: `kneighbors` call" / "the last query" the neighbors' used_query_tile_; "the last predict call"
 #: ProphetForecaster.trend_; "(store_cv_results=True)" RidgeCV.cv_results_: a parenthesis of several words ending in
 #: "only", a "set by <method>(", "the last <query or call>", a parenthesis stating a setting "name=value")
+#: (2026-12-15, the audit of those words: the setting parenthesis is ONE setting, "(store_cv_results=True)",
+#: "(prediction_data=True)", never a parenthesis that only names a setting's value, as SVC's and the kernel models'
+#: _gamma "(gamma='scale' and 'auto' resolved)", always present after a fit, whose shape was judged before and is
+#: again; "the last `<call>`" is never the last `fit` or `partial_fit`, after which a fitted attribute is present)
 _ATTRIBUTE_CONDITIONAL_RE = re.compile(
     r"\bNone\b|(?i:\bpresent (?:only )?(?:when|with|after|if|for|once)\b|\bonly (?:when|if|after|with|for|once)\b"
     r"|\bempty (?:when|with|for|unless|if|before|after|without|while|otherwise)\b|\babsent\b|\bset by `"
     r"|\bset by (?!fit\b)\w+\(|\((?:with|without) `"
-    r"|\bthe last (?:backward|forward|search|step|query|predict\w*|transform\w*|`)"
-    r"|\b(?:does|do) not (?:compute|keep|store|set|hold)\b|\([^()]* only\)|\(\w+=[^()]*\)|\bwhen ``"
+    r"|\bthe last (?:backward|forward|search|step|query|predict\w*|transform\w*|`(?!(?:partial_)?fit`))"
+    r"|\b(?:does|do) not (?:compute|keep|store|set|hold)\b|\([^()]* only\)|\(\w+=(?:\w+|'[^']*')\)|\bwhen ``"
     r"|\braises \w*Error\b|\b\w+ only\.?\s*$)|^(?:With|Without) |\ban? [A-Z][A-Za-z]* has none\b")
+#: the one condition of that kind the lane itself decides: a composite's attribute present only over a classifier
+#: member ("(a search over a classifier only)": the searches' classes_, core/member_schema_run.mojo refuses it over a
+#: regressor). On a lane whose "estimator" reference is a make of role classifier it is present and its shape judged
+#: (2026-12-15: the condition had made it unjudged on every search, seven classifier searches included)
+_ATTRIBUTE_OVER_CLASSIFIER_RE = re.compile(r"\(an? \w+ over a classifier only\)")
 
 
-def _attribute_expects(lane, src, e, fixtures):
+def _member_role(src, by_class):
+    """The manifest role ("classifier", "regressor", ...) of the make the lane's single "estimator" reference names, or
+    None (no such reference, a list, or a make the manifest does not hold)."""
+    makes = src.get("makes") or []
+    for r in src.get("refs") or []:
+        if not isinstance(r, dict) or r.get("param") != "estimator" or r.get("list"):
+            continue
+        at = (r.get("makes") or [None])[0]
+        if isinstance(at, int) and not isinstance(at, bool) and 0 <= at < len(makes):
+            return ((by_class or {}).get(makes[at].get("estimator") or "") or {}).get("role")
+    return None
+
+
+def _attribute_expects(lane, src, e, fixtures, by_class=None):
     """A FIT-ONLY lane (its digest is the fitted state): the shape of each fitted attribute the schema declares
     plainly (a "scalar" rank 0, or "[a,b,...]" of its declared rank), its extents from the fit's input sizes
     (`_fit_dims`; any other symbol any extent), judged in the run through the attribute's run-time shape
@@ -1426,11 +1448,14 @@ def _attribute_expects(lane, src, e, fixtures):
     cc = _tool("conformance_cases")
     dims = _fit_dims(e, src, _plain_fixture(src, fixtures))
     out, undecided = [], []
+    member_role = _member_role(src, by_class)
     for a in e.get("attributes") or []:
         if any(a.get(k) for k in _ATTRIBUTE_UNJUDGED):
             undecided.append("attribute form")
             continue
-        if _ATTRIBUTE_CONDITIONAL_RE.search(a.get("doc") or ""):
+        doc = a.get("doc") or ""
+        over_classifier = bool(_ATTRIBUTE_OVER_CLASSIFIER_RE.search(doc)) and member_role == "classifier"
+        if _ATTRIBUTE_CONDITIONAL_RE.search(_ATTRIBUTE_OVER_CLASSIFIER_RE.sub("", doc) if over_classifier else doc):
             undecided.append("attribute conditional")
             continue
         shape = a.get("shape")
@@ -1595,7 +1620,7 @@ def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
     if src.get("calls") and not src.get("calls_first"):
         return _calls_expects(lane, src, e, by_class, fixtures)
     if not call:
-        return _attribute_expects(lane, src, e, fixtures)
+        return _attribute_expects(lane, src, e, fixtures, by_class)
     if call.get("then_digest"):
         return [], [], "its digest is a make's state after the call"
     m = _method_of(e, call.get("method"))
