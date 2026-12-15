@@ -2835,6 +2835,12 @@ def _method_expects(m, call, dims, labels=None, nonfinite=False):
             out = [dict(x, of=names[x["of"]]) if x.get("of") in names else x for x in out]
         if any("range" in x for x in out):
             numeric.append("range")
+    elif form == "rows" and m.get("split_by_attribute"):
+        # (the fifth replay: an answer split by an attribute of the state into one part per output,
+        # MultiOutputClassifier.predict_proba's list of each output's probabilities (split_by_attribute
+        # n_classes_per_output_): the call answers as many outputs as the state has, which one expectation of the
+        # whole answer cannot name, "the call answers 2 outputs: the expectation names one"; named by the data)
+        undecided.append("form")
     elif form == "rows":
         x = {"of": ""}
         role = output.get("role")
