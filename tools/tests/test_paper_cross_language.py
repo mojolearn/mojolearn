@@ -69,17 +69,19 @@ def test_a_flag_that_is_no_date_is_refused(tmp_path):
     assert refused(run(tmp_path, ["--andrew-said-run", "2026-02-30"], permission="express"))
 
 
+def test_a_date_after_today_is_refused(tmp_path):
+    # the flag is the day he said it: a day that has not come is no permission
+    assert refused(run(tmp_path, ["--andrew-said-run", "2999-01-01"], permission="express"))
+
+
 def test_refusal_comes_before_anything_else(tmp_path):
     # a library that does not exist: without the permission the answer is the refusal, never a library error
     p = run(tmp_path, ["--andrew-said-run", "2026-12-15", "--library", str(tmp_path / "libmissing.dylib")])
     assert refused(p)
 
 
-def test_permitted_with_a_missing_library_writes_nothing(tmp_path):
-    p = run(tmp_path, ["--andrew-said-run", "2026-12-15", "--library", str(tmp_path / "libmissing.dylib")],
-            permission="express")
-    assert p.returncode == 2
-    assert "nothing was run" in p.stdout
+# (No test passes both the flag with a real date and the variable outside --plan: such a call is past the lock, and only
+# Andrew's word starts it. --plan returns before the lock is read.)
 
 
 def test_plan_lists_the_40_combinations_and_writes_nothing(tmp_path):
