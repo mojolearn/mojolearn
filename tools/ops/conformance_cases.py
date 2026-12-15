@@ -31,6 +31,7 @@ Lines starting "#" are comments; the header gives the source hashes and `# count
 Serial by nature: one pass over two small JSON documents and the few member case files, once per generator run (no
 product code; the work is a few hundred small records).
 """
+import copy
 import json
 import math
 import re
@@ -121,16 +122,25 @@ def cases_text(member_doc, function_doc, member_cases=()):
     return "\n".join(lines) + "\n"
 
 
-def cases_from_texts(member_json_text, function_json_text, member_case_docs=None, manifest=None):
+def cases_from_texts(member_json_text, function_json_text, member_case_docs=None, manifest=None, defaults=None,
+                     listed=None):
     """`cases_text` over the two files' texts and the member case files: `member_case_docs` a list of (lane, parsed
     document), else every capi/tests/member_cases_<lane>.json of the repository (`member_case_files`); `manifest` the
-    parsed capi/mojolearn_api.json, else the repository's (read only when there is a member case to check)."""
+    parsed capi/mojolearn_api.json, else the repository's (read only when there is a member case to check).
+    `defaults` (gen_function_schema.py `default_presence` of every function, by path): the default-settings cases
+    (`default_records`, the lane "defaults") follow the hand-written ones, with `listed` (`read_listed`, the
+    repository's capi/tests/default_cases_listed.json by default); DEFAULT_REPORT holds their problems and summary."""
     if member_case_docs is None:
         member_case_docs = member_case_files(TESTS_DIR)
-    if any(isinstance(doc, dict) and doc.get("cases") for _, doc in member_case_docs) and manifest is None:
+    if (defaults is not None or any(isinstance(doc, dict) and doc.get("cases") for _, doc in member_case_docs)) \
+            and manifest is None:
         manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    return cases_text(json.loads(member_json_text), json.loads(function_json_text),
-                      member_records(member_case_docs, manifest or {}))
+    member_doc, function_doc = json.loads(member_json_text), json.loads(function_json_text)
+    records = member_records(member_case_docs, manifest or {})
+    if defaults is not None:
+        records += default_records(manifest or {}, member_doc, function_doc, member_case_docs, defaults,
+                                   listed if listed is not None else read_listed())
+    return cases_text(member_doc, function_doc, records)
 
 
 # ---- THE READER (lane cases-one, 2026-12-10; json-compact-PLAN-B step 1): the exact inverse of `cases_text`, so that
@@ -1628,3 +1638,992 @@ def member_records(member_case_docs, manifest):
             names.add(key)
             out.append(record)
     return out
+
+
+# ---- DEFAULT-SETTINGS CASES (Andrew, 2026-12-15: "Generate the default-setting cases from the schema wherever
+# possible"). On 2026-12-14 cross_validate with every setting at its default was broken for every caller, with seven
+# other calls, because the only cases of each passed a non-default setting. These are M records of the lane "defaults":
+# ONE case per public function and per public method of every estimator, made here from what the schema states, never
+# from the library's answers:
+#
+#   inputs       the minimum the operation requires: its required values and its required arrays (an optional array
+#                whose role is the data itself, x or y, is kept when the source gives it: it is data, not a setting);
+#                every optional setting omitted. The inputs come from, in order: a succeeding case that already calls
+#                the operation (the function's X cases, its estimator cases, a member case, the schema's own verify
+#                form), stripped to those inputs; for a method, the estimator's conformance construction and its
+#                generic fit on its conformance fixture (the E record), then the method on the fixture's X; else
+#                small arrays of the declared dtype, rank and shape (SYNTH_EXTENTS) and required values of a plain
+#                kind (SYNTH_VALUES).
+#   expectations the call is not refused; each declared output present or absent as its `when` says at the defaults
+#                (a function's: gen_function_schema.py `default_presence`; a method's: its output's "when" on a param's
+#                default), never checked where only the entry decides (entry_omits) or where the output is answered
+#                nested under other names; a present output's dtype and rank, and its extents where the inputs bind
+#                its shape symbols. Numerical expectations only from an independent source (DEFAULT_NUMERIC): the
+#                source case's own hand-written expectations when every setting it passed is the declared default,
+#                a predict_proba's rows summing to one, a classifier's predictions among the labels it was fitted on.
+#   not made     an operation no case form can carry is listed with its reason in capi/tests/default_cases_listed.json
+#                (read here, so the list is checked): `default_records` reports every operation with neither a case nor
+#                a listed reason, and every listed name that is no public operation, and gen_function_schema.py fails.
+#
+# Serial by nature: one pass over the manifest's operations, building small dicts (a few thousand, well under a second).
+
+DEFAULT_LANE = "defaults"
+DEFAULT_LISTED = TESTS_DIR / "default_cases_listed.json"
+DEFAULT_LISTED_KEYS = {"source", "note", "estimator_skips", "functions", "methods"}
+#: the last default-settings generation: {"problems": [texts], "lines": [the summary], "verify_joined": [names]}
+DEFAULT_REPORT = {}
+#: the extent of a synthesized array's shape symbol (the same symbol, the same extent: "[n,n]" is square)
+SYNTH_EXTENTS = {"n": 6, "m": 4, "d": 3, "k": 2, "c": 2, "t": 2, "p": 3, "q": 2}
+SYNTH_EXTENT_OTHER = 3
+#: the value a required parameter of a plain kind is given (the first kind its "value" names; a text only from its
+#: declared choices)
+SYNTH_VALUES = {"int": {"kind": "int", "integer": 2}, "float": {"kind": "float", "number": 0.5},
+                "bool": {"kind": "bool", "integer": 0}}
+#: an optional array of these roles is data, not a setting: kept when the source case gives it
+DATA_ROLES = ("x", "y")
+#: the dtypes a synthesized array may take (an integer dtype holds 0 / 1, a float one positive binary fractions)
+SYNTH_DTYPES = ("F32", "F64", "I32", "I64", "U8", "U32", "I8", "BOOL", "C64", "C128", "TEXT", "DATETIME_NS")
+#: a manifest output that is answered under other names (its parts, its items, a container) or is another's layout:
+#: its presence is not checked by its own name
+NESTED_OUTPUT_KEYS = ("list", "fields_by_key", "per_item", "core_nested", "split_by", "split_lengths", "layout_of",
+                      "container", "sparse", "python_nested")
+#: the kinds of a numerical expectation and their source (counted in the summary)
+DEFAULT_NUMERIC = {"carried": "the source case's own hand-written expectations (every setting it passed is the default)",
+                   "rows_sum": "a predict_proba's rows sum to one",
+                   "in_set": "a classifier's predictions are among the labels it was fitted on"}
+#: the E skips whose estimator the generic fit cannot run (gen_member_schema.py WHOLE_SKIPS)
+WHOLE_SKIPS = ("c_pending", "unrouted", "spec", "nested", "own_smoke")
+SHAPE_SYMBOLS_RE = re.compile(r"^\[([a-z0-9_]+(?:,[a-z0-9_]+)*)?\]$")
+SHAPE_OR_RE = re.compile(r"^\[([a-z0-9_]+)\] or \[")
+
+
+def read_listed(path=None):
+    """capi/tests/default_cases_listed.json: {"estimator_skips": {skip word: reason}, "functions": {path: reason},
+    "methods": {"Class.method": reason}} (each reason a nonempty text). Raises MemberCaseError on another form."""
+    path = Path(path or DEFAULT_LISTED)
+    if not path.exists():
+        return {"estimator_skips": {}, "functions": {}, "methods": {}}
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as err:
+        raise MemberCaseError("%s: not JSON: %s" % (path.name, err))
+    if not isinstance(doc, dict) or set(doc) - DEFAULT_LISTED_KEYS:
+        raise MemberCaseError("%s is {source, note, estimator_skips, functions, methods}" % path.name)
+    out = {}
+    for key in ("estimator_skips", "functions", "methods"):
+        items = doc.get(key, {})
+        if not isinstance(items, dict) or not all(isinstance(k, str) and isinstance(v, str) and v.strip()
+                                                  for k, v in items.items()):
+            raise MemberCaseError("%s: %s is {name: the reason, a nonempty text}" % (path.name, key))
+        out[key] = dict(items)
+    return out
+
+
+def _case_name(prefix, *parts):
+    """A case name [a-z0-9_]+ of an operation ("fn", "model_selection.cross_validate" -> fn__model_selection__cross_
+    validate; "m", "Ridge", "predict" -> m__ridge__predict)."""
+    words = [re.sub(r"[^a-z0-9_]", "_", p.lower().replace(".", "__")) for p in parts]
+    return "__".join([prefix] + words)
+
+
+def _first_kind(value):
+    """The first kind a manifest "value" names ("int|None" -> "int")."""
+    return str(value or "").split("|")[0]
+
+
+def _synth_value(p):
+    """A required parameter's value in the call form, when its kind is a plain one (SYNTH_VALUES; a text only from
+    its declared choices); None when no plain value states it."""
+    kind = _first_kind(p.get("value"))
+    if kind in SYNTH_VALUES:
+        return dict(SYNTH_VALUES[kind], key=p["name"])
+    if kind == "str" and isinstance(p.get("choices"), list) and p["choices"] and isinstance(p["choices"][0], str):
+        return {"key": p["name"], "kind": "str", "text": p["choices"][0]}
+    return None
+
+
+def _is_default(v, p):
+    """Does the call value `v` (the case form) state the parameter `p`'s declared default (manifest "default")?"""
+    if not isinstance(p, dict) or "default" not in p or p.get("required") or not isinstance(v, dict):
+        return False
+    d, kind = p["default"], v.get("kind")
+    if kind == "None":
+        return d is None
+    if d is None or "ref" in v or "refs" in v or "from" in v:
+        return False
+    if kind == "bool":
+        return isinstance(d, bool) and int(v.get("integer", 0)) == int(d)
+    if isinstance(d, bool):
+        return False
+    if kind == "int":
+        return _is_int(d) and v.get("integer") == d
+    if kind == "float":
+        return _is_num(d) and _is_num(v.get("number")) and float(v["number"]) == float(d)
+    if kind == "str":
+        return isinstance(d, str) and v.get("text") == d
+    if kind in ("numbers", "integers", "texts"):
+        items = v.get("tuple" if kind == "numbers" else kind)
+        return isinstance(d, list) and isinstance(items, list) and list(items) == list(d)
+    return False
+
+
+def _strip(values, arrays, params, required, array_specs):
+    """A call's values and arrays reduced to the minimum the operation requires: the values of `required`, every
+    array but an optional one that is no data (DATA_ROLES). Also whether every dropped value is its declared default
+    and no array was dropped (then the call means what the stripped call means)."""
+    kept_values, defaulted = [], True
+    for v in values or []:
+        key = v.get("key") if isinstance(v, dict) else None
+        if key in required:
+            kept_values.append(v)
+        elif not _is_default(v, params.get(key)):
+            defaulted = False
+    kept_arrays = []
+    for a in arrays or []:
+        spec = array_specs.get(a.get("key")) if isinstance(a, dict) else None
+        if spec is None or not spec.get("optional") or spec.get("role") in DATA_ROLES:
+            kept_arrays.append(a)
+        else:
+            defaulted = False
+    return kept_values, kept_arrays, defaulted
+
+
+def _member_array(a):
+    """A function case's array ({key, dtype, rows, cols, data, shape}) in the member case form."""
+    if a.get("dtype") == "TEXT":
+        return {"key": a["key"], "dtype": "TEXT", "shape": [a.get("rows", len(a.get("data") or []))],
+                "data": list(a.get("data") or [])}
+    if a.get("shape") is not None:
+        return {"key": a["key"], "dtype": a["dtype"], "shape": list(a["shape"]), "data": list(a.get("data") or [])}
+    return {"key": a["key"], "dtype": a["dtype"], "rows": a.get("rows", 0), "cols": a.get("cols", 0),
+            "data": list(a.get("data") or [])}
+
+
+def _member_expect(x):
+    """A function case's expectation ({name, values, tolerance, text, dtype, shape, contains}) in the member form."""
+    out = {"of": x.get("name", "")}
+    for k in ("values", "tolerance", "text", "dtype", "shape", "contains"):
+        if k in x:
+            out[k] = x[k]
+    return out
+
+
+def _given_shape(a):
+    """The extents of a case array as given (None: a ref, a fill without shape, a sparse array)."""
+    if not isinstance(a, dict) or "ref" in a or "sparse" in a:
+        return None
+    if isinstance(a.get("shape"), list):
+        return list(a["shape"])
+    rows, cols = a.get("rows"), a.get("cols", 0)
+    if not _is_int(rows) or not _is_int(cols):
+        return None
+    return [rows] if cols == 0 else [rows, cols]
+
+
+def _shape_symbols(shape):
+    """A declared shape's symbols ("[n,d]" -> ["n", "d"], "[]" -> [], "[3]" -> ["3"]); None for any other form."""
+    if not isinstance(shape, str):
+        return None
+    found = SHAPE_SYMBOLS_RE.match(shape.replace(" ", ""))
+    if found is None:
+        return None
+    return found.group(1).split(",") if found.group(1) else []
+
+
+def _bind(specs, arrays):
+    """The shape symbols the given arrays bind: {symbol: extent} from each array whose declared shape is plain and of
+    its rank (a symbol two arrays bind differently is left unbound)."""
+    dims, bad = {}, set()
+    for a in arrays or []:
+        spec = specs.get(a.get("key")) if isinstance(a, dict) else None
+        syms = _shape_symbols((spec or {}).get("shape"))
+        shape = _given_shape(a)
+        if syms is None or shape is None or len(syms) != len(shape):
+            continue
+        for s, e in zip(syms, shape):
+            if s.isdigit():
+                continue
+            if s in dims and dims[s] != e:
+                bad.add(s)
+            dims.setdefault(s, e)
+    return {k: v for k, v in dims.items() if k not in bad}
+
+
+def _expected_shape(shape, dims):
+    """The expected extents of a declared plain shape: a bound symbol its extent, a number itself, any other -1."""
+    syms = _shape_symbols(shape)
+    if syms is None:
+        return None
+    return [int(s) if s.isdigit() else dims.get(s, -1) for s in syms]
+
+
+def _output_expect(o, dims, function=True):
+    """The structure expectation of one present output `o` (a manifest function output or method output): its dtype
+    where the schema fixes it, its extents where its shape is plain, else that it is answered; None for an output
+    answered under other names (NESTED_OUTPUT_KEYS)."""
+    if any(o.get(k) for k in NESTED_OUTPUT_KEYS):
+        return None
+    x = {"of": o["name"]}
+    kind = o.get("kind")
+    if kind == "scalar" and function:
+        x["shape"] = []  # (a function's scalar output: the values buffer's number, rank 0, member_cases_run.h)
+        return x
+    if kind in ("scalar", "state") or "text" in o:
+        # (a method's scalar, a state handle, a text form of bytes: how the RESULT holds it is the core's)
+        x["answered"] = True
+        return x
+    dtype = o.get("dtype")
+    if kind in ("array", "data", None) and "text" not in o and "dtype_follows" not in o and dtype in DTYPES:
+        x["dtype"] = dtype
+    rank = o.get("rank")
+    if isinstance(rank, list) and len(rank) == 2 and rank[0] == rank[1]:
+        rank = rank[0]
+    shape = _expected_shape(o.get("shape"), dims) if dtype != "TEXT" else None
+    if shape is not None and (not _is_int(rank) or rank == len(shape)) and kind != "state":
+        x["shape"] = shape
+    elif _is_int(rank) and kind in ("array", "data") and dtype != "TEXT" and "text" not in o:
+        x["shape"] = [-1] * rank
+    if len(x) == 1:
+        x["answered"] = True
+    return x
+
+
+class _Tally:
+    """The counts of the summary, taken from the cases chosen (`count`)."""
+
+    def __init__(self):
+        self.ops = {"functions": {}, "methods": {}}  # kind -> {op: ("case", source) | ("listed", reason)}
+        self.expect = {"absent": 0, "present": 0, "dtype": 0, "shape": 0, "answered": 0, "undecided": 0}
+        self.numeric = {k: 0 for k in DEFAULT_NUMERIC}
+        self.problems = []
+        self.verify_joined = []
+
+    def count(self, raw, meta):
+        """The expectations of the chosen case's last call, its undecided outputs and its numerical kinds."""
+        for x in raw["calls"][-1].get("expect") or []:
+            if x.get("absent"):
+                self.expect["absent"] += 1
+                continue
+            if any(k in x for k in ("dtype", "shape", "answered")):
+                self.expect["present"] += 1
+            for k in ("dtype", "shape", "answered"):
+                if k in x:
+                    self.expect[k] += 1
+        self.expect["undecided"] += meta.get("undecided", 0)
+        for k in meta.get("numeric", ()):
+            self.numeric[k] += 1
+        if meta.get("verify"):
+            self.verify_joined.append("%s.%s: %s" % (DEFAULT_LANE, raw["name"], meta["verify"]))
+
+
+def _function_presence(defaults, path, given):
+    """{output name: True / False / None} of function `path` at its defaults, None where the `when` reads a value the
+    call gives (gen_function_schema.py `default_presence`)."""
+    out = {}
+    for name, mark in (defaults.get(path) or {}).items():
+        present = mark.get("present") if isinstance(mark, dict) else None
+        if isinstance(mark, dict) and mark.get("param") in given:
+            present = None
+        out[name] = present
+    return out
+
+
+def _outputs_expects(outputs, presence, dims, function):
+    """The structure expectations of a call's declared `outputs` ({name: True / False / None} `presence`), and the
+    count of outputs left undecided (the entry decides them, or they are answered under other names)."""
+    out, undecided = [], 0
+    for o in outputs or []:
+        name = o.get("name")
+        present = presence.get(name, None if o.get("conditional") else True)
+        x = None
+        if present is False:
+            x = {"of": name, "absent": True}
+        elif present is True:
+            x = _output_expect(o, dims, function)
+        if x is None:
+            undecided += 1
+        else:
+            out.append(x)
+    return out, undecided
+
+
+def _function_specs(f):
+    params = {p.get("name"): p for p in f.get("params") or [] if isinstance(p, dict)}
+    required = {n for n, p in params.items() if p.get("required") or "adapter_filled" in p}
+    arrays = {a.get("name"): a for a in f.get("arrays") or [] if isinstance(a, dict)}
+    return params, required, arrays
+
+
+def _construct_list(construct):
+    """A verify form's construct {param: value} as construct values ({param, kind, value, cols}); None when a value
+    is of no plain kind."""
+    out = []
+    for param, value in (construct or {}).items():
+        if value is None:
+            out.append({"param": param, "kind": "None", "value": None})
+        elif isinstance(value, bool):
+            out.append({"param": param, "kind": "bool", "value": value})
+        elif _is_int(value):
+            out.append({"param": param, "kind": "int", "value": value})
+        elif _is_num(value):
+            out.append({"param": param, "kind": "float", "value": value})
+        elif isinstance(value, str):
+            out.append({"param": param, "kind": "str", "value": value})
+        elif isinstance(value, list) and value and all(_is_num(x) for x in value):
+            out.append({"param": param, "kind": "numbers", "value": list(value)})
+        else:
+            return None
+    return out
+
+
+def _e_construct(construct):
+    """An E record's construct values in the member case form (an INTEGERS value its list, a dict under "dict");
+    None when one is of a kind no member case states (bytes)."""
+    out = []
+    for c in construct or []:
+        kind, value = c.get("kind"), c.get("value")
+        if kind == "dict" and isinstance(value, dict):
+            out.append({"param": c["param"], "kind": "dict", "dict": value})
+        elif kind == "integers" and isinstance(value, dict):
+            out.append({"param": c["param"], "kind": "integers", "value": list(value.get("integers") or [])})
+        elif kind in CONSTRUCT_KINDS and kind not in ("dict", "tree"):
+            n = {"param": c["param"], "kind": kind, "value": value}
+            if kind == "array":
+                n["cols"] = c.get("cols", 0)
+            out.append(n)
+        else:
+            return None
+    return out
+
+
+def _construct_as_value(c):
+    """A construct-form value ({param, kind, value, cols}: an E record's fit keyword) in the call form."""
+    kind, value, key = c.get("kind"), c.get("value"), c.get("param")
+    if kind == "int":
+        return {"key": key, "kind": "int", "integer": value}
+    if kind == "float":
+        return {"key": key, "kind": "float", "number": value}
+    if kind == "bool":
+        return {"key": key, "kind": "bool", "integer": 1 if value else 0}
+    if kind == "str":
+        return {"key": key, "kind": "str", "text": value}
+    if kind == "None":
+        return {"key": key, "kind": "None"}
+    if kind == "numbers":
+        return {"key": key, "kind": "numbers", "tuple": list(value)}
+    if kind == "texts":
+        return {"key": key, "kind": "texts", "texts": list(value)}
+    if kind == "integers":
+        return {"key": key, "kind": "integers",
+                "integers": list(value.get("integers") if isinstance(value, dict) else value)}
+    if kind == "array":
+        cols = c.get("cols", 0)
+        flat = [x for row in value for x in row] if cols else list(value)
+        return {"key": key, "kind": "array", "tuple": flat, "cols": cols}
+    return None
+
+
+def _from_x_cases(entry, f):
+    """The succeeding function cases of the X record (its lanes' cases, a core verify lane's call), stripped, as
+    candidates (calls, carried expectations, source, verify, column): a case that is already a default call first (its
+    expectations carry), then the others in file order."""
+    params, required, specs = _function_specs(f)
+    out = []
+    for c in entry.get("cases") or []:
+        if c.get("refusal") is not None or c.get("column", "any") not in ("any", "gpu"):
+            continue
+        values, arrays, defaulted = _strip(c.get("values"), c.get("arrays"), params, required, specs)
+        if any(a.get("dtype") not in DTYPES for a in arrays):
+            continue
+        call = {"function": entry["function"], "values": list(values), "arrays": [_member_array(a) for a in arrays]}
+        carried = [_member_expect(x) for x in c.get("expect") or []] if defaulted else []
+        source = str(c.get("source") or "a function case")
+        verify = source if source.startswith("the core verify lane") else None
+        candidate = ([call], carried, "the function case: %s" % source[:160], verify, c.get("column", "any"))
+        if defaulted:
+            out.insert(sum(1 for x in out if x[1]), candidate)
+        else:
+            out.append(candidate)
+    return out
+
+
+def _from_estimator_cases(entry, f):
+    """The function's estimator cases (make a state, fit it, pass it as the estimator value), stripped, as
+    candidates."""
+    params, required, specs = _function_specs(f)
+    out = []
+    for c in entry.get("estimator_cases") or []:
+        if c.get("column", "any") not in ("any", "gpu") or not isinstance(c.get("make"), dict):
+            continue
+        values, arrays, _ = _strip(c.get("values"), c.get("arrays"), params, required, specs)
+        calls = [{"make": {"estimator": c["make"]["estimator"], "construct": list(c["make"].get("construct") or [])},
+                  "as": "$e"}]
+        if c.get("prefit"):
+            calls.append({"method": "fit", "on": "$e", "arrays": [_member_array(a) for a in c["prefit"]]})
+        calls.append({"function": entry["function"],
+                      "values": [{"key": c["estimator_key"], "ref": "$e"}] +
+                                [v for v in values if v.get("key") != c["estimator_key"]],
+                      "arrays": [_member_array(a) for a in arrays]})
+        out.append((calls, [], "the function estimator case: %s" % str(c.get("source"))[:160], None,
+                    c.get("column", "any")))
+    return out
+
+
+def _from_verify_form(entry, f):
+    """The schema's own verify form of the function (core/schema/functions "conformance" "verify": its makes, values
+    and arrays), stripped: the inputs a verify test calls it with."""
+    v = entry.get("verify")
+    if not isinstance(v, dict) or "calls" in v or "{" in json.dumps(v):
+        return None
+    params, required, specs = _function_specs(f)
+    calls = []
+    for i, make in enumerate(v.get("makes") or []):
+        if not isinstance(make, dict) or set(make) - {"estimator", "construct"}:
+            return None
+        construct = _construct_list(make.get("construct"))
+        if construct is None:
+            return None
+        calls.append({"make": {"estimator": make["estimator"], "construct": construct}, "as": "$v%d" % i})
+    values = []
+    for value in v.get("values") or []:
+        if isinstance(value, dict) and isinstance(value.get("ref"), str) and value["ref"].startswith("make:"):
+            values.append({"key": value["key"], "ref": "$v%s" % value["ref"][5:]})
+        elif isinstance(value, dict) and "ref" not in value:
+            values.append(value)
+        else:
+            return None
+    arrays = v.get("arrays") or []
+    if not all(isinstance(a, dict) and a.get("dtype") in DTYPES and isinstance(a.get("data"), list) for a in arrays):
+        return None
+    values, arrays, _ = _strip(values, arrays, params, required, specs)
+    calls.append({"function": entry["function"], "values": values, "arrays": [_member_array(a) for a in arrays]})
+    return calls, [], "the schema's verify form of the function", "verify form of %s" % entry["function"], \
+        v.get("column", "any") if v.get("column") in ("any", "gpu") else "any"
+
+
+def _member_sources(member_case_docs, man):
+    """Every succeeding call of a hand-written member case that can be taken with the calls before it: {("fn", path) |
+    ("m", class, method): [(lane, case, index of the call)]}, the first MEMBER_SOURCES_MAX in file order. A case with
+    files (their names are unique to it), a refusal of its own, or a column other than any / cpu is not taken."""
+    out = {}
+    for lane, doc in member_case_docs:
+        for raw in (doc.get("cases") or []) if isinstance(doc, dict) else []:
+            if not isinstance(raw, dict) or raw.get("files") or raw.get("refusal") or \
+                    raw.get("column", "any") not in ("any", "cpu"):
+                continue
+            states = {}
+            if raw.get("estimator"):
+                states["$self"] = man.made_class(raw["estimator"])
+            for i, c in enumerate(raw.get("calls") or []):
+                if not isinstance(c, dict):
+                    break
+                if isinstance(c.get("make"), dict) and c.get("as"):
+                    states[c["as"]] = man.made_class(c["make"].get("estimator")) if "estimator" in c["make"] else None
+                elif c.get("clone") and c.get("as"):
+                    states[c["as"]] = states.get(c.get("on", "$self"))
+                elif c.get("as") and ("load" in c or "state_load" in c):
+                    states[c["as"]] = c.get("estimator")
+                for s in c.get("states") or []:
+                    if isinstance(s, dict) and s.get("as"):
+                        states[s["as"]] = None
+                if c.get("refusal"):
+                    continue
+                key = None
+                if isinstance(c.get("function"), str):
+                    key = ("fn", c["function"])
+                elif isinstance(c.get("method"), str) and states.get(c.get("on", "$self")):
+                    key = ("m", states[c.get("on", "$self")], c["method"])
+                if key is not None and len(out.setdefault(key, [])) < MEMBER_SOURCES_MAX:
+                    out[key].append((lane, raw, i))
+    return out
+
+
+#: the member cases of one operation tried as its source, at most (the first that the case rules admit is taken)
+MEMBER_SOURCES_MAX = 3
+
+
+def _from_member_case(found, required, params, specs):
+    """The calls of a member case up to and including its call `found[2]`, that call stripped (its expectations carry
+    when every dropped setting is the default and no array was dropped), the calls before it without their
+    expectations: (case base {estimator, construct}, calls, carried, where)."""
+    lane, raw, index = found
+    calls = []
+    for c in raw["calls"][:index]:
+        calls.append({k: v for k, v in c.items() if k != "expect"})
+    c = raw["calls"][index]
+    values, arrays, defaulted = _strip(c.get("values"), c.get("arrays"), params, required, specs)
+    call = {k: v for k, v in c.items() if k not in ("expect", "values", "arrays", "states", "note")}
+    call["values"], call["arrays"] = list(values), list(arrays)
+    calls.append(call)
+    base = {}
+    if raw.get("estimator"):
+        base["estimator"] = raw["estimator"]
+        if raw.get("construct"):
+            base["construct"] = raw["construct"]
+    carried = [x for x in c.get("expect") or [] if isinstance(x, dict)] if defaulted else []
+    return base, calls, carried, "member case %s.%s" % (lane, raw.get("name"))
+
+
+def _synth_array(a, extents):
+    """A required array of the declared dtype and shape at small extents (SYNTH_EXTENTS); None when its form is one no
+    plain array states (a list, a sparse array, parts of a record, an adapter's)."""
+    if any(a.get(k) for k in ("list", "sparse", "python_shards", "part_of", "from_result", "adapter_filled",
+                               "as_bytes", "as_bytes_text", "flatten")):
+        return None
+    dtypes = [d for d in a.get("dtypes") or []]
+    dtype = None
+    for d in dtypes:
+        word = {"labels": "F32", "text": "TEXT"}.get(d, d)
+        if word in SYNTH_DTYPES:
+            dtype = word
+            break
+    if dtype is None:
+        return None
+    shape = a.get("shape")
+    syms = _shape_symbols(shape)
+    if syms is None:
+        lead = SHAPE_OR_RE.match(shape or "")
+        if lead is not None:
+            syms = [lead.group(1)]  # "[n] or [n,k]": the vector form
+        elif shape in ("[...]",) or (isinstance(shape, str) and shape.endswith(",...]")):
+            syms = [shape[1:].split(",")[0]] if shape != "[...]" else ["n"]
+        else:
+            return None
+    extents_of = []
+    for s in syms:
+        if s.isdigit():
+            extents_of.append(int(s))
+        else:
+            extents_of.append(extents.setdefault(s, SYNTH_EXTENTS.get(s, SYNTH_EXTENT_OTHER)))
+    count = 1
+    for e in extents_of:
+        count *= e
+    if dtype == "TEXT":
+        if len(extents_of) != 1:
+            return None
+        return {"key": a["name"], "dtype": "TEXT", "shape": extents_of, "data": ["w%d" % (i % 3) for i in range(count)]}
+    count *= DTYPE_PARTS.get(dtype, 1)
+    if dtype in ("F32", "F64", "C64", "C128"):
+        data = [((i * 7) % 11 + 1) / 8.0 for i in range(count)]
+    elif dtype == "DATETIME_NS":
+        data = [i * 1000000000 for i in range(count)]
+    else:
+        data = [i % 2 for i in range(count)]
+    return {"key": a["name"], "dtype": dtype, "shape": extents_of, "data": data}
+
+
+def _synthesized_function(f):
+    """The call of function `f` from its schema alone: its required arrays at small extents, its required values of a
+    plain kind; None when one of them has no such form, or the function takes an estimator."""
+    if f.get("takes_estimator"):
+        return None
+    params, required, specs = _function_specs(f)
+    values = []
+    for name in sorted(required):
+        v = _synth_value(params[name])
+        if v is None:
+            return None
+        values.append(v)
+    extents, arrays = {}, []
+    for a in f.get("arrays") or []:
+        if a.get("optional"):
+            continue
+        made = _synth_array(a, extents)
+        if made is None:
+            return None
+        arrays.append(made)
+    return [{"function": f["path"], "values": values, "arrays": arrays}], [], \
+        "inputs synthesized from the schema: each required array at the extents %s of its declared shape, each " \
+        "required value of a plain kind" % ", ".join("%s=%d" % kv for kv in sorted(extents.items())), None, "any"
+
+
+def _function_candidates(f, entry, member_found, defaults):
+    """The default-settings cases of function `f` (its manifest entry; `entry` its X record) from each source in
+    order (the section note), each as (raw case, meta {source, undecided, numeric, verify}); the first that the case
+    rules admit is the function's case."""
+    params, required, specs = _function_specs(f)
+    sources = []
+    if entry is not None:
+        sources += [({}, c) for c in _from_x_cases(entry, f)]
+        sources += [({}, c) for c in _from_estimator_cases(entry, f)]
+    for found in member_found or ():
+        base, calls, carried, where = _from_member_case(found, required, params, specs)
+        sources.append((base, (calls, carried, "the inputs of %s" % where, None, "any")))
+    if entry is not None:
+        verify_form = _from_verify_form(entry, f)
+        if verify_form is not None:
+            sources.append(({}, verify_form))
+    synthesized = _synthesized_function(f)
+    if synthesized is not None:
+        sources.append(({}, synthesized))
+    for base, (calls, carried, source, verify, column) in sources:
+        calls = copy.deepcopy(calls)
+        last = calls[-1]
+        given = {v.get("key") for v in last.get("values") or [] if isinstance(v, dict)}
+        presence = _function_presence(defaults, f["path"], given)
+        dims = _bind({a.get("name"): a for a in f.get("arrays") or []}, last.get("arrays"))
+        expects, undecided = _outputs_expects(f.get("outputs"), presence, dims, True)
+        last["expect"] = expects + copy.deepcopy(list(carried))
+        if "cpu" not in (f.get("devices") or ()):
+            column = "gpu"
+        case = {"name": _case_name("fn", f["path"]), "column": column if column in COLUMNS else "any",
+                "fixture": "default settings of %s: %s; every optional setting omitted; expectations: the schema's "
+                           "outputs at the defaults (present or absent, dtype, rank, extents)%s" % (
+                               f["path"], source, "; the source case's own expectations" if carried else ""),
+                "calls": calls}
+        case.update(copy.deepcopy(base))
+        if verify:
+            case["note"] = "the same inputs as %s" % verify
+        yield case, {"source": source.split(":")[0], "undecided": undecided,
+                     "numeric": ["carried"] if carried else [], "verify": verify}
+
+
+# ---- a method's case from its estimator's E record: the conformance construction, the generic fit, the method
+
+
+def _fit_arrays(e_rec, fixture, fit):
+    """The generic fit's arrays of the E record (capi/tests/capi_smoke.c `case_fit_of`, for the forms a member case
+    states): X the fixture's rows x cols (rank 3: rows x cols x 1), y the fixture's codes (a class-codes y, given as
+    labels) or its targets; a fit with no X takes y alone (a series: 1 x rows); a fit with no inputs none. None for a
+    form it does not state (label counts, (event, time) pairs, epochs, a series with its times)."""
+    form = e_rec.get("fit_form", "xy")
+    if e_rec.get("fixture") == "series_times" or form not in ("xy", "y_only", "y_column"):
+        return None
+    inputs = {i.get("name"): i for i in fit.get("inputs") or []}
+    rows, cols = fixture.get("rows"), fixture.get("cols")
+    if not _is_int(rows) or not _is_int(cols) or not isinstance(fixture.get("x"), list):
+        return None
+    out = []
+    if form == "xy" and "X" in inputs:
+        x = _fixture_x(inputs["X"], fixture)
+        if x is None:
+            return None
+        out.append(x)
+    if form == "y_column":
+        out.append({"key": "y", "dtype": "F32", "rows": rows, "cols": 0, "data": list(fixture["y"])})
+    elif "y" in inputs:
+        y = inputs["y"]
+        codes = y.get("class_codes") or form == "y_only"
+        data = [float(v) for v in fixture["y_codes"]] if codes else list(fixture["y"])
+        if form == "xy" and "X" not in inputs and not codes:
+            out.append({"key": "y", "dtype": "F32", "shape": [1, rows], "data": data})  # one series of rows values
+        else:
+            out.append({"key": "y", "dtype": "F32", "rows": rows, "cols": 0, "data": data})
+    return out
+
+
+def _fixture_x(spec, fixture):
+    """X of a method input `spec` from the fixture: rank 2 rows x cols, rank 3 rows x cols x 1 (None: another)."""
+    syms = _shape_symbols(spec.get("shape"))
+    dtype = spec.get("dtype") if spec.get("dtype") in ("F32", "F64") else "F32"
+    if syms is None or len(syms) == 2:
+        return {"key": "X", "dtype": dtype, "rows": fixture["rows"], "cols": fixture["cols"], "data": list(fixture["x"])}
+    if len(syms) == 3:
+        return {"key": "X", "dtype": dtype, "shape": [fixture["rows"], fixture["cols"], 1], "data": list(fixture["x"])}
+    return None
+
+
+def _method_specs(m):
+    """A method's parameters, the names it requires (required params, required non-descriptor inputs, required block
+    arrays) and its arrays' specs (inputs X / y data, other inputs and block arrays by role)."""
+    params = {p.get("name"): p for p in m.get("params") or [] if isinstance(p, dict)}
+    required = {n for n, p in params.items() if p.get("required")}
+    required |= {i.get("name") for i in m.get("inputs") or [] if not i.get("optional") and i.get("name") not in DIRECT}
+    specs = {}
+    for i in m.get("inputs") or []:
+        role = {"X": "x", "y": "y"}.get(i.get("name"), "weights" if i.get("name") == "sample_weight" else "data")
+        specs[i.get("name")] = {"optional": bool(i.get("optional")), "role": role, "shape": i.get("shape")}
+    for a in m.get("arrays") or []:
+        specs[a.get("name")] = {"optional": bool(a.get("optional")), "role": a.get("role"), "shape": a.get("shape")}
+    return params, required, specs
+
+
+def _method_presence(m, given):
+    """{output name: True / False / None} of a method's outputs at its defaults: an output with "when" {param, truthy}
+    is present when the param's default is (or is not) truthy; None when the call gives that param."""
+    params = {p.get("name"): p for p in m.get("params") or [] if isinstance(p, dict)}
+    out = {}
+    for o in m.get("outputs") or []:
+        when = o.get("when")
+        if not isinstance(when, dict):
+            out[o.get("name")] = True
+            continue
+        p = params.get(when.get("param"))
+        if p is None or when.get("param") in given or "default" not in p or "truthy" not in when:
+            out[o.get("name")] = None
+        else:
+            out[o.get("name")] = bool(p["default"]) == bool(when["truthy"])
+    return out
+
+
+def _method_expects(m, call, dims, labels=None):
+    """The structure (and independent numerical) expectations of method `m`'s call: (expectations, outputs left
+    undecided, numerical kinds). `labels`: the labels a classifier was fitted on (its predict answers among them)."""
+    output = m.get("output") or {}
+    form = output.get("form")
+    out, undecided, numeric = [], 0, []
+    if "dsts" in call:
+        return out, undecided, numeric  # (the call answers its dsts block only)
+    if m.get("outputs") and form == "result":
+        presence = _method_presence(m, {v.get("key") for v in call.get("values") or [] if isinstance(v, dict)})
+        out, undecided = _outputs_expects(m["outputs"], presence, dims, False)
+    elif form == "rows":
+        x = {"of": ""}
+        if output.get("dtype") in DTYPES:
+            x["dtype"] = output["dtype"]
+        shape = _expected_shape(output.get("shape"), dims)
+        if shape is not None and -1 not in shape:
+            # (a symbol the inputs do not bind, a target axis "t", may be absent from the answer: no extents then)
+            x["shape"] = shape
+        if m.get("op") == "PREDICT_PROBA" and m.get("name") == "predict_proba":
+            x["rows_sum"] = 1.0
+            x["tolerance"] = 1e-5
+            numeric.append("rows_sum")
+        if len(x) == 1:
+            x["answered"] = True
+        out.append(x)
+        if m.get("name") == "predict" and labels:
+            out.append({"of": "", "in_set": sorted({float(v) for v in labels})})
+            numeric.append("in_set")
+    elif form == "scalar":
+        out.append({"of": "", "answered": True})
+    else:
+        undecided += 1
+    return out, undecided, numeric
+
+
+def _method_from_e(e, m, e_rec, fixture):
+    """The default-settings case of method `m` of estimator `e` from its E record (its conformance construction, its
+    generic fit) as (raw case, meta), or None when the record, the fit or the method's inputs take a form a member
+    case does not state."""
+    if e_rec is None or e_rec.get("skip") in WHOLE_SKIPS or fixture is None:
+        return None
+    fit = _Manifest.method(e, "fit")
+    if fit is None or fit.get("op") != "FIT" or m.get("python_ragged") or fit.get("python_ragged"):
+        return None
+    construct = _e_construct(e_rec.get("construct"))
+    fit_arrays = _fit_arrays(e_rec, fixture, fit)
+    keywords = [_construct_as_value(c) for c in e_rec.get("fit_keywords") or []]
+    if construct is None or fit_arrays is None or any(k is None for k in keywords):
+        return None
+    codes = any(i.get("name") == "y" and i.get("class_codes") for i in fit.get("inputs") or []) \
+        or e_rec.get("fit_form") == "y_only"
+    params, required, specs = _method_specs(m)
+    values = []
+    for name in sorted(required):
+        v = _synth_value(params[name]) if name in params else None
+        if v is None:
+            return None  # a required input or value of no plain kind (a state, an array, a list)
+        values.append(v)
+    if any(not a.get("optional") for a in m.get("arrays") or []):
+        return None  # a required block array: its shape is stated by rank only
+    calls = []
+    if e_rec.get("before_fit_method"):
+        calls.append({"method": e_rec["before_fit_method"]})
+    is_fit = m.get("op") in ("FIT", "PARTIAL_FIT")
+    if not is_fit:
+        calls.append({"method": "fit", "arrays": copy.deepcopy(fit_arrays), "values": copy.deepcopy(keywords)})
+    arrays = []
+    inputs = {i.get("name"): i for i in m.get("inputs") or []}
+    fit_x = {i.get("name"): i for i in fit.get("inputs") or []}.get("X")
+    if is_fit:
+        arrays = [a for a in fit_arrays if a["key"] in inputs]
+        if m.get("name") == "fit":
+            values = list(keywords) + values
+    else:
+        for name, spec in inputs.items():
+            if spec.get("optional"):
+                continue
+            if name == "X":
+                # the fixture's X when the method's X has the fit's rank and feature axes (its row symbol may differ:
+                # queries "[m,d]" against a fit's "[n,d]")
+                mine, fits = _shape_symbols(spec.get("shape")), _shape_symbols((fit_x or {}).get("shape"))
+                same = fit_x is not None and (mine == fits or (mine is not None and fits is not None and
+                                                              len(mine) == len(fits) and mine[1:] == fits[1:]))
+                if same:
+                    arrays.append(_fixture_x(spec, fixture))
+                elif m.get("op") == "INVERSE_TRANSFORM" and _Manifest.method(e, "transform") is not None:
+                    calls.append({"method": "transform", "arrays": [_fixture_x(fit_x or spec, fixture)], "as": "$t"})
+                    arrays.append({"key": "X", "ref": "$t"})
+                else:
+                    return None
+            elif name == "y":
+                y = [a for a in fit_arrays if a["key"] == "y"]
+                if not y:
+                    return None
+                arrays.append(y[0])
+            else:
+                return None
+        if any(a is None for a in arrays):
+            return None
+    call = {"method": m["name"], "arrays": copy.deepcopy(arrays), "values": values}
+    dims = _bind(specs, arrays)
+    call["expect"], undecided, numeric = _method_expects(m, call, dims, fixture["y_codes"] if codes else None)
+    calls.append(call)
+    raw = {"estimator": e["name"], "construct": construct, "calls": calls,
+           "column": "gpu" if e_rec.get("gpu_only") else "any",
+           "fixture": "default settings of %s.%s: %s made with its conformance construction (the schema's "
+                      "conformance_construct) and fitted on the conformance fixture %s by its generic fit; the method "
+                      "called with its required inputs only; expectations: the method's outputs at the defaults "
+                      "(present or absent, dtype, extents)%s" % (
+                          e["name"], m["name"], e["name"], e_rec.get("fixture", "shared"),
+                          _numeric_note(call["expect"]))}
+    return raw, {"source": "estimator record", "undecided": undecided, "numeric": numeric, "verify": None}
+
+
+def _numeric_note(expects):
+    words = []
+    if any("rows_sum" in x for x in expects):
+        words.append("each row of probabilities sums to one")
+    if any("in_set" in x for x in expects):
+        words.append("each prediction is one of the fitted labels")
+    return ("; " + ", ".join(words)) if words else ""
+
+
+def _method_from_member(e, m, found):
+    """The default-settings case of method `m` of estimator `e` from a hand-written member case that calls it, as
+    (raw case, meta)."""
+    params, required, specs = _method_specs(m)
+    base, calls, carried, where = _from_member_case(found, required, params, specs)
+    calls = copy.deepcopy(calls)
+    call = calls[-1]
+    dims = _bind(specs, call.get("arrays"))
+    expects, undecided, numeric = _method_expects(m, call, dims)
+    call["expect"] = expects + copy.deepcopy(carried)
+    raw = {"calls": calls, "column": "any",
+           "fixture": "default settings of %s.%s: the inputs of %s up to the call, its settings omitted; expectations: "
+                      "the method's outputs at the defaults%s" % (
+                          e["name"], m["name"], where, "; the source case's own expectations" if carried else "")}
+    raw.update(copy.deepcopy(base))
+    return raw, {"source": "member case", "undecided": undecided, "numeric": numeric + (["carried"] if carried else []),
+                 "verify": None}
+
+
+def _first_admitted(candidates, name, man, index):
+    """The first candidate (raw case, meta) that the case rules admit (`_member_case`), named `name`, with its
+    normalized record: (raw, meta, record), or (None, None, the first refusal's words) when none is admitted."""
+    first = None
+    for raw, meta in candidates:
+        raw["name"] = name
+        try:
+            return raw, meta, _member_case(DEFAULT_LANE, index, raw, man, {})
+        except MemberCaseError as err:
+            first = first or str(err)
+    return None, None, first
+
+
+def default_records(manifest, member_doc, function_doc, member_case_docs, defaults, listed):
+    """The M records of the lane "defaults" (the section note above): one per public function and method, normalized
+    as every member case; DEFAULT_REPORT gets the problems (an operation with neither a case nor a listed reason, a
+    listed name that is no operation, a generated case that breaks a case rule) and the summary lines."""
+    man = _Manifest(manifest)
+    tally = _Tally()
+    entries = {x.get("function"): x for x in function_doc.get("functions") or [] if isinstance(x, dict)}
+    e_records = {e.get("name"): e for e in member_doc.get("estimators") or [] if isinstance(e, dict)}
+    fixtures = member_doc.get("fixtures") or {}
+    found = _member_sources(member_case_docs, man)
+    records, names = [], set()
+
+    def add(candidates, kind, op, name):
+        """The first admitted candidate of operation `op` as its record; the problem's words when every candidate
+        breaks a case rule (None otherwise)."""
+        candidates = list(candidates)
+        if not candidates:
+            return None
+        if name in names:
+            name = "%s_%d" % (name, len(records))
+        names.add(name)
+        raw, meta, record = _first_admitted(candidates, name, man, len(records))
+        if raw is None:
+            return "DEFAULT-CASE %s %s: every generated case (%d) breaks a case rule; the first: %s" % (
+                kind[:-1], op, len(candidates), record)
+        records.append(record)
+        tally.ops[kind][op] = ("case", meta["source"])
+        tally.count(raw, meta)
+        return None
+
+    for f in manifest.get("functions") or []:
+        path = f.get("path")
+        entry = entries.get(path)
+        if path in listed["functions"]:
+            tally.ops["functions"][path] = ("listed", listed["functions"][path])
+            continue
+        if f.get("c_pending") or (entry is not None and entry.get("skip") == "c_pending"):
+            tally.ops["functions"][path] = ("listed", "c_pending: the library refuses it by name")
+            continue
+        if entry is not None and entry.get("twice") is False:
+            tally.ops["functions"][path] = ("listed", "process state (the schema's process_state): a default call "
+                                                      "changes the process for every later case")
+            continue
+        problem = add(_function_candidates(f, entry, found.get(("fn", path)), defaults), "functions", path,
+                      _case_name("fn", path))
+        if problem:
+            tally.problems.append(problem)
+    seen = set()
+    for e in manifest.get("estimators") or []:
+        name = e.get("name")
+        if name in seen:
+            continue
+        seen.add(name)
+        e_rec = e_records.get(name)
+        fixture = fixtures.get((e_rec or {}).get("fixture", "shared")) if e_rec is not None else None
+        for m in e.get("methods") or []:
+            op = "%s.%s" % (name, m.get("name"))
+            if op in listed["methods"]:
+                tally.ops["methods"][op] = ("listed", listed["methods"][op])
+                continue
+            if e.get("constructs") and e.get("constructs") != name:
+                tally.ops["methods"][op] = ("listed", "a named constructor of %s: its methods are %s's"
+                                            % (e["constructs"], e["constructs"]))
+                continue
+            if m.get("c_pending") or e.get("c_pending"):
+                tally.ops["methods"][op] = ("listed", "c_pending: the library refuses it by name")
+                continue
+            candidates = []
+            from_e = _method_from_e(e, m, e_rec, fixture)
+            if from_e is not None:
+                candidates.append(from_e)
+            for one in found.get(("m", man.made_class(name), m.get("name")), ()):
+                candidates.append(_method_from_member(e, m, one))
+            problem = add(candidates, "methods", op, _case_name("m", name, m.get("name") or ""))
+            skip = (e_rec or {}).get("skip")
+            if op not in tally.ops["methods"] and skip in listed["estimator_skips"]:
+                # (the estimator's generic case is a whole skip and no member case of the method is admitted: the
+                # listed reason of that skip word; a member case the rules refuse is then no problem of its own)
+                tally.ops["methods"][op] = ("listed", "%s: %s" % (skip, listed["estimator_skips"][skip]))
+            elif problem:
+                tally.problems.append(problem)
+    # every operation has a case or a listed reason; every listed name is an operation
+    functions = {f.get("path") for f in manifest.get("functions") or []}
+    methods = {"%s.%s" % (e.get("name"), m.get("name")) for e in manifest.get("estimators") or []
+               for m in e.get("methods") or []}
+    for path in sorted(functions - set(tally.ops["functions"])):
+        tally.problems.append("DEFAULT-CASE function %s: no default-settings case could be made and "
+                              "capi/tests/default_cases_listed.json gives no reason" % path)
+    for op in sorted(methods - set(tally.ops["methods"])):
+        tally.problems.append("DEFAULT-CASE method %s: no default-settings case could be made and "
+                              "capi/tests/default_cases_listed.json gives no reason" % op)
+    for path in sorted(set(listed["functions"]) - functions):
+        tally.problems.append("DEFAULT-CASE listed function %s is no public function: delete its entry" % path)
+    for op in sorted(set(listed["methods"]) - methods):
+        tally.problems.append("DEFAULT-CASE listed method %s is no public method: delete its entry" % op)
+    for skip in sorted(set(listed["estimator_skips"]) - set(WHOLE_SKIPS)):
+        tally.problems.append("DEFAULT-CASE listed estimator skip %s is no skip word (%s)" % (skip, ", ".join(WHOLE_SKIPS)))
+    lines = []
+    for kind, total in (("functions", functions), ("methods", methods)):
+        ops = tally.ops[kind]
+        cases = [v for v in ops.values() if v[0] == "case"]
+        by_source = {}
+        for _, source in cases:
+            by_source[source] = by_source.get(source, 0) + 1
+        lines.append("default-settings cases: %s %d with a case (%s), %d listed with a reason, %d of %d without either"
+                     % (kind, len(cases), ", ".join("%s %d" % kv for kv in sorted(by_source.items())) or "none",
+                        sum(1 for v in ops.values() if v[0] == "listed"), len(total - set(ops)), len(total)))
+    lines.append("default-settings expectations: %s" % ", ".join("%s %d" % kv for kv in tally.expect.items()))
+    lines.append("default-settings numerical expectations: %s" % ", ".join(
+        "%s %d (%s)" % (k, tally.numeric[k], DEFAULT_NUMERIC[k]) for k in DEFAULT_NUMERIC))
+    lines.append("default-settings cases with a verify test of the same inputs: %d" % len(tally.verify_joined))
+    DEFAULT_REPORT.clear()
+    DEFAULT_REPORT.update({"problems": tally.problems, "lines": lines, "verify_joined": tally.verify_joined,
+                           "ops": tally.ops})
+    return records
