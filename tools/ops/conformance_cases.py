@@ -4660,6 +4660,16 @@ def _construction_case(world, e):
         # required"); its default construction alone is the listed reason, its method cases are on the recipe's model)
         raise _NoCase("other", "%s's required %s are the recipe's, sized by its other settings: %s" % (
             e["name"], ", ".join(sorted(from_recipe)), world.recipe[e["name"]]))
+    by_ref = {r.get("param") for r in v.get("refs") or [] if isinstance(r, dict)}
+    required_states = {p.get("name") for p in e.get("params") or [] if isinstance(p, dict) and p.get("required")
+                       and _takes_state(p)}
+    if e["name"] in world.recipe and by_ref & required_states:
+        # (the fifth replay: a class listed under "recipe" whose required model is the recipe's own state, given by
+        # reference (TreeExplainer's fitted forest): a default estimator made in its place is no such model,
+        # "TreeExplainer requires a fitted built-in flat forest, decision tree or DART model" for a Ridge; its method
+        # cases are on the recipe's model)
+        raise _NoCase("state", "%s's required %s is the recipe's own fitted state: %s" % (
+            e["name"], ", ".join(sorted(by_ref & required_states)), world.recipe[e["name"]]))
     words = ", ".join(c["param"] for c in construct) or "none"
     fixture = ("%s made with every parameter at its default (its required values: %s), nothing called: the "
                "construction is not refused" % (e["name"], words))
