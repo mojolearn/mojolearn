@@ -4497,6 +4497,24 @@ def _lane_call_at(v, method):
     return None
 
 
+def _made_state_call_at(v, method):
+    """The index of the first call of `method` on a state an earlier call of verify form `v` made ({"on": "$x"}, "$x"
+    an earlier call's "as"), or None."""
+    if not isinstance(v, dict):
+        return None
+    made = set()
+    for k, c in enumerate(v.get("calls") or []):
+        if not isinstance(c, dict):
+            continue
+        on = c.get("on")
+        if c.get("method") == method and isinstance(on, str) and on in made and "make" not in c \
+                and "function" not in c:
+            return k
+        if isinstance(c.get("as"), str):
+            made.add(c["as"])
+    return None
+
+
 def _verify_lane_state(world, e, m, builder, recipe):
     """The state of class `e` for method `m` from a core verify lane of the class that calls `m` (core/schema/
     verify_lanes.json and verify_lanes.d, `_World.v_lanes`): the lane's calls up to its first call of `m`, which is the
@@ -4527,6 +4545,17 @@ def _verify_lane_state(world, e, m, builder, recipe):
         at = _lane_call_at(v, name)
         if at is not None:
             found.append((bool(v.get("gpu_only")), at, k, v))
+    if not found and _made_by_call(world, e["name"]):
+        # (2026-12-15, job 0008: a class only another call makes (a Program Session.capture answers) is the state of no
+        # lane of its own; a lane of another class that makes one and calls the method on it states the op's real
+        # operands: identity.nn-pg-program-decode's captured step whose next ids keep its input's shape. The Program's
+        # own form's step (relu of a matmul, 2 x 3 in, 2 x 2 out) was refused by decode, "a token record needs a body
+        # that keeps state 0's shape". `_verify_state` takes the made state and the lane's own call of the method on it)
+        for lane_cls, lanes in sorted(world.v_lanes.items()):
+            for k, v in enumerate(lanes):
+                at = _made_state_call_at(v, name)
+                if at is not None:
+                    found.append((bool(v.get("gpu_only")), at, k, v))
     if not found:
         raise _NoCase("other", "no verify form")
     errors = []
