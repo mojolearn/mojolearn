@@ -7884,13 +7884,17 @@ def manifest_verify():
             # the optional argument every adapter's verify takes: one verify test by its name (mojolearn_verify_find
             # answers its lane; an unknown name is refused there), absent: every test (verify_all)
             "verify_test": "test",
-            "verify_flags": {"tamper": 1},
+            # (2026-12-14: tamper_answer, the answer tamper: each lane's first expectation moved, no input)
+            "verify_flags": {"tamper": 1, "tamper_answer": 4},
             "verify_kinds": {"estimator": 0, "function": 1},
             # lane core-verify-commands (W-VC3): UNSTABLE, two runs of a selected lane's repeats gave two digests
             "verify_outcomes": {"matched": 0, "differs": 1, "owed": 2, "refused": 3, "not_on_column": 4,
                                 "unstable": 5},
+            # 2026-12-14: THE ANSWER of a lane (core/verify_types.mojo VERIFY_ANSWER_*), beside its outcome: the same
+            # fit's outputs against the expectations its case states
+            "verify_answers": {"none": 0, "correct": 1, "wrong": 2, "unjudged": 3},
             "verify_report": [["lane", "text"], ["kind", "int64"], ["outcome", "int64"], ["digest", "text"],
-                              ["expected", "text"], ["text", "text"]],
+                              ["expected", "text"], ["text", "text"], ["answer", "int64"], ["answer_text", "text"]],
             # lane verify-cover2 (2026-12-10): "covered" (how many lanes EXECUTE the name, read from the lanes' own
             # sources; 0 only for a name tools/ops/verify_coverage_exempt.tsv lists) and "covered_by" (those lanes'
             # names), core/core_verify.mojo `verify_coverage_report`

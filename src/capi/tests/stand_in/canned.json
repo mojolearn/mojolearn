@@ -198,7 +198,9 @@
       {"name": "outcome", "dtype": "I64", "shape": [2], "values": ["MOJOLEARN_VERIFY_OUTCOME_MATCHED", "MOJOLEARN_VERIFY_OUTCOME_MATCHED"]},
       {"name": "digest", "dtype": "TEXT", "shape": [2], "texts": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]},
       {"name": "expected", "dtype": "TEXT", "shape": [2], "texts": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]},
-      {"name": "text", "dtype": "TEXT", "shape": [2], "texts": ["", ""]}
+      {"name": "text", "dtype": "TEXT", "shape": [2], "texts": ["", ""]},
+      {"name": "answer", "dtype": "I64", "shape": [2], "values": ["MOJOLEARN_VERIFY_ANSWER_NONE", "MOJOLEARN_VERIFY_ANSWER_CORRECT"]},
+      {"name": "answer_text", "dtype": "TEXT", "shape": [2], "texts": ["", ""]}
     ],
     "verify_run_tamper": [
       {"name": "lane", "dtype": "TEXT", "shape": [2], "texts": ["StubEstimator", "stub.function"]},
@@ -206,7 +208,9 @@
       {"name": "outcome", "dtype": "I64", "shape": [2], "values": ["MOJOLEARN_VERIFY_OUTCOME_MATCHED", "MOJOLEARN_VERIFY_OUTCOME_DIFFERS"]},
       {"name": "digest", "dtype": "TEXT", "shape": [2], "texts": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]},
       {"name": "expected", "dtype": "TEXT", "shape": [2], "texts": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]},
-      {"name": "text", "dtype": "TEXT", "shape": [2], "texts": ["", "stub tamper"]}
+      {"name": "text", "dtype": "TEXT", "shape": [2], "texts": ["", "stub tamper"]},
+      {"name": "answer", "dtype": "I64", "shape": [2], "values": ["MOJOLEARN_VERIFY_ANSWER_NONE", "MOJOLEARN_VERIFY_ANSWER_UNJUDGED"]},
+      {"name": "answer_text", "dtype": "TEXT", "shape": [2], "texts": ["", ""]}
     ],
     "verify_coverage": [
       {"name": "name", "dtype": "TEXT", "shape": [1], "texts": ["StubEstimator"]},
