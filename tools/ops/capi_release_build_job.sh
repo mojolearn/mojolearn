@@ -456,7 +456,8 @@ if [ "${CAPI_INSTALL_CHECKS:-$([ "${CAPI_VERIFY:-quick}" = full ] && echo 1 || e
         *) INSTALL_RESULT="not run: the wheels are not green ($PACK_RESULT)" ;;
     esac
 fi
-printf '%s\n' 'install-checks/SUMMARY.md' 'install-checks/artifacts.sha256' 'install-checks/logs/*' 'install-checks/rc/*' \
+printf '%s\n' 'install-checks/SUMMARY.md' 'install-checks/artifacts.sha256' 'install-checks/commit' \
+    'install-checks/toolchains.log' 'install-checks/busy_cores.txt' 'install-checks/logs/*' 'install-checks/rc/*' \
     'install-checks/seconds/*' 'install-checks/detail/*' >> "$RES/persist-keep.txt"
 WALL=$(( $(date +%s) - START ))
 BUSY=$(busy_of "$RES/busy_cores.txt")

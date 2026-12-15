@@ -63,8 +63,8 @@
 #
 # PARALLEL PLAN (AGENTS.md hard rules). The units are the nine languages, independent (each its own fresh directory,
 # log and exit word), run side by side, as many at once as the allocation has cores (at most nine); inside a unit the
-# builds use every core (cargo's and Lake's defaults, `cmake --build -j <cores>`, go's), except `mojo build -j 1`
-# (one compiler thread per unit, AGENTS.md). Busy cores of total are sampled into busy_cores.txt. Exit status: 0 when
+# builds use every core (cargo's and Lake's defaults, `cmake --build -j <cores>`, go's, `mojo build -j <cores>` on
+# Linux; on the laptop `mojo build -j 1`, its one-compiler-worker rule). Busy cores of total are sampled into busy_cores.txt. Exit status: 0 when
 # every language passed, 1 when one did not, 2 when the inputs are not there (SUMMARY.md then says why).
 set -u
 TREE=$(pwd)
@@ -232,10 +232,11 @@ unit_mojo() {
     from "the checkout's src/mojo_api compiled in (-I src, no Mojo package), the core wheel's library"
     need pixi || return 1
     mkdir -p "$W/mojo" || return 1
-    # src/mojo_api/LINKING.md: the program and the Mojo API compiled (-j 1), the release's library linked; the program's
-    # own Mojo runtime comes from the toolchain that compiled it. --frozen: the checkout's environment as locked, never
-    # a lock file rewritten in the checkout
-    ( cd "$TREE" && pixi run --frozen mojo build -j 1 -I "$TREE/src" -o "$W/mojo/install_check" \
+    # src/mojo_api/LINKING.md: the program and the Mojo API compiled, the release's library linked; the program's own
+    # Mojo runtime comes from the toolchain that compiled it. --frozen: the checkout's environment as locked, never a
+    # lock file rewritten in the checkout. Every core on a rented Linux box; one compiler worker on the laptop
+    local jobs=1; [ "$(uname -s)" = Linux ] && jobs=$CORES
+    ( cd "$TREE" && pixi run --frozen mojo build -j "$jobs" -I "$TREE/src" -o "$W/mojo/install_check" \
         -Xlinker -L"$LIB" -Xlinker -l"$LIB_NAME" -Xlinker -rpath -Xlinker "$LIB" -Xlinker -rpath -Xlinker "$PIXI_LIB" \
         "$TREE/src/mojo_api/install_check/install_check.mojo" ) || return 1
     LD_LIBRARY_PATH="$LIB:$PIXI_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$W/mojo/install_check"
