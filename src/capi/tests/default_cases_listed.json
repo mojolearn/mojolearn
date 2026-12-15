@@ -313,7 +313,6 @@
   "DistributedIVFIndex": "from_index requires a fitted mojolearn IVFIndex",
   "Session.learning_rates": "has no parameter groups",
   "Session.optimizer_state_dict": "has no parameter groups",
-  "AdamW.set_exp_avg": "an optimizer with parameter groups gives its state through state_dict()",
   "CSP.inverse_transform": "X must be 2D with X[1]=4",
   "SPoC.inverse_transform": "X must be 2D with X[1]=4",
   "SGD.leave": "leave() without join()",
