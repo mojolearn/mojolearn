@@ -2028,7 +2028,7 @@ def _from_x_cases(entry, f):
     candidates (calls, carried expectations, source, verify, column): a case that is already a default call first (its
     expectations carry), then the others in file order."""
     params, required, specs = _function_specs(f)
-    out = []
+    first, out = [], []
     for c in entry.get("cases") or []:
         if c.get("refusal") is not None or c.get("column", "any") not in ("any", "gpu"):
             continue
@@ -2040,11 +2040,8 @@ def _from_x_cases(entry, f):
         source = str(c.get("source") or "a function case")
         verify = source if source.startswith("the core verify lane") else None
         candidate = ([call], carried, "the function case: %s" % source[:160], verify, c.get("column", "any"))
-        if defaulted:
-            out.insert(sum(1 for x in out if x[1]), candidate)
-        else:
-            out.append(candidate)
-    return out
+        (first if defaulted else out).append(candidate)
+    return first + out
 
 
 def _from_estimator_cases(entry, f):
@@ -2155,7 +2152,7 @@ def _from_member_case(found, required, params, specs):
     call = {k: v for k, v in c.items() if k not in ("expect", "values", "arrays", "states", "note")}
     call["values"], call["arrays"] = list(values), list(arrays)
     calls.append(call)
-    base = {}
+    base = {"column": raw["column"]} if raw.get("column", "any") != "any" else {}
     if raw.get("estimator"):
         base["estimator"] = raw["estimator"]
         if raw.get("construct"):
@@ -2315,7 +2312,9 @@ def _fit_arrays(e_rec, fixture, fit):
 def _fixture_x(spec, fixture):
     """X of a method input `spec` from the fixture: rank 2 rows x cols, rank 3 rows x cols x 1 (None: another)."""
     syms = _shape_symbols(spec.get("shape"))
-    dtype = spec.get("dtype") if spec.get("dtype") in ("F32", "F64") else "F32"
+    dtype = spec.get("dtype")
+    if dtype not in ("F32", "F64"):
+        return None  # (an X the fit takes in its given dtype, texts, complex: not the fixture's numbers)
     if syms is None or len(syms) == 2:
         return {"key": "X", "dtype": dtype, "rows": fixture["rows"], "cols": fixture["cols"], "data": list(fixture["x"])}
     if len(syms) == 3:
@@ -2369,7 +2368,8 @@ def _method_expects(m, call, dims, labels=None):
         out, undecided = _outputs_expects(m["outputs"], presence, dims, False)
     elif form == "rows":
         x = {"of": ""}
-        if output.get("dtype") in DTYPES:
+        if output.get("dtype") in DTYPES and output.get("role") != "class_codes":
+            # (class codes come back as the caller's labels, in the labels' dtype: no dtype then)
             x["dtype"] = output["dtype"]
         shape = _expected_shape(output.get("shape"), dims)
         if shape is not None and -1 not in shape:
@@ -2442,7 +2442,9 @@ def _method_from_e(e, m, e_rec, fixture):
                                                               len(mine) == len(fits) and mine[1:] == fits[1:]))
                 if same:
                     arrays.append(_fixture_x(spec, fixture))
-                elif m.get("op") == "INVERSE_TRANSFORM" and _Manifest.method(e, "transform") is not None:
+                elif m.get("op") == "INVERSE_TRANSFORM" and _Manifest.method(e, "transform") is not None \
+                        and _fixture_x(fit_x or spec, fixture) is not None:
+                    # (an inverse takes what the transform answers: the fitted state's transform of the fixture)
                     calls.append({"method": "transform", "arrays": [_fixture_x(fit_x or spec, fixture)], "as": "$t"})
                     arrays.append({"key": "X", "ref": "$t"})
                 else:
@@ -2507,8 +2509,10 @@ def _first_admitted(candidates, name, man, index):
         raw["name"] = name
         try:
             return raw, meta, _member_case(DEFAULT_LANE, index, raw, man, {})
-        except MemberCaseError as err:
-            first = first or str(err)
+        except (MemberCaseError, KeyError, TypeError, AttributeError) as err:
+            # (a candidate built from a source of a form the checks do not expect is refused the same way: the next
+            # one is tried, and the words are the problem when none is admitted)
+            first = first or "%s: %s" % (type(err).__name__, err)
     return None, None, first
 
 
@@ -2526,8 +2530,12 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
 
     def add(candidates, kind, op, name):
         """The first admitted candidate of operation `op` as its record; the problem's words when every candidate
-        breaks a case rule (None otherwise)."""
-        candidates = list(candidates)
+        breaks a case rule, or when building them fails (None otherwise). `candidates`: a function returning them."""
+        try:
+            candidates = list(candidates())
+        except (KeyError, TypeError, AttributeError, ValueError, IndexError) as err:
+            return "DEFAULT-CASE %s %s: building its case failed (a source of a form the generator does not read): " \
+                   "%s: %s" % (kind[:-1], op, type(err).__name__, err)
         if not candidates:
             return None
         if name in names:
@@ -2555,7 +2563,7 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
             tally.ops["functions"][path] = ("listed", "process state (the schema's process_state): a default call "
                                                       "changes the process for every later case")
             continue
-        problem = add(_function_candidates(f, entry, found.get(("fn", path)), defaults), "functions", path,
+        problem = add(lambda: _function_candidates(f, entry, found.get(("fn", path)), defaults), "functions", path,
                       _case_name("fn", path))
         if problem:
             tally.problems.append(problem)
@@ -2579,13 +2587,14 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
             if m.get("c_pending") or e.get("c_pending"):
                 tally.ops["methods"][op] = ("listed", "c_pending: the library refuses it by name")
                 continue
-            candidates = []
-            from_e = _method_from_e(e, m, e_rec, fixture)
-            if from_e is not None:
-                candidates.append(from_e)
-            for one in found.get(("m", man.made_class(name), m.get("name")), ()):
-                candidates.append(_method_from_member(e, m, one))
-            problem = add(candidates, "methods", op, _case_name("m", name, m.get("name") or ""))
+            def method_candidates(e=e, m=m, e_rec=e_rec, fixture=fixture, name=name):
+                from_e = _method_from_e(e, m, e_rec, fixture)
+                out = [from_e] if from_e is not None else []
+                for one in found.get(("m", man.made_class(name), m.get("name")), ()):
+                    out.append(_method_from_member(e, m, one))
+                return out
+
+            problem = add(method_candidates, "methods", op, _case_name("m", name, m.get("name") or ""))
             skip = (e_rec or {}).get("skip")
             if op not in tally.ops["methods"] and skip in listed["estimator_skips"]:
                 # (the estimator's generic case is a whole skip and no member case of the method is admitted: the

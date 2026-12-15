@@ -463,3 +463,126 @@ def test_the_repository_case_file_reads_back_byte_for_byte():
     assert got["E"] and got["V"] and got["X"] and got["F"]
     member, function = cc.documents(got)
     assert cc.cases_text(member, function, got["M"]) == text
+
+
+# ---- the default-settings cases (`default_records`, 2026-12-15)
+
+_X = {"name": "X", "dtype": "F32", "shape": "[n,d]", "optional": False}
+DEFAULT_MANIFEST = {
+    "functions": [
+        {"path": "m.f", "name": "f", "devices": ["cpu"],
+         "signature": [{"name": "x"}, {"name": "k"}, {"name": "flag"}],
+         "params": [{"name": "k", "value": "int", "default": None, "required": True},
+                    {"name": "flag", "value": "bool", "default": False}],
+         "arrays": [{"name": "x", "role": "x", "dtypes": ["F32"], "shape": "[n,d]", "rank": 2, "optional": False},
+                    {"name": "w", "role": "weights", "dtypes": ["F32"], "shape": "[n]", "rank": 1, "optional": True}],
+         "outputs": [{"name": "y", "kind": "array", "dtype": "F32", "shape": "[n]", "rank": 1, "conditional": False},
+                     {"name": "extra", "kind": "data", "dtype": "F64", "shape": "[...]", "rank": "any",
+                      "conditional": True},
+                     {"name": "count", "kind": "scalar", "dtype": "I64", "shape": "[]", "rank": 0,
+                      "conditional": False}]},
+        {"path": "m.g", "name": "g", "devices": ["cpu"], "signature": [{"name": "a"}],
+         "params": [], "arrays": [{"name": "a", "role": "x", "dtypes": ["F64"], "shape": "[n,n]", "rank": 2,
+                                   "optional": False}],
+         "outputs": [{"name": "z", "kind": "array", "dtype": "F64", "shape": "[n]", "rank": 1, "conditional": False}]},
+        {"path": "m.reads", "name": "reads", "devices": ["cpu"], "signature": [{"name": "path"}],
+         "params": [{"name": "path", "value": "str", "default": None, "required": True}], "arrays": [],
+         "outputs": []}],
+    "estimators": [
+        {"name": "Reg", "params": [{"name": "alpha"}],
+         "methods": [{"name": "fit", "op": "FIT", "output": {"form": "self"},
+                      "inputs": [_X, {"name": "y", "dtype": "F32", "shape": "[n]", "optional": False,
+                                      "class_codes": False}]},
+                     {"name": "predict", "op": "PREDICT", "inputs": [_X],
+                      "output": {"form": "rows", "dtype": "F32", "shape": "[n]"}}],
+         "attributes": []},
+        {"name": "Clf", "params": [],
+         "methods": [{"name": "fit", "op": "FIT", "output": {"form": "self"},
+                      "inputs": [_X, {"name": "y", "dtype": "I32", "shape": "[n]", "optional": False,
+                                      "class_codes": True}]},
+                     {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": [_X],
+                      "output": {"form": "rows", "dtype": "F32", "shape": "[n,c]"}},
+                     {"name": "predict", "op": "PREDICT", "inputs": [_X],
+                      "output": {"form": "rows", "dtype": "I32", "shape": "[n]", "role": "class_codes"}}],
+         "attributes": []},
+        {"name": "Layer", "params": [],
+         "methods": [{"name": "forward", "op": "PREDICT", "inputs": [], "arrays": [{"name": "ids", "optional": False}],
+                      "output": {"form": "result"}, "outputs": [{"name": "y", "kind": "data", "dtype": "F32"}]}],
+         "attributes": []}]}
+DEFAULT_MEMBER = {
+    "fixtures": {"shared": {"rows": 2, "cols": 2, "x": [0.0, 1.0, 1.0, 0.0], "y": [0.0, 1.0], "y_codes": [0, 1],
+                            "classes": 2}},
+    "estimators": [{"name": "Reg", "fixture": "shared", "construct": [{"param": "alpha", "kind": "float", "value": 1.0}],
+                    "fit_form": "xy"},
+                   {"name": "Clf", "fixture": "shared", "construct": [], "fit_form": "xy"},
+                   {"name": "Layer", "fixture": "shared", "skip": "own_smoke"}]}
+DEFAULT_FUNCTIONS = {"functions": [
+    {"function": "m.f", "twice": True, "cases": [
+        {"source": "an oracle", "refusal": None,
+         "values": [{"key": "k", "kind": "int", "integer": 3}, {"key": "flag", "kind": "bool", "integer": 0}],
+         "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 2, 3, 4]}],
+         "expect": [{"name": "y", "values": [1, 2]}]}]},
+    {"function": "m.g", "twice": True, "cases": []},
+    {"function": "m.reads", "twice": True, "cases": []}]}
+DEFAULT_PRESENCE = {"m.f": {"y": {"present": True, "param": None}, "extra": {"present": False, "param": "flag"},
+                            "count": {"present": True, "param": None}},
+                    "m.g": {"z": {"present": True, "param": None}}}
+
+
+def _defaults(listed=None):
+    listed = listed or {"estimator_skips": {"own_smoke": "its own smoke"},
+                        "functions": {"m.reads": "reads a file"}, "methods": {}}
+    records = cc.default_records(DEFAULT_MANIFEST, copy.deepcopy(DEFAULT_MEMBER), copy.deepcopy(DEFAULT_FUNCTIONS), [],
+                                 DEFAULT_PRESENCE, listed)
+    return {r["name"]: r for r in records}, cc.DEFAULT_REPORT
+
+
+def _checks(x):
+    return {k: v for k, v in x.items() if k not in ("column", "tolerance", "rtol", "abs")}
+
+
+def test_default_function_case_from_a_case_omits_settings_and_states_the_outputs():
+    records, report = _defaults()
+    assert report["problems"] == [], report["problems"]
+    rec = records["fn__m__f"]
+    assert rec["lane"] == "defaults" and rec["estimator"] is None
+    (call,) = rec["calls"]
+    assert call["op"] == "function" and call["name"] == "m.f"
+    assert [v["key"] for v in call["values"]] == ["k"]  # flag (False, its default) omitted
+    expect = [_checks(x) for x in call["expect"]]
+    assert {"of": "y", "dtype": "F32", "shape": [2]} in expect  # n bound by x's rows
+    assert {"of": "extra", "absent": True} in expect
+    assert {"of": "count", "shape": []} in expect
+    assert {"of": "y", "values": [1, 2]} in expect  # every dropped setting was its default: the oracle's values carry
+
+
+def test_default_function_case_synthesized_from_the_schema():
+    records, _ = _defaults()
+    (call,) = records["fn__m__g"]["calls"]
+    (a,) = call["arrays"]
+    assert a["key"] == "a" and a["dtype"] == "F64" and a["shape"] == [6, 6] and len(a["data"]) == 36  # "[n,n]" square
+    assert {"of": "z", "dtype": "F64", "shape": [6]} in [_checks(x) for x in call["expect"]]
+
+
+def test_default_method_cases_from_the_estimator_record():
+    records, report = _defaults()
+    fit = records["m__reg__fit"]
+    assert fit["estimator"] == "Reg" and [c["name"] for c in fit["calls"]] == ["fit"]
+    predict = records["m__reg__predict"]
+    assert [c["name"] for c in predict["calls"]] == ["fit", "predict"]
+    assert _checks(predict["calls"][-1]["expect"][0]) == {"of": "", "dtype": "F32", "shape": [2]}
+    proba = records["m__clf__predict_proba"]["calls"]
+    assert proba[0]["classes"] == cc.CLASSES_LABELS  # the class codes given as labels
+    assert _checks(proba[-1]["expect"][0]) == {"of": "", "dtype": "F32", "rows_sum": 1.0}
+    predict = [_checks(x) for x in records["m__clf__predict"]["calls"][-1]["expect"]]
+    assert {"of": "", "shape": [2]} in predict and {"of": "", "in_set": [0.0, 1.0]} in predict
+    assert report["ops"]["methods"]["Layer.forward"][0] == "listed"
+    assert "m__layer__forward" not in records
+
+
+def test_default_cases_report_an_operation_with_neither_a_case_nor_a_reason():
+    _, report = _defaults({"estimator_skips": {}, "functions": {"m.gone": "x"}, "methods": {}})
+    problems = "\n".join(report["problems"])
+    assert "DEFAULT-CASE function m.reads: no default-settings case" in problems
+    assert "DEFAULT-CASE method Layer.forward: no default-settings case" in problems
+    assert "DEFAULT-CASE listed function m.gone is no public function" in problems
