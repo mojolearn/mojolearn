@@ -38,7 +38,8 @@ package mojolearn where
   moreLinkArgs := if System.Platform.isOSX then #[] else #["-ldl", "-lpthread"]
 
 /-- The CPU library's file name on this platform: the library every installation has (the selector, beside it in the
-same directory, picks a GPU library at run time). -/
+same directory, picks a GPU library at run time, on the machine the program runs on: a vendor archive unpacked into
+that directory is all a GPU needs, before or after the build). -/
 def mojolearnLibraryFile : String :=
   if System.Platform.isOSX then "libmojolearn_core.dylib" else "libmojolearn_core.so"
 

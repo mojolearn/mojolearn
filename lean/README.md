@@ -81,7 +81,10 @@ when the program runs:
 | `MOJOLEARN_LIB_NAME` | another column or mode: `mojolearn_core_<target>_identical` or `_fast` |
 
 With no `MOJOLEARN_LIB_NAME`, the `identical` GPU library whose device is present is opened when it is installed, else
-the CPU library. The library is checked when it loads: its C interface version and its schema must be the ones the
+the CPU library. The choice is made each time the program starts, on the machine it runs on (by `libmojolearn_select`
+beside the libraries), not when it is built: for a GPU on Linux, unpack the release's NVIDIA archive
+(`mojolearn-nvidia-<version>-<platform>.tar.gz`) or AMD archive into the same directory as the core one, with the same
+`--strip-components=1`, and nothing else is set; on a Mac the archive and the formula hold the Metal libraries. The library is checked when it loads: its C interface version and its schema must be the ones the
 package was built for, or every call answers an error saying so. Call `Mojolearn.load` first to load it at once and
 also check it against the generated files' schema.
 
