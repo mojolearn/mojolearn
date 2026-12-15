@@ -23,15 +23,19 @@ setting and every seed stated), fits it in `identical` mode on the CPU device, p
 digest the library returns (mojolearn_member_digest, reached through that language's adapter), the prediction's raw
 bytes, its dtype and shape, and the settings text it used. One execution per combination.
 
-EVIDENCE, ONLY IN THE REPOSITORY (Andrew, 2026-12-15): docs/paper/cross_language/ is emptied by this tool and written
-whole: README.md (the header and the result), results.tsv (one row per combination), inputs/ (the three input files
-and their SHA256SUMS), logs/ (one small log per combination and one per language build: the last 200 lines). No dated
-or sha-named file, no upload, nothing under ~/mojolearn-evidence/. The builds, the programs' outputs and every other
-working file go to one temporary directory that is removed at the end.
+EVIDENCE, ONLY IN THE REPOSITORY (Andrew, 2026-12-15): docs/paper/cross_language/ is replaced whole by this tool at the
+end of a run: README.md (the header and the result), results.tsv (one row per combination), inputs/ (the three input
+files and their SHA256SUMS), logs/ (one small log per combination and one per language build: the last 200 lines). No
+dated or sha-named file, no upload, nothing under ~/mojolearn-evidence/. The run writes its evidence into one temporary
+directory first (with the builds, the programs' outputs and every other working file); only when the run has finished
+is the repository's directory emptied and the new evidence copied in (`replace_evidence`), so a run stopped half way
+leaves the repository as it was. The temporary directory is removed at the end, on success and on failure. The
+evidence directory is never a path from an argument or the environment: it is this checkout's own
+docs/paper/cross_language, checked (`evidence_place`) before the run starts and again before it is emptied.
 
 THE COMPARE is the experiment's one place of judgment (not a product verdict): per estimator, every language's state
-digest equal to the reference language's (the first that ran, in the order above: C first), and every prediction file
-byte-identical to the reference's. A language whose adapter hands the values back in a wider type than the library
+digest equal to the reference language's (C; when C did not run, the first language that ran, in the order above, and
+the summary names it), and every prediction file byte-identical to the reference's. A language whose adapter hands the values back in a wider type than the library
 returned (R holds float32 answers as doubles, 4-byte ints as R integers) is compared by EXACT WIDENING: the
 reference's float32 values widened to float64 (an exact operation) against that language's float64 bytes, and the row
 says so. A difference is a result, written as such (the language, the estimator, the first differing byte or element);
@@ -44,7 +48,8 @@ the laptop has); a machine that allows more gives --workers N. Each language pro
 one prediction over one library load).
 
 Exit status: 0 every combination ran and agreed; 1 a combination failed or differed (the evidence is written either
-way); 2 refused (no permission, a bad argument, a missing library).
+way); 2 refused (no permission, a date after today, a bad argument, a missing library, an evidence directory that is not this
+checkout's own, a temporary directory inside the repository or ~/mojolearn-evidence/); a refusal writes nothing.
 """
 import argparse
 import concurrent.futures
@@ -64,7 +69,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-EVIDENCE = ROOT / "docs/paper/cross_language"
+EVIDENCE_PARTS = ("docs", "paper", "cross_language")
+EVIDENCE = ROOT.joinpath(*EVIDENCE_PARTS)
 PERMISSION_VAR = "MOJOLEARN_PAPER_EXPERIMENT_PERMISSION"
 PERMISSION_WORD = "express"
 REFUSAL = ("This paper experiment runs only on Andrew's express word: give --andrew-said-run <the date he said it, "
@@ -102,6 +108,36 @@ SETTINGS = {
            "fit(X_train, y_train) | predict_proba(X_test)",
 }
 
+# How each language hands the same inputs to the library and what it hands back (the `notes` column of results.tsv; the
+# README beside this file says the same per language). Every program reads the same three files; X reaches the library
+# as float32 values in row-major order either as the file's own words (no copy) or, where the language holds matrices
+# column-major or has no float32, in the language's own form, which the core casts once into the same row-major float32
+# (capi/mojolearn_core.h "FLOAT64, INTEGER AND COLUMN-MAJOR X": exact for float32 values). y is the int32 labels handed
+# AS GIVEN in every language (MOJOLEARN_CLASSES_GIVEN, or the adapter's call by name, which routes y the same way): the
+# core encodes them, so classes_ is int64 [0, 1] in every row.
+NOTES = {
+    "c": "the reference; X the file's float32 words, row-major; y int32 as given (MOJOLEARN_CLASSES_GIVEN); the "
+         "prediction in the dtype mojolearn_member_outputs answers",
+    "cpp": "X MatrixView<const float> over the file's words, row-major; y std::vector<int32_t> as given; the prediction "
+           "in the method's documented element type",
+    "go": "X Matrix[float32] of the file's words, row-major; y Vector([]int32) as given; the prediction in the method's "
+          "documented element type",
+    "rust": "X MatrixView<f32> over the file's words, row-major; y &[i32] as given; the prediction in the method's "
+            "documented element type",
+    "julia": "X Matrix{Float32} column-major (the core lays it row-major once, values unchanged); y Vector{Int32} as "
+             "given; the prediction written row-major",
+    "python": "X numpy float32, C order; y numpy int32 as given; the prediction as the adapter returns it, C order",
+    "r": "X R doubles holding the float32 values, column-major (the core narrows them to float32 once, exactly, and "
+         "lays them row-major); y R integers (int32) as given; a float answer comes back as R doubles (F64), compared "
+         "with the reference by exact widening",
+    "matlab": "X single, column-major (the core lays it row-major once); y an int32 column as given; the prediction in "
+              "its class, written row-major",
+    "lean": "X and y the files' own bytes (NDArray.ofBytes f32 / i32, row-major); the prediction as the adapter "
+            "answers it (an integer answer may come as int64: compared by exact widening)",
+    "mojo": "X List[Float32] of the file's words, row-major; y List[Int32] as given (MEMBER_CLASSES_GIVEN); the "
+            "prediction in the generated method's element type",
+}
+
 DTYPE_ITEM = {"F32": 4, "F64": 8, "I32": 4, "I64": 8}
 DTYPE_STRUCT = {"F32": "f", "F64": "d", "I32": "i", "I64": "q"}
 LOG_TAIL = 200
@@ -111,15 +147,46 @@ LOG_TAIL = 200
 
 
 def permitted(args):
-    """True only with BOTH the flag (a real calendar date) and the variable set to the word."""
+    """True only with BOTH the flag (a real calendar date, YYYY-MM-DD, not later than today: the day he said it) and
+    the variable set to the word."""
     said = args.andrew_said_run
     if not said or os.environ.get(PERMISSION_VAR) != PERMISSION_WORD:
         return False
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", said) is None:
+        return False
     try:
-        datetime.date.fromisoformat(said)
+        day = datetime.date.fromisoformat(said)
     except ValueError:
         return False
-    return re.fullmatch(r"\d{4}-\d{2}-\d{2}", said) is not None
+    return day <= datetime.date.today()
+
+
+def evidence_place():
+    """'' when the evidence directory is this checkout's own docs/paper/cross_language, else why not. The place is
+    never taken from an argument or the environment: it is ROOT (the repository this script sits in, found from the
+    script's own resolved path) joined with docs/paper/cross_language; ROOT must be a git checkout of this repository
+    (its .git and AGENTS.md), and no part of docs/paper/cross_language may be a symbolic link, so the directory the tool
+    empties is exactly that one and lies inside the repository."""
+    if not (ROOT / ".git").exists() or not (ROOT / "AGENTS.md").is_file():
+        return "%s is not a checkout of this repository (no .git and AGENTS.md there)" % ROOT
+    for k in range(1, len(EVIDENCE_PARTS) + 1):
+        part = ROOT.joinpath(*EVIDENCE_PARTS[:k])
+        if part.is_symlink():
+            return "%s is a symbolic link" % part
+    resolved = EVIDENCE.resolve()
+    if resolved != EVIDENCE or resolved.relative_to(ROOT).parts != EVIDENCE_PARTS:
+        return "the evidence directory resolves to %s, not %s" % (resolved, EVIDENCE)
+    return ""
+
+
+def scratch_place():
+    """'' when the temporary directory lies outside the repository and outside ~/mojolearn-evidence/, else why not
+    (the scratch is never written where the evidence rule forbids it)."""
+    tmp = Path(tempfile.gettempdir()).resolve()
+    for forbidden in (ROOT, Path.home().resolve() / "mojolearn-evidence"):
+        if tmp == forbidden or forbidden in tmp.parents:
+            return "the temporary directory %s is inside %s (set TMPDIR elsewhere)" % (tmp, forbidden)
+    return ""
 
 
 # ---- the inputs
@@ -221,8 +288,11 @@ class Ctx:
         env = dict(os.environ)
         for k in [k for k in env if k.startswith("MOJOLEARN_")]:
             del env[k]  # (the permission variable and any other MOJOLEARN_ setting stay out of the programs)
+        # PYTHONDONTWRITEBYTECODE: the python row imports the checkout's python_capi/, and nothing of a run is written
+        # into the repository but the evidence directory (no __pycache__ there)
         env.update(MOJOLEARN_CAPI_DIR=str(ROOT / "src/capi"), MOJOLEARN_LIB_DIR=str(self.libdir),
-                   MOJOLEARN_RUNTIME_LIB_DIR=str(self.rtdir), MOJOLEARN_LIB_NAME=self.libname)
+                   MOJOLEARN_RUNTIME_LIB_DIR=str(self.rtdir), MOJOLEARN_LIB_NAME=self.libname,
+                   PYTHONDONTWRITEBYTECODE="1")
         self.env = env
         self.octave = shutil.which("matlab") is None
 
@@ -405,7 +475,8 @@ def version_cmd(ctx, lang):
             "rust": (["rustc", "--version"], ROOT), "julia": (["julia", "--version"], ROOT),
             "python": ([ctx.python, "--version"], ROOT), "r": (["R", "--version"], ROOT),
             "matlab": ((["octave", "--version"] if ctx.octave else ["matlab", "-batch", "disp(version)"]), ROOT),
-            "lean": ((["lean", "--version"] if shutil.which("lean") else ["lake", "--version"]), ROOT),
+            # (from lean/, whose lean-toolchain pins the toolchain the program is built with, so elan names that one)
+            "lean": ((["lean", "--version"] if shutil.which("lean") else ["lake", "--version"]), ROOT / "lean"),
             "mojo": (["pixi", "run", "--frozen", "mojo", "--version"], ROOT)}[lang]
 
 
@@ -563,7 +634,11 @@ def judge(rows):
     for algo in ALGORITHMS:
         group = [r for r in rows if r["algorithm"] == algo]
         ran = [r for r in group if r["status"] == "ran"]
-        ref = ran[0] if ran else None
+        # the reference is C's row; only when C did not run, the first language that ran (LANGUAGES' order), and the
+        # summary says so
+        ref = next((r for r in ran if r["language"] == "c"), ran[0] if ran else None)
+        named = "" if ref is None or ref["language"] == "c" else (
+            " (C did not run: the reference is %s, the first language that ran)" % ref["language"])
         diffs = []
         for r in group:
             if r["status"] != "ran":
@@ -593,7 +668,7 @@ def judge(rows):
         if ref is None:
             summary[algo] = "no language ran"
         elif diffs:
-            summary[algo] = "DIFFERENCES: " + " | ".join(diffs)
+            summary[algo] = "DIFFERENCES%s: %s" % (named, " | ".join(diffs))
         else:
             summary[algo] = "all %d languages the same: state digest %s, prediction sha256 %s (%s, shape %s)" % (
                 len(group), ref["state"], ref["pred_sha256"], ref["dtype"], ref["shape"])
@@ -620,21 +695,25 @@ def machine():
 
 
 def commit():
+    """The checkout's commit, read before the run writes anything; "with uncommitted changes" when a tracked file
+    other than the evidence directory's own differs from it (the previous run's evidence is not the code that ran)."""
     p = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True)
     sha = p.stdout.strip() or "(not a git checkout)"
-    dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
-                           capture_output=True, text=True).stdout.strip()
+    dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no", "--", ".",
+                            ":(exclude)" + "/".join(EVIDENCE_PARTS)], capture_output=True, text=True).stdout.strip()
     return sha + (" (with uncommitted changes to tracked files)" if dirty else "")
 
 
-def write_evidence(args, ctx, facts, versions, rows, summary, inputs, started):
+def write_evidence(stage, args, ctx, facts, versions, rows, summary, inputs, started, sha):
+    """README.md and results.tsv into the run's staged evidence directory `stage` (the repository's is replaced by it
+    only at the end: `replace_evidence`)."""
     cols = ["language", "toolchain", "algorithm", "settings_sha256", "state_digest", "prediction_sha256", "dtype",
-            "shape", "seconds", "outcome"]
-    with open(EVIDENCE / "results.tsv", "w") as f:
+            "shape", "seconds", "outcome", "notes"]
+    with open(stage / "results.tsv", "w") as f:
         f.write("\t".join(cols) + "\n")
         for r in rows:
             vals = [r["language"], versions[r["language"]], r["algorithm"], r["settings_sha256"], r["state"],
-                    r["pred_sha256"], r["dtype"], r["shape"], r["seconds"], r["outcome"]]
+                    r["pred_sha256"], r["dtype"], r["shape"], r["seconds"], r["outcome"], NOTES[r["language"]]]
             f.write("\t".join(str(v).replace("\t", " ").replace("\n", " ") for v in vals) + "\n")
     lines = [
         "# The cross-language experiment of the paper",
@@ -644,7 +723,7 @@ def write_evidence(args, ctx, facts, versions, rows, summary, inputs, started):
         "",
         "The run was ordered by Andrew on %s; it started %s UTC." % (args.andrew_said_run, started),
         "",
-        "- commit: %s" % commit(),
+        "- commit: %s" % sha,
         "- library: `%s`, sha256 %s; version %s; schema hash %s; C interface version %s (as the library reports "
         "them)" % (ctx.lib.name, sha256_file(ctx.lib), facts["version"], facts["schema_hash"], facts["abi"]),
         "- machine: %s; workers %d" % (machine(), args.workers),
@@ -653,6 +732,9 @@ def write_evidence(args, ctx, facts, versions, rows, summary, inputs, started):
             "%s sha256 %s" % (n, sha256_bytes(b)) for n, b in inputs.items())),
         "- shapes: X_train %d x %d float32, y_train %d int32 labels (0 and 1), X_test %d x %d float32, row-major, "
         "little-endian" % (N_TRAIN, N_FEATURES, N_TRAIN, N_TEST, N_FEATURES),
+        "- the compare: per estimator, each language's state digest and prediction bytes against C's (the reference); "
+        "a language that holds an answer in a wider type than the library wrote (R's doubles) is compared by exact "
+        "widening and its row says so; nothing is retried, rounded or excluded",
         "",
         "## Result per estimator",
         "",
@@ -662,12 +744,26 @@ def write_evidence(args, ctx, facts, versions, rows, summary, inputs, started):
     lines += ["", "## Settings", ""]
     for algo in ALGORITHMS:
         lines.append("- %s (settings sha256 %s): `%s`" % (algo, sha256_bytes(SETTINGS[algo].encode()), SETTINGS[algo]))
-    lines += ["", "## Toolchains", ""]
+    lines += ["", "## Toolchains, and how each language hands over the inputs", ""]
     for lang in LANGUAGES:
-        lines.append("- %s: %s" % (lang, versions[lang]))
+        lines.append("- %s: %s. %s." % (lang, versions[lang], NOTES[lang]))
     lines += ["", "Every combination: `results.tsv` (one row each); its log: `logs/<language>-<estimator>.log`; each "
-              "language's build: `logs/<language>-build.log`.", ""]
-    (EVIDENCE / "README.md").write_text("\n".join(lines))
+              "language's build: `logs/<language>-build.log`. The logs name the run's temporary directory, removed "
+              "after the run; the programs read the files that are in `inputs/` (the same bytes: `inputs/SHA256SUMS`).",
+              ""]
+    (stage / "README.md").write_text("\n".join(lines))
+
+
+def replace_evidence(stage):
+    """The repository's evidence directory replaced whole by the finished run's staged one: the place checked again
+    (`evidence_place`), emptied, and the new files copied in. The only place the tool deletes or writes anything in
+    the repository."""
+    why = evidence_place()
+    if why:
+        raise SystemExit("run_experiment: %s; the evidence was not written (it is in no other place)" % why)
+    if EVIDENCE.exists():
+        shutil.rmtree(EVIDENCE)
+    shutil.copytree(stage, EVIDENCE)
 
 
 # ---- the plan, and main
@@ -687,7 +783,7 @@ def plan(ctx):
             n += 1
             argv, _, _ = run_cmd(ctx, lang, algo, ctx.scratch / "out" / lang)
             print("PLAN %d/%d %s %s: %s" % (n, len(LANGUAGES) * len(ALGORITHMS), lang, algo, " ".join(argv)))
-    print("PLAN the evidence would be written to %s (emptied first)" % EVIDENCE.relative_to(ROOT))
+    print("PLAN the evidence would replace %s whole at the end of the run" % EVIDENCE.relative_to(ROOT))
 
 
 def main(argv=None):
@@ -702,7 +798,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     if args.plan:
-        plan(Ctx(args, Path("<scratch>"), EVIDENCE / "inputs"))
+        plan(Ctx(args, Path("<scratch>"), Path("<scratch>/evidence/inputs")))
         return 0
     if not permitted(args):
         print(REFUSAL)
@@ -718,23 +814,28 @@ def main(argv=None):
     if args.workers < 1:
         print("run_experiment: --workers must be at least 1")
         return 2
+    why = evidence_place() or scratch_place()
+    if why:
+        print("run_experiment: %s; nothing was run." % why)
+        return 2
 
     started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    sha = commit()  # before anything is written
     scratch = Path(tempfile.mkdtemp(prefix="mojolearn-paper-xlang-"))
     try:
-        # the evidence directory, emptied and written whole; the inputs first (the programs read them from there)
-        if EVIDENCE.exists():
-            shutil.rmtree(EVIDENCE)
-        (EVIDENCE / "inputs").mkdir(parents=True)
-        (EVIDENCE / "logs").mkdir()
+        # the evidence is staged in the temporary directory (the inputs first: the programs read them from there) and
+        # replaces the repository's directory whole only when the run has finished (replace_evidence)
+        stage = scratch / "evidence"
+        (stage / "inputs").mkdir(parents=True)
+        (stage / "logs").mkdir()
         inputs = input_bytes()
         for name, data in inputs.items():
-            (EVIDENCE / "inputs" / name).write_bytes(data)
-        (EVIDENCE / "inputs/SHA256SUMS").write_text("".join("%s  %s\n" % (sha256_bytes(b), n)
-                                                            for n, b in inputs.items()))
-        ctx = Ctx(args, scratch, EVIDENCE / "inputs")
+            (stage / "inputs" / name).write_bytes(data)
+        (stage / "inputs/SHA256SUMS").write_text("".join("%s  %s\n" % (sha256_bytes(b), n)
+                                                         for n, b in inputs.items()))
+        ctx = Ctx(args, scratch, stage / "inputs")
         facts = library_facts(ctx.lib)
-        logs = EVIDENCE / "logs"
+        logs = stage / "logs"
         versions = {lang: toolchain(ctx, lang) for lang in LANGUAGES}
         print("XLANG_PAPER library %s version %s schema %s; %d workers" % (ctx.lib, facts["version"],
                                                                            facts["schema_hash"], args.workers))
@@ -745,7 +846,8 @@ def main(argv=None):
             combos = [(lang, algo) for lang in LANGUAGES for algo in ALGORITHMS]
             rows = list(pool.map(lambda la: run_one(ctx, la[0], la[1], logs, built), combos))
         summary = judge(rows)
-        write_evidence(args, ctx, facts, versions, rows, summary, inputs, started)
+        write_evidence(stage, args, ctx, facts, versions, rows, summary, inputs, started, sha)
+        replace_evidence(stage)
         for r in rows:
             print("XLANG_PAPER %s %s: %s" % (r["language"], r["algorithm"], r["outcome"]))
         for algo in ALGORITHMS:
