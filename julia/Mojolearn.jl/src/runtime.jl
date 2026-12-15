@@ -409,6 +409,9 @@ function _artifact_lib(toml::String, name::String)
     return joinpath(root, only(tops), "lib")
 end
 
+# Called from __init__ (`_load_library`), never at the top level: no artifact path is written into the precompiled
+# image, so an artifact reinstalled or a depot moved is found again at the next load. Windows, Intel macOS and Linux
+# with musl or on Arm have no artifact: the release builds none, and the refusal below names what it builds.
 function _artifact_lib_dir()
     toml = joinpath(pkgdir(@__MODULE__), "Artifacts.toml")
     isfile(toml) || _load_error("this copy of the package has no Artifacts.toml (a release writes it; a checkout " *
@@ -459,7 +462,11 @@ function _joined_lib_dir(core::String, gpus::Vector{String})
     end
 end
 
-# links in DST to every file under SRC, directories made as directories; a name already there (the core's) is kept
+# links in DST to every file under SRC, directories made as directories; a name already there (the core's) is kept.
+# A HARD link where the file system allows it (the depot's artifacts and scratch spaces are one file system): the
+# library opened is then the file itself in this directory, so a GPU library's RUNPATH $ORIGIN is this directory
+# whatever the loader does with symbolic links; a symbolic link otherwise (another file system, a session temporary
+# directory). No copy: the libraries are large and read only.
 function _link_files!(dst::String, src::String)
     for f in readdir(src)
         s, d = joinpath(src, f), joinpath(dst, f)
@@ -467,7 +474,11 @@ function _link_files!(dst::String, src::String)
             isdir(d) || mkpath(d)
             _link_files!(d, s)
         elseif !ispath(d) && !islink(d)
-            symlink(s, d)
+            try
+                Base.Filesystem.hardlink(s, d)
+            catch
+                symlink(s, d)
+            end
         end
     end
     return nothing
