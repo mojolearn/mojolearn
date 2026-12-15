@@ -2229,7 +2229,9 @@ static int mc_word_known(const char *word) {
         /* lane core-forms: the core's whole answers (B1, B4, B8b, R13, R15) */
         "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm", "named_fit",
         /* generic input and output forms (mc_sparse_of, mc_value_tree, the dsts block of mc_method) */
-        "sparse", "tree", "dsts"};
+        "sparse", "tree", "dsts",
+        /* an output answered at all: mc_expect's read of the field by name is the whole check */
+        "answered"};
     for (size_t k = 0; word && k < sizeof known / sizeof known[0]; k++)
         if (!strcmp(word, known[k])) return 1;
     return 0;

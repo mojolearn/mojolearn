@@ -30,7 +30,11 @@ nothing) and writes:
                                            arrays as data, expectations; at most CASE_ELEMENTS_MAX elements a case;
                                            lane P3-W1B) or "owes_case", its oracle fixture as `source` (provenance,
                                            never a file a runner opens), the refusal the schema states, the unknown
-                                           keyword, the data outputs. (lane cases-one, 2026-12-10: the two JSON
+                                           keyword, the data outputs; then the default-settings cases, one per
+                                           public function and method (conformance_cases.py `default_records`,
+                                           each function output's presence at the defaults from
+                                           `default_presence`; capi/tests/default_cases_listed.json the operations
+                                           without one and why). (lane cases-one, 2026-12-10: the two JSON
                                            documents it was written from, capi/tests/conformance.json and
                                            function_conformance.json, are in-memory only: no file)
     (the manifest's "functions" array is written by tools/ops/gen_member_schema.py, which calls `load_functions`:
@@ -494,8 +498,8 @@ CASE_C_TYPES = {"F32": ("float", "%rf"), "F64": ("double", "%r"), "I32": ("int32
 CASE_DTYPE_PARTS = {"C64": 2, "C128": 2}
 
 
-def cases_from_texts(member_json_text, function_json_text):
-    """tools/ops/conformance_cases.py `cases_from_texts` (lane adapters-thin, Layer 3), loaded beside this file."""
+def conformance_cases():
+    """tools/ops/conformance_cases.py, loaded beside this file (once)."""
     found = sys.modules.get("conformance_cases")
     if found is None:
         spec = importlib.util.spec_from_file_location("conformance_cases",
@@ -503,7 +507,79 @@ def cases_from_texts(member_json_text, function_json_text):
         found = importlib.util.module_from_spec(spec)
         sys.modules["conformance_cases"] = found
         spec.loader.exec_module(found)
-    return found.cases_from_texts(member_json_text, function_json_text)
+    return found
+
+
+def cases_from_texts(member_json_text, function_json_text, defaults=None):
+    """tools/ops/conformance_cases.py `cases_from_texts` (lane adapters-thin, Layer 3); `defaults` (`default_presence`
+    by function path) adds the default-settings cases."""
+    return conformance_cases().cases_from_texts(member_json_text, function_json_text, defaults=defaults)
+
+
+def _default_words(p):
+    """The request ints a function param writes when the call leaves it at its default, as far as the schema states
+    them: {int index: value}. A truthy param its default's truth (1 / 0); an enum its default's spelling code; an
+    integer param (not read as a float) its default; a union left at None the words of its "none" form. Any other
+    param writes words this reading does not know (nothing)."""
+    d, kind_of = p.get("default"), p.get("type")
+    out = {}
+    pack = p.get("pack")
+    if isinstance(pack, dict) and len(pack) == 1:
+        kind, index = next(iter(pack.items()))
+        value = None
+        if kind_of == "truthy":
+            value = 1 if d else 0
+        elif kind_of == "enum" and isinstance(d, str) and isinstance(p.get("spellings"), dict):
+            value = p["spellings"].get(d)
+        elif kind_of == "number" and isinstance(d, bool):
+            value = int(d)
+        elif kind_of == "number" and isinstance(d, int) and not float_reading(p):
+            value = d
+        if kind in ("int", "word") and isinstance(index, int) and isinstance(value, int) \
+                and not isinstance(value, bool):
+            out[index] = value
+    if kind_of == "union" and d is None:
+        for form in p.get("forms") or []:
+            if isinstance(form, dict) and form.get("accept") == "none":
+                for key, value in (form.get("words") or {}).items():
+                    if str(key).isdigit() and isinstance(value, int) and not isinstance(value, bool):
+                        out.setdefault(int(key), value)
+                break
+    return out
+
+
+def default_presence(f):
+    """Each visible output of function `f` with every optional setting at its default (the default-settings cases,
+    tools/ops/conformance_cases.py `default_records`): {name: {"present": True / False / None, "param": the param whose
+    int its `when` reads, or None}}. An output without `when` or `entry_omits` is present; one whose `when` reads an
+    int a param writes at its default (`_default_words`) is present exactly when that int meets the condition (absent
+    when it does not, entry_omits or not); one the entry decides (entry_omits), or whose `when` reads an int no
+    default states (a shape symbol's, a param this reading does not know), is None: not checked."""
+    words, owner = {}, {}
+    for p in f.get("params") or []:
+        if not isinstance(p, dict):
+            continue
+        for index, value in _default_words(p).items():
+            if index not in words:
+                words[index], owner[index] = value, p.get("name")
+    dims = {next(iter(d.values())) for d in (f.get("dims") or {}).values() if isinstance(d, dict) and len(d) == 1}
+    out = {}
+    for o in f.get("outputs") or []:
+        if not isinstance(o, dict) or o.get("hidden"):
+            continue
+        when = o.get("when")
+        present, why = (None, "entry") if o.get("entry_omits") is True else (True, None)
+        param = None
+        if isinstance(when, dict):
+            index = when.get("int", when.get("word"))
+            value = words.get(index) if index not in dims else None
+            param = owner.get(index)
+            if value is None:
+                present, why = None, "unknown"
+            elif ("equals" in when and value != when["equals"]) or ("not" in when and value == when["not"]):
+                present, why = False, None
+        out[o["name"]] = {"present": present, "param": param, "why": why}
+    return out
 
 
 def member_schema():
@@ -3906,7 +3982,11 @@ def outputs_of(gen, functions, abi, digest, estimators=None):
         # lane adapters-thin (Layer 3): THE ONE CASE FILE every language's runner reads (tools/ops/conformance_cases.py),
         # from gen_member_schema.py's member conformance document and this generator's function document (lane
         # cases-one: both in memory; function_conformance.json is no file either)
-        out[LINE_CASES_OUT] = cases_from_texts(member_doc, function_doc)
+        # (2026-12-15) and the default-settings cases, one per public function and method (conformance_cases.py
+        # `default_records`): each function's outputs present or absent at its defaults, read from the schema here
+        out[LINE_CASES_OUT] = cases_from_texts(member_doc, function_doc,
+                                               defaults={f["_path"]: default_presence(f) for f in functions
+                                                         if "c_pending" not in f})
     return out
 
 
@@ -3924,6 +4004,21 @@ def main():
     drift = cli_problems(functions)
     for text in drift:
         print("CLI %s" % text)
+    # (2026-12-15) the default-settings cases: every public operation has one or a listed reason
+    # (capi/tests/default_cases_listed.json); the problems fail the run (the files are written all the same, so the
+    # cases that were made can be replayed)
+    report = conformance_cases().DEFAULT_REPORT
+    for text in report.get("lines", ()):
+        print("gen_function_schema: %s" % text)
+    for text in report.get("not_made", ()):
+        print("gen_function_schema: construction not made: %s" % text)
+    for kind in ("functions", "methods"):
+        for op, mark in sorted((report.get("ops") or {}).get(kind, {}).items()):
+            if mark[0] == "listed":
+                print("gen_function_schema: listed %s %s: %s" % (kind[:-1], op, mark[1]))
+    for text in report.get("problems", ()):
+        print(text)
+    drift = drift + list(report.get("problems", ()))
     differ = 0
     for path, text in outputs.items():
         old = path.read_text() if path.exists() else None
@@ -3945,8 +4040,8 @@ def main():
         else:
             path.unlink()
             print("gen_function_schema: removed %s (no unit of tools/ops/capi_units.json)" % path.relative_to(SRC))
-    print("gen_function_schema: %d functions, %d files differ, %d command-line problems" % (len(functions), differ,
-                                                                                          len(drift)))
+    print("gen_function_schema: %d functions, %d files differ, %d command-line and default-case problems"
+          % (len(functions), differ, len(drift)))
     return 1 if differ or drift else 0
 
 
