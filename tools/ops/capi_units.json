@@ -179,7 +179,7 @@
    "note": "import formats, medimage, h5ad and single-cell (lane extras-into-core) function tables (round 3: from tools)"},
   {"unit": "nnrt", "root": "capi/split/unit_nnrt.mojo", "member_rows": [], "function_rows": [],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "STACK UNIT (round 3, sub-lane split-stack-nn): the autograd / training runtime's coarse entries (a whole fit, step loop, program run) for the neural and language units"},
+   "note": "STACK UNIT (round 3, sub-lane split-stack-nn): the autograd program / session runtime's coarse entries (the NnSession member entry, gradcheck, seal, nn2b2 import, HF catalog verification and model_verify tables; a whole SCVI fit or inference; the BatchSource seams). Cut into four units on 2026-12-15 (it alone took 814-938 s, the build's wall): nnseq, nnkern and nntrain below hold the rest of what it held"},
   {"unit": "linalg", "root": "capi/split/unit_linalg.mojo", "member_rows": [], "function_rows": [],
    "families": [], "kind_families": [], "words_families": [],
    "note": "STACK UNIT (round 3, sub-lane split-stack-linalg): x_decomp's coarse entries (a whole fit / transform / solve)"},
@@ -188,6 +188,15 @@
    "note": "STACK UNIT (round 3, sub-lane split-stack-prep): x_prep / metrics / x_metrics coarse entries; a unit of layering family prep with prepsel and metricsfn since lane layer-rest (2026-12-10)"},
   {"unit": "nbr", "root": "capi/split/unit_nbr.mojo", "member_rows": [], "function_rows": [],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "STACK UNIT (round 3, sub-lane split-stack-nbr): the neighbor search's coarse entries (an index build, a whole query)"}
+   "note": "STACK UNIT (round 3, sub-lane split-stack-nbr): the neighbor search's coarse entries (an index build, a whole query)"},
+  {"unit": "nnseq", "root": "capi/split/unit_nnseq.mojo", "member_rows": [], "function_rows": [],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "STACK UNIT (cut out of nnrt, 2026-12-15): the Sequential / CNN / RNN model table (its fits instantiate autograd/model.mojo model_fit, the largest generic nnrt held) and a GPU column's x_sequence member device store"},
+  {"unit": "nnkern", "root": "capi/split/unit_nnkern.mojo", "member_rows": [], "function_rows": [],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "STACK UNIT (cut out of nnrt, 2026-12-15): the x_sequence glue, x_cnn and mamba state tables (no model fit, no program fit in their closures)"},
+  {"unit": "nntrain", "root": "capi/split/unit_nntrain.mojo", "member_rows": [], "function_rows": [],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "STACK UNIT (cut out of nnrt, 2026-12-15): the byte-LM sessions, trainer, glue and cooperative schedule (its cell and release), the training primitives, the optimizers and the nn2b function table"}
  ]
 }
