@@ -261,6 +261,7 @@ from core.member_abi import (
     MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_CAN_TRANSFORM, MEMBER_OP_TRANSFORM, MEMBER_FIT_OPTIONS,
     MEMBER_READS_Y_GIVEN, MEMBER_HOME_HOST, MEMBER_CAN_STEPS, MEMBER_CAN_ROW_INDEX, MEMBER_X_UNTESTED,
     MEMBER_Y_UNTESTED, MEMBER_Y_COLUMNS, member_publish, member_call_from_spans, member_unsupported,
+    MEMBER_BLOCK_FEATURE_IMPORTANCES,  # a batched Bagging's estimators_ assignment (`_set_bag_batched`)
 )
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GP, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES,
@@ -321,7 +322,7 @@ from xtrees.trees_forest_run import forest_export_counts
 # lane untangle3: the forest member's head and slot-count words from their homes (core / the forest member's words
 # leaf), not the forest member's run
 from core.member_admit_words import FM_HEAD
-from ensemble.forest_member_flags import FM_WORD_SLOTS, FM_FLAG_TREE_IMPORTANCE
+from ensemble.forest_member_flags import FM_WORD_SLOTS, FM_FLAG_TREE_IMPORTANCE, FM_BLOCK_TREE_IMPORTANCES
 from ensemble.forest_config_run import (
     FOREST_RF_SLOT_BINS, FOREST_RF_SLOT_MAX_SAMPLES, ForestConfig, forest_target_need, forest_target_check,
     FOREST_TARGET_ANY, FOREST_TARGET_POISSON,
@@ -9292,21 +9293,21 @@ def _set_bag_estimators(slot: _SlotPtr, call: _CallPtr) raises:
     every copy succeeded the old member states are freed and replaced, so a refusal leaves the bag as it was. The
     given handles stay the caller's (read, never kept). The members' draws (rows, features, held classes) are kept: a
     member replaced is read on its drawn features, as scikit-learn reads `estimators_features_` beside
-    `estimators_`. Refused: an unfitted bag; THE BATCHED ROUTE (its one forest, as estimators_' read refuses); a
-    count other than the members'; a handle of another family than its member's. Once per assignment."""
+    `estimators_`. THE BATCHED ROUTE (its one forest holds every member tree) builds a new forest from the given
+    trees (`_set_bag_batched`). Refused: an unfitted bag; a count other than the members'; a handle of another family
+    than its member's. Once per assignment."""
     _fitted(slot)
     var name = _name(slot[].kind)
     if not _bag_kind(slot[].kind):
         raise Error("AttributeError: '" + name + "' object has no attribute setter 'estimators_'")
-    if slot[].batched:
-        raise Error("NotImplementedError: mojolearn core C API: " + name + ".estimators_ of THE BATCHED ROUTE is not "
-            + "set yet (its one forest holds every member tree); bootstrap_features=True or a max_features below 1.0 "
-            + "fits the members one by one")
     if call[].value_count < 1 or call[].values == 0:
         raise Error("TypeError: " + name + ".estimators_ must be a list of fitted estimators")
     ref v = MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=call[].values)[]
     if v.kind != SCHEMA_VALUE_ESTIMATOR_LIST and v.kind != SCHEMA_VALUE_ESTIMATOR:
         raise Error("TypeError: " + name + ".estimators_ must be a list of fitted estimators")
+    if slot[].batched:
+        _set_bag_batched(slot, v.handles, name)
+        return
     var count = len(slot[].states)
     if len(v.handles) != count:
         raise Error("ValueError: " + name + ".estimators_ must hold " + String(count) + " estimators (one per "
@@ -9343,6 +9344,162 @@ def _set_bag_estimators(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].states[u] = fresh[u]
         if u < len(slot[].state_words):
             slot[].state_words[u] = Int64(fresh[u])
+
+
+def _forest_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
+    """Block `block` (by name) of a fitted forest-member state: a view of its own words, valid until its next fit,
+    import or free."""
+    var view = MemberCall(plan.route, state)
+    view.block = block
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, view)
+    if view.dst.rows > 1 and (view.dst.stride != view.dst.cols or view.dst.offset != 0):
+        raise Error("RuntimeError: mojolearn core C API: forest block " + String(block) + " is not a dense row-major "
+            + "view")
+    return view.dst
+
+
+def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
+    """`estimators_ = value` on THE BATCHED ROUTE: the bag's ONE forest (RF layout) is rebuilt from the given fitted
+    decision trees, the inverse of the read (ensemble/meta_admit_result.mojo `_batched_trees`, which slices the
+    forest into one tree state per member): each tree's five model arrays are appended in order (its offsets moved
+    by the nodes before it; colid, quesval, left_child and the leaves copied as they are: the child numbers are
+    tree-local in both forms) and the forest's own scalars kept with the tree and node counts of the new arrays (and
+    the RF metadata's tree count), then imported into a NEW forest state of the bag's forest plan, which replaces the
+    old one only when the import succeeded (a refusal leaves the bag as it was). The trees' own
+    feature_importances_ become the forest's per-tree importances when every given tree holds them (what the next
+    estimators_ read hands back); the forest's summed importances and fit loop are not kept (an imported forest's
+    form; a Bagging answers neither). The draws (`estimators_samples_`, the forest's replayed row draw) are kept, as
+    scikit-learn keeps `_seeds` beside an assigned `estimators_`. Refused: a count other than the forest's trees; a
+    handle that is not a decision tree of the bag's base kind in the RF layout (splitter='best'); a tree fitted on
+    another feature count, output width or class count. Once per assignment, on the host: a setter, never inside a
+    fit or predict (serial by nature: one export of each given tree, then one import)."""
+    if len(slot[].states) < 1 or slot[].states[0] == 0 or len(slot[].plans) < 1 or len(slot[].base_plans) < 1:
+        raise Error("RuntimeError: mojolearn core C API: the " + name + " holds no fitted batched forest")
+    ref plan = slot[].plans[0]
+    var forest = slot[].states[0]
+    var own = _forest_view(plan, forest, MEMBER_BLOCK_SCALARS)
+    var n_scalars = own.rows * own.cols
+    if n_scalars < 6:
+        raise Error("RuntimeError: mojolearn core C API: the batched forest's scalars block is short")
+    var sc = _F64P(unsafe_from_address=own.data)
+    var scalars = List[Float64](capacity=n_scalars)
+    for k in range(n_scalars):  # small-loop(the forest's scalars and metadata words)
+        scalars.append(sc[k])
+    var trees = Int(scalars[1])
+    var features = Int(scalars[0])
+    var outputs = Int(scalars[3])
+    var classes = Int(scalars[4])
+    if len(handles) != trees:
+        raise Error("ValueError: " + name + ".estimators_ must hold " + String(trees) + " estimators (one per "
+            + "member), got " + String(len(handles)))
+    ref base = slot[].base_plans[0]
+    # admission before any copy: every handle live, a decision tree of the base's kind in the RF layout (word 1 = 0:
+    # a splitter='random' tree holds the ExtraTrees layout, ensemble/forest_member_run.mojo `state.et`), one tree, and
+    # the forest's feature count, output width and class count
+    var nodes = 0
+    var imp_all = True
+    for u in range(trees):  # driver-loop: over the member trees (their given handles, read)
+        var given = member_state_find(Int(handles[u]))
+        if (given[].plan.family != MEMBER_FAMILY_TREE or given[].plan.family != base.family
+                or given[].plan.kind != base.kind or len(given[].plan.params) < 2 or given[].plan.params[1] != 0.0):
+            raise Error("TypeError: " + name + ".estimators_[" + String(u) + "] is not a decision tree of its "
+                + "member's kind (splitter='best')")
+        var ts = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_SCALARS)
+        if ts.rows * ts.cols < 6:
+            raise Error("RuntimeError: mojolearn core C API: " + name + ".estimators_[" + String(u) + "] has a short "
+                + "scalars block")
+        var tw = _F64P(unsafe_from_address=ts.data)
+        if Int(tw[1]) != 1 or Int(tw[0]) != features or Int(tw[3]) != outputs or Int(tw[4]) != classes:
+            raise Error("ValueError: " + name + ".estimators_[" + String(u) + "] was fitted on " + String(Int(tw[0]))
+                + " features with " + String(Int(tw[4])) + " classes and " + String(Int(tw[3])) + " outputs; its "
+                + "member reads " + String(features) + " features with " + String(classes) + " classes and "
+                + String(outputs) + " outputs")
+        nodes += Int(tw[2])
+        if imp_all:
+            try:
+                var ti = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
+                imp_all = ti.rows * ti.cols == features
+            except:
+                imp_all = False
+    var offsets = List[Int32](capacity=trees + 1)
+    var colid = List[Int32](capacity=nodes)
+    var quesval = List[Float32](capacity=nodes)
+    var left = List[Int32](capacity=nodes)
+    var leaves = List[Float32](capacity=nodes * outputs)
+    var tree_imp = List[Float32]()
+    if imp_all:
+        tree_imp = List[Float32](capacity=trees * features)
+    offsets.append(Int32(0))
+    for u in range(trees):  # driver-loop: over the member trees (one append of each tree's arrays)
+        var given = member_state_find(Int(handles[u]))
+        var count = Int(_F64P(unsafe_from_address=_forest_view(given[].plan, given[].state, MEMBER_BLOCK_SCALARS).data)[2])
+        var t_off = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY)
+        var t_col = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 1)
+        var t_val = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 2)
+        var t_left = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 3)
+        var t_leaf = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FAMILY + 4)
+        if (t_off.rows * t_off.cols != 2 or Int(_I32P(unsafe_from_address=t_off.data)[1]) != count
+                or t_col.rows * t_col.cols != count or t_val.rows * t_val.cols != count
+                or t_left.rows * t_left.cols != count or t_leaf.rows * t_leaf.cols != count * outputs):
+            raise Error("RuntimeError: mojolearn core C API: " + name + ".estimators_[" + String(u) + "]'s model "
+                + "arrays do not match its node count")
+        var pc = _I32P(unsafe_from_address=t_col.data)
+        var pv = _F32P(unsafe_from_address=t_val.data)
+        var pl = _I32P(unsafe_from_address=t_left.data)
+        for i in range(count):  # small-loop(one tree's nodes: a copy, once per assignment)
+            colid.append(pc[i])
+            quesval.append(pv[i])
+            left.append(pl[i])
+        var pf = _F32P(unsafe_from_address=t_leaf.data)
+        for i in range(count * outputs):  # small-loop(one tree's leaves: a copy, once per assignment)
+            leaves.append(pf[i])
+        offsets.append(offsets[u] + Int32(count))
+        if imp_all:
+            var t_imp = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
+            var pi = _F32P(unsafe_from_address=t_imp.data)
+            for j in range(features):  # small-loop(one tree's feature importances)
+                tree_imp.append(pi[j])
+    scalars[2] = Float64(nodes)
+    if Int(scalars[5]) >= 1 and n_scalars > 6:
+        scalars[6] = Float64(trees)  # the RF metadata's tree count (ensemble/forest_member_run.mojo `_scalars`)
+    var parts = List[MemberMatrix](capacity=7)
+    parts.append(MemberMatrix(Int(offsets.unsafe_ptr()), 1, trees + 1, MEMBER_I32))
+    parts.append(MemberMatrix(Int(colid.unsafe_ptr()), 1, nodes, MEMBER_I32))
+    parts.append(MemberMatrix(Int(quesval.unsafe_ptr()), 1, nodes, MEMBER_F32))
+    parts.append(MemberMatrix(Int(left.unsafe_ptr()), 1, nodes, MEMBER_I32))
+    parts.append(MemberMatrix(Int(leaves.unsafe_ptr()), nodes, outputs, MEMBER_F32))
+    var names: List[Int] = [MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_FAMILY + 1, MEMBER_BLOCK_FAMILY + 2,
+                            MEMBER_BLOCK_FAMILY + 3, MEMBER_BLOCK_FAMILY + 4]
+    if imp_all:
+        # after block 0, which clears them (ensemble/forest_member_run.mojo `_import`)
+        parts.append(MemberMatrix(Int(tree_imp.unsafe_ptr()), trees, features, MEMBER_F32))
+        names.append(FM_BLOCK_TREE_IMPORTANCES)
+    parts.append(MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64))
+    names.append(MEMBER_BLOCK_SCALARS)
+    var made = member_new(plan)
+    try:
+        for b in range(len(parts)):  # small-loop(the forest's blocks: the model arrays, the importances, the scalars)
+            var into = MemberCall(plan.route, made.state)
+            into.block = names[b]
+            into.flags = MEMBER_IMPORT_DONE if b == len(parts) - 1 else 0
+            into.classes = slot[].classes
+            into.x = parts[b]
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, into)
+    except error:
+        member_free(plan, made)
+        raise error^
+    _ = len(offsets)  # read by the IMPORT through `parts`: alive past it
+    _ = len(colid)
+    _ = len(quesval)
+    _ = len(left)
+    _ = len(leaves)
+    _ = len(tree_imp)
+    _ = len(scalars)
+    var old = MemberCall(plan.route, forest)
+    member_free(plan, old)
+    slot[].states[0] = made.state
+    if len(slot[].state_words) > 0:
+        slot[].state_words[0] = Int64(made.state)
 
 
 def _operate_gathered(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
