@@ -3,12 +3,13 @@
 # tools/ops/install_checks.sh -- THE INSTALL CHECK OF EVERY LANGUAGE, once at the release (AGENTS.md part 2 "One install
 # check per language at the release"; the publish gate, tools/ops/verdict_table.py install_gate, wants its rows).
 #
-#   INSTALL_DIST=<the release's Linux dist/> MOJOLEARN_RESULTS_DIR=<dir> bash tools/ops/install_checks.sh [lang,lang]
+#   INSTALL_DIST=<the release's Linux dist/> [INSTALL_NATIVE=<its native/>] MOJOLEARN_RESULTS_DIR=<dir> \
+#       bash tools/ops/install_checks.sh [lang,lang]
 #
 # Run from the checkout of the release's commit (its adapters' sources and the programs below are read from it). For
 # each language: what a user does to install the released package for that language, into a FRESH directory of this
 # run, then the language's own small program, kept beside its adapter, from the INSTALLED package, over the REAL core
-# library of the release's core wheel (never the stand-in): KMeans, 2 clusters, seed 0, the same 6 rows in every
+# library of the release (never the stand-in): KMeans, 2 clusters, seed 0, the same 6 rows in every
 # program. A program passes when it exits 0, printed the library's version, vendor and schema hash
 # (runtime_report: the `INSTALL_CHECK report` line) and its column (`INSTALL_CHECK column`), and predicted one label
 # per row (`INSTALL_CHECK rows 6`). The fit is the same everywhere only so it is one thing to maintain: nothing
