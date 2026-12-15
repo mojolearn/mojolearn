@@ -2881,12 +2881,15 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                     return 0
             if known[].mo.multi():
                 # THE MULTI-OUTPUT CLASSIFIER (lane trees-multioutput): predict int32 codes rows x n_outputs,
-                # predict_proba float32 rows x the counts' sum. One compare for every other state
+                # predict_proba rows x the counts' sum, float64 for ExtraTrees as its one-output probabilities (below)
+                # and float32 for the random forest. It answered float32 for both, so an ExtraTreesClassifier fit on
+                # two outputs answered float32 parts its schema declares float64 (identity.trees-multi.et-proba). One
+                # compare for every other state
                 call[].out_cols = known[].mo.proba_cols() if proba else known[].mo.n_outputs
                 if call[].flags == MEMBER_OP_PREDICT:
                     call[].out_dtype = MEMBER_I32
                 elif proba:
-                    call[].out_dtype = MEMBER_F32
+                    call[].out_dtype = MEMBER_F64 if et_layout else MEMBER_F32
                 return 0
             if not known[].classifier and known[].outputs > 1 and call[].flags == MEMBER_OP_PREDICT:
                 # THE MULTI-OUTPUT REGRESSOR (lane trees-multi2): predict float32 rows x targets (its leaf width)
@@ -2911,7 +2914,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                 if call[].flags == MEMBER_OP_PREDICT:
                     call[].out_dtype = MEMBER_I32
                 elif proba:
-                    call[].out_dtype = MEMBER_F32
+                    call[].out_dtype = MEMBER_F64 if et_layout else MEMBER_F32  # (as with a state, above)
                 return 0
             if not classifier and call[].y.cols > 1 and call[].flags == MEMBER_OP_PREDICT:
                 # THE 2-D y of a regressor with no state (lane trees-multi2): one value per target
