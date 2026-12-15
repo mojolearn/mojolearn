@@ -786,7 +786,7 @@ run)
     # a linked check (header) loads the job's library and the Mojo runtime beside it: both named first, as the
     # adapters' runs name them (src/mojo_api/LINKING.md); its two rpaths are those directories (allowed below)
     link_env "$column"
-    export LD_LIBRARY_PATH="$LNK_DIR:$LNK_RT:$LD_LIBRARY_PATH"
+    export LD_LIBRARY_PATH="$LNK_DIR:$LNK_RT${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     # THAT HOLDS ONLY FOR DT_RUNPATH (rel-fix-1, review of 3423ae229e..8f0d9a9642 item 6): the loader searches a
     # DT_RPATH BEFORE LD_LIBRARY_PATH, so a program linked with an RPATH would load the libraries of the checkout that
     # built it. `mojo build` writes a RUNPATH (measured for the bindings, tools/development_build.py group_fields), and

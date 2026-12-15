@@ -212,7 +212,15 @@ def api_header(data, manifest):
     schema_hash = int(manifest["schema_hash"])
     body[at[0]] = ("/* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; "
                    "capi/mojolearn_api.json \"schema_hash\") */\n#define MOJOLEARN_SCHEMA_HASH %dLL" % schema_hash)
-    return API_HEAD + "\n" + "\n".join(body)
+    # The core header's opening comment goes on after its GENERATED lines (" *" lines up to its own closing mark):
+    # this file's head then stays open and that comment closes it. Closing the head first left those lines outside
+    # any comment (the first R CMD check: "a type specifier is required for all declarations").
+    head_text = API_HEAD
+    if body and body[0].lstrip().startswith("*"):
+        if not API_HEAD.endswith(" */"):
+            raise ValueError("r_glue: API_HEAD no longer ends with its closing mark")
+        head_text = API_HEAD[:-len(" */")]
+    return head_text + "\n" + "\n".join(body)
 
 
 def core_functions(data, template):

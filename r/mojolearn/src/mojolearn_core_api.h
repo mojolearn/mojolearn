@@ -5,7 +5,7 @@
  * The constants and types of mojolearn_core.h, without its function declarations: the glue calls the core's functions
  * through the table it makes at load (src/mojolearn_glue.c, ml_bind), so the package compiles without the core's
  * header and links no Mojolearn library. MOJOLEARN_SCHEMA_HASH is the manifest's (mojolearn_estimators.h carries the
- * same number). */
+ * same number).
  *
  * mojolearn_core.h: THE FLAT C API OF THE MOJOLEARN CORE (lane CAPI, 2026-12-05).
  *
