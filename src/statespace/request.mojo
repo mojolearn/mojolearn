@@ -23,6 +23,9 @@ comptime SS_OP_SMOOTH = 2
 comptime SS_OP_LOGLIK = 3
 comptime SS_OP_INFO = 4
 comptime SS_OP_UC_FIT = 5
+#: the structural model's out-of-sample forecasts (statespace/structural.mojo `uc_forecast_one`): `x` the last filtered
+#: state of each series (nf x n), `nt` the steps ahead, `out_mean` the forecasts (nf x steps)
+comptime SS_OP_UC_FORECAST = 6
 
 # kinds of model
 comptime SS_KIND_LINEAR = 0
@@ -202,6 +205,8 @@ struct KalmanRequest(Copyable, Movable):
     var uc_period: Int  # the seasonal period (0: none)
     var uc_maxiter: Int  # Nelder-Mead iterations at most
     var out_extra: Int  # structural model: (B, n_params + 4) words: the variances, llf, aic, bic, nobs used
+    # structural fit: (B, T) one-step-ahead predictions of the observations (0: not asked; the fit writes none)
+    var out_pred: Int
 
     def __init__(out self):
         self.op = 0
@@ -250,9 +255,10 @@ struct KalmanRequest(Copyable, Movable):
         self.uc_period = 0
         self.uc_maxiter = 0
         self.out_extra = 0
+        self.out_pred = 0
 
 
-comptime SS_REQUEST_WORDS = 46
+comptime SS_REQUEST_WORDS = 47
 
 
 def f32_bits(v: Float32) -> Int:
@@ -271,6 +277,7 @@ def ss_request_words(r: KalmanRequest) -> List[Int64]:
         r.bo, r.bo_per, r.dof, r.dof_per, r.x0, r.x0_per, r.p0, r.p0_per, r.info0, r.iv0, r.iv0_per, r.im0,
         r.im0_per, r.out_mean, r.out_cov, r.out_ll, r.out_status, r.tmodel, r.omodel, r.sqrt_form, r.p_dt,
         r.p_sx, r.p_sy, r.p_alpha, r.p_beta, r.p_kappa, r.uc_flags, r.uc_period, r.uc_maxiter, r.out_extra,
+        r.out_pred,
     ]
     for i in range(len(vals)):  # driver-loop: over the request's fields
         w.append(Int64(vals[i]))
@@ -330,6 +337,7 @@ def ss_request_read(address: Int, count: Int) raises -> KalmanRequest:
     r.uc_period = Int(p[43])
     r.uc_maxiter = Int(p[44])
     r.out_extra = Int(p[45])
+    r.out_pred = Int(p[46])
     if r.nb != 4 and r.nb != 8 and r.nb != 16:
         raise Error("RuntimeError: state-space request: dimension bucket " + String(r.nb))
     return r^

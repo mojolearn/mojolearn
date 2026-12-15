@@ -257,17 +257,57 @@ def _row_set(dst: SP, src: SP, k: Int):
 
 
 @always_inline
+def _uc_observe[W: Int](v: SP, n: Int, xs: SP) -> Float32:
+    """The predicted observation h' x + d of the state at xs (h at v, the zero observation offset d at v + 2 n + 1,
+    `_uc_static`'s layout): the filter's own form of it (statespace/kalman.mojo `_kf_filter_body`'s innovation,
+    sadd(tdot(h, x), d)), so a prediction is the word the filter subtracted from the observation."""
+    return sadd(tdot[W](v, 1, xs, 1, n), sload(v + 2 * n + 1, 0))
+
+
+@always_inline
+def uc_forecast_one[W: Int](b: Int, steps: Int, n: Int, nb: Int, flags: Int, period: Int, xs: SP, out: SP,
+                            ws: SP) -> Int32:
+    """THE OUT-OF-SAMPLE FORECASTS of series b (statsmodels' UnobservedComponentsResults.forecast and the part of
+    predict past the sample): from its last filtered state (xs + b n: the smoothed state at the last step, which the
+    smoother leaves as the filter wrote it), `steps` predictions of the state by the transition (the filter's own
+    predict step, x <- F x + 0) and of the observation (`_uc_observe`), to out + b steps. The irregular-only model's
+    state does nothing (design 0): every forecast is 0, as statsmodels'. Returns 0."""
+    var o = out + b * steps
+    if (flags & SS_UC_LEVEL) == 0:
+        for s in range(steps):  # the steps ahead of the irregular-only model (design 0)
+            o[s] = Float32(0.0)
+        return Int32(0)
+    var f = wmat(ws, nb, W_UF)
+    var v = wmat(ws, nb, W_UV)
+    _uc_static(flags, period, n, f, v)
+    var bo = v + n + 1
+    var xf = wvec(ws, nb, V_XF)
+    var xp = wvec(ws, nb, V_XP)
+    copy_words(xf, xs + b * n, n)
+    for s in range(steps):  # the steps ahead (serial by nature: each reads the previous state)
+        for i in range(n):
+            xp[i] = sadd(tdot[W](f + i * n, 1, xf, 1, n), sload(bo, i))
+        o[s] = _uc_observe[W](v, n, xp)
+        copy_words(xf, xp, n)
+    return Int32(0)
+
+
+@always_inline
 def uc_fit_one[W: Int](
     b: Int, nt: Int, n: Int, nb: Int, flags: Int, period: Int, maxiter: Int, x: SP, start: SP, has_start: Int,
-    smean: SP, scov: SP, pm: SP, pc: SP, llt: SP, out_mean: SP, out_cov: SP, extra: SP, ws: SP,
+    smean: SP, scov: SP, pm: SP, pc: SP, llt: SP, out_mean: SP, out_cov: SP, extra: SP, out_pred: SP, keep_pred: Int,
+    ws: SP,
 ) -> Int32:
     """Fit series b (module docstring). Writes extra (k + UC_EXTRA words: the variances, llf, aic, bic, nobs used,
     iterations, converged), the smoothed states (n, nt) to out_mean and covariances (n, n, nt) to out_cov, through
-    the scratch smean (nt, n), scov (nt, n, n), pm, pc and the terms row llt. Returns 0, or the status word
-    (SS_ST_UC_FAILED when no variances give a likelihood; the smoother's refusal)."""
+    the scratch smean (nt, n), scov (nt, n, n), pm, pc and the terms row llt; with keep_pred, the one-step-ahead
+    predictions of the observations (nt) to out_pred + b nt (statsmodels' in-sample predict: the predicted
+    observation of each step's predicted state, read from the filter's predicted means before the smoother). Returns
+    0, or the status word (SS_ST_UC_FAILED when no variances give a likelihood; the smoother's refusal)."""
     if (flags & SS_UC_LEVEL) == 0:
         # (2026-12-15) statsmodels' default model, the irregular component alone: one flag test per series fit
-        return _uc_irregular_one[W](b, nt, n, nb, x, smean, scov, pm, pc, llt, out_mean, out_cov, extra, ws)
+        return _uc_irregular_one[W](b, nt, n, nb, x, smean, scov, pm, pc, llt, out_mean, out_cov, extra, out_pred,
+                                    keep_pred, ws)
     var k = uc_params(flags, period)
     var y = x + b * nt
     var lt = llt + b * nt
@@ -418,6 +458,13 @@ def uc_fit_one[W: Int](
     )
     if st != Int32(0):
         return st
+    if keep_pred != 0:
+        # the one-step-ahead predictions: the filter's predicted means (pm, B x T x n; the smoother below reads them
+        # and writes none) through the observation. One dot per step
+        var pmb = pm + b * nt * n
+        var pr = out_pred + b * nt
+        for t in range(nt):  # the steps' predicted observations (independent: one dot each)
+            pr[t] = _uc_observe[W](v, n, pmb + t * n)
     st = kf_smooth_one[W](b, nt, n, nb, f, 0, q, 0, smean, scov, pm, pc, ws)
     if st != Int32(0):
         return st
@@ -436,7 +483,7 @@ def uc_fit_one[W: Int](
 @always_inline
 def _uc_irregular_one[W: Int](
     b: Int, nt: Int, n: Int, nb: Int, x: SP, smean: SP, scov: SP, pm: SP, pc: SP, llt: SP, out_mean: SP,
-    out_cov: SP, extra: SP, ws: SP,
+    out_cov: SP, extra: SP, out_pred: SP, keep_pred: Int, ws: SP,
 ) -> Int32:
     """THE IRREGULAR-ONLY MODEL, y_t = e_t, e ~ N(0, s2_irregular): statsmodels' UnobservedComponents at its defaults
     (level, trend, seasonal off: "Specified model does not contain a stochastic element; irregular component added"),
@@ -486,4 +533,10 @@ def _uc_irregular_one[W: Int](
     for t in range(nt):  # the smoothed state's steps (one state)
         om[t] = Float32(0.0)
         oc[t] = Float32(0.0)
+    if keep_pred != 0:
+        # the one-step-ahead predictions: the state is never observed (design 0), so every prediction is 0, as
+        # statsmodels' predict of this model
+        var pr = out_pred + b * nt
+        for t in range(nt):  # the steps' predictions
+            pr[t] = Float32(0.0)
     return Int32(0)
