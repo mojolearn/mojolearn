@@ -626,3 +626,72 @@ def test_default_cases_report_an_operation_with_neither_a_case_nor_a_reason():
     assert "DEFAULT-CASE function m.reads: no default-settings case" in problems
     assert "DEFAULT-CASE method Layer.forward: no default-settings case" in problems
     assert "DEFAULT-CASE listed function m.gone is no public function" in problems
+
+
+# ---- the answer forms the core lays out (the fifth replay's rules), each read from the schema's own marks
+
+
+CALL0 = {"values": [], "arrays": []}
+
+
+def test_an_answer_pair_is_read_as_0_and_1_name():
+    m = {"name": "dropout", "answer_pair": {"first": "values", "dict": ["seed"]},
+         "outputs": [{"name": "values", "kind": "data", "dtype": "F32"},
+                     {"name": "seed", "kind": "data", "dtype": "I64", "rank": 0}]}
+    out, undecided, _ = cc._method_expects(m, CALL0, {})
+    assert [x["of"] for x in out] == ["0", "1.seed"]
+    assert undecided == []
+
+
+def test_a_nested_result_and_a_ragged_answer_are_named_by_the_data():
+    nested = {"name": "summary", "nested_result": "__",
+              "outputs": [{"name": "x__mean", "kind": "data", "dtype": "F64"}]}
+    out, undecided, _ = cc._method_expects(nested, CALL0, {})
+    assert out == [] and undecided == ["entry"]
+    ragged = {"name": "inverse_transform", "python_ragged_output": {"values": "labels", "counts": "counts"},
+              "outputs": [{"name": "labels", "kind": "data", "dtype": "I32"},
+                          {"name": "counts", "kind": "data", "dtype": "I64"}]}
+    out, undecided, _ = cc._method_expects(ragged, CALL0, {})
+    assert out == [] and undecided == ["form", "form"]
+
+
+def test_of_two_forms_of_one_output_only_the_one_whose_when_holds_is_read():
+    m = {"name": "get_elbo", "params": [{"name": "return_mean", "default": True}],
+         "outputs": [{"name": "elbo", "kind": "scalar", "dtype": "F64", "when": {"param": "return_mean", "truthy": True}},
+                     {"name": "elbo", "kind": "data", "dtype": "F32",
+                      "when": {"param": "return_mean", "truthy": False}}]}
+    out, _, _ = cc._method_expects(m, CALL0, {})
+    assert out == [{"of": "elbo", "finite": True}]  # (never stated absent: the scalar form answers it)
+
+
+def test_an_output_that_may_be_none_states_no_dtype_and_a_nonfinite_one_no_finiteness():
+    x = cc._output_expect({"name": "total_steps", "kind": "data", "dtype": "I64", "rank": 0, "may_be_none": True},
+                          {}, function=False)
+    assert x == {"of": "total_steps", "answered": True}
+    x = cc._output_expect({"name": "distances", "kind": "array", "dtype": "F32", "nonfinite": True}, {},
+                          function=False)
+    assert "finite" not in x
+
+
+def test_an_admit_method_s_one_int_output_is_the_value_word():
+    m = {"name": "contains", "call": "admit", "outputs": [{"name": "found", "kind": "int", "dtype": "I64"}]}
+    out, _ = cc._case_reading(m, [{"of": "found", "answered": True}], [])
+    assert out == [{"of": "value", "answered": True}]
+
+
+def test_a_function_s_verify_form_is_a_source_unless_it_holds_a_verify_placeholder():
+    f = {"path": "m.f", "params": [], "arrays": [{"name": "x", "role": "x"}]}
+    form = {"function": "m.f", "verify": {"arrays": [{"key": "x", "dtype": "F32", "rows": 1, "cols": 0,
+                                                       "data": [1.0]}]}}
+    made = cc._from_verify_form(form, f)
+    assert made is not None and made[0][-1]["arrays"][0]["key"] == "x"
+    held = copy.deepcopy(form)
+    held["verify"]["values"] = [{"key": "path", "kind": "str", "text": "{verify_dir}/a.json"}]
+    assert cc._from_verify_form(held, f) is None
+
+
+def test_a_set_method_takes_its_state_s_own_attribute_of_the_array_s_name():
+    state = cc._State("$s", "Layer", {"attributes": [{"name": "weight_"}]})
+    m = {"name": "set_weights", "arrays": [{"name": "weight"}, {"name": "bias", "optional": True}]}
+    assert cc._setter_getters(state, m) == {"weight": "weight_"}
+    assert cc._setter_getters(state, dict(m, name="load")) == {}
