@@ -77,13 +77,13 @@ def check_upstream_model(lib: String) raises:
     var m = pb_new(String("ImportedTreeModel"), kw)
     try:
         var fmt = pb_attr_texts(m, String("format_"))
-        require(len(fmt) == 1 and fmt[0] == lib, lib + ": themodel was identified as "
+        require(len(fmt) == 1 and fmt[0] == lib, lib + ": the model was identified as "
                 + (fmt[0].copy() if len(fmt) > 0 else String("nothing")))
         var margin_kw = Kw()
         margin_kw.put_bool(String("output_margin"), True)
         var answer = pb_call_kw(m, String("predict"), x, 6, 1, margin_kw)
         require(len(answer) > 0, lib + ": predict answered nothing")
-        require(answer[0].dtype == MEMBER_F32, lib + ": themargins are not float32 (dtype word "
+        require(answer[0].dtype == MEMBER_F32, lib + ": the margins are not float32 (dtype word "
                 + String(answer[0].dtype) + ")")
         var got = f64s(answer[0])
         require(len(got) == 6, lib + ": predict answered " + String(len(got)) + " margins, not 6")
