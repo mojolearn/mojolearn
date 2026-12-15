@@ -28,7 +28,7 @@
  *      value into its TREE nodes, and a RESULT field into its Lean array (the RESULT is the core's and is freed here).
  *   4. errors: a nonzero return becomes an `IO.userError` holding the core's full text (it begins with the Python
  *      exception class: "ValueError: ..."), read at once on the calling thread; this file's own refusals begin with
- *      "mojolearn (Lean adapter): ". Warnings (a call's MOJOLEARN_NOTICED, a fit's notices, a RESULT's notices) are
+ *      "mojolearn (Lean 4 adapter): ". Warnings (a call's MOJOLEARN_NOTICED, a fit's notices, a RESULT's notices) are
  *      written to stderr as "mojolearn: <Category>: <text>" (Lean has no warning system).
  *   5. lifetime: the core owns a state; a Lean `Estimator` is an external object whose finalizer frees it exactly once
  *      (mojolearn_member_free) and drops the Lean arrays it lent to the core. The core library is never closed.
@@ -110,7 +110,7 @@
 #define ML_ERR_CAP 4096
 #define ML_SEP '\x1f'
 #define ML_NO_SLOT 0xFFFFFFFFu
-#define ML_ADAPTER "mojolearn (Lean adapter): "
+#define ML_ADAPTER "mojolearn (Lean 4 adapter): "
 
 _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojolearn_strided is 22 words");
 
@@ -381,10 +381,10 @@ static int ml_file(const char *path) {
 }
 
 static const char *ml_load_error(const char *why) {
-    return ml_fail("%s. Set MOJOLEARN_LIB_DIR (the directory of libmojolearn_core), MOJOLEARN_RUNTIME_LIB_DIR (the "
-                   "directory of libKGENCompilerRTShared and libAsyncRTMojoBindings, <repo>/.pixi/envs/default/lib) and, "
-                   "to choose a column or the fast mode yourself, MOJOLEARN_LIB_NAME (mojolearn_core_<target>_<identical|fast>); "
-                   "see lean/README.md", why);
+    return ml_fail("%s. The library is opened from MOJOLEARN_LIB_DIR when set, else from " MOJOLEARN_LEAN_LIB_DIR
+                   " (found when the package was built: build again after moving the library); MOJOLEARN_RUNTIME_LIB_DIR "
+                   "names the directory of libKGENCompilerRTShared and libAsyncRTMojoBindings when not beside it, and "
+                   "MOJOLEARN_LIB_NAME (mojolearn_core_<target>_<identical|fast>) another column; see the README", why);
 }
 
 /* (the library-name pattern `ml_valid_name` and its 256-byte cap are deleted: the selector refuses a name that is no
@@ -397,7 +397,7 @@ static const char *ml_load_locked(void) {
     if (g_lib != NULL) return NULL;
     const char *explicit_name = getenv("MOJOLEARN_LIB_NAME");
     const char *libdir = getenv("MOJOLEARN_LIB_DIR");
-    if (libdir == NULL || libdir[0] == '\0') return ml_load_error("MOJOLEARN_LIB_DIR is not set");
+    if (libdir == NULL || libdir[0] == '\0') libdir = MOJOLEARN_LEAN_LIB_DIR; /* found at build: lean/lakefile.lean */
     /* WHICH LIBRARY: adapters/select/mojolearn_select.c, the one place the rule lives for every adapter (an explicit
      * MOJOLEARN_LIB_NAME wins; else the installed identical GPU library whose device is present; else the CPU
      * library; else an error), through libmojolearn_select in the library directory */
@@ -462,7 +462,7 @@ static const char *ml_load_locked(void) {
 #undef ML_RESOLVE
     int64_t abi = ml_core_abi_version();
     if (abi != MOJOLEARN_CORE_ABI_VERSION) {
-        return ml_fail("%s has C interface version %lld but the Lean adapter was built against version %d: rebuild "
+        return ml_fail("%s has C interface version %lld but the Lean 4 adapter was built against version %d: rebuild "
                        "it (lake build) against the header of the library it loads", path, (long long)abi,
                        MOJOLEARN_CORE_ABI_VERSION);
     }

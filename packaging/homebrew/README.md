@@ -5,7 +5,7 @@ brew install mojolearn/tap/mojolearn
 ```
 
 This installs Mojolearn's C library and its headers: on macOS (Apple silicon) the CPU and Metal libraries, on Linux
-(x86-64) the CPU library. Programs in C, C++, Rust, Go, Julia, R, Lean and Mojo use it without Python. In `identical`
+(x86-64) the CPU library. Programs in C, C++, Rust, Go, Julia, R, Lean 4 and Mojo use it without Python. In `identical`
 mode Mojolearn returns the same bits on Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs.
 
 Compile and link a C program:

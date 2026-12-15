@@ -43,7 +43,11 @@
 #           and predicts with the library it installed
 #   matlab  a copy of matlab/mojolearn, `build_mojolearn` there (GNU Octave; MATLAB where `matlab` is on the PATH);
 #           matlab/install_check/install_check.m
-#   lean    a fresh Lake package requiring mojolearn from <checkout>/lean; lean/install_check/Main.lean
+#   lean    the commit's committed lean/ at lean/ of a git repository of this run tagged v<version>
+#           (docs/release/LEAN4.md); a fresh Lake project outside the checkout requiring it as a user requires it from
+#           this repository (`require ... from git "file://..." @ "v<version>" / "lean"`), built with only
+#           MOJOLEARN_LIB_DIR set (the core archive unpacked in a user directory); lean/install_check/Main.lean run with
+#           NO variable set, its library required to be that directory's
 #   mojo    `mojo build -I <checkout>/src` linked as src/mojo_api/LINKING.md says; src/mojo_api/install_check/
 #           install_check.mojo
 #   brew    the release's Homebrew formula (tools/ops/native_archive.py formula from packaging/homebrew/mojolearn.rb.in,
@@ -54,16 +58,17 @@
 #           dist/macos and native/macos; tools/ops/verdict_table.py brew writes the row, the publish gate requires it).
 #           Anywhere else (the Linux release build, where the box runs as root and has no Homebrew) the unit is not
 #           run: its rc word is `elsewhere` and its SUMMARY line says "not on this machine", never green, never red
-# Every language but Python, Go, brew, Julia and R (whose package installs the archive itself, install_mojolearn(), as
-# a user's does) takes the core library, its units and its runtime closure (MOJOLEARN_LIB_DIR =
-# MOJOLEARN_RUNTIME_LIB_DIR) and the headers (MOJOLEARN_CAPI_DIR) from the release's NATIVE ARCHIVE (INSTALL_NATIVE:
-# the core wheel's library files byte for byte with the commit's headers, tools/ops/native_archive.py archive; unpacked
-# once), what a user of those languages downloads; the per-language packages the release does not build yet are
-# listed in each program's header. So Python, Go, Rust, brew, Julia and the archive install what a user installs (Go's
-# module zip is made here from the commit, as the module proxy makes it from the release's tag; Rust's are the .crate
-# files cargo packs for crates.io); every other language installs its adapter's SOURCE from the checkout over the
-# archive, and its row says so: each unit prints `INSTALL_CHECK from <what it installed>`, which its detail line and
-# its row carry.
+# Every language but Python, Go, brew, Julia, R (whose package installs the archive itself, install_mojolearn(), as
+# a user's does) and Lean 4 (its own unpacked copy of the archive, one variable at build time) takes the core library,
+# its units and its runtime closure (MOJOLEARN_LIB_DIR = MOJOLEARN_RUNTIME_LIB_DIR) and the headers (MOJOLEARN_CAPI_DIR)
+# from the release's NATIVE ARCHIVE (INSTALL_NATIVE: the core wheel's library files byte for byte with the commit's
+# headers, tools/ops/native_archive.py archive; unpacked once), what a user of those languages downloads; the
+# per-language packages the release does not build yet are listed in each program's header. So Python, Go, Rust, brew,
+# Julia, Lean 4 and the archive install what a user installs (Go's module zip is made here from the commit, as the
+# module proxy makes it from the release's tag; Rust's are the .crate files cargo packs for crates.io; Lean 4's
+# package is the commit's lean/ required by tag with subDir, as from the release's tag); every other language installs
+# its adapter's SOURCE from the checkout over the archive, and its row says so: each unit prints `INSTALL_CHECK from
+# <what it installed>`, which its detail line and its row carry.
 #
 # NETWORK. The checks download only what installing that language needs, and nothing of ours: python numpy from PyPI
 # (the package's numpy extra); julia the General registry into its clean depot (the adapter's own dependencies are
@@ -487,17 +492,46 @@ unit_matlab() {
     cd "$W/matlab" && "$prog" "${args[@]}" "addpath('$W/matlab/mojolearn'); build_mojolearn; install_check"
 }
 unit_lean() {
-    from "a copy of the checkout's lean/ as a path require (no tagged package), the release's native archive" \
-        "(library by dlopen, header)"
-    need lake cc || return 1
-    # Lake builds a path dependency inside its own directory (<dep>/.lake): the package is required from a COPY, beside
-    # a src/capi link to the archive's headers (its lakefile reads <package>/../src/capi), never from the checkout
-    mkdir -p "$W/lean/app" "$W/lean/dep/src" && cp -R "$TREE/lean" "$W/lean/dep/lean" && rm -rf "$W/lean/dep/lean/.lake" \
-        && ln -s "$INC" "$W/lean/dep/src/capi" \
-        && cp "$TREE/lean/install_check/Main.lean" "$TREE/lean/lean-toolchain" "$W/lean/app/" || return 1
-    printf 'import Lake\nopen Lake DSL System\n\npackage install_check where\n  moreLinkArgs := if System.Platform.isOSX then #[] else #["-ldl", "-lpthread"]\n\nrequire mojolearn from "%s"\n\n@[default_target]\nlean_exe install_check where\n  root := `Main\n' \
-        "$W/lean/dep/lean" > "$W/lean/app/lakefile.lean"
-    cd "$W/lean/app" && lake build install_check && lake exe install_check
+    # THE PACKAGE AS A USER REQUIRES IT (docs/release/LEAN4.md): from this repository by the release tag with subDir
+    # lean (`require mojolearn from git "<url>" @ "v<version>" / "lean"`). Offline, the repository is a local git
+    # repository of this run holding the commit's COMMITTED lean/ (git archive: nothing untracked, no .lake) at the
+    # same place, lean/, tagged v<version>, required through a file:// URL with the same subDir: Lake checks out one
+    # revision and loads the package from its lean/ exactly as from GitHub; only the rest of the repository's tree,
+    # which the package never reads, is left out. The library: the release's core archive unpacked into a directory of
+    # the user's own (no root, nothing written in the Homebrew prefix or /opt/mojolearn, so no lock), named by
+    # MOJOLEARN_LIB_DIR alone when the package is built; the program then runs with NO variable and no library path (the
+    # lakefile compiled the directory into the C file), and must load the library from that directory
+    local ver repo="$W/lean/repo" app="$W/lean/app" own="$W/lean/home/mojolearn" clean=() v
+    ver=$(cat "$(dirname "$LIB")/VERSION" 2> /dev/null)
+    from "the commit's lean/ required as a user requires it (git, tag v$ver, subDir lean) from a local git repository" \
+        "(file://), the release's native archive in a user directory named by MOJOLEARN_LIB_DIR at build time only"
+    need lake git cc tar || return 1
+    [ -n "$ver" ] || { echo "INSTALL_CHECK error: the core archive has no VERSION"; return 1; }
+    mkdir -p "$repo" && git -C "$TREE" archive --format=tar HEAD lean | tar -C "$repo" -xf - || return 1
+    [ -f "$repo/lean/c/mojolearn_core.h" ] \
+        || { echo "INSTALL_CHECK error: lean/c/mojolearn_core.h is not committed (python3 tools/ops/gen_adapters.py --lang lean)"; return 1; }
+    ( cd "$repo" && git init -q && git add -A \
+        && git -c user.name=install-check -c user.email=install-check@localhost -c commit.gpgsign=false \
+            commit -q -m "mojolearn $ver ($(git -C "$TREE" rev-parse --short=12 HEAD))" && git tag "v$ver" ) || return 1
+    mkdir -p "$own" && tar -C "$own" --strip-components=1 -xzf "$NATIVE_CORE" || return 1
+    own=$(cd "$own/lib" && pwd -P) || return 1
+    # the consumer: the package's own toolchain pin; on Linux it names dlopen's and the threads' libraries itself (Lake
+    # gives a program its own package's moreLinkArgs only, not a dependency's)
+    mkdir -p "$app" && cp "$TREE/lean/install_check/Main.lean" "$repo/lean/lean-toolchain" "$app/" || return 1
+    printf 'import Lake\nopen Lake DSL System\n\npackage install_check where\n  moreLinkArgs := if System.Platform.isOSX then #[] else #["-ldl", "-lpthread"]\n\nrequire mojolearn from git "file://%s" @ "v%s" / "lean"\n\n@[default_target]\nlean_exe install_check where\n  root := `Main\n' \
+        "$repo" "$ver" > "$app/lakefile.lean"
+    # nothing of the job's: no MOJOLEARN_* variable (the job exports the archive's directories for the other
+    # languages), no Homebrew prefix, no library path
+    for v in $(compgen -e); do case "$v" in MOJOLEARN_*) clean+=(-u "$v") ;; esac; done
+    clean+=(-u HOMEBREW_PREFIX -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH)
+    ( cd "$app" && env "${clean[@]}" MOJOLEARN_LIB_DIR="$own" lake update && env "${clean[@]}" MOJOLEARN_LIB_DIR="$own" \
+        lake build install_check ) || return 1
+    cd "$W/lean" && env "${clean[@]}" "$app/.lake/build/bin/install_check" > "$W/lean/program.log" 2>&1
+    v=$?
+    cat "$W/lean/program.log"
+    [ "$v" = 0 ] || return "$v"
+    grep -q "^INSTALL_CHECK library $own/" "$W/lean/program.log" \
+        || { echo "INSTALL_CHECK error: the library was not loaded from the directory the package was built with ($own)"; return 1; }
 }
 unit_mojo() {
     from "the checkout's src/mojo_api compiled in (-I src, no Mojo package), the release's native archive (library)"
@@ -656,7 +690,9 @@ BUSY=$( { declare -F busy_of > /dev/null && busy_of "$RES/busy_cores.txt"; } || 
     echo
     echo "- python installs the release's wheels, brew its formula over the release's native archive, go its module" \
         "(a module zip of the commit, fetched as go get fetches it) over that archive in /opt/mojolearn, rust the two" \
-        "crates as cargo packs them for crates.io and julia its package with the archives as its artifacts; every other" \
+        "crates as cargo packs them for crates.io, julia its package with the archives as its artifacts and lean its" \
+        "package by tag with subDir lean (a local git repository of the commit's lean/) over that archive in a user" \
+        "directory; every other" \
         "language installs its adapter's source from the checkout over that archive's library and headers (the release" \
         "builds no package for them yet); each line says what it installed from"
     echo "- native archives $(cat "$RES/native.sha256") (NATIVE-SHA256SUMS); this machine's: $(basename "$NATIVE_CORE")"

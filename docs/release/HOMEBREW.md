@@ -1,6 +1,6 @@
 # The Homebrew tap: `brew install mojolearn/tap/mojolearn`
 
-Homebrew users get Mojolearn's C library and its headers, for C, C++, Rust, Go, Julia, R, Lean and Mojo without Python.
+Homebrew users get Mojolearn's C library and its headers, for C, C++, Rust, Go, Julia, R, Lean 4 and Mojo without Python.
 Python users keep `pip install mojolearn`. In `identical` mode Mojolearn returns the same bits on Apple M-series, NVIDIA
 and AMD GPUs and on Arm and x86-64 CPUs.
 
