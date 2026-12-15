@@ -891,8 +891,11 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
     echo "- busy cores of $CORES: $BUSY (sampled every 60 s); wall ${WALL}s"
     echo "- parallel plan: units admitted by memory (budget $(( BUDGET_KB / GIB )) GiB of $(( TOTAL_KB / GIB )), one ledger shared by every job on the box; a unit waits for memory, never skipped), estimates from measured peaks ($BASE/peaks.tsv; this job's in peaks.tsv)"
     # the CPU model beside the box (AGENTS.md part 3 "Times are compared only on the same box": the jobs' times are read
-    # side by side; before, only tools/cpu_central.sh up's log named the model)
-    echo "- source $SHA; tools tree $(git -C "$TOOLS" rev-parse --short=10 HEAD 2> /dev/null); box $(hostname), CPU" \
+    # side by side; before, only tools/cpu_central.sh up's log named the model), and the RunPod flavor the box was rented
+    # as (CPU_BOX_FLAVOR, passed by tools/cpu_central.sh check from the box's state: the picker falls back from cpu5m
+    # to cpu3m when cpu5m has no capacity, and the two run the same job at different speeds)
+    echo "- source $SHA; tools tree $(git -C "$TOOLS" rev-parse --short=10 HEAD 2> /dev/null); box $(hostname)," \
+         "flavor ${CPU_BOX_FLAVOR:-unknown}, CPU" \
          "$(grep -m 1 '^model name' /proc/cpuinfo 2> /dev/null | cut -d: -f2 | sed 's/^ *//' || true)"
     echo
     echo "## first error per failed group"
