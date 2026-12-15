@@ -9,7 +9,8 @@ WHAT IT DOES (the fitted-model form, `_check_both.check_estimator`'s default): t
 `method` on X in THIS library (this side: "gpu" in a GPU column's library, "cpu" in the CPU column's); its model file
 (core/member_meta_archive.mojo `meta_model_save_into`, the bytes mojolearn_model_save gives) is loaded into the OTHER
 column's library (mojolearn_model_load of that library, opened by path: the `library` argument, else
-$MOJOLEARN_LIB_DIR/libmojolearn_core.<so|dylib>, the CPU column) and answers the same method on the same X; the two
+$MOJOLEARN_LIB_DIR/libmojolearn_core.<so|dylib>, else the libmojolearn_core beside this library: the CPU column;
+core/package_version_read.mojo `cpu_library_path`) and answers the same method on the same X; the two
 answers are compared by THE ONE VERDICT BODY (core/runtime_fn_entry.mojo `runtime_check_verdict_of`, Python's
 `compare`). Each side's record is Python's `run_side` record: side, wall_s, digest (`outputs_digest`), outputs
 (`describe_output`), activity (the process-wide activity record, core/launch_log.mojo: a shared slot, so the other
@@ -71,6 +72,7 @@ from core.member_meta_archive import meta_settings_save  # lane misc-b2: fit_bot
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
+from core.package_version_read import cpu_library_path  # the other library: library=, the variable, or beside
 from core.launch_log import activity_begin, activity_end
 from core.numeric_profile_table import np_json_text
 from core.py_str_repr import py_str_repr  # lane core-admission: the result object's "has no method %r"
@@ -179,18 +181,8 @@ def _thousands(n: Int) -> String:
     return ("-" + out) if n < 0 else out
 
 
-def _library_path(given: String) -> String:
-    """The other library: `given`, else the CPU column's library in $MOJOLEARN_LIB_DIR (the directory every
-    generated adapter loads from); "" when neither names one."""
-    if given.byte_length() > 0:
-        return given
-    var root = String(getenv("MOJOLEARN_LIB_DIR", ""))
-    if root.byte_length() == 0:
-        return String("")
-    comptime if CompilationTarget.is_macos():
-        return root + "/libmojolearn_core.dylib"
-    else:
-        return root + "/libmojolearn_core.so"
+# _library_path: the other library is found by core/package_version_read.mojo `cpu_library_path` (one body for the
+# check, the cross-check and the recipe run; it also looks beside the loaded library when no variable is set).
 
 
 def _side_json(side: String, wall: String, view: RuntimeSide, activity: String, version: String, mode: String,
@@ -467,7 +459,7 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
                                member_used_mode_name(MEMBER_ROUTE_MODE), this_column, fit_wall)
     var fitted_here = String("true") if fit_given else String("false")
     # ---- the other library
-    var path = _library_path(_text_at(a[3], q[6]) if a[3] != 0 else String(""))
+    var path = cpu_library_path(_text_at(a[3], q[6]) if a[3] != 0 else String(""))
     if path.byte_length() == 0:
         _ = here
         comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -477,7 +469,8 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
                 + here_json + "}}")
         else:
             return head + ", \"reason\": " + np_json_text(String("the CPU column's library was not found: pass "
-                + "library=<path of libmojolearn_core> or set MOJOLEARN_LIB_DIR to its directory")) + "}"
+                + "library=<path of libmojolearn_core>, set MOJOLEARN_LIB_DIR to its directory, or keep it beside "
+                + "this library")) + "}"
     var library = OwnedDLHandle(path, flags=2)
     var symbols: List[String] = ["mojolearn_model_load", "mojolearn_member_outputs", "mojolearn_member_call",
                                  "mojolearn_member_free", "mojolearn_core_column", "mojolearn_core_last_error",
@@ -781,7 +774,7 @@ def _check_fitted(a: _IntP, q: _IntP, handle: Int, head0: String) raises -> Stri
     var here_json = _side_json(this_side, _seconds(f1, f2), here_view, here_activity, package_version(),
                                member_used_mode_name(MEMBER_ROUTE_MODE), this_column, _seconds(f0, f1))
     # ---- the other library (the same opening, column and mode checks as the plain form)
-    var path = _library_path(_text_at(a[3], q[6]) if a[3] != 0 else String(""))
+    var path = cpu_library_path(_text_at(a[3], q[6]) if a[3] != 0 else String(""))
     if path.byte_length() == 0:
         _ = here_held
         comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -789,7 +782,8 @@ def _check_fitted(a: _IntP, q: _IntP, handle: Int, head0: String) raises -> Stri
                 String(CHECK_NOT_APPLICABLE)) + ", \"fitted_here\": true, \"sides\": {\"cpu\": " + here_json + "}}")
         else:
             return head + ", \"reason\": " + np_json_text(String("the CPU column's library was not found: pass "
-                + "library=<path of libmojolearn_core> or set MOJOLEARN_LIB_DIR to its directory")) + "}"
+                + "library=<path of libmojolearn_core>, set MOJOLEARN_LIB_DIR to its directory, or keep it beside "
+                + "this library")) + "}"
     var library = OwnedDLHandle(path, flags=2)
     var symbols: List[String] = ["mojolearn_model_load", "mojolearn_member_fit", "mojolearn_member_call_named",
                                  "mojolearn_result_free", "mojolearn_estimator_attribute", "mojolearn_member_free",
@@ -1034,7 +1028,7 @@ def _check_admit(a: _IntP, q: _IntP, handle: Int, op: Int, query: Int, array_nam
     var here_json = _side_json(this_side, _seconds(t0, t1), here_view, here_activity, package_version(),
                                member_used_mode_name(MEMBER_ROUTE_MODE), this_column, String(""))
     # ---- the other library (the same opening, column and mode checks as the plain form)
-    var path = _library_path(_text_at(a[3], q[6]) if a[3] != 0 else String(""))
+    var path = cpu_library_path(_text_at(a[3], q[6]) if a[3] != 0 else String(""))
     if path.byte_length() == 0:
         _ = kept
         comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -1042,7 +1036,8 @@ def _check_admit(a: _IntP, q: _IntP, handle: Int, op: Int, query: Int, array_nam
                 String(CHECK_NOT_APPLICABLE)) + ", \"fitted_here\": false, \"sides\": {\"cpu\": " + here_json + "}}")
         else:
             return head + ", \"reason\": " + np_json_text(String("the CPU column's library was not found: pass "
-                + "library=<path of libmojolearn_core> or set MOJOLEARN_LIB_DIR to its directory")) + "}"
+                + "library=<path of libmojolearn_core>, set MOJOLEARN_LIB_DIR to its directory, or keep it beside "
+                + "this library")) + "}"
     var library = OwnedDLHandle(path, flags=2)
     var symbols: List[String] = ["mojolearn_model_load", "mojolearn_member_call_named", "mojolearn_result_shape",
                                  "mojolearn_result_get", "mojolearn_result_free", "mojolearn_member_free",
