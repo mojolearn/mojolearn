@@ -2058,6 +2058,14 @@ def _outputs_expects(outputs, presence, dims, function, nonfinite=False):
             # itself or nothing: the call answers no field of that name, as `_method_expects` reads a "self" / "none"
             # form; 83 verify tests read WRONG "no output named 'none'" / "'self'" at the first strict verify)
             continue
+        if o.get("kind") == "tensor" and "when" not in o and any(
+                p.get("kind") in ("data", "array", None) for p in outputs if isinstance(p, dict)):
+            # (w315: a "tensor" output beside a data output is the same answer's device form, answered instead of the
+            # data when the call works on a session's tensors (Embedding.forward's tensor with device=True, backward's
+            # with a device dy: core/schema/nn_graph_layers.json notes); which one the call answers its entry decides.
+            # 5 verify tests read WRONG "no output named 'tensor'")
+            undecided.append("entry")
+            continue
         present = presence.get(name, "entry" if o.get("conditional") else True)
         if present is False:
             out.append({"of": name, "absent": True})
