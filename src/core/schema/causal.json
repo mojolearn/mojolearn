@@ -255,8 +255,8 @@
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
             "stage": "call", "value": "float", "doc": "The interval has level 1 - alpha, 0 < alpha < 1."}],
          "outputs": [
-           {"name": "lower", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Lower end of the normal interval of the ATT."},
-           {"name": "upper", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Upper end."}]}
+           {"name": "lower", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Lower end of the normal interval of the ATT; NaN when its standard error is NaN (fewer than two matched treated rows)."},
+           {"name": "upper", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Upper end; NaN when the standard error is NaN."}]}
       ],
       "attributes": [
         {"name": "n_matched_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Treated rows with at least one match."},
