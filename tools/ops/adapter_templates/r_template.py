@@ -1116,6 +1116,21 @@ def function_formals(f):
     return ", ".join(positional + ["..."] + keyword)
 
 
+def tree_filled(f):
+    """(the one public argument, the structure param, the items array) of a function R calls with ONE value of any R
+    type packed as a tree (plan "tree_filled": digest(value)); None for any other function."""
+    filled = f.get("tree_filled")
+    return filled if filled and filled[0] and filled[2] else None
+
+
+def function_r_formals(f):
+    """The formals of the R function `function_text` writes, which its man page's \\usage shows (R CMD check codoc,
+    2026-12-15: digest's page showed `value = NULL` and documented its `structure` param, which the code does not
+    take): a tree-filled function takes its one value and `...`; any other its Python signature (`function_formals`)."""
+    filled = tree_filled(f)
+    return "%s, ..." % r_sym(filled[0]) if filled else function_formals(f)
+
+
 def signature_arrays(f):
     """The arrays of the R signature (plan "signature_arrays": a "part_of" array is a C-only part of another
     argument: no R argument)."""
@@ -1140,8 +1155,8 @@ def constant_doc(c):
 
 
 def function_text(f):
-    filled = f["tree_filled"]
-    if filled and filled[0] and filled[2]:
+    filled = tree_filled(f)
+    if filled:
         # lane adapters-thin (K5, plan "tree_filled": digest(value)): ONE public argument of any R value: a numeric
         # array goes as itself, any other value as ONE TREE under the structure param (R/model.R `.ml_digest_tree`: the
         # tree packer with the leaf kinds), its arrays the items list; the core writes the structure text. (Deleted:
@@ -1150,7 +1165,7 @@ def function_text(f):
         target = function_target(f)
         path = json.dumps(f["path"])
         return ["# %s" % function_doc(f),
-                "%s <- function(%s, ...) {" % (target, r_sym(src)),
+                "%s <- function(%s) {" % (target, function_r_formals(f)),
                 "  if ((is.double(%s) || is.integer(%s)) && (length(%s) != 1L || !is.null(dim(%s)))) "
                 "return(.ml_function_call(%s, list(%s = %s), list(), list(...)))" % (
                     r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
@@ -1318,7 +1333,7 @@ def function_pages(plans):
     pages = {}
     for m in module_names(plans, functions):
         env = module_env(m)
-        items = ["%s(%s): %s" % (r_function_name(f["name"], f["module"]), function_formals(f), function_doc(f))
+        items = ["%s(%s): %s" % (r_function_name(f["name"], f["module"]), function_r_formals(f), function_doc(f))
                  for f in functions if f["module"] == m]
         items += ["%s: %s" % (r_constant_name(c["name"], c["module"]), constant_doc(c)) for c in plans["constants"]
                   if c["module"] == m]
@@ -1336,15 +1351,24 @@ def function_pages(plans):
     for f in functions:
         if f["module"]:
             continue
-        args = [(a["name"], "an array (%s)%s." % ("/".join(a.get("dtypes") or []),
-                                                  ", or a list of them" if a.get("list") else ""))
-                for a in signature_arrays(f)]
-        args += [(p["name"], "%s (%s)." % (doc_line(p["doc"]).rstrip("."), default_doc(p))) for p in f["params"]]
-        args.append(("...", "nothing positional: the parameters after it are given by name."))
+        filled = tree_filled(f)
+        if filled:
+            # (the one value the code takes; the structure param and the items array are what the runtime packs it
+            # into, not R arguments: `function_text`)
+            dtypes = next(("/".join(a.get("dtypes") or []) for a in signature_arrays(f) if a["name"] == filled[0]), "")
+            args = [(filled[0], "the value: a numeric array%s, or any other R value (a number, a text, a raw "
+                                "vector, NULL, a list of those, arrays inside it)." % (" (%s)" % dtypes if dtypes else "")),
+                    ("...", "the function's other parameters, by name.")]
+        else:
+            args = [(a["name"], "an array (%s)%s." % ("/".join(a.get("dtypes") or []),
+                                                      ", or a list of them" if a.get("list") else ""))
+                    for a in signature_arrays(f)]
+            args += [(p["name"], "%s (%s)." % (doc_line(p["doc"]).rstrip("."), default_doc(p))) for p in f["params"]]
+            args.append(("...", "nothing positional: the parameters after it are given by name."))
         # (lane adapter-names: the page of a renamed function says its core name)
         rname = r_function_name(f["name"], f["module"])
         pages[rname] = rd_page(rname, f["doc"].rstrip("."), f["doc"] + renamed_note(f["name"], rname),
-                               [(rname, None, function_formals(f))], args, "its outputs, by name.")
+                               [(rname, None, function_r_formals(f))], args, "its outputs, by name.")
     return pages
 
 
