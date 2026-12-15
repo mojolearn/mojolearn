@@ -34,12 +34,12 @@ from core.verify_ask import verify_ask_at, verify_put_packed, verify_no_row, ver
 # reach: String("identity.api.QuadraticDiscriminantAnalysis.predict_log_proba")
 # reach: String("identity.api.QuadraticDiscriminantAnalysis.reg_param") String("identity.gp") String("k1")
 # reach: String("k2") String("kernel") String("latent_mean_and_variance") String("length_scale")
-# reach: String("log_marginal_likelihood") String("lsqr") String("min_categories") String("noise_level")
-# reach: String("norm") String("normalize_y") String("nu") String("optimizer") String("partial_fit")
-# reach: String("predict") String("predict_cov") String("predict_joint_log_proba") String("predict_log_proba")
-# reach: String("predict_proba") String("predict_std") String("priors") String("reg_param") String("sample_weight")
-# reach: String("score") String("shrinkage") String("solver") String("store_covariance") String("theta")
-# reach: String("transform") String("variance") String("y")
+# reach: String("log_marginal_likelihood") String("lsqr") String("mean") String("min_categories")
+# reach: String("noise_level") String("norm") String("normalize_y") String("nu") String("optimizer")
+# reach: String("partial_fit") String("predict") String("predict_cov") String("predict_joint_log_proba")
+# reach: String("predict_log_proba") String("predict_proba") String("predict_std") String("priors")
+# reach: String("reg_param") String("sample_weight") String("score") String("shrinkage") String("solver")
+# reach: String("store_covariance") String("theta") String("transform") String("var") String("variance") String("y")
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
 comptime VERIFY_PROB_LANE_COUNT = 71
@@ -104,7 +104,7 @@ comptime _R54: StaticString = "i1116952977;s26:identity.x-prep-nb-partiali0;s0:i
 comptime _R55: StaticString = "i1116952977;s27:identity.x-neighbors-gp-covi0;s0:i0;i0;i0;i14;s14:ConstantKerneli1;t0;i2;i1;d1;.i14;s3:RBFi1;t61;i2;i1;d1;.i14;s7:Producti3;s2:k1i0;i1;i0;i0;i3;s2:k2i0;i1;i1;i0;.i14;s11:WhiteKerneli1;t18;i2;i1;x3fb999999999999a.i14;s3:Sumi3;s2:k1i0;i1;i2;i0;i3;s2:k2i0;i1;i3;i0;.i12;t33;i15;s6:kerneli0;i1;i4;i0;i17;t1227;i18;i1;."
 comptime _R56: StaticString = "i1116952977;s33:identity.x-neighbors-gp-cov.fixedi0;s0:i0;i2;i0;i14;s14:ConstantKerneli1;t0;i2;i1;d4;.i14;s3:RBFi1;t61;i2;i1;x3fe0000000000000.i14;s7:Producti3;s2:k1i0;i1;i0;i0;i3;s2:k2i0;i1;i1;i0;.i14;s11:WhiteKerneli1;t18;i2;i1;x3fa999999999999a.i14;s3:Sumi3;s2:k1i0;i1;i2;i0;i3;s2:k2i0;i1;i3;i0;.i12;t33;i7;t1242;i8;i4;i15;s6:kerneli0;i1;i4;i0;i17;t1227;i18;i1;."
 comptime _R57: StaticString = "i1116952977;s52:identity.api.QuadraticDiscriminantAnalysis.reg_parami0;s0:i0;i1;i0;i12;t769;i7;t802;i8;i1;x3fe0000000000000i59;i1;."
-comptime _R58: StaticString = "i1116952977;s63:identity.api.GaussianProcessClassifier.latent_mean_and_variancei0;s0:i0;i0;i0;i12;t103;i17;t636;i18;i1;i60;i1;i59;i1;."
+comptime _R58: StaticString = "i1116952977;s63:identity.api.GaussianProcessClassifier.latent_mean_and_variancei0;s0:i0;i0;i0;i12;t103;i17;t636;i18;i1;i60;i1;i59;i1;i44;s4:meani45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s3:vari45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s3:vari45;i128;i46;i2;i43;d0;i43;x7ff0000000000000i47;d0;i48;s0:i49;i-1;i50;i-1;."
 comptime _R59: StaticString = "i1116952977;s62:identity.api.GaussianProcessClassifier.log_marginal_likelihoodi0;s0:i0;i0;i0;i12;t103;i17;t664;i18;i0;i59;i1;."
 comptime _R60: StaticString = "i1116952977;s47:identity.api.GaussianNB.predict_joint_log_probai0;s0:i0;i0;i0;i12;t814;i17;t721;i18;i1;i60;i1;i59;i1;."
 comptime _R61: StaticString = "i1116952977;s50:identity.api.MultinomialNB.predict_joint_log_probai0;s0:i0;i1;i0;i12;t854;i17;t721;i18;i1;i60;i1;i59;i1;."
