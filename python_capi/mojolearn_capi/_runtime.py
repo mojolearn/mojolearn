@@ -3299,28 +3299,36 @@ def _new_state(name_b, named, block, x):
 
 #: capi/mojolearn_core.h MOJOLEARN_NESTING_MAPPING (ABI 15, audit core-forms): an empty mapping at a "@nesting" path
 _NESTING_MAPPING = _W.get("NESTING_MAPPING", 3)
-#: THE KEY SEGMENTS' whole-segment marks (capi/mojolearn_core.h beside MOJOLEARN_NESTING_MAPPING)
-_SEGMENT_MARKS = {"%T": True, "%F": False, "%N": None}
+#: THE KEY SEGMENTS, decoded by the core (capi/mojolearn_core.h mojolearn_result_key): a key's kind is a value kind
+_result_key = _C["mojolearn_result_key"]
+_KEY_INT, _KEY_FLOAT, _KEY_BOOL, _KEY_NONE = (_K.VALUE_KINDS["int"], _K.VALUE_KINDS["float"], _K.VALUE_KINDS["bool"],
+                                              _K.VALUE_KINDS["None"])
 
 
 def _segment(p):
-    """One path segment of a RESULT field name as the Python key it encodes (capi/mojolearn_core.h THE KEY SEGMENTS, in
-    the header's order): "%T" / "%F" / "%N" True / False / None; "%r<repr>" a float; "%i<digits>" a negative int;
-    "%s<text>" a text (empty or all digits); then "%2E" -> '.' and "%25" -> '%'; a segment of ASCII decimal digits
-    alone an int. A name the core writes itself holds no '%': one membership test and one digit test then. Layout
-    only (lane adopt-py: was `int(p) if p.isdigit() else p`)."""
-    if "%" in p:
-        if p in _SEGMENT_MARKS:
-            return _SEGMENT_MARKS[p]
-        head, rest = p[:2], p[2:]
-        if head == "%r":
-            return float(rest.replace("%2E", ".").replace("%25", "%"))
-        if head == "%i":
-            return int(rest)
-        if head == "%s":
-            return rest.replace("%2E", ".").replace("%25", "%")
-        return p.replace("%2E", ".").replace("%25", "%")
-    return int(p) if p.isdigit() and p.isascii() else p
+    """One path segment of a RESULT field name as the Python key it encodes, decoded by the core (capi/mojolearn_core.h
+    mojolearn_result_key, THE KEY SEGMENTS): an int or a bool from the key's integer, None, and a text or a float's
+    repr from the key's text, which is read only when the decoding changed the segment (a second call). Layout only:
+    the grammar is the core's."""
+    raw = p.encode("utf-8")
+    kind, integer, length = c_int64(0), c_int64(0), c_int64(0)
+    rc = _result_key(raw, len(raw), byref(kind), byref(integer), None, 0, byref(length))
+    if rc:
+        _raise("result_key", rc)
+    if kind.value == _KEY_INT:
+        return integer.value
+    if kind.value == _KEY_BOOL:
+        return integer.value != 0
+    if kind.value == _KEY_NONE:
+        return None
+    text = p
+    if length.value != len(raw):
+        buf = ctypes.create_string_buffer(length.value + 1)
+        rc = _result_key(raw, len(raw), None, None, ctypes.addressof(buf), length.value + 1, byref(length))
+        if rc:
+            _raise("result_key", rc)
+        text = buf.raw[:length.value].decode("utf-8")
+    return float(text) if kind.value == _KEY_FLOAT else text
 
 
 def _nest_flat(fields):
@@ -7521,30 +7529,23 @@ def _from_state(cls, blob, fitted, own=None, extra=None, output=None):
     return obj
 
 
+#: where a warning class of a given NAME is looked up (the name is the core's: _K.NOTICE_CATEGORIES, generated from the
+#: manifest's notice_categories): scikit-learn's or NumPy's own class when that package is imported, else this
+#: package's or Python's built-in class of that name, else RuntimeWarning (FitFailedWarning's base, when scikit-learn
+#: is not imported). A host-language lookup, once per warning raised; no table of the core's classes here.
+_WARNING_MODULES = ("sklearn.exceptions", "numpy.exceptions", "numpy")
+
+
 def _warning_class(category):
-    if category == 2:
-        return RuntimeWarning
-    if category == 3:
-        module = sys.modules.get("sklearn.exceptions")
-        return getattr(module, "UndefinedMetricWarning", UndefinedMetricWarning)
-    if category == 4:
-        # (lane old-python-core r2 F1: MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION, scikit-learn's class when imported)
-        module = sys.modules.get("sklearn.exceptions")
-        return getattr(module, "DataConversionWarning", DataConversionWarning)
-    if category == 5:
-        return DeprecationWarning  # (lane old-python-core r2 F1: MOJOLEARN_NOTICE_CATEGORY_DEPRECATION)
-    if category == 6:
-        # (lane old-python-core r2 F9: MOJOLEARN_NOTICE_CATEGORY_COMPLEX, NumPy's class when NumPy is imported)
-        module = sys.modules.get("numpy")
-        return getattr(getattr(module, "exceptions", module), "ComplexWarning", ComplexWarning)
-    if category == 7:
-        return NumericProfileSpeedWarning  # (lane old-python-core r2 F9: MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED)
-    if category == 8:
-        # (lane deleted-api-audit: MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED) scikit-learn's FitFailedWarning when scikit-learn
-        # is imported, else RuntimeWarning, its base class: the old package's bindings/msel_common_door.mojo:125-135
-        module = sys.modules.get("sklearn.exceptions")
-        return getattr(module, "FitFailedWarning", RuntimeWarning)
-    return UserWarning
+    name = _K.NOTICE_CATEGORIES.get(category)
+    if name is None:
+        return UserWarning
+    for home in _WARNING_MODULES:
+        found = getattr(sys.modules.get(home), name, None)
+        if isinstance(found, type) and issubclass(found, Warning):
+            return found
+    found = globals().get(name, getattr(builtins, name, None))
+    return found if isinstance(found, type) and issubclass(found, Warning) else RuntimeWarning
 
 
 # (Deleted, lane thin3-core: `_construct_by_name`, used by nothing but a test, which now holds it.)

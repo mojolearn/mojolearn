@@ -1508,24 +1508,26 @@ classdef Model < handle
                 nested = meta.ml_form(2) ~= 0;
             end
             if kind == 6  % MOJOLEARN_RESULT_FORM_SHARED_TABLE
+                % its keys decoded BY THE CORE (the gateway's 'keys': int64, double, logical, char; [] None) and held
+                % under ONE key type chosen from every key. (Was the first key's type, the gateway decoding digits and
+                % "%i" alone: a later text key "7" became the number 7, any other text or None NaN, a number key in a
+                % text table a key type error.)
+                [texts, keys] = mojolearn.internal.mojolearn_mex('keys', names);
+                numeric = cellfun(@(x) isnumeric(x) || islogical(x), keys) & ~cellfun(@isempty, keys);
                 keyType = 'char';
-                if ~isempty(names)
-                    if isa(names{1}, 'int64')
-                        keyType = 'int64';
-                    elseif strncmp(names{1}, '%r', 2) || any(strcmp(names{1}, {'%T', '%F'}))
-                        keyType = 'double';
-                    end
+                if ~isempty(keys) && all(cellfun(@(x) isa(x, 'int64'), keys))
+                    keyType = 'int64';
+                elseif ~isempty(keys) && all(numeric)
+                    keyType = 'double';
+                elseif any(numeric)
+                    error('mojolearn:keys', ['mojolearn: this mapping has number and text keys (%s); a MATLAB ' ...
+                          'containers.Map holds one key type'], strjoin(texts, ', '));
                 end
                 v = containers.Map('KeyType', keyType, 'ValueType', 'any');
-                for k = 1:numel(names)
-                    key = names{k};
-                    if ischar(key)
-                        parts = mojolearn.Model.path_parts(key);
-                        if strcmp(keyType, 'char'), key = parts{1};
-                        elseif strcmp(key, '%T'), key = 1;
-                        elseif strcmp(key, '%F'), key = 0;
-                        else, key = str2double(parts{1});
-                        end
+                for k = 1:numel(keys)
+                    key = texts{k};  % (a text key, or None: its text)
+                    if strcmp(keyType, 'int64'), key = keys{k};
+                    elseif strcmp(keyType, 'double'), key = double(keys{k});  % (True 1, False 0, as before)
                     end
                     v(key) = values{1};  % MATLAB shares the stored matrix by copy-on-write.
                 end
@@ -1580,33 +1582,17 @@ classdef Model < handle
         end
 
         function parts = path_parts(p)
-            % A dotted path's segments. Lane adopt-r-matlab (THE KEY SEGMENTS, core-forms AUDIT ADDENDA; capi
-            % mojolearn_core.h beside MOJOLEARN_NESTING_MAPPING): a segment the core wrote from a CALLER'S KEY decoded in
-            % the header's order: a whole-segment mark ("%T" true, "%F" false, "%N" None: the texts 'true', 'false',
-            % 'None'), then "%r" (a float key: Python's repr), "%i" (a negative int key), "%s" (a text that is empty or
-            % all digits), then "%2E" -> '.' and "%25" -> '%'. Digits alone stay (an int key, or a list item). A path
-            % without '%' is split and nothing else.
+            % A dotted path's segments, each decoded BY THE CORE (THE KEY SEGMENTS: capi/mojolearn_core.h
+            % mojolearn_result_key, through the gateway's 'keys', one MEX call per path): a key's text, an int key's
+            % digits (an int key, or a list item), a float key's repr; a bool key 'true' / 'false' (MATLAB's words, by
+            % the key's logical value) and None 'None'.
             if isempty(p)
                 parts = {};
                 return;
             end
-            parts = strsplit(p, '.');
-            if ~any(p == '%')
-                return;
-            end
-            marks = {'%T', 'true'; '%F', 'false'; '%N', 'None'};
-            for k = 1:numel(parts)  % small-loop(the path's few segments)
-                s = parts{k};
-                j = find(strcmp(marks(:, 1), s), 1);
-                if ~isempty(j)
-                    parts{k} = marks{j, 2};
-                    continue;
-                end
-                if numel(s) >= 2 && any(strcmp(s(1:2), {'%r', '%i', '%s'}))
-                    s = s(3:end);
-                end
-                parts{k} = strrep(strrep(s, '%2E', '.'), '%25', '%');
-            end
+            [parts, keys] = mojolearn.internal.mojolearn_mex('keys', strsplit(p, '.'));
+            logical_key = cellfun(@islogical, keys);
+            parts(logical_key) = lower(parts(logical_key));
         end
 
         function node = tree_place(node, parts, value)

@@ -2689,31 +2689,9 @@ struct Warning {
     std::int64_t category = 0;
     std::string text;
 
-    /// Python's class of the warning (MOJOLEARN_NOTICE_CATEGORY_*, capi/mojolearn_estimators.h): "UserWarning",
-    /// "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning", "DeprecationWarning", "ComplexWarning",
-    /// "NumericProfileSpeedWarning" or "FitFailedWarning", else "Warning".
-    const char *category_name() const noexcept {
-        switch (category) {
-        case MOJOLEARN_NOTICE_CATEGORY_USER:
-            return "UserWarning";
-        case MOJOLEARN_NOTICE_CATEGORY_RUNTIME:
-            return "RuntimeWarning";
-        case MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC:
-            return "UndefinedMetricWarning";
-        case MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION:
-            return "DataConversionWarning";
-        case MOJOLEARN_NOTICE_CATEGORY_DEPRECATION:
-            return "DeprecationWarning";
-        case MOJOLEARN_NOTICE_CATEGORY_COMPLEX:
-            return "ComplexWarning";
-        case MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED:
-            return "NumericProfileSpeedWarning";
-        case MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED:
-            return "FitFailedWarning";
-        default:
-            return "Warning";
-        }
-    }
+    /// Python's class of the warning ("UserWarning", "RuntimeWarning", ...; "Warning" for a category the core does not
+    /// name): the manifest's notice_categories (words.hpp `category_word`; was a table here).
+    const char *category_name() const noexcept { return generated::category_word(category); }
 };
 
 class Outputs;
@@ -2957,31 +2935,17 @@ struct NestedBuild {
         std::vector<Node> children;
     };
 
-    /// A path segment as the caller's key it encodes (capi/mojolearn_core.h THE KEY SEGMENTS; audit core-asks, the
-    /// same rule as Go's decodeSegment): a whole-segment mark first ("%T" True, "%F" False, "%N" None), then the "%r" /
-    /// "%i" / "%s" prefix dropped, then "%2E" -> '.' and "%25" -> '%'. A segment with no '%' (every name the core
-    /// writes itself, an int key's digits) is answered as it is (one byte search). Once per mapping key.
+    /// A path segment as the caller's key it encodes, decoded by the core (capi/mojolearn_core.h mojolearn_result_key,
+    /// THE KEY SEGMENTS): the key's text, "True" / "False" / "None" for a mark. One C call over the segment in place;
+    /// a segment the decoding leaves as it is (every name the core writes itself: its length unchanged) is copied as
+    /// before, any other is read into one string of its decoded length (one call more). Once per mapping key.
     static std::string decode_segment(const std::string &s) {
-        if (s.find('%') == std::string::npos) return s;
-        if (s == "%T") return "True";
-        if (s == "%F") return "False";
-        if (s == "%N") return "None";
-        std::string body = s;
-        if (body.size() >= 2 && body[0] == '%' && (body[1] == 'r' || body[1] == 'i' || body[1] == 's'))
-            body = body.substr(2);
-        std::string out;
-        out.reserve(body.size());
-        for (std::size_t k = 0; k < body.size(); ++k) {  // driver-loop: over one key's bytes
-            if (body.compare(k, 3, "%2E") == 0) {
-                out.push_back('.');
-                k += 2;
-            } else if (body.compare(k, 3, "%25") == 0) {
-                out.push_back('%');
-                k += 2;
-            } else {
-                out.push_back(body[k]);
-            }
-        }
+        const auto len = static_cast<std::int64_t>(s.size());
+        std::int64_t n = 0;
+        if (mojolearn_result_key(s.data(), len, nullptr, nullptr, nullptr, 0, &n) != 0 || n == len) return s;
+        std::string out(static_cast<std::size_t>(n) + 1, '\0');
+        if (mojolearn_result_key(s.data(), len, nullptr, nullptr, out.data(), n + 1, &n) != 0) return s;
+        out.resize(static_cast<std::size_t>(n));
         return out;
     }
 

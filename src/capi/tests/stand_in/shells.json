@@ -9,7 +9,8 @@
     "mojolearn_result_form": "result_c_form",
     "mojolearn_result_fields": "result_c_fields",
     "mojolearn_result_read": "result_c_read",
-    "mojolearn_result_notice": "result_c_notice"
+    "mojolearn_result_notice": "result_c_notice",
+    "mojolearn_result_key": "result_c_key"
   },
   "constant": {
     "mojolearn_core_abi_version": "CAPI_ABI_VERSION",

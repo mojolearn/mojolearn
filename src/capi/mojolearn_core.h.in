@@ -2024,6 +2024,8 @@ typedef struct mojolearn_device_array {
 
 @function mojolearn_result_notice
 
+@function mojolearn_result_key
+
 @function mojolearn_result_free
 
 @function mojolearn_result_digest

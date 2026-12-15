@@ -2391,7 +2391,14 @@ def estimators_go(plans, names):
             "\t\treturn true",
             "\t}",
             "\treturn false",
-            "}", ""]
+            "}", "",
+            "// categoryName is a notice category's Python warning class (the manifest's notice_categories, read by",
+            "// tools/ops/gen_member_schema.py from the core's own lines); \"Warning\" for a code it does not name.",
+            "func categoryName(category int64) string {",
+            "\tswitch category {"]
+    for word, code in sorted(stated["notice_categories"].items(), key=lambda kv: kv[1]):
+        out += ["\tcase %d:" % int(code), "\t\treturn %s" % go_str(word)]
+    out += ["\t}", "\treturn \"Warning\"", "}", ""]
     if words["package_version"]:
         version = names.take("PackageVersion", "the manifest's package_version")
         out += ["// %s is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded "

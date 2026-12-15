@@ -917,7 +917,7 @@ func readWarnings(what string, count C.int64_t,
 		if !ok {
 			break
 		}
-		out = append(out, Warning{Category: categoryName(category), Text: string(text)})
+		out = append(out, Warning{Category: categoryName(int64(category)), Text: string(text)})
 	}
 	return out, nil
 }
@@ -2450,28 +2450,8 @@ func (m *Model) readNotices(state C.int64_t) error {
 	return err
 }
 
-// categoryName is a notice category's Python class word (MOJOLEARN_NOTICE_CATEGORY_*, capi/mojolearn_estimators.h).
-func categoryName(category C.int64_t) string {
-	switch category {
-	case C.MOJOLEARN_NOTICE_CATEGORY_USER:
-		return "UserWarning"
-	case C.MOJOLEARN_NOTICE_CATEGORY_RUNTIME:
-		return "RuntimeWarning"
-	case C.MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC:
-		return "UndefinedMetricWarning"
-	case C.MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION:
-		return "DataConversionWarning"
-	case C.MOJOLEARN_NOTICE_CATEGORY_DEPRECATION:
-		return "DeprecationWarning"
-	case C.MOJOLEARN_NOTICE_CATEGORY_COMPLEX:
-		return "ComplexWarning"
-	case C.MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED:
-		return "NumericProfileSpeedWarning"
-	case C.MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED:
-		return "FitFailedWarning"
-	}
-	return "Warning"
-}
+// (categoryName, a notice category's Python class, is generated into estimators_generated.go from the manifest's
+// notice_categories: was a hand table here)
 
 // resultNotices are the warnings a RESULT carries (ABI 11, mojolearn_result_notice: a function call's or a method's,
 // in the order Python raises them): notice 0, 1, ... until *category is -1. One call when there are none (the past-the-
@@ -3811,27 +3791,22 @@ func nestOutputs(fields Outputs, nest resultNesting, prefix string) Outputs {
 	return out
 }
 
-// decodeSegment is a path segment as the caller's key it encodes (capi/mojolearn_core.h THE KEY SEGMENTS, beside
-// MOJOLEARN_NESTING_MAPPING; core-forms AUDIT ADDENDA): a whole-segment mark first ("%T" True, "%F" False, "%N" None),
-// then "%r" (a float key, Python's repr) / "%i" (a negative int key) / "%s" (a text key that is empty or all digits),
-// then "%2E" -> '.' and "%25" -> '%'. A segment of decimal digits alone is an int key: its digits. A name the core
-// writes itself holds no '%' and is answered as it is (one byte search).
+// decodeSegment is a path segment as the caller's key it encodes, decoded by the core (C.mojolearn_result_key, THE
+// KEY SEGMENTS beside MOJOLEARN_NESTING_MAPPING): the key's text, "True" / "False" / "None" for a mark. One C call per
+// segment over its bytes in place; a segment the decoding leaves as it is (every name the core writes itself: its
+// length unchanged) is answered as it is with no copy, any other with one buffer viewed as the string.
 func decodeSegment(s string) string {
-	if strings.IndexByte(s, '%') < 0 {
+	seg := (*C.char)(unsafe.Pointer(unsafe.StringData(s)))
+	var n C.int64_t
+	if C.mojolearn_result_key(seg, C.int64_t(len(s)), nil, nil, nil, 0, &n) != 0 || int(n) == len(s) {
 		return s
 	}
-	switch s {
-	case "%T":
-		return "True"
-	case "%F":
-		return "False"
-	case "%N":
-		return "None"
+	buf := make([]byte, int(n)+1)
+	if C.mojolearn_result_key(seg, C.int64_t(len(s)), nil, nil, (*C.char)(unsafe.Pointer(&buf[0])),
+		C.int64_t(len(buf)), &n) != 0 {
+		return s
 	}
-	if strings.HasPrefix(s, "%r") || strings.HasPrefix(s, "%i") || strings.HasPrefix(s, "%s") {
-		s = s[2:]
-	}
-	return strings.ReplaceAll(strings.ReplaceAll(s, "%2E", "."), "%25", "%")
+	return unsafe.String(&buf[0], int(n))
 }
 
 // emptyMappings places THE EMPTY MAPPINGS of a RESULT (MOJOLEARN_NESTING_MAPPING, count 0: a path with no field of its

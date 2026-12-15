@@ -3924,6 +3924,34 @@ SEXP ml_model_format(SEXP bytes) {
     return Rf_ScalarString(Rf_mkCharLenCE(buf, (int)len, CE_UTF8));
 }
 
+/* THE KEY SEGMENTS decoded by the core (mojolearn_result_key), one call per segment over its bytes in place: the keys'
+ * texts ("True" / "False" / "None" for a mark), the attribute "kind" their value kinds (MOJOLEARN_VALUE_*). A segment
+ * the decoding leaves as it is keeps its own CHARSXP (no copy); any other is read once more into R's transient memory. */
+SEXP ml_keys(SEXP segments) {
+    if (TYPEOF(segments) != STRSXP) Rf_error("mojolearn: the path segments are a character vector");
+    R_xlen_t n = XLENGTH(segments);
+    SEXP out = PROTECT(Rf_allocVector(STRSXP, n));
+    SEXP kinds = PROTECT(Rf_allocVector(INTSXP, n));
+    for (R_xlen_t k = 0; k < n; k++) {  /* driver-loop: over one path's segments */
+        SEXP s = STRING_ELT(segments, k);
+        int64_t len = (int64_t)LENGTH(s), kind = 0, got = 0;
+        int64_t rc = mojolearn_result_key(CHAR(s), len, &kind, NULL, NULL, 0, &got);
+        if (rc != 0) ml_raise_core("result_key", rc);
+        INTEGER(kinds)[k] = (int)kind;
+        if (got == len) {
+            SET_STRING_ELT(out, k, s);
+            continue;
+        }
+        char *buf = R_alloc((size_t)got + 1, 1);
+        rc = mojolearn_result_key(CHAR(s), len, NULL, NULL, buf, got + 1, &got);
+        if (rc != 0) ml_raise_core("result_key", rc);
+        SET_STRING_ELT(out, k, Rf_mkCharLenCE(buf, (int)got, CE_UTF8));
+    }
+    Rf_setAttrib(out, Rf_install("kind"), kinds);
+    UNPROTECT(2);
+    return out;
+}
+
 /* c(features, outputs, classes) of a fitted state (mojolearn_member_shape). */
 SEXP ml_shape(SEXP state) {
     ml_handle *h = ml_live(state);

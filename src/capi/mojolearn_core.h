@@ -2732,6 +2732,17 @@ int64_t mojolearn_arrow_lend(const mojolearn_strided *descriptor, void *release,
 int64_t mojolearn_result_notice(int64_t result, int64_t index, int64_t *category, char *buf, int64_t cap,
                                 int64_t *length);
 
+/* THE KEY A PATH SEGMENT ENCODES (THE KEY SEGMENTS, beside MOJOLEARN_NESTING_MAPPING), decoded by the core for every
+ * adapter: the `length` bytes at `segment` (one segment of a RESULT field's dotted name, or a SHARED_TABLE key) as
+ * *kind (MOJOLEARN_VALUE_TEXT, _INT, _FLOAT, _BOOL, _NONE), *integer (an int key's value, a bool key's 1 or 0, else 0)
+ * and the key's text into buf by the text buffer protocol (*len first, always; buf NULL asks the length; a buffer too
+ * short for the text and its NUL refused, nothing written to it): a text key its text, an int key its digits, a float
+ * key Python's repr, a bool key "True" / "False", None "None". The text never exceeds length + 3 bytes, so a buffer of
+ * length + 4 always holds it; a segment with no '%' that is not all digits is a text key whose text is the segment
+ * itself (*len == length). kind, integer, len may be NULL. Reads the segment in place, allocates nothing: any thread. */
+int64_t mojolearn_result_key(const char *segment, int64_t length, int64_t *kind, int64_t *integer, char *buf, int64_t cap,
+                             int64_t *len);
+
 /* Free a result; 0 and a result already freed are nothing to free (a freed handle is refused by every read). */
 int64_t mojolearn_result_free(int64_t result);
 

@@ -281,7 +281,7 @@ from core.result_store import ResultNesting
 # exports the same calls)
 from capi.result_c import (
     result_c_get, result_c_shape, result_c_count, result_c_name, result_c_form, result_c_fields, result_c_read,
-    result_c_notice,
+    result_c_notice, result_c_key,
 )
 from core.result_store import RESULT_NOTICES, RESULT_NOTICE_CATEGORIES  # lane core-forms (B3): a call's notices kept
 from core.meta_nested_device import meta_nested_device_check  # lane final-core: the old member device rule
@@ -9905,6 +9905,26 @@ def mojolearn_result_notice(result: Int, index: Int, category: Int, buf: Int, ca
     the end (or a RESULT with no warning): *category -1, *length 0, return 0 (the adapter's loop end). One read
     (capi/result_c.mojo `result_c_notice`)."""
     return result_c_notice(result, index, category, buf, cap, length)
+
+
+#| /* THE KEY A PATH SEGMENT ENCODES (THE KEY SEGMENTS, beside MOJOLEARN_NESTING_MAPPING), decoded by the core for every
+#|  * adapter: the `length` bytes at `segment` (one segment of a RESULT field's dotted name, or a SHARED_TABLE key) as
+#|  * *kind (MOJOLEARN_VALUE_TEXT, _INT, _FLOAT, _BOOL, _NONE), *integer (an int key's value, a bool key's 1 or 0, else 0)
+#|  * and the key's text into buf by the text buffer protocol (*len first, always; buf NULL asks the length; a buffer too
+#|  * short for the text and its NUL refused, nothing written to it): a text key its text, an int key its digits, a float
+#|  * key Python's repr, a bool key "True" / "False", None "None". The text never exceeds length + 3 bytes, so a buffer of
+#|  * length + 4 always holds it; a segment with no '%' that is not all digits is a text key whose text is the segment
+#|  * itself (*len == length). kind, integer, len may be NULL. Reads the segment in place, allocates nothing: any thread. */
+#| int64_t mojolearn_result_key(const char *segment, int64_t length, int64_t *kind, int64_t *integer, char *buf, int64_t cap,
+#|                              int64_t *len);
+#|@renamed 6 len out_length
+@export
+def mojolearn_result_key(segment: Int, length: Int, kind: Int, integer: Int, buf: Int, cap: Int,
+                         out_length: Int) abi("C") -> Int:
+    """THE KEY A PATH SEGMENT ENCODES, decoded once for every adapter (core/result_keys.mojo; capi/result_c.mojo
+    `result_c_key`): its value kind, the integer of an int or bool key, and its text by the text buffer protocol
+    (*out_length, the header's `len`; never `out` in Mojo, AGENTS.md part 6). Any thread; no allocation."""
+    return result_c_key(segment, length, kind, integer, buf, cap, out_length)
 
 
 #| /* Free a result; 0 and a result already freed are nothing to free (a freed handle is refused by every read). */

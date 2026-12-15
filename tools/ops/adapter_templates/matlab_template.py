@@ -1039,7 +1039,14 @@ def generated_file(words, left):
               "c.classes_labels = %d;" % int(words["classes_labels"]),
               "% the integer attributes and parameters whose definition bounds them to 32 bits (the manifest's "
               "int32_names): an int32; every other integer an int64 (Model.m attribute_plain)",
-              "c.int32_names = {%s};" % ", ".join(m_str(n) for n in words["int32_names"]),
+              "c.int32_names = {%s};" % ", ".join(m_str(n) for n in words["int32_names"])]
+    # a warning's Python class by its category code (the manifest's notice_categories, which gen_member_schema.py reads
+    # from the core's own lines): cell k is code k's class, 'Warning' for a code it does not name (+internal/ml_warn.m)
+    cats = words["stated"]["notice_categories"]
+    by_code = {int(v): k for k, v in cats.items()}
+    top = max([0] + list(by_code))
+    lines += ["% a warning's Python class by its category code (cell k: code k; 'Warning' where the core names none)",
+              "c.category_words = {%s};" % ", ".join(m_str(by_code.get(k, "Warning")) for k in range(1, top + 1)),
               "end"]
     return "\n".join(lines) + "\n"
 
@@ -1458,12 +1465,26 @@ def render(manifest, conformance, function_conformance=None):
         out[c["matlab_dir"] + "%s.m" % c["matlab_name"]] = constant_file(c)
     out.update(verify_files(plans["verify"], folders))  # ABI 12 (lane CORE-VERIFY)
     out[INTERNAL + "ml_generated.m"] = generated_file(plans["words"], left)
-    # the gateway's vendor words and state-keeping operations (private/mojolearn_mex.c includes it)
+    # the gateway's vendor, device, mode and warning words, its state-keeping operations and the core functions it
+    # calls (ML_ENTRIES: read from the gateway itself, r_glue.adapter_entries); private/mojolearn_mex.c includes it
     out[ROOT + "private/mojolearn_mex_words.h"] = plan.c_words_header(
-        plans["words"]["stated"], "/* " + HEAD.lstrip("% ") + " */", "MOJOLEARN_MEX_WORDS_H")
+        plans["words"]["stated"], "/* " + HEAD.lstrip("% ") + " */", "MOJOLEARN_MEX_WORDS_H",
+        entries=gateway_entries())
     # (lane adapters-thin Layer 3: no tests/conformance_generated.m / function_conformance_generated.m: run_tests.m
     # reads src/capi/tests/conformance.cases itself)
     return out
+
+
+#: the hand-written MEX gateway, whose core calls the words header lists (gateway_entries)
+GATEWAY = ROOT + "private/mojolearn_mex.c"
+
+
+def gateway_entries():
+    """The core functions the MEX gateway calls (`ml_<name>(`), in the core header's order: the words header's
+    ML_ENTRIES, which the gateway declares and resolves once at load (r_glue.adapter_entries, the one reader for the
+    MATLAB and Lean C files)."""
+    from adapter_templates import r_glue
+    return r_glue.adapter_entries(r_glue.core_header_model(), (r_glue.REPO / GATEWAY).read_text(encoding="utf-8"))
 
 
 def schema_data_file(schemas):

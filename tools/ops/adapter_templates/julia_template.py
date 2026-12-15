@@ -869,6 +869,11 @@ def constants_jl(plans):
             "const _PLAIN_OPS = (%s)" % ", ".join(
                 "Int64(%d)" % c for c in sorted(words["stated"]["op_codes"][k]
                                                  for k in words["stated"]["ops_keep_state"])),
+            "# the Python warning class of each notice category code 1, 2, ... (the manifest's notice_categories, read",
+            "# from the core's own lines; :Warning where it names none)",
+            "const _NOTICE_CATEGORIES = (%s,)" % ", ".join(
+                ":%s" % {int(v): k for k, v in words["stated"]["notice_categories"].items()}.get(code, "Warning")
+                for code in range(1, 1 + max(int(v) for v in words["stated"]["notice_categories"].values()))),
             ""]
     for c in constants:
         if not c["julia_module"]:

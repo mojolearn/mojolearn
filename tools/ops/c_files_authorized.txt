@@ -7,8 +7,8 @@
 adapters/select/mojolearn_select.c  # the loader: picks which core library an adapter loads; nothing to generate from
 src/capi/tests/*.c  # the C program that replays the conformance cases (capi_smoke.c, function_smoke.c)
 src/capi/tests/*.h  # the helpers that program includes (case readers, smoke_*.h bodies, digest rows)
-matlab/mojolearn/private/mojolearn_mex.c  # MATLAB MEX gateway; hand-written; to be thinned and generated
-lean/c/mojolearn_lean.c  # Lean 4 adapter's C shim; hand-written; to be thinned and generated
+matlab/mojolearn/private/mojolearn_mex.c  # MATLAB MEX gateway, 5,087 lines, host-language plumbing only: the dlopen load and one pointer per core function (the list and the manifest's words generated into mojolearn_mex_words.h), mxArray <-> C words (numbers, UTF-16 <-> UTF-8 text, tables, sparse, column-major descriptors, the answer's MATLAB array and dims), the MEX command table, mexErrMsg refusal and lifetime plumbing; key segments are decoded by the core (mojolearn_result_key, the 'keys' command)
+lean/c/mojolearn_lean.c  # Lean 4 adapter's C shim, 4,980 lines, host-language plumbing only: the dlopen load and one pointer per core function (the list and the manifest's words generated into mojolearn_lean_words.h), Lean object layouts (NDArray, Value, tables) <-> C words, external objects with finalizers and the per-model mutex, IO errors; key segments are decoded by the core (mojolearn_result_key)
 triton/tests/make_model.c  # Triton backend test fixture: fits and saves a small model through the C library
 experiments/paper/cross_language/c/xlang_paper.c  # paper experiment, calls only: the paper's cross-language experiment's C row (run only on Andrew's word; approved by Andrew, 2026-12-15)
 # experiments/paper/cross_language/cpp/xlang_paper.cpp: hand-written C++, paper experiment, calls only (the C++ row,

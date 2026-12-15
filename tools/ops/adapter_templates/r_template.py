@@ -1399,6 +1399,11 @@ def generated_r(plans):
            ".ml_inputs <- %s" % named_ints(words["inputs"]),
            ".ml_outputs <- %s" % named_ints(words["outputs"]),
            ".ml_roles <- %s" % named_ints(words["roles"]),
+           "# A warning's Python class by its notice category code 1, 2, ... (the manifest's notice_categories, read",
+           "# from the core's own lines; \"Warning\" where it names none): R/frames.R .ml_warn's condition class.",
+           ".ml_warning_classes <- c(%s)" % ", ".join(
+               json.dumps({int(v): k for k, v in words["stated"]["notice_categories"].items()}.get(code, "Warning"))
+               for code in range(1, 1 + max(int(v) for v in words["stated"]["notice_categories"].values()))),
            "# `classes` of a fit whose y holds numeric labels the core encodes (MOJOLEARN_CLASSES_LABELS).",
            ".ml_classes_labels <- %dL" % words["classes_labels"],
            "# ABI 11 (lane W2-GEN, decision (q)): the LENT flag or-ed into an ARRAY / INTEGERS value's kind at",
