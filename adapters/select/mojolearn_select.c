@@ -36,7 +36,8 @@
  *   a program (built with -DMOJOLEARN_SELECT_MAIN) for the adapters that link the core when they are built (Rust
  *   build.rs, Go's environment script, C++'s CMake):
  *     mojolearn_select <libdir> [explicit name]   prints the name and exits 0, or prints the error and exits 1
- *   The explicit name may also come from MOJOLEARN_LIB_NAME in both forms (an empty argument reads it).
+ *   The explicit name may also come from MOJOLEARN_LIB_NAME in both forms (an empty argument reads it). The program
+ *   form answers the CPU library where rule 2 chose an AMD library by default (THE PROGRAM FORM'S AMD RULE, at main).
  *
  * Build: cc -O2 -shared -fPIC -o libmojolearn_select.so mojolearn_select.c -ldl   (macOS: -dynamiclib, .dylib)
  *        cc -O2 -DMOJOLEARN_SELECT_MAIN -o mojolearn_select mojolearn_select.c -ldl
@@ -463,13 +464,53 @@ int64_t mojolearn_select_library(const char *libdir, const char *explicit_name, 
 }
 
 #ifdef MOJOLEARN_SELECT_MAIN
+/* THE PROGRAM FORM'S AMD RULE (2026-12-15). The program form serves only the adapters that LINK the core when a
+ * program is built (Go's environment script, Rust's build.rs, C++'s CMake, the Mojo adapter's link line). Such a
+ * program loads the Mojo runtime and the core with its own process, so the AMD process setup above (sel_process_setup:
+ * MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE, which must be set BEFORE the AMD library is opened, mojolearn_core.h;
+ * and the ROCm single-runtime step) happens in THIS program's process, never in the linked one. An AMD library linked
+ * by default would run under MAX's default memory manager: 90 % of free VRAM per process, a slow start, and a second
+ * process on the same GPU failing its allocations and crashing in libamdhip64 (docs/MODULAR_ASKS.md, 2026-10-16). So,
+ * when no name is given and the rule chose an AMD library, the program form answers the CPU library and says on stderr
+ * how to link the AMD one: name it (MOJOLEARN_LIB_NAME) and start the program with the variable set. A named library
+ * is answered as named. The library form (run-time adapters) is unchanged: it sets the variable before the core is
+ * opened. */
+static int sel_linked_amd_default(const char *libdir, const char *given, char *out, size_t cap) {
+    const char *env_name = getenv("MOJOLEARN_LIB_NAME");
+    if ((given && given[0]) || (env_name && env_name[0])) return 0;
+    sel_column cols[SEL_MAX];
+    char err[256], amd[SEL_TEXT];
+    int n = sel_read(libdir, cols, err, sizeof err);
+    int hip = 0;
+    for (int i = 0; i < n; i++)
+        if (!strcmp(cols[i].library, out) && !strcmp(cols[i].vendor, "hip")) hip = 1;
+    if (!hip) return 0;
+    snprintf(amd, sizeof amd, "%s", out);
+    for (int i = 0; i < n; i++)
+        if (!strcmp(cols[i].vendor, "cpu")) {
+            snprintf(out, cap, "%s", cols[i].library);
+            fprintf(stderr, "mojolearn: linking the CPU library %s, not the AMD library %s present here: a program that "
+                    "links the core when it is built must be started with MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE="
+                    "1073741824 on AMD. To link it, build with MOJOLEARN_LIB_NAME=%s and run the program with that "
+                    "variable set.\n", out, amd, amd);
+            return 0;
+        }
+    snprintf(out, cap, "mojolearn: the AMD library %s is the only library here that this machine can run; a program "
+             "that links the core when it is built links an AMD library only when it is named: build with "
+             "MOJOLEARN_LIB_NAME=%s and run the program with MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824",
+             amd, amd);
+    return 1;
+}
+
 int main(int argc, char **argv) {
     char out[4096];
     if (argc < 2) {
         fprintf(stderr, "usage: mojolearn_select <libdir> [explicit library name]\n");
         return 2;
     }
-    int64_t rc = mojolearn_select_library(argv[1], argc > 2 ? argv[2] : NULL, out, sizeof out);
+    const char *given = argc > 2 ? argv[2] : NULL;
+    int64_t rc = mojolearn_select_library(argv[1], given, out, sizeof out);
+    if (rc == 0) rc = sel_linked_amd_default(argv[1], given, out, sizeof out);
     fprintf(rc ? stderr : stdout, "%s\n", out);
     return rc ? 1 : 0;
 }
