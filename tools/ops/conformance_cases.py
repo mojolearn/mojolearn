@@ -2521,7 +2521,7 @@ def _query_column(rows):
     return [((i * 7) % 11 + 1) / 16.0 for i in range(rows)]
 
 
-def _synth_block_array(a, rows, cols):
+def _synth_block_array(a, rows, cols, fixture=None):
     """A method's required block array, stated by dtypes and rank only: rank 1 [rows], 2 [rows, cols], 3 [rows, cols,
     1], 4 [2, 2, 4, 4], 0 a scalar; its first plain dtype (a float one first); floats in (0, 1), integers 0 / 1. None
     for a list or a dtype no case states."""
@@ -2535,6 +2535,12 @@ def _synth_block_array(a, rows, cols):
         return None
     # (rank 4: an image batch, two images of two channels of 4 x 4: a 2 x 2 pooling window or a 3 x 3 kernel fits)
     shape = [2, 2, 4, 4] if rank == 4 else [rows, cols, 1][:rank]
+    if rank == 3 and fixture is not None and dtype in ("F32", "F64") and isinstance(fixture.get("x"), list) \
+            and len(fixture["x"]) == rows * cols:
+        # (w316: one sequence of `rows` steps of `cols` features, the fixture's own x, as the core verify reads a
+        # block's input: a block's d_model is its fixture's cols (sequence_d8, sequence_d32); [rows, cols, 1] was
+        # refused "x must be (B, L, d_model) ... the weights' d_model 8")
+        return {"key": a["name"], "dtype": dtype, "shape": [1, rows, cols], "data": list(fixture["x"])}
     count = 1
     for e in shape:
         count *= e
@@ -2601,7 +2607,13 @@ def _method_presence(m, given, arrays_given=()):
             # optional y is given ("only when y is given", pls.json:69); the schema has no `when` form for an input,
             # so this reads the input: present when the call gives y. The verify answer check found a joined case
             # stating y_scores of transform(X) with no y)
-            out[o.get("name")] = "y" in arrays_given
+            # (w316: absent is not stated: the core answers no "@present" mark for it, "y_reconstructed: absent from the
+            # RESULT, but the core does not mark it absent": the entry decides, undecided)
+            out[o.get("name")] = True if "y" in arrays_given else "entry"
+            continue
+        if o.get("absent_when_empty"):
+            # (w316: left out of the RESULT when its block is empty, a GRU's or RNN's c_n: the member decides)
+            out[o.get("name")] = "entry"
             continue
         if not isinstance(when, dict):
             out[o.get("name")] = True
@@ -2696,6 +2708,7 @@ class _State:
         self.fit, self.fit_arrays, self.fit_values, self.codes = fit, fit_arrays, list(fit_values), codes
         self.construct_arrays = [c for c in construct if c.get("kind") == "array" and c.get("cols")]
         self.verify_call = None  # (the verify form's own call of the tested method, `_verify_state`)
+        self.sample_x = None  # (the verify form's own input of rank 3 or more, `_verify_state`)
 
 
 class _World:
@@ -2705,6 +2718,7 @@ class _World:
         self.man, self.e_records, self.fixtures = man, e_records, fixtures
         self.examples = listed.get("examples", {})
         self.recipe = listed.get("recipe", {})
+        self.refused = listed.get("refused", {})
         self.default_estimator = listed.get("default_estimator")
         self.counter = 0
         self.depth = 0  # (states made for states: `_made_state`)
@@ -2908,8 +2922,10 @@ def _made_state(world, p, calls, where):
     calls += before
     calls.append({"make": {"estimator": cls, "construct": construct}, "as": name})
     has_fit = any(x.get("op") == "FIT" for x in world.man.estimator(cls).get("methods") or [])
-    if p.get("fitted") in ("borrow", "prefit") and has_fit:
-        # (a class with no fit, a schedule or an optimizer, is borrowed as made)
+    if p.get("fitted") in ("borrow", "prefit") and has_fit and not (p.get("family") and not kinds):
+        # (a class with no fit, a schedule or an optimizer, is borrowed as made; w316: so is a value named by its
+        # family only, a sub-model Sequential.gated / residual_block / transformer_encoder take to build from: fitting
+        # the empty Sequential was refused, "add at least one layer before fit")
         fitted = _e_fit(world, cls)
         if fitted is None:
             raise _NoCase("state", "%s needs a fitted %s state, which no generic fit gives" % (where, cls))
@@ -2955,7 +2971,9 @@ def _method_call(world, state, m, calls, given=None):
     for a in m.get("arrays") or []:
         if a.get("optional") or a.get("variadic"):
             continue  # (a variadic block takes zero arrays)
-        made = examples.get(a["name"]) or _synth_block_array(a, rows, cols)
+        made = examples.get(a["name"]) or (dict(copy.deepcopy(state.sample_x), key=a["name"])
+                                           if state.sample_x is not None and a["name"] in ("x", "X") else None) \
+            or _synth_block_array(a, rows, cols, fixture)
         if made is None:
             raise _NoCase("other", "%s's required array %s is a list or of a dtype no case states" % (op, a["name"]))
         arrays.append(made)
@@ -2992,8 +3010,10 @@ def _method_call(world, state, m, calls, given=None):
     for p in params.values():
         # (w313: a splitter's groups is data, not a setting: GroupKFold, LeaveOneGroupOut, GroupShuffleSplit refuse a
         # split without it, as scikit-learn does; the verify call's groups when it gives them, else six groups of two)
-        if p.get("name") in DATA_PARAMS and p.get("name") not in required and p.get("name") not in \
-                {v.get("key") for v in values}:
+        # (w316: a splitter's method only: Session.convNd's `groups` is the convolution's group count, which the six
+        # groups refused, "groups must be an integer >= 1")
+        if m.get("name") in SPLIT_METHODS and p.get("name") in DATA_PARAMS and p.get("name") not in required and \
+                p.get("name") not in {v.get("key") for v in values}:
             values.append(examples.get(p["name"]) or {"key": p["name"], "kind": "numbers",
                                                       "tuple": [float(i // 2) for i in range(rows)]})
     return {"method": m["name"], "on": state.name, "values": values, "arrays": arrays}
@@ -3001,6 +3021,8 @@ def _method_call(world, state, m, calls, given=None):
 
 #: a method's params that are data, not settings, given like X and y (w313)
 DATA_PARAMS = ("groups",)
+#: the methods whose `groups` is a splitter's data (DATA_PARAMS)
+SPLIT_METHODS = ("split", "get_n_splits", "split_window")
 #: the tensor params a session op reads as integers (indices, ids, lengths, graph edges)
 INDEX_TENSORS = ("ids", "index", "indices", "lengths", "input_lengths", "target_lengths", "key_lengths", "codes",
                  "rows", "batch", "src", "dst", "rev")
@@ -3032,7 +3054,10 @@ def _method_y(state, spec, fixture, rows):
 def _method_x(world, state, m, spec, fit_x, fixture, calls):
     """A method's X: the fixture's when it has the fit's rank and feature axes (or the state has no fit); a query
     column ("[n,1]": times, probabilities) when the fit took no X; the construction's series when the fit took its
-    data from the construction; an inverse's X the state's transform of the fixture."""
+    data from the construction; an inverse's X the state's transform of the fixture; a layer's or a block's X its
+    recipe's own input of rank 3 or more (`_State.sample_x`, w316)."""
+    if state.sample_x is not None and m.get("op") != "INVERSE_TRANSFORM":
+        return dict(copy.deepcopy(state.sample_x), key="X")
     mine, fits = _shape_symbols(spec.get("shape")), _shape_symbols((fit_x or {}).get("shape"))
     if fit_x is None and mine is not None and len(mine) == 2 and mine[1] == "1":
         return {"key": "X", "dtype": "F32", "rows": fixture["rows"], "cols": 1, "data": _query_column(fixture["rows"])}
@@ -3048,6 +3073,11 @@ def _method_x(world, state, m, spec, fit_x, fixture, calls):
     if same and x is not None:
         return x
     transform = _Manifest.method(state.entry, "transform")
+    if m.get("op") == "INVERSE_TRANSFORM" and "%s.transform" % state.cls in world.refused:
+        # (w316: the transform an inverse reads is refused by design at the defaults, Pipeline's over a classifier:
+        # no answer exists to invert)
+        raise _NoCase("state", "%s.%s inverts %s.transform's answer, which its defaults refuse by design (%s)" % (
+            state.cls, m.get("name"), state.cls, world.refused["%s.transform" % state.cls]))
     if m.get("op") == "INVERSE_TRANSFORM" and transform is not None and fit_x is not None:
         source = fitted_x if fitted_x is not None else _fixture_x(fit_x, fixture)
         if source is not None:
@@ -3525,6 +3555,12 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
         # candidate without them is tried too, `_method_candidates`)
         lane_calls, made = _verify_calls_m(world, v.get("calls"), names, classes, name, lane_state.cls, fixture)
     verify_call = None
+    # (w316: the recipe's own input of rank 3 or more, a layer's (N, C, H, W) or a block's (B, L, d_model): the input
+    # every method of the state that reads an x takes, where the fixture's rows or a synthesized block were refused
+    # ("row input needs input_shape=(C, H, W)", "x must be (B, L, d_model)")
+    sample_x = next((copy.deepcopy(a) for c in lane_calls for a in c.get("arrays") or []
+                     if isinstance(a, dict) and a.get("key") in ("x", "X") and isinstance(a.get("shape"), list)
+                     and len(a["shape"]) >= 3 and "ref" not in a), None)
     if lane_calls and method is not None and not v.get("calls_first"):
         # (w313: the lane's calls up to the method's own first verify call, which is then the case's call: a bound
         # optimizer's step after its bind_params, bind_params with the arrays the recipe binds; a method the calls do
@@ -3534,7 +3570,13 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
         if at is not None:
             verify_call = lane_calls[at]
             lane_calls = lane_calls[:at]
+        elif strip_lane:
+            # (w316: only the lane's first call, its setup (an optimizer's bind_params, a layer's first forward): the
+            # later recipe calls are the recipe's own steps, and one of them refused at the defaults stopped every
+            # method after it: the ten optimizers' set_lr / set_t / step_device behind step_all_reduce's refusal)
+            lane_calls = [c for c in lane_calls[:1] if c.get("method") not in CLOSING_METHODS]
         else:
+            # (a state another call of the lane makes, a Program Session.capture answers: every call but a closing one)
             while lane_calls and lane_calls[-1].get("method") in CLOSING_METHODS:
                 lane_calls.pop()
     if v.get("calls_first"):
@@ -3573,6 +3615,7 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
     if found.fixture is None:
         found.fixture = world.fixtures.get("shared")
     found.verify_call = verify_call if found is lane_state else None
+    found.sample_x = sample_x if found is lane_state else None
     return {}, calls, found, kept
 
 
