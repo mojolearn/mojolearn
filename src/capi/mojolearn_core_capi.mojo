@@ -1318,6 +1318,13 @@ def _x_checked_cols(cols: Int, x_dtype: Int) -> Int:
 # ---- info
 
 
+#| /* MOJOLEARN_CORE_ABI_VERSION of the loaded library: compare it with the header's before any call. This first call is
+#|  * also where the core does its once-per-process check before any device context (core/process_setup.mojo): on the AMD
+#|  * GPU library, MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE must be set BEFORE the library is opened (the selector,
+#|  * adapters/select/mojolearn_select.c, sets it to 1 GiB for the adapters that open the core at run time, unless the
+#|  * caller set it); when it is still unset here the core sets it and says so on stderr. Calling it again costs one
+#|  * process-wide slot lookup. An adapter calls it at load, before anything else. */
+#| int64_t mojolearn_core_abi_version(void);
 @export
 def mojolearn_core_abi_version() abi("C") -> Int:
     # the experiment-define refusals (imports above): compile-time, every build of this root
@@ -1340,11 +1347,20 @@ def mojolearn_core_abi_version() abi("C") -> Int:
     return CAPI_ABI_VERSION
 
 
+#| /* The hash of the estimator schema the library was built from (tools/ops/gen_member_schema.py writes it from the
+#|  * canonical JSON of the files of core/schema/; MOJOLEARN_SCHEMA_HASH in mojolearn_estimators.h and "schema_hash" in
+#|  * capi/mojolearn_api.json carry the same number). An adapter generated from other schema data compares it at
+#|  * load and refuses with a clear text. */
+#| int64_t mojolearn_core_schema_hash(void);
 @export
 def mojolearn_core_schema_hash() abi("C") -> Int:
     return SCHEMA_HASH
 
 
+#| /* ABI 10: the package version this library was generated with (core/member_schema_table.mojo SCHEMA_PACKAGE_VERSION,
+#|  * the version file of the Python package read by the generator), UTF-8 into buf with a NUL (a short buffer refused,
+#|  * nothing written), *length its bytes (written first: buf NULL asks the length). */
+#| int64_t mojolearn_core_version(char *buf, int64_t cap, int64_t *length);
 @export
 def mojolearn_core_version(buf: Int, cap: Int, length: Int) abi("C") -> Int:
     """ABI 10 (a-python SHARED NEED; spec 7.2 W1): the package version this library was generated with
@@ -1392,6 +1408,11 @@ def mojolearn_core_version_probe(word: Int) abi("C") -> Int:
     return CAPI_OK
 
 
+#| /* The citation text of this library (2026-12-08; added under ABI 15, which is not yet released; no signature changes):
+#|  * the paper's BibTeX entry, then a software entry carrying this library's version and the software
+#|  * concept DOI, which covers every release. UTF-8 into buf with a NUL (a short buffer refused, nothing written), *length its bytes (written
+#|  * first: buf NULL asks the length). Every adapter's `cite` prints this text and adds nothing. */
+#| int64_t mojolearn_core_citation(char *buf, int64_t cap, int64_t *length);
 @export
 def mojolearn_core_citation(buf: Int, cap: Int, length: Int) abi("C") -> Int:
     """The citation text of this library (core/citation_text.mojo: the paper's BibTeX entry, then a software entry
@@ -1408,11 +1429,23 @@ def mojolearn_core_citation(buf: Int, cap: Int, length: Int) abi("C") -> Int:
         return _arguments_as_raised(String(error))
 
 
+#| /* The calling thread's last refusal text (UTF-8). Returns its full length in bytes (no terminator),
+#|  * 0 when this thread has none. Copies at most cap-1 bytes into buf and terminates it with NUL when
+#|  * buf != NULL and cap > 0 (call with buf NULL to size a buffer). */
+#| int64_t mojolearn_core_last_error(char *buf, int64_t cap);
 @export
 def mojolearn_core_last_error(buf: Int, cap: Int) abi("C") -> Int:
     return last_error_get(buf, cap)
 
 
+#| /* ABI 15 (lane behind-c-a for behind-c-b B8; same bump): THE CALLING THREAD'S LAST REFUSAL AS A RESULT, read with the
+#|  * one RESULT reader (no adapter parses the text): "kind" TEXT rank 0 (the class word; "Error" when the text names
+#|  * none), "message" TEXT rank 0 (the text before its first "\n@" field line), "text" TEXT rank 0 (the whole text), one
+#|  * TEXT rank-0 field per "@<name>: <value>" line but "problem", and "problems" a LIST (in "@nesting") of TUPLE items
+#|  * (name, op, why) from the "@problem: <name>\t<op>\t<why>" lines, op MOJOLEARN_DTYPE_NONE for a value. Returns 0 with
+#|  * *result 0 when the thread holds no refusal; the thread's text is unchanged by the read. Free it with
+#|  * mojolearn_result_free. Refusal path only. */
+#| int64_t mojolearn_core_last_error_result(int64_t *result);
 @export
 def mojolearn_core_last_error_result(result: Int) abi("C") -> Int:
     """THE CALLING THREAD'S LAST REFUSAL AS A RESULT (lane behind-c-a for behind-c-b B8; was every adapter's parse of the
@@ -1443,6 +1476,10 @@ def mojolearn_core_last_error_result(result: Int) abi("C") -> Int:
         return _refused(String(error))
 
 
+#| /* This library's column (ABI 7): *device MOJOLEARN_DEVICE_CPU or _GPU, *vendor MOJOLEARN_VENDOR_*, *mode
+#|  * MOJOLEARN_MODE_IDENTICAL or _FAST (each pointer may be NULL). An adapter compares it with the library it meant
+#|  * to load ("DEVICE AND NUMERIC MODE"). */
+#| int64_t mojolearn_core_column(int64_t *device, int64_t *vendor, int64_t *mode);
 @export
 def mojolearn_core_column(device: Int, vendor: Int, mode: Int) abi("C") -> Int:
     """This library's column (ABI 7): its device, vendor word and numeric mode (each pointer may be NULL)."""
@@ -1455,6 +1492,12 @@ def mojolearn_core_column(device: Int, vendor: Int, mode: Int) abi("C") -> Int:
     return CAPI_OK
 
 
+#| /* 0 when this library routes `family` on `device` in numeric `mode` (MOJOLEARN_DEVICE_DEFAULT / MOJOLEARN_MODE_DEFAULT:
+#|  * the library's own; ABI 7 added `mode`); nonzero with the reason in mojolearn_core_last_error otherwise (the same
+#|  * words mojolearn_member_new and a fit refuse with). Makes no state. MOJOLEARN_DEVICE_CPU asked of a GPU library is
+#|  * answered by the CPU column's library beside it ("DEVICE AND NUMERIC MODE"); *devices of
+#|  * mojolearn_member_capabilities then includes the CPU bit for a family that library serves. */
+#| int64_t mojolearn_member_route_check(int64_t family, int64_t device, int64_t mode);
 @export
 def mojolearn_member_route_check(family: Int, device: Int, mode: Int) abi("C") -> Int:
     # ABI 7: the numeric mode too (-1: the library's own), by the library's rule (core/member_route_rule.mojo); the
