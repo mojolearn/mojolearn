@@ -25,7 +25,7 @@ classdef NearestNeighbors < mojolearn.Model
         n_fit_X  % The fitted rows (scikit-learn's private _fit_X). Its core name is `_fit_X`.
         n_features_in_  % Number of features seen at `fit`.
         used_query_tile_  % Query batch size the last `kneighbors` call ran with.
-        n_candidate_distances_  % Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed.
+        n_candidate_distances_  % Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one.
     end
 
     methods

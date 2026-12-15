@@ -9,7 +9,7 @@ classdef MixedGLM < mojolearn.Model
 %     exog: The fixed-effects design (include a column of ones for an intercept) (array|list|None, required).
 %     groups: The group label of each row: numbers or text (array|list|None, required).
 %     exog_re: The random-effects design; None is a random intercept (array|list|None, default null).
-%     family: Binomial or Poisson (a specification) or 'binomial' / 'poisson' (str|None|estimator, default null).
+%     family: Binomial or Poisson (a specification) or 'binomial' / 'poisson'; required (a mixed GLM has no default family; use MixedLM for a Gaussian response) (str|None|estimator, required).
 %     missing: Must be 'none' (str, default "none").
 %     device: Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu') (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: conf_int, cov_params

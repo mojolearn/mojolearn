@@ -26,9 +26,9 @@ classdef LinearDiscriminantAnalysis < mojolearn.Model
         means_  % Class means.
         priors_  % Class priors used.
         xbar_  % Overall mean.
-        scalings_  % Projection directions.
+        scalings_  % Projection directions (absent after an 'lsqr' fit).
         explained_variance_ratio_  % Share of between-class variance explained by each component (absent after an 'lsqr' fit).
-        covariance_  % Pooled within-class covariance, when stored.
+        covariance_  % Pooled within-class covariance (absent after an 'svd' fit without store_covariance).
         n_features_in_  % Number of columns seen in fit.
         numeric_mode_  % The numeric mode used by the fit.
         n_max_components  % Number of output columns of transform (scikit-learn's private _max_components). Its core name is `_max_components`.

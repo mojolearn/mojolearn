@@ -1315,13 +1315,13 @@ def priors_ (m : LinearDiscriminantAnalysis) : IO Value := Runtime.attrDense m.m
 /-- Overall mean. (Python's `xbar_`, shape [d].) -/
 def xbar_ (m : LinearDiscriminantAnalysis) : IO Value := Runtime.attrDense m.model "xbar_" 0
 
-/-- Projection directions. (Python's `scalings_`, shape [d,r].) -/
+/-- Projection directions (absent after an 'lsqr' fit). (Python's `scalings_`, shape [d,r].) -/
 def scalings_ (m : LinearDiscriminantAnalysis) : IO Value := Runtime.attrDense m.model "scalings_" 0
 
 /-- Share of between-class variance explained by each component (absent after an 'lsqr' fit). (Python's `explained_variance_ratio_`, shape [c].) -/
 def explainedVarianceRatio_ (m : LinearDiscriminantAnalysis) : IO Value := Runtime.attrDense m.model "explained_variance_ratio_" 0
 
-/-- Pooled within-class covariance, when stored. (Python's `covariance_`, shape [d,d].) -/
+/-- Pooled within-class covariance (absent after an 'svd' fit without store_covariance). (Python's `covariance_`, shape [d,d].) -/
 def covariance_ (m : LinearDiscriminantAnalysis) : IO Value := Runtime.attrDense m.model "covariance_" 0
 
 /-- Number of columns seen in fit. (Python's `n_features_in_`, shape scalar.) -/

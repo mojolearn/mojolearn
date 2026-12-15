@@ -931,7 +931,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1143423187368487658
+comptime MOJO_API_SCHEMA_HASH = 217696114070037257
 
 
 trait MojolearnModel:
@@ -6219,7 +6219,7 @@ struct LinearDiscriminantAnalysis(MojolearnModel, Movable):
         return self.member.attribute_f32(String("xbar_"))
 
     def scalings_(self) raises -> List[Float32]:
-        """Projection directions (shape [d,r], F32)."""
+        """Projection directions (absent after an 'lsqr' fit) (shape [d,r], F32)."""
         return self.member.attribute_f32(String("scalings_"))
 
     def explained_variance_ratio_(self) raises -> List[Float32]:
@@ -6227,7 +6227,7 @@ struct LinearDiscriminantAnalysis(MojolearnModel, Movable):
         return self.member.attribute_f32(String("explained_variance_ratio_"))
 
     def covariance_(self) raises -> List[Float32]:
-        """Pooled within-class covariance, when stored (shape [d,d], F32)."""
+        """Pooled within-class covariance (absent after an 'svd' fit without store_covariance) (shape [d,d], F32)."""
         return self.member.attribute_f32(String("covariance_"))
 
     def n_features_in_(self) raises -> Int:
@@ -20475,7 +20475,7 @@ struct NearestNeighbors(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("used_query_tile_"))
 
     def n_candidate_distances_(self) raises -> Int:
-        """Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed (shape scalar, I64)."""
+        """Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one (shape scalar, I64)."""
         return self.member.attribute_int(String("n_candidate_distances_"))
 
     @staticmethod
@@ -20641,7 +20641,7 @@ struct KNeighborsClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("used_query_tile_"))
 
     def n_candidate_distances_(self) raises -> Int:
-        """Set only by an ``algorithm='rbc'`` search (NearestNeighbors) (shape scalar, I64)."""
+        """Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class (shape scalar, I64)."""
         return self.member.attribute_int(String("n_candidate_distances_"))
 
     def outputs_2d_(self) raises -> Float64:
@@ -20775,7 +20775,7 @@ struct KNeighborsRegressor(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("used_query_tile_"))
 
     def n_candidate_distances_(self) raises -> Int:
-        """Set only by an ``algorithm='rbc'`` search (NearestNeighbors) (shape scalar, I64)."""
+        """Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class (shape scalar, I64)."""
         return self.member.attribute_int(String("n_candidate_distances_"))
 
     def outputs_2d_(self) raises -> Float64:

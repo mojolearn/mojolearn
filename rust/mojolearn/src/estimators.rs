@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1143423187368487658;
+pub const SCHEMA_HASH: i64 = 217696114070037257;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -3045,9 +3045,9 @@ impl LinearDiscriminantAnalysis {
         #[doc = " Class means (`[k,d]`, F32)."] ro means_() -> Matrix<f32> = attribute_matrix(c"means_");
         #[doc = " Class priors used (`[k]`, F32)."] ro priors_() -> Matrix<f32> = attribute_matrix(c"priors_");
         #[doc = " Overall mean (`[d]`, F32)."] ro xbar_() -> Matrix<f32> = attribute_matrix(c"xbar_");
-        #[doc = " Projection directions (`[d,r]`, F32)."] ro scalings_() -> Matrix<f32> = attribute_matrix(c"scalings_");
+        #[doc = " Projection directions (absent after an 'lsqr' fit) (`[d,r]`, F32)."] ro scalings_() -> Matrix<f32> = attribute_matrix(c"scalings_");
         #[doc = " Share of between-class variance explained by each component (absent after an 'lsqr' fit) (`[c]`, F32)."] ro explained_variance_ratio_() -> Matrix<f32> = attribute_matrix(c"explained_variance_ratio_");
-        #[doc = " Pooled within-class covariance, when stored (`[d,d]`, F32)."] ro covariance_() -> Matrix<f32> = attribute_matrix(c"covariance_");
+        #[doc = " Pooled within-class covariance (absent after an 'svd' fit without store_covariance) (`[d,d]`, F32)."] ro covariance_() -> Matrix<f32> = attribute_matrix(c"covariance_");
         #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
         #[doc = " Number of output columns of transform (scikit-learn's private _max_components) (`scalar`, I64)."] ro _max_components() -> i64 = attribute_i64(c"_max_components");
@@ -9705,7 +9705,7 @@ impl MixedGLMBuilder {
         #[doc = " The fixed-effects design (include a column of ones for an intercept). Python default: `None`; required."] exog(impl Into<Value>) c"exog" => |value| value.into();
         #[doc = " The group label of each row: numbers or text. Python default: `None`; required."] groups(impl Into<Value>) c"groups" => |value| value.into();
         #[doc = " The random-effects design; None is a random intercept. Python default: `None`."] exog_re(impl Into<Value>) c"exog_re" => |value| value.into();
-        #[doc = " Binomial or Poisson (a specification) or 'binomial' / 'poisson'. Python default: `None`."] family(impl Into<Value>) c"family" => |value| value.into();
+        #[doc = " Binomial or Poisson (a specification) or 'binomial' / 'poisson'; required (a mixed GLM has no default family; use MixedLM for a Gaussian response). Python default: `None`; required."] family(impl Into<Value>) c"family" => |value| value.into();
         #[doc = " Must be 'none'. Python default: `'none'`."] missing(&str) c"missing" => |value| Value::Text(value.to_owned());
         #[doc = " Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -10427,7 +10427,7 @@ impl NearestNeighbors {
         #[doc = " The fitted rows (scikit-learn's private _fit_X) (`[n,d]`, F32)."] ro _fit_x() -> Matrix<f32> = attribute_matrix(c"_fit_X");
         #[doc = " Number of features seen at `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Query batch size the last `kneighbors` call ran with (`scalar`, I64)."] ro used_query_tile_() -> i64 = attribute_i64(c"used_query_tile_");
-        #[doc = " Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed (`scalar`, I64)."] ro n_candidate_distances_() -> i64 = attribute_i64(c"n_candidate_distances_");
+        #[doc = " Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one (`scalar`, I64)."] ro n_candidate_distances_() -> i64 = attribute_i64(c"n_candidate_distances_");
     }
 
     crate::runtime::estimator_members!("NearestNeighbors", ["cpu", "gpu"], ["identical", "fast"]);
@@ -10489,7 +10489,7 @@ impl KNeighborsClassifier {
         #[doc = " The fitted targets, one row per output (class codes for a classifier) (`[o,n]`, F32)."] ro _y() -> Option<FunctionOutput> = attr_stored(c"_y");
         #[doc = " Number of features seen at `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Query batch size the last query ran with (`scalar`, I64)."] ro used_query_tile_() -> i64 = attribute_i64(c"used_query_tile_");
-        #[doc = " Set only by an ``algorithm='rbc'`` search (NearestNeighbors) (`scalar`, I64)."] ro n_candidate_distances_() -> i64 = attribute_i64(c"n_candidate_distances_");
+        #[doc = " Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class (`scalar`, I64)."] ro n_candidate_distances_() -> i64 = attribute_i64(c"n_candidate_distances_");
         #[doc = " Whether `y` was 2-D at `fit` (`scalar`, BOOL)."] ro outputs_2d_() -> bool = attribute_bool(c"outputs_2d_");
         #[doc = " The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (`[o]`, I64)."] ro n_classes_per_output_() -> Matrix<i64> = attribute_matrix(c"n_classes_per_output_");
     }
@@ -10549,7 +10549,7 @@ impl KNeighborsRegressor {
         #[doc = " The fitted targets, one row per output (class codes for a classifier) (`[o,n]`, F32)."] ro _y() -> Option<FunctionOutput> = attr_stored(c"_y");
         #[doc = " Number of features seen at `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Query batch size the last query ran with (`scalar`, I64)."] ro used_query_tile_() -> i64 = attribute_i64(c"used_query_tile_");
-        #[doc = " Set only by an ``algorithm='rbc'`` search (NearestNeighbors) (`scalar`, I64)."] ro n_candidate_distances_() -> i64 = attribute_i64(c"n_candidate_distances_");
+        #[doc = " Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class (`scalar`, I64)."] ro n_candidate_distances_() -> i64 = attribute_i64(c"n_candidate_distances_");
         #[doc = " Whether `y` was 2-D at `fit` (`scalar`, BOOL)."] ro outputs_2d_() -> bool = attribute_bool(c"outputs_2d_");
     }
 

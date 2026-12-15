@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 1143423187368487658
+const schemaHash int64 = 217696114070037257
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -4611,7 +4611,7 @@ func (e *LinearDiscriminantAnalysis) Xbar() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "xbar_")
 }
 
-// Scalings returns the fitted attribute scalings_: Projection directions.
+// Scalings returns the fitted attribute scalings_: Projection directions (absent after an 'lsqr' fit).
 func (e *LinearDiscriminantAnalysis) Scalings() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "scalings_")
 }
@@ -4621,7 +4621,7 @@ func (e *LinearDiscriminantAnalysis) ExplainedVarianceRatio() ([]float32, error)
 	return attributeVector[float32](modelOf(e), "explained_variance_ratio_")
 }
 
-// Covariance returns the fitted attribute covariance_: Pooled within-class covariance, when stored.
+// Covariance returns the fitted attribute covariance_: Pooled within-class covariance (absent after an 'svd' fit without store_covariance).
 func (e *LinearDiscriminantAnalysis) Covariance() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "covariance_")
 }
@@ -15285,7 +15285,6 @@ type MixedGLM struct {
 }
 type MixedGLMParams struct {
 	ExogRe  Opt[Value]  `ml:"exog_re"` // The random-effects design; None is a random intercept. Default: None.
-	Family  Opt[Value]  `ml:"family"`  // Binomial or Poisson (a specification) or 'binomial' / 'poisson'. Default: None.
 	Missing Opt[string] `ml:"missing"` // Must be 'none'. One of 'none'. Default: 'none'.
 	Device  Opt[string] `ml:"device"`  // Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). One of 'gpu', 'cpu'. Default: None.
 }
@@ -15309,8 +15308,8 @@ func (e *MixedGLM) bind(m *Model) {
 }
 
 // NewMixedGLM makes a MixedGLM from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewMixedGLM(endog Value, exog Value, groups Value, p MixedGLMParams, more ...Option) (*MixedGLM, error) {
-	return newFrom[MixedGLM](mixedGLMInfo, []Option{With("endog", endog), With("exog", exog), With("groups", groups)}, p, more)
+func NewMixedGLM(endog Value, exog Value, groups Value, family Value, p MixedGLMParams, more ...Option) (*MixedGLM, error) {
+	return newFrom[MixedGLM](mixedGLMInfo, []Option{With("endog", endog), With("exog", exog), With("groups", groups), With("family", family)}, p, more)
 }
 
 var RestoreMixedGLM = restoreOf[MixedGLM](mixedGLMInfo)
@@ -16429,7 +16428,7 @@ func (e *NearestNeighbors) UsedQueryTile() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "used_query_tile_")
 }
 
-// NCandidateDistances returns the fitted attribute n_candidate_distances_: Set by an `algorithm='rbc'` search: the number of distances the ball cover computed.
+// NCandidateDistances returns the fitted attribute n_candidate_distances_: Set by an `algorithm='rbc'` search: the number of distances the ball cover computed; absent before one.
 func (e *NearestNeighbors) NCandidateDistances() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_candidate_distances_")
 }
@@ -16553,7 +16552,7 @@ func (e *KNeighborsClassifier) UsedQueryTile() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "used_query_tile_")
 }
 
-// NCandidateDistances returns the fitted attribute n_candidate_distances_: Set only by an `algorithm='rbc'` search (NearestNeighbors).
+// NCandidateDistances returns the fitted attribute n_candidate_distances_: Set only by an `algorithm='rbc'` search (NearestNeighbors); absent on this class.
 func (e *KNeighborsClassifier) NCandidateDistances() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_candidate_distances_")
 }
@@ -16677,7 +16676,7 @@ func (e *KNeighborsRegressor) UsedQueryTile() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "used_query_tile_")
 }
 
-// NCandidateDistances returns the fitted attribute n_candidate_distances_: Set only by an `algorithm='rbc'` search (NearestNeighbors).
+// NCandidateDistances returns the fitted attribute n_candidate_distances_: Set only by an `algorithm='rbc'` search (NearestNeighbors); absent on this class.
 func (e *KNeighborsRegressor) NCandidateDistances() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_candidate_distances_")
 }

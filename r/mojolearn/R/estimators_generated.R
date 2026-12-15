@@ -716,7 +716,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "1143423187368487658"
+.ml_schema_hash <- "217696114070037257"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -3171,7 +3171,7 @@ mixed_lm <- function(endog, exog, groups, exog_re = NULL, exog_vc = NULL, use_sq
 }
 
 # mixed_glm: Generalized linear mixed model for binary and count data, fitted by the Laplace approximation. (man/mixed_glm.Rd)
-mixed_glm <- function(endog, exog, groups, exog_re = NULL, family = NULL, missing = "none", ..., device = NULL) {
+mixed_glm <- function(endog, exog, groups, exog_re = NULL, family, missing = "none", ..., device = NULL) {
   .ml_model("MixedGLM", c(list(endog = endog, exog = exog, groups = groups, exog_re = exog_re, family = family, missing = missing, device = device)[c(!missing(endog), !missing(exog), !missing(groups), !missing(exog_re), !missing(family), !missing(missing), !missing(device))], .ml_extra("mixed_glm", 6L, ...)))
 }
 

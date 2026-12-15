@@ -252,7 +252,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 1143423187368487658LL;
+inline constexpr std::int64_t schema_hash = 217696114070037257LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -2360,9 +2360,9 @@ public:
     template <class T = float> Matrix<T> means_() { return attribute<T>("means_"); }  ///< means_: Class means.
     template <class T = float> Matrix<T> priors_() { return attribute<T>("priors_"); }  ///< priors_: Class priors used.
     template <class T = float> Matrix<T> xbar_() { return attribute<T>("xbar_"); }  ///< xbar_: Overall mean.
-    template <class T = float> Matrix<T> scalings_() { return attribute<T>("scalings_"); }  ///< scalings_: Projection directions.
+    template <class T = float> Matrix<T> scalings_() { return attribute<T>("scalings_"); }  ///< scalings_: Projection directions (absent after an 'lsqr' fit).
     template <class T = float> Matrix<T> explained_variance_ratio_() { return attribute<T>("explained_variance_ratio_"); }  ///< explained_variance_ratio_: Share of between-class variance explained by each component (absent after an 'lsqr' fit).
-    template <class T = float> Matrix<T> covariance_() { return attribute<T>("covariance_"); }  ///< covariance_: Pooled within-class covariance, when stored.
+    template <class T = float> Matrix<T> covariance_() { return attribute<T>("covariance_"); }  ///< covariance_: Pooled within-class covariance (absent after an 'svd' fit without store_covariance).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of columns seen in fit.
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }  ///< numeric_mode_: The numeric mode used by the fit.
     std::int64_t _max_components() { return integer_attribute("_max_components"); }  ///< _max_components: Number of output columns of transform (scikit-learn's private _max_components).
@@ -6883,7 +6883,7 @@ public:
         std::optional<Value> exog;  ///< array or list of numbers or None, required: The fixed-effects design (include a column of ones for an intercept).
         std::optional<Value> groups;  ///< array or list of numbers or None, required: The group label of each row: numbers or text.
         std::optional<Value> exog_re;  ///< array or list of numbers or None, default None: The random-effects design; None is a random intercept.
-        std::optional<Value> family;  ///< str or None or estimator, default None: Binomial or Poisson (a specification) or 'binomial' / 'poisson'.
+        std::optional<Value> family;  ///< str or None or estimator, required: Binomial or Poisson (a specification) or 'binomial' / 'poisson'; required (a mixed GLM has no default family; use MixedLM for a Gaussian response).
         std::optional<Value> missing;  ///< str, default 'none': Must be 'none'.
         std::optional<Value> device;  ///< str or None, default None: Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"endog", &Params::endog}, {"exog", &Params::exog}, {"groups", &Params::groups}, {"exog_re", &Params::exog_re}, {"family", &Params::family}, {"missing", &Params::missing}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
@@ -7435,7 +7435,7 @@ public:
     template <class T = float> Matrix<T> _fit_X() { return attribute<T>("_fit_X"); }  ///< _fit_X: The fitted rows (scikit-learn's private _fit_X).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen at `fit`.
     std::int64_t used_query_tile_() { return integer_attribute("used_query_tile_"); }  ///< used_query_tile_: Query batch size the last `kneighbors` call ran with.
-    std::int64_t n_candidate_distances_() { return integer_attribute("n_candidate_distances_"); }  ///< n_candidate_distances_: Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed.
+    std::int64_t n_candidate_distances_() { return integer_attribute("n_candidate_distances_"); }  ///< n_candidate_distances_: Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one.
 };
 
 /// Classifier that votes among the k nearest training points.
@@ -7477,7 +7477,7 @@ public:
     Outputs::Entry _y() { return stored_attribute("_y"); }  ///< _y: The fitted targets, one row per output (class codes for a classifier). Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen at `fit`.
     std::int64_t used_query_tile_() { return integer_attribute("used_query_tile_"); }  ///< used_query_tile_: Query batch size the last query ran with.
-    std::int64_t n_candidate_distances_() { return integer_attribute("n_candidate_distances_"); }  ///< n_candidate_distances_: Set only by an ``algorithm='rbc'`` search (NearestNeighbors).
+    std::int64_t n_candidate_distances_() { return integer_attribute("n_candidate_distances_"); }  ///< n_candidate_distances_: Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class.
     bool outputs_2d_() { return flag_attribute("outputs_2d_"); }  ///< outputs_2d_: Whether `y` was 2-D at `fit`.
     template <class T = std::int64_t> Matrix<T> n_classes_per_output_() { return attribute<T>("n_classes_per_output_"); }  ///< n_classes_per_output_: The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
 };
@@ -7516,7 +7516,7 @@ public:
     Outputs::Entry _y() { return stored_attribute("_y"); }  ///< _y: The fitted targets, one row per output (class codes for a classifier). Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen at `fit`.
     std::int64_t used_query_tile_() { return integer_attribute("used_query_tile_"); }  ///< used_query_tile_: Query batch size the last query ran with.
-    std::int64_t n_candidate_distances_() { return integer_attribute("n_candidate_distances_"); }  ///< n_candidate_distances_: Set only by an ``algorithm='rbc'`` search (NearestNeighbors).
+    std::int64_t n_candidate_distances_() { return integer_attribute("n_candidate_distances_"); }  ///< n_candidate_distances_: Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class.
     bool outputs_2d_() { return flag_attribute("outputs_2d_"); }  ///< outputs_2d_: Whether `y` was 2-D at `fit`.
 };
 

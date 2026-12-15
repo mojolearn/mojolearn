@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 444
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1143423187368487658LL
+#define MOJOLEARN_SCHEMA_HASH 217696114070037257LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -1594,7 +1594,7 @@
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d]) -> F64
  *   sample             MOJOLEARN_OP_PREDICT query 70 (, *, n_samples=1, *, random_state=null) -> F32[s,d]
  * KernelDensity attributes:
- *   n_samples_fit_         mojolearn_member_shape rows scalar I64
+ *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+4 scalar I64
  *   _fit_X                 MOJOLEARN_BLOCK_FAMILY+4 [n,d] F32
  *   _sample_weight         MOJOLEARN_BLOCK_FAMILY+5 [n] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -13470,7 +13470,7 @@
  *   _lrd                   MOJOLEARN_BLOCK_FAMILY+2 [n] F32
  *   offset_                MOJOLEARN_BLOCK_FAMILY+4 scalar F64
  *   n_neighbors_           MOJOLEARN_BLOCK_FAMILY+1 scalar I64
- *   n_samples_fit_         mojolearn_member_shape rows scalar I64
+ *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+1 scalar I64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 

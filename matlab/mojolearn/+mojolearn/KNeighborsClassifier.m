@@ -27,7 +27,7 @@ classdef KNeighborsClassifier < mojolearn.Model
         n_y  % The fitted targets, one row per output (class codes for a classifier). Its core name is `_y`.
         n_features_in_  % Number of features seen at `fit`.
         used_query_tile_  % Query batch size the last query ran with.
-        n_candidate_distances_  % Set only by an ``algorithm='rbc'`` search (NearestNeighbors).
+        n_candidate_distances_  % Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class.
         outputs_2d_  % Whether `y` was 2-D at `fit`.
         n_classes_per_output_  % The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
     end

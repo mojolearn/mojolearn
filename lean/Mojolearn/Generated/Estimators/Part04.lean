@@ -855,7 +855,7 @@ structure Params where
   groups : Arg := .unset
   /-- The random-effects design; None is a random intercept. Default: `none`. -/
   exogRe : Arg := .unset
-  /-- Binomial or Poisson (a specification) or 'binomial' / 'poisson'. Default: `none`. -/
+  /-- Binomial or Poisson (a specification) or 'binomial' / 'poisson'; required (a mixed GLM has no default family; use MixedLM for a Gaussian response). Required. -/
   family : Arg := .unset
   /-- Must be 'none'. One of: "none". Default: `"none"`. -/
   missing : Arg := .unset
@@ -1937,7 +1937,7 @@ def nFeaturesIn_ (m : NearestNeighbors) : IO Value := Runtime.attr m.model "n_fe
 /-- Query batch size the last `kneighbors` call ran with. (Python's `used_query_tile_`, shape scalar.) -/
 def usedQueryTile_ (m : NearestNeighbors) : IO Value := Runtime.attr m.model "used_query_tile_"
 
-/-- Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed. (Python's `n_candidate_distances_`, shape scalar.) -/
+/-- Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one. (Python's `n_candidate_distances_`, shape scalar.) -/
 def nCandidateDistances_ (m : NearestNeighbors) : IO Value := Runtime.attr m.model "n_candidate_distances_"
 
 mojolearn_common NearestNeighbors "NearestNeighbors"
@@ -2026,7 +2026,7 @@ def nFeaturesIn_ (m : KNeighborsClassifier) : IO Value := Runtime.attr m.model "
 /-- Query batch size the last query ran with. (Python's `used_query_tile_`, shape scalar.) -/
 def usedQueryTile_ (m : KNeighborsClassifier) : IO Value := Runtime.attr m.model "used_query_tile_"
 
-/-- Set only by an ``algorithm='rbc'`` search (NearestNeighbors). (Python's `n_candidate_distances_`, shape scalar.) -/
+/-- Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class. (Python's `n_candidate_distances_`, shape scalar.) -/
 def nCandidateDistances_ (m : KNeighborsClassifier) : IO Value := Runtime.attr m.model "n_candidate_distances_"
 
 /-- Whether `y` was 2-D at `fit`. (Python's `outputs_2d_`, shape scalar.) -/
@@ -2114,7 +2114,7 @@ def nFeaturesIn_ (m : KNeighborsRegressor) : IO Value := Runtime.attr m.model "n
 /-- Query batch size the last query ran with. (Python's `used_query_tile_`, shape scalar.) -/
 def usedQueryTile_ (m : KNeighborsRegressor) : IO Value := Runtime.attr m.model "used_query_tile_"
 
-/-- Set only by an ``algorithm='rbc'`` search (NearestNeighbors). (Python's `n_candidate_distances_`, shape scalar.) -/
+/-- Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class. (Python's `n_candidate_distances_`, shape scalar.) -/
 def nCandidateDistances_ (m : KNeighborsRegressor) : IO Value := Runtime.attr m.model "n_candidate_distances_"
 
 /-- Whether `y` was 2-D at `fit`. (Python's `outputs_2d_`, shape scalar.) -/
