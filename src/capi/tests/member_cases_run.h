@@ -1307,20 +1307,22 @@ static int64_t mc_method(mc_case *c, const mc_slot *on, const char *method, int6
     for (int64_t k = 0; k < n_arrays; k++) {
         mc_array *a = &arrays[k];
         int text = a->dtype == MOJOLEARN_DTYPE_TEXT;
+        /* the X / y descriptor is rows x cols (an X of rank 3 also its steps): cols is the product of every extent
+           after the first, so an X of rank 4 or a y of rank 3 or more is passed whole, in its own word order (2026-12-15
+           audit: the extents after the second were dropped, a (2, 6, 8) y went as 2 x 6, a (2, 1, 2, 2) X as 2 x 1) */
+        int64_t rest = 1;
+        for (int64_t q = 1; q < a->rank && q < 8; q++) rest *= a->shape[q];
         if (a->to && !strcmp(a->to, "x")) {
             x = a->data;
             xt = a->dtype;
             xr = a->rank > 0 ? a->shape[0] : 1;
-            xc = text || a->rank < 2 ? 1 : a->shape[1];
-            if (a->rank == 3) {
-                xc = a->shape[1] * a->shape[2];
-                steps = MOJOLEARN_X_STEPS(a->shape[1]);
-            }
+            xc = text || a->rank < 2 ? 1 : rest;
+            if (a->rank == 3) steps = MOJOLEARN_X_STEPS(a->shape[1]);
         } else if (a->to && !strcmp(a->to, "y")) {
             y = a->data;
             yt = a->dtype;
             yr = a->rank > 0 ? a->shape[0] : 1;
-            yc = text || a->rank < 2 ? 1 : a->shape[1];
+            yc = text || a->rank < 2 ? 1 : rest;
         } else if (a->to && !strcmp(a->to, "weights")) {
             w = a->data;
             wt = a->dtype;

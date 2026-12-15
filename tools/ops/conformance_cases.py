@@ -1008,7 +1008,7 @@ def _arrays(case, items, method, call, lenient=False, function=None):
             count = DTYPE_PARTS.get(dtype, 1)
             for e in shape:
                 count *= e
-            n = {"key": key, "to": to, "dtype": dtype, "shape": _descriptor_shape(to, shape), "data": [], "ref": ""}
+            n = {"key": key, "to": to, "dtype": dtype, "shape": shape, "data": [], "ref": ""}
             if "bits" in a:
                 n["bits"] = _bits_words(case, a["bits"], DTYPE_BYTES[dtype], "array " + key, call)
                 if len(n["bits"]) != count:
@@ -1042,25 +1042,8 @@ def _arrays(case, items, method, call, lenient=False, function=None):
             if dtype in INT_DTYPES and not all(_is_int(x) for x in data):
                 case.fail("array %s's data are integers (dtype %s)" % (key, dtype), call)
         case.elements += len(data)
-        out.append({"key": key, "to": to, "dtype": dtype, "shape": _descriptor_shape(to, shape), "data": data,
-                    "ref": ""})
+        out.append({"key": key, "to": to, "dtype": dtype, "shape": shape, "data": data, "ref": ""})
     return out
-
-
-def _descriptor_shape(to, shape):
-    """The shape a literal array is given in: its own, except an X or y DESCRIPTOR of the C call
-    (mojolearn_member_fit / _call_named: rows, cols, and for an X of rank 3 the steps word): rows x cols there, so a y
-    of rank 3 or more and an X of rank 4 or more are given as (shape[0], the product of the rest), the same words in
-    the same order. 2026-12-15, job 0008: the blocks' backward y (2, 6, 8) went as 2 x 6 ("grad_output must be a
-    float32 (B, L, d_model) buffer of x's shape", Mamba1Block / Mamba2Block / Mamba3Block / TransformerBlock), and
-    Sequential.predict's X (2, 1, 2, 2) as 2 x 1 ("X has a different feature count from the fitted model": its fit
-    took the 2 x 4 features)."""
-    if (to == "y" and len(shape) >= 3) or (to == "x" and len(shape) >= 4):
-        rest = 1
-        for e in shape[1:]:
-            rest *= e
-        return [shape[0], rest]
-    return shape
 
 
 def _out_ref(case, ref, what, call):
