@@ -1759,7 +1759,8 @@ def read_listed(path=None):
         out[key] = dict(items)
     examples = doc.get("examples", {})
     if not isinstance(examples, dict) or not all(
-            isinstance(v, dict) and set(v) <= {"values", "construct", "note", "before"} and all(
+            isinstance(v, dict) and set(v) <= {"values", "construct", "note", "before", "first"} and
+            isinstance(v.get("first", False), bool) and all(
                 isinstance(v.get(k, {}), dict) and all(isinstance(x, dict) for x in v.get(k, {}).values())
                 for k in ("values", "construct")) and isinstance(v.get("before", []), list) and all(
                 isinstance(b, str) and b for b in v.get("before", [])) for v in examples.values()):
@@ -2579,11 +2580,14 @@ def _function_candidates(world, f, entry, member_found, defaults):
             sources.append(({}, verify_form))
     try:
         synthesized = ({}, _synthesized_function(world, f))
-        if any(isinstance(v, dict) and "dtype" in v for v in _example_values(world, f["path"]).values()):
+        if any(isinstance(v, dict) and "dtype" in v for v in _example_values(world, f["path"]).values()) or (
+                (world.examples.get(f["path"]) or {}).get("first")):
             # (2026-12-15: a listed example that states the data states the smallest valid call of the function, so
             # its call goes first: a stripped source too small for the defaults (knn_graph's 6 rows for the default
             # 15 neighbours) or of a form the defaults refuse (precision_score's multiclass labels at
-            # average='binary') came first before)
+            # average='binary') came first before; an example of a value alone goes first when it says "first":
+            # signal.cheby2's Wn, where another source's call came first and was refused "Must specify a single
+            # critical frequency Wn" at the fourth replay)
             sources.insert(0, synthesized)
         else:
             sources.append(synthesized)
@@ -3126,6 +3130,7 @@ def _build_calls(world, cls, name):
         raw.append(c)
     fixture = world.fixtures.get(v.get("fixture", "shared")) or world.fixtures.get("shared") or {}
     out, _made = _verify_calls_m(world, raw, [], [], name, world.man.made_class(cls), fixture)
+    _unstated_calls(out)
     return out
 
 
@@ -3183,7 +3188,11 @@ def _method_call(world, state, m, calls, given=None):
             # int 2 synthesized before was refused "ops: 2 is not an optimizer of this session"); a step's block the
             # int64 words its block op answers ("the int64 words mamba_block returned"), that op called first)
             values.append(_answer_of(world, state, _made_by_method(state, m, name), name, calls))
-        elif p.get("reading") == "tensor" or p.get("type") == "tensor":
+        elif p.get("reading") == "tensor" or p.get("type") == "tensor" or (
+                name in INDEX_TENSORS and _first_kind(p.get("value")) == "int"
+                and _Manifest.method(state.entry, "ids") is not None):
+            # (2026-12-15: a session op's index param declared a plain int (segment_sum's segment_ids, gather's index)
+            # is a tensor id all the same: "segment_ids must be an integer tensor made with Session.ids")
             values.append(_session_tensor(world, state, name, calls, op, p))
         else:
             v = _synth_value(p)
@@ -3250,7 +3259,7 @@ def _method_call(world, state, m, calls, given=None):
             continue
         made = examples.get(a["name"]) or (dict(copy.deepcopy(state.sample_x), key=a["name"])
                                            if state.sample_x is not None and a["name"] in ("x", "X") else None) \
-            or _synth_block_array(a, rows, cols, fixture)
+            or _stacked_fit_array(state, a) or _synth_block_array(a, rows, cols, fixture)
         if made is None:
             raise _NoCase("other", "%s's required array %s is a list or of a dtype no case states" % (op, a["name"]))
         arrays.append(made)
@@ -3303,6 +3312,22 @@ def _method_call(world, state, m, calls, given=None):
             values.append(examples.get(p["name"]) or {"key": p["name"], "kind": "numbers",
                                                       "tuple": [float(i // 2) for i in range(rows)]})
     return {"method": m["name"], "on": state.name, "values": values, "arrays": arrays}
+
+
+def _stacked_fit_array(state, a):
+    """A block array X or y whose least rank is one above the fit's own (Sequential.train_steps' stacked batches,
+    "(steps, batch_size, ...)"): the fit's own array as a stack of one step; None otherwise. 2026-12-15, the fourth
+    replay: "Sequential.train_steps: X has rank 2; it takes rank 3 .. 8"."""
+    rank = a.get("rank")
+    least = rank[0] if isinstance(rank, list) and rank else rank
+    fitted = next((x for x in state.fit_arrays or [] if isinstance(x, dict) and x.get("key") == a.get("name")), None)
+    if fitted is None or not _is_int(least) or "data" not in fitted:
+        return None
+    shape = fitted.get("shape") or ([fitted["rows"], fitted["cols"]] if fitted.get("cols") else [fitted.get("rows")])
+    if not all(_is_int(e) for e in shape) or least != len(shape) + 1:
+        return None
+    return {"key": a["name"], "dtype": fitted.get("dtype", "F32"), "shape": [1] + list(shape),
+            "data": list(fitted["data"])}
 
 
 def _recipe_arrays_of(state, a):
@@ -3406,7 +3431,10 @@ def _session_tensor(world, state, name, calls, op, p=None, array=None):
         ints = array.get("dtype") in ID_DTYPES
         made = dict(copy.deepcopy(array), key="x")
     else:
-        ints = name in INDEX_TENSORS or (name in ("target", "targets") and any(w in op for w in CLASS_ID_OPS))
+        # (2026-12-15: a scatter's src is the data scattered, floats: "scatter: src must be a floating-point tensor",
+        # "scatter_add: x and src must be floating-point tensors"; src is an edge index of the graph ops only)
+        ints = (name in INDEX_TENSORS and not (name == "src" and "scatter" in op)) or (
+            name in ("target", "targets") and any(w in op for w in CLASS_ID_OPS))
         # (w319: an integer tensor is made with Session.ids, as the ops require: "index must be an integer tensor
         # made with Session.ids" (scatter*, segment_*, nn_conv's src, nll_loss's target); Session.tensor of int64 was
         # refused)
@@ -3720,8 +3748,18 @@ def _verify_array(a, fixture, outputs):
     rows, cols = fixture.get("rows", 6), fixture.get("cols", 3)
     if "from" in a:
         kind = a.get("from")
+        shape = a.get("shape")
+        count = 1
+        for e in shape if isinstance(shape, list) else []:
+            count = count * e if _is_int(e) else -1
+        if kind == "x" and isinstance(shape, list) and count == rows * cols:
+            # (2026-12-15: the fixture's x laid out as the verify call states it, (steps, batch, features) or
+            # (B, L, d_model): the shape was dropped before, "Sequential.train_steps: X has rank 2")
+            return {"key": key, "dtype": "F32", "shape": list(shape), "data": list(fixture["x"])}
         if kind == "x":
             return {"key": key, "dtype": "F32", "rows": rows, "cols": cols, "data": list(fixture["x"])}
+        if kind == "y" and isinstance(shape, list) and count == rows:
+            return {"key": key, "dtype": "F32", "shape": list(shape), "data": list(fixture["y"])}
         if kind == "y":
             return {"key": key, "dtype": "F32", "rows": rows, "cols": 0, "data": list(fixture["y"])}
         if kind == "codes":
@@ -3816,6 +3854,7 @@ def _verify_calls_m(world, calls, names, classes, lane_name, lane_cls, fixture):
                 values.append({"key": v["key"], "refs": [state_of(r) for r in v.get("refs") or []]})
             else:
                 values.append(v)
+        repeated = [v["key"] for v in values if "from" in v and sum(1 for x in values if x.get("key") == v["key"]) > 1]
         arrays = [_verify_array(a, fixture, outputs) for a in c.get("arrays") or []]
         if "make" in c:
             construct = []
@@ -3860,9 +3899,28 @@ def _verify_calls_m(world, calls, names, classes, lane_name, lane_cls, fixture):
             else:
                 call["as"] = name
                 outputs[c["as"]] = (name, answers[0]["name"] if answers else "result")
+        if repeated:
+            # (2026-12-15: a list of several earlier answers under one key, the verify's repeated key joined into one
+            # list (core/verify_run.mojo `_append_product`): a member case's `from` names one answer, and the repeated
+            # keys were refused "Session.concat() got multiple values for keyword argument 'xs'" (concat, capture's
+            # inputs in scan and custom_op, checkpoint's params). Marked: a case that keeps this call is not made
+            # (`_unstated_calls`); a call after the tested one is dropped anyway)
+            call[UNSTATED] = "a verify call passes several earlier answers as one list %s, which the member case form " \
+                             "has no word for" % repeated[0]
         out.append(call)
     made = {n: cls for n, cls in kinds.items() if n not in (lane_name,) and n not in names}
     return out, made
+
+
+#: the mark of a converted verify call no member case states (`_verify_calls_m`, `_unstated_calls`)
+UNSTATED = "_unstated"
+
+
+def _unstated_calls(calls):
+    """Raise _NoCase "case word" when one of `calls` carries the UNSTATED mark."""
+    for c in calls:
+        if isinstance(c, dict) and UNSTATED in c:
+            raise _NoCase("case word", c[UNSTATED])
 
 
 def _value_as_construct(v):
@@ -4078,6 +4136,7 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
         for c in calls + lane_calls + ([verify_call] if verify_call is not None else []):
             if isinstance(c.get("values"), list):
                 c["values"] = [x for x in c["values"] if not (isinstance(x, dict) and x.get("key") in RECORDING_VALUES)]
+    _unstated_calls(calls + lane_calls + ([verify_call] if verify_call is not None else []))
     if v.get("calls_first"):
         # (the calls build the state before its fit: Sequential's layer methods and compile; a builder method's
         # case is the build up to its own first call, else the build less its last call, no fit)
@@ -4155,6 +4214,15 @@ def _verify_lane_state(world, e, m, builder, recipe):
     the class's own verify form does not call (that form states it); the lanes in order: a lane on every column
     first, then the fewest calls before the method. _NoCase "no verify form" when no lane calls it."""
     name = m.get("name")
+    if "%s.%s" % (e["name"], name) in world.examples:
+        # (a listed example states the op's default-call operands on purpose: Sequential.afno2d's hidden_size 8 for
+        # the default num_blocks 8, where its lane's hidden_size 4 was refused at the defaults)
+        raise _NoCase("other", "no verify form")
+    if (m.get("arrays_named") or m.get("dict_keywords")) and not m.get("arrays"):
+        # (a named-array method as `_method_call` reads it: Sequential.load_state_dict's lane passed its earlier
+        # answer as one value, "the source has no tensor '0.weight'; it holds []")
+        raise _NoCase("case word", "%s.%s takes its arrays by the names an earlier answer gives, which the member case "
+                                   "form has no word for" % (e["name"], name))
     own = (world.e_records.get(e["name"]) or {}).get("verify")
     own = own if isinstance(own, dict) else {}
     if _lane_call_at(own, name) is not None or (own.get("call") or {}).get("method") == name \
@@ -4478,6 +4546,15 @@ def _construction_case(world, e):
         if isinstance(mk, dict) and mk.get("estimator") == e["name"]:
             given = given + (_e_construct(mk.get("construct")) or [])
     construct, calls = _required_construct(world, e["name"], [c for c in given if "ref" not in c])
+    from_recipe = {c.get("param") for c in given if isinstance(c, dict)} & {c.get("param") for c in construct}
+    others = [c for c in given if isinstance(c, dict) and "ref" not in c and c.get("param") not in from_recipe]
+    if e["name"] in world.recipe and from_recipe and (_non_default(world, e["name"], others) or v.get("refs")):
+        # (2026-12-15: a class listed under "recipe" whose required value is the recipe's own, sized by the recipe's
+        # other settings, which a default construction drops: the byte models' parameters laid out at their
+        # configuration ("Byte-LM parameters has an unexpected shape"), STL's endog without its period ("period is
+        # required"); its default construction alone is the listed reason, its method cases are on the recipe's model)
+        raise _NoCase("other", "%s's required %s are the recipe's, sized by its other settings: %s" % (
+            e["name"], ", ".join(sorted(from_recipe)), world.recipe[e["name"]]))
     words = ", ".join(c["param"] for c in construct) or "none"
     fixture = ("%s made with every parameter at its default (its required values: %s), nothing called: the "
                "construction is not refused" % (e["name"], words))
