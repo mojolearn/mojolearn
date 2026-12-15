@@ -18,7 +18,9 @@ THE TABLE: what None means, per caller group
   SEED_NONE_SPLITTER 0  KFold and variants with shuffle, ShuffleSplit and variants,          OS entropy, a new
                         Repeated*, check_cv, train_test_split, learning_curve,               seed every call
                         permutation_test_score, ParameterSampler (a sampler users iterate),
-                        the conformal splitters and split functions
+                        the conformal splitters and split functions, KernelDensity.sample
+                        (dbscan/density_member.mojo `_kde_sample`: scikit-learn's global
+                        generator, new draws each call)
   SEED_NONE_SEARCH   1  RandomizedSearchCV's candidate sampling ONLY (the cv splitter it is  fixed seed 0
                         given keeps that splitter's own rule)
   SEED_NONE_MODEL    2  every estimator fit: MLP*, CNNClassifier, Conv1d/Conv2d, GCNConv,     fixed seed 0

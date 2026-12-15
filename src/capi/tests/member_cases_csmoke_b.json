@@ -1491,15 +1491,39 @@
      ]},
 
     {"name": "p3mix_kde_sample",
-     "fixture": "capi/tests/smoke_p3mix.h:383-412 p3mix_kde: KernelDensity(bandwidth=0.5).sample(n_samples=3, random_state=4) refused in the class's words before and after a fit on the shared fixture",
+     "fixture": "scikit-learn's KernelDensity.sample (2026-12-15; was refused 'not implemented'): KernelDensity(bandwidth=0.5).sample(n_samples=3, random_state=4) is refused before a fit (the fitted check), then on the shared fixture draws 3 x 3 finite float32 rows; the same seed again gives the same bits, another seed other draws",
      "estimator": "KernelDensity",
      "construct": [{"param": "bandwidth", "kind": "float", "value": 0.5}],
      "calls": [
        {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 4}],
-        "refusal": {"text": "NotImplementedError: mojolearn KernelDensity: sample() is not implemented (drawing new points from the fitted density); score_samples() and score() are"}},
+        "refusal": {"contains": "call fit() first"}},
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
        {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 4}],
-        "refusal": {"text": "NotImplementedError: mojolearn KernelDensity: sample() is not implemented (drawing new points from the fitted density); score_samples() and score() are"}}
+        "as": "$a", "expect": [{"dtype": "F32", "shape": [3, 3], "finite": true}]},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 4}],
+        "expect": [{"same_as": "$a"}]},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 5}],
+        "expect": [{"differs_from": "$a"}]}
+     ]},
+
+    {"name": "p3mix_kde_sample_tophat",
+     "fixture": "scikit-learn's KernelDensity.sample of the tophat kernel: every draw lies in the ball of radius bandwidth about a training row; one training row at the origin, so each coordinate of the 5 draws is within [-0.5, 0.5]",
+     "estimator": "KernelDensity",
+     "construct": [{"param": "bandwidth", "kind": "float", "value": 0.5}, {"param": "kernel", "kind": "str", "value": "tophat"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.0, 0.0, 0.0]}]},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 5}, {"key": "random_state", "kind": "int", "integer": 7}],
+        "expect": [{"dtype": "F32", "shape": [5, 3], "range": [-0.5, 0.5]}]}
+     ]},
+
+    {"name": "p3mix_kde_sample_other_kernel",
+     "fixture": "scikit-learn's KernelDensity.sample draws from the gaussian and tophat kernels only (a bare NotImplementedError for the others): an epanechnikov state, fitted, refuses sample",
+     "estimator": "KernelDensity",
+     "construct": [{"param": "bandwidth", "kind": "float", "value": 0.5}, {"param": "kernel", "kind": "str", "value": "epanechnikov"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.0, 0.0, 0.0]}]},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 2}],
+        "refusal": {"contains": "'gaussian' and 'tophat'"}}
      ]},
 
     {"name": "p3mlpseq_mlp_regressor_case",
