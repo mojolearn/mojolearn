@@ -964,6 +964,11 @@ class LibraryClaim:
         tmp.write_text(f"{os.getpid()} {sum(self.need.values())} {self.entry}\n")
         os.replace(tmp, self.path)
 
+    def want(self, need_kb: dict[str, int]) -> None:
+        """Claim `need_kb` from now on (the library's plan, once known: tools/ops/check_tiers.py cmd_lib)."""
+        self.need = dict(need_kb)
+        self._write()
+
     def line(self, text: str) -> None:
         m = self._DONE.match(text)
         if m and self.need.pop(m.group(1), None) is not None:

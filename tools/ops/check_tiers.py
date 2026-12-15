@@ -765,9 +765,11 @@ def unit_reach(m: dict, units, closures: dict | None, class_reach: dict | None =
     return out
 
 
-def library_facts(m: dict, target: str, mode: str, workers: int | None = None) -> tuple[dict, dict]:
+def library_facts(m: dict, target: str, mode: str, workers: int | None = None, seams_out: dict | None = None
+                  ) -> tuple[dict, dict]:
     """({"front" and every built unit: its library build key}, {library: the files its staged closure reads}) from ONE
-    staging: core_reach.library_build_keys's keys (the same inputs), and the closures the seam reach reads."""
+    staging: core_reach.library_build_keys's keys (the same inputs), and the closures the seam reach reads. SEAMS_OUT,
+    when given, receives every unit's seam with the front from the same walk (write_lib_facts)."""
     import tempfile
     import capi_split
     import core_reach
@@ -776,10 +778,51 @@ def library_facts(m: dict, target: str, mode: str, workers: int | None = None) -
     try:
         roots = capi_split.stage(m, tree)
         # one walk (core_reach.tree_facts): the closures are the ones the keys were made of (was: walked a second time)
-        keys, closures, _seams = core_reach.tree_facts(tree, roots, core_reach.build_common(target, mode), workers)
+        keys, closures, seams = core_reach.tree_facts(tree, roots, core_reach.build_common(target, mode), workers)
+        if seams_out is not None:
+            seams_out.update(seams)
         return {n: v["key"] for n, v in keys.items()}, closures
     finally:
         shutil.rmtree(tree, ignore_errors=True)
+
+
+# ONE STAGING OF THE LIBRARY PER JOB (2026-12-15; the open doubt of the 2026-12-15 keys-once change). A CPU box job
+# staged and walked the library's closure in `verdict_table.py keys` (library_facts: the evidence keys and THE SEAM
+# REACH), then again in `lib` (the build-written sources run again, then unit_store.checkout_keys): 194 s of box job
+# cpc1c-0004's library step and 220 s of cpc1c-0003's (logs/lib-cpu.log: the step's wall less "ready ... after N s")
+# before any compile, on the job's longest path. The keys step now writes what `lib` needs (LIB_FACTS: the library
+# build keys and the seams of the same walk, with the key environment they were made under) and `lib --lib-facts`
+# reads it. Valid because both read one checkout in one job after one run of the build-written sources
+# (tools/ops/cpu_box_checks_job.sh), and the file is used only when its target, mode and every KEY_ENV value are this
+# process's; anything else (no file, another environment, unreadable) stages and walks as before.
+LIB_FACTS = "mojolearn.library-facts.v1"
+
+
+def key_environment() -> dict[str, str]:
+    """{KEY_ENV name: the value every library build key reads} in this process (capi_split.key_env_value)."""
+    import capi_split
+    return {n: capi_split.key_env_value(n) for n in capi_split.KEY_ENV}
+
+
+def write_lib_facts(path, target: str, mode: str, build: dict, seams: dict) -> None:
+    Path(path).write_text(json.dumps({"schema": LIB_FACTS, "target": target, "mode": mode, "env": key_environment(),
+                                      "build": build, "seams": seams}, sort_keys=True, indent=1))
+
+
+def read_lib_facts(path, target: str, mode: str) -> tuple[dict, dict] | None:
+    """(build keys, seams) of a LIB_FACTS file made for TARGET and MODE under this process's key environment, else
+    None (then the caller stages and walks)."""
+    try:
+        doc = json.loads(Path(path).read_text()) if path else None
+    except (OSError, ValueError):
+        return None
+    if not isinstance(doc, dict) or doc.get("schema") != LIB_FACTS or (doc.get("target"), doc.get("mode")) != (
+            target, mode) or doc.get("env") != key_environment():
+        return None
+    build, seams = doc.get("build"), doc.get("seams")
+    if not isinstance(build, dict) or not build or not isinstance(seams, dict):
+        return None
+    return dict(build), dict(seams)
 
 
 def checkout_reach(class_reach: dict, m: dict | None = None, workers: int | None = None) -> dict[str, list[str]]:
@@ -993,7 +1036,42 @@ def repoint_runtime(out: Path, repo: Path) -> list[str]:
     return [Path(path).name for path, said in results if said not in ("0", "1")]
 
 
+def early_claim(store: Path, given: Path | None):
+    """THE LIBRARY'S CLAIM FROM ITS FIRST SECOND (2026-12-15), when this process is a box job's unit (SCHED_LEDGER_ENTRY;
+    tools/ops/native_testsuite_groups.py module note LIBRARY FIRST): every library the store's peaks.tsv measured (the
+    front and the units of GIVEN, verdict_table.py keys' unit keys, when given), by its peak; None outside a box job.
+    cmd_lib narrows it to the plan once the plan is known and run_claiming keeps it while the build runs.
+
+    Why: the claim was written only when the build command started, after the build-written sources, the keys, the
+    shared store's lookups and the pkg environment (in box job cpc1c-0004 about five minutes into the step), while the
+    check compiles started beside it within a minute or two; they took 191.5 of the box's 202.7 GiB first
+    (native/logs/build-cpu.log, the first BUSY line), so the library ran nnrt, series and trees (11.1 GiB) and its
+    other 26 units waited 150 to 417 s (logs/lib-cpu.log `wait=`), its second longest unit, nnseq, 150 s of them."""
+    entry = os.environ.get("SCHED_LEDGER_ENTRY", "")
+    if not entry or not Path(entry).parent.is_dir():
+        return None
+    import capi_split
+    import native_testsuite_groups as ntg
+    table = store / "peaks.tsv"
+    peaks = capi_split.read_peaks(str(table)) if table.is_file() else {}
+    try:
+        names = json.loads(given.read_text()) if given is not None and given.is_file() else {}
+    except (OSError, ValueError):
+        names = {}
+    names = names if isinstance(names, dict) and names else {u: "" for u in peaks if u != "front"}
+    return ntg.LibraryClaim(entry, library_need_kb(store, "all", names))
+
+
 def cmd_lib(a) -> int:
+    claim = early_claim(Path(a.store), Path(a.unit_keys) if a.unit_keys else None)
+    try:
+        return _lib(a, claim)
+    finally:
+        if claim is not None:
+            claim.close()
+
+
+def _lib(a, claim) -> int:
     repo = Path(a.repo).resolve()
     store, out = Path(a.store), Path(a.out_dir)
     store.mkdir(parents=True, exist_ok=True)
@@ -1024,21 +1102,30 @@ def cmd_lib(a) -> int:
     # the seams and the closures THE SEAM REACH reads; `assemble` takes them and runs no generator and no staging of
     # its own. Was: `library_facts` here, then write_build_sources.sh and checkout_keys again inside `assemble`. The
     # record's build keys moved once with it (MOJOLEARN_COMPILE_JOBS unset is "1", capi_split.KEY_ENV_DEFAULTS).
-    if subprocess.run(["pixi", "run", "bash", "tools/ops/write_build_sources.sh", "check_tiers"], cwd=repo,
-                      env=env).returncode:
-        print("check_tiers lib: the build-written sources failed (tools/ops/write_build_sources.sh): nothing built")
-        return 1
+    # ONE STAGING OF THE LIBRARY PER JOB (above LIB_FACTS): with the keys step's facts and its reach, neither the
+    # build-written sources nor the staging and walk run again here
     keys = None
-    try:
-        keys = unit_store.checkout_keys(a.target, a.mode, m=m)
+    reach = read_reach(a.unit_reach)
+    facts_path = getattr(a, "lib_facts", "")
+    held = read_lib_facts(facts_path, a.target, a.mode) if reach is not None else None
+    if held is not None:
+        keys = unit_store.Keys(a.target, a.mode, held[0], held[1], capi_split.target_flags(a.target, a.mode))
         built = dict(keys.build)
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        # never a wrong reuse: without build keys the plan is the verify keys' (wider), and the record keeps none
-        print(f"check_tiers lib: WARNING: no library build keys ({exc}); deciding by the verify keys")
-        built = None
+        print(f"check_tiers lib: the library build keys and seams of the keys step ({facts_path}): no second staging")
+    else:
+        if subprocess.run(["pixi", "run", "bash", "tools/ops/write_build_sources.sh", "check_tiers"], cwd=repo,
+                          env=env).returncode:
+            print("check_tiers lib: the build-written sources failed (tools/ops/write_build_sources.sh): nothing built")
+            return 1
+        try:
+            keys = unit_store.checkout_keys(a.target, a.mode, m=m)
+            built = dict(keys.build)
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            # never a wrong reuse: without build keys the plan is the verify keys' (wider), and the record keeps none
+            print(f"check_tiers lib: WARNING: no library build keys ({exc}); deciding by the verify keys")
+            built = None
     # THE SEAM REACH (above unit_reach): the one verdict_table.py keys wrote, else read here from the same walk as the
     # build keys (the import graph does not depend on the target or mode)
-    reach = read_reach(a.unit_reach)
     if reach is None:
         facts = facts if facts is not None else unit_facts(repo, a.target, a.mode)
         reach = unit_reach(m, facts, keys.closures if keys is not None else None,
@@ -1067,6 +1154,8 @@ def cmd_lib(a) -> int:
             print(f"check_tiers lib: the front is built too: the seam of {','.join(stale)} with it is not the one its "
                   f"record names")
             plan = with_missing(plan, ["front"], names)
+    if claim is not None:   # the claim from the first second (early_claim) narrowed to the plan
+        claim.want(library_need_kb(store, plan, now) if plan != "none" else {})
     t0 = time.time()
     by = ("the build keys of %d libraries" % len(built)) if built is not None and "build" in kept else "the verify keys"
     print(f"check_tiers lib: {a.target} {a.mode}: libraries to build: {plan} (by {by}; store {store})")
@@ -1186,6 +1275,8 @@ def main(argv=None) -> int:
     s.add_argument("--all", action="store_true", help="rebuild every unit (check <sha> release --all)")
     s.add_argument("--unit-keys", default="", help="the unit keys verdict_table.py keys wrote (host identical)")
     s.add_argument("--unit-reach", default="", help="the unit reach verdict_table.py keys wrote (THE SEAM REACH)")
+    s.add_argument("--lib-facts", default="",
+                   help="the library build keys and seams verdict_table.py keys wrote (LIB_FACTS: one staging per job)")
     s = sub.add_parser("since")
     s.add_argument("--store", required=True)
     s.add_argument("--set", default="")
