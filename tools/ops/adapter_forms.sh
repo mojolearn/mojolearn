@@ -59,7 +59,7 @@
 # verify, the real tables' threads): those are the core's, replayed over the real library by the C program
 # (src/capi/tests) and the Mojo adapter, and checked by verify.
 #
-# EXPECTED WALL TIME (the slowest unit decides; units run side by side): the stub ~1 s; python, go, cpp, r ~10-60 s each
+# EXPECTED WALL TIME (the slowest unit decides; units run side by side): the stand-in's one Mojo build first (its wall time is in logs/stub.log); python, go, cpp, r ~10-60 s each
 # (go and cpp compile the adapter, r installs the package without byte-compiling); rust ~1-3 min cold, seconds warm (its
 # target directory is kept here); julia ~2-5 min cold (the package's precompile; kept in the depot after), lean the
 # longest cold (lake builds the generated modules once, kept in lean/.lake after), mojo ~1 min where present. Warm runs:
@@ -67,7 +67,8 @@
 #
 # PARALLEL PLAN (AGENTS.md hard rules): the units are the adapters, independent processes started at once, each with its
 # own log and exit word; inside a unit the adapter's own tool uses the cores (cargo's jobs, lake's jobs, go's packages).
-# The stub build is serial by nature (two C files, one second).
+# The stand-in build is one `mojo build` of one library (tools/ops/stand_in_build.sh; its compiler threads are
+# MOJOLEARN_COMPILE_JOBS, the host's cores on a rented host), before the units that load it.
 set -u
 TREE=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$TREE" || exit 2
@@ -98,7 +99,16 @@ command -v python3 > /dev/null || { say "python3 is needed to generate the stand
 # (2026-12-14: the old C stub, src/capi/tests/stub/mojolearn_stub.c with tools/ops/gen_capi_stub.py and the two empty
 # runtime stand-ins it needed, is deleted: the Mojo stand-in passed every language and the deliberate-mistake check)
 RT_DIR=""
-if [ -n "${ADAPTER_FORMS_STAND_IN:-}" ] && [ -f "$ADAPTER_FORMS_STAND_IN/libmojolearn_core.$EXT" ]; then
+# the stand-in is built only for a selection naming at least one adapter of $ALL: an unknown name is reported red
+# below without a library (agent task w281: the Mojo stand-in needs pixi, which a bare PATH has not, so a selection of
+# only unknown names stopped at the build with rc 2 instead of naming them)
+IFS=, read -ra AS <<< "$ADAPTERS"
+KNOWN=0
+for a in "${AS[@]}"; do case ",$ALL," in *",$a,"*) KNOWN=1 ;; esac; done
+if [ "$KNOWN" = 0 ]; then
+    echo "no adapter of $ALL selected: no stand-in built" > "$OUT/logs/stub.log"
+    say "stand-in: not built (no adapter of $ALL selected in '$ADAPTERS')"
+elif [ -n "${ADAPTER_FORMS_STAND_IN:-}" ] && [ -f "$ADAPTER_FORMS_STAND_IN/libmojolearn_core.$EXT" ]; then
     # a stand-in built once for several runs (tools/ops/stand_in_sabotage.py): copied, not rebuilt
     cp "$ADAPTER_FORMS_STAND_IN/libmojolearn_core.$EXT" "$STUB/" && echo "prebuilt: $ADAPTER_FORMS_STAND_IN" > "$OUT/logs/stub.log"
     RT_DIR=$(pixi run bash -c 'echo "$CONDA_PREFIX/lib"' 2> /dev/null | tail -n 1)
@@ -111,7 +121,9 @@ else
     RT_DIR=$(pixi run bash -c 'echo "$CONDA_PREFIX/lib"' 2> /dev/null | tail -n 1)
     [ -d "$RT_DIR" ] || { say "the pixi environment's Mojo runtime directory was not found (got '$RT_DIR')"; exit 2; }
 fi
-say "stand-in: $STUB/libmojolearn_core.$EXT ($(grep -m 1 -o '[0-9]* header functions.*answered' "$OUT/logs/stub.log"); runtime $RT_DIR)"
+if [ "$KNOWN" = 1 ]; then
+    say "stand-in: $STUB/libmojolearn_core.$EXT ($(grep -m 1 -o '[0-9]* header functions.*answered' "$OUT/logs/stub.log"); runtime $RT_DIR)"
+fi
 
 # THE TOOLCHAINS a box keeps (tools/ops/adapter_toolchains.sh, the same copy tools/ops/adapter_tests_job.sh uses;
 # AGENTS.md "Keep caches"). Lane w32-tools-audit, 2026-12-12 (box job cpc1-0101: forms rc=1 on the box, green on the
@@ -215,9 +227,8 @@ unit_cmd() {
             # environment's binary on the PATH without the environment's activation: "unable to locate module 'std'".
             # The compile now goes through pixi as src/mojo_api/LINKING.md's build (`pixi run mojo build -j 1 -I src
             # ...`), a bare mojo only where there is no pixi. The run puts
-            # the REAL Mojo runtime ($CONDA_PREFIX/lib inside pixi) before this run's stub directory on the loader path:
-            # the stub directory's runtime libraries are empty stand-ins for the adapters' loaders (step 1), and a
-            # Mojo-compiled program needs the real ones; the core it links is still the stub's (the only one there)
+            # the REAL Mojo runtime ($CONDA_PREFIX/lib inside pixi) before this run's stand-in directory on the loader
+            # path (the stand-in links the same runtime, step 1); the core it links is the stand-in's (the only one there)
             if have pixi && [ -f pixi.toml ] && pixi run mojo --version > /dev/null 2>&1; then
                 echo "pixi run mojo build -j 1 -I src -o '$W/mojo_stub_forms' -Xlinker -L'$STUB' -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker '$STUB' src/mojo_api/tests/stub_forms.mojo" \
                      "&& pixi run bash -c 'LD_LIBRARY_PATH=\"\$CONDA_PREFIX/lib:\$0\" exec \"\$1\"' '$STUB' '$W/mojo_stub_forms'" \
@@ -233,7 +244,6 @@ unit_cmd() {
     esac
 }
 START=$(date +%s)
-IFS=, read -ra AS <<< "$ADAPTERS"
 pids=()
 for a in "${AS[@]}"; do
     cmd=$(unit_cmd "$a")
