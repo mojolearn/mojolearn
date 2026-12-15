@@ -10,6 +10,10 @@ ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("capi_wheel_tested", ROOT / "tools/ops/capi_wheel.py")
 W = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(W)
+# the native archives and the Homebrew formula (tools/ops/native_archive.py: outside the verify key capi_wheel.py is in)
+spec = importlib.util.spec_from_file_location("native_archive_tested", ROOT / "tools/ops/native_archive.py")
+NA = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(NA)
 
 META = {"description": "Machine learning in Mojo.", "requires-python": ">=3.10", "authors": [{"name": "A"}],
         "license": {"text": "Apache-2.0"}, "urls": {}, "classifiers": []}
@@ -131,15 +135,15 @@ def test_the_native_archives_hold_the_wheels_library_bytes_and_are_deterministic
     the licence, VERSION and a SHA256SUMS naming every other member; a vendor archive holds its libraries and its own
     SHA256SUMS-<vendor> under the same top directory; the file-free wheel has none; two runs write the same bytes."""
     dist = _release_dist(tmp_path / "dist")
-    assert W.main(["archive", "--wheels", str(dist), "--out", str(tmp_path / "a")]) == 0
-    assert W.main(["archive", "--wheels", str(dist), "--out", str(tmp_path / "b")]) == 0
+    assert NA.main(["archive", "--wheels", str(dist), "--out", str(tmp_path / "a")]) == 0
+    assert NA.main(["archive", "--wheels", str(dist), "--out", str(tmp_path / "b")]) == 0
     names = sorted(p.name for p in (tmp_path / "a").iterdir())
     core_name = "mojolearn-9.9.9-%s.tar.gz" % TAG
     nv_name = "mojolearn-nvidia-9.9.9-%s.tar.gz" % TAG
-    assert names == sorted([core_name, nv_name, W.NATIVE_SUMS])
+    assert names == sorted([core_name, nv_name, NA.NATIVE_SUMS])
     for n in names:
         assert (tmp_path / "a" / n).read_bytes() == (tmp_path / "b" / n).read_bytes(), n
-    sums = (tmp_path / "a" / W.NATIVE_SUMS).read_text().splitlines()
+    sums = (tmp_path / "a" / NA.NATIVE_SUMS).read_text().splitlines()
     assert sorted(ln.split()[1] for ln in sums) == sorted([core_name, nv_name])
     assert all(W.sha256_file(tmp_path / "a" / ln.split()[1]) == ln.split()[0] for ln in sums)
     core = _members(tmp_path / "a" / core_name)
@@ -148,7 +152,7 @@ def test_the_native_archives_hold_the_wheels_library_bytes_and_are_deterministic
     assert core[top + "lib/libmojolearn_unit_linear.so"][1] == b"\x7fELF unit"
     assert core[top + "lib/libmojolearn_core.so"][0].mode == 0o755 and core[top + "lib/columns.json"][0].mode == 0o644
     assert core[top + "VERSION"][1] == b"9.9.9\n" and (top + "LICENSE") in core
-    for h in W.HEADERS:
+    for h in NA.HEADERS:
         assert core[top + "include/" + h.name][1] == h.read_bytes()
     listed = {}
     for ln in core[top + "SHA256SUMS"][1].decode().splitlines():
@@ -157,7 +161,7 @@ def test_the_native_archives_hold_the_wheels_library_bytes_and_are_deterministic
     files = {n[len(top):]: data for n, (m, data) in core.items() if m.isfile() and n != top + "SHA256SUMS"}
     assert sorted(listed) == sorted(files)
     assert all(W.sha256_bytes(files[n]) == listed[n] for n in files)
-    assert all(m.mtime == W.ARCHIVE_TIME and m.uid == 0 for m, _ in core.values())
+    assert all(m.mtime == NA.ARCHIVE_TIME and m.uid == 0 for m, _ in core.values())
     nv = _members(tmp_path / "a" / nv_name)
     assert nv[top + "lib/libmojolearn_core_sm_89_identical.so"][1] == b"\x7fELF nvidia"
     assert (top + "SHA256SUMS-nvidia") in nv and (top + "SHA256SUMS") not in nv
@@ -169,7 +173,7 @@ def test_the_archive_refuses_wheels_that_are_not_the_releases(tmp_path):
     core = next(dist.glob("mojolearn_core-*.whl"))
     core.write_bytes(core.read_bytes() + b"x")
     try:
-        W.main(["archive", "--wheels", str(dist), "--out", str(tmp_path / "a")])
+        NA.main(["archive", "--wheels", str(dist), "--out", str(tmp_path / "a")])
     except SystemExit as e:
         assert "does not match" in str(e)
     else:
@@ -180,27 +184,27 @@ def test_the_formula_names_each_platforms_core_archive_and_refuses_what_is_missi
     """The Homebrew formula from packaging/homebrew/mojolearn.rb.in: the version, each platform's core archive URL and
     sha256, the macOS floor's Homebrew name; a platform not asked is dropped whole; a platform asked with no archive,
     an unknown macOS floor and a placeholder left are refused."""
-    template = W.FORMULA_TEMPLATE.read_text()
+    template = NA.FORMULA_TEMPLATE.read_text()
     archives = {"linux-x86_64": ("mojolearn-9.9.9-manylinux_2_35_x86_64.tar.gz", "a" * 64, "manylinux_2_35_x86_64"),
                 "macos-arm64": ("mojolearn-9.9.9-macosx_15_0_arm64.tar.gz", "b" * 64, "macosx_15_0_arm64")}
-    text = W.formula_text(template, "9.9.9", archives, "https://example.invalid/d/", list(W.FORMULA_PLATFORMS))
+    text = NA.formula_text(template, "9.9.9", archives, "https://example.invalid/d/", list(NA.FORMULA_PLATFORMS))
     assert 'version "9.9.9"' in text and "class Mojolearn < Formula" in text
     assert 'url "https://example.invalid/d/mojolearn-9.9.9-manylinux_2_35_x86_64.tar.gz"' in text
     assert 'sha256 "%s"' % ("a" * 64) in text and 'sha256 "%s"' % ("b" * 64) in text
     assert "depends_on macos: :sequoia" in text and "# @begin" not in text and "@" not in text.replace("#{", "")
-    linux = W.formula_text(template, "9.9.9", archives, "file:///x", ["linux-x86_64"])
+    linux = NA.formula_text(template, "9.9.9", archives, "file:///x", ["linux-x86_64"])
     assert "on_linux do" in linux and "on_macos do" not in linux and "macosx" not in linux
     for platforms, arch, word in ((["macos-arm64"], {}, "no core archive for macos-arm64"),
                                   (["macos-arm64"], {"macos-arm64": ("m.tar.gz", "c" * 64, "macosx_99_0_arm64")},
                                    "macOS 99")):
         try:
-            W.formula_text(template, "9.9.9", arch, "u", platforms)
+            NA.formula_text(template, "9.9.9", arch, "u", platforms)
         except SystemExit as e:
             assert word in str(e)
         else:
             raise AssertionError(word)
     try:
-        W.formula_text(template + "# @NEW_WORD@\n", "9.9.9", archives, "u", ["linux-x86_64"])
+        NA.formula_text(template + "# @NEW_WORD@\n", "9.9.9", archives, "u", ["linux-x86_64"])
     except SystemExit as e:
         assert "@NEW_WORD@" in str(e)
     else:

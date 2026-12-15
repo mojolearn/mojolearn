@@ -20,6 +20,7 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "ops"))
 import capi_wheel  # noqa: E402
+import native_archive  # noqa: E402
 import release_capi as RC  # noqa: E402
 import release_core_columns as CC  # noqa: E402
 import core_verify_admit as A  # noqa: E402
@@ -695,8 +696,8 @@ def test_the_native_archives_go_from_the_build_to_the_candidate_with_the_formula
     def run(cmd, log, env=None, check=True, cwd=None):
         cmd = [str(c) for c in cmd]
         logged.append(cmd)
-        assert cmd[1] == "tools/ops/capi_wheel.py" and cmd[2] == "formula"
-        return capi_wheel.main(cmd[2:])
+        assert cmd[1] == "tools/ops/native_archive.py" and cmd[2] == "formula"
+        return native_archive.main(cmd[2:])
     monkeypatch.setattr(RC, "run", run)
     assets = r.native_assets()                                                                          # (5)
     assert [p.name for p in assets] == sorted([core.name, nv.name, mac.name]) + ["NATIVE-SHA256SUMS", "mojolearn.rb"]
@@ -718,7 +719,7 @@ def test_the_release_build_runs_the_install_checks_once_over_its_packed_wheels()
     assert '"${CAPI_VERIFY:-quick}" = full ] && echo 1 || echo 0' in job
     assert "'install-checks/rc/*'" in job and "'install-checks/artifacts.sha256'" in job
     # (2026-12-15) the native archives first, by the release's build only, and the install checks given them
-    assert 'capi_wheel.py archive --wheels "$RES/dist" --out "$RES/native"' in job and 'INSTALL_NATIVE="$RES/native"' in job
+    assert 'native_archive.py archive --wheels "$RES/dist" --out "$RES/native"' in job and 'INSTALL_NATIVE="$RES/native"' in job
     assert "'native/*'" in job and "native archives: $NATIVE_RESULT" in job
     script = (RC.ROOT / "tools" / "ops" / "install_checks.sh").read_text()
     for lang in RC.VT.INSTALL_UNITS:

@@ -61,7 +61,7 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     build dispatches none)
   build-macos      the Apple wheel: tools/ops/capi_wheel.py pack --platform macos from the Apple libraries
                     (--macos-libs DIR: libmojolearn_core.dylib and libmojolearn_core_metal_<mode>.dylib of the frozen
-                    commit), then its native archive (tools/ops/capi_wheel.py archive into native/macos/; build-linux
+                    commit), then its native archive (tools/ops/native_archive.py archive into native/macos/; build-linux
                     likewise keeps the Linux build job's native/ in native/linux/: docs/release/HOMEBREW.md). THE
                     LAPTOP CANNOT BUILD THE FULL LIBRARY (73 GB, 2026-12-06), and no Apple machine is rented without
                     Andrew's word (AGENTS.md hard rule): without --macos-libs the step stops "owed" and says so
@@ -74,7 +74,7 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
   candidate         ONE GitHub prerelease `release-candidate-<version>-<commit12>` at the frozen commit holding every
                     wheel and SHA256SUMS: the exact bytes the gates install and the publication uploads; beside them
                     the native archives of both platforms, NATIVE-SHA256SUMS and the Homebrew formula over them,
-                    mojolearn.rb (tools/ops/capi_wheel.py formula; its URLs this prerelease's downloads), the file the
+                    mojolearn.rb (tools/ops/native_archive.py formula; its URLs this prerelease's downloads), the file the
                     tap repository receives (docs/release/HOMEBREW.md)
   gate-nvidia       the held NVIDIA pod (tools/nvidia_central.sh up 1 by the orchestrator; lane tree release-gate synced
                     to the frozen source): tools/release_core_columns.py job: the candidate's Linux wheels unpacked
@@ -528,7 +528,7 @@ class Release:
         return line + "; " + self.dispatch_release_workflows(st)
 
     def native(self, platform):
-        """THE NATIVE ARCHIVES of PLATFORM (docs/release/HOMEBREW.md): the archives tools/ops/capi_wheel.py archive
+        """THE NATIVE ARCHIVES of PLATFORM (docs/release/HOMEBREW.md): the archives tools/ops/native_archive.py archive
         repackaged from this release's wheels, with their NATIVE-SHA256SUMS."""
         return self.rel / "native" / platform
 
@@ -555,7 +555,7 @@ class Release:
 
     def release_native(self, job, dest):
         """THE LINUX NATIVE ARCHIVES: the release build job wrote them from its green wheels (tools/ops/
-        capi_release_build_job.sh native/, tools/ops/capi_wheel.py archive); here they are fetched with the results
+        capi_release_build_job.sh native/, tools/ops/native_archive.py archive); here they are fetched with the results
         (DEST/.../native/) and kept in native("linux") for the candidate. Nothing is built or repackaged here."""
         found = sorted(Path(dest).rglob("native/NATIVE-SHA256SUMS"))
         if not found:
@@ -643,7 +643,7 @@ class Release:
         native = self.native("macos")
         if native.exists():
             shutil.rmtree(native)
-        run([PY, "tools/ops/capi_wheel.py", "archive", "--wheels", out, "--out", native],
+        run([PY, "tools/ops/native_archive.py", "archive", "--wheels", out, "--out", native],
             self.rel / "logs" / "native-macos.log")
         return "%s; macOS native archive in %s" % (", ".join(p.name for p in out.glob("*.whl")), native)
 
@@ -747,7 +747,7 @@ class Release:
         """THE NATIVE ARCHIVES AND THE HOMEBREW FORMULA on the candidate (docs/release/HOMEBREW.md): every archive of both
         platforms (build-linux fetched the Linux ones, build-macos made the macOS one), one NATIVE-SHA256SUMS over them
         (each archive checked against its platform's line first), and the formula written for the candidate's download
-        URL (tools/ops/capi_wheel.py formula) at homebrew/Formula/mojolearn.rb: the file the tap repository holds. They
+        URL (tools/ops/native_archive.py formula) at homebrew/Formula/mojolearn.rb: the file the tap repository holds. They
         ship nothing to PyPI (no SHA256SUMS line: release-provenance.yml counts and uploads wheels only)."""
         lines = {}
         for platform in ("linux", "macos"):
@@ -764,7 +764,7 @@ class Release:
         path = self.rel / "NATIVE-SHA256SUMS"
         path.write_text("".join("%s  %s\n" % (lines[n][0], n) for n in sorted(lines)))
         formula = self.rel / "homebrew" / "Formula" / "mojolearn.rb"
-        run([PY, "tools/ops/capi_wheel.py", "formula", "--native", self.native("linux"), "--native", self.native("macos"),
+        run([PY, "tools/ops/native_archive.py", "formula", "--native", self.native("linux"), "--native", self.native("macos"),
              "--url-base", "https://github.com/%s/releases/download/%s" % (REPO, self.candidate_tag), "--out", formula],
             self.rel / "logs" / "formula.log")
         self.state["native_sha256"] = sha256(path)

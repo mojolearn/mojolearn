@@ -15,7 +15,7 @@
 #                     units unchanged against this box's record or the last recorded release's are taken
 #       CAPI_RECORD_ALL  1: the CPU column takes no unit from a prior record (tools/release_capi.py --record-all)
 #       CAPI_NATIVE   1 (the default with CAPI_VERIFY=full, the release's build) repackages the green wheels' library files
-#                     into the native archives (tools/ops/capi_wheel.py archive; results native/); 0 (a measurement
+#                     into the native archives (tools/ops/native_archive.py archive; results native/); 0 (a measurement
 #                     build's default) does not
 #       CAPI_INSTALL_CHECKS  1 (the default with CAPI_VERIFY=full, the release's build) runs tools/ops/install_checks.sh
 #                     once over the packed wheels and the native archives (results install-checks/); 0 (a measurement
@@ -444,7 +444,7 @@ if [ "${CAPI_ADAPTER_TESTS:-1}" = 1 ]; then
     fi
 fi
 printf '%s\n' 'adapters/SUMMARY.md' 'adapters/logs/*' >> "$RES/persist-keep.txt"
-# THE NATIVE ARCHIVES (docs/release/HOMEBREW.md; tools/ops/capi_wheel.py archive): by the release's build (CAPI_VERIFY=full;
+# THE NATIVE ARCHIVES (docs/release/HOMEBREW.md; tools/ops/native_archive.py archive): by the release's build (CAPI_VERIFY=full;
 # CAPI_NATIVE=0 or 1 overrides), once the wheels are packed, audited and smoked green, each wheel that carries libraries
 # REPACKAGED, never rebuilt: native/mojolearn-<version>-<tag>.tar.gz (the core wheel's library files byte for byte, the
 # headers of this commit, the licence, VERSION, SHA256SUMS) and one archive per vendor wheel, with
@@ -456,7 +456,7 @@ if [ "${CAPI_NATIVE:-$([ "${CAPI_VERIFY:-quick}" = full ] && echo 1 || echo 0)}"
     case "$PACK_RESULT" in
         green:*)
             rm -rf "$RES/native"
-            if python3 tools/ops/capi_wheel.py archive --wheels "$RES/dist" --out "$RES/native" > "$RES/logs/native.log" 2>&1; then
+            if python3 tools/ops/native_archive.py archive --wheels "$RES/dist" --out "$RES/native" > "$RES/logs/native.log" 2>&1; then
                 NATIVE_RESULT="green: $(grep -c . "$RES/native/NATIVE-SHA256SUMS") archives (native/NATIVE-SHA256SUMS)"
             else
                 NATIVE_RESULT="red: $(tail -n 2 "$RES/logs/native.log" | tr '\n' ' ' | cut -c1-200) (logs/native.log)"

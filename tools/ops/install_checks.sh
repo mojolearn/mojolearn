@@ -37,7 +37,7 @@
 #           version and C interface version checked); then uninstalled and untapped
 # Every language but Python and brew takes the core library, its units and its runtime closure (MOJOLEARN_LIB_DIR =
 # MOJOLEARN_RUNTIME_LIB_DIR) and the headers (MOJOLEARN_CAPI_DIR) from the release's NATIVE ARCHIVE (INSTALL_NATIVE:
-# the core wheel's library files byte for byte with the commit's headers, tools/ops/capi_wheel.py archive; unpacked
+# the core wheel's library files byte for byte with the commit's headers, tools/ops/native_archive.py archive; unpacked
 # once), what a user of those languages downloads; the per-language packages the release does not build yet are
 # listed in each program's header. So Python, brew and the archive install what a user installs; every other language
 # installs its adapter's SOURCE from the checkout over the archive, and its row says so: each unit prints
@@ -100,7 +100,7 @@ setup_fail() {  # <why>: the inputs are not there; SUMMARY.md says so (the rows'
 DIST=$(cd "$DIST" && pwd)
 NATIVE=${INSTALL_NATIVE:-$(dirname "$DIST")/native}
 [ -f "$NATIVE/NATIVE-SHA256SUMS" ] \
-    || setup_fail "no NATIVE-SHA256SUMS in $NATIVE (INSTALL_NATIVE: the release's native archives, tools/ops/capi_wheel.py archive)"
+    || setup_fail "no NATIVE-SHA256SUMS in $NATIVE (INSTALL_NATIVE: the release's native archives, tools/ops/native_archive.py archive)"
 NATIVE=$(cd "$NATIVE" && pwd)
 # the commit the programs and the adapters' sources are read from (tools/ops/verdict_table.py write_install refuses a
 # run of another commit than the checkout it writes the rows at)
@@ -271,11 +271,11 @@ unit_brew() {
     from "the release's Homebrew formula (packaging/homebrew/mojolearn.rb.in) in a local tap, its URL the release's" \
         "native archive $(basename "$NATIVE_CORE")"
     need brew git || return 1
-    # the formula as the release writes it (tools/ops/capi_wheel.py formula; docs/release/HOMEBREW.md), for this
+    # the formula as the release writes it (tools/ops/native_archive.py formula; docs/release/HOMEBREW.md), for this
     # machine's platform, its URL the archive's own file; the tap a git directory of this run (brew taps it by path)
     local tap="$W/brew/tap" name=mojolearn-install-check/local rc
     mkdir -p "$tap/Formula" "$W/brew/cache" || return 1
-    "$PY" "$TREE/tools/ops/capi_wheel.py" formula --native "$NATIVE" --url-base "file://$NATIVE" \
+    "$PY" "$TREE/tools/ops/native_archive.py" formula --native "$NATIVE" --url-base "file://$NATIVE" \
         --platforms "$BREW_PLATFORM" --out "$tap/Formula/mojolearn.rb" || return 1
     git -C "$tap" init -q && git -C "$tap" add Formula/mojolearn.rb \
         && git -C "$tap" -c user.name=install-check -c user.email=install-check@localhost commit -q -m "the formula" \
