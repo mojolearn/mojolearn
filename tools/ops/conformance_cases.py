@@ -3214,6 +3214,26 @@ def _build_calls(world, cls, name):
     return out
 
 
+def _required_arrays(m):
+    """The block arrays method `m` requires (neither optional nor variadic)."""
+    return [a for a in m.get("arrays") or [] if isinstance(a, dict) and not a.get("optional") and not a.get("variadic")]
+
+
+def _fitted_array_of(state, a):
+    """The state's own fit array of block array `a`'s name (its X), when its rank is within `a`'s declared ranks: a
+    fitted model's method reads data of the fit's features. The fifth replay: Sequential.check's X synthesized as a
+    12-row vector was refused "X has a different feature count from the fitted model"."""
+    fitted = next((x for x in state.fit_arrays or [] if isinstance(x, dict) and x.get("key") == a.get("name")), None)
+    if fitted is None or "data" not in fitted or (a.get("dtypes") and fitted.get("dtype", "F32") not in a["dtypes"]):
+        return None
+    rank = len(fitted["shape"]) if isinstance(fitted.get("shape"), list) else (2 if fitted.get("cols") else 1)
+    ranks = a.get("rank")
+    lo, hi = (ranks[0], ranks[-1]) if isinstance(ranks, list) and ranks else (rank, rank)
+    if not (_is_int(lo) and _is_int(hi) and lo <= rank <= hi):
+        return None
+    return dict(copy.deepcopy(fitted), key=a["name"])
+
+
 def _method_call(world, state, m, calls, given=None):
     """The call of method `m` on `state` with its required inputs only (the calls it needs first appended to
     `calls`: a state a value needs, the transform an inverse reads): {"method", "on", "values", "arrays"}, or
@@ -3221,7 +3241,9 @@ def _method_call(world, state, m, calls, given=None):
     the listed examples do not give."""
     op = "%s.%s" % (state.cls, m.get("name"))
     params, required, specs = _method_specs(m)
-    if (m.get("arrays_named") or m.get("named") is True or m.get("dict_keywords")) and not m.get("arrays") \
+    # (the fifth replay: also where every array it declares is optional, Sequential.load_state_dict's variadic state
+    # block: called with none it was refused "the source has no tensor '0.weight'; it holds []")
+    if (m.get("arrays_named") or m.get("named") is True or m.get("dict_keywords")) and not _required_arrays(m) \
             and op not in world.examples:
         # (2026-12-15: a method whose arrays the caller names, a dict of them (load_state_dict, set_state: the
         # manifest's "arrays_named", the schema's "named", "dict_keywords"), takes the names its state's own
@@ -3342,7 +3364,7 @@ def _method_call(world, state, m, calls, given=None):
             continue
         made = examples.get(a["name"]) or (dict(copy.deepcopy(state.sample_x), key=a["name"])
                                            if state.sample_x is not None and a["name"] in ("x", "X") else None) \
-            or _stacked_fit_array(state, a) or _synth_block_array(a, rows, cols, fixture)
+            or _stacked_fit_array(state, a) or _fitted_array_of(state, a) or _synth_block_array(a, rows, cols, fixture)
         if made is None:
             raise _NoCase("other", "%s's required array %s is a list or of a dtype no case states" % (op, a["name"]))
         arrays.append(made)
@@ -4344,7 +4366,7 @@ def _verify_lane_state(world, e, m, builder, recipe):
         # (a listed example states the op's default-call operands on purpose: Sequential.afno2d's hidden_size 8 for
         # the default num_blocks 8, where its lane's hidden_size 4 was refused at the defaults)
         raise _NoCase("other", "no verify form")
-    if (m.get("arrays_named") or m.get("dict_keywords")) and not m.get("arrays"):
+    if (m.get("arrays_named") or m.get("dict_keywords")) and not _required_arrays(m):
         # (a named-array method as `_method_call` reads it: Sequential.load_state_dict's lane passed its earlier
         # answer as one value, "the source has no tensor '0.weight'; it holds []")
         raise _NoCase("case word", "%s.%s takes its arrays by the names an earlier answer gives, which the member case "
