@@ -270,7 +270,9 @@ struct FunctionArray(Copyable, Movable):
 struct FunctionOutputs(Movable):
     """The visible outputs of one call, in the function's order: `names[k]`, `present[k]` (False: absent for these
     values), `values[k]` its elements row-major as float64 (a scalar: one), `rows[k]` x `cols[k]` (cols 0: a vector;
-    a rank above 2 is its row-major flat view)."""
+    a rank above 2 is its row-major flat view). A mapping output's fields and a by-key output's fields follow under
+    their dotted names, one key per '.'-separated part: a '.' or '%' inside a key is written "%2E" / "%25" (the key
+    "a.b" of npde_tests is the name "npde_tests.a%2Eb"), so splitting a name at '.' gives its keys exactly."""
 
     var names: List[String]
     var present: List[Bool]
@@ -610,8 +612,9 @@ struct _ArrayWords(Movable):
 
 
 def _push_field(mut out: FunctionOutputs, d: ResultDir, result: Int, name: String) raises:
-    """One RESULT field appended to `out` under its KEY, decoded by the core (`result_key_name`: "npde_tests.a%2Eb" is
-    "npde_tests.a.b", as every adapter answers it), read by its field name (a TEXT field as its values, every other
+    """One RESULT field appended to `out` under its KEY, decoded by the core (`result_key_name`: "t.%s7" is "t.7"; a
+    '.' or '%' inside a key stays "%2E" / "%25", so "npde_tests.a%2Eb", the key "a.b", is never read as two levels),
+    read by its field name (a TEXT field as its values, every other
     dtype as its float64 elements row-major, a complex one as its (re, im) parts). Lane fields-form: from the RESULT's
     one read `d` (no call where it lists the field and its bytes are read as stored)."""
     out.names.append(result_key_name(name))
