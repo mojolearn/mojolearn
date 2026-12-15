@@ -25,13 +25,13 @@
       ],
       "outputs": [
         {"name": "weights", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The portfolio weights, (n,) or (B, n); NaN when not solved."},
-        {"name": "risk_contributions", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Each asset's share of the variance, (n,) or (B, n)."},
+        {"name": "risk_contributions", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Each asset's share of the variance, (n,) or (B, n); NaN when not solved (the status says why)."},
         {"name": "status", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The status word (one str, or a list of B)."},
         {"name": "status_val", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The status as a number (OSQP's codes and the family's -8, -9): a scalar or (B,)."},
         {"name": "iterations", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Solver iterations: a scalar or (B,)."},
         {"name": "expected_return", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "mu @ w (NaN without mu): a scalar or (B,)."},
-        {"name": "variance", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "w @ cov @ w: a scalar or (B,)."},
-        {"name": "volatility", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The square root of the variance: a scalar or (B,)."},
+        {"name": "variance", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "w @ cov @ w: a scalar or (B,); NaN when not solved."},
+        {"name": "volatility", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The square root of the variance: a scalar or (B,); NaN when not solved."},
         {"name": "sharpe_ratio", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(expected_return - risk_free_rate) / volatility (NaN without mu): a scalar or (B,)."}
       ],
       "conformance": {"refusal": {"param": "max_iter", "kind": "float", "value": 10.5, "text": "TypeError: mojolearn.portfolio.min_variance: max_iter must be an int, got float"}}
@@ -60,14 +60,14 @@
       ],
       "outputs": [
         {"name": "weights", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The portfolio weights, (n,) or (B, n); NaN when not solved."},
-        {"name": "risk_contributions", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Each asset's share of the variance, (n,) or (B, n)."},
+        {"name": "risk_contributions", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Each asset's share of the variance, (n,) or (B, n); NaN when not solved (the status says why)."},
         {"name": "status", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The status word (one str, or a list of B)."},
         {"name": "status_val", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The status as a number: a scalar or (B,)."},
         {"name": "iterations", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Solver iterations: a scalar or (B,)."},
-        {"name": "expected_return", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "mu @ w: a scalar or (B,)."},
-        {"name": "variance", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "w @ cov @ w: a scalar or (B,)."},
-        {"name": "volatility", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The square root of the variance: a scalar or (B,)."},
-        {"name": "sharpe_ratio", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(expected_return - risk_free_rate) / volatility: a scalar or (B,)."}
+        {"name": "expected_return", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "mu @ w: a scalar or (B,); NaN when not solved."},
+        {"name": "variance", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "w @ cov @ w: a scalar or (B,); NaN when not solved."},
+        {"name": "volatility", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The square root of the variance: a scalar or (B,); NaN when not solved."},
+        {"name": "sharpe_ratio", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(expected_return - risk_free_rate) / volatility: a scalar or (B,); NaN when not solved."}
       ],
       "conformance": {"refusal": {"param": "risk_aversion", "kind": "bool", "value": true, "text": "TypeError: mojolearn.portfolio.mean_variance: risk_aversion must be a real number, got bool"}}
     },
@@ -93,14 +93,14 @@
       ],
       "outputs": [
         {"name": "weights", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The portfolio weights, (n,) or (B, n); NaN when not solved."},
-        {"name": "risk_contributions", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Each asset's share of the variance, (n,) or (B, n)."},
+        {"name": "risk_contributions", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Each asset's share of the variance, (n,) or (B, n); NaN when not solved (the status says why)."},
         {"name": "status", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The status word (one str, or a list of B)."},
         {"name": "status_val", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The status as a number: a scalar or (B,)."},
         {"name": "iterations", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Solver iterations: a scalar or (B,)."},
-        {"name": "expected_return", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "mu @ w: a scalar or (B,)."},
-        {"name": "variance", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "w @ cov @ w: a scalar or (B,)."},
-        {"name": "volatility", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The square root of the variance: a scalar or (B,)."},
-        {"name": "sharpe_ratio", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(expected_return - risk_free_rate) / volatility: a scalar or (B,)."}
+        {"name": "expected_return", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "mu @ w: a scalar or (B,); NaN when not solved."},
+        {"name": "variance", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "w @ cov @ w: a scalar or (B,); NaN when not solved."},
+        {"name": "volatility", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The square root of the variance: a scalar or (B,); NaN when not solved."},
+        {"name": "sharpe_ratio", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(expected_return - risk_free_rate) / volatility: a scalar or (B,); NaN when not solved."}
       ],
       "conformance": {"refusal": {"param": "budget", "kind": "str", "value": "1", "text": "TypeError: mojolearn.portfolio.max_sharpe: budget must be a real number, got str"}}
     },
@@ -122,14 +122,14 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "weights", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The long-only weights summing to 1, (n,) or (B, n)."},
-        {"name": "risk_contributions", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Each asset's share of the variance, (n,) or (B, n)."},
+        {"name": "weights", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The long-only weights summing to 1, (n,) or (B, n); NaN when not solved (an invalid covariance, such as an asset of zero variance: the status says why)."},
+        {"name": "risk_contributions", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Each asset's share of the variance, (n,) or (B, n); NaN when not solved (the status says why)."},
         {"name": "status", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The status word (one str, or a list of B)."},
         {"name": "status_val", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The status as a number: a scalar or (B,)."},
         {"name": "iterations", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Coordinate-descent sweeps: a scalar or (B,)."},
         {"name": "expected_return", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "mu @ w (NaN without mu): a scalar or (B,)."},
-        {"name": "variance", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "w @ cov @ w: a scalar or (B,)."},
-        {"name": "volatility", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The square root of the variance: a scalar or (B,)."},
+        {"name": "variance", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "w @ cov @ w: a scalar or (B,); NaN when not solved."},
+        {"name": "volatility", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The square root of the variance: a scalar or (B,); NaN when not solved."},
         {"name": "sharpe_ratio", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(expected_return - risk_free_rate) / volatility (NaN without mu): a scalar or (B,)."}
       ],
       "conformance": {"refusal": {"param": "tol", "kind": "None", "value": null, "text": "TypeError: mojolearn.portfolio.risk_parity: tol must be a real number, got NoneType"}}
