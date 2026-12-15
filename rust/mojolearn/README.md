@@ -43,6 +43,13 @@ directory of `libmojolearn_core`: an archive unpacked anywhere else, its `lib/`)
 `MOJOLEARN_LIB_NAME`: `mojolearn_core` (the CPU, the default) or `mojolearn_core_<target>_<mode>` for a GPU
 (`<target>` is `metal`, `sm_80`, `sm_89` or `gfx942`; `<mode>` is `identical` or `fast`).
 
+For a GPU on Linux, unpack the release's NVIDIA archive (`mojolearn-nvidia-<version>-<platform>.tar.gz`:
+`mojolearn_core_sm_89_<mode>` for compute capability 8.9, `mojolearn_core_sm_80_<mode>` for 8.0 and newer) or AMD
+archive (`mojolearn_core_gfx942_<mode>`) into the same directory as the core one, with the same
+`--strip-components=1`, and build with both variables set, for example
+`MOJOLEARN_LIB_DIR=/opt/mojolearn/lib MOJOLEARN_LIB_NAME=mojolearn_core_sm_89_identical cargo build`. The program then
+runs every model on that GPU in that numeric mode (`mojolearn::column()` says which).
+
 At run time your program finds the library through rpaths. Cargo lets a crate's build script set them for its own
 package only, so add this `build.rs` beside your program's `Cargo.toml`; it writes the directories the build found:
 
