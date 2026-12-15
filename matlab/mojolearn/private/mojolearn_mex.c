@@ -2635,25 +2635,10 @@ static void ml_result_public(int64_t result, const ml_dir *d, mxArray **names, m
     }
     *names = mxCreateCellMatrix(1, (mwSize)kept);
     *values = mxCreateCellMatrix(1, (mwSize)kept);
-    if (d->form[0] == MOJOLEARN_RESULT_FORM_SHARED_TABLE && kept > 0) {
-        for (int64_t k = 0; k < kept; k++) {
-            const char *name = ml_dir_name(d, all[k]);
-            mxArray *key;
-            if ((name[0] >= '0' && name[0] <= '9' && strspn(name, "0123456789") == strlen(name)) ||
-                !strncmp(name, "%i", 2)) {
-                key = mxCreateNumericMatrix(1, 1, mxINT64_CLASS, mxREAL);
-                *(int64_t *)mxGetData(key) = (int64_t)strtoll(name[0] == '%' ? name + 2 : name, NULL, 10);
-            } else {
-                key = ml_cstr(name);
-            }
-            mxSetCell(*names, (mwIndex)k, key);
-        }
-        mxSetCell(*values, 0, ml_result_field_at(result, d, all[0]));
-        return;
-    }
-    for (int64_t k = 0; k < kept; k++) {
+    for (int64_t k = 0; k < kept; k++) {  /* (names as written: 'keys' decodes them; a SHARED_TABLE's one value) */
         mxSetCell(*names, (mwIndex)k, ml_cstr(ml_dir_name(d, all[k])));
-        mxSetCell(*values, (mwIndex)k, ml_result_field_at(result, d, all[k]));
+        if (d->form[0] != MOJOLEARN_RESULT_FORM_SHARED_TABLE || k == 0)
+            mxSetCell(*values, (mwIndex)k, ml_result_field_at(result, d, all[k]));
     }
 }
 
@@ -4432,6 +4417,28 @@ static void cmd_state_load(ML_ARGS) {
 
 /* ---- the functions (mojolearn_function_*) ---------------------------------------------------------------------- */
 
+/* 'keys', segments (a cell of texts) -> [texts, keys]: each decoded BY THE CORE (mojolearn_result_key, THE KEY
+ * SEGMENTS): its text, and the key as MATLAB holds it by its value kind (int64, double, logical, char; [] None). */
+static void cmd_keys(ML_ARGS) {
+    (void)nlhs;
+    if (nrhs < 2 || !mxIsCell(prhs[1])) ml_fail("mojolearn: keys takes a cell of texts");
+    mwSize n = mxGetNumberOfElements(prhs[1]);
+    plhs[0] = mxCreateCellMatrix(1, n), plhs[1] = mxCreateCellMatrix(1, n);
+    for (mwSize k = 0; k < n; k++) {  /* driver-loop: over one path's segments or one table's keys */
+        size_t len = 0;
+        char *seg = ml_utf8(mxGetCell(prhs[1], k), "a key segment", &len), *buf = (char *)mxMalloc(len + 4);
+        int64_t kind = 0, integer = 0, got = 0;
+        ML_CHECK("result_key", ml_result_key(seg, (int64_t)len, &kind, &integer, buf, (int64_t)len + 4, &got));
+        mxSetCell(plhs[0], k, ml_str(buf, (size_t)got));
+        mxArray *key = kind == MOJOLEARN_VALUE_INT ? mxCreateNumericMatrix(1, 1, mxINT64_CLASS, mxREAL)
+                       : kind == MOJOLEARN_VALUE_FLOAT ? mxCreateDoubleScalar(strtod(buf, NULL))
+                       : kind == MOJOLEARN_VALUE_BOOL ? mxCreateLogicalScalar(integer != 0)
+                       : kind == MOJOLEARN_VALUE_NONE ? mxCreateDoubleMatrix(0, 0, mxREAL) : ml_str(buf, (size_t)got);
+        if (kind == MOJOLEARN_VALUE_INT) *(int64_t *)mxGetData(key) = integer;
+        mxSetCell(plhs[1], k, key);
+    }
+}
+
 /* 'function_find', path -> its id (a double): resolved once per path per session by the generated function file. */
 static void cmd_function_find(ML_ARGS) {
     (void)nlhs;
@@ -5017,7 +5024,7 @@ static const ml_entry ml_commands[] = {
     {"model_load", cmd_model_load, 2}, {"model_format", cmd_model_format, 1},
     {"digest", cmd_digest, 1}, {"used", cmd_used, 1},
     {"state_save", cmd_state_save, 1}, {"state_load", cmd_state_load, 2},
-    {"function_find", cmd_function_find, 1}, {"function_call", cmd_function_call, 5},
+    {"function_find", cmd_function_find, 1}, {"function_call", cmd_function_call, 5}, {"keys", cmd_keys, 2},
     {"verify", cmd_verify, 3}, {"verify_lane", cmd_verify_lane, 1}, {"table_describe", cmd_table_describe, 1},
 };
 

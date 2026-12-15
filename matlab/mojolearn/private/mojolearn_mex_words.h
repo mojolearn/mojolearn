@@ -119,6 +119,7 @@ static int ml_op_keeps_state(int64_t op) {
     X(estimator_present_read) \
     X(estimator_get_params_read) \
     X(result_notice) \
+    X(result_key) \
     X(result_free) \
     X(verify_find) \
     X(verify_run) \
