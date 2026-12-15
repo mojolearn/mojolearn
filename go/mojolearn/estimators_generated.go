@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 56158369909862180
+const schemaHash int64 = 737682797619961259
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -4103,6 +4103,11 @@ func (e *DARTRegressor) Leaves() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "_leaves")
 }
 
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32), aligned with the members' split features.
+func (e *DARTRegressor) NNodeSamples() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_n_node_samples")
+}
+
 // Values returns the fitted attribute _values: The members' leaf values (float32).
 func (e *DARTRegressor) Values() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "_values")
@@ -4131,7 +4136,7 @@ func (e *DARTRegressor) TreeWeights() (Output, error) {
 var dARTRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var dARTRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var dARTRegressorInfo = &estimatorInfo{name: "DARTRegressor", params: paramsOf[DARTRegressorParams], wrap: wrapAs[DARTRegressor], fit: dARTRegressorFitMethod, methods: []*methodInfo{dARTRegressorFitMethod, dARTRegressorPredictMethod, dARTRegressorScoreMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_values", "_members", "_tree_coefs", "n_features_in_", "init_score_", "tree_weights_"}}
+var dARTRegressorInfo = &estimatorInfo{name: "DARTRegressor", params: paramsOf[DARTRegressorParams], wrap: wrapAs[DARTRegressor], fit: dARTRegressorFitMethod, methods: []*methodInfo{dARTRegressorFitMethod, dARTRegressorPredictMethod, dARTRegressorScoreMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_values", "_members", "_tree_coefs", "n_features_in_", "init_score_", "tree_weights_"}}
 
 // DARTClassifier is Gradient boosting with DART dropout, classification.
 //
@@ -4215,6 +4220,11 @@ func (e *DARTClassifier) Leaves() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "_leaves")
 }
 
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32), aligned with the members' split features.
+func (e *DARTClassifier) NNodeSamples() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_n_node_samples")
+}
+
 // Values returns the fitted attribute _values: The members' leaf values (float32).
 func (e *DARTClassifier) Values() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "_values")
@@ -4245,7 +4255,7 @@ var dARTClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: op
 var dARTClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var dARTClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var dARTClassifierInfo = &estimatorInfo{name: "DARTClassifier", params: paramsOf[DARTClassifierParams], wrap: wrapAs[DARTClassifier], fit: dARTClassifierFitMethod, methods: []*methodInfo{dARTClassifierFitMethod, dARTClassifierPredictMethod, dARTClassifierPredictProbaMethod, dARTClassifierDecisionFunctionMethod, dARTClassifierScoreMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_values", "_members", "_tree_coefs", "n_features_in_", "n_classes_", "classes_", "init_score_", "tree_weights_"}}
+var dARTClassifierInfo = &estimatorInfo{name: "DARTClassifier", params: paramsOf[DARTClassifierParams], wrap: wrapAs[DARTClassifier], fit: dARTClassifierFitMethod, methods: []*methodInfo{dARTClassifierFitMethod, dARTClassifierPredictMethod, dARTClassifierPredictProbaMethod, dARTClassifierDecisionFunctionMethod, dARTClassifierScoreMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_values", "_members", "_tree_coefs", "n_features_in_", "n_classes_", "classes_", "init_score_", "tree_weights_"}}
 
 // PCA is Principal component analysis.
 //
@@ -6290,7 +6300,7 @@ type TreeExplainer struct {
 	nFeaturesInScalar[int64]
 }
 type TreeExplainerParams struct {
-	Data                Opt[*Matrix[float64]] `ml:"data"`                 // Background rows of shape (n_background, n_features) that define the node covers; optional for an ImportedTreeModel and a GradientBoosting model that stores leaf weights. Default: None.
+	Data                Opt[*Matrix[float64]] `ml:"data"`                 // Background rows of shape (n_background, n_features) that define the node covers. None (the default) uses the model's own covers, as shap's tree_path_dependent algorithm does: each node's number of training samples for a fitted RandomForest*, ExtraTrees*, DecisionTree* or DART* model, and the node weights its file stores for an ImportedTreeModel or a GradientBoosting model. The expected value is then the cover-weighted mean of the leaves. A RandomForest*, ExtraTrees* or DecisionTree* model fitted with sample_weight or class_weight (and the trees of an AdaBoostClassifier) needs data: its path-dependent covers are weighted counts, which the model does not keep, so None is refused for it. Default: None.
 	ModelOutput         Opt[string]           `ml:"model_output"`         // Only 'raw' (the raw model output is explained). One of 'raw'. Default: 'raw'.
 	FeaturePerturbation Opt[string]           `ml:"feature_perturbation"` // 'tree_path_dependent', or 'auto' with data=None (shap's path-dependent algorithm there). One of 'tree_path_dependent', 'auto'. Default: 'tree_path_dependent'.
 	FeatureNames        Opt[[]float64]        `ml:"feature_names"`        // Kept as the feature_names parameter. Default: None.
@@ -6674,6 +6684,11 @@ func (e *ExtraTreesClassifier) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
 }
 
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight.
+func (e *ExtraTreesClassifier) NNodeSamples() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_n_node_samples")
+}
+
 // InferenceEngine returns the fitted attribute inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
 func (e *ExtraTreesClassifier) InferenceEngine() (string, error) {
 	return attributeText(modelOf(e), "inference_engine_")
@@ -6692,7 +6707,7 @@ func (e *ExtraTreesClassifier) NClassesPerOutput() ([]int64, error) {
 var extraTreesClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var extraTreesClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var extraTreesClassifierInfo = &estimatorInfo{name: "ExtraTreesClassifier", params: paramsOf[ExtraTreesClassifierParams], wrap: wrapAs[ExtraTreesClassifier], fit: extraTreesClassifierFitMethod, methods: []*methodInfo{extraTreesClassifierFitMethod, extraTreesClassifierPredictMethod, extraTreesClassifierPredictProbaMethod, extraTreesClassifierScoreMethod, extraTreesClassifierApplyMethod, extraTreesClassifierStagedPredictMethod, extraTreesClassifierPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_", "n_classes_", "classes_", "n_classes_per_output_"}}
+var extraTreesClassifierInfo = &estimatorInfo{name: "ExtraTreesClassifier", params: paramsOf[ExtraTreesClassifierParams], wrap: wrapAs[ExtraTreesClassifier], fit: extraTreesClassifierFitMethod, methods: []*methodInfo{extraTreesClassifierFitMethod, extraTreesClassifierPredictMethod, extraTreesClassifierPredictProbaMethod, extraTreesClassifierScoreMethod, extraTreesClassifierApplyMethod, extraTreesClassifierStagedPredictMethod, extraTreesClassifierPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_features_in_", "fit_loop_", "inference_engine_", "n_classes_", "classes_", "n_classes_per_output_"}}
 
 // ExtraTreesRegressor is Extra-trees regressor with scikit-learn's defaults.
 //
@@ -6804,6 +6819,11 @@ func (e *ExtraTreesRegressor) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
 }
 
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight.
+func (e *ExtraTreesRegressor) NNodeSamples() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_n_node_samples")
+}
+
 // InferenceEngine returns the fitted attribute inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
 func (e *ExtraTreesRegressor) InferenceEngine() (string, error) {
 	return attributeText(modelOf(e), "inference_engine_")
@@ -6812,7 +6832,7 @@ func (e *ExtraTreesRegressor) InferenceEngine() (string, error) {
 var extraTreesRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var extraTreesRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var extraTreesRegressorInfo = &estimatorInfo{name: "ExtraTreesRegressor", params: paramsOf[ExtraTreesRegressorParams], wrap: wrapAs[ExtraTreesRegressor], fit: extraTreesRegressorFitMethod, methods: []*methodInfo{extraTreesRegressorFitMethod, extraTreesRegressorPredictMethod, extraTreesRegressorScoreMethod, extraTreesRegressorApplyMethod, extraTreesRegressorStagedPredictMethod, extraTreesRegressorPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_"}}
+var extraTreesRegressorInfo = &estimatorInfo{name: "ExtraTreesRegressor", params: paramsOf[ExtraTreesRegressorParams], wrap: wrapAs[ExtraTreesRegressor], fit: extraTreesRegressorFitMethod, methods: []*methodInfo{extraTreesRegressorFitMethod, extraTreesRegressorPredictMethod, extraTreesRegressorScoreMethod, extraTreesRegressorApplyMethod, extraTreesRegressorStagedPredictMethod, extraTreesRegressorPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_features_in_", "fit_loop_", "inference_engine_"}}
 
 // RealSHT is Forward scalar spherical harmonic transform of real fields, as torch-harmonics' RealSHT.
 //
@@ -8664,6 +8684,11 @@ func (e *RandomForestClassifier) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
 }
 
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight.
+func (e *RandomForestClassifier) NNodeSamples() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_n_node_samples")
+}
+
 // InferenceEngine returns the fitted attribute inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
 func (e *RandomForestClassifier) InferenceEngine() (string, error) {
 	return attributeText(modelOf(e), "inference_engine_")
@@ -8697,7 +8722,7 @@ func (e *RandomForestClassifier) OobDecisionFunction() (*Matrix[float64], error)
 var randomForestClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomForestClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", params: paramsOf[RandomForestClassifierParams], wrap: wrapAs[RandomForestClassifier], fit: randomForestClassifierFitMethod, methods: []*methodInfo{randomForestClassifierFitMethod, randomForestClassifierPredictMethod, randomForestClassifierPredictProbaMethod, randomForestClassifierScoreMethod, randomForestClassifierApplyMethod, randomForestClassifierStagedPredictMethod, randomForestClassifierPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "n_classes_per_output_", "oob_score_", "oob_decision_function_"}}
+var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", params: paramsOf[RandomForestClassifierParams], wrap: wrapAs[RandomForestClassifier], fit: randomForestClassifierFitMethod, methods: []*methodInfo{randomForestClassifierFitMethod, randomForestClassifierPredictMethod, randomForestClassifierPredictProbaMethod, randomForestClassifierScoreMethod, randomForestClassifierApplyMethod, randomForestClassifierStagedPredictMethod, randomForestClassifierPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "n_classes_per_output_", "oob_score_", "oob_decision_function_"}}
 
 // RandomForestRegressor is Random forest regressor with cuML's defaults.
 //
@@ -8816,6 +8841,11 @@ func (e *RandomForestRegressor) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
 }
 
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight.
+func (e *RandomForestRegressor) NNodeSamples() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_n_node_samples")
+}
+
 // InferenceEngine returns the fitted attribute inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
 func (e *RandomForestRegressor) InferenceEngine() (string, error) {
 	return attributeText(modelOf(e), "inference_engine_")
@@ -8839,7 +8869,7 @@ func (e *RandomForestRegressor) OobPrediction() (*Matrix[float64], error) {
 var randomForestRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomForestRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var randomForestRegressorInfo = &estimatorInfo{name: "RandomForestRegressor", params: paramsOf[RandomForestRegressorParams], wrap: wrapAs[RandomForestRegressor], fit: randomForestRegressorFitMethod, methods: []*methodInfo{randomForestRegressorFitMethod, randomForestRegressorPredictMethod, randomForestRegressorScoreMethod, randomForestRegressorApplyMethod, randomForestRegressorStagedPredictMethod, randomForestRegressorPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_"}}
+var randomForestRegressorInfo = &estimatorInfo{name: "RandomForestRegressor", params: paramsOf[RandomForestRegressorParams], wrap: wrapAs[RandomForestRegressor], fit: randomForestRegressorFitMethod, methods: []*methodInfo{randomForestRegressorFitMethod, randomForestRegressorPredictMethod, randomForestRegressorScoreMethod, randomForestRegressorApplyMethod, randomForestRegressorStagedPredictMethod, randomForestRegressorPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_"}}
 
 // GradientBoosting is Gradient-boosted decision trees with CatBoost's GPU defaults.
 //
@@ -39833,6 +39863,11 @@ func (e *DecisionTreeClassifier) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
 }
 
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight.
+func (e *DecisionTreeClassifier) NNodeSamples() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_n_node_samples")
+}
+
 // NClasses returns the fitted attribute n_classes_: Number of classes (a list, one count per output, for a fit on a 2-D `y`).
 func (e *DecisionTreeClassifier) NClasses() ([]int64, error) {
 	return attributeVector[int64](modelOf(e), "n_classes_")
@@ -39866,7 +39901,7 @@ func (e *DecisionTreeClassifier) OobDecisionFunction() (*Matrix[float64], error)
 var decisionTreeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var decisionTreeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var decisionTreeClassifierInfo = &estimatorInfo{name: "DecisionTreeClassifier", params: paramsOf[DecisionTreeClassifierParams], wrap: wrapAs[DecisionTreeClassifier], fit: decisionTreeClassifierFitMethod, methods: []*methodInfo{decisionTreeClassifierFitMethod, decisionTreeClassifierPredictMethod, decisionTreeClassifierPredictProbaMethod, decisionTreeClassifierScoreMethod, decisionTreeClassifierApplyMethod, decisionTreeClassifierStagedPredictMethod, decisionTreeClassifierPredictWithLeavesMethod, decisionTreeClassifierGetDepthMethod, decisionTreeClassifierGetNLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_decision_function_"}}
+var decisionTreeClassifierInfo = &estimatorInfo{name: "DecisionTreeClassifier", params: paramsOf[DecisionTreeClassifierParams], wrap: wrapAs[DecisionTreeClassifier], fit: decisionTreeClassifierFitMethod, methods: []*methodInfo{decisionTreeClassifierFitMethod, decisionTreeClassifierPredictMethod, decisionTreeClassifierPredictProbaMethod, decisionTreeClassifierScoreMethod, decisionTreeClassifierApplyMethod, decisionTreeClassifierStagedPredictMethod, decisionTreeClassifierPredictWithLeavesMethod, decisionTreeClassifierGetDepthMethod, decisionTreeClassifierGetNLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_decision_function_"}}
 
 // DecisionTreeRegressor is A single regression tree (CART).
 //
@@ -39987,6 +40022,11 @@ func (e *DecisionTreeRegressor) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
 }
 
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight.
+func (e *DecisionTreeRegressor) NNodeSamples() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_n_node_samples")
+}
+
 // InferenceEngine returns the fitted attribute inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
 func (e *DecisionTreeRegressor) InferenceEngine() (string, error) {
 	return attributeText(modelOf(e), "inference_engine_")
@@ -40010,7 +40050,7 @@ func (e *DecisionTreeRegressor) OobPrediction() ([]float64, error) {
 var decisionTreeRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var decisionTreeRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var decisionTreeRegressorInfo = &estimatorInfo{name: "DecisionTreeRegressor", params: paramsOf[DecisionTreeRegressorParams], wrap: wrapAs[DecisionTreeRegressor], fit: decisionTreeRegressorFitMethod, methods: []*methodInfo{decisionTreeRegressorFitMethod, decisionTreeRegressorPredictMethod, decisionTreeRegressorScoreMethod, decisionTreeRegressorApplyMethod, decisionTreeRegressorStagedPredictMethod, decisionTreeRegressorPredictWithLeavesMethod, decisionTreeRegressorGetDepthMethod, decisionTreeRegressorGetNLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_prediction_"}}
+var decisionTreeRegressorInfo = &estimatorInfo{name: "DecisionTreeRegressor", params: paramsOf[DecisionTreeRegressorParams], wrap: wrapAs[DecisionTreeRegressor], fit: decisionTreeRegressorFitMethod, methods: []*methodInfo{decisionTreeRegressorFitMethod, decisionTreeRegressorPredictMethod, decisionTreeRegressorScoreMethod, decisionTreeRegressorApplyMethod, decisionTreeRegressorStagedPredictMethod, decisionTreeRegressorPredictWithLeavesMethod, decisionTreeRegressorGetDepthMethod, decisionTreeRegressorGetNLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_prediction_"}}
 
 // RandomTreesEmbedding is An unsupervised embedding by totally random trees.
 //
@@ -40108,6 +40148,11 @@ func (e *RandomTreesEmbedding) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_leaves")
 }
 
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32).
+func (e *RandomTreesEmbedding) NNodeSamples() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_n_node_samples")
+}
+
 // NodeCol returns the fitted attribute _node_col: Each node's output column in the embedding (int32).
 func (e *RandomTreesEmbedding) NodeCol() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_node_col")
@@ -40126,7 +40171,7 @@ func (e *RandomTreesEmbedding) Forest() ([]Estimator, error) {
 var randomTreesEmbeddingTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomTreesEmbeddingGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[RandomTreesEmbeddingGetFeatureNamesOutArgs]}
 
-var randomTreesEmbeddingInfo = &estimatorInfo{name: "RandomTreesEmbedding", params: paramsOf[RandomTreesEmbeddingParams], wrap: wrapAs[RandomTreesEmbedding], fit: randomTreesEmbeddingFitMethod, methods: []*methodInfo{randomTreesEmbeddingFitMethod, randomTreesEmbeddingTransformMethod, randomTreesEmbeddingFitTransformMethod, randomTreesEmbeddingApplyMethod, randomTreesEmbeddingGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "n_trees_", "n_output_features_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_node_col", "_tree_base", "forest_"}}
+var randomTreesEmbeddingInfo = &estimatorInfo{name: "RandomTreesEmbedding", params: paramsOf[RandomTreesEmbeddingParams], wrap: wrapAs[RandomTreesEmbedding], fit: randomTreesEmbeddingFitMethod, methods: []*methodInfo{randomTreesEmbeddingFitMethod, randomTreesEmbeddingTransformMethod, randomTreesEmbeddingFitTransformMethod, randomTreesEmbeddingApplyMethod, randomTreesEmbeddingGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "n_trees_", "n_output_features_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_node_col", "_tree_base", "forest_"}}
 
 // HostForest is A saved random forest or extra-trees model that predicts on the CPU.
 //

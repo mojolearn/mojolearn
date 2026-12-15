@@ -718,7 +718,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "56158369909862180"
+.ml_schema_hash <- "737682797619961259"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -928,10 +928,10 @@
     attributes = c("filters_", "patterns_", "evokeds_", "classes_")),
   DARTRegressor = list(r_class = "mojolearn_dart_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "DART",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_values", "_members", "_tree_coefs", "n_features_in_", "init_score_", "tree_weights_")),
+    attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_values", "_members", "_tree_coefs", "n_features_in_", "init_score_", "tree_weights_")),
   DARTClassifier = list(r_class = "mojolearn_dart_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "DART",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), decision_function = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_values", "_members", "_tree_coefs", "n_features_in_", "n_classes_", "classes_", "init_score_", "tree_weights_")),
+    attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_values", "_members", "_tree_coefs", "n_features_in_", "n_classes_", "classes_", "init_score_", "tree_weights_")),
   PCA = list(r_class = "mojolearn_pca", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "DECOMPOSITION",
     methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), fit_transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("input_copied_", "components_", "mean_", "explained_variance_", "explained_variance_ratio_", "singular_values_", "noise_variance_", "n_components_", "n_samples_", "n_features_in_")),
@@ -1058,10 +1058,10 @@
     attributes = c("n_features_in_", "n_outputs_", "n_trees_", "n_iterations_", "n_classes_", "objective_", "format_", "feature_names", "classes_")),
   ExtraTreesClassifier = list(r_class = "mojolearn_extra_trees_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXTRA_TREES",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,k]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result")),
-    attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_", "n_classes_", "classes_", "n_classes_per_output_")),
+    attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_features_in_", "fit_loop_", "inference_engine_", "n_classes_", "classes_", "n_classes_per_output_")),
   ExtraTreesRegressor = list(r_class = "mojolearn_extra_trees_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXTRA_TREES",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,k]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result")),
-    attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_")),
+    attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_features_in_", "fit_loop_", "inference_engine_")),
   RealSHT = list(r_class = "mojolearn_real_sht", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "FFT",
     methods = list("__call__" = list(output = "rows", shape = "[n,c]")),
     attributes = c("nlat", "nlon", "lmax", "mmax", "csphase", "grid", "norm")),
@@ -1127,10 +1127,10 @@
     attributes = c("seasonalities", "changepoints_t_", "params_", "objective_", "n_iter_", "trend_", "info_", "y_scale_", "start_", "t_scale_")),
   RandomForestClassifier = list(r_class = "mojolearn_random_forest_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "FOREST",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,k]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result")),
-    attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "n_classes_per_output_", "oob_score_", "oob_decision_function_")),
+    attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "n_classes_per_output_", "oob_score_", "oob_decision_function_")),
   RandomForestRegressor = list(r_class = "mojolearn_random_forest_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "FOREST",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,k]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result")),
-    attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_")),
+    attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_")),
   GradientBoosting = list(r_class = "mojolearn_gradient_boosting", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GBDT", position_params = c("cat_features", "one_hot_features"),
     methods = list(fit = list(output = "self", shape = NULL, rich_kw = list(order = c("X", "y", "sample_weight", "eval_set", "group_id", "subgroup_id", "pairs", "pairs_weight"), arrays = list(list(name = "eval_set", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE, tuple = TRUE), list(name = "group_id", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "subgroup_id", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "pairs", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "pairs_weight", dtypes = c("F32", "F64", "I32", "I64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self"))), array_kw = c("eval_set", "group_id", "subgroup_id", "pairs", "pairs_weight")), predict = list(output = "rows", shape = "[n,t]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_classes = list(output = "rows", shape = "[n]", query = 0L), get_tree_leaf_counts = list(output = "result", shape = NULL, query = 1L, call = "result"), get_leaf_values = list(output = "result", shape = NULL, query = 2L, call = "result")),
     attributes = c("n_features_in_", "feature_importances_", "bias_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "boosting_type_", "fit_loop_", "model_")),
@@ -2058,13 +2058,13 @@
     attributes = c("unique_times_", "_offsets", "_colid", "_quesval", "_left", "_curves", "n_features_in_")),
   DecisionTreeClassifier = list(r_class = "mojolearn_decision_tree_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "TREE",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,t]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result"), get_depth = list(output = "scalar", shape = NULL, query = 79L), get_n_leaves = list(output = "scalar", shape = NULL, query = 80L)),
-    attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_decision_function_")),
+    attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_decision_function_")),
   DecisionTreeRegressor = list(r_class = "mojolearn_decision_tree_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "TREE",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,t]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result"), get_depth = list(output = "scalar", shape = NULL, query = 79L), get_n_leaves = list(output = "scalar", shape = NULL, query = 80L)),
-    attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_prediction_")),
+    attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_prediction_")),
   RandomTreesEmbedding = list(r_class = "mojolearn_random_trees_embedding", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXTRA_TREES",
     methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,w]"), fit_transform = list(output = "result", shape = "[n,w]", fit = "output", call = "result"), apply = list(output = "rows", shape = "[n,t]", query = 76L), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
-    attributes = c("n_features_in_", "n_trees_", "n_output_features_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_node_col", "_tree_base", "forest_"),
+    attributes = c("n_features_in_", "n_trees_", "n_output_features_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_node_col", "_tree_base", "forest_"),
     states = c("forest_")),
   HostForest = list(r_class = "mojolearn_host_forest", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXTRA_TREES", persistent = TRUE,
     methods = list(predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]")),

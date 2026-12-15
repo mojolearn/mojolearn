@@ -6,7 +6,7 @@ classdef TreeExplainer < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     model: A fitted RandomForest*, ExtraTrees*, DecisionTree*, DART*, GradientBoosting* model or an ImportedTreeModel (estimator, required).
-%     data: Background rows of shape (n_background, n_features) that define the node covers; optional for an ImportedTreeModel and a GradientBoosting model that stores leaf weights (array|None, default null).
+%     data: Background rows of shape (n_background, n_features) that define the node covers. None (the default) uses the model's own covers, as shap's tree_path_dependent algorithm does: each node's number of training samples for a fitted RandomForest*, ExtraTrees*, DecisionTree* or DART* model, and the node weights its file stores for an ImportedTreeModel or a GradientBoosting model. The expected value is then the cover-weighted mean of the leaves. A RandomForest*, ExtraTrees* or DecisionTree* model fitted with sample_weight or class_weight (and the trees of an AdaBoostClassifier) needs data: its path-dependent covers are weighted counts, which the model does not keep, so None is refused for it (array|None, default null).
 %     model_output: Only 'raw' (the raw model output is explained) (str, default "raw").
 %     feature_perturbation: 'tree_path_dependent', or 'auto' with data=None (shap's path-dependent algorithm there) (str, default "tree_path_dependent").
 %     feature_names: Kept as the feature_names parameter (list|None, default null).

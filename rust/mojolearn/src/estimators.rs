@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 56158369909862180;
+pub const SCHEMA_HASH: i64 = 737682797619961259;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -2688,6 +2688,7 @@ impl DARTRegressor {
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
         #[doc = " Each node's left child (int32) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
         #[doc = " The members' leaves (float32) (`[l]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
+        #[doc = " Each node's number of training samples (int32), aligned with the members' split features (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " The members' leaf values (float32) (`[v]`, F32)."] ro _values() -> Matrix<f32> = attribute_matrix(c"_values");
         #[doc = " Each member's arena starts and counts, features, trees and outputs (float64) (`[r,u]`, F64)."] ro _members() -> Matrix<f64> = attribute_matrix(c"_members");
         #[doc = " Each tree's coefficient (float64) (`[t]`, F64)."] ro _tree_coefs() -> Matrix<f64> = attribute_matrix(c"_tree_coefs");
@@ -2760,6 +2761,7 @@ impl DARTClassifier {
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
         #[doc = " Each node's left child (int32) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
         #[doc = " The members' leaves (float32) (`[l]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
+        #[doc = " Each node's number of training samples (int32), aligned with the members' split features (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " The members' leaf values (float32) (`[v]`, F32)."] ro _values() -> Matrix<f32> = attribute_matrix(c"_values");
         #[doc = " Each member's arena starts and counts, features, trees and outputs (float64) (`[r,u]`, F64)."] ro _members() -> Matrix<f64> = attribute_matrix(c"_members");
         #[doc = " Each tree's coefficient (float64) (`[t]`, F64)."] ro _tree_coefs() -> Matrix<f64> = attribute_matrix(c"_tree_coefs");
@@ -4184,7 +4186,7 @@ crate::runtime::estimator_type! {
 impl TreeExplainerBuilder {
     crate::runtime::setters! {
         #[doc = " A fitted RandomForest*, ExtraTrees*, DecisionTree*, DART*, GradientBoosting* model or an ImportedTreeModel. Python default: `None`; required."] model(impl Into<Value>) c"model" => |value| value.into();
-        #[doc = " Background rows of shape (n_background, n_features) that define the node covers; optional for an ImportedTreeModel and a GradientBoosting model that stores leaf weights. Python default: `None`."] data(impl Into<Value>) c"data" => |value| value.into();
+        #[doc = " Background rows of shape (n_background, n_features) that define the node covers. None (the default) uses the model's own covers, as shap's tree_path_dependent algorithm does: each node's number of training samples for a fitted RandomForest*, ExtraTrees*, DecisionTree* or DART* model, and the node weights its file stores for an ImportedTreeModel or a GradientBoosting model. The expected value is then the cover-weighted mean of the leaves. A RandomForest*, ExtraTrees* or DecisionTree* model fitted with sample_weight or class_weight (and the trees of an AdaBoostClassifier) needs data: its path-dependent covers are weighted counts, which the model does not keep, so None is refused for it. Python default: `None`."] data(impl Into<Value>) c"data" => |value| value.into();
         #[doc = " Only 'raw' (the raw model output is explained). Python default: `'raw'`."] model_output(&str) c"model_output" => |value| Value::Text(value.to_owned());
         #[doc = " 'tree_path_dependent', or 'auto' with data=None (shap's path-dependent algorithm there). Python default: `'tree_path_dependent'`."] feature_perturbation(&str) c"feature_perturbation" => |value| Value::Text(value.to_owned());
         #[doc = " Kept as the feature_names parameter. Python default: `None`."] feature_names(impl Into<Value>) c"feature_names" => |value| value.into();
@@ -4430,6 +4432,7 @@ impl ExtraTreesClassifier {
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
         #[doc = " Each node's left child (int32; a leaf has none) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
+        #[doc = " Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text)."] ro inference_engine_() -> Vec<String> = attribute_text(c"inference_engine_");
@@ -4505,6 +4508,7 @@ impl ExtraTreesRegressor {
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
         #[doc = " Each node's left child (int32; a leaf has none) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
+        #[doc = " Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text)."] ro inference_engine_() -> Vec<String> = attribute_text(c"inference_engine_");
@@ -5562,6 +5566,7 @@ impl RandomForestClassifier {
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
         #[doc = " Each node's left child (int32; a leaf has none) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
+        #[doc = " Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text)."] ro inference_engine_() -> Vec<String> = attribute_text(c"inference_engine_");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -5643,6 +5648,7 @@ impl RandomForestRegressor {
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
         #[doc = " Each node's left child (int32; a leaf has none) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
+        #[doc = " Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text)."] ro inference_engine_() -> Vec<String> = attribute_text(c"inference_engine_");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -25453,6 +25459,7 @@ impl DecisionTreeClassifier {
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
         #[doc = " Each node's left child (int32; a leaf has none) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
+        #[doc = " Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Number of classes (a list, one count per output, for a fit on a 2-D `y`) (`[o]`, I64)."] ro n_classes_() -> Matrix<i64> = attribute_matrix(c"n_classes_");
         #[doc = " Class labels seen in `fit` (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
@@ -25531,6 +25538,7 @@ impl DecisionTreeRegressor {
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
         #[doc = " Each node's left child (int32; a leaf has none) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
+        #[doc = " Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text)."] ro inference_engine_() -> Vec<String> = attribute_text(c"inference_engine_");
@@ -25597,6 +25605,7 @@ impl RandomTreesEmbedding {
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
         #[doc = " Each node's left child (int32; a leaf has none) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
+        #[doc = " Each node's number of training samples (int32) (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " Each node's output column in the embedding (int32) (`[m]`, I32)."] ro _node_col() -> Matrix<i32> = attribute_matrix(c"_node_col");
         #[doc = " Each tree's first node (int32: the first trees offsets) (`[t]`, I32)."] ro _tree_base() -> Matrix<i32> = attribute_matrix(c"_tree_base");
         #[doc = " The fitted forest (`scalar`, I64)."] ro forest_() -> Vec<Estimator> = attr_estimators(c"forest_");

@@ -8,7 +8,7 @@ namespace Mojolearn
 
 /-- Extra-trees classifier with scikit-learn's defaults.
 
-Make it with `ExtraTreesClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`, `nClasses_`, `classes_`, `nClassesPerOutput_`. -/
+Make it with `ExtraTreesClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`, `nClasses_`, `classes_`, `nClassesPerOutput_`. -/
 mojolearn_model ExtraTreesClassifier
 
 namespace ExtraTreesClassifier
@@ -109,6 +109,9 @@ def _leftChild (m : ExtraTreesClassifier) : IO Value := Runtime.attrDense m.mode
 /-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
 def _leaves (m : ExtraTreesClassifier) : IO Value := Runtime.attrDense m.model "_leaves" 0
 
+/-- Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight. (Python's `_n_node_samples`, shape [m].) -/
+def _nNodeSamples (m : ExtraTreesClassifier) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
+
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "n_features_in_"
 
@@ -135,7 +138,7 @@ end ExtraTreesClassifier
 
 /-- Extra-trees regressor with scikit-learn's defaults.
 
-Make it with `ExtraTreesRegressor.new`. Methods: `fit`, `predict`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`. -/
+Make it with `ExtraTreesRegressor.new`. Methods: `fit`, `predict`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`. -/
 mojolearn_model ExtraTreesRegressor
 
 namespace ExtraTreesRegressor
@@ -229,6 +232,9 @@ def _leftChild (m : ExtraTreesRegressor) : IO Value := Runtime.attrDense m.model
 
 /-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
 def _leaves (m : ExtraTreesRegressor) : IO Value := Runtime.attrDense m.model "_leaves" 0
+
+/-- Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight. (Python's `_n_node_samples`, shape [m].) -/
+def _nNodeSamples (m : ExtraTreesRegressor) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : ExtraTreesRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -1570,7 +1576,7 @@ end ProphetForecaster
 
 /-- Random forest classifier with cuML's defaults.
 
-Make it with `RandomForestClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `fitLoop_`, `inferenceEngine_`, `nFeaturesIn_`, `featureImportances_`, `nClasses_`, `classes_`, `nClassesPerOutput_`, `oobScore_`, `oobDecisionFunction_`. -/
+Make it with `RandomForestClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `fitLoop_`, `inferenceEngine_`, `nFeaturesIn_`, `featureImportances_`, `nClasses_`, `classes_`, `nClassesPerOutput_`, `oobScore_`, `oobDecisionFunction_`. -/
 mojolearn_model RandomForestClassifier
 
 namespace RandomForestClassifier
@@ -1679,6 +1685,9 @@ def _leftChild (m : RandomForestClassifier) : IO Value := Runtime.attrDense m.mo
 /-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
 def _leaves (m : RandomForestClassifier) : IO Value := Runtime.attrDense m.model "_leaves" 0
 
+/-- Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight. (Python's `_n_node_samples`, shape [m].) -/
+def _nNodeSamples (m : RandomForestClassifier) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
+
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
 def fitLoop_ (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "fit_loop_"
 
@@ -1714,7 +1723,7 @@ end RandomForestClassifier
 
 /-- Random forest regressor with cuML's defaults.
 
-Make it with `RandomForestRegressor.new`. Methods: `fit`, `predict`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `fitLoop_`, `inferenceEngine_`, `nFeaturesIn_`, `featureImportances_`, `oobScore_`, `oobPrediction_`. -/
+Make it with `RandomForestRegressor.new`. Methods: `fit`, `predict`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `fitLoop_`, `inferenceEngine_`, `nFeaturesIn_`, `featureImportances_`, `oobScore_`, `oobPrediction_`. -/
 mojolearn_model RandomForestRegressor
 
 namespace RandomForestRegressor
@@ -1816,6 +1825,9 @@ def _leftChild (m : RandomForestRegressor) : IO Value := Runtime.attrDense m.mod
 
 /-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
 def _leaves (m : RandomForestRegressor) : IO Value := Runtime.attrDense m.model "_leaves" 0
+
+/-- Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight. (Python's `_n_node_samples`, shape [m].) -/
+def _nNodeSamples (m : RandomForestRegressor) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
 def fitLoop_ (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "fit_loop_"

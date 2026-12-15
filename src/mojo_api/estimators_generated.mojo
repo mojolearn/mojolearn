@@ -931,7 +931,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 56158369909862180
+comptime MOJO_API_SCHEMA_HASH = 737682797619961259
 
 
 trait MojolearnModel:
@@ -5491,6 +5491,10 @@ struct DARTRegressor(MojolearnModel, Movable):
         """The members' leaves (float32) (shape [l], F32)."""
         return self.member.attribute_f32(String("_leaves"))
 
+    def _n_node_samples(self) raises -> List[Float64]:
+        """Each node's number of training samples (int32), aligned with the members' split features (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_n_node_samples"))
+
     def _values(self) raises -> List[Float32]:
         """The members' leaf values (float32) (shape [v], F32)."""
         return self.member.attribute_f32(String("_values"))
@@ -5649,6 +5653,10 @@ struct DARTClassifier(MojolearnModel, Movable):
     def _leaves(self) raises -> List[Float32]:
         """The members' leaves (float32) (shape [l], F32)."""
         return self.member.attribute_f32(String("_leaves"))
+
+    def _n_node_samples(self) raises -> List[Float64]:
+        """Each node's number of training samples (int32), aligned with the members' split features (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_n_node_samples"))
 
     def _values(self) raises -> List[Float32]:
         """The members' leaf values (float32) (shape [v], F32)."""
@@ -9023,6 +9031,10 @@ struct ExtraTreesClassifier(MojolearnModelFile, Movable):
         """Each node's leaf values, nodes x outputs (float32) (shape [m,o], F32)."""
         return self.member.attribute_f32(String("_leaves"))
 
+    def _n_node_samples(self) raises -> List[Float64]:
+        """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_n_node_samples"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -9161,6 +9173,10 @@ struct ExtraTreesRegressor(MojolearnModelFile, Movable):
     def _leaves(self) raises -> List[Float32]:
         """Each node's leaf values, nodes x outputs (float32) (shape [m,o], F32)."""
         return self.member.attribute_f32(String("_leaves"))
+
+    def _n_node_samples(self) raises -> List[Float64]:
+        """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_n_node_samples"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
@@ -10933,6 +10949,10 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
         """Each node's leaf values, nodes x outputs (float32) (shape [m,o], F32)."""
         return self.member.attribute_f32(String("_leaves"))
 
+    def _n_node_samples(self) raises -> List[Float64]:
+        """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_n_node_samples"))
+
     def fit_loop_(self) raises -> Tuple[Int, Float64]:
         """The number of trees the last fit's loop built and the time in milliseconds the loop took (Python's tuple, its items in their types)."""
         var r = self.member.attribute_result(String("fit_loop_"))
@@ -11095,6 +11115,10 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
     def _leaves(self) raises -> List[Float32]:
         """Each node's leaf values, nodes x outputs (float32) (shape [m,o], F32)."""
         return self.member.attribute_f32(String("_leaves"))
+
+    def _n_node_samples(self) raises -> List[Float64]:
+        """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_n_node_samples"))
 
     def fit_loop_(self) raises -> Tuple[Int, Float64]:
         """The number of trees the last fit's loop built and the time in milliseconds the loop took (Python's tuple, its items in their types)."""
@@ -45637,6 +45661,10 @@ struct DecisionTreeClassifier(MojolearnModelFile, Movable):
         """Each node's leaf values, nodes x outputs (float32) (shape [m,o], F32)."""
         return self.member.attribute_f32(String("_leaves"))
 
+    def _n_node_samples(self) raises -> List[Float64]:
+        """Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_n_node_samples"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -45795,6 +45823,10 @@ struct DecisionTreeRegressor(MojolearnModelFile, Movable):
         """Each node's leaf values, nodes x outputs (float32) (shape [m,o], F32)."""
         return self.member.attribute_f32(String("_leaves"))
 
+    def _n_node_samples(self) raises -> List[Float64]:
+        """Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_n_node_samples"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -45916,6 +45948,10 @@ struct RandomTreesEmbedding(MojolearnModel, Movable):
     def _leaves(self) raises -> List[Float32]:
         """Each node's leaf values, nodes x outputs (float32) (shape [m,o], F32)."""
         return self.member.attribute_f32(String("_leaves"))
+
+    def _n_node_samples(self) raises -> List[Float64]:
+        """Each node's number of training samples (int32) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_n_node_samples"))
 
     def _node_col(self) raises -> List[Float64]:
         """Each node's output column in the embedding (int32) (shape [m], I32)."""

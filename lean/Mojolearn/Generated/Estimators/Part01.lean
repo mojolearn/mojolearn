@@ -674,7 +674,7 @@ end Xdawn
 
 /-- Gradient boosting with DART dropout, squared-error loss.
 
-Make it with `DARTRegressor.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_values`, `_members`, `_treeCoefs`, `nFeaturesIn_`, `initScore_`, `treeWeights_`. -/
+Make it with `DARTRegressor.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `_values`, `_members`, `_treeCoefs`, `nFeaturesIn_`, `initScore_`, `treeWeights_`. -/
 mojolearn_model DARTRegressor
 
 namespace DARTRegressor
@@ -761,6 +761,9 @@ def _leftChild (m : DARTRegressor) : IO Value := Runtime.attrDense m.model "_lef
 /-- The members' leaves (float32). (Python's `_leaves`, shape [l].) -/
 def _leaves (m : DARTRegressor) : IO Value := Runtime.attrDense m.model "_leaves" 0
 
+/-- Each node's number of training samples (int32), aligned with the members' split features. (Python's `_n_node_samples`, shape [m].) -/
+def _nNodeSamples (m : DARTRegressor) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
+
 /-- The members' leaf values (float32). (Python's `_values`, shape [v].) -/
 def _values (m : DARTRegressor) : IO Value := Runtime.attrDense m.model "_values" 0
 
@@ -785,7 +788,7 @@ end DARTRegressor
 
 /-- Gradient boosting with DART dropout, classification.
 
-Make it with `DARTClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `decisionFunction`, `score`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_values`, `_members`, `_treeCoefs`, `nFeaturesIn_`, `nClasses_`, `classes_`, `initScore_`, `treeWeights_`. -/
+Make it with `DARTClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `decisionFunction`, `score`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `_values`, `_members`, `_treeCoefs`, `nFeaturesIn_`, `nClasses_`, `classes_`, `initScore_`, `treeWeights_`. -/
 mojolearn_model DARTClassifier
 
 namespace DARTClassifier
@@ -879,6 +882,9 @@ def _leftChild (m : DARTClassifier) : IO Value := Runtime.attrDense m.model "_le
 
 /-- The members' leaves (float32). (Python's `_leaves`, shape [l].) -/
 def _leaves (m : DARTClassifier) : IO Value := Runtime.attrDense m.model "_leaves" 0
+
+/-- Each node's number of training samples (int32), aligned with the members' split features. (Python's `_n_node_samples`, shape [m].) -/
+def _nNodeSamples (m : DARTClassifier) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
 
 /-- The members' leaf values (float32). (Python's `_values`, shape [v].) -/
 def _values (m : DARTClassifier) : IO Value := Runtime.attrDense m.model "_values" 0
@@ -2964,7 +2970,7 @@ namespace TreeExplainer
 structure Params where
   /-- A fitted RandomForest*, ExtraTrees*, DecisionTree*, DART*, GradientBoosting* model or an ImportedTreeModel. Required. -/
   model : Arg := .unset
-  /-- Background rows of shape (n_background, n_features) that define the node covers; optional for an ImportedTreeModel and a GradientBoosting model that stores leaf weights. Default: `none`. -/
+  /-- Background rows of shape (n_background, n_features) that define the node covers. None (the default) uses the model's own covers, as shap's tree_path_dependent algorithm does: each node's number of training samples for a fitted RandomForest*, ExtraTrees*, DecisionTree* or DART* model, and the node weights its file stores for an ImportedTreeModel or a GradientBoosting model. The expected value is then the cover-weighted mean of the leaves. A RandomForest*, ExtraTrees* or DecisionTree* model fitted with sample_weight or class_weight (and the trees of an AdaBoostClassifier) needs data: its path-dependent covers are weighted counts, which the model does not keep, so None is refused for it. Default: `none`. -/
   data : Arg := .unset
   /-- Only 'raw' (the raw model output is explained). One of: "raw". Default: `"raw"`. -/
   modelOutput : Arg := .unset

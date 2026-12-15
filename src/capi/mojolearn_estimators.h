@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 444
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 56158369909862180LL
+#define MOJOLEARN_SCHEMA_HASH 737682797619961259LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -1441,6 +1441,7 @@
  *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
  *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [l] F32
+ *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+9 [m] I32
  *   _values                MOJOLEARN_BLOCK_FAMILY+5 [v] F32
  *   _members               MOJOLEARN_BLOCK_FAMILY+6 [r,u] F64
  *   _tree_coefs            MOJOLEARN_BLOCK_FAMILY+7 [t] F64
@@ -1491,6 +1492,7 @@
  *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
  *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [l] F32
+ *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+9 [m] I32
  *   _values                MOJOLEARN_BLOCK_FAMILY+5 [v] F32
  *   _members               MOJOLEARN_BLOCK_FAMILY+6 [r,u] F64
  *   _tree_coefs            MOJOLEARN_BLOCK_FAMILY+7 [t] F64
@@ -2441,6 +2443,7 @@
  *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
  *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
+ *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
  *   inference_engine_      MOJOLEARN_BLOCK_FAMILY+11 scalar text
@@ -2490,6 +2493,7 @@
  *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
  *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
+ *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
  *   inference_engine_      MOJOLEARN_BLOCK_FAMILY+11 scalar text
@@ -3106,6 +3110,7 @@
  *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
  *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
+ *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
  *   inference_engine_      MOJOLEARN_BLOCK_FAMILY+11 scalar text
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -3162,6 +3167,7 @@
  *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
  *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
+ *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
  *   inference_engine_      MOJOLEARN_BLOCK_FAMILY+11 scalar text
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -11766,6 +11772,7 @@
  *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
  *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
+ *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   n_classes_             MOJOLEARN_BLOCK_FAMILY+24 [o] I64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
@@ -11815,6 +11822,7 @@
  *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
  *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
+ *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
  *   inference_engine_      MOJOLEARN_BLOCK_FAMILY+11 scalar text
@@ -11859,6 +11867,7 @@
  *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
  *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
+ *   _n_node_samples        MOJOLEARN_BLOCK_FAMILY+28 [m] I32
  *   _node_col              MOJOLEARN_BLOCK_FAMILY+17 [m] I32
  *   _tree_base             MOJOLEARN_BLOCK_FAMILY+18 [t] I32
  *   forest_                MOJOLEARN_BLOCK_FAMILY+21 scalar I64

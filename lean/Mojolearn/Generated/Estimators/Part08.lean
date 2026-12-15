@@ -2013,7 +2013,7 @@ end RandomSurvivalForest
 
 /-- A single classification tree (CART).
 
-Make it with `DecisionTreeClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `nFeaturesIn_`, `nClasses_`, `classes_`, `nClassesPerOutput_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`, `oobScore_`, `oobDecisionFunction_`. -/
+Make it with `DecisionTreeClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `nFeaturesIn_`, `nClasses_`, `classes_`, `nClassesPerOutput_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`, `oobScore_`, `oobDecisionFunction_`. -/
 mojolearn_model DecisionTreeClassifier
 
 namespace DecisionTreeClassifier
@@ -2104,6 +2104,9 @@ def _leftChild (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.mo
 /-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
 def _leaves (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.model "_leaves" 0
 
+/-- Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight. (Python's `_n_node_samples`, shape [m].) -/
+def _nNodeSamples (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
+
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "n_features_in_"
 
@@ -2139,7 +2142,7 @@ end DecisionTreeClassifier
 
 /-- A single regression tree (CART).
 
-Make it with `DecisionTreeRegressor.new`. Methods: `fit`, `predict`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`, `oobScore_`, `oobPrediction_`. -/
+Make it with `DecisionTreeRegressor.new`. Methods: `fit`, `predict`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`, `oobScore_`, `oobPrediction_`. -/
 mojolearn_model DecisionTreeRegressor
 
 namespace DecisionTreeRegressor
@@ -2224,6 +2227,9 @@ def _leftChild (m : DecisionTreeRegressor) : IO Value := Runtime.attrDense m.mod
 /-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
 def _leaves (m : DecisionTreeRegressor) : IO Value := Runtime.attrDense m.model "_leaves" 0
 
+/-- Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight. (Python's `_n_node_samples`, shape [m].) -/
+def _nNodeSamples (m : DecisionTreeRegressor) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
+
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
 
@@ -2250,7 +2256,7 @@ end DecisionTreeRegressor
 
 /-- An unsupervised embedding by totally random trees.
 
-Make it with `RandomTreesEmbedding.new`. Methods: `fit`, `transform`, `fitTransform`, `apply`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `nTrees_`, `nOutputFeatures_`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nodeCol`, `_treeBase`, `forest_`. -/
+Make it with `RandomTreesEmbedding.new`. Methods: `fit`, `transform`, `fitTransform`, `apply`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `nTrees_`, `nOutputFeatures_`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `_nodeCol`, `_treeBase`, `forest_`. -/
 mojolearn_model RandomTreesEmbedding
 
 namespace RandomTreesEmbedding
@@ -2335,6 +2341,9 @@ def _leftChild (m : RandomTreesEmbedding) : IO Value := Runtime.attrDense m.mode
 
 /-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
 def _leaves (m : RandomTreesEmbedding) : IO Value := Runtime.attrDense m.model "_leaves" 0
+
+/-- Each node's number of training samples (int32). (Python's `_n_node_samples`, shape [m].) -/
+def _nNodeSamples (m : RandomTreesEmbedding) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
 
 /-- Each node's output column in the embedding (int32). (Python's `_node_col`, shape [m].) -/
 def _nodeCol (m : RandomTreesEmbedding) : IO Value := Runtime.attrDense m.model "_node_col" 2

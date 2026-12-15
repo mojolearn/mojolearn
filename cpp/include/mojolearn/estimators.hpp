@@ -252,7 +252,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 56158369909862180LL;
+inline constexpr std::int64_t schema_hash = 737682797619961259LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -2094,6 +2094,7 @@ public:
     template <class T = float> Matrix<T> _quesval() { return attribute<T>("_quesval"); }  ///< _quesval: Each node's split threshold (float32).
     template <class T = std::int32_t> Matrix<T> _left_child() { return attribute<T>("_left_child"); }  ///< _left_child: Each node's left child (int32).
     template <class T = float> Matrix<T> _leaves() { return attribute<T>("_leaves"); }  ///< _leaves: The members' leaves (float32).
+    template <class T = std::int32_t> Matrix<T> _n_node_samples() { return attribute<T>("_n_node_samples"); }  ///< _n_node_samples: Each node's number of training samples (int32), aligned with the members' split features.
     template <class T = float> Matrix<T> _values() { return attribute<T>("_values"); }  ///< _values: The members' leaf values (float32).
     template <class T = double> Matrix<T> _members() { return attribute<T>("_members"); }  ///< _members: Each member's arena starts and counts, features, trees and outputs (float64).
     template <class T = double> Matrix<T> _tree_coefs() { return attribute<T>("_tree_coefs"); }  ///< _tree_coefs: Each tree's coefficient (float64).
@@ -2154,6 +2155,7 @@ public:
     template <class T = float> Matrix<T> _quesval() { return attribute<T>("_quesval"); }  ///< _quesval: Each node's split threshold (float32).
     template <class T = std::int32_t> Matrix<T> _left_child() { return attribute<T>("_left_child"); }  ///< _left_child: Each node's left child (int32).
     template <class T = float> Matrix<T> _leaves() { return attribute<T>("_leaves"); }  ///< _leaves: The members' leaves (float32).
+    template <class T = std::int32_t> Matrix<T> _n_node_samples() { return attribute<T>("_n_node_samples"); }  ///< _n_node_samples: Each node's number of training samples (int32), aligned with the members' split features.
     template <class T = float> Matrix<T> _values() { return attribute<T>("_values"); }  ///< _values: The members' leaf values (float32).
     template <class T = double> Matrix<T> _members() { return attribute<T>("_members"); }  ///< _members: Each member's arena starts and counts, features, trees and outputs (float64).
     template <class T = double> Matrix<T> _tree_coefs() { return attribute<T>("_tree_coefs"); }  ///< _tree_coefs: Each tree's coefficient (float64).
@@ -3089,7 +3091,7 @@ class TreeExplainer : public Model {
 public:
     struct Params {
         std::optional<Value> model;  ///< estimator, required: A fitted RandomForest*, ExtraTrees*, DecisionTree*, DART*, GradientBoosting* model or an ImportedTreeModel.
-        std::optional<Value> data;  ///< array or None, default None: Background rows of shape (n_background, n_features) that define the node covers; optional for an ImportedTreeModel and a GradientBoosting model that stores leaf weights.
+        std::optional<Value> data;  ///< array or None, default None: Background rows of shape (n_background, n_features) that define the node covers. None (the default) uses the model's own covers, as shap's tree_path_dependent algorithm does: each node's number of training samples for a fitted RandomForest*, ExtraTrees*, DecisionTree* or DART* model, and the node weights its file stores for an ImportedTreeModel or a GradientBoosting model. The expected value is then the cover-weighted mean of the leaves. A RandomForest*, ExtraTrees* or DecisionTree* model fitted with sample_weight or class_weight (and the trees of an AdaBoostClassifier) needs data: its path-dependent covers are weighted counts, which the model does not keep, so None is refused for it.
         std::optional<Value> model_output;  ///< str, default 'raw': Only 'raw' (the raw model output is explained).
         std::optional<Value> feature_perturbation;  ///< str, default 'tree_path_dependent': 'tree_path_dependent', or 'auto' with data=None (shap's path-dependent algorithm there).
         std::optional<Value> feature_names;  ///< list of numbers or None, default None: Kept as the feature_names parameter.
@@ -3272,6 +3274,7 @@ public:
     template <class T = float> Matrix<T> _quesval() { return attribute<T>("_quesval"); }  ///< _quesval: Each node's split threshold (float32).
     template <class T = std::int32_t> Matrix<T> _left_child() { return attribute<T>("_left_child"); }  ///< _left_child: Each node's left child (int32; a leaf has none).
     template <class T = float> Matrix<T> _leaves() { return attribute<T>("_leaves"); }  ///< _leaves: Each node's leaf values, nodes x outputs (float32).
+    template <class T = std::int32_t> Matrix<T> _n_node_samples() { return attribute<T>("_n_node_samples"); }  ///< _n_node_samples: Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in `fit`.
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     std::string inference_engine_() { return text_attribute("inference_engine_"); }  ///< inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
@@ -3328,6 +3331,7 @@ public:
     template <class T = float> Matrix<T> _quesval() { return attribute<T>("_quesval"); }  ///< _quesval: Each node's split threshold (float32).
     template <class T = std::int32_t> Matrix<T> _left_child() { return attribute<T>("_left_child"); }  ///< _left_child: Each node's left child (int32; a leaf has none).
     template <class T = float> Matrix<T> _leaves() { return attribute<T>("_leaves"); }  ///< _leaves: Each node's leaf values, nodes x outputs (float32).
+    template <class T = std::int32_t> Matrix<T> _n_node_samples() { return attribute<T>("_n_node_samples"); }  ///< _n_node_samples: Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in `fit`.
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     std::string inference_engine_() { return text_attribute("inference_engine_"); }  ///< inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
@@ -4016,6 +4020,7 @@ public:
     template <class T = float> Matrix<T> _quesval() { return attribute<T>("_quesval"); }  ///< _quesval: Each node's split threshold (float32).
     template <class T = std::int32_t> Matrix<T> _left_child() { return attribute<T>("_left_child"); }  ///< _left_child: Each node's left child (int32; a leaf has none).
     template <class T = float> Matrix<T> _leaves() { return attribute<T>("_leaves"); }  ///< _leaves: Each node's leaf values, nodes x outputs (float32).
+    template <class T = std::int32_t> Matrix<T> _n_node_samples() { return attribute<T>("_n_node_samples"); }  ///< _n_node_samples: Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight.
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     std::string inference_engine_() { return text_attribute("inference_engine_"); }  ///< inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in `fit`.
@@ -4079,6 +4084,7 @@ public:
     template <class T = float> Matrix<T> _quesval() { return attribute<T>("_quesval"); }  ///< _quesval: Each node's split threshold (float32).
     template <class T = std::int32_t> Matrix<T> _left_child() { return attribute<T>("_left_child"); }  ///< _left_child: Each node's left child (int32; a leaf has none).
     template <class T = float> Matrix<T> _leaves() { return attribute<T>("_leaves"); }  ///< _leaves: Each node's leaf values, nodes x outputs (float32).
+    template <class T = std::int32_t> Matrix<T> _n_node_samples() { return attribute<T>("_n_node_samples"); }  ///< _n_node_samples: Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. Absent after a fit with sample_weight or class_weight.
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     std::string inference_engine_() { return text_attribute("inference_engine_"); }  ///< inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in `fit`.
@@ -15888,6 +15894,7 @@ public:
     template <class T = float> Matrix<T> _quesval() { return attribute<T>("_quesval"); }  ///< _quesval: Each node's split threshold (float32).
     template <class T = std::int32_t> Matrix<T> _left_child() { return attribute<T>("_left_child"); }  ///< _left_child: Each node's left child (int32; a leaf has none).
     template <class T = float> Matrix<T> _leaves() { return attribute<T>("_leaves"); }  ///< _leaves: Each node's leaf values, nodes x outputs (float32).
+    template <class T = std::int32_t> Matrix<T> _n_node_samples() { return attribute<T>("_n_node_samples"); }  ///< _n_node_samples: Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in `fit`.
     template <class T = std::int64_t> Matrix<T> n_classes_() { return attribute<T>("n_classes_"); }  ///< n_classes_: Number of classes (a list, one count per output, for a fit on a 2-D `y`).
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: Class labels seen in `fit`.
@@ -15944,6 +15951,7 @@ public:
     template <class T = float> Matrix<T> _quesval() { return attribute<T>("_quesval"); }  ///< _quesval: Each node's split threshold (float32).
     template <class T = std::int32_t> Matrix<T> _left_child() { return attribute<T>("_left_child"); }  ///< _left_child: Each node's left child (int32; a leaf has none).
     template <class T = float> Matrix<T> _leaves() { return attribute<T>("_leaves"); }  ///< _leaves: Each node's leaf values, nodes x outputs (float32).
+    template <class T = std::int32_t> Matrix<T> _n_node_samples() { return attribute<T>("_n_node_samples"); }  ///< _n_node_samples: Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. Absent after a fit with sample_weight or class_weight.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in `fit`.
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     std::string inference_engine_() { return text_attribute("inference_engine_"); }  ///< inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
@@ -15996,6 +16004,7 @@ public:
     template <class T = float> Matrix<T> _quesval() { return attribute<T>("_quesval"); }  ///< _quesval: Each node's split threshold (float32).
     template <class T = std::int32_t> Matrix<T> _left_child() { return attribute<T>("_left_child"); }  ///< _left_child: Each node's left child (int32; a leaf has none).
     template <class T = float> Matrix<T> _leaves() { return attribute<T>("_leaves"); }  ///< _leaves: Each node's leaf values, nodes x outputs (float32).
+    template <class T = std::int32_t> Matrix<T> _n_node_samples() { return attribute<T>("_n_node_samples"); }  ///< _n_node_samples: Each node's number of training samples (int32).
     template <class T = std::int32_t> Matrix<T> _node_col() { return attribute<T>("_node_col"); }  ///< _node_col: Each node's output column in the embedding (int32).
     template <class T = std::int32_t> Matrix<T> _tree_base() { return attribute<T>("_tree_base"); }  ///< _tree_base: Each tree's first node (int32: the first trees offsets).
     std::vector<Estimator> forest_() { return estimators_attribute("forest_"); }  ///< forest_: The fitted forest. New models the caller owns (one, or one per item), each of its own class as the core keeps it.
