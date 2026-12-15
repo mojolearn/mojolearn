@@ -440,7 +440,10 @@ def _outputs(call: _Call) raises:
         ncomp = Int(p[CSP_W_NCOMP])
         into = Int(p[CSP_W_TRANSFORM])
     if k < 0 and kind == CSP_KIND_XDAWN:
-        raise Error("member ABI: an Xdawn transform has classes x nfilter rows, known after the fit: ask a fitted state")
+        # "known after its fit": a fit output's sizing then presents the width after the fit (one fit, then the
+        # transform of the fitted state: core/member_present_entry.mojo `_WIDTH_AFTER_FIT`)
+        raise Error("member ABI: an Xdawn transform has classes x nfilter rows, its width known after its fit: ask a "
+            + "fitted state")
     if k < 0:
         k = min(ncomp, c) if c > 0 else ncomp
     if asked == MEMBER_OP_TRANSFORM:

@@ -152,6 +152,9 @@ def member_host_meta_new_named(index: Int, e: SchemaEstimator, keys: List[String
             # lane w25-pipeline: Pipeline's _estimator_type is its last step's (the last clone: the final step, or
             # with a passthrough final the last fitted transformer); two compares for every other META
             made.record.role = schema_estimator_ref(nested[len(nested) - 1].index)[].role
+        if (len(kept.params) > 0 and kept.family == MEMBER_FAMILY_ENSEMBLE
+              and (Int(kept.params[0]) == META_PIPE_CLASSIFIER or Int(kept.params[0]) == META_PIPE_REGRESSOR)):
+            _pipe_final_methods(made.record, e, values, nested)
         for u in range(len(nested)):  # small-loop(the nested estimators of one META, once per construction)
             if nested[u].index >= 0:
                 member_host_nested_fit(made.record, nested[u].index, nested[u].keys, nested[u].values)
@@ -166,6 +169,43 @@ def member_host_meta_new_named(index: Int, e: SchemaEstimator, keys: List[String
         # admission and before the member's NEW took them (a taken handle is ignored); one compare for other plans
         seam_meta_admit_causal_release(kept)
         raise error^
+
+
+def _pipe_final_methods(mut record: MemberSchemaRecord, e: SchemaEstimator, values: List[SchemaValue],
+                        nested: List[MetaNested]) raises:
+    """scikit-learn's Pipeline.fit_predict is `available_if(_final_estimator_has("fit_predict"))`: a Pipeline whose
+    final step is 'passthrough' / None, or a class with no fit_predict, has no such attribute ("This 'Pipeline' has no
+    attribute 'fit_predict'"). Decided ONCE here from the final step's class and kept as a pending entry of the
+    Pipeline's own fit_predict method (op and fit_output from its schema), so its fit and the sizing of its output
+    (core/member_host_door.mojo `member_host_fit_outputs_sized`) refuse in those words; a search sizing its
+    candidates asks predict, never this entry. A final step not made by name (no schema class) is left to its own
+    refusal. Once per Pipeline construction."""
+    var final_handle = Int64(0)
+    var found = False
+    for i in range(len(values)):  # small-loop(the construction's named values: the one steps list)
+        if values[i].kind == SCHEMA_VALUE_ESTIMATOR_LIST and len(values[i].handles) > 0:
+            final_handle = values[i].handles[len(values[i].handles) - 1]
+            found = True
+    if not found:
+        return
+    var has = True
+    if final_handle == Int64(SCHEMA_HANDLE_PASSTHROUGH) or final_handle == Int64(SCHEMA_HANDLE_DROP):
+        has = False
+    elif len(nested) > 0 and nested[len(nested) - 1].index >= 0:
+        # the final step is the last clone when it is an estimator (`nested` lists no passthrough step)
+        ref fe = schema_estimator_ref(nested[len(nested) - 1].index)[]
+        has = False
+        for m in range(len(fe.methods)):  # small-loop(the final step's methods)
+            if fe.methods[m].name == "fit_predict":
+                has = True
+    if has:
+        return
+    for m in range(len(e.methods)):  # small-loop(the Pipeline's methods: its own fit_predict entry)
+        ref method = e.methods[m]
+        if method.name == "fit_predict" and method.op == MEMBER_OP_FIT:
+            record.pending_ops.append(method.op)
+            record.pending_queries.append(method.fit_output)
+            record.pending_texts.append("AttributeError: This '" + e.name + "' has no attribute 'fit_predict'")
 
 
 def member_host_named_state(index: Int, keys: List[String], values: List[SchemaValue]) raises -> MemberNamed:

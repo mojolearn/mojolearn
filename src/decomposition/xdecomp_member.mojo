@@ -4295,7 +4295,10 @@ def _ica_width(requested: Float64, whiten: Float64, features: Int) raises -> Int
     is min(rows, n_features), chosen by the fit."""
     if whiten != 0.0 and requested >= 0.0 and features > 0:
         return min(Int(requested), features)
-    raise Error("NotFittedError: a FastICA member with this n_components or whiten knows its output width after its fit")
+    # "known after its fit": a fit output's sizing then presents the width after the fit (core/member_present_entry.mojo
+    # `_WIDTH_AFTER_FIT`)
+    raise Error("NotFittedError: a FastICA member with this n_components or whiten has its output width known after "
+        + "its fit")
 
 
 def _fa_width(asked: Int, requested: Float64, features: Int, fitted: Int) raises -> Int:

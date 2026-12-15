@@ -4451,24 +4451,31 @@ def member_host_clone(record: MemberSchemaRecord) raises -> MemberNamed:
 
 
 def member_host_fit_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int,
-                                  rows: Int, features: Int, targets: Int) raises -> List[Int]:
+                                  rows: Int, features: Int, targets: Int, steps: Int = 0) raises -> List[Int]:
     """[rows, columns, dtype] of a FIT OUTPUT (fit_transform, fit_predict: `operation` the fit_output) for a coming
-    fit of `rows` x `features` X and `targets` y columns, from the constructor's settings and the new input, NEVER
+    fit of `rows` x `features` X and `targets` y columns (`steps` > 0: X of rank 3, `features` its whole row width as
+    every other sizing ask gives it, `steps` its second extent: CSP / SPoC's channels, which bound n_components; was
+    dropped here, so CSP(n_components=4) on 3 channels was sized 4 wide and its fit refused the dst), from the
+    constructor's settings and the new input, NEVER
     the last fit (decision (e); audit-a2-go: a fitted member answers its OUTPUTS from its last fit, PCA with
     n_components=None, a scaler's width): an unfitted state is asked as it is; a FITTED one through its unfitted
     clone (`member_host_clone`), freed after. The C library calls it for a sizing ask it knows is a fit output. Once
-    per such sizing call; a fitted state pays one NEW and one FREE of a twin."""
+    per such sizing call; a fitted state pays one NEW and one FREE of a twin. A fit method the state does not serve
+    (a pending entry: LocalOutlierFactor(novelty=True).fit_predict, a Pipeline whose final step has no fit_predict) is
+    refused first, in its words, as the fit itself refuses it (one length test for every other state)."""
+    _pending_fit_refuse(record, MEMBER_OP_FIT, operation)
     if not record.fitted or not record.named():
         try:
-            return member_host_outputs_sized(plan, record, state, operation, -1, rows, features, targets)
+            return member_host_outputs_sized(plan, record, state, operation, -1, rows, features, targets, steps)
         except error:
-            return _fit_outputs_before_state(plan, record, operation, rows, features, targets, error^)
+            return _fit_outputs_before_state(plan, record, operation, rows, features, targets, error^, steps)
     var twin = member_host_clone(record)
     var answer = List[Int]()
     var refused = False
     var why = Error("")
     try:
-        answer = member_host_outputs_sized(twin.plan, twin.record, twin.state, operation, -1, rows, features, targets)
+        answer = member_host_outputs_sized(twin.plan, twin.record, twin.state, operation, -1, rows, features, targets,
+                                           steps)
     except error:
         refused = True
         why = error^
@@ -4478,12 +4485,12 @@ def member_host_fit_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, 
     except:
         pass  # best effort: the sizing answer (or its refusal) is the caller's
     if refused:
-        return _fit_outputs_before_state(plan, record, operation, rows, features, targets, why^)
+        return _fit_outputs_before_state(plan, record, operation, rows, features, targets, why^, steps)
     return answer^
 
 
 def _fit_outputs_before_state(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, rows: Int, features: Int,
-                              targets: Int, var why: Error) raises -> List[Int]:
+                              targets: Int, var why: Error, steps: Int = 0) raises -> List[Int]:
     """A FIT OUTPUT's size where the unfitted state's OUTPUTS refuses ("... output width is known after its fit": a
     scaler, an imputer, a selector, whose width follows the X it is fitted on; lane SFIX-CORE, smoke_w1c.h:74 refused
     StandardScaler's fit_transform sizing): the member asked BEFORE ANY STATE (`call.state` 0, `call.params` the
@@ -4497,6 +4504,7 @@ def _fit_outputs_before_state(plan: MemberPlan, record: MemberSchemaRecord, oper
     var call = MemberCall(plan.route, 0)
     call.flags = operation
     call.x.cols = features
+    call.x.steps = steps
     call.y.cols = targets
     call.params = Int(record.words.unsafe_ptr())
     call.param_count = len(record.words)
