@@ -274,9 +274,9 @@
       "outputs": [
         {"name": "F_stat", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 5, "equals": 0}, "doc": "Squidpy's F_stat: n_clusters x n_steps, rows in the order of clusters (mode 'F')."},
         {"name": "G_stat", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 5, "equals": 1}, "doc": "G_stat (mode 'G')."},
-        {"name": "L_stat", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 5, "equals": 2}, "doc": "L_stat (mode 'L')."},
-        {"name": "K_stat", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 5, "equals": 3}, "doc": "K_stat (mode 'K'); with edge_correction='border' NaN at a radius where no point of the cluster lies that far inside the window (no point counted)."},
-        {"name": "sims_stat", "kind": "data", "entry": true, "dtype": "F32", "doc": "The simulations' function: n_simulations x n_steps."},
+        {"name": "L_stat", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 5, "equals": 2}, "doc": "L_stat (mode 'L'); with edge_correction='border' NaN where K_stat is (spatstat's NA)."},
+        {"name": "K_stat", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 5, "equals": 3}, "doc": "K_stat (mode 'K'); with edge_correction='border' NaN at a radius where no point of the cluster lies that far inside the window (the reduced sample is empty, 0 / 0: spatstat's NA)."},
+        {"name": "sims_stat", "kind": "data", "entry": true, "dtype": "F32", "doc": "The simulations' function: n_simulations x n_steps; for mode 'K' or 'L' with edge_correction='border', NaN at a radius where no simulated point lies that far inside the window (the reduced sample is empty: spatstat's NA)."},
         {"name": "bins", "kind": "data", "entry": true, "dtype": "F32", "doc": "The radii (n_steps)."},
         {"name": "pvalues", "kind": "data", "entry": true, "dtype": "F32", "doc": "min(p, 1 - p) of each cluster and radius: n_clusters x n_steps."},
         {"name": "clusters", "kind": "data", "entry": true, "dtype": "I64", "doc": "The sorted cluster labels in the labels' own kind: int64 for integer labels, float64 for float labels, TEXT for TEXT labels (the field's dtype says which)."},
