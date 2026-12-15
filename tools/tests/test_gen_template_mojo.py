@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 
 from adapter_templates import mojo_template  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import manifest_facts  # noqa: E402
 
 OUT = mojo_template.OUT
 
@@ -44,7 +46,7 @@ def manifest(estimators=(), functions=(), **kw):
     m = {"abi_version": 11, "schema_hash": 7, "estimators": list(estimators), "functions": list(functions),
          "constants": []}
     m.update(kw)
-    return m
+    return manifest_facts.with_facts(m)  # the core's facts every render requires (plan.MANIFEST_FACTS)
 
 
 def render(man, function_conformance=None):

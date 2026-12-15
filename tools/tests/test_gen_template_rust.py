@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 
 from adapter_templates import rust_template as rs  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import manifest_facts  # noqa: E402
 
 
 def method(name, op="PREDICT", form="rows", inputs=None, outputs=None, **kw):
@@ -40,7 +42,7 @@ def manifest(estimators, **kw):
     m = {"schema_hash": 7, "abi_version": 11, "package_version": "0.9.2", "estimators": estimators, "functions": [],
          "constants": []}
     m.update(kw)
-    return m
+    return manifest_facts.with_facts(m)  # the core's facts every render requires (plan.MANIFEST_FACTS)
 
 
 def text_of(e):

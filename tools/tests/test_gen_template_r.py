@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 
 from adapter_templates import r_template  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import manifest_facts  # noqa: E402
 
 
 def method(name, inputs=("X:F32[n,d]",), form="rows", op="PREDICT", outputs=None, **kw):
@@ -50,7 +52,7 @@ def manifest(estimators, functions=None, **kw):
          "value_flags": {"lent": 256}, "inputs": {"y": 1}, "outputs": {"rows": 0, "result": 3}, "roles": {"values": 0},
          "classes_labels": -1, "estimators": estimators, "functions": functions or [], "constants": []}
     m.update(kw)
-    return m
+    return manifest_facts.with_facts(m)  # the core's facts every render requires (plan.MANIFEST_FACTS)
 
 
 def render(man, conformance=None, function_conformance=None):

@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 
 from adapter_templates import matlab_template as mt  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import manifest_facts  # noqa: E402
 
 PKG = "matlab/mojolearn/+mojolearn/"
 
@@ -52,7 +54,7 @@ def manifest(estimators, functions=None, constants=None, **kw):
          "estimator_list_words": {"drop": -1, "passthrough": -2}, "classes_labels": -1,
          "estimators": estimators, "functions": functions or [], "constants": constants or []}
     m.update(kw)
-    return m
+    return manifest_facts.with_facts(m)  # the core's facts every render requires (plan.MANIFEST_FACTS)
 
 
 def render(man, conformance=None, function_conformance=None):

@@ -19,6 +19,8 @@ OPS = ROOT / "tools" / "ops"
 sys.path.insert(0, str(OPS))
 
 from adapter_templates import python_template as pt  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import manifest_facts  # noqa: E402
 
 
 # ---- tiny manifest builders
@@ -71,7 +73,7 @@ def manifest(*estimators, functions=(), **kw):
          "roles": {"values": 0, "class_codes": 1, "cluster_labels": 2}, "estimator_list_words": {"drop": -1},
          "classes_labels": -1, "estimators": list(estimators), "functions": list(functions), "constants": []}
     m.update(kw)
-    return m
+    return manifest_facts.with_facts(m)  # the core's facts every render requires (plan.MANIFEST_FACTS)
 
 
 def offered(m):

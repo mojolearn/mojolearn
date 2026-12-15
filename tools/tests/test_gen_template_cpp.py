@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 
 from adapter_templates import cpp_template as cpp  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import manifest_facts  # noqa: E402
 
 
 #: a fixture's inputs word (the manifest's `inputs_word` is the core's, gen_member_schema.py `method_words`; a fixture
@@ -58,7 +60,7 @@ def manifest(estimators, **kw):
     m = {"schema_hash": 7, "abi_version": 11, "package_version": "0.9.2", "estimators": estimators, "functions": [],
          "constants": []}
     m.update(kw)
-    return m
+    return manifest_facts.with_facts(m)  # the core's facts every render requires (plan.MANIFEST_FACTS)
 
 
 def header(e):

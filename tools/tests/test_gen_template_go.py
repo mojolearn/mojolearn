@@ -18,6 +18,8 @@ sys.path.insert(0, str(ROOT / "tools" / "ops"))
 from adapter_templates import go_template  # noqa: E402
 from adapter_templates import names, plan  # noqa: E402
 import check_adapter_names  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import manifest_facts  # noqa: E402
 
 ESTIMATORS = "go/mojolearn/estimators_generated.go"
 FUNCTIONS = "go/mojolearn/functions_generated.go"
@@ -50,7 +52,7 @@ def manifest(estimators=(), functions=(), **kw):
     m = {"abi_version": 11, "schema_hash": 7, "estimators": list(estimators), "functions": list(functions),
          "constants": []}
     m.update(kw)
-    return m
+    return manifest_facts.with_facts(m)  # the core's facts every render requires (plan.MANIFEST_FACTS)
 
 
 CONFORMANCE_DOC = {"schema_hash": 7, "fixture": {"rows": 2, "cols": 1, "x": [0.0, 1.0]}, "estimators": []}
