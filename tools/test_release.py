@@ -587,7 +587,7 @@ def _install_run(dest, artifacts, red="", commit=COMMIT):
     checkout the box ran)."""
     run = dest / "res" / "install-checks"
     lines = []
-    for a in RC.CT.FORMS_ADAPTERS:
+    for a in RC.VT.INSTALL_UNITS:   # every language and brew
         for part, text in (("rc", "1" if a == red else "0"), ("seconds", "40"),
                            ("logs", "INSTALL_CHECK rows 6\n"), ("detail", "version %s, schema hash 7, vendor cpu; "
                                                                 "column device=cpu; 6 rows predicted (40s)" % VERSION)):
@@ -618,7 +618,7 @@ def test_build_linux_writes_the_install_rows_of_the_frozen_commit_and_its_wheels
     assert "every language's install check green" in line
     latest = RC.ROOT / "docs/tests/latest"
     head, rows = RC.VT.read_table(latest, RC.VT.INSTALL_TABLE)
-    assert head["sha"] == COMMIT and sorted(n for _, n in rows) == sorted(RC.CT.FORMS_ADAPTERS)
+    assert head["sha"] == COMMIT and sorted(n for _, n in rows) == sorted(RC.VT.INSTALL_UNITS)
     assert rows[("install", "go")]["detail"].startswith("version %s, schema hash 7" % VERSION)
     assert rows[("install", "go")]["ran_sha"] == COMMIT and rows[("install", "go")]["job"] == "cpc1-1"
     assert RC.VT.install_gate(RC.ROOT, COMMIT, digest) == []
@@ -631,9 +631,9 @@ def test_build_linux_writes_the_install_rows_of_the_frozen_commit_and_its_wheels
     assert RC.VT.install_gate(RC.ROOT, COMMIT, digest) == ["install r: failed"]
     RC.VT.write_table(latest, keep, RC.VT.INSTALL_TABLE, sha=COMMIT, column="install")
     other = RC.VT.install_gate(RC.ROOT, "e" * 40, digest)                                                 # (3)
-    assert len(other) == len(RC.CT.FORMS_ADAPTERS) and all("not the release's eeeeeeeeee" in p for p in other)
+    assert len(other) == len(RC.VT.INSTALL_UNITS) and all("not the release's eeeeeeeeee" in p for p in other)
     wheels = RC.VT.install_gate(RC.ROOT, COMMIT, "f" * 64)                                                # (4)
-    assert len(wheels) == len(RC.CT.FORMS_ADAPTERS) and all("not the release's ffffffffffff" in p for p in wheels)
+    assert len(wheels) == len(RC.VT.INSTALL_UNITS) and all("not the release's ffffffffffff" in p for p in wheels)
     assert RC.VT.install_gate(RC.ROOT, COMMIT, "")[0].startswith("install: the release's artifacts are not named")
     (latest / RC.VT.INSTALL_TABLE).unlink()                                                               # (5)
     with pytest.raises(RC.Failed, match=r"install checks of cpc1-1 .*install rust: rc 1 \| - rust: red: rc 1: "
@@ -657,9 +657,13 @@ def test_the_release_build_runs_the_install_checks_once_over_its_packed_wheels()
     assert job.count("bash tools/ops/install_checks.sh") == 1
     assert '"${CAPI_VERIFY:-quick}" = full ] && echo 1 || echo 0' in job
     assert "'install-checks/rc/*'" in job and "'install-checks/artifacts.sha256'" in job
+    # (2026-12-15) the native archives first, by the release's build only, and the install checks given them
+    assert 'capi_wheel.py archive --wheels "$RES/dist" --out "$RES/native"' in job and 'INSTALL_NATIVE="$RES/native"' in job
+    assert "'native/*'" in job and "native archives: $NATIVE_RESULT" in job
     script = (RC.ROOT / "tools" / "ops" / "install_checks.sh").read_text()
-    for lang in RC.CT.FORMS_ADAPTERS:
+    for lang in RC.VT.INSTALL_UNITS:
         assert "unit_%s() {" % lang in script, lang
+    assert "ALL=" + ",".join(RC.VT.INSTALL_UNITS) + "\n" in script
     for program in ("python_capi/install_check/install_check.py", "go/install_check/main.go",
                     "rust/install_check/main.rs", "cpp/install_check/install_check.cpp",
                     "julia/install_check/install_check.jl", "r/install_check/install_check.R",
