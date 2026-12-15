@@ -252,8 +252,8 @@ def package_version() -> String:
 # the closure of every unit reaching the state blob (core/member_meta_archive.mojo), the column forward
 # (core/column_forward.mojo), the runtime report (core/runtime_fn_entry.mojo) or the language-model capture
 # (transformer/verify_lm_capture.mojo): one estimator's or one function's schema mark rebuilt every such unit (CPU check
-# cpc1-0029 rebuilt 10 of 26 units, part of them for this word alone). Those readers now call `schema_hash()`, which answers
-# THIS image's front's `mojolearn_core_schema_hash` (the C root's word, core/member_schema_table.mojo SCHEMA_HASH: the
+# cpc1-0029 rebuilt 10 of 26 units, part of them for this word alone). Those readers now call `schema_hash()`, which
+# answers THIS image's front's `mojolearn_core_schema_hash` (the C root's word, core/member_schema_table.mojo SCHEMA_HASH: the
 # same generated number the old constant held, so every saved blob, refusal, report and capture digest is unchanged).
 #
 # PER IMAGE, NOT PER PROCESS: a GPU library and the CPU library may run in one process (core/column_forward.mojo), and
