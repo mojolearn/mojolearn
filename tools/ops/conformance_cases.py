@@ -2209,6 +2209,10 @@ def _from_member_case(found, required, params, specs):
     lane, raw, index = found
     calls = []
     for c in raw["calls"][:index]:
+        if c.get("refusal"):
+            # (w313: a call the source expects refused is no input of the state: with the settings stripped it may no
+            # longer refuse, ProphetForecaster's "was not refused")
+            continue
         calls.append({k: v for k, v in c.items() if k != "expect"})
     c = raw["calls"][index]
     values, arrays, defaulted = _strip(c.get("values"), c.get("arrays"), params, required, specs)
@@ -2738,7 +2742,10 @@ def _made_state(world, p, calls, where):
     its generic fit; the calls appended to `calls`; the call value {"key", "ref"}. _NoCase "state" when no such state
     can be made by name (a state only another call makes)."""
     kinds = p.get("kinds") or []
-    cls = kinds[0] if kinds else (world.default_estimator if not p.get("family") else None)
+    # (w313: the default estimator, a regressor, only for a param that holds a model to fit (estimator, regressor,
+    # ...): a block's `state` given Ridge was refused "state must be a spec, got Ridge")
+    cls = kinds[0] if kinds else (world.default_estimator if not p.get("family") and p.get("name") in WRAPPER_PARAMS
+                                  else None)
     if cls is None and p.get("family"):
         # (a param that names its family only, NN_SCHEDULE, NN_OPTIM, NN_SEQUENTIAL: the family's first class made by
         # name, in the manifest's order)
@@ -2819,7 +2826,10 @@ def _method_call(world, state, m, calls, given=None):
     if m.get("op") in ("FIT", "PARTIAL_FIT") and state.fit_arrays is not None:
         arrays += [copy.deepcopy(a) for a in state.fit_arrays if a["key"] in inputs]
         if state.fit is not None and m.get("name") == state.fit.get("name"):
-            values = list(state.fit_values) + values
+            # (w313: a required fit value the record's fit already gives, the meta-learners' T, once: twice was
+            # refused "got multiple values for keyword argument 'T'")
+            fitted_keys = {v.get("key") for v in state.fit_values}
+            values = list(state.fit_values) + [v for v in values if v.get("key") not in fitted_keys]
         return {"method": m["name"], "on": state.name, "values": values, "arrays": arrays}
     fit_x = {i.get("name"): i for i in (state.fit or {}).get("inputs") or []}.get("X")
     for name, spec in inputs.items():
@@ -3544,7 +3554,7 @@ def _method_candidates(world, e, m, found):
 
 #: the params that hold a wrapper's inner models (beside a param of estimator kind)
 WRAPPER_PARAMS = ("estimator", "estimators", "base_estimator", "steps", "transformer_list", "regressor",
-                  "classifier", "final_estimator")
+                  "classifier", "final_estimator", "model")
 
 
 def _is_wrapper(e):
@@ -3859,6 +3869,12 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
         if any(v[0] == "case" and RECIPE_SOURCE not in v[1] and v[1] != "member case"
                for op, v in tally.ops["methods"].items() if op.startswith(name + ".")):
             tally.constructions["made by a method case"] += 1
+            continue
+        if name in world.recipe:
+            # (w313: a class listed for its recipe: its defaults do not construct or do not fit, by the listed reason;
+            # Upsample with neither size nor scale_factor is refused at construction, as torch's)
+            tally.constructions["not made"] += 1
+            tally.not_made.append("%s: listed under recipe: %s" % (name, world.recipe[name]))
             continue
         try:
             made = _construction_case(world, e)
