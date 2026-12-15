@@ -479,11 +479,18 @@ def test_the_freeze_submits_the_release_run_once_then_reads_writes_and_gates_it(
     assert len(forms) == 1 and calls.index(forms[0]) < [i for i, c in enumerate(calls) if "check" in c][0]
     fhead, frows = RC.VT.read_table(RC.ROOT / "docs/tests/latest", RC.VT.FORMS_TABLE)
     assert fhead["sha"] == COMMIT and sorted(n for _, n in frows) == sorted(RC.CT.FORMS_ADAPTERS)
-    # a later freeze of the same commit reads the record: nothing submitted, fetched, summarized or run again
+    # THE DELIBERATE-MISTAKE CHECK (release_sabotage): executed by every freeze, right after the forms run on the first
+    # and before the box run is submitted; a mistake not caught would fail the freeze
+    sabotage = ["python3", "tools/ops/stand_in_sabotage.py", "--out", str(RC.ROOT / "build" / "stand_in_sabotage")]
+    assert calls.index(sabotage) == calls.index(forms[0]) + 1
+    assert calls.index(sabotage) < [i for i, c in enumerate(calls) if "check" in c][0]
+    assert sum(c == sabotage for c in calls) == 3                               # one per freeze call
+    # a later freeze of the same commit reads the record: nothing submitted, fetched, summarized or run again but the
+    # deliberate-mistake check (stand_in_sabotage.py reuses each language's green result of the same key itself)
     n = len(calls)
     r.state.pop("commit")
     r.step_freeze_commit()
-    assert len(calls) == n
+    assert calls[n:] == [sabotage]
 
 
 @pytest.mark.parametrize("kw,named", [(dict(replay="red"), "adapter c: failed"),
