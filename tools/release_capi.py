@@ -1127,11 +1127,13 @@ class Release:
         frozen commit (cargo packs what git holds there): mojolearn-sys first, then crates.io's index is read until it
         lists that version, then mojolearn, which requires exactly it. `--no-verify`: these crates were packed and built
         from scratch at the frozen commit by the rust install check (`cargo publish --dry-run --workspace`, over the
-        release's native archive), whose row the publish gate required; the content is the same, so it is not built
-        again ("every check runs once per content"), and the Mac needs no library for this step. A published version
-        is permanent (never overwritten or deleted; only yanked), so this comes after the PyPI publication and its
-        check. Resumable: each crate is recorded as published as soon as cargo says so, and a crate whose version
-        crates.io already has (a run stopped between the upload and the record) is recorded, not uploaded again."""
+        release's native archive), whose row the publish gate required; the sources are the same (only the Cargo.lock
+        cargo writes into each .crate is resolved again), so they are not built again ("every check runs once per
+        content"), and the Mac needs no library for this step. A published version is permanent (never overwritten or
+        deleted; only yanked), so this comes after the PyPI publication and its check. Resumable: each crate is
+        recorded as published as soon as cargo says so, and a recorded crate is not sent again; a crate whose version
+        crates.io already has (a run stopped between the upload and the record) fails its `cargo publish`, which is
+        read as published only on cargo's or crates.io's words for that or when the index lists the version."""
         if not getattr(self.args, "crates", False):
             return "skipped (no --crates: the Rust crates are published only when asked, docs/release/RUST.md)"
         if self.args.publish != "pypi" or not self.done("published"):

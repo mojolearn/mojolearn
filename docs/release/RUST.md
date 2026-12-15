@@ -54,10 +54,13 @@ the frozen commit:
    it lists that version (cargo waits too, but only for a while); not yet: the step is owed, run it again;
 3. `cargo publish -p mojolearn --no-verify`.
 
-`--no-verify`: the same files were packed and built from scratch at the frozen commit by the install check, whose row
-the publish gate required, so nothing is built again and the Mac needs no library for this step. The step is
-resumable: each crate is recorded in the release state once published, and a version crates.io already has (an upload
-whose record was lost) is recorded and not sent again.
+`--no-verify`: the same sources were packed and built from scratch at the frozen commit by the install check, whose
+row the publish gate required (only the `Cargo.lock` cargo writes into each .crate is resolved again, by the cargo that
+publishes), so nothing is built again and the Mac needs no library for this step. The step is
+resumable: each crate is recorded in the release state once published, and a recorded crate is not sent again. A
+version crates.io already has (an upload whose record or answer was lost) makes `cargo publish` fail; the step counts
+it as published only when cargo or crates.io says that version exists, or when the index lists it; any other failure
+stops the step.
 
 ## What crates.io keeps
 
