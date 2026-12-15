@@ -28,7 +28,7 @@ from native.parity_b_common import Kw, Failures
 from native.parity_c_common import Block
 from native.parity_c_common2 import fn_state, prog_run, prog_out, free_all
 from native.parity_a_files import read_bytes
-from native.release_common import read_text, digest_bytes, Digests, compare_with_reference
+from native.release_common import read_text, require_file, digest_bytes, Digests, compare_with_reference
 from mojo_api.capi_extern import MEMBER_F32, MEMBER_I64
 
 comptime PRETRAINED_CASES = "tests/custom_models/cases.json"
@@ -73,7 +73,8 @@ def _ints_after(text: String, start: Int, key: String) raises -> List[Int]:
     require(at >= 0, String(PRETRAINED_CASES) + ": no array " + key + " after byte " + String(start))
     var first = text.find("[", at) + 1
     var last = text.find("]", first)
-    var parts = String(text[byte=first:last]).split(",")
+    var body = String(text[byte=first:last])
+    var parts = body.split(",")
     var out = List[Int]()
     for i in range(len(parts)):  # small-loop(a shape: four dimensions at most)
         var word = String(String(parts[i]).strip())
@@ -117,7 +118,7 @@ def _input_block(c: PretrainedCase) raises -> Block:
     var ext = String(".f32") if c.dtype == "F32" else String(".i64")
     require(c.dtype == "F32" or c.dtype == "I64", c.id + ": input dtype " + c.dtype + " is neither F32 nor I64")
     var path = String(PRETRAINED_INPUTS) + "/" + c.input + ext
-    _ = read_text(path)  # absent: refused in words
+    require_file(path)  # absent: refused in words
     var data = read_bytes(path)
     var count = 1
     for k in range(len(c.shape)):  # small-loop(the input's rank)
@@ -136,7 +137,7 @@ def check_pretrained_model(id: String, mut got: Digests) raises:
             + " (null): prepare it with tests/custom_models/export_pretrained.py from the pinned sources, pin it, and put "
             + "it in the dataset store")
     var path = models_dir() + "/" + c.file
-    _ = read_text(path)  # absent: refused in words (the release pulls it from the dataset store)
+    require_file(path)  # absent: refused in words (the release pulls it from the dataset store)
     var actual = digest_bytes(read_bytes(path))
     require(actual == c.sha256, path + " is not the pinned prepared file: SHA-256 " + actual + ", pinned " + c.sha256)
     var kw = Kw()

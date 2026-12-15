@@ -27,10 +27,14 @@ comptime RELEASE_REFERENCES = "tests/native/fixtures/release_references"
 comptime RELEASE_RECORD_ENV = "MOJOLEARN_RELEASE_RECORD"
 
 
-def read_text(path: String) raises -> String:
-    """The whole file as text; a missing file is refused naming it (a release check is red, never skipped, when a
-    required file is absent)."""
+def require_file(path: String) raises:
+    """A missing file is refused naming it: a release check is red, never skipped, when a required file is absent."""
     require(exists(path), "the required file " + path + " is absent")
+
+
+def read_text(path: String) raises -> String:
+    """The whole (text) file; a missing file is refused naming it (`require_file`)."""
+    require_file(path)
     with open(path, "r") as fh:
         return fh.read()
 

@@ -78,7 +78,8 @@ def mgpu_child() raises -> Bool:
     var processes = MGPU_PROCESSES
     var parts = 0
     if mode.byte_length() == 0:
-        var words = String(getenv(MGPU_ARGS_ENV)).split(" ")
+        var given = String(getenv(MGPU_ARGS_ENV))
+        var words = given.split(" ")
         require(len(words) == 3, String(MGPU_ARGS_ENV) + " is not '<devices> <processes> <parts>'")
         devices = Int(atol(String(words[0])))
         processes = Int(atol(String(words[1])))
@@ -285,7 +286,7 @@ def check_multi_gpu() raises:
         _ = _shell(_child(doc, directory + "/processes_os.log", String(""), String("compare workers=")
                           + String(MGPU_PROCESSES) + " placement=" + placement, 0))
         units.append(String("processes_os"))
-        docs.append(doc)
+        docs.append(doc.copy())
         logs.append(directory + "/processes_os.log")
         var problems = String("")
         for i in range(len(units)):  # small-loop(the parts)

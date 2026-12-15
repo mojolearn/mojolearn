@@ -28,7 +28,7 @@ from std.memory import bitcast
 from checks.native_tests.testsuite_base import require
 from native.parity_a_public import made, one_key, one_value
 from native.parity_a_files import scratch_dir, drop_dir, read_bytes
-from native.release_common import read_text, digest_bytes, Digests, compare_with_reference
+from native.release_common import read_text, require_file, digest_bytes, Digests, compare_with_reference
 from mojo_api.member import Member, NamedOutputs, named_text, named_array
 from mojo_api.estimators_generated import SmallByteLanguageModelTrainer
 from mojo_api.values import MemberMatrix, SchemaValue
@@ -65,7 +65,8 @@ def _json_first_ints(text: String, key: String, count: Int) raises -> List[Int]:
     require(at >= 0, String(LM_MANIFEST) + " has no array " + key)
     var start = text.find("[", at) + 1
     var end = text.find("]", start)
-    var parts = String(text[byte=start:end]).split(",")
+    var body = String(text[byte=start:end])
+    var parts = body.split(",")
     var out = List[Int]()
     for i in range(len(parts)):  # small-loop(a manifest array: a few integers)
         var word = String(String(parts[i]).strip())
@@ -84,7 +85,7 @@ struct LmInputs(Movable):
 
     def __init__(out self) raises:
         var manifest = read_text(String(LM_MANIFEST))
-        _ = read_text(String(LM_CORPUS))  # absent: refused in words (red, never skipped)
+        require_file(String(LM_CORPUS))  # absent: refused in words (red, never skipped)
         var corpus = read_bytes(String(LM_CORPUS))
         var sha256 = digest_bytes(corpus)
         var pinned = _json_after(manifest, String("sha256")).replace("\"", "").replace(",", "")

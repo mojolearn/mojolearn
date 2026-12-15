@@ -17,7 +17,7 @@ serial (three imports of a few kilobytes).
 from std.math import nan, isnan
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import Kw, Failures, pb_new, pb_free, pb_call_kw, pb_attr_texts, f64s
-from native.release_common import read_text
+from native.release_common import read_text, require_file
 from mojo_api.capi_extern import MEMBER_F32
 
 comptime TREE_FIXTURES = "tests/native/fixtures/tree_import_upstream"
@@ -68,7 +68,7 @@ def check_upstream_model(lib: String) raises:
     var expected = _json_numbers(text, lib, String("raw_margin"))
     require(len(inputs) == 6 and len(expected) == 6, lib + ": cases.json does not hold six inputs and six margins")
     var path = String(TREE_FIXTURES) + "/" + _json_text(text, lib, String("model"))
-    _ = read_text(path)  # absent: refused in words (red, never skipped)
+    require_file(path)  # absent: refused in words (red, never skipped)
     var x = List[Float32](capacity=6)
     for i in range(6):  # small-loop(six inputs, one feature)
         x.append(Float32(inputs[i]))  # each is a float32 value written exactly (the generator's float(np.float32))
