@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """THE NATIVE ARCHIVES AND THE HOMEBREW FORMULA (2026-12-15; docs/release/HOMEBREW.md): the release's library files,
-repackaged from its wheels (never rebuilt), for C, C++, Rust, Go, Julia, R, Lean 4 and Mojo users without Python, and the
-Homebrew formula that installs them.
+repackaged from its wheels (never rebuilt), for C, C++, Rust, Go, Julia, R, Lean 4 and Mojo users without Python, and
+the Homebrew formula that installs them.
 
     native_archive.py archive --wheels DIR --out DIR
         every wheel of DIR that carries libraries, checked against DIR/SHA256SUMS and repackaged as
