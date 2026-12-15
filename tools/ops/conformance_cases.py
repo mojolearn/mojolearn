@@ -37,6 +37,7 @@ import copy
 import json
 import math
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -1685,7 +1686,7 @@ SYNTH_EXTENT_OTHER = 3
 SYNTH_VALUES = {"int": {"kind": "int", "integer": 2}, "float": {"kind": "float", "number": 0.5},
                 "bool": {"kind": "bool", "integer": 0}}
 #: an optional array of these roles is data, not a setting: kept when the source case gives it
-DATA_ROLES = ("x", "y")
+DATA_ROLES = ("x", "y", "data")  # (w313: "data", a record's parts: chem's molecule arrays, "the request layout differs")
 #: the dtypes a synthesized array may take (an integer dtype holds 0 / 1, a float one positive binary fractions)
 SYNTH_DTYPES = ("F32", "F64", "I32", "I64", "U8", "U32", "I8", "BOOL", "C64", "C128", "TEXT", "DATETIME_NS")
 #: a manifest output that is answered under other names (its parts, its items, a container) or is another's layout:
@@ -1822,12 +1823,17 @@ def _member_array(a):
             "data": list(a.get("data") or [])}
 
 
-def _member_expect(x):
-    """A function case's expectation ({name, values, tolerance, text, dtype, shape, contains}) in the member form."""
+def _member_expect(x, bf16_outputs=()):
+    """A function case's expectation ({name, values, tolerance, text, dtype, shape, contains}) in the member form. A
+    bfloat16 output's values, given in the function case as its bit words (function_smoke.c compares bits), are the
+    floats those words encode, as the member case runner reads a BF16 answer (w313: linalg.to_bf16's 16256 is 1.0;
+    "bits[0] = 1, expected 16256")."""
     out = {"of": x.get("name", "")}
     for k in ("values", "tolerance", "text", "dtype", "shape", "contains"):
         if k in x:
             out[k] = x[k]
+    if out["of"] in bf16_outputs and isinstance(out.get("values"), list) and all(_is_int(v) for v in out["values"]):
+        out["values"] = [struct.unpack(">f", struct.pack(">I", (int(v) & 0xFFFF) << 16))[0] for v in out["values"]]
     return out
 
 
@@ -1898,9 +1904,10 @@ def _output_expect(o, dims, function=True):
     if o.get("sparse"):
         return "sparse"
     if any(o.get(k) for k in NESTED_OUTPUT_KEYS):
-        if not function:
-            return "form"
-        return {"of": o["name"] + ".0", "answered": True}
+        # (w313: not "<name>.0" for a function either: trim_propensity answers "band" whole, lowbit.pack "w" and
+        # "b", cross_val_predict "predictions", deeponet_backward "branch_weights_0", npde "npde_tests.n": the nesting
+        # names are the entry's, 8 cases failed "no output <name>.0")
+        return "form"
     x = {"of": o["name"]}
     kind = o.get("kind")
     if kind == "scalar" and function:
@@ -2091,6 +2098,7 @@ def _from_x_cases(entry, f):
     candidates (calls, carried expectations, source, verify, column): a case that is already a default call first (its
     expectations carry), then the others in file order."""
     params, required, specs = _function_specs(f)
+    bf16_outputs = {o.get("name") for o in f.get("outputs") or [] if o.get("dtype") == "BF16"}
     first, out = [], []
     for c in entry.get("cases") or []:
         if c.get("refusal") or c.get("column", "any") not in ("any", "gpu"):
@@ -2099,7 +2107,7 @@ def _from_x_cases(entry, f):
         if any(a.get("dtype") not in DTYPES for a in arrays):
             continue
         call = {"function": entry["function"], "values": list(values), "arrays": [_member_array(a) for a in arrays]}
-        carried = [_member_expect(x) for x in c.get("expect") or []] if defaulted else []
+        carried = [_member_expect(x, bf16_outputs) for x in c.get("expect") or []] if defaulted else []
         source = str(c.get("source") or "a function case")
         verify = source if source.startswith("the core verify lane") else None
         candidate = ([call], carried, "the function case: %s" % source[:160], verify, c.get("column", "any"))
@@ -2254,6 +2262,12 @@ def _synth_array(a, extents):
             syms = [shape[1:].split(",")[0]] if shape != "[...]" else ["n"]
         else:
             return None
+        rank = a.get("rank")
+        least = rank[0] if isinstance(rank, list) and rank else rank
+        if _is_int(least) and least > len(syms):
+            # (w313: the declared least rank: neuralops' x of rank 2 to 4 was given as a vector, "x must have 4 axes,
+            # got shape (6,)")
+            syms = syms + ["d", "p", "q", "k", "t", "c", "m"][:least - len(syms)]
     extents_of = []
     for s in syms:
         if s.isdigit():
