@@ -118,7 +118,10 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     sums, the steps and the manifest (every wheel and item by sha256); committed with
                     docs/tests/latest/ (the evidence table of the frozen commit and its logs: written after the freeze, so never
                     in the frozen commit), pushed, tagged v<version> and go/mojolearn/v<version> (the Go module's tag,
-                    pushed with it: docs/release/GO.md)
+                    pushed with it: docs/release/GO.md). First, before anything is committed or tagged: the Lean 4
+                    package's own repository prepared in the release directory's lean4/ (tools/ops/native_archive.py
+                    lean4 of the frozen commit); pushing it to mojolearn/mojolearn-lean4 is the orchestrator's
+                    (docs/release/LEAN4.md)
 
 CHANGED ONLY (lane changed-only, 2026-12-10; AGENTS.md part 4 "A release rebuilds and re-records only the families
 that changed": the default; a full record is `--record-all`). Every column (cpu on the CPU box, metal on this Mac, cuda
@@ -1222,6 +1225,9 @@ class Release:
     def step_record(self):
         if self.args.publish != "pypi":
             return "skipped (not published to PyPI)"
+        # THE LEAN 4 PACKAGE'S OWN REPOSITORY, prepared first (it pushes nothing: a refusal here comes before the
+        # evidence commit and the tags, which cannot be taken back)
+        lean4 = self.lean4_package()
         # THE RELEASE EVIDENCE SET (tools/release_evidence_set.py): the core records of the one verification (every
         # column's evidence document, the admission, the ledger, the references' summary), the audit, the sums and
         # the steps, at the one fixed directory, written only when the records still pass the ledger
@@ -1252,8 +1258,23 @@ class Release:
         git("tag", "v" + self.version, self.commit)
         git("tag", go_tag, self.commit)
         git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)
-        return "evidence committed (%d items); tagged v%s and %s at %s" % (len(manifest["items"]), self.version,
-                                                                          go_tag, self.commit[:12])
+        return "evidence committed (%d items); tagged v%s and %s at %s; the Lean 4 package prepared in %s" % (
+            len(manifest["items"]), self.version, go_tag, self.commit[:12], lean4)
+
+    def lean4_package(self):
+        """THE LEAN 4 PACKAGE'S OWN REPOSITORY (docs/release/LEAN4.md), the Homebrew tap's pattern: the frozen commit's
+        lean/ written whole into the release directory's lean4/ by tools/ops/native_archive.py lean4 (the committed
+        tree, without the forms test and the install-check program, the licence at its top; its generated
+        packageVersion must be this version). Nothing is pushed: the orchestrator copies the directory into the
+        repository mojolearn/mojolearn-lean4, commits "mojolearn <version>", tags v<version> and pushes (never by hand
+        edited; a tag is never moved). The same command made the package the lean install check required, at the
+        same commit."""
+        out = self.rel / "lean4"
+        if out.exists():
+            shutil.rmtree(out)
+        run([PY, "tools/ops/native_archive.py", "lean4", "--commit", self.commit, "--version", self.version,
+             "--out", out], self.rel / "logs" / "lean4.log")
+        return out
 
     def evidence_context(self):
         """tools/release_evidence_set.py's view of this release: the core records and what the steps left."""
