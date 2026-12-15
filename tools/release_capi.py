@@ -62,9 +62,9 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
   build-macos      the Apple wheel: tools/ops/capi_wheel.py pack --platform macos from the Apple libraries
                     (--macos-libs DIR: libmojolearn_core.dylib and libmojolearn_core_metal_<mode>.dylib of the frozen
                     commit), then its native archive (tools/ops/capi_wheel.py archive into native/macos/; build-linux
-                    likewise keeps the Linux build job's native/ in native/linux/: docs/release/HOMEBREW.md). THE LAPTOP CANNOT BUILD THE FULL LIBRARY (73 GB, 2026-12-06), and no Apple machine is
-                    rented without Andrew's word (AGENTS.md hard rule): without --macos-libs the step stops "owed"
-                    and says so
+                    likewise keeps the Linux build job's native/ in native/linux/: docs/release/HOMEBREW.md). THE
+                    LAPTOP CANNOT BUILD THE FULL LIBRARY (73 GB, 2026-12-06), and no Apple machine is rented without
+                    Andrew's word (AGENTS.md hard rule): without --macos-libs the step stops "owed" and says so
   audit             tools/ops/capi_wheel.py audit over every wheel of both platforms (RECORD, metadata, tags, the
                     closure of every library, columns.json, the PyPI limits, nothing of the old package)
   smoke-macos       this Mac: THE APPLE COLUMN, tools/ops/core_verify_column.sh --target metal over the Apple libraries

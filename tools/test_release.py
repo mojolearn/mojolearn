@@ -192,10 +192,15 @@ def fake_build(tmp_path, monkeypatch, verify_doc):
     installs = []
     monkeypatch.setattr(RC.Release, "release_installs",
                         lambda self, job, dest: installs.append(job) or "every language's install check green (stub)")
+    # THE NATIVE ARCHIVES are taken from the job's native/ (release_native, its own test below): recorded here
+    natives = []
+    monkeypatch.setattr(RC.Release, "release_native",
+                        lambda self, job, dest: natives.append(job) or "native archives (stub)")
     r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=None, only="", redo="",
                                       plan=False, refreeze=False))
     r.sent = sent
     r.installs = installs
+    r.natives = natives
     r.state["commit"] = COMMIT
     r.state["steps"]["build-linux"] = dict(status="owed", line="submitted", job="cpc1-1", tag="cpuchk-1")
     return r
@@ -207,6 +212,7 @@ def test_build_linux_takes_a_verified_cpu_column(tmp_path, monkeypatch):
     assert "green" in line and (r.rel / "reports" / "cpu.json").is_file()
     # the job's install checks become the install rows before anything is dispatched
     assert r.installs == ["cpc1-1"] and "install check green" in line
+    assert r.natives == ["cpc1-1"] and "native archives" in line   # the job's native archives kept for the candidate
     # green: the release-only workflows are dispatched once, with the frozen sha and the version (lane w13-ci)
     assert r.sent == [(r.dist("linux"), {"commit": COMMIT, "release": VERSION})] and "tok123" in line
     assert "tok123" in r.step_build_linux() and len(r.sent) == 1   # the token kept: never a second dispatch
@@ -229,6 +235,7 @@ def test_a_measurement_build_dispatches_no_workflow(tmp_path, monkeypatch):
     c.state["steps"]["build-linux"] = dict(status="owed", line="submitted", job="cpc1-1", tag="cpuchk-1")
     assert "green" in c.step_build_linux() and r.sent == []
     assert r.installs == []   # a measurement build runs no install check and writes no install row
+    assert r.natives == []    # and takes no native archive
 
 
 class _Submitted(Exception):
@@ -647,6 +654,59 @@ def test_build_linux_writes_the_install_rows_of_the_frozen_commit_and_its_wheels
     with pytest.raises(RC.Failed, match=r"ran at eeeeeeeeeeee, not the checkout's %s" % COMMIT[:12]):     # (8)
         r.release_installs("cpc1-1", _install_run(tmp_path / "commit", digest, commit="e" * 40))
     assert not (latest / RC.VT.INSTALL_TABLE).exists()
+
+
+def test_the_native_archives_go_from_the_build_to_the_candidate_with_the_formula(tmp_path, monkeypatch):
+    """THE NATIVE ARCHIVES (2026-12-15; docs/release/HOMEBREW.md): build-linux keeps the job's native/ archives (1)
+    refused when the job left none, (2) every archive checked against NATIVE-SHA256SUMS, (3) refused without a core
+    archive; the candidate's assets (4) owed until both platforms have theirs, (5) one NATIVE-SHA256SUMS over both and
+    the Homebrew formula written for the candidate's download URL."""
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
+    r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=None, only="", redo="",
+                                      plan=False, refreeze=False))
+    r.state["commit"] = COMMIT
+    dest = tmp_path / "fetched"
+    with pytest.raises(RC.Failed, match="left no native archives"):                                     # (1)
+        r.release_native("cpc1-1", dest)
+    native = dest / "res" / "native"
+
+    def sums(d, *paths):
+        put(d / "NATIVE-SHA256SUMS", "".join("%s  %s\n" % (RC.sha256(p), p.name) for p in paths))
+
+    nv = put(native / ("mojolearn-nvidia-%s-manylinux_2_35_x86_64.tar.gz" % VERSION), "nvidia")
+    sums(native, nv)
+    with pytest.raises(RC.Failed, match="names no core archive"):                                       # (3)
+        r.release_native("cpc1-1", dest)
+    core = put(native / ("mojolearn-%s-manylinux_2_35_x86_64.tar.gz" % VERSION), "core")
+    sums(native, core, nv)
+    assert "2 Linux native archives" in r.release_native("cpc1-1", dest)
+    assert sorted(p.name for p in r.native("linux").iterdir()) == sorted([core.name, nv.name, "NATIVE-SHA256SUMS"])
+    core.write_text("other bytes")                                                                      # (2)
+    with pytest.raises(RC.Failed, match="does not match its NATIVE-SHA256SUMS"):
+        r.release_native("cpc1-1", dest)
+    core.write_text("core")
+    r.release_native("cpc1-1", dest)
+    with pytest.raises(RC.Owed, match="the macos native archives are not made yet"):                   # (4)
+        r.native_assets()
+    mac = put(r.native("macos") / ("mojolearn-%s-macosx_15_0_arm64.tar.gz" % VERSION), "mac")
+    sums(r.native("macos"), mac)
+    logged = []
+
+    def run(cmd, log, env=None, check=True, cwd=None):
+        cmd = [str(c) for c in cmd]
+        logged.append(cmd)
+        assert cmd[1] == "tools/ops/capi_wheel.py" and cmd[2] == "formula"
+        return capi_wheel.main(cmd[2:])
+    monkeypatch.setattr(RC, "run", run)
+    assets = r.native_assets()                                                                          # (5)
+    assert [p.name for p in assets] == sorted([core.name, nv.name, mac.name]) + ["NATIVE-SHA256SUMS", "mojolearn.rb"]
+    lines = (r.rel / "NATIVE-SHA256SUMS").read_text().splitlines()
+    assert sorted(ln.split()[1] for ln in lines) == sorted([core.name, nv.name, mac.name])
+    text = assets[-1].read_text()
+    url = "https://github.com/%s/releases/download/%s/" % (RC.REPO, r.candidate_tag)
+    assert 'url "%s%s"' % (url, core.name) in text and 'url "%s%s"' % (url, mac.name) in text
+    assert 'sha256 "%s"' % RC.sha256(core) in text and 'sha256 "%s"' % RC.sha256(mac) in text
+    assert nv.name not in text and 'version "%s"' % VERSION in text and "depends_on macos: :sequoia" in text
 
 
 def test_the_release_build_runs_the_install_checks_once_over_its_packed_wheels():
