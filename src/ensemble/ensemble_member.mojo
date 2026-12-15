@@ -4879,10 +4879,18 @@ def _ada_import_round(base: MemberPlan, forest: EntryRef, handle: Int, d: Int, k
     var left = List[Int32](length=max(counts[3], 1), fill=Int32(0))
     var leaves = List[Float32](length=max(counts[4], 1), fill=0.0)
     # THE NODE COUNTS (ensemble/forest_member_flags.mojo): the round's per-node training row counts, the export's
-    # sixth array, imported with the model so the round's tree answers TreeExplainer without data
-    var node_counts = List[Int32](length=max(counts[1], 1), fill=Int32(0))
+    # sixth array, imported with the model so the round's tree answers TreeExplainer without data. The REGRESSOR's
+    # rounds only (k 0): each fits its drawn rows unweighted (xtrees/trees_ada_fit_run.mojo), so its counts are the
+    # covers shap reads (scikit-learn's AdaBoostRegressor fits the drawn rows without weights too). A classifier
+    # round fits with the round's sample weights, whose shap covers are the weighted counts the split search does not
+    # export: its tree keeps none and TreeExplainer without data refuses it in words (as a weighted forest fit,
+    # ensemble/forest_member_run.mojo `_store_export`).
+    var with_counts = k == 0
+    var node_counts = List[Int32](length=max(counts[1], 1) if with_counts else 0, fill=Int32(0))
     var dst: List[Int] = [Int(offsets.unsafe_ptr()), Int(colid.unsafe_ptr()), Int(quesval.unsafe_ptr()),
-                          Int(left.unsafe_ptr()), Int(leaves.unsafe_ptr()), Int(node_counts.unsafe_ptr())]
+                          Int(left.unsafe_ptr()), Int(leaves.unsafe_ptr())]
+    if with_counts:
+        dst.append(Int(node_counts.unsafe_ptr()))
     xf_export_into(forest, sizes, dst)
     var scalars = List[Float64](capacity=6 + len(sizes.meta))
     scalars.append(Float64(d))
@@ -4901,10 +4909,11 @@ def _ada_import_round(base: MemberPlan, forest: EntryRef, handle: Int, d: Int, k
             var dtype = MEMBER_F32 if i == 2 or i == 4 else MEMBER_I32
             call.x = MemberMatrix(dst[i], 1, counts[i], dtype)
             _ = member_call(base.member, MEMBER_OP_IMPORT, call)
-        call.block = FM_BLOCK_NODE_COUNTS
-        call.flags = 0
-        call.x = MemberMatrix(dst[5], 1, counts[1], MEMBER_I32)
-        _ = member_call(base.member, MEMBER_OP_IMPORT, call)
+        if with_counts:
+            call.block = FM_BLOCK_NODE_COUNTS
+            call.flags = 0
+            call.x = MemberMatrix(dst[5], 1, counts[1], MEMBER_I32)
+            _ = member_call(base.member, MEMBER_OP_IMPORT, call)
         call.block = MEMBER_BLOCK_SCALARS
         call.flags = MEMBER_IMPORT_DONE
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
