@@ -118,11 +118,94 @@ def test_the_listing_names_every_lane_and_counts_the_digest_only_ones():
     refusal = dict(_lane(['    lane.expect_refusal = String("ValueError: no")']), name="identity.x-refused")
     oracle = dict(_lane(T.oracle_lines([0.5], 0.0), kind=0), name="distributed.analytic_sgd")
     none = dict(_lane([]), name="digest.only")
-    assert T.lane_expectations(values) == (["values"], 1, "independent", "scikit-learn r2_score docstring data")
+    assert T.lane_expectations(values) == (["values"], 1, "independent", "scikit-learn r2_score docstring data",
+                                           {"independent": 1})
     assert T.lane_expectations(refusal)[:3] == (["refusal"], 1, "own-words")
     assert T.lane_expectations(oracle)[:3] == (["values"], 1, "independent")
-    assert T.lane_expectations(none) == ([], 0, "-", "")
+    assert T.lane_expectations(none) == ([], 0, "-", "", {})
     text = T.expectations_tsv_text([values, refusal, oracle, none])
-    assert "# lanes 4: with an expectation 3 (values 2, structure 0, refusal 1), none 1." in text
+    assert ("# lanes 4: with an expectation 3 (function lanes 2, estimator lanes 1; values 2, structure 0, refusal 1), "
+            "none 1.") in text
     assert "independent 2" in text and "own-words 1" in text
-    assert "\ndigest.only\tfunction\tnone\t0\t-\t\n" in text
+    assert "\ndigest.only\tfunction\tnone\t0\t0\t0\t0\t-\t-\t\n" in text
+
+
+#: the shared fixture's form (capi/tests/conformance.cases F record "shared": 12 rows of 3 float32, two classes)
+FIXTURE = {"rows": 2, "cols": 2, "x": [0.0, 1.0, 2.0, 3.0], "y": [0.5, 1.5], "y_codes": [0, 1], "classes": 2}
+#: a classifier's manifest entry, its fit taking X and class codes
+MANIFEST_E = {"name": "GaussianNB", "methods": [
+    {"name": "fit", "op": "FIT", "inputs": [{"name": "X", "shape": "[n,d]", "optional": False},
+                                            {"name": "y", "shape": "[n]", "optional": False, "class_codes": True}]},
+    {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": [{"name": "X", "shape": "[n,d]"}]}]}
+
+
+def _est_lane(**call):
+    src = {"estimator": "GaussianNB", "fixture": "shared", "fit_method": "fit", "fit_form": "xy",
+           "construct": [{"param": "var_smoothing", "kind": "float", "value": 1e-6}], "fit_keywords": [],
+           "makes": [], "refs": [], "grid": [],
+           "call": dict({"method": "predict_proba", "input": "x", "keywords": []}, **call)}
+    return {"name": "GaussianNB", "kind": 0, "own": "GaussianNB", "gpu_only": False, "fixture": 0, "fit_form": 0,
+            "before_fit": False, "lines": [], "src": src}
+
+
+def _member_case(x=None, construct_value=1e-6, expect=None, y_classes=2):
+    """A member case as tools/ops/conformance_cases.py normalizes it: the lane's construction, fit and call."""
+    fit = {"op": "method", "on": "$self", "name": "fit", "values": [], "classes": y_classes, "expect": [],
+           "refusal": [], "arrays": [
+               {"key": "X", "to": "x", "dtype": "F32", "shape": [2, 2], "data": x or FIXTURE["x"], "ref": ""},
+               {"key": "y", "to": "y", "dtype": "I32", "shape": [2], "data": FIXTURE["y_codes"], "ref": ""}]}
+    call = {"op": "method", "on": "$self", "name": "predict_proba", "values": [], "classes": 0, "refusal": [],
+            "arrays": [{"key": "X", "to": "x", "dtype": "F32", "shape": [2, 2], "data": x or FIXTURE["x"],
+                        "ref": ""}],
+            "expect": expect if expect is not None else [
+                {"of": "", "column": "any", "tolerance": 0.0, "rtol": 0.0, "abs": False, "shape": [2, -1]},
+                {"of": "", "column": "any", "tolerance": 1e-5, "rtol": 0.0, "abs": False, "rows_sum": 1},
+                {"of": "", "column": "any", "tolerance": 0.0, "rtol": 0.0, "abs": False, "at": [0], "values": [0.5]}]}
+    return {"lane": "csmoke_a", "name": "proba", "fixture": "smoke_fam2b.h: rows of predict_proba sum to one",
+            "estimator": "GaussianNB", "column": "any", "files": [], "refusal": [], "calls": [fit, call],
+            "construct": [{"param": "var_smoothing", "kind": "float", "value": construct_value, "cols": 0}]}
+
+
+def test_a_member_case_that_is_the_lanes_call_gives_its_expectations():
+    # the same construction, the fixture's X and codes with their count, the same method on the same X: the case's
+    # expectations of that call are the lane's; one with a selection (at) stays the C runner's alone
+    lines, joined, carried, left, why = T.member_join(_est_lane(), [_member_case()], {"shared": FIXTURE},
+                                                      {"GaussianNB": MANIFEST_E})
+    assert joined == ["csmoke_a.proba"] and carried == 2 and why == ""
+    assert left == ["checks at"]
+    forms = [int(x.rsplit("(", 1)[1].rstrip(")")) for x in lines if x.startswith("    lane.expect_forms.append(")]
+    assert forms == [T.EXPECT_SHAPE, T.EXPECT_ROWS_SUM]
+    assert "    lane.expect_extents.append(-1)" in lines and "    lane.expect_values.append(Float64(1.0))" in lines
+    lane = dict(_est_lane(), lines=lines, expect_source="smoke_fam2b.h: rows of predict_proba sum to one")
+    kinds, n, _origin, _source, tally = T.lane_expectations(lane)
+    assert kinds == ["values", "structure"] and n == 2 and tally == {"structure": 1, "independent": 1}
+
+
+def test_a_member_case_on_other_data_is_counted_never_joined():
+    # only the data differs (the lane's own fixture): listed for an expectation re-derived for the fixture
+    other = _member_case(x=[9.0, 1.0, 2.0, 3.0])
+    lines, joined, _carried, _left, why = T.member_join(_est_lane(), [other], {"shared": FIXTURE},
+                                                        {"GaussianNB": MANIFEST_E})
+    assert lines == [] and joined == [] and "other data" in why and T.join_kind(why) == "data only"
+    # another construction, another class count: no join, each for its reason
+    assert "other settings" in T.member_join(_est_lane(), [_member_case(construct_value=1e-9)], {"shared": FIXTURE},
+                                             {"GaussianNB": MANIFEST_E})[4]
+    assert T.member_join(_est_lane(), [_member_case(y_classes=-1)], {"shared": FIXTURE},
+                         {"GaussianNB": MANIFEST_E})[1] == []
+    # a lane whose digest is its fitted state has no call output to judge
+    generic = dict(_est_lane(), src={"construct": [], "fit_keywords": []})
+    assert T.join_kind(T.member_join(generic, [_member_case()], {"shared": FIXTURE},
+                                     {"GaussianNB": MANIFEST_E})[4]) == "fitted-state digest"
+
+
+def test_member_expectations_by_the_member_runners_rule():
+    entries, why = T.member_entries({"of": "y", "column": "any", "tolerance": 0.1, "rtol": 0.0, "abs": False,
+                                     "values": [1.0], "dtype": "F32", "finite": True, "in_set": [0, 1]})
+    assert why == "" and [e[1] for e in entries] == [T.EXPECT_VALUES | T.EXPECT_DTYPE, T.EXPECT_FINITE,
+                                                     T.EXPECT_IN_SET]
+    assert T.member_entries({"of": "y", "column": "cpu", "tolerance": 0.0, "rtol": 0.0, "abs": False,
+                             "values": [1.0]})[1] == "column cpu"
+    assert T.member_entries({"of": "y", "column": "any", "tolerance": 0.0, "rtol": 1e-6, "abs": False,
+                             "values": [1.0]})[1] == "rtol / abs"
+    assert T.member_entries({"of": "y", "column": "any", "tolerance": 0.0, "rtol": 0.0, "abs": False,
+                             "dtype": "F16"})[1] == "dtype F16"  # (a word the C member runner does not know)

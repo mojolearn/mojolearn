@@ -192,7 +192,12 @@ def load_conformance(path=None):
         found = importlib.util.module_from_spec(spec)
         sys.modules["conformance_cases"] = found
         spec.loader.exec_module(found)
-    return found.documents(found.read_cases_file(path or CASES))
+    cases = found.read_cases_file(path or CASES)
+    member, function = found.documents(cases)
+    # 2026-12-15: the M records (the member cases, normalized), the source of the estimator lanes' expected answers
+    # (`join_member_cases`); `documents` keeps the two documents the case file was written from
+    member["member_cases"] = cases["M"]
+    return member, function
 
 
 class TableError(Exception):
@@ -866,17 +871,25 @@ def expectation_lines(expect, where):
         else:
             form |= EXPECT_VALUES
             values = list(x.get("values") or [])
-        lines.append("    lane.expect_names.append(String(%s))" % mojo_string(x["name"]))
-        lines.append("    lane.expect_forms.append(%d)" % form)
-        lines.append("    lane.expect_counts.append(%d)" % len(values))
-        for value in values:
-            lines.append("    lane.expect_values.append(Float64(%s))" % mojo_f64(value))
-        lines.append("    lane.expect_tolerances.append(Float64(%s))" % mojo_f64(x.get("tolerance", 0) or 0))
-        lines.append("    lane.expect_texts.append(String(%s))" % mojo_string(text))
-        lines.append("    lane.expect_dtypes.append(%d)" % (EXPECT_DTYPE_CODES[x["dtype"]] if "dtype" in x else -1))
-        lines.append("    lane.expect_ranks.append(%d)" % (len(shape) if shape is not None else -1))
-        for extent in shape or []:
-            lines.append("    lane.expect_extents.append(%d)" % int(extent))
+        lines += entry_lines(x["name"], form, values, x.get("tolerance", 0) or 0, text,
+                             EXPECT_DTYPE_CODES[x["dtype"]] if "dtype" in x else -1, shape)
+    return lines
+
+
+def entry_lines(name, form, values, tolerance, text, dtype, shape):
+    """One expectation entry's statements (core/verify_types.mojo VerifyLane expect_*: every per-entry list appended
+    once; its values and its extents the next ones of their lists). `shape` None: none stated (rank -1)."""
+    lines = ["    lane.expect_names.append(String(%s))" % mojo_string(name),
+             "    lane.expect_forms.append(%d)" % form,
+             "    lane.expect_counts.append(%d)" % len(values)]
+    for value in values:
+        lines.append("    lane.expect_values.append(Float64(%s))" % mojo_f64(value))
+    lines += ["    lane.expect_tolerances.append(Float64(%s))" % mojo_f64(tolerance),
+              "    lane.expect_texts.append(String(%s))" % mojo_string(text),
+              "    lane.expect_dtypes.append(%d)" % dtype,
+              "    lane.expect_ranks.append(%d)" % (len(shape) if shape is not None else -1)]
+    for extent in shape or []:
+        lines.append("    lane.expect_extents.append(%d)" % int(extent))
     return lines
 
 
@@ -884,14 +897,338 @@ def oracle_lines(values, atol):
     """The old verify commands' analytic oracle (a verify_lanes.json lane's "expect_values" / "expect_atol") as ONE
     expectation of the leading form (EXPECT_LEADING, name ""): the digested call's first numeric field's leading
     values within `atol` (core/verify_run.mojo `_leading_check`)."""
-    lines = ['    lane.expect_names.append(String(""))', "    lane.expect_forms.append(%d)" % EXPECT_LEADING,
-             "    lane.expect_counts.append(%d)" % len(values)]
-    for value in values:
-        lines.append("    lane.expect_values.append(Float64(%s))" % mojo_f64(value))
-    lines += ["    lane.expect_tolerances.append(Float64(%s))" % mojo_f64(atol or 0.0),
-              '    lane.expect_texts.append(String(""))', "    lane.expect_dtypes.append(-1)",
-              "    lane.expect_ranks.append(-1)"]
-    return lines
+    return entry_lines("", EXPECT_LEADING, values, atol or 0.0, "", -1, None)
+
+
+# ---- AN ESTIMATOR LANE'S EXPECTED ANSWER (2026-12-15): the member cases (capi/tests/member_cases_*.json, the M records
+# of capi/tests/conformance.cases, replayed by capi/tests/member_cases_run.h) that make the lane's estimator with the
+# lane's construction, fit it on the lane's fixture with the lane's fit keywords and call the lane's method on the same
+# inputs ARE the lane's call: their expectations of that call are the lane's, judged in its one fit
+# (core/verify_run.mojo `_call_digest`) by the C member runner's rule (`mc_expect`). The same single source: nothing
+# here states a value of its own, and a case written later (the default-settings cases of lane/w311-default-cases,
+# lane "defaults") joins the same way with no further code. A lane no case matches stays digest only and its row in
+# EXPECTATIONS_TSV says why (`member_join`'s reason): a case that differs from the lane ONLY in the data the lane
+# generates itself (its fixture) is counted apart: its expectation must be re-derived for the fixture independently,
+# never copied from this library's output.
+
+#: the member checks a lane carries (core/verify_types.mojo VERIFY_EXPECT_FINITE ...: the same numbers)
+EXPECT_FINITE = 64
+EXPECT_RANGE = 128
+EXPECT_ROWS_SUM = 256
+EXPECT_IN_SET = 512
+#: the dtype words of the C member runner (capi/tests/member_cases_run.h `mc_dtype_code`; any other word fails there)
+MEMBER_DTYPE_CODES = {w: DTYPE_CODES[w] for w in ("F32", "F64", "I32", "I64", "U8", "BF16", "U32", "I8", "C64", "C128",
+                                                   "TEXT", "BOOL")}
+#: a member expectation's keys the core judges; an expectation with any other check (a selection, an apply, a
+#: relation, bits, nan, count, distinct, partition, not_in, not_contains, monotone, absent) stays the C runner's alone
+#: ("positions" is a 1-based runner's word: the C runner ignores it)
+MEMBER_CARRIED_KEYS = {"of", "column", "tolerance", "rtol", "abs", "note", "positions", "values", "text", "contains",
+                       "dtype", "shape", "finite", "range", "rows_sum", "in_set", "answered"}
+#: the lane forms a join reads: one fit of the lane's own state on its fixture, then its one call (anything else is
+#: the lane's own setup, which no member case states)
+JOIN_SETUP_KEYS = ("makes", "refs", "refs_call", "grid", "calls", "calls_first", "peer", "files", "fit_block",
+                   "partial_fits", "fit_partial", "sample_weight", "set_params", "fit_source", "fit_output", "shards",
+                   "resident", "expect_refusal", "skip_fields", "before_fit", "params", "arrays", "same_as")
+#: a fixture a join reads: its X (rows x cols float32), y and class codes; any other key (a text fixture's bytes, a
+#: sequence's steps) is a form no member case states here
+JOIN_FIXTURE_KEYS = {"rows", "cols", "x", "y", "y_codes", "classes"}
+
+
+def member_entries(x):
+    """(entries, why) of one normalized member expectation `x` (tools/ops/conformance_cases.py `_expect`): the lane
+    entries (name, form, values, tolerance, text, dtype, shape) that judge it by mc_expect's rule, or ([], the reason
+    it stays the C runner's alone). One member expectation is one entry for its values (or text) with its dtype and
+    shape, and one more entry per other check (each contained phrase, finite, range, rows_sum, in_set)."""
+    extra = sorted(k for k in x if k not in MEMBER_CARRIED_KEYS)
+    if extra:
+        return [], "checks %s" % ", ".join(extra)
+    if x.get("column", "any") != "any":
+        return [], "column %s" % x["column"]
+    if x.get("rtol") or x.get("abs"):
+        return [], "rtol / abs"
+    texts = [x.get("text", "")] + list(x.get("contains") or [])
+    if any("{case_dir}" in t for t in texts):
+        return [], "a text naming the case directory"
+    if "dtype" in x and x["dtype"] not in MEMBER_DTYPE_CODES:
+        return [], "dtype %s" % x["dtype"]
+    name, tol = x.get("of", ""), float(x.get("tolerance") or 0.0)
+    base, dtype = 0, -1
+    if "dtype" in x:
+        base, dtype = base | EXPECT_DTYPE, MEMBER_DTYPE_CODES[x["dtype"]]
+    shape = list(x["shape"]) if "shape" in x else None
+    if shape is not None:
+        base |= EXPECT_SHAPE
+    entries = []
+    if "values" in x:
+        entries.append((name, base | EXPECT_VALUES, [float(v) for v in x["values"]], tol, "", dtype, shape))
+        base = 0
+    if "text" in x:
+        entries.append((name, base | EXPECT_TEXT, [], tol, x["text"], dtype if base else -1,
+                        shape if base else None))
+        base = 0
+    for phrase in x.get("contains") or []:
+        entries.append((name, base | EXPECT_CONTAINS, [], tol, phrase, dtype if base else -1, shape if base else None))
+        base = 0
+    if base or x.get("answered"):
+        entries.append((name, base, [], tol, "", dtype if base else -1, shape if base else None))
+    if x.get("finite"):
+        entries.append((name, EXPECT_FINITE, [], tol, "", -1, None))
+    if "range" in x:
+        entries.append((name, EXPECT_RANGE, [float(v) for v in x["range"]], tol, "", -1, None))
+    if "rows_sum" in x:
+        entries.append((name, EXPECT_ROWS_SUM, [float(x["rows_sum"])], tol, "", -1, None))
+    if "in_set" in x:
+        entries.append((name, EXPECT_IN_SET, [float(v) for v in x["in_set"]], tol, "", -1, None))
+    return entries, ""
+
+
+def _number_list(values):
+    return [float(v) for v in values]
+
+
+def _construct_key(c):
+    """A construct value ({param, kind, value, cols}) as a comparable word, None for a kind a join does not compare
+    (a state, a list of states, a dict, a tree)."""
+    kind, value = c.get("kind"), c.get("value")
+    if isinstance(value, dict) or c.get("ref") or c.get("refs"):
+        return None  # ({"zeros": n}, {"integers": ...}, a state: forms no member case writes)
+    try:
+        if kind == "float":
+            return (c["param"], "float", float(value))
+        if kind == "int" and not isinstance(value, bool):
+            return (c["param"], "int", int(value))
+        if kind == "bool":
+            return (c["param"], "bool", bool(value))
+        if kind == "str" and isinstance(value, str):
+            return (c["param"], "str", value)
+        if kind == "None":
+            return (c["param"], "None", None)
+        if kind in ("numbers", "array"):
+            rows = value if kind == "numbers" or not c.get("cols") else [v for row in value for v in row]
+            return (c["param"], kind, int(c.get("cols") or 0), tuple(_number_list(rows)))
+        if kind in ("integers", "texts"):
+            return (c["param"], kind, tuple(value))
+    except (TypeError, ValueError):
+        return None
+    return None
+
+
+def _value_key(v):
+    """A call value (normalized: key, kind, number, integer, text, tuple, ...) as the word `_construct_key` gives the
+    construct value of that key, None for a kind a join does not compare."""
+    kind = v.get("kind")
+    if v.get("from") or v.get("ref") or v.get("refs") or v.get("flags"):
+        return None
+    try:
+        return _value_word(v, kind)
+    except (TypeError, ValueError):
+        return None
+
+
+def _value_word(v, kind):
+    if kind == "float":
+        return (v["key"], "float", float(v.get("number", 0.0)))
+    if kind == "int":
+        return (v["key"], "int", int(v.get("integer", 0)))
+    if kind == "bool":
+        return (v["key"], "bool", bool(v.get("integer", 0)))
+    if kind == "str":
+        return (v["key"], "str", v.get("text"))
+    if kind == "None":
+        return (v["key"], "None", None)
+    if kind == "numbers":
+        return (v["key"], "numbers", 0, tuple(_number_list(v.get("tuple") or [])))
+    if kind == "integers":
+        return (v["key"], "integers", tuple(v.get("integers") or []))
+    if kind == "texts":
+        return (v["key"], "texts", tuple(v.get("texts") or []))
+    return None
+
+
+def _keys_of(items, of):
+    """The sorted words of construct values (`of` _construct_key) or call values (_value_key); None when one is a
+    kind a join does not compare."""
+    keys = [of(i) for i in items or []]
+    return None if any(k is None for k in keys) else sorted(keys, key=repr)
+
+
+def _array_is(a, key, dtypes, shapes, data):
+    """Whether normalized case array `a` is the literal array `key` of one of `dtypes`, one of `shapes`, holding
+    `data` (compared as float64 values, in order)."""
+    return (a.get("key") == key and a.get("dtype") in dtypes and list(a.get("shape") or []) in shapes
+            and not a.get("ref") and "fill" not in a and "bits" not in a and "sparse" not in a
+            and len(a.get("data") or []) == len(data) and _number_list(a.get("data") or []) == _number_list(data))
+
+
+def _inputs_of(method):
+    return {i.get("name"): i for i in (method or {}).get("inputs") or []}
+
+
+def _lane_join_form(lane, fixtures, by_class):
+    """(form, why): what a lane's run hands its estimator, in the member cases' words, or (None, the reason no case
+    can be the lane's call). form: construct (`_keys_of`), fit_keywords, the fit's X / y arrays as the core gives
+    them (core/verify_run.mojo `_fixture_fit`, a generic case's y rule `_case_y`), the call's method, input and
+    keywords."""
+    src = lane.get("src") or {}
+    call = src.get("call")
+    if lane["kind"] != 0 or not lane.get("own"):
+        return None, "a lane of core/schema/verify_lanes.json (its own setup and y rule)"
+    if not call:
+        return None, "its digest is the fitted state: no call output to judge"
+    if call.get("then_digest"):
+        return None, "its digest is a make's state after the call"
+    setup = [k for k in JOIN_SETUP_KEYS if src.get(k)]
+    if setup:
+        return None, "its own setup (%s)" % ", ".join(setup)
+    if src.get("estimator", lane["name"]) != lane["name"] or src.get("fit_method", "fit") != "fit" or \
+            src.get("fit_form", "xy") != "xy":
+        return None, "its own fit form (estimator, fit method or fit form)"
+    name = src.get("fixture", "shared")
+    fx = fixtures.get(name) or {}
+    if name == "series_times" or set(fx) - JOIN_FIXTURE_KEYS or not isinstance(fx.get("x"), list):
+        return None, "its fixture %s is a form no member case states here" % name
+    e = by_class.get(lane["name"]) or {}
+    methods = {m.get("name"): m for m in e.get("methods") or []}
+    fit = _inputs_of(methods.get("fit"))
+    x = fit.get("X")
+    if x is None or x.get("optional") or str(x.get("shape", "")).count(",") != 1:
+        return None, "its fit takes no plain rows x features X"
+    construct = _keys_of(src.get("construct"), _construct_key)
+    fit_keywords = _keys_of(src.get("fit_keywords"), _construct_key)
+    keywords = _keys_of(call.get("keywords"), _construct_key)
+    if construct is None or fit_keywords is None or keywords is None:
+        return None, "a construct value or keyword of a kind no join compares (a state, a dict, a tree)"
+    rows, cols = fx["rows"], fx["cols"]
+    form = {"construct": construct, "fit_keywords": fit_keywords, "method": call["method"], "input": call["input"],
+            "keywords": keywords, "rows": rows, "cols": cols, "x": fx["x"], "y": None, "codes": False,
+            "classes": fx.get("classes")}
+    if "y" in fit:
+        form["codes"] = bool(fit["y"].get("class_codes"))
+        form["y"] = fx.get("y_codes") if form["codes"] else fx.get("y")
+        if not isinstance(form["y"], list):
+            return None, "its fixture has no y for its fit"
+    if call["input"] == "xy" and (form["y"] is None or form["codes"]):
+        return None, "its call scores class codes, which the C caller hands without their count"
+    return form, ""
+
+
+def _plain_call(c, method):
+    """Whether normalized case call `c` (tools/ops/conformance_cases.py `_call`: op, on, name, values, arrays,
+    classes, expect, refusal) is method `method` on the case's own state, served, with no named fit, dsts or states."""
+    return (c.get("op") == "method" and c.get("name") == method and c.get("on") == "$self" and not c.get("refusal")
+            and not c.get("named_fit") and not c.get("dsts") and not c.get("states"))
+
+
+def _case_fit_is(c, form):
+    """Whether case call `c` is the lane's fit (module note above): its keywords, X the fixture's (float32 rows x
+    cols), y the fixture's codes with their count (a class-codes fit) or its targets (the C caller's role word 0)."""
+    if not _plain_call(c, "fit") or _keys_of(c.get("values"), _value_key) != form["fit_keywords"]:
+        return False
+    arrays = c.get("arrays") or []
+    want = 2 if form["y"] is not None else 1
+    if len(arrays) != want or not _array_is(arrays[0], "X", ("F32",), [[form["rows"], form["cols"]]], form["x"]):
+        return False
+    if form["y"] is None:
+        return c.get("classes", 0) == 0
+    y_shapes = [[form["rows"]], [form["rows"], 1]]
+    if form["codes"]:
+        return (_array_is(arrays[1], "y", ("I32", "F32"), y_shapes, form["y"])
+                and c.get("classes") == form["classes"])
+    return _array_is(arrays[1], "y", ("F32",), y_shapes, form["y"]) and c.get("classes", 0) == 0
+
+
+def _case_call_is(c, form):
+    """Whether case call `c` is the lane's call on the fitted state (its method, its inputs, its keywords)."""
+    if not _plain_call(c, form["method"]) or _keys_of(c.get("values"), _value_key) != form["keywords"]:
+        return False
+    arrays = c.get("arrays") or []
+    if form["input"] == "none":
+        return not arrays
+    if not arrays or not _array_is(arrays[0], "X", ("F32",), [[form["rows"], form["cols"]]], form["x"]):
+        return False
+    if form["input"] == "x":
+        return len(arrays) == 1
+    return len(arrays) == 2 and _array_is(arrays[1], "y", ("F32",), [[form["rows"]], [form["rows"], 1]], form["y"])
+
+
+def member_join(lane, cases, fixtures, by_class):
+    """(lines, joined, carried, left, why): the expectation statements a lane takes from the member cases `cases` of
+    its estimator (module note above), the cases joined ("<lane>.<name>"), the entries carried, the member
+    expectations of the joined call left to the C runner (with why), and, when none joined, why: the furthest a case
+    came (`member_join_why`)."""
+    form, why = _lane_join_form(lane, fixtures, by_class)
+    if form is None:
+        return [], [], 0, [], why
+    stage, data_only, uncarried = 0, 0, 0
+    lines, joined, carried, left = [], [], 0, []
+    for case in cases:
+        calls = case.get("calls") or []
+        if case.get("refusal") or case.get("files") or case.get("column", "any") != "any":
+            continue
+        if _keys_of(case.get("construct"), _construct_key) != form["construct"]:
+            continue
+        stage = max(stage, 1)
+        fit_ok = len(calls) >= 2 and _case_fit_is(calls[0], form)
+        call_ok = len(calls) >= 2 and _case_call_is(calls[1], form)
+        same_method = len(calls) >= 2 and _plain_call(calls[1], form["method"]) and \
+            _keys_of(calls[1].get("values"), _value_key) == form["keywords"] and calls[0].get("name") == "fit" and \
+            _keys_of(calls[0].get("values"), _value_key) == form["fit_keywords"]
+        if same_method:
+            stage = max(stage, 2)
+        if same_method and not (fit_ok and call_ok):
+            data_only += 1  # the same construction, method and keywords: only the data differs
+            continue
+        if not (fit_ok and call_ok):
+            continue
+        entries = []
+        for x in calls[1].get("expect") or []:
+            got, reason = member_entries(x)
+            entries += got
+            if reason:
+                left.append(reason)
+        if not entries:
+            uncarried += 1
+            continue
+        joined.append("%s.%s" % (case.get("lane"), case.get("name")))
+        carried += len(entries)
+        for entry in entries:
+            lines += entry_lines(*entry)
+    if joined:
+        return lines, joined, carried, left, ""
+    if uncarried:
+        return [], [], 0, left, ("%d member cases are its call, and state only checks the core does not judge (%s)"
+                                 % (uncarried, "; ".join(sorted(set(left))) or "none"))
+    if not cases:
+        return [], [], 0, [], "no member case of %s" % lane["name"]
+    if data_only:
+        return [], [], 0, [], ("%d member cases call %s as it does on other data: the expectation must be re-derived "
+                               "for its fixture (data only)" % (data_only, form["method"]))
+    if stage >= 1:
+        return [], [], 0, left, "its member cases call other methods or keywords"
+    return [], [], 0, [], "its member cases make it with other settings"
+
+
+def join_member_cases(lanes, conformance, manifest):
+    """THE ESTIMATOR LANES' EXPECTATIONS (module note above): each estimator lane's statements extended with the
+    expectations of the member cases that are its call, the lane dict keeping what was joined (`joined`, `carried`,
+    `left`, `join_why`, `expect_source`: the joined cases' `fixture`, where their expectations come from). Once per
+    table."""
+    by_class = {e["name"]: e for e in manifest.get("estimators") or []}
+    by_estimator = {}
+    for case in conformance.get("member_cases") or []:
+        if case.get("estimator"):
+            by_estimator.setdefault(case["estimator"], []).append(case)
+    fixtures = conformance.get("fixtures") or {}
+    for lane in lanes:
+        if lane["kind"] != 0:
+            continue
+        lines, joined, carried, left, why = member_join(lane, by_estimator.get(lane["name"], []), fixtures, by_class)
+        lane["joined"], lane["carried"], lane["left"], lane["join_why"] = joined, carried, left, why
+        if lines:
+            lane["lines"] = lane["lines"] + lines
+            lane["expect_source"] = "; ".join(
+                c.get("fixture", "") for c in by_estimator.get(lane["name"], [])
+                if "%s.%s" % (c.get("lane"), c.get("name")) in joined)
 
 
 # ---- function lanes
@@ -2111,8 +2448,9 @@ _ARM_LINES = (("lane.fit_partial = True", "partial_fit"), ("lane.partial_fits = 
               ("lane.param_reads = ", "get_params"), ("lane.grid.append", "grid"), ("lane.resident = True", "resident"),
               ("lane.shards = True", "shards"), ("lane.peer.append", "peer"), ("lane.file_names.append", "files"),
               (".tamper = True", "tamper"), ("lane.same_as = ", "same_as"),
-              # 2026-12-14: the old oracle is the one expectation named "" (`oracle_lines`)
-              ('lane.expect_names.append(String(""))', "oracle"),
+              # 2026-12-14: the old oracle is the one expectation of the leading form (`oracle_lines`; 2026-12-15: by
+              # its form, since a joined member case's expectation of "" names the call's one output too)
+              ("    lane.expect_forms.append(%d)" % EXPECT_LEADING, "oracle"),
               ("lane.needs_float64 = True", "float64"), ("lane.expect_refusal = ", "refusal"))
 _CALL_RE = re.compile(r'^    lane\.call_method = String\("([^"]*)"\)|^    var (?:call|after)_\d+ = VerifyCall\(String\("([^"]+)"\)\)')
 
@@ -2331,8 +2669,46 @@ _RECORDED_WORDS = ("recorded", "our output", "our own output", "mojolearn's outp
                    "from the core's", "the library's answer")
 _INDEPENDENT_WORDS = ("scikit-learn", "sklearn", "scipy", "numpy", "statsmodels", "lifelines", "pandas", "pytorch",
                       "torch.", "xgboost", "lightgbm", "docstring", "by hand", "hand calculation", "hand-computed",
-                      "computed by hand", "definition", "formula", "closed form", "closed-form", "analytic", "exact",
+                      "computed by hand", "definition", "formula", "closed form", "closed-form", "analytic",
                       "textbook", "reference implementation", "worked example", "the paper", "oracle fixture")
+# (2026-12-15: "exact" is no longer an outside source's word: "an exact match", "the exact bits", "exact text" name a
+# comparison, not where the expected value came from)
+#: an entry's forms that state a value (numbers or a text) and those that state a property of the method's definition
+#: (a range, rows summing to a value, the members of a set: independent of this library's output by construction)
+_VALUE_FORMS = EXPECT_VALUES | EXPECT_LEADING | EXPECT_TEXT | EXPECT_CONTAINS
+_PROPERTY_FORMS = EXPECT_RANGE | EXPECT_ROWS_SUM | EXPECT_IN_SET
+#: the reasons an estimator lane carries no member case's expectation (`member_join`), by their first words, as the
+#: listing counts them
+_JOIN_KINDS = (("a lane of core/schema/verify_lanes.json", "verify_lanes lane"),
+               ("its digest is the fitted state", "fitted-state digest"),
+               ("its digest is a make", "a make's digest"), ("its own setup", "own setup"),
+               ("its own fit form", "own fit form"), ("its fixture", "fixture form"),
+               ("its fit takes no plain", "fit form"), ("a construct value or keyword", "value kinds"),
+               ("its call scores class codes", "code scores"), ("no member case", "no member case"),
+               ("its member cases make it with other settings", "other settings"),
+               ("its member cases call other methods", "other method"),
+               ("member cases call", "data only"), ("member cases are its call", "checks not judged"))
+
+
+def entry_origin(form, origin):
+    """Where one expectation entry of form `form` comes from, its lane's source being of `origin`
+    (`expectation_origin`): "structure" (a dtype, a shape, the output's presence, finite: independent by
+    construction), "independent" (a value its source names an outside source for, or a property of the method's
+    definition), "recorded" (its source says it was recorded from this library) or "unknown" (a value whose source
+    states neither)."""
+    if form & _VALUE_FORMS:
+        return {"independent": "independent", "recorded": "recorded"}.get(origin, "unknown")
+    if form & _PROPERTY_FORMS:
+        return "recorded" if origin == "recorded" else "independent"
+    return "structure"
+
+
+def join_kind(why):
+    """The listing's word for an estimator lane's reason to carry no member case (`_JOIN_KINDS`)."""
+    for words, kind in _JOIN_KINDS:
+        if why.startswith(words) or (words in ("member cases call", "member cases are its call") and words in why):
+            return kind
+    return "other"
 
 
 def expectation_origin(text):
@@ -2346,17 +2722,19 @@ def expectation_origin(text):
 
 
 def lane_expectations(lane):
-    """(kinds, entries, origin, source) of lane `lane`, read from its statements (what the core judges): kinds of
-    "values" (numbers or a text), "structure" (a dtype or extents) and "refusal" (its refusal's words); entries the
-    count of its expectations (a refusal one); origin as `expectation_origin` ("own-words" for a refusal: the
-    library's own words stated by the lane; "-" none); source the text its origin is read from."""
+    """(kinds, entries, origin, source, tally) of lane `lane`, read from its statements (what the core judges): kinds
+    of "values" (numbers, a text or a property: a range, a row sum, a set), "structure" (a dtype, extents, the
+    output's presence, finite) and "refusal" (its refusal's words); entries the count of its expectations (a refusal
+    one); origin as `expectation_origin` ("own-words" for a refusal: the library's own words stated by the lane; "-"
+    none); source the text its origin is read from (a joined estimator lane's: its member cases' `fixture`); tally
+    its entries by `entry_origin` (and "own-words" for a refusal)."""
     forms = [int(line.rsplit("(", 1)[1].rstrip(")")) for line in lane["lines"]
              if line.startswith("    lane.expect_forms.append(")]
     refusal = lane_refuses(lane)
     kinds = []
-    if any(f & (EXPECT_VALUES | EXPECT_LEADING | EXPECT_TEXT | EXPECT_CONTAINS) for f in forms):
+    if any(f & (_VALUE_FORMS | _PROPERTY_FORMS) for f in forms):
         kinds.append("values")
-    if any(f & (EXPECT_DTYPE | EXPECT_SHAPE) for f in forms):
+    if any(f & (EXPECT_DTYPE | EXPECT_SHAPE) or not f & (_VALUE_FORMS | _PROPERTY_FORMS) for f in forms):
         kinds.append("structure")
     if refusal:
         kinds.append("refusal")
@@ -2366,13 +2744,19 @@ def lane_expectations(lane):
                                      "expect_values)")
         origin = expectation_origin(source)
     elif forms:
-        source = src.get("source") or ""
+        source = lane.get("expect_source") or src.get("source") or ""
         origin = expectation_origin(source)
     elif refusal:
         source, origin = "the library's own refusal words, stated by the lane", "own-words"
     else:
         source, origin = "", "-"
-    return kinds, len(forms) + (1 if refusal else 0), origin, source
+    tally = {}
+    for f in forms:
+        word = entry_origin(f, origin)
+        tally[word] = tally.get(word, 0) + 1
+    if refusal:
+        tally["own-words"] = tally.get("own-words", 0) + 1
+    return kinds, len(forms) + (1 if refusal else 0), origin, source, tally
 
 
 def expectations_tsv_text(lanes):
@@ -2382,27 +2766,50 @@ def expectations_tsv_text(lanes):
         return text.replace("\t", " ").replace("\n", " ")
 
     rows, counts, entries = [], {"values": 0, "structure": 0, "refusal": 0, "none": 0}, {}
+    judged = {"function": 0, "estimator": 0}
+    not_joined = {}
     for lane in lanes:
-        kinds, n, origin, source = lane_expectations(lane)
+        kinds, n, origin, source, tally = lane_expectations(lane)
+        kind = "function" if lane["kind"] else "estimator"
         for k in kinds:
             counts[k] += 1
-        if not kinds:
+        if kinds:
+            judged[kind] += 1
+        else:
             counts["none"] += 1
-        if n:
-            entries[origin] = entries.get(origin, 0) + n
-        rows.append("%s\t%s\t%s\t%d\t%s\t%s\n" % (clean(lane["name"]), "function" if lane["kind"] else "estimator",
-                                                  ",".join(kinds) or "none", n, origin, clean(source)[:300]))
-    stated = sum(1 for lane in lanes if lane_expectations(lane)[0])
+        for word, count in tally.items():
+            entries[word] = entries.get(word, 0) + count
+        if lane["kind"]:
+            join = "-"
+        elif lane.get("joined"):
+            join = "joined %s" % ", ".join(lane["joined"])
+        else:
+            join = lane.get("join_why") or "-"
+            if not kinds and lane.get("join_why"):
+                word = join_kind(lane["join_why"])
+                not_joined[word] = not_joined.get(word, 0) + 1
+        rows.append("%s\t%s\t%s\t%d\t%d\t%d\t%d\t%s\t%s\t%s\n" % (
+            clean(lane["name"]), kind, ",".join(kinds) or "none", n, tally.get("independent", 0),
+            tally.get("structure", 0), tally.get("unknown", 0), origin, clean(join)[:300], clean(source)[:300]))
+    stated = judged["function"] + judged["estimator"]
     head = ("# GENERATED by tools/ops/gen_verify_table.py (2026-12-14): per verify lane, what its run judges beside its "
             "digest (core/verify_run.mojo `_answer_check`); do not edit.\n"
-            "# answer: values (numbers or a text), structure (a dtype or extents), refusal (its words), or none (digest "
-            "only: the work list of the default-settings cases). origin of its expectations: independent (its case's "
-            "source names an outside source), recorded (recorded from this library), unstated (neither), own-words "
-            "(a refusal: the library's own words).\n"
-            "# lanes %d: with an expectation %d (values %d, structure %d, refusal %d), none %d. expectations by origin: "
-            "%s.\n" % (len(lanes), stated, counts["values"], counts["structure"], counts["refusal"], counts["none"],
-                       ", ".join("%s %d" % (k, entries[k]) for k in sorted(entries)) or "none"))
-    return head + "lane\tkind\tanswer\texpectations\torigin\tsource\n" + "".join(rows)
+            "# answer: values (numbers, a text or a property: a range, a row sum, a set), structure (a dtype, extents, "
+            "the output's presence, finite), refusal (its words), or none (digest only: the work list of the "
+            "default-settings cases). independent / structure / unknown: the lane's expectations whose value comes "
+            "from an outside source or the method's definition, that state structure only (independent by "
+            "construction), and whose value's source states neither (recorded: recorded from this library; "
+            "own-words: a refusal's). origin: the lane's source as read (independent, recorded, unstated, "
+            "own-words). join: an estimator lane's member cases joined (tools/ops/gen_verify_table.py "
+            "`member_join`), or why none is its call.\n"
+            "# lanes %d: with an expectation %d (function lanes %d, estimator lanes %d; values %d, structure %d, "
+            "refusal %d), none %d. expectations: %s. estimator lanes digest only, by why: %s.\n" % (
+                len(lanes), stated, judged["function"], judged["estimator"], counts["values"], counts["structure"],
+                counts["refusal"], counts["none"],
+                ", ".join("%s %d" % (k, entries[k]) for k in sorted(entries)) or "none",
+                ", ".join("%s %d" % (k, not_joined[k]) for k in sorted(not_joined)) or "none"))
+    return head + ("lane\tkind\tanswer\texpectations\tindependent\tstructure\tunknown\torigin\tjoin\tsource\n"
+                   + "".join(rows))
 
 
 def table_text(conformance, function_conformance, manifest, references):
@@ -2416,6 +2823,7 @@ def table_text(conformance, function_conformance, manifest, references):
             raise TableError("fixture %r of tools/ops/gen_member_schema.py FIXTURES is not in %s" % (
                 name, CASES.relative_to(SRC)))
     est, est_why = estimator_lanes(conformance, fixture_codes, fit_forms, references)
+    join_member_cases(est, conformance, manifest)  # 2026-12-15: an estimator lane's expected answer, its member cases'
     fns, fn_fixture, fn_why = function_lanes(function_conformance, manifest, references)
     fns += verify_function_lanes(conformance, manifest, references)  # lane verify-in-core
     lanes = est + fns
@@ -3114,10 +3522,14 @@ def main():
     executed = sum(1 for line in files[COVERAGE_TSV].splitlines()
                    if not line.startswith(("#", "name\t")) and line.split("\t")[3] != "0")
     answered = sum(1 for l in lanes if lane_expectations(l)[0])  # 2026-12-14: lanes that judge an answer
+    answered_est = sum(1 for l in lanes if l["kind"] == 0 and lane_expectations(l)[0])
+    joined = sum(1 for l in lanes if l.get("joined"))  # 2026-12-15: estimator lanes joined to their member cases
     summary = ("%d lanes (%d estimators, %d functions), %d OWED, in %d unit tables; coverage %d rows: %d with a lane "
-               "of their own name, %d executed by a lane; %d lanes judge an answer, %d digest only (%s)" % (
+               "of their own name, %d executed by a lane; %d lanes judge an answer (%d function, %d estimator: %d of "
+               "them by a joined member case), %d digest only (%s)" % (
                    len(lanes), est, len(lanes) - est, owed, len(tables), len(rows), sum(r[2] for r in rows),
-                   executed, answered, len(lanes) - answered, EXPECTATIONS_TSV.relative_to(SRC)))
+                   executed, answered, answered - answered_est, answered_est, joined, len(lanes) - answered,
+                   EXPECTATIONS_TSV.relative_to(SRC)))
     # sub-lane split-verify: every generated file, and no stale unit table (a unit the map no longer has); lane
     # verify-parts: every unit's reference file and the merged view, and no reference file of a unit the map no
     # longer has (its references are placed in the units' files first)
