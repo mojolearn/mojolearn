@@ -3428,6 +3428,13 @@ def _setter_getters(state, m):
     for name in m.get("python_attribute_setters") or []:
         if name in attrs and name in required:
             out[name] = name
+    if str(m.get("name", "")).startswith("set_"):
+        # (the fifth replay: a set_ method's array whose fitted attribute is the state's "<name>_" (Conv1d / Conv2d
+        # set_weights(weight) and weight_): a round trip of the state's own value, as for a declared setter; the
+        # synthesized one-element weight was refused "weight shape differs from the configured convolution shape")
+        for name in required:
+            if name not in out and name + "_" in attrs:
+                out[name] = name + "_"
     return out
 
 
