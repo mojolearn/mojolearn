@@ -46,7 +46,10 @@ xtrees_shap_interactions_check.mojo. X = [[.25, -1], [.75, 1], [NaN, 0], [.5, Na
   check_forest_interactions    [876] RandomForestRegressor(4, depth 4): interactions 6 x 4 x 4 summing to shap and,
                                with expected_value, to predict; symmetric
   check_forest_classifier_axis [875] RandomForestClassifier on 3 classes: interactions 5 x 3 x 3 x 3 summing to shap
-  check_forest_refusals_close  [879] a 3-column query refused; after close refused; a forest without data refused
+  check_forest_refusals_close  [879] a 3-column query refused; after close refused; without data (the path-dependent
+                               form): an unweighted forest and its saved and loaded model additive to predict;
+                               a forest fitted with sample_weight and a HostForest made from arrays (no node
+                               counts) refused in the explainer's words
   check_imported_background    [877] no covers and no data refused; with four background rows the hand matrix
                                [[-1.25, -.125], [-.125, -.25]]; 3-column background and query refused; the caller's model
                                freed: the explainer answers the same bytes from its own copy, a new explainer refuses
@@ -62,8 +65,13 @@ from mojo_api.capi_extern import SCHEMA_VALUE_NONE
 from native.parity_b_common import (
     Kw, Failures, pb_new, pb_new0, pb_new_refusal, pb_free, pb_fit, pb_fit_labels, pb_call, pb_call_kw,
     pb_call_refusal, pb_attr, pb_attr_texts, pb_attr_refusal, pb_param, f64s, det, fl, same_values, all_close,
-    same_texts, shown_texts, has_words, shown, count_of,
+    same_texts, shown_texts, has_words, shown, count_of, pb_fit_weighted, pb_save, pb_load,
 )
+
+# TreeExplainer's refusal of a model without node counts (xtrees/explain_member.mojo `_NO_COUNTS`), the words the
+# forest refusals check asserts
+comptime _NO_COUNTS = "holds no training node counts"
+comptime _NO_COUNTS_WEIGHTED = "holds no training node counts (it was fitted with sample_weight or class_weight"
 
 
 def _xgb() -> String:
@@ -792,15 +800,83 @@ def check_forest_refusals_close() raises:
                     "after close answered")
         finally:
             pb_free(e)
-        var said = String("")
+        # Without data (shap's path-dependent form, 2026-12-15): an unweighted fit keeps each node's training row
+        # count, so the explainer is made from the model alone and is additive (phi + expected_value = predict)
+        var q = _head(x, 6, 4)
+        var pred = f64s(pb_call(model, String("predict"), q, 6, 4)[0])
+        var bare = _explainer(model, List[Float32](), 4)
         try:
-            var bare = _explainer(model, List[Float32](), 4)
+            _ = _additive(bare, q, 6, 4, pred, 1)
+        finally:
             pb_free(bare)
-        except error:
-            said = String(error)
-        require(said.byte_length() > 0, "a forest explainer without data was made")
+        # the model file carries the counts (member n_node_samples): the loaded model explains without data too
+        var loaded = pb_load(pb_save(model))
+        try:
+            var bare_loaded = _explainer(loaded, List[Float32](), 4)
+            try:
+                _ = _additive(bare_loaded, q, 6, 4, f64s(pb_call(loaded, String("predict"), q, 6, 4)[0]), 1)
+            finally:
+                pb_free(bare_loaded)
+        finally:
+            pb_free(loaded)
     finally:
         pb_free(model)
+    # A fit with sample_weight keeps no counts (shap's covers would be the weighted counts): refused in words
+    var kw = Kw()
+    kw.put_int(String("n_estimators"), 4)
+    kw.put_int(String("max_depth"), 4)
+    kw.put_int(String("random_state"), 0)
+    var weighted = pb_new(String("RandomForestRegressor"), kw)
+    try:
+        var w = List[Float32](capacity=400)
+        for i in range(400):  # small-loop(400 rows)
+            w.append(Float32(1 + i % 3))
+        pb_fit_weighted(weighted, x, 400, 4, _gy(x, 400, 4), w)
+        var said = String("")
+        try:
+            var e_w = _explainer(weighted, List[Float32](), 4)
+            pb_free(e_w)
+        except error:
+            said = String(error)
+        var what = String("made")
+        if said.byte_length() > 0:
+            what = said
+        require(has_words(said, String(_NO_COUNTS_WEIGHTED)), "a weighted forest's explainer without data: " + what)
+    finally:
+        pb_free(weighted)
+    # A forest that holds no counts through the model-file load tail: HostForest made from its arrays is loaded by
+    # core/archive_member_common.mojo `archive_load_state`, the tail a model file saved before the counts were kept
+    # (no n_node_samples member) goes through; the stump of capi/tests/member_cases_csmoke_c.json
+    # host_forest_attributes_random_forest. Refused in the same words
+    var offsets: List[Float64] = [0.0, 3.0]
+    var colid: List[Float64] = [0.0, 0.0, 0.0]
+    var quesval: List[Float64] = [0.5, 0.0, 0.0]
+    var left_child: List[Float64] = [1.0, -1.0, -1.0]
+    var leaves: List[Float64] = [1.5, 1.0, 2.0]
+    var hkw = Kw()
+    hkw.put_text(String("estimator"), String("RandomForestRegressor"))
+    hkw.put_array(String("offsets"), offsets^, 0)
+    hkw.put_array(String("colid"), colid^, 0)
+    hkw.put_array(String("quesval"), quesval^, 0)
+    hkw.put_array(String("left_child"), left_child^, 0)
+    hkw.put_array(String("leaves"), leaves^, 0)
+    hkw.put_int(String("n_features"), 3)
+    hkw.put_int(String("n_trees"), 1)
+    hkw.put_int(String("num_outputs"), 1)
+    var arrays_forest = pb_new(String("HostForest"), hkw)
+    try:
+        var said = String("")
+        try:
+            var e_a = _explainer(arrays_forest, List[Float32](), 3)
+            pb_free(e_a)
+        except error:
+            said = String(error)
+        var what = String("made")
+        if said.byte_length() > 0:
+            what = said
+        require(has_words(said, String(_NO_COUNTS)), "an explainer without data of a forest with no counts: " + what)
+    finally:
+        pb_free(arrays_forest)
 
 
 def check_imported_background() raises:
