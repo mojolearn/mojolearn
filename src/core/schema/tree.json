@@ -468,7 +468,7 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n,c]",
+          "output": "F64[n,c]",
           "split_by_attribute": "n_classes_per_output_",
           "note": "lane trees-multioutput: a fit on rows x outputs labels (splitter='best') answers every output's classes in turn (ensemble/forest_member_run.mojo `_multi_predict`), cut by every adapter into one (n, k_j) array per output, k_j the values of n_classes_per_output_; one output (n_classes_per_output_ is None): the (n, c) array"
         },
