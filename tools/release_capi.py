@@ -61,17 +61,24 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     build dispatches none)
   build-macos      the Apple wheel: tools/ops/capi_wheel.py pack --platform macos from the Apple libraries
                     (--macos-libs DIR: libmojolearn_core.dylib and libmojolearn_core_metal_<mode>.dylib of the frozen
-                    commit). THE LAPTOP CANNOT BUILD THE FULL LIBRARY (73 GB, 2026-12-06), and no Apple machine is
-                    rented without Andrew's word (AGENTS.md hard rule): without --macos-libs the step stops "owed"
-                    and says so
+                    commit), then its native archive (tools/ops/native_archive.py archive into native/macos/; build-linux
+                    likewise keeps the Linux build job's native/ in native/linux/: docs/release/HOMEBREW.md). THE
+                    LAPTOP CANNOT BUILD THE FULL LIBRARY (73 GB, 2026-12-06), and no Apple machine is rented without
+                    Andrew's word (AGENTS.md hard rule): without --macos-libs the step stops "owed" and says so
   audit             tools/ops/capi_wheel.py audit over every wheel of both platforms (RECORD, metadata, tags, the
                     closure of every library, columns.json, the PyPI limits, nothing of the old package)
   smoke-macos       this Mac: THE APPLE COLUMN, tools/ops/core_verify_column.sh --target metal over the Apple libraries
                     build-macos packed (--macos-libs, kept in the state) under the Metal lock (tools/mac_slot.py metal):
                     the core verify of every lane, its tamper test and the per-lane time budget; then the macOS wheel
-                    in a fresh venv (the CPU and Metal identical columns quick, the Metal fast column imported)
+                    in a fresh venv (the CPU and Metal identical columns quick, the Metal fast column imported); then
+                    THE BREW ROW: tools/ops/install_checks.sh brew over dist/macos and native/macos (the Homebrew
+                    formula from a local tap, brew install, brew test), written by tools/ops/verdict_table.py brew;
+                    the publish gate wants it (docs/release/HOMEBREW.md)
   candidate         ONE GitHub prerelease `release-candidate-<version>-<commit12>` at the frozen commit holding every
-                    wheel and SHA256SUMS: the exact bytes the gates install and the publication uploads
+                    wheel and SHA256SUMS: the exact bytes the gates install and the publication uploads; beside them
+                    the native archives of both platforms, NATIVE-SHA256SUMS and the Homebrew formula over them,
+                    mojolearn.rb (tools/ops/native_archive.py formula; its URLs this prerelease's downloads), the file the
+                    tap repository receives (docs/release/HOMEBREW.md)
   gate-nvidia       the held NVIDIA pod (tools/nvidia_central.sh up 1 by the orchestrator; lane tree release-gate synced
                     to the frozen source): tools/release_core_columns.py job: the candidate's Linux wheels unpacked
                     (SHA256SUMS, columns.json) and tools/ops/core_verify_column.sh on sm_89 (cuda) and sm_80 (ptx), then
@@ -519,8 +526,46 @@ class Release:
         line = "%s green; %d Linux wheels in %s" % (st["job"], len(list(out.glob("*.whl"))), out)
         if isinstance(self, Candidate):
             return line   # a measurement build dispatches no GitHub workflow (the two below are release-only)
+        line += "; " + self.release_native(st["job"], dest)
         line += "; " + self.release_installs(st["job"], dest)
         return line + "; " + self.dispatch_release_workflows(st)
+
+    def native(self, platform):
+        """THE NATIVE ARCHIVES of PLATFORM (docs/release/HOMEBREW.md): the archives tools/ops/native_archive.py archive
+        repackaged from this release's wheels, with their NATIVE-SHA256SUMS."""
+        return self.rel / "native" / platform
+
+    def take_native(self, sums, platform):
+        """Every archive SUMS (a NATIVE-SHA256SUMS) names, checked against its line, copied with SUMS into
+        native(PLATFORM), replacing what was there; FAILS on a mismatch or on no core archive. Returns the count."""
+        out = self.native(platform)
+        if out.exists():
+            shutil.rmtree(out)
+        out.mkdir(parents=True)
+        names = []
+        for line in Path(sums).read_text().splitlines():
+            if line.strip():
+                h, n = line.split(None, 1)
+                src = Path(sums).parent / n.strip()
+                if not src.is_file() or sha256(src) != h:
+                    raise Failed("%s does not match its NATIVE-SHA256SUMS (%s)" % (src, sums))
+                shutil.copy2(src, out / src.name)
+                names.append(src.name)
+        if not any(re.match(r"^mojolearn-\d", n) for n in names):
+            raise Failed("%s names no core archive (mojolearn-<version>-<tag>.tar.gz)" % sums)
+        shutil.copy2(sums, out / "NATIVE-SHA256SUMS")
+        return len(names)
+
+    def release_native(self, job, dest):
+        """THE LINUX NATIVE ARCHIVES: the release build job wrote them from its green wheels (tools/ops/
+        capi_release_build_job.sh native/, tools/ops/native_archive.py archive); here they are fetched with the results
+        (DEST/.../native/) and kept in native("linux") for the candidate. Nothing is built or repackaged here."""
+        found = sorted(Path(dest).rglob("native/NATIVE-SHA256SUMS"))
+        if not found:
+            raise Failed("%s left no native archives (native/NATIVE-SHA256SUMS under %s): the release's Linux build "
+                         "writes them after the wheels are packed (CAPI_NATIVE)" % (job, dest))
+        n = self.take_native(found[0], "linux")
+        return "%d Linux native archives in %s" % (n, self.native("linux"))
 
     def linux_artifacts(self):
         """The sha256 of the release's dist/linux/SHA256SUMS (the Linux wheels build-linux fetched and checked), "" before
@@ -595,7 +640,15 @@ class Release:
         run([PY, "tools/ops/capi_wheel.py", "pack", "--platform", "macos", "--libs", libs, "--out", out,
              "--runtime-dir", runtime, "--version", self.version] + (["--modes", self.args.modes] if self.args.modes else []),
             self.rel / "logs" / "pack-macos.log")
-        return "%s" % ", ".join(p.name for p in out.glob("*.whl"))
+        # THE macOS NATIVE ARCHIVE (docs/release/HOMEBREW.md): the wheel just packed, repackaged (its library files byte
+        # for byte, the frozen commit's headers), as the Linux build job does for its wheels
+        # (archive itself refuses wheels that do not match out/SHA256SUMS and a set with no core archive)
+        native = self.native("macos")
+        if native.exists():
+            shutil.rmtree(native)
+        run([PY, "tools/ops/native_archive.py", "archive", "--wheels", out, "--out", native],
+            self.rel / "logs" / "native-macos.log")
+        return "%s; macOS native archive in %s" % (", ".join(p.name for p in out.glob("*.whl")), native)
 
     def step_audit(self):
         wheels = self.wheels()
@@ -646,7 +699,50 @@ class Release:
         if "fast" in modes:
             cmd += ["--import-column", "mojolearn_core_metal_fast"]
         run(cmd, self.rel / "logs" / "smoke-macos.log")
-        return "Apple column verified (%s); macOS wheel installed and smoked (%s)" % (column, out)
+        return "Apple column verified (%s); macOS wheel installed and smoked (%s); %s" % (column, out,
+                                                                                         self.release_brew())
+
+    def macos_artifacts(self):
+        """The sha256 of the release's dist/macos/SHA256SUMS (the macOS wheel build-macos packed), "" before it exists:
+        the artifacts the brew row must be of (verdict_table.install_gate, THE BREW ROW)."""
+        sums = self.dist("macos") / "SHA256SUMS"
+        return sha256(sums) if sums.is_file() else ""
+
+    def release_brew(self):
+        """THE BREW ROW of the release (docs/release/HOMEBREW.md; tools/ops/verdict_table.py write_brew), on this Mac,
+        once: tools/ops/install_checks.sh brew over the macOS wheel build-macos packed (dist/macos) and its native
+        archive (native/macos): the Homebrew formula generated for that archive, tapped from a local directory,
+        `brew install` and `brew test` (the formula's own C program against the installed header and library). The
+        Linux build states brew "not on this machine"; its row is this one. Written at the frozen commit, of these
+        wheels; a red brew FAILS the step with its SUMMARY line."""
+        want = self.macos_artifacts()
+        native = self.native("macos")
+        if not want or not (native / "NATIVE-SHA256SUMS").is_file():
+            raise Failed("the brew install check needs the macOS wheel and its native archive (build-macos): %s, %s"
+                         % (self.dist("macos") / "SHA256SUMS", native / "NATIVE-SHA256SUMS"))
+        if git("rev-parse", "HEAD") != self.commit:
+            raise Failed("the checkout is at %s, not the frozen %s: the brew row is written at the frozen commit" % (
+                git("rev-parse", "HEAD")[:12], self.commit[:12]))
+        run_dir = self.rel / "brew-check"
+        if run_dir.exists():
+            shutil.rmtree(run_dir)
+        rc = run(["bash", "tools/ops/install_checks.sh", "brew"], self.rel / "logs" / "brew-check.log",
+                 env=dict(os.environ, MOJOLEARN_RESULTS_DIR=str(run_dir), INSTALL_DIST=str(self.dist("macos")),
+                          INSTALL_NATIVE=str(native), INSTALL_PYTHON=PY,
+                          AT_TOOLCHAINS=str(self.rel / "toolchains")), check=False)
+        summary = run_dir / "SUMMARY.md"
+        lines = summary.read_text(errors="replace").splitlines() if summary.is_file() else []
+        if rc != 0:
+            raise Failed("the brew install check (tools/ops/install_checks.sh brew) exited %d: %s (%s)" % (
+                rc, " | ".join(ln for ln in lines if ln.startswith(("- brew", "result:"))) or "no SUMMARY.md",
+                self.rel / "logs" / "brew-check.log"))
+        if VT.install_artifacts(run_dir) != want:
+            raise Failed("the brew install check installed other wheels (%s) than the release's dist/macos/SHA256SUMS "
+                         "(%s)" % (VT.install_artifacts(run_dir)[:12] or "none", want[:12]))
+        rc, written = VT.write_brew(ROOT, run_dir, job="laptop")
+        if rc != 0:
+            raise Failed("the brew row (%s): %s" % (run_dir, written))
+        return "brew install check green (%s/%s)" % (LATEST_DIR, VT.INSTALL_TABLE)
 
     @property
     def record_all(self):
@@ -693,29 +789,59 @@ class Release:
         self.state["keys_bundle_sha256"] = sha256(path)
         return path
 
+    def native_assets(self):
+        """THE NATIVE ARCHIVES AND THE HOMEBREW FORMULA on the candidate (docs/release/HOMEBREW.md): every archive of both
+        platforms (build-linux fetched the Linux ones, build-macos made the macOS one), one NATIVE-SHA256SUMS over them
+        (each archive checked against its platform's line first), and the formula written for the candidate's download
+        URL (tools/ops/native_archive.py formula) at homebrew/Formula/mojolearn.rb: the file the tap repository holds. They
+        ship nothing to PyPI (no SHA256SUMS line: release-provenance.yml counts and uploads wheels only)."""
+        lines = {}
+        for platform in ("linux", "macos"):
+            sums = self.native(platform) / "NATIVE-SHA256SUMS"
+            if not sums.is_file():
+                raise Owed("the %s native archives are not made yet (build-%s)" % (platform, platform))
+            for line in sums.read_text().splitlines():
+                if line.strip():
+                    h, n = line.split(None, 1)
+                    p = self.native(platform) / n.strip()
+                    if not p.is_file() or sha256(p) != h:
+                        raise Failed("%s does not match %s" % (p, sums))
+                    lines[p.name] = (h, p)
+        path = self.rel / "NATIVE-SHA256SUMS"
+        path.write_text("".join("%s  %s\n" % (lines[n][0], n) for n in sorted(lines)))
+        formula = self.rel / "homebrew" / "Formula" / "mojolearn.rb"
+        run([PY, "tools/ops/native_archive.py", "formula", "--native", self.native("linux"), "--native", self.native("macos"),
+             "--url-base", "https://github.com/%s/releases/download/%s" % (REPO, self.candidate_tag), "--out", formula],
+            self.rel / "logs" / "formula.log")
+        self.state["native_sha256"] = sha256(path)
+        return [lines[n][1] for n in sorted(lines)] + [path, formula]
+
     def step_candidate(self):
         if not self.done("audit"):
             raise Owed("the audit has not passed")
         sums = self.sums()
         keys = self.keys_bundle()
+        native = self.native_assets()
         logs = self.rel / "logs"
         rc = run(["gh", "release", "view", self.candidate_tag, "--repo", REPO, "--json", "assets"],
                  logs / "candidate-view.log", check=False)
         if rc != 0:
             run(["gh", "release", "create", self.candidate_tag, "--repo", REPO, "--prerelease", "--target", self.commit,
                  "--title", "Release candidate %s (%s)" % (self.version, self.commit[:12]),
-                 "--notes", "The exact wheels the release gates install and the publication uploads (SHA256SUMS).",
-                 *self.wheels(), sums, keys], logs / "candidate-create.log")
+                 "--notes", "The exact wheels the release gates install and the publication uploads (SHA256SUMS); "
+                            "the native archives of the same library files and the Homebrew formula over them "
+                            "(NATIVE-SHA256SUMS, mojolearn.rb).",
+                 *self.wheels(), sums, keys, *native], logs / "candidate-create.log")
         else:
             have = {a["name"] for a in json.loads((logs / "candidate-view.log").read_text()).get("assets", [])}
-            missing = [p for p in [*self.wheels(), sums, keys] if p.name not in have]
+            missing = [p for p in [*self.wheels(), sums, keys, *native] if p.name not in have]
             if missing:
                 run(["gh", "release", "upload", self.candidate_tag, "--repo", REPO, "--clobber", *missing],
                     logs / "candidate-upload.log")
         self.state["manifest_sha256"] = sha256(sums)
         self.save()
-        return "%s holds %d wheels and SHA256SUMS %s" % (self.candidate_tag, len(self.wheels()),
-                                                          self.state["manifest_sha256"][:12])
+        return "%s holds %d wheels and SHA256SUMS %s, %d native archives and the formula %s" % (
+            self.candidate_tag, len(self.wheels()), self.state["manifest_sha256"][:12], len(native) - 2, native[-1])
 
     def taken_by_content(self, vendor):
         """Every identical column of `vendor` already recorded for these library bytes: the gate is not run again."""
@@ -923,8 +1049,10 @@ class Release:
         # languages' forms rows, every unit's verify on the CPU and the admitted columns cpu, metal, cuda, ptx and hip
         # passed, and each language's install check of this release's package executed at the frozen commit over these
         # very wheels (verdict_table.install_gate with the digest of dist/linux/SHA256SUMS; AGENTS.md part 2 "One
-        # install check per language at the release"; build-linux wrote the rows). No waiver.
-        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS), install=self.linux_artifacts())
+        # install check per language at the release"; build-linux wrote the rows), and the brew row of the macOS wheel
+        # (the digest of dist/macos/SHA256SUMS; smoke-macos wrote it). No waiver.
+        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS), install=self.linux_artifacts(),
+                                       brew=self.macos_artifacts())
         if not ok:
             raise Failed("the release gate blocks publication (%s/verdicts.tsv; %d items): %s" % (
                 LATEST_DIR, len(problems), "; ".join(problems[:15])
