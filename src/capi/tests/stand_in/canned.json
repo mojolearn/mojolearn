@@ -208,7 +208,8 @@
       {"name": "embedding_", "dtype": "F32", "shape": [2, 2], "values": [0.5, -0.5, 1.5, -1.5]},
       {"name": "random_weights_", "dtype": "F32", "shape": [2, 3], "values": [1, 2, 3, 4, 5, 6]},
       {"name": "running_mean_", "dtype": "F32", "shape": [2], "values": [0.0, 0.0]},
-      {"name": "labels_", "dtype": "I32", "shape": [3], "values": [0, 1, -1]}
+      {"name": "labels_", "dtype": "I32", "shape": [3], "values": [0, 1, -1]},
+      {"name": "mean_", "dtype": "F32", "shape": [2], "values": [0.5, 0.25]}
     ],
     "verify_run": [
       {"name": "lane", "dtype": "TEXT", "shape": [2], "texts": ["StubEstimator", "stub.function"]},

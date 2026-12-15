@@ -2160,3 +2160,155 @@ def test_importing_the_package_imports_no_framework():
     done = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=300)
     assert done.returncode == 0, done.stderr[-2000:]
     assert done.stdout.strip().splitlines()[-1] == "[]"
+
+
+# ---- H. FITTED ATTRIBUTES (old test_runtime.py, test_boundary_returned_objects.py, test_boundary_lifetime.py,
+# test_boundary_pickle_clone.py): each read BY NAME from the core at its first read after a fit, in the form the core
+# presents, kept in the instance until the next fit; an assignment is the core's set_attribute. Over the stand-in the
+# values are canned (src/capi/tests/stand_in/canned.json group "attributes"); the values a fit learns and the dtype and
+# shape the core presents for each class are the C program's (member_cases_old_python.json) and verify's.
+
+def test_an_unfitted_attribute_is_not_there():
+    # (old test_runtime.py test_an_unfitted_attribute_is_not_there; test_boundary_returned_objects.py
+    # test_fit_loop_before_fit_raises_as_the_other_fitted_attributes)
+    for make in (lambda: ml.KMeans(n_clusters=2), lambda: ml.MiniBatchKMeans(n_clusters=2)):
+        m = make()
+        with pytest.raises(AttributeError) as info:
+            m.cluster_centers_
+        assert isinstance(info.value, ml.NotFittedError)
+        assert rt.core_text(info.value).startswith("NotFittedError: ")
+        assert not hasattr(m, "n_iter_") and not hasattr(m, "fit_loop_")
+        assert hasattr(m.fit(_FX), "cluster_centers_")
+
+
+def test_attributes_are_read_by_name_kept_read_only_and_cleared_by_a_fit():
+    # (old test_runtime.py test_attributes_by_name_and_their_cache; test_boundary_lifetime.py
+    # test_a_fitted_array_is_read_only_and_a_replacement_of_its_values_keeps_the_answers, the read-only half)
+    m = ml.KMeans(n_clusters=2).fit(_FX)
+    centers = m.cluster_centers_
+    assert type(centers) is np.ndarray and centers.dtype == np.float64 and centers.shape == (2, 2)
+    assert centers.tolist() == [[0.5, 1.5], [2.5, 3.5]]
+    assert m.cluster_centers_ is centers  # kept after the first read
+    with pytest.raises(ValueError):
+        np.asarray(centers)[...] = 0  # read-only: a write would change nothing the model answers
+    assert type(m.n_iter_) is int and m.n_iter_ == 3
+    assert type(m.inertia_) is float and m.inertia_ == 2.5
+    assert m.n_features_in_ == 2
+    m.fit(_FX + 1.0)  # a fit clears the kept values
+    assert m.cluster_centers_ is not centers
+
+
+def test_without_numpy_an_attribute_is_the_packages_array(monkeypatch):
+    # (old test_runtime.py test_without_numpy_an_attribute_is_an_array)
+    m = ml.KMeans(n_clusters=2)
+    monkeypatch.setattr(rt, "_np", None)
+    view = memoryview(pyarray("d", _RX.ravel().tolist())).cast("B").cast("d", _RX.shape)
+    centers = m.fit(view).cluster_centers_
+    assert isinstance(centers, ml.Array) and centers.shape == (2, 2)
+    assert centers.tolist() == [[0.5, 1.5], [2.5, 3.5]]
+
+
+def test_an_attribute_keeps_its_stored_dtype_and_a_scalar_is_a_python_number():
+    # (old test_boundary_returned_objects.py test_dbscan_returns_the_model_labels_and_int32_core_indices,
+    # test_linear_svr_scalar_attributes_are_python_numbers, test_a_manifold_returns_itself_and_float32_arrays: the array
+    # in the dtype the core stores it, a rank-0 attribute a Python int or float by that dtype)
+    db = ml.DBSCAN(eps=0.25, min_samples=2, prediction_data=True).fit(_FX)
+    assert np.asarray(db.core_sample_indices_).dtype == np.int32 and db.components_.shape == (2, 2)
+    svr = ml.LinearSVR(fit_intercept=False, max_iter=200, random_state=0).fit(_FX, _FY)
+    assert type(svr.objective_) is float and type(svr.retcode_) is int and svr.n_features_in_ == 2
+    assert svr.coef_.dtype == np.float32 and svr.coef_.shape == (1, 2)
+    for name in ("ClassicalMDS", "Isomap", "TSNE"):
+        model = getattr(ml, name)()
+        assert model.fit(_FX) is model
+        assert model.embedding_.dtype == np.float32
+
+
+def test_a_fitted_attribute_keeps_its_bytes_after_the_model_is_dropped_and_a_copy_does_not_alias():
+    # (old test_boundary_lifetime.py test_fitted_arrays_keep_their_bytes_after_the_model_is_dropped;
+    # test_boundary_pickle_clone.py test_a_deep_copy_copies_and_does_not_alias; test_boundary_returned_objects.py
+    # test_linear_svr_scalar_attributes_are_python_numbers' pickled copy read after the original is closed)
+    model = ml.PCA(n_components=2).fit(_FX)
+    held = {name: getattr(model, name) for name in ("components_", "mean_")}
+    want = {name: np.asarray(value).tobytes() for name, value in held.items()}
+    twin = copy.deepcopy(model)
+    restored = pickle.loads(pickle.dumps(model))
+    for name in held:
+        assert getattr(twin, name) is not held[name] and np.asarray(getattr(twin, name)).tobytes() == want[name]
+    model.close()
+    del model
+    gc.collect()
+    assert {name: np.asarray(value).tobytes() for name, value in held.items()} == want
+    assert np.asarray(restored.components_).tobytes() == want["components_"]  # the copy is fitted on its own
+
+
+def test_an_assigned_attribute_reaches_the_core_described_and_clears_the_kept_read():
+    # (old test_boundary_returned_objects.py test_assigned_fitted_arrays_are_the_models; test_boundary_lifetime.py
+    # test_replaced_centers_answer_the_next_query_and_are_detached and the replacement half of
+    # test_a_fitted_array_is_read_only_and_a_replacement_of_its_values_keeps_the_answers: the array goes as the caller's
+    # memory described (THE COPY RULE), the core converts and copies it once, a kept read of it is dropped, and the
+    # package keeps no reference to it; that the next call uses it is the core's: member_cases_old_python.json)
+    sampler = ml.SkewedChi2Sampler(n_components=3, random_state=0).fit(_FX)
+    before = sampler.random_weights_
+    w = np.full((2, 3), 0.25, dtype=np.float32)
+    sampler.random_weights_ = w
+    got = line(last_call(), "array random_weights_")
+    assert last_call().startswith("set_attribute random_weights_") and "layout=strided" in got and "shape=2x3" in got
+    assert "sum=1.5" in got, got
+    assert sampler.random_weights_ is not before  # the kept read is stale: read again from the core
+    ref = weakref.ref(w)
+    del w
+    gc.collect()
+    assert ref() is None  # the package holds no reference to the assigned array
+    ml.BatchNorm1d(2).running_mean_ = np.array([1.0, 2.0], dtype=np.float32)
+    assert "shape=2" in line(last_call(), "array running_mean_") and "sum=3" in line(last_call(), "array running_mean_")
+    m = ml.KMeans(n_clusters=2).fit(_FX)
+    with pytest.raises(AttributeError, match="cannot be assigned"):
+        m.inertia_ = np.zeros(1)  # the core's refusal of an attribute it does not take, in its words
+
+
+# ---- I. calls whose sizing the package does itself (old test_predict_dispatch.py)
+
+def test_columns_are_packed_once_for_sizing_and_execution(monkeypatch):
+    # (old test_predict_dispatch.py: X given as its columns goes as the named arrays "X.0", "X.1", laid out once for
+    # the sizing ask (mojolearn_member_call_form_named) and the call; that the core stacks them as X is the C program's
+    # src/capi/tests/smoke_core_asks.h ca_columns_form)
+    model = ml.LinearRegression().fit(_RX[:, :2], _FY)
+    packed = []
+    pack = rt._Named.c
+
+    def count(named):
+        if b"X.0" in named.keys:
+            packed.append(tuple(named.keys))
+        return pack(named)
+
+    monkeypatch.setattr(rt._Named, "c", count)
+    got = model.predict(rt._Columns((_RX[:, 0], _RX[:, 1])))
+    assert packed == [(b"X.0", b"X.1")]
+    assert np.asarray(got).shape == (6,)
+    monkeypatch.setattr(rt._Named, "c", pack)
+    record = call("stub.last")
+    assert "kind=ARRAY" in line(record, "value X.0") and "kind=ARRAY" in line(record, "value X.1")
+
+
+def test_array_keyword_sized_and_passed_to_a_result(monkeypatch):
+    # (old test_predict_dispatch.py, as it was: the sizing and the call are replaced, so no library answers here)
+    model = ml.Sequential()
+    called = []
+
+    def size(*args):
+        assert args[-2] == 1
+        args[-1][7] = rt._W["CALL_FORM_RESULT"]
+        return 0
+
+    def call_named(*args):
+        # mojolearn_member_call_named's handles argument is at 21, so the keyword array count is 22, its keys 23 and the
+        # dst count 28
+        assert args[22] == 1 and args[23][0] == b"lengths"
+        assert args[28] == 0 and args[-1] is not None
+        called.append(True)
+        return 0
+
+    monkeypatch.setattr(rt, "_member_call_form", size)
+    monkeypatch.setattr(rt, "_member_call_named", call_named)
+    model.predict(np.ones((2, 1), np.float32), lengths=np.array([2], np.int64))
+    assert called == [True]
