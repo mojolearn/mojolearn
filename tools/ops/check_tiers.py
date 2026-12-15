@@ -656,9 +656,10 @@ def unit_keys(repo: Path, target: str, mode: str) -> dict[str, str]:
 # another unit's code through a SEAM: the front's split form of a seam module (tools/ops/capi_units.json
 # front.overlay, staged over the original for EVERY library) calls `split_unit_seam(SPLIT_UNIT_<NAME>, ...)`, so the
 # caller's staged closure holds the split form and never the callee's source. capi_split.verify_keys keys a unit by
-# its own closure, the front's, and the units its verify table's CLASSES reach; a STACK UNIT (linalg, nnrt, prep, nbr:
-# no member family, no rows, so no class and no lane of its own) is reached by no class. So an edit inside a stack
-# unit (a GEMM of x_decomp, the neural runtime) moved only that unit's key: every caller's verify row was carried at
+# its own closure, the front's, and the units its verify table's CLASSES reach; a STACK UNIT (linalg, nnrt, nnseq,
+# nnkern, nntrain, prep, nbr: no member family, no rows, so no class and no lane of its own) is reached by no class. So
+# an edit inside a stack unit (a GEMM of x_decomp, the neural runtime) moved only that unit's key: every caller's verify
+# row was carried at
 # its old key (main), and the affected tier's verify scope was the stack unit alone, which holds no lane (zero lanes,
 # recorded failed). The planning tools now take each unit's REACH: the units whose code its lanes can run, read from
 # the staged closures, and a verify row's key holds the keys of its reach (verdict_table.compute_keys) and the
@@ -676,10 +677,10 @@ _SPLIT_FAMILY_CALL = re.compile(r"\bsplit_unit_of_family\(\s*MEMBER_FAMILY_([A-Z
 
 
 def classless_units(m: dict) -> set[str]:
-    """The units that hold no member family (no class): the STACK units (no family and no rows: linalg, nnrt, prep,
-    nbr) and the function-only units (metricsfn, recipe, evidence, formats). The front never calls one of them to
-    serve a class, so any lane may run its code. (Audit w80a-tools: replaces the lane's `stack_units`, which only the
-    front's rule read.)"""
+    """The units that hold no member family (no class): the STACK units (no family and no rows: linalg, nnrt, nnseq,
+    nnkern, nntrain, prep, nbr) and the function-only units (metricsfn, recipe, evidence, formats). The front never
+    calls one of them to serve a class, so any lane may run its code. (Audit w80a-tools: replaces the lane's
+    `stack_units`, which only the front's rule read.)"""
     return {u["unit"] for u in m.get("units", []) if not u.get("families")}
 
 

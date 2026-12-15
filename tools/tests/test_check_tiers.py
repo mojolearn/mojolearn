@@ -424,19 +424,23 @@ def test_a_stack_units_edit_reaches_the_units_whose_code_calls_it_through_a_seam
 
 
 def test_the_real_maps_stack_units_are_called_through_their_split_forms():
-    """The checkout's map: the four stack units and four function-only units hold no class, and the linalg stack's
-    split form calls linalg (audit w60a)."""
+    """The checkout's map: the seven stack units and four function-only units hold no class, and the linalg stack's
+    split form calls linalg (audit w60a); the neural entries' split form calls the four neural stack units (nnrt cut
+    into nnrt, nnseq, nnkern and nntrain, 2026-12-15), and the byte-LM schedule's calls nntrain."""
     import capi_split
     m = capi_split.load_map()
-    assert tiers.classless_units(m) == {"linalg", "nnrt", "prep", "nbr",
+    assert tiers.classless_units(m) == {"linalg", "nnrt", "nnseq", "nnkern", "nntrain", "prep", "nbr",
                                         "metricsfn", "recipe", "evidence", "formats"}
     callees = tiers.seam_callees(m)
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
+    assert callees["autograd/seam_nnrt_entries.mojo"] == {"nnrt", "nnseq", "nnkern", "nntrain"}
+    assert callees["training/seam_byte_schedule.mojo"] == {"nntrain"}
+    assert callees["autograd/seam_nnrt_scvi.mojo"] == {"nnrt"} and callees["autograd/seam_nnrt_source.mojo"] == {"nnrt"}
     # audit w80a-tools: the calls by a named family (split_unit_of_family(MEMBER_FAMILY_<NAME>)) are edges too
     assert callees["core/seam_door_family.mojo"] == {"cluster", "prepsel", "nnlayer"}
     # and the front's score calls a function-only unit, classless: every unit's lanes may run it
     assert callees["core/seam_metrics.mojo"] == {"metricsfn"} and "metricsfn" in tiers.classless_units(m)
-    for stack in ("linalg", "nnrt", "prep", "nbr"):
+    for stack in ("linalg", "nnrt", "nnseq", "nnkern", "nntrain", "prep", "nbr"):
         assert any(stack in units for units in callees.values()), stack
 
 

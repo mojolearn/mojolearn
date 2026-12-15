@@ -601,8 +601,9 @@ def verify_unit_names() -> List[String]:
 
 def _unit_tables(units: List[String]) raises -> List[Bool]:
     """Per table: whether `units` names its unit; a name that is no unit of the library refused in words, naming the
-    units (lane verify-parts). A library unit with no verify table (a stack unit: nnrt, linalg, prep, nbr; no family
-    and no function table, so no lane) selects no lane (lane w60-verify-units, 2026-12-13: box job cpc1-0003, the
+    units (lane verify-parts). A library unit with no verify table (a stack unit: nnrt, nnseq, nnkern, nntrain, linalg,
+    prep, nbr; no family and no function table, so no lane) selects no lane (lane w60-verify-units, 2026-12-13: box
+    job cpc1-0003, the
     C smoke and the Lean adapter pass the job's rebuilt library units, stack units included, and were refused "no unit
     named 'linalg'"). Once per selection."""
     var known = verify_unit_names()
