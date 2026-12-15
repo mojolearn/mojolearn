@@ -145,8 +145,8 @@ def archive_one(wheel, out, mojo_package=None):
     closure, libMojolearnMath, libmojolearn_select and its program mojolearn_select, columns.json, units.json) with the
     EXACT bytes the wheel holds, read from the wheel, under mojolearn-<version>/lib/; the wheel's licence files;
     VERSION; for the core archive the C headers under include/, the C++ adapter (cpp_files: its headers under
-    include/mojolearn/, its CMake package under lib/cmake/mojolearn/) and MOJO_PACKAGE (the file MOJO_PACKAGE, when
-    given) under lib/mojo/; then SHA256SUMS (a vendor's: SHA256SUMS-<vendor>, so a vendor archive unpacked over the core
+    include/mojolearn/, its CMake package under lib/cmake/mojolearn/) and the Mojo package (MOJO_PACKAGE, when given)
+    under lib/mojo/; then SHA256SUMS (a vendor's: SHA256SUMS-<vendor>, so a vendor archive unpacked over the core
     one keeps both) naming every other member. Deterministic: members in a fixed order, fixed time, owner and modes,
     gzip without a name or time. The libraries already look for what they load in their own directory (capi_wheel.py
     pack's `relocate`: RUNPATH $ORIGIN, LC_RPATH @loader_path and install name @rpath/<file> on macOS), so lib/ loads
