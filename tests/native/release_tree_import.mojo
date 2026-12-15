@@ -26,16 +26,16 @@ comptime TREE_RTOL = 1e-5
 comptime TREE_ATOL = 1e-6
 
 
-def _json_numbers(text: String, case: String, key: String) raises -> List[Float64]:
-    """The array `key` of the object `case` of cases.json (the generator's indent-2 form: one number or null a line),
+def _json_numbers(text: String, lib: String, key: String) raises -> List[Float64]:
+    """The array `key` of the object `lib` of cases.json (the generator's indent-2 form: one number or null a line),
     null read as NaN. Refused in words when the case or the key is not there."""
-    var at = text.find("\"" + case + "\": {")
-    require(at >= 0, String(TREE_CASES) + " has no case " + case)
+    var at = text.find("\"" + lib + "\": {")
+    require(at >= 0, String(TREE_CASES) + " has no case " + lib)
     var start = text.find("\"" + key + "\": [", at)
-    require(start >= 0, String(TREE_CASES) + " case " + case + " has no " + key)
+    require(start >= 0, String(TREE_CASES) + " case " + lib + " has no " + key)
     start = text.find("[", start) + 1
     var end = text.find("]", start)
-    require(end > start, String(TREE_CASES) + " case " + case + ": " + key + " is not closed")
+    require(end > start, String(TREE_CASES) + " case " + lib + ": " + key + " is not closed")
     var body = String(text[byte=start:end])
     var parts = body.split(",")
     var out = List[Float64]()
@@ -50,24 +50,24 @@ def _json_numbers(text: String, case: String, key: String) raises -> List[Float6
     return out^
 
 
-def _json_text(text: String, case: String, key: String) raises -> String:
-    """The string value `key` of the object `case` of cases.json."""
-    var at = text.find("\"" + case + "\": {")
-    require(at >= 0, String(TREE_CASES) + " has no case " + case)
+def _json_text(text: String, lib: String, key: String) raises -> String:
+    """The string value `key` of the object `lib` of cases.json."""
+    var at = text.find("\"" + lib + "\": {")
+    require(at >= 0, String(TREE_CASES) + " has no case " + lib)
     var start = text.find("\"" + key + "\": \"", at)
-    require(start >= 0, String(TREE_CASES) + " case " + case + " has no " + key)
+    require(start >= 0, String(TREE_CASES) + " case " + lib + " has no " + key)
     start += key.byte_length() + 5
     var end = text.find("\"", start)
     return String(text[byte=start:end])
 
 
-def check_upstream_model(case: String) raises:
+def check_upstream_model(lib: String) raises:
     """One upstream library's model (module note)."""
     var text = read_text(String(TREE_CASES))
-    var inputs = _json_numbers(text, case, String("inputs"))
-    var expected = _json_numbers(text, case, String("raw_margin"))
-    require(len(inputs) == 6 and len(expected) == 6, case + ": cases.json does not hold six inputs and six margins")
-    var path = String(TREE_FIXTURES) + "/" + _json_text(text, case, String("model"))
+    var inputs = _json_numbers(text, lib, String("inputs"))
+    var expected = _json_numbers(text, lib, String("raw_margin"))
+    require(len(inputs) == 6 and len(expected) == 6, lib + ": cases.json does not hold six inputs and six margins")
+    var path = String(TREE_FIXTURES) + "/" + _json_text(text, lib, String("model"))
     _ = read_text(path)  # absent: refused in words (red, never skipped)
     var x = List[Float32](capacity=6)
     for i in range(6):  # small-loop(six inputs, one feature)
@@ -77,20 +77,20 @@ def check_upstream_model(case: String) raises:
     var m = pb_new(String("ImportedTreeModel"), kw)
     try:
         var fmt = pb_attr_texts(m, String("format_"))
-        require(len(fmt) == 1 and fmt[0] == case, case + ": the model was identified as "
+        require(len(fmt) == 1 and fmt[0] == lib, lib + ": themodel was identified as "
                 + (fmt[0].copy() if len(fmt) > 0 else String("nothing")))
         var margin_kw = Kw()
         margin_kw.put_bool(String("output_margin"), True)
         var answer = pb_call_kw(m, String("predict"), x, 6, 1, margin_kw)
-        require(len(answer) > 0, case + ": predict answered nothing")
-        require(answer[0].dtype == MEMBER_F32, case + ": the margins are not float32 (dtype word "
+        require(len(answer) > 0, lib + ": predict answered nothing")
+        require(answer[0].dtype == MEMBER_F32, lib + ": themargins are not float32 (dtype word "
                 + String(answer[0].dtype) + ")")
         var got = f64s(answer[0])
-        require(len(got) == 6, case + ": predict answered " + String(len(got)) + " margins, not 6")
+        require(len(got) == 6, lib + ": predict answered " + String(len(got)) + " margins, not 6")
         for i in range(6):  # small-loop(six margins)
-            require(not isnan(got[i]), case + ": margin " + String(i) + " is NaN")
+            require(not isnan(got[i]), lib + ": margin " + String(i) + " is NaN")
             var bound = TREE_ATOL + TREE_RTOL * abs(expected[i])
-            require(abs(got[i] - expected[i]) <= bound, case + ": margin " + String(i) + " (input "
+            require(abs(got[i] - expected[i]) <= bound, lib + ": margin " + String(i) + " (input "
                     + String(inputs[i]) + ") is " + String(got[i]) + ", the upstream library predicted "
                     + String(expected[i]))
     finally:
