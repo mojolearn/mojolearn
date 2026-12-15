@@ -9652,28 +9652,57 @@ def _forward_function(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int
 # 2026-12-14), the bodies the forms test's stand-in library calls too
 
 
+#| /* Field `name` of a result: *rows, *cols (0: a vector), *dtype; copied into dst (dst_bytes long; dst_dtype -1 as
+#|  * stored, else the dtype wanted, or-ed with MOJOLEARN_LAYOUT_COLUMN_MAJOR) when dst != NULL; a buffer too short is
+#|  * refused, nothing written. A field of rank above 2 answers its row-major flat view (rows = its first extent); read
+#|  * with MOJOLEARN_LAYOUT_COLUMN_MAJOR in dst_dtype it is written in COLUMN-MAJOR (Fortran) order, the first axis
+#|  * fastest (lane thin2-core: MATLAB's and Julia's N-d order; was refused). ABI 10
+#|  * (decision (a)): a TEXT field (*dtype MOJOLEARN_DTYPE_TEXT; get_feature_names_out's names) is *rows NUL-ended UTF-8
+#|  * values back to back and *cols its BYTE count: dst_bytes >= *cols, copied as stored (dst_dtype -1 or TEXT).
+#|  * ABI 15 (lane parity-api): a ZERO-WIDTH field (rows x 0: MOJOLEARN_COLS_ZERO_WIDTH above) answers *rows its rows,
+#|  * *cols MOJOLEARN_COLS_ZERO_WIDTH (never 0, which is a vector) and copies nothing; mojolearn_result_shape answers
+#|  * rank 2 and extents (rows, 0). */
+#| int64_t mojolearn_result_get(int64_t result, const char *name, void *dst, int64_t dst_bytes, int64_t dst_dtype,
+#|                              int64_t *rows, int64_t *cols, int64_t *dtype);
 @export
 def mojolearn_result_get(result: Int, name: Int, dst: Int, dst_bytes: Int, dst_dtype: Int, rows: Int, cols: Int,
                          dtype: Int) abi("C") -> Int:
     return result_c_get(result, name, dst, dst_bytes, dst_dtype, rows, cols, dtype)
 
 
+#| /* Field `name`'s rank (0 .. 8) and its extents into shape[0 .. 7] (the unused ones 0). */
+#| int64_t mojolearn_result_shape(int64_t result, const char *name, int64_t *rank, int64_t *shape);
 @export
 def mojolearn_result_shape(result: Int, name: Int, rank: Int, shape: Int) abi("C") -> Int:
     """A result field's rank (0 .. 8) and its extents into shape[0 .. 7] (capi/result_c.mojo `result_c_shape`)."""
     return result_c_shape(result, name, rank, shape)
 
 
+#| /* The number of fields, and field `index`'s name. ABI 15 (lane adapters-thin, rows 13-15): the PUBLIC fields only, in
+#|  * their order: a field whose name starts with '@' (the core's form words: "@form", "@handles", "@names", "@nesting",
+#|  * "@nesting_forms", "@nesting_counts") and the notices' "notices" / "notice_categories" are left out of the count and
+#|  * the names (each still read by name: mojolearn_result_get / _shape; the notices by mojolearn_result_notice). No
+#|  * adapter filters a field name. */
+#| int64_t mojolearn_result_count(int64_t result, int64_t *count);
 @export
 def mojolearn_result_count(result: Int, count: Int) abi("C") -> Int:
     return result_c_count(result, count)
 
 
+#| int64_t mojolearn_result_name(int64_t result, int64_t index, char *buf, int64_t cap, int64_t *length);
 @export
 def mojolearn_result_name(result: Int, index: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
     return result_c_name(result, index, buf, cap, length)
 
 
+#| /* ABI 15 (thin-core audit of lane adapters-thin, its remainder 4; same bump, no signature changed): A C-ORDER COPY OF A
+#|  * DESCRIBED ARRAY. The elements of the array `src` describes (data, dtype, rank 0 .. 8, extents, byte strides of any
+#|  * sign) written to `dst` in C order, each element's bytes as stored (no conversion, no byte swap), the rows split
+#|  * across the host's cores (core/array_contiguous.mojo). `dst_bytes` must hold the element count times the element size
+#|  * of the dtype; a shorter dst, a NULL src / data / dst, a dtype with no element size or a rank outside 0 .. 8 is
+#|  * refused in words and nothing is written. A language's own array type made from a column-major, strided or read-only
+#|  * buffer (the Python Array.from_buffer without NumPy) calls it; no adapter walks strides. Any thread. */
+#| int64_t mojolearn_array_contiguous(const mojolearn_strided *src, void *dst, int64_t dst_bytes);
 @export
 def mojolearn_array_contiguous(src: Int, dst: Int, dst_bytes: Int) abi("C") -> Int:
     """ABI 15 (thin-core audit; adapters-thin remainder 4): the array `src` describes (a `mojolearn_strided`) copied
@@ -9693,6 +9722,7 @@ def mojolearn_array_contiguous(src: Int, dst: Int, dst_bytes: Int) abi("C") -> I
 # existing call: a caller that never asks pays nothing.
 
 
+#| int64_t mojolearn_dlpack_describe(const void *managed, int64_t flags, int64_t *descriptor, int64_t *info);
 @export
 def mojolearn_dlpack_describe(managed: Int, flags: Int, descriptor: Int, info: Int) abi("C") -> Int:
     """A DLPack tensor described into the 22 words every array path reads (core/dlpack_in.mojo `dlpack_describe`):
@@ -9705,6 +9735,7 @@ def mojolearn_dlpack_describe(managed: Int, flags: Int, descriptor: Int, info: I
         return _refused(String(error))
 
 
+#| int64_t mojolearn_dlpack_free(void *managed, int64_t flags);
 @export
 def mojolearn_dlpack_free(managed: Int, flags: Int) abi("C") -> Int:
     """The tensor's deleter, called once (core/dlpack_in.mojo `dlpack_free`); the caller calls this exactly once."""
@@ -9712,6 +9743,7 @@ def mojolearn_dlpack_free(managed: Int, flags: Int) abi("C") -> Int:
     return CAPI_OK
 
 
+#| int64_t mojolearn_arrow_release(void *array, void *schema);
 @export
 def mojolearn_arrow_release(array: Int, schema: Int) abi("C") -> Int:
     """An ArrowArray's and an ArrowSchema's release callbacks, each called when set (a released struct's release is
@@ -9720,6 +9752,7 @@ def mojolearn_arrow_release(array: Int, schema: Int) abi("C") -> Int:
     return CAPI_OK
 
 
+#| int64_t mojolearn_result_dlpack(int64_t result, const char *name, int64_t flags, int64_t *managed);
 @export
 def mojolearn_result_dlpack(result: Int, name: Int, flags: Int, managed: Int) abi("C") -> Int:
     """RESULT field `name` handed out as a DLPack managed tensor over its own bytes (*managed; versioned with
@@ -9734,6 +9767,7 @@ def mojolearn_result_dlpack(result: Int, name: Int, flags: Int, managed: Int) ab
         return _refused(String(error))
 
 
+#| int64_t mojolearn_result_arrow(int64_t result, const char *name, void *array, void *schema);
 @export
 def mojolearn_result_arrow(result: Int, name: Int, array: Int, schema: Int) abi("C") -> Int:
     """RESULT field `name` written into the caller's ArrowArray and ArrowSchema over its own bytes (no copy); the
@@ -9747,6 +9781,8 @@ def mojolearn_result_arrow(result: Int, name: Int, array: Int, schema: Int) abi(
         return _refused(String(error))
 
 
+#| int64_t mojolearn_dlpack_lend(const mojolearn_strided *descriptor, int64_t flags, void *release, void *context,
+#|                               int64_t *managed);
 @export
 def mojolearn_dlpack_lend(descriptor: Int, flags: Int, release: Int, context: Int, managed: Int) abi("C") -> Int:
     """The caller's array (a `mojolearn_strided`) handed out as a DLPack managed tensor over its own bytes (*managed);
@@ -9760,6 +9796,8 @@ def mojolearn_dlpack_lend(descriptor: Int, flags: Int, release: Int, context: In
         return _refused(String(error))
 
 
+#| int64_t mojolearn_arrow_lend(const mojolearn_strided *descriptor, void *release, void *context, void *array,
+#|                              void *schema);
 @export
 def mojolearn_arrow_lend(descriptor: Int, release: Int, context: Int, array: Int, schema: Int) abi("C") -> Int:
     """The caller's array (a `mojolearn_strided`) written into an ArrowArray and an ArrowSchema over its own bytes;
@@ -9771,12 +9809,26 @@ def mojolearn_arrow_lend(descriptor: Int, release: Int, context: Int, array: Int
         return _refused(String(error))
 
 
+#| /* ABI 15 (lane adapters-thin, rows 11-15): THE FORM OF A RESULT, one call: form[4] = (MOJOLEARN_RESULT_FORM_*: the form
+#|  * the core wrote in "@form", else MOJOLEARN_RESULT_FORM_VALUE for exactly one public field of a RESULT that is not
+#|  * nested (a nested RESULT of one field, a container of one item, is _FIELDS: its structure stands) and _FIELDS otherwise;
+#|  * the public field count (mojolearn_result_count's); 1 when the RESULT is NESTED (it holds "@nesting": read the three
+#|  * nesting fields by name and build the value by the grammar beside MOJOLEARN_NESTING_LIST), else 0; the bytes of the
+#|  * public field names, each NUL-ended: the `names` buffer mojolearn_result_fields fills (audit adopt-py; was 0 reserved)).
+#|  * VALUE: the answer is the one field itself (rank 0 a number, a rank-0 TEXT one string, MOJOLEARN_DTYPE_NONE the
+#|  * language's none / absent, else an array); FIELDS: a mapping of the public fields by name (dotted names nested by the
+#|  * grammar); STATE / STATES / NAMED_STATES: as mojolearn_estimator_result says; CSR: a sparse matrix. A dynamic
+#|  * language answers the form; a typed wrapper whose return type is fixed reads its fields by name. Any thread; one read
+#|  * of the RESULT's few names (no copy). */
+#| int64_t mojolearn_result_form(int64_t result, int64_t *form);
 @export
 def mojolearn_result_form(result: Int, form: Int) abi("C") -> Int:
     """ABI 15: THE FORM OF A RESULT, form[4] (capi/result_c.mojo `result_c_form`)."""
     return result_c_form(result, form)
 
 
+#| int64_t mojolearn_result_fields(int64_t result, int64_t *words, int64_t n_fields, char *names, int64_t names_cap,
+#|                                 int64_t *names_length);
 @export
 def mojolearn_result_fields(result: Int, words: Int, n_fields: Int, names: Int, names_cap: Int,
                             names_length: Int) abi("C") -> Int:
@@ -9784,6 +9836,8 @@ def mojolearn_result_fields(result: Int, words: Int, n_fields: Int, names: Int, 
     return result_c_fields(result, words, n_fields, names, names_cap, names_length)
 
 
+#| int64_t mojolearn_result_read(int64_t result, int64_t *form, int64_t *words, int64_t n_fields, char *names,
+#|                               int64_t names_cap);
 @export
 def mojolearn_result_read(result: Int, form: Int, words: Int, n_fields: Int, names: Int, names_cap: Int) abi("C") -> Int:
     """A WHOLE RESULT IN ONE CALL (capi/result_c.mojo `result_c_read`)."""
@@ -9799,6 +9853,15 @@ def _minted_read(rc: Int, result: Int, form: Int, words: Int, n_fields: Int, nam
     return mojolearn_result_read(handle, form, words, n_fields, names, names_cap)
 
 
+#| /* ABI 15 (lane fields-form, 2026-12-11; same bump, additions): AN ANSWER AND ITS READ IN ONE CALL, for the two reads
+#|  * whose answer is a small RESULT on every attribute or parameter read: mojolearn_estimator_present (an attribute's
+#|  * whole answer) and mojolearn_estimator_get_params, each followed by mojolearn_result_read of the RESULT it wrote, so
+#|  * a param attribute, a text attribute or get_params of a few parameters is ONE C call. Arguments: the entry's, then
+#|  * mojolearn_result_read's (form NULL refused). A refused answer writes *result 0 and returns its refusal (nothing
+#|  * read); an answer written: *result holds the RESULT (the caller frees it, also when the read's capacity was short:
+#|  * form[6] 0, call mojolearn_result_read once more). Thread rules: the entry's. */
+#| int64_t mojolearn_estimator_present_read(int64_t state, const char *name, int64_t *result, int64_t *form,
+#|                                          int64_t *words, int64_t n_fields, char *names, int64_t names_cap);
 @export
 def mojolearn_estimator_present_read(state: Int, name: Int, result: Int, form: Int, words: Int, n_fields: Int,
                                      names: Int, names_cap: Int) abi("C") -> Int:
@@ -9810,6 +9873,8 @@ def mojolearn_estimator_present_read(state: Int, name: Int, result: Int, form: I
                         names_cap)
 
 
+#| int64_t mojolearn_estimator_get_params_read(int64_t state, int64_t deep, int64_t *result, int64_t *form,
+#|                                             int64_t *words, int64_t n_fields, char *names, int64_t names_cap);
 @export
 def mojolearn_estimator_get_params_read(state: Int, deep: Int, result: Int, form: Int, words: Int, n_fields: Int,
                                         names: Int, names_cap: Int) abi("C") -> Int:
@@ -9821,6 +9886,17 @@ def mojolearn_estimator_get_params_read(state: Int, deep: Int, result: Int, form
                         names_cap)
 
 
+#| /* ABI 11 (THE ONE LIST row 2, audit-p3-f1b): the WARNINGS a RESULT carries (a function call's, a method's), in the
+#|  * order Python raises them: notice `index` (0, 1, ...) into buf (UTF-8 with its NUL; the text buffer protocol: *length
+#|  * first, always; a buffer too short refused, nothing written; buf NULL asks the length) and *category
+#|  * (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3 UndefinedMetricWarning;
+#|  * the full list in mojolearn_estimators.h).
+#|  * PAST THE END (index >= the notice count, or a RESULT with no warning) answers *category -1 and *length 0 and returns
+#|  * 0: an adapter reads 0, 1, ... until *category is -1 and raises each as its language's warning. A negative index is
+#|  * refused. It reads the RESULT's fields "notices" (TEXT, one value per warning) and "notice_categories" (int64); no
+#|  * other field may carry those names. category, length may be NULL. A read: any thread (RESULT HANDLES). */
+#| int64_t mojolearn_result_notice(int64_t result, int64_t index, int64_t *category, char *buf, int64_t cap,
+#|                                 int64_t *length);
 @export
 def mojolearn_result_notice(result: Int, index: Int, category: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
     """ABI 11 (THE ONE LIST row 2, audit-p3-f1b): warning `index` of a RESULT, read from its reserved fields "notices" /
@@ -9831,6 +9907,8 @@ def mojolearn_result_notice(result: Int, index: Int, category: Int, buf: Int, ca
     return result_c_notice(result, index, category, buf, cap, length)
 
 
+#| /* Free a result; 0 and a result already freed are nothing to free (a freed handle is refused by every read). */
+#| int64_t mojolearn_result_free(int64_t result);
 @export
 def mojolearn_result_free(result: Int) abi("C") -> Int:
     # lane wiring-core (parity-wiring's W6 defect): the folds splitters the result owned go with it, exactly once (the
@@ -9847,12 +9925,18 @@ def mojolearn_result_free(result: Int) abi("C") -> Int:
 # nothing (no existing entry reads these).
 
 
+#| /* The number of lanes (estimator lanes 0 .. e - 1 first, then function lanes). */
+#| int64_t mojolearn_verify_count(void);
 @export
 def mojolearn_verify_count() abi("C") -> Int:
     """The number of verify lanes of this library (estimator lanes first, then function lanes)."""
     return verify_lane_count()
 
 
+#| /* Lane `lane`'s name (an estimator's class name, a function's path) by the text buffer protocol (*length first; buf NULL
+#|  * asks the length; a short buffer refused, nothing written) and its MOJOLEARN_VERIFY_KIND_* into *kind. A lane outside
+#|  * 0 .. count - 1 is refused (return 2). buf, length, kind may be NULL. */
+#| int64_t mojolearn_verify_name(int64_t lane, char *buf, int64_t cap, int64_t *length, int64_t *kind);
 @export
 def mojolearn_verify_name(lane: Int, buf: Int, cap: Int, length: Int, kind: Int) abi("C") -> Int:
     """Lane `lane`'s name (an estimator's class name, a function's path) by the text buffer protocol (*length first;
@@ -9868,6 +9952,8 @@ def mojolearn_verify_name(lane: Int, buf: Int, cap: Int, length: Int, kind: Int)
         return _arguments_as_raised(String(error))
 
 
+#| /* The lane named `name` into *lane; an unknown name is refused in words (return 1). name, lane may NOT be NULL. */
+#| int64_t mojolearn_verify_find(const char *name, int64_t *lane);
 @export
 def mojolearn_verify_find(name: Int, lane: Int) abi("C") -> Int:
     """The lane named `name` into *lane; an unknown name refused in words (return 1)."""
@@ -9880,6 +9966,23 @@ def mojolearn_verify_find(name: Int, lane: Int) abi("C") -> Int:
         return _refused(String(error))
 
 
+#| /* RUN THE VERIFY: lane `lane` (MOJOLEARN_VERIFY_ALL: every lane) with `flags` 0, MOJOLEARN_VERIFY_FLAG_TAMPER or
+#|  * MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER. The
+#|  * report into *result, a RESULT handle (free it with mojolearn_result_free), ONE ROW PER LANE RUN, in lane order:
+#|  *   "lane"      TEXT   the lane's name
+#|  *   "kind"      int64  MOJOLEARN_VERIFY_KIND_*
+#|  *   "outcome"   int64  MOJOLEARN_VERIFY_OUTCOME_*: MATCHED (the reference), DIFFERS (a FAIL), OWED (no reference yet),
+#|  *                      REFUSED (the lane did not reach a digest: a FAIL, its words in "text"), NOT_ON_COLUMN (kernels on
+#|  *                      a GPU column only, and this is the CPU)
+#|  *   "digest"    TEXT   the digest the lane got ("" none)
+#|  *   "expected"  TEXT   the reference ("" OWED; under a tamper with no reference, this run's untampered digest)
+#|  *   "text"      TEXT   the refusal's or the note's words ("" none)
+#|  *   "ns"        int64  the lane's wall time in nanoseconds
+#|  *   "answer"    int64  MOJOLEARN_VERIFY_ANSWER_*: the same fit's outputs against the lane's stated expectations
+#|  *   "answer_text" TEXT the first expectation that does not hold ("" none)
+#|  * A lane's own refusal is its row (return 0); the run is refused (return 1) for a fast library, a verify table of another
+#|  * schema than the library's, a lane outside 0 .. count - 1 or another flag. result may NOT be NULL. */
+#| int64_t mojolearn_verify_run(int64_t lane, int64_t flags, int64_t *result);
 @export
 def mojolearn_verify_run(lane: Int, flags: Int, result: Int) abi("C") -> Int:
     """THE VERIFY: lane `lane` (MOJOLEARN_VERIFY_ALL: every lane, the independent lanes over the host's cores) with
@@ -9902,6 +10005,11 @@ def mojolearn_verify_run(lane: Int, flags: Int, result: Int) abi("C") -> Int:
         return _refused(String(error))
 
 
+#| /* THE COVERAGE LISTING into *result, a RESULT handle: one row per estimator and per function of the manifest:
+#|  * "name" (TEXT), "kind" (MOJOLEARN_VERIFY_KIND_*), "lane", "fixture", "digest", "reference" (int64 1 / 0: it has a verify
+#|  * lane, a conformance fixture or succeeding case, a defined digest, a recorded reference) and "why" (TEXT: why it has no
+#|  * lane; "" when it has one). result may NOT be NULL. */
+#| int64_t mojolearn_verify_coverage(int64_t *result);
 @export
 def mojolearn_verify_coverage(result: Int) abi("C") -> Int:
     """THE COVERAGE LISTING into *result, a RESULT handle: one row per estimator and function of the manifest, its
@@ -9939,6 +10047,15 @@ def mojolearn_verify_multi_gpu(out_path: Int, max_devices: Int, processes: Int, 
         return _refused(String(error))
 
 
+#| /* ABI 12: THE DIGEST OF A RESULT (core/member_digest.mojo `result_digest_hex`): 64 lowercase hex digits over the RESULT's
+#|  * fields in name order (byte order; the notice fields "notices" / "notice_categories" excepted), each its dtype word, its
+#|  * extents and its bytes, under `name` (the function's path: "metrics.r2_score"), by the format of the fitted digest
+#|  * (mojolearn_member_digest), into buf by the text buffer protocol (*length first; buf NULL asks the length; a short buffer
+#|  * refused, nothing written). The core verify's function lanes take the same digest, with the call's visible SCALAR
+#|  * outputs (handed back in `values`, not kept) as rank-0 float64 fields beside the RESULT's: for a function whose outputs
+#|  * are all arrays, or whose result is a result object (its scalars are RESULT fields), the two are one digest. name may
+#|  * NOT be NULL; length may be NULL. A read: any thread. */
+#| int64_t mojolearn_result_digest(int64_t result, const char *name, char *buf, int64_t cap, int64_t *length);
 @export
 def mojolearn_result_digest(result: Int, name: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
     """THE DIGEST OF A RESULT (core/member_digest.mojo `result_digest_hex`): 64 lowercase hex digits over its fields in
@@ -9969,6 +10086,15 @@ def mojolearn_result_digest(result: Int, name: Int, buf: Int, cap: Int, length: 
 comptime _FW_SET_ATTRIBUTE = 63
 
 
+#| /* ASSIGN A FITTED ATTRIBUTE: `rows` x `cols` dense values of `dtype` (MOJOLEARN_DTYPE_F32 / _F64 / _I32 / _I64, row-major,
+#|  * or-ed with MOJOLEARN_LAYOUT_COLUMN_MAJOR for column-major) at `src`, or `src` a mojolearn_strided descriptor with
+#|  * MOJOLEARN_LAYOUT_STRIDED in `dtype` (rows, cols then read from it); the attribute's current shape, into the fitted
+#|  * `state` (IncrementalPCA.components_, KernelPCA.eigenvectors_: the next call uses them). Only an attribute the
+#|  * manifest marks "assignable"; any other is refused in AttributeError's words, a shape in ValueError's, a dtype in
+#|  * TypeError's. The values are converted once and copied (src is not kept). estimator, attribute and src may NOT be
+#|  * NULL. */
+#| int64_t mojolearn_estimator_set_attribute(const char *estimator, int64_t state, const char *attribute, const void *src,
+#|                                           int64_t rows, int64_t cols, int64_t dtype);
 @export
 def mojolearn_estimator_set_attribute(estimator: Int, state: Int, attribute: Int, src: Int, rows: Int, cols: Int,
                                       dtype: Int) abi("C") -> Int:
@@ -10030,6 +10156,15 @@ def _thin7_column_call12(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: I
     return callee(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11)
 
 
+#| /* mojolearn_estimator_attribute_item with the item's PRESENTED SHAPE, decided by the core for every language: *rank -1
+#|  * None (*dtype MOJOLEARN_DTYPE_NONE, nothing copied), 0 one integer, else its extents in extents[0 .. 7] (the rest 0):
+#|  * the shape the manifest's "item_shapes_from" list holds for this item (a CNN's weights), else [cols] for a single-row
+#|  * item and [rows, cols] otherwise (a TEXT item's NUL-ended values as stored). The elements are copied row-major. Every
+#|  * other argument as mojolearn_estimator_attribute_item; rank and extents (8 int64) may NOT be NULL. */
+#| int64_t mojolearn_estimator_attribute_item_shaped(const char *estimator, int64_t state, const char *attribute,
+#|                                                   int64_t item, void *dst, int64_t dst_bytes, int64_t dst_dtype,
+#|                                                   int64_t *rows, int64_t *cols, int64_t *dtype, int64_t *rank,
+#|                                                   int64_t *extents);
 @export
 def mojolearn_estimator_attribute_item_shaped(estimator: Int, state: Int, attribute: Int, item: Int, dst: Int,
                                               dst_bytes: Int, dst_dtype: Int, rows: Int, cols: Int, dtype: Int,
@@ -10077,6 +10212,12 @@ def mojolearn_estimator_attribute_item_shaped(estimator: Int, state: Int, attrib
 comptime _FW_GET_PARAM_SHAPE = 61
 
 
+#| /* THE SHAPE OF get_params()[key], decided by the core for every language: *rank 0 a scalar / text / estimator, 1 a
+#|  * numbers / integers / texts value or a vector array (extents[0] its count), 2 a matrix array (extents[0..1] rows, cols;
+#|  * its elements row-major as mojolearn_estimator_get_param_items gives them); *container 1 a tuple, 2 a list for a
+#|  * sequence value (the parameter's stated type), 0 otherwise. extents holds 2 int64; no pointer may be NULL. */
+#| int64_t mojolearn_estimator_get_param_shape(int64_t state, const char *key, int64_t *rank, int64_t *extents,
+#|                                             int64_t *container);
 @export
 def mojolearn_estimator_get_param_shape(state: Int, key: Int, rank: Int, extents: Int,
                                         container: Int) abi("C") -> Int:
@@ -10178,6 +10319,17 @@ def _dict_as_tree(value: SchemaValue) -> SchemaValue:
     return tree^
 
 
+#| /* get_params()[key] OF A NESTED VALUE (a param_grid, param groups: anything given as MOJOLEARN_VALUE_TREE; its
+#|  * mojolearn_estimator_get_param kind is MOJOLEARN_VALUE_TREE), whole, in the TREE form a caller sends: *n_nodes n,
+#|  * words[0 .. 2n) the node words, doubles[0 .. n) the node numbers, the n NUL-ended texts back to back into texts_buf
+#|  * (*texts_length their bytes, NULs counted). words, doubles and texts_buf may be NULL to size first; a texts_buf
+#|  * shorter than the texts is refused and nothing is written into it. A DICT value (lane core9) is answered in the same
+#|  * form: a MOJOLEARN_TREE_DICT node of its entries, each a key node (TEXT; a whole numeric key an INT, else FLOAT) then
+#|  * its value node (TEXT for a value given as text, else FLOAT), so no adapter tells a text value from a number by NaN.
+#|  * Any other value is refused in words. */
+#| int64_t mojolearn_estimator_get_param_tree(int64_t state, const char *key, int64_t *n_nodes, int64_t *words,
+#|                                            double *doubles, char *texts_buf, int64_t texts_cap,
+#|                                            int64_t *texts_length);
 @export
 def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words: Int, doubles: Int, texts_buf: Int,
                                        texts_cap: Int, texts_length: Int) abi("C") -> Int:
