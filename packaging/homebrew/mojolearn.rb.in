@@ -48,7 +48,8 @@ class Mojolearn < Formula
         cc program.c -I#{opt_include} -L#{opt_lib} -lmojolearn_core -Wl,-rpath,#{opt_lib}
       A C++ project (CMake): find_package(mojolearn) and mojolearn::cpp, configured with
         -DCMAKE_PREFIX_PATH=#{opt_prefix}
-      A Mojo program: mojo build -I #{opt_lib}/mojo ... (src/mojo_api/LINKING.md)
+      A Mojo program (the Mojo version Mojolearn is built with):
+        mojo build -I #{opt_lib}/mojo -Xlinker -L#{opt_lib} -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker #{opt_lib} program.mojo
       #{opt_lib}/mojolearn_select #{opt_lib} names the library a GPU machine links.
       The language packages read:
         export MOJOLEARN_CAPI_DIR=#{opt_include}
