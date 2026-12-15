@@ -177,8 +177,17 @@ comptime Q_GS_SCALE = 40          # scale(outputs): RESULT `scaled`, the outputs
 comptime Q_GS_UNSCALE = 41        # unscale_(optimizer, grads): grads (INOUT) divided by the scale; finals [0] optimizer
 comptime Q_GS_STEP = 42           # step(optimizer, params, grads, max_norm=None): finals [0] max_norm [1] optimizer
 comptime Q_GS_UPDATE = 43         # update(new_scale=None): finals [0] new_scale
-comptime Q_GS_GET = 44            # get_scale / get_growth_factor / get_backoff_factor / get_growth_interval / is_enabled
-comptime Q_GS_SET = 45            # set_growth_factor / set_backoff_factor / set_growth_interval: finals [0] value [1] which
+# One query per method (the C functions find a method by its op and query: get_growth_interval and set_growth_interval
+# shared get_scale's and set_growth_factor's, so the C call ran theirs; a hidden `which` word told them apart only
+# where the caller passed it, and is gone)
+comptime Q_GS_GET = 44            # get_scale
+comptime Q_GS_SET = 45            # set_growth_factor(new_factor): finals [0] the value
+comptime Q_GS_GET_GROWTH_FACTOR = 46
+comptime Q_GS_GET_BACKOFF_FACTOR = 47
+comptime Q_GS_GET_GROWTH_INTERVAL = 48
+comptime Q_GS_IS_ENABLED = 49
+comptime Q_GS_SET_BACKOFF_FACTOR = 50   # set_backoff_factor(new_factor): finals [0] the value
+comptime Q_GS_SET_GROWTH_INTERVAL = 51  # set_growth_interval(new_interval): finals [0] the value
 # lane dist-optim (2026-12-07): the distributed optimizer
 comptime Q_STEP_ALL_REDUCE = 31   # step_all_reduce(replica_grads, max_norm=None, world_size=None): params then R*J grads
 comptime Q_JOIN = 32              # join(address, ranks, world_size, name=None, connect_timeout=60, timeout=120)
@@ -2501,31 +2510,29 @@ def _scaler_method(slot: _SlotPtr, call: _CallPtr) raises:
         amp_scaler_update(slot[].scaler, has_new, new_scale)
         return
     if query == Q_GS_GET:
-        # finals [0] which: 0 get_scale, 1 get_growth_factor, 2 get_backoff_factor, 3 get_growth_interval,
-        # 4 is_enabled
-        var which = v.integer(0, "which")
-        ref s = slot[].scaler
-        if which == 0:
-            _put_f64(call, "value", amp_scaler_scale_value(s))
-        elif which == 1:
-            _put_f64(call, "value", Float64(s.growth_factor))
-        elif which == 2:
-            _put_f64(call, "value", Float64(s.backoff_factor))
-        elif which == 3:
-            _put_i64(call, "value", s.growth_interval)
-        else:
-            _put_u8(call, "value", s.enabled)
+        _put_f64(call, "value", amp_scaler_scale_value(slot[].scaler))
         return
+    if query == Q_GS_GET_GROWTH_FACTOR:
+        _put_f64(call, "value", Float64(slot[].scaler.growth_factor))
+        return
+    if query == Q_GS_GET_BACKOFF_FACTOR:
+        _put_f64(call, "value", Float64(slot[].scaler.backoff_factor))
+        return
+    if query == Q_GS_GET_GROWTH_INTERVAL:
+        _put_i64(call, "value", slot[].scaler.growth_interval)
+        return
+    if query == Q_GS_IS_ENABLED:
+        _put_u8(call, "value", slot[].scaler.enabled)
+        return
+    # the setters: finals [0] the value (torch sets them without checks)
     if query == Q_GS_SET:
-        # finals [0] value [1] which: 1 set_growth_factor, 2 set_backoff_factor, 3 set_growth_interval (torch sets
-        # them without checks)
-        var which = v.integer(1, "which")
-        if which == 1:
-            slot[].scaler.growth_factor = Float32(v.real(0, "new_factor"))
-        elif which == 2:
-            slot[].scaler.backoff_factor = Float32(v.real(0, "new_factor"))
-        else:
-            slot[].scaler.growth_interval = v.integer(0, "new_interval")
+        slot[].scaler.growth_factor = Float32(v.real(0, "new_factor"))
+        return
+    if query == Q_GS_SET_BACKOFF_FACTOR:
+        slot[].scaler.backoff_factor = Float32(v.real(0, "new_factor"))
+        return
+    if query == Q_GS_SET_GROWTH_INTERVAL:
+        slot[].scaler.growth_interval = v.integer(0, "new_interval")
         return
     if query == Q_STATE_DICT:
         # torch: {"scale", "growth_factor", "backoff_factor", "growth_interval", "_growth_tracker"}, {} when disabled
