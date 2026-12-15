@@ -9,7 +9,18 @@
   "mcrisk.mc_american": {"note": "the flag's doc: 'c' (call) or 'p' (put) (core/schema/functions/mcrisk.json)", "values": {"flag": {"kind": "str", "text": "c"}}},
   "mcrisk.mc_barrier": {"note": "the docs of flag and barrier_type (core/schema/functions/mcrisk.json); the barrier above the spot (0.5)", "values": {"flag": {"kind": "str", "text": "c"}, "barrier_type": {"kind": "str", "text": "up-and-out"}, "barrier": {"kind": "float", "number": 1.0}}},
   "pharmacometrics.read_nmtran": {"note": "the theophylline control stream of src/checks/native_tests/nmtran_check.mojo _theo", "values": {"control_stream": {"kind": "str", "text": "$PROBLEM theophylline, one-compartment oral (lane nmtran-1 fixture)\n$INPUT ID TIME AMT=DOSE DV=CONC WT CMT MDV EVID\n$DATA theo.csv IGNORE=@ IGNORE=(ID.EQ.13)\n$SUBROUTINES ADVAN2 TRANS2\n$PK\n  TVCL = THETA(1)*(WT/70)**THETA(4)\n  TVV  = THETA(2)\n  TVKA = THETA(3)\n  CL = TVCL*EXP(ETA(1))\n  V  = TVV*EXP(ETA(2))\n  KA = TVKA*EXP(ETA(3))\n  S2 = V\n  F1 = 1\n$ERROR\n  IPRED = F\n  Y = IPRED + IPRED*EPS(1) + EPS(2)\n$THETA (0, 0.04) ; CL\n (0, 0.5)        ; V\n (0, 1.5, 10)    ; KA\n 0.75            ; WT on CL\n$OMEGA 0.1 0.1 0.5\n$SIGMA 0.01 ; proportional\n 0.1        ; additive\n$ESTIMATION METHOD=1 INTERACTION MAXEVAL=500 SIGDIGITS=3 NOABORT PRINT=5\n$COVARIANCE MATRIX=R\n$TABLE ID TIME DV PRED IPRED CWRES ETA1 ETA(2) NOPRINT ONEHEADER FILE=sdtab1\n"}}},
-  "WaveletPacket.__setitem__": {"note": "a node path of the default level (pywt: 'a' the approximation node)", "values": {"path": {"kind": "str", "text": "a"}}}
+  "WaveletPacket.__setitem__": {"note": "a node path of the default level (pywt: 'a' the approximation node)", "values": {"path": {"kind": "str", "text": "a"}}},
+  "HFConfig.get": {"note": "a key of HFConfig's verify construction {\"model_type\": \"llama\", \"hidden_size\": 8}", "values": {"key": {"kind": "str", "text": "model_type"}}},
+  "HFConfig.getitem": {"note": "a key of HFConfig's verify construction", "values": {"key": {"kind": "str", "text": "model_type"}}},
+  "HFConfig.contains": {"note": "a key of HFConfig's verify construction", "values": {"key": {"kind": "str", "text": "model_type"}}},
+  "Session.einsum": {"note": "a transpose (numpy's einsum notation)", "values": {"equation": {"kind": "str", "text": "ij->ji"}}},
+  "Session.scatter_reduce": {"note": "torch's scatter_reduce reductions: 'sum'", "values": {"reduce": {"kind": "str", "text": "sum"}}},
+  "GridSearchCV": {"note": "the smallest grid of the default estimator (Ridge): alpha over two values, as a nested value (core/member_param_tree.mojo tree_grid_entries)", "construct": {"param_grid": {"kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "alpha"}, {"kind": "list", "count": 2}, {"kind": "float", "number": 0.5}, {"kind": "float", "number": 1.0}]}}},
+  "HalvingGridSearchCV": {"note": "as GridSearchCV's", "construct": {"param_grid": {"kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "alpha"}, {"kind": "list", "count": 2}, {"kind": "float", "number": 0.5}, {"kind": "float", "number": 1.0}]}}},
+  "RandomizedSearchCV": {"note": "alpha's candidates as a list (a list is sampled uniformly)", "construct": {"param_distributions": {"kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "alpha"}, {"kind": "list", "count": 2}, {"kind": "float", "number": 0.5}, {"kind": "float", "number": 1.0}]}}},
+  "HalvingRandomSearchCV": {"note": "as RandomizedSearchCV's", "construct": {"param_distributions": {"kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "alpha"}, {"kind": "list", "count": 2}, {"kind": "float", "number": 0.5}, {"kind": "float", "number": 1.0}]}}},
+  "ParameterGrid": {"note": "one key over two values", "construct": {"param_grid": {"kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "alpha"}, {"kind": "list", "count": 2}, {"kind": "float", "number": 0.5}, {"kind": "float", "number": 1.0}]}}},
+  "ParameterSampler": {"note": "one key over two values", "construct": {"param_distributions": {"kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "alpha"}, {"kind": "list", "count": 2}, {"kind": "float", "number": 0.5}, {"kind": "float", "number": 1.0}]}}}
  },
  "functions": {
   "lm_corpus.require_vocabulary": "needs a trained tokenizer state and a model's vocabulary made by other calls (its required model and tokenizer)",
@@ -45,7 +56,13 @@
   "verify_show_paths": "runs every verify lane to show its device paths: a verify run, not a case of the replay",
   "verify_tamper_test": "runs a verify lane until a tampered run differs: a verify run, not a case of the replay"
  },
- "methods": {},
+ "methods": {
+  "ColumnTransformer.fit": "its required transformers are (name, estimator, columns) tuples: an estimator inside a nested value, which the member case form has no word for (a TREE node of kind estimator); make_column_transformer's and the hand-written cases make it in C",
+  "ColumnTransformer.transform": "as ColumnTransformer.fit: its transformers are estimators inside a nested value, which the member case form has no word for",
+  "ColumnTransformer.fit_transform": "as ColumnTransformer.fit: its transformers are estimators inside a nested value, which the member case form has no word for",
+  "ColumnTransformer.get_feature_names_out": "as ColumnTransformer.fit: its transformers are estimators inside a nested value, which the member case form has no word for",
+  "InverseRealVectorSHT.__call__": "its X is the complex spherical-harmonic coefficients, (lmax + 1) x (mmax + 1) of them as the construction decides, a shape the schema states only as [n,c]: other"
+ },
  "refused": {
   "SVC.predict_proba": "predict_proba is not available when probability=False",
   "SVC.predict_log_proba": "predict_proba is not available when probability=False",

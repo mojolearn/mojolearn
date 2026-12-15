@@ -2412,17 +2412,18 @@ def _query_column(rows):
 
 def _synth_block_array(a, rows, cols):
     """A method's required block array, stated by dtypes and rank only: rank 1 [rows], 2 [rows, cols], 3 [rows, cols,
-    1], 0 a scalar; its first plain dtype (a float one first); floats in (0, 1), integers 0 / 1. None for a list or a
-    dtype no case states."""
+    1], 4 [2, 2, 4, 4], 0 a scalar; its first plain dtype (a float one first); floats in (0, 1), integers 0 / 1. None
+    for a list or a dtype no case states."""
     if a.get("list") or a.get("python_shards"):
         return None
     dtypes = a.get("dtypes") or []
     dtype = next((d for d in ("F32", "F64", "I32", "I64", "U8") if d in dtypes), None)
     rank = a.get("rank")
     rank = rank[0] if isinstance(rank, list) and rank else (1 if rank in (None, "any") else rank)
-    if dtype is None or not _is_int(rank) or not 0 <= rank <= 3:
+    if dtype is None or not _is_int(rank) or not 0 <= rank <= 4:
         return None
-    shape = [rows, cols, 1][:rank]
+    # (rank 4: an image batch, two images of two channels of 4 x 4: a 2 x 2 pooling window or a 3 x 3 kernel fits)
+    shape = [2, 2, 4, 4] if rank == 4 else [rows, cols, 1][:rank]
     count = 1
     for e in shape:
         count *= e
@@ -2439,7 +2440,7 @@ class _NoCase(Exception):
 
 
 #: the kinds of a real reason (the summary counts listed operations by them)
-REASON_KINDS = ("file", "gpu", "processes", "callback", "state", "verify run", "alias", "other")
+REASON_KINDS = ("file", "gpu", "processes", "callback", "state", "verify run", "alias", "case word", "other")
 
 
 def _method_specs(m):
@@ -2616,8 +2617,13 @@ def _reason_kind_of(p):
         return "file"
     if "callable" in str(p.get("value", "")):
         return "callback"
+    name = str(p.get("name", "")).lower()
     if _first_kind(p.get("value")) == "tensors":
         return "state"  # (a session's tensor ids: tensors another call of the session made)
+    if name in ("address", "host", "port", "peers", "init_method"):
+        return "processes"  # (a peer group's network address: another process)
+    if name in ("state", "sd", "state_dict", "checkpoint") or (name == "key" and _first_kind(p.get("value")) == "dict"):
+        return "state"  # (what another call's state_dict / get_state / forward answered)
     return "other"
 
 
@@ -2757,34 +2763,279 @@ def _e_state(world, e):
     return {"estimator": e["name"], "construct": construct}, calls, state
 
 
-#: the keys of an E record's verify form that a member case does not state (a fill rule, a peer, files, a batch
-#: source, a fit's own output, shards, calls run before the fit, a resident scope, a state made by a call on a make)
-VERIFY_UNSTATED = ("arrays", "refs_call", "peer", "files", "fit_source", "fit_output", "shards", "calls_first",
-                   "resident")
+#: the grid params of a search or a grid specification (core/member_param_tree.mojo `tree_grid_entries`)
+GRID_PARAMS = ("param_grid", "param_distributions")
 
 
-def _verify_state(world, e, rec):
-    """The state of class `e` built from its E record's verify form (core/schema conformance_verify: the makes,
-    the lane's estimator, its fit on the lane's fixture): (case base {}, calls, state of `e`'s class: the lane's state
-    or a make of that class), or _NoCase."""
+def _tree_leaf(value):
+    """A tree node of one plain value (MOJOLEARN_VALUE_TREE's leaves), or None."""
+    if value is None:
+        return {"kind": "None"}
+    if isinstance(value, bool):
+        return {"kind": "bool", "integer": 1 if value else 0}
+    if _is_int(value):
+        return {"kind": "int", "integer": value}
+    if _is_num(value):
+        return {"kind": "float", "number": value}
+    if isinstance(value, str):
+        return {"kind": "str", "text": value}
+    return None
+
+
+def _grid_tree(grid):
+    """A verify form's grid ([{dict, key, values: [construct values]}]) as one TREE value's nodes: a dict of candidate
+    lists, or a list of such dicts (several dict indexes), as the core reads a param_grid (`tree_grid_entries`)."""
+    groups = {}
+    for g in grid or []:
+        groups.setdefault(g.get("dict", 0), []).append(g)
+    dicts = []
+    for k in sorted(groups):
+        nodes = [{"kind": "dict", "count": len(groups[k])}]
+        for g in groups[k]:
+            leaves = [_tree_leaf(c.get("value")) for c in g.get("values") or []]
+            if not leaves or any(x is None for x in leaves):
+                raise _NoCase("other", "a grid candidate is no plain value")
+            nodes += [{"kind": "str", "text": g["key"]}, {"kind": "list", "count": len(leaves)}] + leaves
+        dicts.append(nodes)
+    if len(dicts) == 1:
+        return dicts[0]
+    return [{"kind": "list", "count": len(dicts)}] + [n for d in dicts for n in d]
+
+
+def _grid_construct(world, lane, grid):
+    """The construct value giving a lane's grid to its grid param, or []."""
+    if not grid:
+        return []
+    entry = world.man.estimator(lane) or {}
+    names = {p.get("name") for p in entry.get("params") or []}
+    param = next((p for p in GRID_PARAMS if p in names), None)
+    if param is None:
+        raise _NoCase("other", "%s takes a grid by no param this generator knows" % lane)
+    return [{"param": param, "kind": "tree", "nodes": _grid_tree(grid)}]
+
+
+_EXTENT_TOKEN = re.compile(r"\s*(\d+|[A-Za-z_][A-Za-z0-9_]*|//|[-+*()])")
+
+
+def _extent(text, words):
+    """An array extent the schema states as an expression of the fill's words ("2*d_inner", "dt_rank+32"): + - * //
+    and parentheses over integers and words. _NoCase for a word the fill does not give."""
+    toks, pos, s = [], 0, str(text)
+    while pos < len(s):
+        found = _EXTENT_TOKEN.match(s, pos)
+        if found is None:
+            raise _NoCase("other", "extent %r is no expression of the fill's words" % s)
+        toks.append(found.group(1))
+        pos = found.end()
+    at = [0]
+
+    def atom():
+        t = toks[at[0]]
+        at[0] += 1
+        if t == "(":
+            v = expr()
+            at[0] += 1
+            return v
+        if t.isdigit():
+            return int(t)
+        if t not in words:
+            raise _NoCase("other", "extent %r names %s, which the fill does not give" % (s, t))
+        return int(words[t])
+
+    def term():
+        v = atom()
+        while at[0] < len(toks) and toks[at[0]] in ("*", "//"):
+            op = toks[at[0]]
+            at[0] += 1
+            w = atom()
+            v = v * w if op == "*" else v // w
+        return v
+
+    def expr():
+        v = term()
+        while at[0] < len(toks) and toks[at[0]] in ("+", "-"):
+            op = toks[at[0]]
+            at[0] += 1
+            w = term()
+            v = v + w if op == "+" else v - w
+        return v
+
+    try:
+        return expr()
+    except IndexError:
+        raise _NoCase("other", "extent %r is no whole expression" % s)
+
+
+def _fill_call(world, lane, fill, state_name):
+    """A verify form's fill ({method, fill: nn3_ramp, words}) as the call of that method with every declared array
+    filled (core/verify_run.mojo `_fill`: each array of the method's block at its schema extents over the words, an
+    optional one only when the words name it): the member case's lcg fill over the same extents (the values differ
+    from the ramp's: any finite weights are a valid state for a default-settings call)."""
+    m = _Manifest.method(world.man.estimator(lane), fill.get("method"))
+    if m is None:
+        raise _NoCase("other", "%s has no fill method %s" % (lane, fill.get("method")))
+    words = fill.get("words") or {}
+    arrays = []
+    for a in m.get("arrays") or []:
+        if a.get("optional") and not words.get(a.get("name")):
+            continue
+        extents = [_extent(x, words) for x in a.get("extents") or []]
+        if not extents:
+            raise _NoCase("other", "%s.%s's array %s states no extents" % (lane, m["name"], a.get("name")))
+        dtype = next((d for d in ("F32", "F64") if d in (a.get("dtypes") or [])), None)
+        if dtype is None:
+            raise _NoCase("other", "%s.%s's array %s is no float array" % (lane, m["name"], a.get("name")))
+        arrays.append({"key": a["name"], "dtype": dtype, "shape": extents,
+                       "fill": {"rule": "lcg", "seed": 7, "lo": -0.1, "hi": 0.1}})
+    return {"method": m["name"], "on": state_name, "arrays": arrays, "values": []}
+
+
+#: a multi-call's keys a member case states (the rest: a load, a saved file, a JSON remap, an in-out array)
+VERIFY_CALL_STATED = {"on", "method", "values", "arrays", "as", "digest", "note", "make", "keywords", "fit", "function",
+                      "tamper"}
+
+
+def _verify_calls_m(world, calls, names, lane_name, fixture):
+    """A verify form's multi-call form (nn1 W9: method calls on the lane's state or a make, make calls, function
+    calls) as member case calls; every "$name" renamed fresh. _NoCase for a call or value no member case states (a
+    load from a file, a saved model's path, a value read from an earlier call's answer as a state)."""
+    states, outputs, out = {}, {}, []
+    rows, cols = fixture.get("rows", 6), fixture.get("cols", 3)
+
+    def state_of(ref):
+        if ref == -1 or ref == "lane":
+            return lane_name
+        if _is_int(ref) and 0 <= ref < len(names):
+            return names[ref]
+        if isinstance(ref, str) and ref.startswith("make:") and ref[5:].isdigit() and int(ref[5:]) < len(names):
+            return names[int(ref[5:])]
+        if ref in states:
+            return states[ref]
+        raise _NoCase("state", "a verify call reads %s, a state an earlier call's answer holds" % ref)
+
+    for c in calls or []:
+        if not isinstance(c, dict):
+            raise _NoCase("other", "a verify call is no object")
+        extra = sorted(set(c) - VERIFY_CALL_STATED)
+        if extra:
+            kind = "file" if "load" in c or "saved" in json.dumps(c) else "other"
+            raise _NoCase(kind, "a verify call of a form no member case states (%s)" % ", ".join(extra))
+        values = []
+        for v in c.get("values") or []:
+            if "ref" in v:
+                values.append({"key": v["key"], "ref": state_of(v["ref"])})
+            elif "refs" in v:
+                values.append({"key": v["key"], "refs": [state_of(r) for r in v["refs"]]})
+            elif set(v) & {"saved", "json_dict"}:
+                raise _NoCase("file", "a verify call's value is a saved model file or an earlier answer's JSON")
+            else:
+                values.append(v)
+        arrays = []
+        for a in c.get("arrays") or []:
+            if "from" in a:
+                data = {"x": list(fixture["x"]), "y": list(fixture["y"]), "codes": [int(v) for v in fixture["y_codes"]]}
+                kind = a["from"]
+                if kind == "x":
+                    arrays.append({"key": a["key"], "dtype": "F32", "rows": rows, "cols": cols, "data": data["x"]})
+                else:
+                    arrays.append({"key": a["key"], "dtype": "F32" if kind == "y" else "I32", "rows": rows, "cols": 0,
+                                   "data": data[kind]})
+            elif "ref" in a:
+                if a["ref"] not in outputs:
+                    raise _NoCase("other", "a verify call's array reads %s, no earlier answer" % a["ref"])
+                arrays.append({"key": a["key"], "ref": "%s.%s" % (outputs[a["ref"]], a["field"])})
+            else:
+                arrays.append(_member_array(a))
+        name = world.fresh("v") if c.get("as") else ""
+        if "make" in c:
+            construct = _construct_list(c.get("keywords"))
+            if construct is None:
+                raise _NoCase("other", "a verify make's keyword is of no construct kind")
+            for v in values:
+                if "ref" in v:
+                    construct.append({"param": v["key"], "ref": v["ref"]})
+                elif "refs" in v:
+                    construct.append({"param": v["key"], "refs": v["refs"], "names": []})
+                else:
+                    item = _value_as_construct(v)
+                    if item is None:
+                        raise _NoCase("other", "a verify make's value %s is of no construct kind" % v.get("key"))
+                    construct.append(item)
+            name = name or world.fresh("v")
+            out.append({"make": {"estimator": c["make"], "construct": construct}, "as": name})
+            if c.get("fit"):
+                fitted = _e_fit(world, c["make"], c["fit"])
+                if fitted is None:
+                    raise _NoCase("other", "a verify make's fit takes a form no member case states")
+                out.append({"method": c["fit"], "on": name, "arrays": copy.deepcopy(fitted[3]),
+                            "values": list(fitted[4])})
+            if c.get("as"):
+                states[c["as"]] = name
+            continue
+        call = {"values": values, "arrays": arrays}
+        if "function" in c:
+            call["function"] = c["function"]
+        else:
+            call["method"] = c["method"]
+            call["on"] = state_of(c.get("on", -1))
+        if name:
+            call["as"] = name
+            outputs[c["as"]] = name
+        out.append(call)
+    return out
+
+
+def _value_as_construct(v):
+    """A call value ({key, kind, number | integer | text | tuple | texts | integers}) as a construct value."""
+    kind = v.get("kind")
+    field = {"int": "integer", "float": "number", "bool": "integer", "str": "text", "numbers": "tuple",
+             "texts": "texts", "integers": "integers"}.get(kind)
+    if kind == "None":
+        return {"param": v["key"], "kind": "None", "value": None}
+    if field is None or field not in v:
+        return None
+    value = v[field]
+    return {"param": v["key"], "kind": kind, "value": bool(value) if kind == "bool" else value}
+
+
+def _verify_state(world, e, rec, builder_for=None):
+    """The state of class `e` built from its E record's verify form (core/schema conformance_verify: the makes and
+    their fills, the lane's construction with its grid, its fill, its build calls, its fit on the lane's fixture, its
+    other calls): (case base {}, calls, state of `e`'s class: the lane's state or a make of that class), or _NoCase.
+    `builder_for`: a builder method (no inputs, answers self) of a lane built by calls first: its state is the build
+    before it."""
     v = rec.get("verify") if isinstance(rec, dict) else None
     if not isinstance(v, dict):
         raise _NoCase("other", "no verify form")
-    if any(v.get(k) for k in VERIFY_UNSTATED) or v.get("grid") or v.get("before_fit"):
-        raise _NoCase("other", "%s's verify form uses a form no member case states" % e["name"])
+    unstated = {"peer": ("processes", "a peer process on the network"), "files": ("file", "files in its directory"),
+                "fit_source": ("state", "a batch source made by another call"),
+                "fit_output": ("other", "a fit of its own output"), "shards": ("file", "its batch shards on disk"),
+                "resident": ("processes", "a resident scope held on the calling thread")}
+    for key, (kind, words) in unstated.items():
+        if v.get(key):
+            raise _NoCase(kind, "%s's verify form needs %s" % (e["name"], words))
+    if v.get("refs_call"):
+        raise _NoCase("state", "%s's verify form gives it a state a call on another state answers" % e["name"])
+    if v.get("before_fit"):
+        raise _NoCase("other", "%s's verify fit needs its X-less stage first" % e["name"])
     cls = world.man.made_class(e["name"])
     calls, names, found = [], [], None
     for k, mk in enumerate(v.get("makes") or []):
-        if not isinstance(mk, dict) or not mk.get("estimator") or mk.get("call_make") or mk.get("arrays") \
-                or mk.get("function"):
+        if isinstance(mk, dict) and (mk.get("call_make") or mk.get("function")):
+            raise _NoCase("state", "%s's verify make %d is a state another call answers (%s)" % (
+                e["name"], k, mk.get("function") or "a call on an earlier make"))
+        if not isinstance(mk, dict) or not mk.get("estimator"):
             raise _NoCase("other", "%s's verify make %d is no construction by name" % (e["name"], k))
         construct = _e_construct(mk.get("construct"))
         if construct is None:
-            raise _NoCase("other", "%s's verify make %d holds a value no member case states" % (e["name"], k))
+            raise _NoCase("case word", "%s's verify make %d holds a BYTES value (token byte strings), which the "
+                                       "member case form has no word for (MOJOLEARN_VALUE_BYTES)" % (e["name"], k))
         construct += _verify_refs_construct(mk.get("refs"), names)
         name = world.fresh("k")
         names.append(name)
         calls.append({"make": {"estimator": mk["estimator"], "construct": construct}, "as": name})
+        if mk.get("arrays"):
+            calls.append(_fill_call(world, mk["estimator"], mk["arrays"], name))
         if mk.get("fit"):
             fit_arrays = mk.get("fit_arrays") or (_e_fit(world, mk["estimator"]) or [None] * 4)[3]
             if fit_arrays is None:
@@ -2796,14 +3047,27 @@ def _verify_state(world, e, rec):
     lane = v.get("estimator") or e["name"]
     construct = _e_construct(v.get("construct"))
     if construct is None:
-        raise _NoCase("other", "%s's verify construction holds a value no member case states" % e["name"])
-    construct += _verify_refs_construct(v.get("refs"), names)
+        raise _NoCase("case word", "%s's verify construction holds a BYTES value (token byte strings), which the "
+                                   "member case form has no word for (MOJOLEARN_VALUE_BYTES)" % e["name"])
+    construct += _verify_refs_construct(v.get("refs"), names) + _grid_construct(world, lane, v.get("grid"))
     name = world.fresh("s")
     calls.append({"make": {"estimator": lane, "construct": construct}, "as": name})
+    if v.get("arrays"):
+        calls.append(_fill_call(world, lane, v["arrays"], name))  # (its weights, right after NEW)
     fixture_name = v.get("fixture", "shared")
-    fixture = world.fixtures.get(fixture_name)
+    fixture = world.fixtures.get(fixture_name) or world.fixtures.get("shared") or {}
     lane_state = _State(name, world.man.made_class(lane), world.man.estimator(lane), fixture, fixture_name,
                         construct=construct)
+    lane_calls = _verify_calls_m(world, v.get("calls"), names, name, fixture) if v.get("calls") else []
+    if v.get("calls_first"):
+        # (the calls build the state before its fit: Sequential's layer methods and compile; a builder method's
+        # case is the build up to its own first call, else the build less its last call, no fit)
+        if builder_for is not None and lane_state.cls == cls:
+            at = next((i for i, c in enumerate(lane_calls) if c.get("method") == builder_for),
+                      max(len(lane_calls) - 1, 0))
+            return {}, calls + lane_calls[:at], lane_state
+        calls += lane_calls
+        lane_calls = []
     if v.get("fit_method"):
         lane_entry = world.man.estimator(lane)
         fit = _Manifest.method(lane_entry, v["fit_method"]) if lane_entry else None
@@ -2815,10 +3079,15 @@ def _verify_state(world, e, rec):
         codes = any(i.get("name") == "y" and i.get("class_codes") for i in fit.get("inputs") or [])
         lane_state = _State(name, lane_state.cls, lane_state.entry, fixture, fixture_name, fit, arrays, values, codes,
                             construct)
+    calls += lane_calls
     if lane_state.cls == cls:
         found = lane_state
+    for c in calls:
+        if found is None and isinstance(c.get("make"), dict) and world.man.made_class(c["make"]["estimator"]) == cls:
+            found = _State(c["as"], cls, e, fixture, fixture_name)
     if found is None:
-        raise _NoCase("other", "%s's verify form makes no state of %s" % (e["name"], cls))
+        raise _NoCase("state", "%s's verify form reaches it only through another call's answer (a state another "
+                               "call makes)" % e["name"])
     if found.fixture is None:
         found.fixture = world.fixtures.get("shared")
     return {}, calls, found
@@ -2843,8 +3112,10 @@ def _method_candidates(world, e, m, found):
     generic state, from its verify form's state, from hand-written member cases that call it; and the first
     _NoCase met (its reason when none is made)."""
     out, reasons = [], []
-    for build, source in ((_e_state, "estimator record"), (lambda w, x: _verify_state(w, x, w.e_records.get(x["name"])),
-                                                           "verify form")):
+    builder = m.get("name") if ((m.get("output") or {}).get("form") == "self" and not m.get("inputs")
+                                and m.get("op") != "FIT") else None
+    for build, source in ((_e_state, "estimator record"),
+                          (lambda w, x: _verify_state(w, x, w.e_records.get(x["name"]), builder), "verify form")):
         try:
             base, calls, state = build(world, e)
             if m.get("op") == "FIT" and calls and calls[-1].get("method") == (state.fit or {}).get("name") \
@@ -3174,6 +3445,8 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
 
 #: the words that tell a listed reason's kind (REASON_KINDS), in this order
 REASON_WORDS = (("alias", ("its methods are",)),  # (a named constructor's methods: its class's, each with its case)
+                # (a value the member case form has no word for: the C runner would gain the word first)
+                ("case word", ("has no word for",)),
                 ("verify run", ("verify run", "verify lanes", "verify's", "a verify lane")),
                 ("file", ("file", "path", "on disk", "checkpoint", "directory", "reads the", "writes ")),
                 ("processes", ("process", "network", "peer", "worker", "thread")),
