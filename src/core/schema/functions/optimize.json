@@ -36,8 +36,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The primal solution, (n,) or (B, n)."},
-        {"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The dual solution, (m,) or (B, m) (m = 0 without A)."},
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The primal solution, (n,) or (B, n); NaN for a primal or dual infeasible or a non-convex problem, as osqp answers."},
+        {"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The dual solution, (m,) or (B, m) (m = 0 without A); NaN where x is."},
         {"name": "status", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "QPInfo's status word (osqp's: one str, or a list of B)."},
         {"name": "status_val", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "QPInfo's status code: a scalar or (B,)."},
         {"name": "iter", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Iterations: a scalar or (B,)."},
@@ -86,8 +86,8 @@
         {"name": "nit", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Iterations: a scalar or (B,)."},
         {"name": "slack", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "b_ub - A_ub x (ineqlin's residual), (m_ub,) or (B, m_ub); the method's dtype."},
         {"name": "con", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "b_eq - A_eq x (eqlin's residual), (m_eq,) or (B, m_eq); the method's dtype."},
-        {"name": "ineqlin_marginals", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "ineqlin's marginals (d fun / d b_ub); the method's dtype."},
-        {"name": "eqlin_marginals", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "eqlin's marginals (d fun / d b_eq); the method's dtype."},
+        {"name": "ineqlin_marginals", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "ineqlin's marginals (d fun / d b_ub); the method's dtype; NaN when not solved (infeasible or unbounded: scipy has no marginals there)."},
+        {"name": "eqlin_marginals", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "eqlin's marginals (d fun / d b_eq); the method's dtype; NaN when not solved."},
         {"name": "digest_", "kind": "data", "dtype": "TEXT", "entry": true, "digest": ["x", "fun", "slack", "con", "status", "success", "ineqlin_marginals", "eqlin_marginals"], "doc": "The digest of the answer (x, fun, the residuals, status, success, the marginals): 64 hex digits, as mojolearn.digest hashes a value."},
         {"name": "training_digest_", "kind": "data", "dtype": "TEXT", "entry": true, "digest": ["nit", "message"], "doc": "The digest of how the solve ran (iterations and the message): 64 hex digits."}
       ],
