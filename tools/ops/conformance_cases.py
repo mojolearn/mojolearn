@@ -824,7 +824,8 @@ def _fill(case, rule, dtype, count, key, call):
         if not _is_int(rule["seed"]) or not 1 <= rule["seed"] < LCG_M:
             case.fail("array %s's lcg seed is an integer in 1 .. %d" % (key, LCG_M - 1), call)
         n["seed"] = rule["seed"]
-        if dtype not in ("F32", "F64") and not (_is_int(rule["lo"]) and _is_int(rule["hi"]) and rule["lo"] <= rule["hi"]):
+        # (F16 is real as F32 / F64: member_cases_run.h `mc_fill_bytes` writes its values as half bits)
+        if dtype not in ("F32", "F64", "F16") and not (_is_int(rule["lo"]) and _is_int(rule["hi"]) and rule["lo"] <= rule["hi"]):
             case.fail("array %s's lcg of an integer dtype has integer lo <= hi" % key, call)
     if "values" in rule:
         if not isinstance(rule["values"], list) or not rule["values"] or not all(
