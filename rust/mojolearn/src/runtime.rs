@@ -7667,23 +7667,28 @@ fn nest(items: Vec<(String, FunctionOutput)>, nesting: &Nesting, prefix: &str) -
     out
 }
 
-/// A path segment as the key it stands for (ABI 15, header "THE KEY SEGMENTS"; audit core-forms: a segment the core
-/// writes from a CALLER'S KEY, a dict parameter's or a grid candidate's): "%T" / "%F" / "%N" Python's True / False /
-/// None, then a "%r" (a float's repr), "%i" (a negative int) or "%s" (a text that would read as a number, or empty)
-/// mark dropped, then "%2E" -> '.' and "%25" -> '%'. A segment with no '%' (every name the core writes itself, every
-/// list index) is the key as it is: no copy beyond the move.
+/// A path segment as the key it stands for, decoded by the core (header mojolearn_result_key, "THE KEY SEGMENTS"): the
+/// key's text, Python's "True" / "False" / "None" for a mark. One C call over the segment in place; a segment the
+/// decoding leaves as it is (every name the core writes itself, every list index: its length unchanged) is the key as
+/// it is, no copy beyond the move; any other is read into one buffer of its decoded length (one call more).
 fn key_segment(seg: String) -> String {
-    if !seg.contains('%') {
+    let len = seg.len() as i64;
+    let mut n: i64 = 0;
+    let at = seg.as_ptr().cast::<c_char>();
+    let rc = unsafe { sys::mojolearn_result_key(at, len, ptr::null_mut(), ptr::null_mut(), ptr::null_mut(), 0, &mut n) };
+    if rc != 0 || n == len {
         return seg;
     }
-    match seg.as_str() {
-        "%T" => return "True".to_owned(),
-        "%F" => return "False".to_owned(),
-        "%N" => return "None".to_owned(),
-        _ => {}
+    let mut buf = vec![0u8; n as usize + 1];
+    let rc = unsafe {
+        sys::mojolearn_result_key(at, len, ptr::null_mut(), ptr::null_mut(), buf.as_mut_ptr().cast::<c_char>(), n + 1,
+                                  &mut n)
+    };
+    if rc != 0 {
+        return seg;
     }
-    let body = ["%r", "%i", "%s"].iter().find_map(|m| seg.strip_prefix(*m)).unwrap_or(&seg);
-    body.replace("%2E", ".").replace("%25", "%")
+    buf.truncate(n as usize);
+    String::from_utf8(buf).unwrap_or(seg)
 }
 
 /// THE ONE NESTED READER as a value (lane adapters-thin, K1: a container attribute's RESULT, read whole): the form
