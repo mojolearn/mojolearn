@@ -2104,18 +2104,26 @@ def method_call_expects(e, m, call, labels=None):
     _params, _required, specs = _method_specs(m)
     dims = _bind(specs, call.get("arrays"))
     expects, undecided, numeric = _method_expects(m, call, dims, labels, estimator_nonfinite(e, m))
-    if (m.get("output") or {}).get("form") == "rows" and any(m.get(k) for k in X_TERMS):
+    x_shape = next((a.get("shape") for a in call.get("arrays") or []
+                    if isinstance(a, dict) and a.get("key") == "X"), None)
+    x_rank = len(x_shape) if isinstance(x_shape, list) else None
+    if (m.get("output") or {}).get("form") == "rows" and (
+            any(m.get(k) for k in X_TERMS) or (any(m.get(k) for k in X_TERMS_OFF_RANK_2) and x_rank != 2)):
         # (w315: an answer laid out in X's terms, its leading axes then one field's extents (x_field_axes: the
         # spherical transforms answer (n, nlat, nlon), rank 3 or 4, where "F32[n,c]" says rank 2), X's shape
-        # (x_lead_rows, x_any_rank) or X's rank (x_vector_*): the declared rows x cols is no statement of its shape)
+        # (x_any_rank): the declared rows x cols is no statement of its shape. 2026-12-15: an answer in X's rank
+        # (x_vector_*) or X's leading axes (x_lead_rows) is rows x cols for a rank-2 X, so its shape stays judged
+        # there; only an X of another rank, or one the call does not show, leaves it unstated)
         expects = [x if set(x) - {"of"} else dict(x, answered=True)
                    for x in ({k: v for k, v in x.items() if not (k == "shape" and x.get("of") == "")} for x in expects)]
     return expects, undecided, numeric
 
 
-#: the method marks of an answer laid out in X's terms (core/member_schema_types.mojo METHOD_X_FIELD*, capi
-#: `_x_answer_result`)
-X_TERMS = ("x_field_axes", "x_lead_rows", "x_any_rank", "x_vector_row", "x_vector_column")
+#: the method marks of an answer laid out in X's terms whatever X's rank (core/member_schema_types.mojo
+#: METHOD_X_FIELD*, capi `_x_answer_result`)
+X_TERMS = ("x_field_axes", "x_any_rank")
+#: the marks of an answer in X's rank or X's leading axes: rows x cols for a rank-2 X
+X_TERMS_OFF_RANK_2 = ("x_lead_rows", "x_vector_row", "x_vector_column")
 
 
 def _construct_list(construct):
