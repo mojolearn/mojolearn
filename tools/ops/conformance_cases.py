@@ -2359,7 +2359,10 @@ def _from_verify_form(entry, f):
     """The schema's own verify form of the function (core/schema/functions "conformance" "verify": its makes, values
     and arrays), stripped: the inputs a verify test calls it with."""
     v = entry.get("verify")
-    if not isinstance(v, dict) or "calls" in v or "{" in json.dumps(v):
+    # (a placeholder the verify fills, "{verify_dir}", is no case value. The fifth replay: the test was any "{" of the
+    # JSON text, so every verify form was refused as a source (the text of a dict starts with one) and the neuralops
+    # functions took synthesized vectors, "x must have 2 axes, got shape (6,)", beside their verify forms' inputs)
+    if not isinstance(v, dict) or "calls" in v or re.search(r"\{[A-Za-z_][A-Za-z0-9_]*\}", json.dumps(v)):
         return None
     params, required, specs = _function_specs(f)
     calls = []
