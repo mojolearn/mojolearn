@@ -266,6 +266,8 @@
   "linalg_fast.matmul_fused": "has no gemm_fused entry",
   "LanguageModelTrainer.export_gradients": "export_gradients requires an open resident session",
   "NonlinearMixedEffects.to_nmtran": "to_nmtran writes the control stream of an estimator made by NonlinearMixedEffects.from_nmtran",
+  "MoEBlock.to_device": {"contains": "has no device tensors", "column": "cpu"},
+  "Embedding.to_device": {"contains": "has no device I/O entries", "column": "cpu"},
   "CSP.inverse_transform": "X must be 2D with X[1]=4",
   "SPoC.inverse_transform": "X must be 2D with X[1]=4"
  }

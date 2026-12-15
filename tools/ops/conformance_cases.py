@@ -2764,7 +2764,10 @@ def _method_specs(m):
     """A method's parameters, the names it requires (required params, required non-descriptor inputs, required block
     arrays) and its arrays' specs (inputs X / y data, other inputs and block arrays by role)."""
     params = {p.get("name"): p for p in m.get("params") or [] if isinstance(p, dict)}
-    required = {n for n, p in params.items() if p.get("required")}
+    # (the fifth replay: a C-only keyword every adapter derives from the state itself, "c_added": "self" (the session
+    # of LayerNorm / Embedding / MoEBlock to_device), is always passed through C: required in a C call; LayerNorm's
+    # to_device without it was refused "requires session=, a mojolearn.ops.Session")
+    required = {n for n, p in params.items() if p.get("required") or p.get("c_added") == "self"}
     required |= {i.get("name") for i in m.get("inputs") or [] if not i.get("optional") and i.get("name") not in DIRECT}
     specs = {}
     for i in m.get("inputs") or []:
