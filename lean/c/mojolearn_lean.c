@@ -381,10 +381,10 @@ static int ml_file(const char *path) {
 }
 
 static const char *ml_load_error(const char *why) {
-    return ml_fail("%s. Set MOJOLEARN_LIB_DIR (the directory of libmojolearn_core), MOJOLEARN_RUNTIME_LIB_DIR (the "
-                   "directory of libKGENCompilerRTShared and libAsyncRTMojoBindings, <repo>/.pixi/envs/default/lib) and, "
-                   "to choose a column or the fast mode yourself, MOJOLEARN_LIB_NAME (mojolearn_core_<target>_<identical|fast>); "
-                   "see lean/README.md", why);
+    return ml_fail("%s. The library is opened from MOJOLEARN_LIB_DIR when set, else from " MOJOLEARN_LEAN_LIB_DIR
+                   " (found when the package was built: build again after moving the library); MOJOLEARN_RUNTIME_LIB_DIR "
+                   "names the directory of libKGENCompilerRTShared and libAsyncRTMojoBindings when not beside it, and "
+                   "MOJOLEARN_LIB_NAME (mojolearn_core_<target>_<identical|fast>) another column; see the README", why);
 }
 
 /* (the library-name pattern `ml_valid_name` and its 256-byte cap are deleted: the selector refuses a name that is no
@@ -397,7 +397,7 @@ static const char *ml_load_locked(void) {
     if (g_lib != NULL) return NULL;
     const char *explicit_name = getenv("MOJOLEARN_LIB_NAME");
     const char *libdir = getenv("MOJOLEARN_LIB_DIR");
-    if (libdir == NULL || libdir[0] == '\0') return ml_load_error("MOJOLEARN_LIB_DIR is not set");
+    if (libdir == NULL || libdir[0] == '\0') libdir = MOJOLEARN_LEAN_LIB_DIR; /* found at build: lean/lakefile.lean */
     /* WHICH LIBRARY: adapters/select/mojolearn_select.c, the one place the rule lives for every adapter (an explicit
      * MOJOLEARN_LIB_NAME wins; else the installed identical GPU library whose device is present; else the CPU
      * library; else an error), through libmojolearn_select in the library directory */
