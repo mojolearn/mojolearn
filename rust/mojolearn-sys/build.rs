@@ -126,17 +126,43 @@ fn main() {
     // formula carry the program (lib/mojolearn_select), so the core archive with the NVIDIA or AMD archive unpacked
     // into the same directory links the present GPU's identical library with nothing set. The choice is made here, when
     // the crate is built, on the building machine: a program built where no GPU is present links the CPU library.
-    // Without the selector (a hand-made directory): the name as given, else the CPU library.
+    // Without the selector (a hand-made directory): the name as given, else the CPU library, with a cargo warning.
+    // The selector failing or not running: a NAMED library is an error (the selector's text names the installed
+    // ones); the automatic choice falls back to the CPU library with a cargo warning, never an error. On AMD the
+    // program answers the CPU library unless the AMD one is named (a linked program misses the AMD process setup:
+    // adapters/select/mojolearn_select.c, THE PROGRAM FORM'S AMD RULE); what it says on stderr becomes a warning.
     let explicit = var("MOJOLEARN_LIB_NAME");
     let select = lib_dir.join("mojolearn_select");
+    let warn = |text: &str| {
+        for line in text.lines().filter(|l| !l.trim().is_empty()) {
+            println!("cargo:warning={line}");
+        }
+    };
     let lib_name = if select.is_file() {
         match Command::new(&select).arg(&lib_dir).arg(explicit.as_deref().unwrap_or("")).output() {
-            Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout).trim().to_owned(),
-            Ok(out) => fail(String::from_utf8_lossy(&out.stderr).trim()),
-            Err(e) => fail(&format!("cannot run {}: {e}", select.display())),
+            Ok(out) if out.status.success() => {
+                warn(&String::from_utf8_lossy(&out.stderr));
+                String::from_utf8_lossy(&out.stdout).trim().to_owned()
+            }
+            Ok(out) if explicit.is_some() => fail(String::from_utf8_lossy(&out.stderr).trim()),
+            Ok(out) => {
+                warn(&String::from_utf8_lossy(&out.stderr));
+                warn(&format!("mojolearn-sys: the library choice failed (above); linking the CPU library {CPU_LIBRARY}"));
+                CPU_LIBRARY.to_owned()
+            }
+            Err(e) if explicit.is_some() => fail(&format!("cannot run {}: {e}", select.display())),
+            Err(e) => {
+                warn(&format!("mojolearn-sys: cannot run {}: {e}; linking the CPU library {CPU_LIBRARY}",
+                              select.display()));
+                CPU_LIBRARY.to_owned()
+            }
         }
     } else {
-        explicit.unwrap_or_else(|| CPU_LIBRARY.to_owned())
+        explicit.unwrap_or_else(|| {
+            warn(&format!("mojolearn-sys: no library choice program (mojolearn_select) in {}; linking the CPU library \
+                           {CPU_LIBRARY}", lib_dir.display()));
+            CPU_LIBRARY.to_owned()
+        })
     };
     if library_file(&lib_dir, &format!("lib{lib_name}")).is_none() {
         fail(&format!("no lib{lib_name}.so or .dylib in {}", lib_dir.display()));
