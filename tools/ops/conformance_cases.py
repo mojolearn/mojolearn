@@ -3316,6 +3316,11 @@ def _session_tensor(world, state, name, calls, op, p=None, array=None):
 def _method_y(state, spec, fixture, rows):
     """A method's y from the fixture: its class codes for a classifier's y (class_codes / labels) and for a state with
     no fit (a splitter: codes split every way a target does, and stratify), else its targets."""
+    fitted_y = next((a for a in state.fit_arrays or [] if isinstance(a, dict) and a.get("key") == "y"), None)
+    if fitted_y is not None and (fitted_y.get("cols") or len(fitted_y.get("shape") or []) == 2):
+        # (2026-12-15: a state fitted on a y of several outputs, MultiOutputClassifier's: the method's y is the fit's
+        # own; the fixture's one column was refused "fitted on 2 outputs, score takes y of 1 columns")
+        return dict(copy.deepcopy(fitted_y), key="y")
     codes = spec.get("class_codes") or spec.get("labels") or state.fit is None
     data = [float(v) for v in fixture["y_codes"]] if codes else list(fixture["y"])
     return {"key": "y", "dtype": "F32", "rows": rows, "cols": 0, "data": data}
@@ -3326,6 +3331,16 @@ def _method_x(world, state, m, spec, fit_x, fixture, calls):
     column ("[n,1]": times, probabilities) when the fit took no X; the construction's series when the fit took its
     data from the construction; an inverse's X the state's transform of the fixture; a layer's or a block's X its
     recipe's own input of rank 3 or more (`_State.sample_x`, w316)."""
+    forward = _Manifest.method(state.entry, "forward")
+    if (m.get("input_names") or {}).get("X") in GRAD_ARRAYS and forward is not None and forward is not m \
+            and not any(c.get("method") == "forward" and c.get("on") == state.name for c in calls):
+        # (2026-12-15: an X the method names its output gradient (LayerNorm.backward's dy) is its forward's answer:
+        # the forward first, its answer by reference, as a backward's dy array is (w319); "LayerNorm.backward: call
+        # forward first" at the third replay)
+        fcall = _method_call(world, state, forward, calls)
+        fcall["as"] = world.fresh("f")
+        calls.append(fcall)
+        return {"key": "X", "ref": fcall["as"]}
     if state.sample_x is not None and m.get("op") != "INVERSE_TRANSFORM":
         return dict(copy.deepcopy(state.sample_x), key="X")
     if (m.get("input_names") or {}).get("X") in ID_ARRAYS:
@@ -3361,9 +3376,13 @@ def _method_x(world, state, m, spec, fit_x, fixture, calls):
     fitted_x = next((copy.deepcopy(a) for a in state.fit_arrays or [] if a.get("key") == "X"), None)
     x = fitted_x if fitted_x is not None and fit_x is not None and len(mine or fits or []) == len(fits or []) \
         else _fixture_x(spec, fixture)  # (the fit's own X when the method's has its form: its epochs layout too)
-    if same and x is not None:
-        return x
     transform = _Manifest.method(state.entry, "transform")
+    # (2026-12-15: an inverse always takes the transform's answer, also when its declared X has the fit's form: the
+    # fixture's rows are no transform's output, refused "rows [6..11] hold codes that name no category" (OrdinalEncoder),
+    # "Y has 3 columns, expected 1" (LabelBinarizer), "X must be 2D with X[1]=4" (CSP, SPoC))
+    inverts = m.get("op") == "INVERSE_TRANSFORM" and transform is not None and fit_x is not None
+    if same and x is not None and not inverts:
+        return x
     if m.get("op") == "INVERSE_TRANSFORM" and "%s.transform" % state.cls in world.refused:
         # (w316: the transform an inverse reads is refused by design at the defaults, Pipeline's over a classifier:
         # no answer exists to invert)
