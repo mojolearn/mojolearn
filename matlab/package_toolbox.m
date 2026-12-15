@@ -6,13 +6,17 @@ function out = package_toolbox(release_version, output, mexdir, libdirs)
 %   version  the release's version, digits and dots ('0.9.2'): the toolbox's version
 %   output   the .mltbx file to write
 %   mexdir   a directory holding <arch>/mojolearn_mex.<mexext> for every platform of libdirs, each built by real
-%            MATLAB's mex with build_mojolearn('-relocatable') against the header of the release's own native archive
-%   libdirs  {arch, lib directory; ...}: for 'glnxa64' and 'maca64', the lib/ directory of the release's core native
-%            archive of that platform, unpacked (tools/ops/native_archive.py archive; its VERSION one level up)
+%            MATLAB's mex with build_mojolearn('-relocatable') against the header of the release's own native archive,
+%            and beside it <arch>/matlab_release.txt, the release that built it (version('-release')), which must be
+%            the release running this function
+%   libdirs  {arch, lib directory; ...}: for 'glnxa64' (required) and 'maca64' (when its MEX was built), the lib/
+%            directory of the release's core native archive of that platform, unpacked (tools/ops/native_archive.py
+%            archive; its VERSION one level up). The toolbox supports exactly the platforms named here.
 %
 %   What the toolbox holds (and nothing else: no test, no build script, no C source, no other language, no history):
-%     +mojolearn/                the package, as matlab/mojolearn/+mojolearn is in the release's commit, with the two
-%                                prebuilt MEX files in +mojolearn/+internal (mojolearn_mex.mexa64, .mexmaca64)
+%     +mojolearn/                the package, as matlab/mojolearn/+mojolearn is in the release's commit, with the
+%                                prebuilt MEX file of each platform in +mojolearn/+internal (mojolearn_mex.mexa64,
+%                                .mexmaca64)
 %     lib/glnxa64/, lib/maca64/  the CPU core library of each platform with its family units, the Mojo runtime
 %                                libraries, the selector and its columns.json, byte for byte from the native archive;
 %                                the GPU libraries are left out (Metal on macOS; NVIDIA and AMD are separate archives)
@@ -29,8 +33,12 @@ function out = package_toolbox(release_version, output, mexdir, libdirs)
 %   `containers.Map` and `matlab.lang.makeValidName` (all R2017a or older). It uses no `arguments` block (R2019b) and
 %   no `dictionary` (R2022b): the same files run under GNU Octave. The MEX files decide more: a MEX file is loaded by the
 %   release that built it and later ones, not promised by earlier ones, and macOS on Apple silicon has a native MATLAB
-%   only from R2023b (mexext mexmaca64). So the toolbox's minimum is the release running this function, which is the
-%   release the workflow built the MEX files with (its input matlab_release, R2023b by default): never below R2023b.
+%   only from R2023b (mexext mexmaca64). So the toolbox's minimum is the release running this function, and every MEX
+%   file must have been built by that same release (its matlab_release.txt; refused otherwise): the workflow's input
+%   matlab_release, R2023b by default, never below R2023b.
+%
+%   macOS: the CPU libraries are linked for macOS 11.0, and the Mojo runtime they load supports macOS 15 and later
+%   (tools/ops/macos_floor.py SUPPORTED_RUNTIME_FLOOR); a toolbox cannot state a macOS minimum, so the description does.
 %
 %   THE IDENTIFIER below is written once and never changed: File Exchange and the Add-On Explorer know the toolbox,
 %   and offer its updates, by it.
@@ -51,9 +59,12 @@ here = fileparts(mfilename('fullpath'));
 repo = fileparts(here);
 output = char(output);
 mexdir = char(mexdir);
-if size(libdirs, 2) ~= 2 || ~isequal(sort(libdirs(:, 1)'), sort(PLATFORMS(:, 1)'))
-    error('mojolearn:package', 'package_toolbox: libdirs must name each of %s once', strjoin(PLATFORMS(:, 1)', ', '));
+if ~iscell(libdirs) || size(libdirs, 2) ~= 2 || ~all(ismember(libdirs(:, 1), PLATFORMS(:, 1))) ...
+        || numel(unique(libdirs(:, 1))) ~= size(libdirs, 1) || ~any(strcmp(libdirs(:, 1), 'glnxa64'))
+    error('mojolearn:package', ['package_toolbox: libdirs must name glnxa64, and maca64 or nothing else, each ' ...
+                                'once (of %s)'], strjoin(PLATFORMS(:, 1)', ', '));
 end
+carried = PLATFORMS(ismember(PLATFORMS(:, 1), libdirs(:, 1)), :);   % (in PLATFORMS' order)
 
 stage = fullfile(tempname(), 'mojolearn');
 mkdir(stage);
@@ -66,12 +77,13 @@ old = dir(fullfile(internal, 'mojolearn_mex.*'));
 for k = 1:numel(old)   % (the few build outputs a checkout may hold: .gitignore's)
     delete(fullfile(internal, old(k).name));
 end
-for p = 1:size(PLATFORMS, 1)   % (two platforms)
-    arch = PLATFORMS{p, 1};
-    built = fullfile(mexdir, arch, ['mojolearn_mex.' PLATFORMS{p, 2}]);
+for p = 1:size(carried, 1)   % (one or two platforms)
+    arch = carried{p, 1};
+    built = fullfile(mexdir, arch, ['mojolearn_mex.' carried{p, 2}]);
     if ~exist(built, 'file')
         error('mojolearn:package', 'package_toolbox: no %s MEX file (%s)', arch, built);
     end
+    check_mex_release(fullfile(mexdir, arch, 'matlab_release.txt'), arch);
     copy_or_fail(built, internal);
     libdir = char(libdirs{strcmp(libdirs(:, 1), arch), 2});
     check_version(libdir, release_version);
@@ -81,6 +93,11 @@ copy_or_fail(fullfile(repo, 'LICENSE'), stage);
 copy_or_fail(fullfile(repo, 'NOTICE'), stage);
 copy_or_fail(fullfile(here, 'mojolearn_getting_started.m'), stage);
 
+if size(carried, 1) == 2
+    where = 'Linux x86-64 and macOS 15 or later on Apple silicon';
+else
+    where = 'Linux x86-64';
+end
 opts = matlab.addons.toolbox.ToolboxOptions(stage, TOOLBOX_ID);
 opts.ToolboxName = 'Mojolearn';
 opts.ToolboxVersion = release_version;
@@ -88,8 +105,8 @@ opts.Summary = 'Machine learning that returns the same bits on CPUs and GPUs, ov
 opts.Description = sprintf(['Mojolearn''s estimators and functions from MATLAB: name-value parameters, fit, predict ' ...
     'and transform, with the core''s defaults, checks and error texts. In identical mode Mojolearn returns the same ' ...
     'bits on Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs. This toolbox carries the CPU library ' ...
-    'for Linux x86-64 and macOS on Apple silicon; for a GPU, set MOJOLEARN_LIB_DIR to the lib directory of the ' ...
-    'release''s native archives. Start with: edit mojolearn_getting_started']);
+    'for %s; for a GPU, set MOJOLEARN_LIB_DIR to the lib directory of the release''s native archives. Start ' ...
+    'with: edit mojolearn_getting_started'], where);
 opts.AuthorName = 'Andrew Hendel';
 opts.ToolboxMatlabPath = string(stage);
 opts.MinimumMatlabRelease = ['R' version('-release')];
@@ -98,12 +115,15 @@ names = fieldnames(platforms);
 for k = 1:numel(names)   % (a handful of platform flags)
     platforms.(names{k}) = false;
 end
-if ~isfield(platforms, 'Maca64')
-    error('mojolearn:package', ['package_toolbox: this MATLAB''s ToolboxOptions has no SupportedPlatforms.Maca64 ' ...
-                                '(macOS on Apple silicon): package with a later release']);
+% (the flag of each carried platform: glnxa64 -> Glnxa64, maca64 -> Maca64)
+for p = 1:size(carried, 1)   % (one or two platforms)
+    flag = [upper(carried{p, 1}(1)) carried{p, 1}(2:end)];
+    if ~isfield(platforms, flag)
+        error('mojolearn:package', ['package_toolbox: this MATLAB''s ToolboxOptions has no SupportedPlatforms.%s: ' ...
+                                    'package with a later release'], flag);
+    end
+    platforms.(flag) = true;
 end
-platforms.Glnxa64 = true;
-platforms.Maca64 = true;
 opts.SupportedPlatforms = platforms;
 opts.OutputFile = output;
 matlab.addons.toolbox.packageToolbox(opts);
@@ -112,8 +132,9 @@ info = dir(output);
 if isempty(info)
     error('mojolearn:package', 'package_toolbox: MATLAB wrote no %s', output);
 end
-fprintf('package_toolbox: %s, Mojolearn %s, MATLAB %s or later, Linux x86-64 and macOS arm64, %.1f MB\n', ...
-        output, release_version, opts.MinimumMatlabRelease, info.bytes / 1e6);
+fprintf('TOOLBOX_PLATFORMS %s\n', strjoin(carried(:, 1)', ' '));
+fprintf('package_toolbox: %s, Mojolearn %s, MATLAB %s or later, %s, %.1f MB\n', ...
+        output, release_version, opts.MinimumMatlabRelease, where, info.bytes / 1e6);
 out = output;
 end
 
@@ -121,6 +142,20 @@ function copy_or_fail(src, dst)
 [ok, msg] = copyfile(src, dst);
 if ~ok
     error('mojolearn:package', 'package_toolbox: cannot copy %s to %s: %s', src, dst, msg);
+end
+end
+
+function check_mex_release(file, arch)
+% the MEX file of ARCH was built by this MATLAB release (the toolbox's minimum: a MEX file is loaded by the release that
+% built it and later ones)
+if ~exist(file, 'file')
+    error('mojolearn:package', 'package_toolbox: the %s MEX names no MATLAB release (no %s)', arch, file);
+end
+got = strtrim(fileread(file));
+if ~strcmp(got, version('-release'))
+    error('mojolearn:package', ['package_toolbox: the %s MEX was built by MATLAB R%s and this is R%s: the toolbox''s ' ...
+                                'minimum release must be the release that built its MEX files'], arch, got, ...
+          version('-release'));
 end
 end
 
