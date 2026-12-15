@@ -203,9 +203,10 @@ if [ "$split" = 1 ]; then
     pixi run --manifest-path "$PWD/pixi.toml" python3 tools/ops/capi_split.py build --target "$target" --mode "$mode" --out-dir "$out_dir" --flags="$flags" \
         $split_args || { echo "capi_build: the split library did not build ($target $mode): $out_dir/peaks.tsv, $out_dir/logs"; exit 1; }
     # macOS: the selector's install name is @rpath/<file> from the link (as tools/ops/capi_wheel.py pack would set it)
-    # and its header has room for Homebrew's rename of it to the keg's path (ROOM FOR THE INSTALL NAMES above)
+    # and its header has room for Homebrew's rename of it to the keg's path (ROOM FOR THE INSTALL NAMES above); its
+    # minimum macOS is the set's 11.0 (THE SELECTOR'S MINIMUM MACOS, below)
     sel_flags="-shared -fPIC"
-    [ "$ext" = dylib ] && sel_flags="-dynamiclib -Wl,-install_name,@rpath/libmojolearn_select.dylib -Wl,-headerpad_max_install_names"
+    [ "$ext" = dylib ] && sel_flags="-dynamiclib -mmacosx-version-min=11.0 -Wl,-install_name,@rpath/libmojolearn_select.dylib -Wl,-headerpad_max_install_names"
     # the library choice and the columns file beside the front, as for the single library (below)
     # shellcheck disable=SC2086
     ${CC:-cc} -O2 $sel_flags -o "$out_dir/libmojolearn_select.$ext" adapters/select/mojolearn_select.c -ldl \
@@ -375,9 +376,14 @@ if [ $status = 0 ]; then
     # library build/capi now holds (tools/ops/capi_wheel.py columns); a checkout's adapters then choose as an
     # installed package does
     # macOS: the selector's install name is @rpath/<file> from the link (as tools/ops/capi_wheel.py pack would set it)
-    # and its header has room for Homebrew's rename of it to the keg's path (ROOM FOR THE INSTALL NAMES above)
+    # and its header has room for Homebrew's rename of it to the keg's path (ROOM FOR THE INSTALL NAMES above).
+    # THE SELECTOR'S MINIMUM MACOS (2026-12-15): 11.0, the one every other library of the set is linked with (the
+    # -platform_version flags above, tools/ops/host_math.py). Without it cc took the build machine's own macOS
+    # (MACOSX_DEPLOYMENT_TARGET is unset above): the laptop's Apple build of 2026-12-14 shipped libmojolearn_select.dylib
+    # with minos 26.0, the only library of the CPU set above 11.0 (its macos_floor.json), so the CPU library could not
+    # load on an older macOS.
     sel_flags="-shared -fPIC"
-    [ "$ext" = dylib ] && sel_flags="-dynamiclib -Wl,-install_name,@rpath/libmojolearn_select.dylib -Wl,-headerpad_max_install_names"
+    [ "$ext" = dylib ] && sel_flags="-dynamiclib -mmacosx-version-min=11.0 -Wl,-install_name,@rpath/libmojolearn_select.dylib -Wl,-headerpad_max_install_names"
     # shellcheck disable=SC2086
     ${CC:-cc} -O2 $sel_flags -o "build/capi/libmojolearn_select.$ext" adapters/select/mojolearn_select.c -ldl \
         || { echo "capi_build: adapters/select/mojolearn_select.c did not build"; status=1; }
