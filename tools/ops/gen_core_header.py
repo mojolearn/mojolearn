@@ -1,83 +1,87 @@
 #!/usr/bin/env python3
-"""THE CORE HEADER GENERATOR (lane w141, 2026-12-14; Andrew: "generate ... mojolearn_core.h from the schema").
+"""THE CORE HEADER GENERATOR (lane w141, 2026-12-14; Andrew: "generate ... mojolearn_core.h from the schema"; each
+public function written once, beside its Mojo definition: Andrew, 2026-12-14, "header from the Mojo source").
 
 capi/mojolearn_core.h, the flat C interface of the core library, is GENERATED (as capi/mojolearn_estimators.h and
-capi/mojolearn_functions.h are) and is never edited by hand. Its two inputs:
+capi/mojolearn_functions.h are) and is never edited by hand. Its inputs:
 
-    capi/mojolearn_core_capi.mojo     the library root, read only: every `@export def mojolearn_<name>(...) abi("C")
-                                      -> Int` gives a function's name and its arguments' names and count
-    capi/mojolearn_core_header.json   what the Mojo source cannot give: the C type of each argument (the Mojo side
-                                      takes `Int` for every pointer and integer), the constants and their documentation,
-                                      the ABI number, the order and the section titles, each function's documentation
+    capi/mojolearn_core_capi.mojo     the library root: every `@export def mojolearn_<name>(...) abi("C") -> Int` gives a
+                                      function's name and its arguments' names and count, and THE C BLOCK directly above
+                                      its `@export` gives the function's C documentation and prototype (below)
+    capi/mojolearn_core.h.in          the header's text around its functions (the opening comment, the #defines, the
+                                      structs, the section lines) and where each function goes (below)
+    capi/capi_abi.mojo                CAPI_ABI_VERSION, written as MOJOLEARN_CORE_ABI_VERSION
 
-so the header can never declare a function the library does not export, miss one it does, or disagree with it on an
-argument's count or name. (The paths are import-root-relative: the files are under src/.)
+so a function is written once (its C text beside its Mojo definition), and the header can never declare a function the
+library does not export, miss one it does, or disagree with it on an argument's count or name. (The paths are
+import-root-relative: the files are under src/.)
 
     python3 tools/ops/gen_core_header.py            write capi/mojolearn_core.h
-    python3 tools/ops/gen_core_header.py --check    rc 1 when the header on disk differs from what the inputs give, an
-                                                    exported function has no entry in the data file, the data file
-                                                    names a function that is not exported, or it breaks a rule below
+    python3 tools/ops/gen_core_header.py --check    rc 1 when the header on disk differs from what the inputs give, or an
+                                                    input breaks a rule below
 
-THE DATA FILE. Top level: "about" (lines that describe the file; not written into the header), "abi_version" (the
-interface number, written as MOJOLEARN_CORE_ABI_VERSION: tools/ops/check_capi_header.py ties it to capi/capi_abi.mojo
-CAPI_ABI_VERSION, as before) and "items", the header in order after its SPDX and GENERATED lines. Each item is one of:
+THE C BLOCK (the grammar, exactly). The lines directly above an `@export` line (no blank line between) that start with
+`#|` are the export's C block, read top to bottom:
 
-    {"text": [line, ...]}                    lines written as they are (comments, #define lines, typedefs, blanks)
-    {"section": title, "width": w}           the section line "/* ---- <title> ---...--- */", w characters long;
-                                             without "width": "/* ---- <title> */"
-    {"abi": "MOJOLEARN_CORE_ABI_VERSION"}    the line "#define MOJOLEARN_CORE_ABI_VERSION <abi_version>" (once)
-    {"function": name, "args": [[decl, ...], ...], "doc": [line, ...], "indent": n,
-     "renamed": [{"position": k, "c": c_name, "export": mojo_name}, ...]}
-                                             one prototype `int64_t <name>(<decl>, ...);`. "args": its C declarations
-                                             ("const double *params"), one list per line of the prototype, the lines
-                                             joined with ",": no argument is [] and writes `(void)`. "doc" (optional):
-                                             the comment lines written just above the prototype. "indent" (optional):
-                                             the continuation lines' indent (default: under the first argument).
-                                             "renamed" (optional): each C argument whose name differs from the Mojo
-                                             export's, exactly: its 0-based position, its C name and the export's
-                                             name there (all three must still hold, or the entry is stale).
+    #| <text>                    one line of the header, <text> as it is (everything after "#| "); "#|" alone: an empty
+                                 line. The lines before the prototype are the function's documentation, written as they
+                                 are; the prototype is the first line that starts `int64_t mojolearn_<name>(` and every
+                                 line after it: `int64_t <name>(<decl>, <decl>, ...,` then continuation lines of
+                                 `<indent><decl>, ...,` (one indent for all of them), the last ending `);`; no argument
+                                 is `(void);`. A declaration is `<C type> <name>` and holds no comma.
+    #|@renamed <k> <c> <export>  not written: argument k (0-based) is named <c> in C and <export> in the Mojo export
+                                 (all three must still hold, or the entry is stale)
 
-THE RULES (each break is one problem line; every problem is collected before the run stops): an unknown key at any
-level or a value of the wrong JSON shape; a function named twice, one the library does not @export, an INTERNAL export
-(tools/ops/check_capi_header.py INTERNAL_EXPORTS, which never enters the header), or an exported public function with
-no entry; an argument count other than the export's; an argument name other than the export's at a position "renamed"
-does not name, or a "renamed" entry whose position, C name or export name no longer holds; an export whose argument or
-return is of a Mojo type other than Int; an `@export` (at any line start, with arguments or not) that is not `@export`
-over `def mojolearn_<name>(...) abi("C") -> Int:`; a C argument passed by value that is not int64_t (a Mojo Int is
-one 64-bit integer word: it is a pointer or an int64_t, never a double or a narrower integer); a text or doc line that
-declares a `mojolearn_` function, names `mojolearn_<name>(` outside a comment line, or defines
-MOJOLEARN_CORE_ABI_VERSION itself (those lines come from their items).
+THE TEMPLATE (capi/mojolearn_core.h.in). Each line is written as it is after the header's SPDX and GENERATED lines,
+except a line starting with `@`: `@# ...` a note of the template (not written), `@abi` the line
+`#define MOJOLEARN_CORE_ABI_VERSION <n>`, `@function <name>` the C block of the export <name> (documentation, then
+prototype). Any other `@` line is refused.
 
-These rules are the header-against-exports comparison tools/ops/check_capi_header.py made until lane w141 (a
-declaration the library does not export: data_problems "does not @export it"; an export the header does not declare:
-"has no \"function\" item for"; another argument count: function_problems "takes N arguments"), made on the header's
-inputs: --check also requires the header on disk to be exactly their render, so its prototypes are the function items.
+THE MODEL (`model`): what the inputs give, in the form the adapter generators read (adapter_templates/r_glue.py
+`api_header` / `core_functions`, lean_template.py `core_header`): {"abi_version": n, "items": [...]} with each item
+{"text": [line, ...]}, {"abi": "MOJOLEARN_CORE_ABI_VERSION"} or {"function": name, "args": [[decl, ...], ...] (one list
+per prototype line), "doc": [line, ...] (when it has one), "indent": n (when the continuation lines are not under the
+first argument), "renamed": [{"position", "c", "export"}, ...] (when an argument is named otherwise)}; `render` writes the
+header from it.
+
+THE RULES (each break is one problem line; every problem is collected before the run stops): a public export without a
+C block, a C block over an INTERNAL export (tools/ops/check_capi_header.py INTERNAL_EXPORTS, which never enters the
+header), a `#|` line that is no export's block, a block line of another form, a block without a prototype or whose
+prototype names another function or is not in the one layout above; a template `@function` line naming a function the
+library does not @export, an internal one or one named twice, a public export the template does not place, an `@abi`
+line other than once, an unknown `@` line; an argument count other than the export's; an argument name other than the
+export's at a position no `@renamed` line names, or a `@renamed` line whose position, C name or export name no longer
+holds; an export whose argument or return is of a Mojo type other than Int; an `@export` (at any line start, with
+arguments or not) that is not `@export` over `def mojolearn_<name>(...) abi("C") -> Int:`; a C argument passed by value
+that is not int64_t (a Mojo Int is one 64-bit integer word: it is a pointer or an int64_t, never a double or a narrower
+integer); a template or documentation line that declares a `mojolearn_` function, names `mojolearn_<name>(` outside a
+comment line, or defines MOJOLEARN_CORE_ABI_VERSION itself (those lines come from their blocks and the `@abi` line).
 
 What reads the header is unchanged by its being generated: tools/ops/check_capi_header.py (the defines against the Mojo
 constants, the internal entries and the required entries), tools/ops/gen_stand_in.py, tools/ops/capi_build.sh and
-capi_split.py (the exported symbol list), the adapter templates of tools/ops/gen_adapters.py (their C declarations),
-the C test programs under capi/tests/. Run this generator before tools/ops/gen_adapters.py (its templates read the
-header).
+capi_split.py (the exported symbol list), the adapter templates of tools/ops/gen_adapters.py (their C declarations, from
+`model`), the C test programs under capi/tests/. Run this generator before tools/ops/gen_adapters.py.
 
-One output file from one data file and one Mojo source: serial by nature (a single unit, well under a second).
+Three input files and one output file: serial by nature (a single unit, well under a second).
 """
 import argparse
 import importlib.util
-import json
 import re
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 LIBRARY = "capi/mojolearn_core_capi.mojo"
-DATA = "capi/mojolearn_core_header.json"
+TEMPLATE = "capi/mojolearn_core.h.in"
+ABI_SOURCE = "capi/capi_abi.mojo"
 HEADER = "capi/mojolearn_core.h"
 
 #: the lines after the SPDX line: what the header is made from (the convention of capi/mojolearn_estimators.h)
-GENERATED_LINES = (" * GENERATED by tools/ops/gen_core_header.py from capi/mojolearn_core_header.json and the @export",
-                   " * functions of capi/mojolearn_core_capi.mojo; do not edit.")
+GENERATED_LINES = (" * GENERATED by tools/ops/gen_core_header.py from capi/mojolearn_core.h.in and the `#|` C blocks of the",
+                   " * @export functions of capi/mojolearn_core_capi.mojo; do not edit.")
 SPDX_LINE = "/* SPDX-License-Identifier: Apache-2.0"
 ABI_DEFINE = "MOJOLEARN_CORE_ABI_VERSION"
+ABI_RE = re.compile(r"^comptime[ \t]+CAPI_ABI_VERSION[ \t]*=[ \t]*(\d+)[ \t]*$", re.M)
 
 #: every `@export` decorator at a line's start, indented or with arguments too, and the name of the def or fn after it
 #: (past decorators, comments and blank lines). Audit w14xa (2026-12-14): it read only `@export` alone on its line
@@ -89,23 +93,22 @@ EXPORT_ANY_RE = re.compile(r"^[ \t]*@export\b[^\n]*\n(?:[ \t]*(?:@|#)[^\n]*\n|[ 
 EXPORT_RE = re.compile(r"^@export[ \t]*\n(?:@\w+[^\n]*\n)*def[ \t]+(mojolearn_\w+)[ \t]*\(([^)]*)\)[ \t]*"
                        r"abi\(\"C\"\)[ \t]*(?:->[ \t]*([^:\n]+?))?[ \t]*:", re.M)
 MOJO_ARG_RE = re.compile(r"^([A-Za-z_]\w*)[ \t]*:[ \t]*([A-Za-z_][\w\[\], ]*?)$")
+#: a C block line, and its two forms
+BLOCK_MARK = "#|"
+RENAMED_RE = re.compile(r"^#\|@renamed[ \t]+(\d+)[ \t]+([A-Za-z_]\w*)[ \t]+([A-Za-z_]\w*)[ \t]*$")
 #: a C declaration: its type, then its name
 C_DECL_RE = re.compile(r"^(.*?)([A-Za-z_]\w*)$")
 #: the C types a declaration may have: a base type, then pointer levels, each optionally const
 C_TYPE_RE = re.compile(r"^(?:const )?[A-Za-z_]\w*(?: ?\*(?:const )?)*$")
-#: lines no text or doc item may hold (they come from their items)
+#: lines no template or documentation line may hold (they come from their blocks)
 PROTO_LINE_RE = re.compile(r"^\s*int64_t\s+mojolearn_\w+\s*\(")
-#: audit w14xa (2026-12-14): a `mojolearn_<name>(` outside a comment line in a text or doc item is a declaration of
-#: some other form (another return type, the name on a line of its own) that the export comparison would not see: the
-#: header's only such lines are the function items' prototypes. A comment line starts with /*, * or //.
+#: audit w14xa (2026-12-14): a `mojolearn_<name>(` outside a comment line in a template or documentation line is a
+#: declaration of some other form (another return type, the name on a line of its own) that the export comparison would
+#: not see: the header's only such lines are the prototypes. A comment line starts with /*, * or //.
 CODE_CALL_RE = re.compile(r"\bmojolearn_\w+\s*\(")
 COMMENT_LINE_RE = re.compile(r"^\s*(?:/\*|\*|//)")
 ABI_LINE_RE = re.compile(r"^\s*#\s*define\s+%s\b" % ABI_DEFINE)
-
-TOP_KEYS = {"about", "abi_version", "items"}
-ITEM_KEYS = {"text": {"text"}, "section": {"section", "width"}, "abi": {"abi"},
-             "function": {"function", "args", "doc", "indent", "renamed"}}
-RENAMED_KEYS = {"position", "c", "export"}
+FUNCTION_LINE_RE = re.compile(r"^@function[ \t]+(mojolearn_\w+)[ \t]*$")
 
 
 def internal_exports():
@@ -119,13 +122,16 @@ def internal_exports():
 
 
 def parse_exports(text):
-    """({name: {"args": [mojo argument names], "line": n}} in source order, [problems]) of the library root's text."""
+    """({name: {"args": [mojo argument names], "line": n, "block": [the C block's lines], "block_line": n}} in source
+    order, [problems]) of the library root's text. "block" is [] for an export with no C block above it."""
     exports = {}
     problems = []
+    lines = text.split("\n")
+    in_block = set()
     for m in EXPORT_RE.finditer(text):
         name, arglist, ret = m.group(1), m.group(2), (m.group(3) or "").strip()
-        line = text.count("\n", 0, m.start()) + 1
-        line += m.group(0).count("\n", 0, m.group(0).index("def"))  # the def line, past the decorators
+        at = text.count("\n", 0, m.start())  # the @export line, 0-based
+        line = at + 1 + m.group(0).count("\n", 0, m.group(0).index("def"))  # the def line, past the decorators
         if name in exports:
             problems.append("%s:%d exports %s twice" % (LIBRARY, line, name))
             continue
@@ -144,31 +150,36 @@ def parse_exports(text):
                 problems.append("%s:%d %s: argument %s is %s; a C argument of the header is one Int word" % (
                     LIBRARY, line, name, a.group(1), a.group(2).strip()))
             names.append(a.group(1))
-        exports[name] = {"args": names, "line": line}
+        first = at
+        while first > 0 and lines[first - 1].startswith(BLOCK_MARK):
+            first -= 1
+        in_block.update(range(first, at))
+        exports[name] = {"args": names, "line": line, "block": lines[first:at], "block_line": first + 1}
     starts = {m.start() for m in EXPORT_RE.finditer(text)}
     for m in EXPORT_ANY_RE.finditer(text):
         if m.start() not in starts:
             name = m.group(1) or "(no def follows)"
             problems.append('%s:%d @export %s is not `@export` over `def mojolearn_<name>(...) abi("C") -> Int:`'
                             % (LIBRARY, text.count("\n", 0, m.end()) + 1, name))
+    for k, raw in enumerate(lines):
+        if raw.lstrip().startswith(BLOCK_MARK) and k not in in_block:
+            problems.append("%s:%d a `#|` line that is no C block (the lines directly above an `@export` line, at "
+                            "the line's start)" % (LIBRARY, k + 1))
     return exports, problems
 
 
 def _lines_problems(where, lines):
-    if not isinstance(lines, list) or not all(isinstance(s, str) for s in lines):
-        return ["%s: must be a list of strings" % where]
     out = []
     for k, s in enumerate(lines):
-        if "\n" in s or "\r" in s:
-            out.append("%s line %d holds a line break" % (where, k + 1))
-        elif PROTO_LINE_RE.match(s):
-            out.append("%s line %d declares a function (%s): a function is a \"function\" item" % (where, k + 1, s))
+        if PROTO_LINE_RE.match(s):
+            out.append("%s line %d declares a function (%s): a function is a C block beside its export" % (
+                where, k + 1, s))
         elif CODE_CALL_RE.search(s) and not COMMENT_LINE_RE.match(s):
-            out.append("%s line %d names a mojolearn_ function outside a comment (%s): a declaration is a "
-                       "\"function\" item, prose is a comment line" % (where, k + 1, s))
+            out.append("%s line %d names a mojolearn_ function outside a comment (%s): a declaration is a C block, "
+                       "prose is a comment line" % (where, k + 1, s))
         elif ABI_LINE_RE.match(s):
-            out.append("%s line %d defines %s: it is the \"abi\" item, from \"abi_version\"" % (where, k + 1,
-                                                                                               ABI_DEFINE))
+            out.append("%s line %d defines %s: it is the `@abi` line, from %s CAPI_ABI_VERSION" % (
+                where, k + 1, ABI_DEFINE, ABI_SOURCE))
     return out
 
 
@@ -180,14 +191,61 @@ def c_arg(decl):
     return m.group(1).strip(), m.group(2)
 
 
+def block_item(name, block, where):
+    """(the function item of export `name`'s C block, [problems]); the item is None when the block cannot give one."""
+    doc, proto, renamed, out = [], [], [], []
+    for k, raw in enumerate(block):
+        at = "%s line %d" % (where, k + 1)
+        r = RENAMED_RE.match(raw)
+        if r:
+            renamed.append({"position": int(r.group(1)), "c": r.group(2), "export": r.group(3)})
+            continue
+        if raw == BLOCK_MARK:
+            content = ""
+        elif raw.startswith(BLOCK_MARK + " "):
+            content = raw[len(BLOCK_MARK) + 1:]
+        else:
+            out.append("%s: %r is neither `#| <text>` nor `#|@renamed <k> <c> <export>`" % (at, raw))
+            continue
+        if proto or PROTO_LINE_RE.match(content):
+            proto.append(content)
+        else:
+            doc.append(content)
+    head = "int64_t %s(" % name
+    if not proto:
+        return None, out + ["%s: the C block of %s has no prototype line `%s...);`" % (where, name, head)]
+    if not proto[0].startswith(head):
+        return None, out + ["%s: the prototype %r is not %s's (`%s...`)" % (where, proto[0], name, head)]
+    item = {"function": name, "args": []}
+    if not (len(proto) == 1 and proto[0] == head + "void);"):
+        indent = None
+        for j, line in enumerate(proto):
+            seg = line[len(head):] if j == 0 else line
+            if j > 0:
+                stripped = seg.lstrip(" ")
+                indent = len(seg) - len(stripped) if indent is None else indent
+                seg = stripped
+            end = ");" if j == len(proto) - 1 else ","
+            if not seg.endswith(end):
+                return None, out + ["%s: prototype line %d of %s does not end with %r" % (where, j + 1, name, end)]
+            item["args"].append(seg[:-len(end)].split(", "))
+        if indent is not None and indent != len(head):
+            item["indent"] = indent
+    if doc:
+        item["doc"] = doc
+    if renamed:
+        item["renamed"] = renamed
+    if prototype(item) != proto:
+        out.append("%s: the prototype of %s is not in the one layout (`%s<decl>, ...,` then one indent for every "
+                   "continuation line, `, ` between declarations, `);` at the end)" % (where, name, head))
+    return item, out
+
+
 def function_problems(item, where, exports):
     """The problems of one function item against its export."""
     name = item["function"]
     out = []
-    args = item.get("args")
-    if not isinstance(args, list) or not all(isinstance(line, list) and line for line in args):
-        return ["%s: \"args\" must be a list of non-empty lists of C declarations ([] for no argument)" % where]
-    decls = [d for line in args for d in line]
+    decls = [d for line in item["args"] for d in line]
     parsed = []
     for d in decls:
         p = c_arg(d)
@@ -198,28 +256,16 @@ def function_problems(item, where, exports):
             out.append("%s: %s is passed by value as %s; the export takes one Int word: int64_t or a pointer" % (
                 where, p[1], p[0]))
         parsed.append(p)
-    if "doc" in item:
-        out.extend(_lines_problems("%s \"doc\"" % where, item["doc"]))
-    if "indent" in item and (not isinstance(item["indent"], int) or isinstance(item["indent"], bool)
-                             or item["indent"] < 0):
-        out.append("%s: \"indent\" must be a whole number of spaces" % where)
-    # audit w14xa (2026-12-14): "renamed" was {c name: export name}, matched by name at any position, so a pair could
-    # stand for a swap or follow an argument that moved. Now each entry is exact: {"position": the 0-based argument,
-    # "c": its C name, "export": the export's name there}; an entry whose position or either name no longer holds is
-    # refused (stale), and so is a position named twice or an entry for two equal names
-    renamed = item.get("renamed", [])
+    out.extend(_lines_problems("%s documentation" % where, item.get("doc", [])))
+    # audit w14xa (2026-12-14): each renamed entry is exact ({"position": the 0-based argument, "c": its C name,
+    # "export": the export's name there}); an entry whose position or either name no longer holds is refused (stale),
+    # and so is a position named twice or an entry for two equal names
     entries = {}
-    if not isinstance(renamed, list):
-        out.append("%s: \"renamed\" must be a list of {\"position\", \"c\", \"export\"} entries" % where)
-        renamed = []
-    for r in renamed:
-        if (not isinstance(r, dict) or set(r) != RENAMED_KEYS or not isinstance(r["position"], int)
-                or isinstance(r["position"], bool) or not isinstance(r["c"], str) or not isinstance(r["export"], str)):
-            out.append("%s: \"renamed\" entry %r must be {\"position\": n, \"c\": name, \"export\": name}" % (where, r))
-        elif r["position"] in entries:
-            out.append("%s: \"renamed\" names argument %d twice" % (where, r["position"]))
+    for r in item.get("renamed", []):
+        if r["position"] in entries:
+            out.append("%s: `@renamed` names argument %d twice" % (where, r["position"]))
         elif r["c"] == r["export"]:
-            out.append("%s: \"renamed\" entry for argument %d maps %s to itself" % (where, r["position"], r["c"]))
+            out.append("%s: `@renamed` argument %d maps %s to itself" % (where, r["position"], r["c"]))
         else:
             entries[r["position"]] = r
     if name not in exports or len(parsed) != len(decls):
@@ -232,82 +278,94 @@ def function_problems(item, where, exports):
     for position, ((ctype, cname), mname) in enumerate(zip(parsed, mojo)):
         r = entries.pop(position, None)
         if r is not None and (r["c"], r["export"]) != (cname, mname):
-            out.append("%s: \"renamed\" argument %d is %s -> %s, the declaration and its export (%s) say %s -> %s: "
+            out.append("%s: `@renamed` argument %d is %s -> %s, the declaration and its export (%s) say %s -> %s: "
                        "stale" % (where, position, r["c"], r["export"], at, cname, mname))
         elif r is None and cname != mname:
-            out.append("%s: argument %d %s is %s in its export (%s); name it so, or add a \"renamed\" entry "
-                       "{\"position\": %d, \"c\": \"%s\", \"export\": \"%s\"}" % (where, position, cname, mname, at,
-                                                                                position, cname, mname))
+            out.append("%s: argument %d %s is %s in its export (%s); name it so, or add the line "
+                       "`#|@renamed %d %s %s`" % (where, position, cname, mname, at, position, cname, mname))
     for position in sorted(entries):
-        out.append("%s: \"renamed\" names argument %d, which %s does not have: stale" % (where, position, name))
+        out.append("%s: `@renamed` names argument %d, which %s does not have: stale" % (where, position, name))
     return out
 
 
-def data_problems(data, exports, internal):
-    """Every problem of the data file against the exports (and the internal entries, which it must not carry)."""
-    if not isinstance(data, dict):
-        return ["%s: the top level must be an object" % DATA]
-    out = ["%s: unknown key %r at the top level" % (DATA, k) for k in sorted(set(data) - TOP_KEYS)]
-    for k in sorted(TOP_KEYS - set(data)):
-        out.append("%s: the top level has no %r" % (DATA, k))
-    if "about" in data:
-        out.extend(_lines_problems("%s \"about\"" % DATA, data["about"]))
-    abi = data.get("abi_version")
-    if "abi_version" in data and (not isinstance(abi, int) or isinstance(abi, bool) or abi <= 0):
-        out.append("%s: \"abi_version\" must be a positive whole number" % DATA)
-    items = data.get("items")
-    if not isinstance(items, list):
-        return out + ["%s: \"items\" must be a list" % DATA]
-    seen = {}
-    abi_items = 0
-    for i, item in enumerate(items):
-        where = "%s item %d" % (DATA, i)
-        if not isinstance(item, dict):
-            out.append("%s: must be an object" % where)
+def build(library, template, abi_text, internal):
+    """(the model, [problems]) of the three inputs' texts (module note: THE MODEL, THE RULES)."""
+    exports, problems = parse_exports(library)
+    abi = ABI_RE.search(abi_text or "")
+    if not abi:
+        problems.append("%s: no `comptime CAPI_ABI_VERSION = <n>` line" % ABI_SOURCE)
+    items, placed, abi_lines = [], {}, 0
+    for k, line in enumerate(template.split("\n")):
+        where = "%s:%d" % (TEMPLATE, k + 1)
+        if not line.startswith("@"):
+            problems.extend(_lines_problems(where, [line]))
+            if items and "text" in items[-1]:
+                items[-1]["text"].append(line)
+            else:
+                items.append({"text": [line]})
             continue
-        kinds = [k for k in ITEM_KEYS if k in item]
-        if len(kinds) != 1:
-            out.append("%s: must have exactly one of %s" % (where, ", ".join(sorted(ITEM_KEYS))))
+        if line.startswith("@#"):
             continue
-        kind = kinds[0]
-        for k in sorted(set(item) - ITEM_KEYS[kind]):
-            out.append("%s: unknown key %r of a %s item" % (where, k, kind))
-        if kind == "text":
-            out.extend(_lines_problems(where, item["text"]))
-        elif kind == "section":
-            title, width = item["section"], item.get("width")
-            if not isinstance(title, str) or not title or "\n" in title:
-                out.append("%s: \"section\" must be a one-line title" % where)
-            elif width is not None and (not isinstance(width, int) or isinstance(width, bool)
-                                        or width - 12 - len(title) < 1):
-                out.append("%s: \"width\" %r leaves no rule after the title %r" % (where, width, title))
-        elif kind == "abi":
-            abi_items += 1
-            if item["abi"] != ABI_DEFINE:
-                out.append("%s: \"abi\" must be %r" % (where, ABI_DEFINE))
-        else:
-            name = item["function"]
-            if not isinstance(name, str) or not re.match(r"^mojolearn_\w+$", name):
-                out.append("%s: \"function\" must be a mojolearn_ name" % where)
-                continue
-            where = "%s (%s)" % (where, name)
-            if name in seen:
-                out.append("%s: named twice (item %d first)" % (where, seen[name]))
-                continue
-            seen[name] = i
-            if name in internal:
-                out.append("%s: an INTERNAL entry (tools/ops/check_capi_header.py INTERNAL_EXPORTS): it must stay "
-                           "out of the header" % where)
-            elif name not in exports:
-                out.append("%s: %s does not @export it" % (where, LIBRARY))
-            out.extend(function_problems(item, where, exports))
-    if abi_items != 1:
-        out.append("%s: %d \"abi\" items; the header defines %s once" % (DATA, abi_items, ABI_DEFINE))
-    for name in exports:
-        if name not in seen and name not in internal:
-            out.append("%s:%d exports %s, which %s has no \"function\" item for" % (LIBRARY, exports[name]["line"],
-                                                                                    name, DATA))
-    return out
+        if line.rstrip() == "@abi":
+            abi_lines += 1
+            items.append({"abi": ABI_DEFINE})
+            continue
+        f = FUNCTION_LINE_RE.match(line)
+        if not f:
+            problems.append("%s: %r is no template line (`@# ...`, `@abi` or `@function <name>`)" % (where, line))
+            continue
+        name = f.group(1)
+        if name in placed:
+            problems.append("%s: @function %s twice (line %d first)" % (where, name, placed[name]))
+            continue
+        placed[name] = k + 1
+        if name in internal:
+            problems.append("%s: %s is an INTERNAL entry (tools/ops/check_capi_header.py INTERNAL_EXPORTS): it stays "
+                            "out of the header" % (where, name))
+            continue
+        if name not in exports:
+            problems.append("%s: %s does not @export %s" % (where, LIBRARY, name))
+            continue
+        export = exports[name]
+        block_where = "%s:%d (%s)" % (LIBRARY, export["block_line"], name)
+        if not export["block"]:
+            problems.append("%s:%d exports %s with no C block (`#|` lines) directly above its @export" % (
+                LIBRARY, export["line"], name))
+            continue
+        item, found = block_item(name, export["block"], block_where)
+        problems.extend(found)
+        if item is not None:
+            problems.extend(function_problems(item, block_where, exports))
+            items.append(item)
+    # the template's last line is the empty text after the file's final newline: render adds that newline itself
+    if items and "text" in items[-1] and items[-1]["text"][-1] == "":
+        items[-1]["text"].pop()
+        if not items[-1]["text"]:
+            items.pop()
+    if abi_lines != 1:
+        problems.append("%s: %d `@abi` lines; the header defines %s once" % (TEMPLATE, abi_lines, ABI_DEFINE))
+    for name, export in exports.items():
+        if name in internal:
+            if export["block"]:
+                problems.append("%s:%d a C block over the INTERNAL entry %s (it never enters the header)" % (
+                    LIBRARY, export["block_line"], name))
+        elif name not in placed:
+            problems.append("%s:%d exports %s, which %s has no `@function %s` line for" % (
+                LIBRARY, export["line"], name, TEMPLATE, name))
+    return {"abi_version": int(abi.group(1)) if abi else 0, "items": items}, problems
+
+
+def model(src=None):
+    """(the model, [problems]) of the checkout's inputs (src: its src/ directory; default this tool's own). The adapter
+    generators read the header's constants, types and C declarations from this (one reader of the inputs)."""
+    src = Path(src) if src else REPO / "src"
+    texts = {}
+    for key, rel in (("library", LIBRARY), ("template", TEMPLATE), ("abi", ABI_SOURCE)):
+        try:
+            texts[key] = (src / rel).read_text(encoding="utf-8")
+        except OSError as e:
+            return {"abi_version": 0, "items": []}, ["gen_core_header: cannot read %s: %s" % (rel, e)]
+    return build(texts["library"], texts["template"], texts["abi"], internal_exports())
 
 
 def prototype(item):
@@ -324,17 +382,11 @@ def prototype(item):
 
 
 def render(data):
-    """The header text of a data file without problems."""
+    """The header text of a model without problems."""
     out = [SPDX_LINE] + list(GENERATED_LINES)
     for item in data["items"]:
         if "text" in item:
             out.extend(item["text"])
-        elif "section" in item:
-            title = item["section"]
-            if "width" in item:
-                out.append("/* ---- %s %s */" % (title, "-" * (item["width"] - 12 - len(title))))
-            else:
-                out.append("/* ---- %s */" % title)
         elif "abi" in item:
             out.append("#define %s %d" % (ABI_DEFINE, data["abi_version"]))
         else:
@@ -349,25 +401,12 @@ def main(argv=None):
     ap.add_argument("--root", default=None, help="the checkout (default: this tool's own)")
     args = ap.parse_args(argv)
     src = (Path(args.root) if args.root else REPO) / "src"
-    problems = []
-    try:
-        library = (src / LIBRARY).read_text(encoding="utf-8")
-    except OSError as e:
-        print("gen_core_header: cannot read %s: %s" % (LIBRARY, e))
-        return 1
-    try:
-        data = json.loads((src / DATA).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
-        print("gen_core_header: cannot read %s: %s" % (DATA, e))
-        return 1
-    exports, problems = parse_exports(library)
-    problems += data_problems(data, exports, internal_exports())
+    data, problems = model(src)
+    functions = sum(1 for item in data["items"] if "function" in item)
     for p in problems:
         print("CORE_HEADER %s" % p)
     if problems:
         # the summary line tools/ops/merge_checks.sh reads (`schema`): a header that cannot be made counts as differing
-        functions = sum(1 for item in data.get("items", []) if isinstance(item, dict) and "function" in item) \
-            if isinstance(data, dict) and isinstance(data.get("items"), list) else 0
         print("gen_core_header: %d functions, %d problems, 1 files differ (%s not written)" % (
             functions, len(problems), HEADER))
         return 1
@@ -377,13 +416,12 @@ def main(argv=None):
     differ = 0
     if old != text:
         if args.check:
-            print("CORE_HEADER %s differs from %s and %s: run python3 tools/ops/gen_core_header.py" % (
-                HEADER, DATA, LIBRARY))
+            print("CORE_HEADER %s differs from %s, the C blocks of %s and %s: run python3 tools/ops/gen_core_header.py"
+                  % (HEADER, TEMPLATE, LIBRARY, ABI_SOURCE))
             differ = 1
         else:
             path.write_text(text, encoding="utf-8")
             print("gen_core_header: wrote %s" % HEADER)
-    functions = sum(1 for item in data["items"] if "function" in item)
     print("gen_core_header: %d functions, %d problems, %d files differ" % (functions, len(problems), differ))
     return 1 if differ else 0
 
