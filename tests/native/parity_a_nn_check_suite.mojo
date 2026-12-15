@@ -42,9 +42,9 @@ def _column_device() raises -> String:
 
 
 def _embedding() raises -> Embedding:
-    """Embedding(10, 6, weight=<a fixed (10, 6) table>): the table is required (no initializer is part of the
-    numeric profile; the old Python class refused a missing weight in the same words), so the old test's layer is
-    made with one (box run 0090, nn rows 0-3: "weight is required; pass a table or use from_pretrained")."""
+    """Embedding(10, 6, weight=<a fixed (10, 6) table>): the old test's layer, made with its own table (box run 0090,
+    nn rows 0-3). Without a table the core draws N(0, 1) from the fixed seed 0 (sequence/nn_graph_layer_member.mojo
+    `nn_embedding_new`); the lookup checks below read a table they know."""
     var table = pseudo(60, 340)
     var w = List[Float64](capacity=60)
     for i in range(60):  # small-loop(the table's values, exact in float32)
