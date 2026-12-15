@@ -13,9 +13,15 @@ try
     m.fit(X);
     labels = m.predict(X);
     report = mojolearn.runtime_report();
-    if ~ischar(report)
-        report = strtrim(evalc('disp(report)'));
+    % the package answers a JSON output as its text, a char row (+mojolearn/Model.m text_value); bytes are read as the
+    % same text, never as disp's numbers
+    if isa(report, 'uint8')
+        report = char(report(report ~= 0));
     end
+    if ~ischar(report)
+        error('mojolearn:install_check', 'runtime_report''s value is a %s, not its JSON text', class(report));
+    end
+    report = reshape(report, 1, []);
     c = mojolearn.Model.column();
     fprintf('INSTALL_CHECK report %s\n', report);
     fprintf('INSTALL_CHECK column device=%s vendor=%s numeric_mode=%s\n', char(c.device), char(c.vendor), ...

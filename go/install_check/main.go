@@ -11,6 +11,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"mojolearn.org/go/mojolearn"
 )
@@ -38,7 +39,20 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	fmt.Printf("INSTALL_CHECK report %v\n", value.Array)
+	// the core answers a JSON output as ONE TEXT value (a TextValue of rank 0); its bytes or its texts are read as the
+	// same text, so the report line is the JSON document itself, never Go's rendering of a container
+	var text string
+	switch v := value.Array.(type) {
+	case mojolearn.TextValue:
+		text = string(v)
+	case mojolearn.Labels:
+		text = strings.Join(v, "")
+	case *mojolearn.Matrix[uint8]:
+		text = strings.TrimRight(string(v.Data), "\x00")
+	default:
+		fail(fmt.Errorf("runtime_report's value is a %T, not its JSON text", value.Array))
+	}
+	fmt.Printf("INSTALL_CHECK report %s\n", text)
 	fmt.Printf("INSTALL_CHECK column %+v\n", column)
 	fmt.Printf("INSTALL_CHECK rows %d\n", labels.Rows)
 	if err := km.Release(); err != nil {

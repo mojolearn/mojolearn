@@ -13,7 +13,14 @@ function main()
     model = KMeans(n_clusters = 2, random_state = 0)
     fit!(model, X)
     labels = predict(model, X)
-    println("INSTALL_CHECK report ", Mojolearn.runtime_report())
+    # the core answers a JSON output as ONE TEXT value; texts or bytes are read as the same text, so the report line is
+    # the JSON document itself, never Julia's rendering of a vector (its escaped quotes hide the version)
+    report = Mojolearn.runtime_report()
+    text = report isa AbstractString ? String(report) :
+           report isa AbstractVector{<:AbstractString} ? join(report) :
+           report isa AbstractArray{UInt8} ? rstrip(String(copy(vec(report))), '\0') :
+           error("runtime_report's value is a $(typeof(report)), not its JSON text")
+    println("INSTALL_CHECK report ", text)
     println("INSTALL_CHECK column ", mojolearn_column())
     println("INSTALL_CHECK rows ", length(labels))
     close(model)

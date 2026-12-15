@@ -6,7 +6,7 @@
 // the same fit in every language's install check: KMeans with 2 clusters and seed 0 over the 6 rows below. It prints
 // what the library says it is (runtime_report: its version, vendor and schema hash), the column it runs on and the
 // predicted rows; exit 1 on an error or when the prediction is not one label per row.
-use mojolearn::{FunctionOutput, KMeans, MatrixView};
+use mojolearn::{ArrayData, FunctionOutput, KMeans, MatrixView};
 
 fn main() {
     if let Err(e) = run() {
@@ -22,10 +22,16 @@ fn run() -> mojolearn::Result<()> {
     model.fit(x)?;
     let labels = model.predict(x)?;
     let report = mojolearn::functions::runtime_report().call()?;
+    // the core answers a JSON output as ONE TEXT value; its bytes (an array of U8) are read as the same text, so the
+    // report line is the JSON document itself, never a Debug rendering (its escaped quotes hide the version)
     let text = match report.get("value") {
         Some(FunctionOutput::Text(t)) => t.clone(),
         Some(FunctionOutput::Texts(t)) => t.join(""),
-        other => format!("{other:?}"),
+        Some(FunctionOutput::Array(a)) => match a.data() {
+            ArrayData::U8(bytes) => String::from_utf8_lossy(bytes).trim_end_matches('\0').to_owned(),
+            other => format!("runtime_report's value is not text: {other:?}"),
+        },
+        other => format!("runtime_report's value is not text: {other:?}"),
     };
     println!("INSTALL_CHECK report {text}");
     println!("INSTALL_CHECK column {:?}", mojolearn::column()?);

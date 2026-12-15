@@ -13,7 +13,16 @@ status <- tryCatch({
   model <- fit(model, X)
   labels <- predict(model, X)
   report <- runtime_report()
-  text <- if (is.character(report)) paste(report, collapse = "") else paste(utils::capture.output(str(report)), collapse = " ")
+  # the package answers the JSON text as it is, or parsed when jsonlite is installed (R/model.R .ml_text_value): the
+  # report line names the version, vendor and schema hash in JSON form either way (the hash without exponent)
+  text <- if (is.character(report)) {
+    paste(report, collapse = "")
+  } else if (is.list(report)) {
+    sprintf('{"version": "%s", "vendor": "%s", "schema_hash": %s}', as.character(report$version),
+            as.character(report$vendor), format(report$schema_hash, scientific = FALSE, digits = 22))
+  } else {
+    stop("runtime_report's value is not its JSON text")
+  }
   cat("INSTALL_CHECK report ", text, "\n", sep = "")
   cat("INSTALL_CHECK column ", paste(utils::capture.output(str(mojolearn_column())), collapse = " "), "\n", sep = "")
   cat("INSTALL_CHECK rows ", length(labels), "\n", sep = "")

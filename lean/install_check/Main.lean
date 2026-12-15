@@ -21,7 +21,14 @@ def main : IO Unit := do
     | .integers v => v.size
     | .numbers v => v.size
     | _ => 0
-  IO.println s!"INSTALL_CHECK report {← runtimeReport}"
+  -- the core answers a JSON output as ONE TEXT value: printed as the text itself (`toString` of a Value renders a
+  -- text with `repr`, whose escaped quotes would hide the version)
+  let report ← runtimeReport
+  let text := match report with
+    | .text s => s
+    | .texts a => String.join a.toList
+    | v => s!"runtime_report's value is not text: {v}"
+  IO.println s!"INSTALL_CHECK report {text}"
   IO.println s!"INSTALL_CHECK column {← Mojolearn.column}"
   IO.println s!"INSTALL_CHECK rows {rows}"
   if rows != 6 then
