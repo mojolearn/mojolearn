@@ -22,7 +22,9 @@ comptime FM_BLOCK_TREE_IMPORTANCES = 89
 #: THE NODE COUNTS (2026-12-15): each node's training row count (the split search's `InstanceCount`, bootstrap
 #: draws counted with their multiplicity: scikit-learn's `tree_.n_node_samples`), int32 1 x nodes, kept by every fit
 #: from the image's export (XF_EXPORT_INTO's optional sixth array) and saved in the model file (`n_node_samples`).
-#: MEMBER_BLOCK_FAMILY 64 + 26. In the index walk when held; a state imported from a file written before they were
-#: kept holds none (AttributeError). Read by TreeExplainer made without background data (shap's path-dependent
-#: covers: xtrees/explain_member.mojo), by a Bagging's tree slices and by an AdaBoost round's import.
-comptime FM_BLOCK_NODE_COUNTS = 90
+#: MEMBER_BLOCK_FAMILY 64 + 28: above RandomTreesEmbedding's forest_ blocks (FM_BLOCK_RTE_FOREST + 0 .. 6 = 85 .. 91,
+#: which its export tests first), so an embedding's walk exports its counts under their own number. In the index walk
+#: when held; a state imported from a file written before they were kept holds none (AttributeError). Read by
+#: TreeExplainer made without background data (shap's path-dependent covers: xtrees/explain_member.mojo), by a
+#: Bagging's tree slices and by an AdaBoost round's import.
+comptime FM_BLOCK_NODE_COUNTS = 92
