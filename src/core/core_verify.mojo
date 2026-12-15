@@ -121,6 +121,7 @@ from core.verify_run import verify_run_lane, verify_run_refused
 from core.verify_run import verify_run_roundtrip  # lane w110f: a pool lane's model round trip, after the pool
 from core.verify_types import VERIFY_FLAG_ACTIVITY  # lane verify-in-core round 3: the activity record run
 from core.verify_types import VERIFY_FLAGS_KNOWN  # audit verify-parts: the one set of known flags
+from core.verify_types import VERIFY_FLAG_TAMPER_ANSWER  # 2026-12-14: the answer tamper (a lane's expectation moved)
 from core.launch_log import activity_begin, activity_end
 from core.runtime_fn_entry import runtime_activity_json
 from core.split_verify import VerifyOutcome, VerifyAnswer
@@ -250,13 +251,15 @@ def _built(which: Int, at: Int) raises -> VerifyLane:
 
 
 def _ask(which: Int, op: Int, tamper: Bool, bump: Int, made: Int, trace: Bool, mut answer: VerifyAnswer,
-         extra: Int) raises:
+         extra: Int, tamper_answer: Bool = False) raises:
     """Lane `which` for `op` (VERIFY_ASK_*): built by the table that holds it (`_built`), then RUN HERE, in the front
     (core/verify_run.mojo `verify_run_lane`; lane verify-parts, 2026-12-09: was run inside the unit, which made every
     unit compile the run's hubs), the ask's words from the front's index (the lane's number in its table, its
     reference); the answer written into `answer` and, for LANE and INPUT, into the value at `extra`. A lane its table
     cannot build: `verify_run_refused` (RUN: REFUSED and the made state freed; POOL: left to the serial pass; LANE and
-    INPUT: raised). Once per lane per run (or per index question of a document)."""
+    INPUT: raised). Once per lane per run (or per index question of a document). `tamper_answer`
+    (VERIFY_FLAG_TAMPER_ANSWER): the lane's first expectation is moved (VerifyLane.tamper_answer, set here on the lane
+    the front decoded: the ask a unit reads is unchanged)."""
     var ask = VerifyAsk(op, which, verify_lane_at(which), tamper, bump, made, trace, verify_lane_expected(which))
     var lane = VerifyLane(String(""), VERIFY_KIND_ESTIMATOR, String(""), False)
     try:
@@ -264,6 +267,7 @@ def _ask(which: Int, op: Int, tamper: Bool, bump: Int, made: Int, trace: Bool, m
     except error:
         verify_run_refused(error, ask, answer)
         return
+    lane.tamper_answer = tamper_answer
     verify_run_lane(lane^, ask, answer, extra)
 
 
@@ -312,12 +316,17 @@ def verify_outcomes(which: Int, flags: Int) raises -> List[VerifyOutcome]:
     # audit verify-parts (2026-12-09): the admission tests the ONE set of known flags (core/verify_types.mojo
     # VERIFY_FLAGS_KNOWN); an unknown bit or a negative word is refused in words
     if flags < 0 or (flags & ~VERIFY_FLAGS_KNOWN) != 0:
-        raise Error("ValueError: " + _WORDS + "flags is 0 or MOJOLEARN_VERIFY_FLAG_TAMPER (with "
-            + String(VERIFY_FLAG_ACTIVITY) + " for the activity record; the known bits are "
-            + String(VERIFY_FLAGS_KNOWN) + "), got " + String(flags))
+        raise Error("ValueError: " + _WORDS + "flags is 0, MOJOLEARN_VERIFY_FLAG_TAMPER or "
+            + "MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER (with " + String(VERIFY_FLAG_ACTIVITY)
+            + " for the activity record; the known bits are " + String(VERIFY_FLAGS_KNOWN) + "), got " + String(flags))
     var recorded = (flags & VERIFY_FLAG_ACTIVITY) != 0
-    var plain = flags - (flags & VERIFY_FLAG_ACTIVITY)  # 0 or VERIFY_FLAG_TAMPER (admitted above)
-    var tamper = plain == VERIFY_FLAG_TAMPER
+    var tamper = (flags & VERIFY_FLAG_TAMPER) != 0
+    # THE ANSWER TAMPER (2026-12-14): no input moves, each lane's first expectation does (the lane must read WRONG)
+    var tamper_answer = (flags & VERIFY_FLAG_TAMPER_ANSWER) != 0
+    if tamper and tamper_answer:
+        raise Error("ValueError: " + _WORDS + "MOJOLEARN_VERIFY_FLAG_TAMPER and MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER "
+            + "are two runs (the first moves an input and judges no answer, the second moves an answer and no input), "
+            + "got both")
     if recorded:
         var lanes = List[Int]()
         if which == VERIFY_ALL:
@@ -325,12 +334,12 @@ def verify_outcomes(which: Int, flags: Int) raises -> List[VerifyOutcome]:
         else:
             _ = verify_lane_kind(which)  # the range check, in its words
             lanes.append(which)
-        return _outcomes_recorded(lanes, tamper)
+        return _outcomes_recorded(lanes, tamper, tamper_answer)
     var out = List[VerifyOutcome]()
     if which != VERIFY_ALL:
         _ = verify_lane_kind(which)  # the range check, in its words
         var answer = VerifyAnswer()
-        _ask(which, VERIFY_ASK_RUN, tamper, 1, 0, False, answer, 0)
+        _ask(which, VERIFY_ASK_RUN, tamper, 1, 0, False, answer, 0, tamper_answer)
         var sames: List[String] = [answer.same_as.copy()]
         var got = VerifyOutcome()
         swap(got, answer.outcome)
@@ -339,10 +348,10 @@ def verify_outcomes(which: Int, flags: Int) raises -> List[VerifyOutcome]:
             var one: List[Int] = [which]
             _same_as_pass(one, sames, out)  # lane core-verify-commands: a lane that names another is judged with it
         return out^
-    return _outcomes_of(verify_all_lanes(), tamper, 1)
+    return _outcomes_of(verify_all_lanes(), tamper, 1, tamper_answer)
 
 
-def _outcomes_recorded(selected: List[Int], tamper: Bool) raises -> List[VerifyOutcome]:
+def _outcomes_recorded(selected: List[Int], tamper: Bool, tamper_answer: Bool = False) raises -> List[VerifyOutcome]:
     """lane verify-in-core round 3 (sub-lane P3; the old `verify --show-paths` / `--from`, `_verify_all.paths_sample`,
     `_verify_paths.py`: what each side did per lane): the lanes `selected` run ONE AFTER ANOTHER on the calling thread,
     each between activity_begin and activity_end (core/launch_log.mojo: the record is process-wide, so two lanes at once
@@ -359,7 +368,7 @@ def _outcomes_recorded(selected: List[Int], tamper: Bool) raises -> List[VerifyO
             # lane, as in `_outcomes_of`'s serial pass; the record brackets that one ask
             activity_begin()
             var answer = VerifyAnswer()
-            _ask(selected[i], VERIFY_ASK_RUN, tamper, 1, 0, False, answer, 0)
+            _ask(selected[i], VERIFY_ASK_RUN, tamper, 1, 0, False, answer, 0, tamper_answer)
             swap(same, answer.same_as)
             swap(got, answer.outcome)
             got.activity = runtime_activity_json(activity_end())
@@ -384,7 +393,8 @@ def verify_all_lanes() -> List[Int]:
     return all^
 
 
-def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[VerifyOutcome]:
+def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int,
+                 tamper_answer: Bool = False) raises -> List[VerifyOutcome]:
     """The lanes `selected` (lane indexes, in the order given) run on this column (module note, PARALLEL PLAN): the
     estimator lanes among them on the host's pool first, every lane the pool left on the calling thread after; one
     outcome per selected lane, in `selected`'s order. `bump`: the tamper's units (lane core-verify-commands). Lane
@@ -416,12 +426,12 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[Ve
         print("mojolearn verify trace: pool of", len(pooled), "estimator lanes,", n, "selected", flush=True)
 
     def task(u: Int) {imm out_at, imm later_at, imm made_at, imm pooled_at, imm selected_at, imm sames_at, imm tamper,
-                      imm bump, imm trace}:
+                      imm bump, imm trace, imm tamper_answer}:
         var i = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pooled_at)[u]
         var k = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=selected_at)[i]
         var answer = VerifyAnswer()
         try:
-            _ask(k, VERIFY_ASK_POOL, tamper, bump, 0, trace, answer, 0)
+            _ask(k, VERIFY_ASK_POOL, tamper, bump, 0, trace, answer, 0, tamper_answer)
         except:
             # the lane's table could not be asked: the serial pass asks again and reports it (deferred, nothing made)
             answer = VerifyAnswer()
@@ -447,7 +457,7 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[Ve
             try:
                 # the table builds the lane and runs it; a lane it cannot build is REFUSED in its words and the state
                 # made for it freed there (core/verify_run.mojo `verify_serve_refused`)
-                _ask(selected[i], VERIFY_ASK_RUN, tamper, bump, made[i], False, answer, 0)
+                _ask(selected[i], VERIFY_ASK_RUN, tamper, bump, made[i], False, answer, 0, tamper_answer)
                 var same = String("")
                 swap(same, answer.same_as)
                 sames[i] = same^
@@ -474,9 +484,10 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[Ve
             var words = verify_run_roundtrip(name, made[i], ns)
             out[i].ns = ns
             if words.byte_length() > 0:
-                var refused = VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), out[i].expected.copy(), words^)
-                refused.ns = ns
-                out[i] = refused^
+                # (in place: the lane's time and its answer, judged in its fit, stay with its row)
+                out[i].outcome = VERIFY_OUTCOME_REFUSED
+                out[i].digest = String("")
+                out[i].text = words^
     _ = len(later)  # read through later_at by the tasks
     _ = len(made)  # read through made_at by the tasks
     _ = len(pooled)  # read through pooled_at by the tasks
@@ -521,15 +532,15 @@ def _same_as_pass(selected: List[Int], sames: List[String], mut out: List[Verify
                 theirs = ran.outcome.digest.copy()
             except:
                 pass
-        var ns = out[i].ns  # lane fixtures-fast round 2: the lane's own time stays with its row
+        # (in place: the lane's own time and its answer stay with its row)
         if theirs.byte_length() == 0:
-            out[i] = VerifyOutcome(VERIFY_OUTCOME_REFUSED, out[i].digest.copy(), out[i].expected.copy(),
-                String("RuntimeError: " + _WORDS + "lane '" + other + "', whose digest this lane must equal, gave none"))
-            out[i].ns = ns
+            out[i].outcome = VERIFY_OUTCOME_REFUSED
+            out[i].text = String("RuntimeError: " + _WORDS + "lane '" + other
+                + "', whose digest this lane must equal, gave none")
         elif theirs != out[i].digest:
-            out[i] = VerifyOutcome(VERIFY_OUTCOME_DIFFERS, out[i].digest.copy(), out[i].expected.copy(),
-                String("its digest differs from lane '" + other + "''s in this run (" + theirs + "); they must be equal"))
-            out[i].ns = ns
+            out[i].outcome = VERIFY_OUTCOME_DIFFERS
+            out[i].text = String("its digest differs from lane '" + other + "''s in this run (" + theirs
+                + "); they must be equal")
 
 
 def verify_outcomes_selected(selected: List[Int], flags: Int, repeats: Int, bump: Int = 1) raises -> List[VerifyOutcome]:
@@ -541,8 +552,9 @@ def verify_outcomes_selected(selected: List[Int], flags: Int, repeats: Int, bump
     challenge run's, `verify_challenge_bump`; 1 otherwise). Refused as `verify_outcomes` refuses, and for repeats
     outside 1 .. VERIFY_REPEATS_MAX or a lane index outside the table."""
     verify_ready()
-    if flags != 0 and flags != VERIFY_FLAG_TAMPER:
-        raise Error("ValueError: " + _WORDS + "flags is 0 or MOJOLEARN_VERIFY_FLAG_TAMPER, got " + String(flags))
+    if flags != 0 and flags != VERIFY_FLAG_TAMPER and flags != VERIFY_FLAG_TAMPER_ANSWER:
+        raise Error("ValueError: " + _WORDS + "flags is 0, MOJOLEARN_VERIFY_FLAG_TAMPER or "
+            + "MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER, got " + String(flags))
     if repeats < 1 or repeats > VERIFY_REPEATS_MAX:
         raise Error("ValueError: " + _WORDS + "repeats is 1 .. " + String(VERIFY_REPEATS_MAX) + ", got "
             + String(repeats))
@@ -551,9 +563,10 @@ def verify_outcomes_selected(selected: List[Int], flags: Int, repeats: Int, bump
     for i in range(len(selected)):  # small-loop(the selected lanes: the range check, in its words)
         _ = verify_lane_kind(selected[i])
     var tamper = flags == VERIFY_FLAG_TAMPER
-    var out = _outcomes_of(selected, tamper, bump)
+    var tamper_answer = flags == VERIFY_FLAG_TAMPER_ANSWER
+    var out = _outcomes_of(selected, tamper, bump, tamper_answer)
     for _ in range(1, repeats):  # driver-loop: over the repeats (a few whole runs)
-        var again = _outcomes_of(selected, tamper, bump)
+        var again = _outcomes_of(selected, tamper, bump, tamper_answer)
         for i in range(len(out)):  # small-loop(the selected lanes)
             if (out[i].outcome != VERIFY_OUTCOME_UNSTABLE and out[i].digest.byte_length() > 0
                     and again[i].digest != out[i].digest):
@@ -562,9 +575,9 @@ def verify_outcomes_selected(selected: List[Int], flags: Int, repeats: Int, bump
                     said += again[i].digest
                 else:
                     said += String("no digest (") + again[i].text + ")"
-                var ns = out[i].ns  # lane fixtures-fast round 2: the first run's time stays with its row
-                out[i] = VerifyOutcome(VERIFY_OUTCOME_UNSTABLE, out[i].digest.copy(), out[i].expected.copy(), said^)
-                out[i].ns = ns
+                # (in place: the first run's time and answer stay with its row)
+                out[i].outcome = VERIFY_OUTCOME_UNSTABLE
+                out[i].text = said^
     return out^
 
 
@@ -704,7 +717,12 @@ def verify_run_report(which: Int, flags: Int) raises -> Int:
       digest    TEXT   the digest the lane got ("" none)
       expected  TEXT   the recorded reference ("" OWED; under a tamper with no reference, this run's untampered one)
       text      TEXT   the refusal's or the note's words ("" none)
-      ns        int64  the lane's wall time in nanoseconds (lane fixtures-fast round 2; 0: it did not run)"""
+      ns        int64  the lane's wall time in nanoseconds (lane fixtures-fast round 2; 0: it did not run)
+      answer    int64  VERIFY_ANSWER_* (2026-12-14): the same fit's outputs against the expectations the lane's case
+                       states: NONE (it states none: digest only), CORRECT, WRONG (a FAIL, whatever the digest
+                       outcome), UNJUDGED (not judged by this run: a tamper, a refusal before the outputs, not on
+                       this column)
+      answer_text TEXT the first expectation that does not hold, in words ("" none)"""
     var outcomes = verify_outcomes(which, flags)
     var ran = List[Int]()
     if which != VERIFY_ALL:
@@ -731,6 +749,8 @@ def verify_report_of(ran: List[Int], outcomes: List[VerifyOutcome]) raises -> In
     var texts = List[String]()
     var times = List[Int]()
     var activities = List[String]()  # lane verify-in-core round 3: each lane's activity record ("" none)
+    var answers = List[Int]()  # 2026-12-14: each lane's VERIFY_ANSWER_* and its words
+    var answer_texts = List[String]()
     var recorded = False
     var names = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
     for k in range(len(outcomes)):  # small-loop(the report's rows: one a lane)
@@ -745,6 +765,8 @@ def verify_report_of(ran: List[Int], outcomes: List[VerifyOutcome]) raises -> In
         expected.append(outcomes[k].expected.copy())
         texts.append(outcomes[k].text.copy())
         times.append(outcomes[k].ns)
+        answers.append(outcomes[k].answer)
+        answer_texts.append(outcomes[k].answer_text.copy())
     var fields = List[ResultArray]()
     fields.append(_text_field(String("lane"), lanes))
     fields.append(_int_field(String("kind"), kinds))
@@ -755,6 +777,9 @@ def verify_report_of(ran: List[Int], outcomes: List[VerifyOutcome]) raises -> In
     # lane fixtures-fast round 2: each lane's wall time (VerifyOutcome.ns); a reader by name sees the six fields above
     # unchanged, and the report's digest is never a reference (core/verify_references.json holds lane digests only)
     fields.append(_int_field(String("ns"), times))
+    # 2026-12-14: THE ANSWER beside the digest outcome (a reader by name sees every field above unchanged)
+    fields.append(_int_field(String("answer"), answers))
+    fields.append(_text_field(String("answer_text"), answer_texts))
     if recorded:
         # lane verify-in-core round 3 (sub-lane P3): the run's per-lane activity records (VERIFY_FLAG_ACTIVITY only; a
         # plain run's report has the seven fields above, unchanged)
