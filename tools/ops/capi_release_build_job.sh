@@ -340,6 +340,10 @@ done
 # ran side by side, so the copy the wheels take is this one, made after all of them)
 cc -O2 -shared -fPIC -o "$RES/libs/libmojolearn_select.so" adapters/select/mojolearn_select.c -ldl \
     > "$RES/logs/select.log" 2>&1 || { FAILED=$(( FAILED + 1 )); LINES+=("- libmojolearn_select: $(head -n 3 "$RES/logs/select.log" | tr '\n' ' ')"); }
+# and its program form from the same file (tools/ops/capi_wheel.py SELECT_PROGRAM: the core wheel and the native archive
+# carry it for the adapters that link the core when they are built, which run it to choose the library)
+cc -O2 -DMOJOLEARN_SELECT_MAIN -o "$RES/libs/mojolearn_select" adapters/select/mojolearn_select.c -ldl \
+    >> "$RES/logs/select.log" 2>&1 || { FAILED=$(( FAILED + 1 )); LINES+=("- mojolearn_select: $(tail -n 3 "$RES/logs/select.log" | tr '\n' ' ')"); }
 # the owned host math the identical libraries were staged against (each capi_build.sh built it into build/capi, written
 # by an atomic rename, so the copy made after all units is whole): it ships beside them (tools/ops/capi_wheel.py pack)
 if [ -f build/capi/libMojolearnMath.so ]; then
