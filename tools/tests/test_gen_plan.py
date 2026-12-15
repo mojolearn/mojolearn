@@ -303,3 +303,47 @@ def test_label_sets_keep_the_manifests_inputs_word():
     mp = plan.method_plan(raw)
     assert mp["inputs"] == [] and mp["inputs_word"] == 23
     assert "core_inputs" not in mp
+
+
+def test_a_manifest_without_the_cores_facts_is_refused_in_words_by_every_render():
+    # agent task w281: the templates read the core's facts from the manifest (vendor words, operation codes, the
+    # operations that change no state, the 32-bit integer names, the verify test's argument and lane word); a manifest
+    # without one is a broken manifest, refused in words naming the fact by every language's render (never a
+    # KeyError deep in a template, never a default of the template's own)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import manifest_facts
+    import importlib
+    renders = [importlib.import_module("adapter_templates.%s_template" % lang).render
+               for lang in ("cpp", "go", "julia", "lean", "matlab", "mojo", "python", "r", "rust")]
+
+    def small(**kw):
+        m = {"abi_version": 11, "schema_hash": 7, "package_version": "0.9.2", "estimators": [], "functions": [],
+             "constants": []}
+        m.update(kw)
+        return manifest_facts.with_facts(m)
+
+    def refused(m, words):
+        for render in renders:
+            try:
+                render(m, {"schema_hash": 7, "estimators": []})
+            except KeyError as e:
+                raise AssertionError("%s: a KeyError, not the refusal: %r" % (render.__module__, e))
+            except ValueError as e:
+                assert all(w in str(e) for w in words), (render.__module__, str(e))
+            else:
+                raise AssertionError("%s rendered a manifest without %s" % (render.__module__, words))
+
+    plan.manifest_facts_check(small())   # every fact present: not refused
+    for fact in plan.MANIFEST_FACTS:
+        m = small()
+        del m[fact]
+        refused(m, ["lacks the core's facts", fact])
+    # the verify facts are required with a verify table
+    plan.manifest_facts_check(dict(small(), verify_report=None))
+    for fact in plan.VERIFY_FACTS:
+        m = small(verify_report=[["lane", "text"]])
+        del m[fact]
+        refused(m, ["lacks the core's facts", fact])
+    # a fact of the wrong form, and a no-state operation op_codes does not name
+    refused(small(vendor_codes=[0, 1]), ["vendor_codes", "not a dict"])
+    refused(small(ops_keep_state=["predict", "no_such_op"]), ["ops_keep_state", "no_such_op"])
