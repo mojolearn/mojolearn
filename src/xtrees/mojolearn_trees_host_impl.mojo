@@ -34,10 +34,14 @@ def et_export_into(
     lp: MutPointer[Int32, MutUntrackedOrigin],
     leaves_addr: Int,
     outputs: Int,
+    counts_addr: Int = 0,
 ) raises:
-    """The retained forest into the caller's five validated arrays."""
+    """The retained forest into the caller's five validated arrays; `counts_addr` (nonzero: int32 per node) each
+    node's training row count, the kept node's `instance_count` read in the same node loop (one store a node, no pass
+    over the data)."""
     var total = 0
     op[0] = 0
+    var with_counts = counts_addr != 0
     for t in range(len(model.forest.trees)):
         ref tree = model.forest.trees[t]
         for i in range(tree.num_nodes()):
@@ -45,6 +49,8 @@ def et_export_into(
             cp[total + i] = node.colid
             tp[total + i] = node.quesval
             lp[total + i] = node.left_child_id
+            if with_counts:
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr)[total + i] = node.instance_count
         copy_forest_export_leaves(
             tree.vector_leaf, leaves_addr, total * outputs
         )
