@@ -18,8 +18,11 @@
 #   python  a fresh venv: `pip install --no-index --find-links <dist> mojolearn` (the release's wheels), numpy from the
 #           index; python_capi/install_check/install_check.py run with `python -I` from the work directory, no library
 #           variable set (the package loads its own lib/)
-#   go      a fresh module requiring mojolearn.org/go/mojolearn, replaced by the checkout's go/mojolearn;
-#           go/mojolearn/mojolearn_env.sh; go/install_check/main.go built and run
+#   go      a fresh module requiring mojolearn.org/go/mojolearn at the release's version, fetched as `go get` fetches
+#           it from a module proxy directory made of the commit's go/mojolearn (GOPROXY=file://, no replace, fresh
+#           module cache, offline); the core archive unpacked into /opt/mojolearn, where the package looks with
+#           nothing set (go/mojolearn/runtime_library.go); go/install_check/main.go built and run with no MOJOLEARN_*,
+#           CGO_* or library path variable (docs/release/GO.md)
 #   rust    a fresh Cargo project depending on the checkout's rust/mojolearn by path; rust/install_check/main.rs
 #   cpp     a fresh CMake project: add_subdirectory(<checkout>/cpp), cpp/install_check/install_check.cpp
 #   julia   a CLEAN depot and environment: the commit's julia/Mojolearn.jl as a git package of its own, `Pkg.add` (as
@@ -42,19 +45,22 @@
 #           dist/macos and native/macos; tools/ops/verdict_table.py brew writes the row, the publish gate requires it).
 #           Anywhere else (the Linux release build, where the box runs as root and has no Homebrew) the unit is not
 #           run: its rc word is `elsewhere` and its SUMMARY line says "not on this machine", never green, never red
-# Every language but Python, brew and Julia takes the core library, its units and its runtime closure (MOJOLEARN_LIB_DIR =
+# Every language but Python, Go, brew and Julia takes the core library, its units and its runtime closure (MOJOLEARN_LIB_DIR =
 # MOJOLEARN_RUNTIME_LIB_DIR) and the headers (MOJOLEARN_CAPI_DIR) from the release's NATIVE ARCHIVE (INSTALL_NATIVE:
 # the core wheel's library files byte for byte with the commit's headers, tools/ops/native_archive.py archive; unpacked
 # once), what a user of those languages downloads; the per-language packages the release does not build yet are
-# listed in each program's header. So Python, brew, Julia and the archive install what a user installs; every other language
-# installs its adapter's SOURCE from the checkout over the archive, and its row says so: each unit prints
+# listed in each program's header. So Python, Go, brew, Julia and the archive install what a user installs (Go's module
+# zip is made here from the commit, as the module proxy makes it from the release's tag); every other language installs
+# its adapter's SOURCE from the checkout over the archive, and its row says so: each unit prints
 # `INSTALL_CHECK from <what it installed>`, which its detail line and its row carry.
 #
 # NETWORK. The checks download only what installing that language needs, and nothing of ours: python numpy from PyPI
 # (the package's numpy extra); julia the General registry into its clean depot (the adapter's own dependencies are
-# standard libraries; its artifacts are the local archives, file://, unless INSTALL_JULIA_ARTIFACTS=committed); lean the toolchain of lean/lean-toolchain through elan when absent. Go (GOPROXY=off,
-# GOTOOLCHAIN=local) and Rust (cargo --offline) are run offline: the adapters have no third-party dependency, so a
-# download there would be a defect. R, C++, MATLAB/Octave and Mojo need none. The toolchains themselves come from
+# standard libraries; its artifacts are the local archives, file://, unless INSTALL_JULIA_ARTIFACTS=committed); lean
+# the toolchain of lean/lean-toolchain through elan when absent. Go (GOPROXY=file:// of a directory, GOTOOLCHAIN=local)
+# and Rust (cargo --offline) are run offline: the adapters have no third-party dependency, so a download there would be
+# a defect. The go unit writes /opt/mojolearn (the box runs as root; it refuses a /opt/mojolearn it did not make, and
+# removes its own after). R, C++, MATLAB/Octave and Mojo need none. The toolchains themselves come from
 # tools/ops/adapter_toolchains.sh (apt, go.dev, rustup, julialang, elan; kept in AT_TOOLCHAINS); brew is the Mac's own
 # Homebrew and downloads nothing of ours (the archive is a local file). A red language whose
 # log shows a failed download is the network's, not ours: its SUMMARY line names what that unit downloads; run it again
@@ -82,7 +88,8 @@
 # after the release's Linux build). A missing toolchain is RED, naming it, never skipped.
 #
 # PARALLEL PLAN (AGENTS.md hard rules). The units are the nine languages and brew, independent (each its own fresh
-# directory, log and exit word), run side by side, as many at once as the allocation has cores (at most ten); inside a unit the
+# directory, log and exit word), run side by side, as many at once as the allocation has cores (at most ten; go and brew
+# take turns, as both write Homebrew's default prefix or read it: homebrew_prefix_lock); inside a unit the
 # builds use every core (cargo's and Lake's defaults, `cmake --build -j <cores>`, go's, `mojo build -j <cores>` on
 # Linux; on the laptop `mojo build -j 1`, its one-compiler-worker rule). Busy cores of total are sampled into busy_cores.txt. Exit status: 0 when
 # every language run here passed (a unit not on this machine, brew off the Mac, is neither), 1 when one did not, 2
@@ -108,6 +115,9 @@ LANGS=${1:-${INSTALL_LANGS:-$ALL}}
 PY=${INSTALL_PYTHON:-python3}
 TIMEOUT=${INSTALL_TIMEOUT:-1800}
 LIB_NAME=mojolearn_core
+# the Go package's default directory for the native archive (go/mojolearn/runtime_library.go; the go unit unpacks the
+# release's archive there and removes it after)
+GO_DEFAULT_DIR=/opt/mojolearn
 mkdir -p "$RES/logs" "$RES/rc" "$RES/seconds" "$RES/detail" && RES=$(cd "$RES" && pwd)
 printf '%s\n' 'SUMMARY.md' 'artifacts.sha256' 'native.sha256' 'commit' 'toolchains.log' 'busy_cores.txt' 'logs/*' \
     'rc/*' 'seconds/*' 'detail/*' >> "$RES/persist-keep.txt"
@@ -196,6 +206,16 @@ need() {  # <command>...: every one on PATH, else the unit is red naming the mis
 from() {  # <what>: what this unit installs from (its row's detail carries it: a row never claims more than it did)
     echo "INSTALL_CHECK from $*"
 }
+# THE GO UNIT AND THE BREW UNIT NEVER RUN THEIR INSTALLS AT THE SAME TIME (the other units run beside both): the brew
+# unit installs the formula at Homebrew's default prefix, which the Go package searches BEFORE /opt/mojolearn
+# (go/mojolearn/runtime_library.go), so a keg appearing during the go unit's build would be compiled and linked in
+# place of the archive the go unit proves, and the brew unit's uninstall could remove it under that link. A directory
+# made with mkdir is the lock (portable: macOS has no flock); the unit's process removes it when it exits.
+HOMEBREW_PREFIX_LOCK="$W/homebrew-prefix.lock"
+homebrew_prefix_lock() {
+    until mkdir "$HOMEBREW_PREFIX_LOCK" 2> /dev/null; do sleep 2; done
+    trap 'rmdir "$HOMEBREW_PREFIX_LOCK" 2> /dev/null' EXIT
+}
 unit_python() {
     from "the release's wheels (pip --no-index --find-links dist), numpy from PyPI"
     need "$PY" || return 1
@@ -206,15 +226,63 @@ unit_python() {
         -u PYTHONPATH "$W/python/venv/bin/python" -I "$TREE/python_capi/install_check/install_check.py"
 }
 unit_go() {
-    from "the checkout's go/mojolearn (go.mod replace, no published module), the release's native archive (library, header)"
-    need go cc || return 1
-    mkdir -p "$W/go" && cp "$TREE/go/install_check/main.go" "$W/go/" || return 1
-    printf 'module mojolearn.org/install_check\n\ngo 1.21\n\nrequire mojolearn.org/go/mojolearn v0.0.0\n\nreplace mojolearn.org/go/mojolearn => %s\n' \
-        "$TREE/go/mojolearn" > "$W/go/go.mod"
-    # shellcheck source=../../go/mojolearn/mojolearn_env.sh
-    . "$TREE/go/mojolearn/mojolearn_env.sh" || return 1
-    # offline: the adapter has no third-party module, and the pinned Go (adapter_toolchains.sh) is newer than go.mod's
-    cd "$W/go" && GOPROXY=off GOTOOLCHAIN=local GOFLAGS=-mod=mod go build -o install_check . && ./install_check
+    from "mojolearn.org/go/mojolearn fetched by version from a GOPROXY=file:// zip of the commit (no replace), the" \
+        "native archive in $GO_DEFAULT_DIR, no variable set"
+    need go cc git tar || return 1
+    local mod=mojolearn.org/go/mojolearn proxy="$W/go/proxy" app="$W/go/app" ver gv brewed rc
+    local mark="$GO_DEFAULT_DIR/.mojolearn-install-check"
+    # the module's version of the release's (tools/release_capi.py go_module_tag: X.Y.Z; a pre-release dotted, 0.9.2rc1
+    # -> v0.9.2-rc.1), from the archive's VERSION
+    ver=$(cat "$(dirname "$LIB")/VERSION" 2> /dev/null)
+    if [[ $ver =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)((a|b|rc)([0-9]+))?$ ]]; then
+        gv="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+        [ -z "${BASH_REMATCH[5]}" ] || gv="$gv-${BASH_REMATCH[5]}.${BASH_REMATCH[6]}"
+    else
+        echo "INSTALL_CHECK error: the archive's VERSION '$ver' is no Go module version (X.Y.Z or X.Y.Z(a|b|rc)N)"
+        return 1
+    fi
+    # THE MODULE PROXY DIRECTORY (the GOPROXY protocol's files: @v/list, .info, .mod, .zip) of the commit, as the Go
+    # module proxy serves the tag go/mojolearn/<version> of github.com/mojolearn/mojolearn: the zip holds the COMMITTED
+    # files of go/mojolearn (git archive of that tree) under <module>@<version>/, the module zip's layout
+    mkdir -p "$proxy/$mod/@v" "$app" || return 1
+    printf '%s\n' "$gv" > "$proxy/$mod/@v/list"
+    printf '{"Version":"%s","Time":"%s"}\n' "$gv" "$(git -C "$TREE" log -1 --format=%cI HEAD)" > "$proxy/$mod/@v/$gv.info"
+    git -C "$TREE" show HEAD:go/mojolearn/go.mod > "$proxy/$mod/@v/$gv.mod" \
+        && git -C "$TREE" archive --format=zip --prefix="$mod@$gv/" -o "$proxy/$mod/@v/$gv.zip" HEAD:go/mojolearn \
+        || return 1
+    # THE LIBRARY where the package looks with nothing set (go/mojolearn/runtime_library.go), as go/mojolearn/README.md
+    # tells a user to unpack the archive; never over another install, and never behind a Homebrew one (searched first;
+    # the brew unit waits on the same lock until this unit has ended)
+    homebrew_prefix_lock
+    brewed=/home/linuxbrew/.linuxbrew/opt/mojolearn; [ "$(uname -s)" = Darwin ] && brewed=/opt/homebrew/opt/mojolearn
+    if [ -e "$brewed/include/mojolearn_core.h" ]; then
+        echo "INSTALL_CHECK error: a Homebrew mojolearn at $brewed is searched before $GO_DEFAULT_DIR (runtime_library.go):" \
+            "this check proves the archive's directory; uninstall it or run the check elsewhere"
+        return 1
+    fi
+    if [ -e "$GO_DEFAULT_DIR" ] && [ ! -e "$mark" ]; then
+        echo "INSTALL_CHECK error: $GO_DEFAULT_DIR exists and is not this check's; it is left as it is"
+        return 1
+    fi
+    rm -rf "$GO_DEFAULT_DIR" && mkdir -p "$GO_DEFAULT_DIR" && touch "$mark" \
+        && tar -C "$GO_DEFAULT_DIR" --strip-components=1 -xzf "$NATIVE_CORE" || {
+        echo "INSTALL_CHECK error: the archive was not unpacked into $GO_DEFAULT_DIR (the check needs to write there)"
+        return 1
+    }
+    cp "$TREE/go/install_check/main.go" "$app/" \
+        && printf 'module mojolearn.org/install_check\n\ngo 1.21\n\nrequire %s %s\n' "$mod" "$gv" > "$app/go.mod" || return 1
+    # nothing of the caller's: no MOJOLEARN_* or CGO_* flags, no library path, no go env file, no workspace; a fresh
+    # module cache and build cache (cgo does not key its cache on a header outside the package); offline (the proxy is a
+    # directory); no checksum database for this one module (it is not published: go.sum is written from the zip);
+    # the pinned Go (adapter_toolchains.sh) is newer than go.mod's
+    ( cd "$app" && env -u MOJOLEARN_CAPI_DIR -u MOJOLEARN_LIB_DIR -u MOJOLEARN_RUNTIME_LIB_DIR -u MOJOLEARN_LIB_NAME \
+        -u CGO_CFLAGS -u CGO_CPPFLAGS -u CGO_CXXFLAGS -u CGO_LDFLAGS -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH \
+        -u DYLD_FALLBACK_LIBRARY_PATH GOENV=off GOWORK=off GOTOOLCHAIN=local GOPROXY="file://$proxy" GONOSUMDB="$mod" \
+        GOPRIVATE= GONOPROXY= GOFLAGS="-mod=mod -modcacherw" GOMODCACHE="$W/go/modcache" GOCACHE="$W/go/cache" \
+        CGO_ENABLED=1 bash -c 'go build -o install_check . && go list -m "$1" && ./install_check' _ "$mod" )
+    rc=$?
+    rm -rf "$GO_DEFAULT_DIR"
+    return "$rc"
 }
 unit_rust() {
     from "the checkout's rust/mojolearn by path (no published crate), the release's native archive (library)"
@@ -358,6 +426,8 @@ unit_brew() {
         HOMEBREW_CACHE="$W/brew/cache"
     # the keg stands alone: no library variable of this run points brew's test at the unpacked archive
     unset MOJOLEARN_CAPI_DIR MOJOLEARN_LIB_DIR MOJOLEARN_RUNTIME_LIB_DIR MOJOLEARN_LIB_NAME
+    # not while the go unit builds over /opt/mojolearn (homebrew_prefix_lock)
+    homebrew_prefix_lock
     # a keg of the same name from another tap (a user's own mojolearn/tap install) shares Homebrew's Cellar/mojolearn:
     # this check never replaces or removes it, it stops and says so
     if ! brew tap 2> /dev/null | grep -qx "$name" && brew list --versions mojolearn > /dev/null 2>&1; then
@@ -380,8 +450,9 @@ declare -F busy_sampler > /dev/null && SAMPLER=$(busy_sampler "$RES/busy_cores.t
 for u in "${US[@]}"; do rm -f "$RES/rc/$u" "$RES/detail/$u"; done
 JOBS=$CORES; [ "$JOBS" -gt ${#US[@]} ] && JOBS=${#US[@]}; [ "$JOBS" -ge 1 ] || JOBS=1
 say "PARALLEL PLAN: ${#US[@]} languages, $JOBS at once (the allocation's $CORES cores), each in its own process group and fresh directory"
-export -f need from unit_python unit_go unit_rust unit_cpp unit_julia unit_r unit_matlab unit_lean unit_mojo unit_brew
-export TREE W DIST LIB INC LIB_NAME PIXI_LIB PY CORES NATIVE NATIVE_CORE BREW_PLATFORM
+export -f need from homebrew_prefix_lock unit_python unit_go unit_rust unit_cpp unit_julia unit_r unit_matlab unit_lean \
+    unit_mojo unit_brew
+export TREE W DIST LIB INC LIB_NAME PIXI_LIB PY CORES NATIVE NATIVE_CORE BREW_PLATFORM GO_DEFAULT_DIR HOMEBREW_PREFIX_LOCK
 pids=()
 running_units() {  # how many of the started units are still running
     local n=0 p
@@ -479,7 +550,8 @@ BUSY=$( { declare -F busy_of > /dev/null && busy_of "$RES/busy_cores.txt"; } || 
     echo
     printf '%s\n' "${LINES[@]}"
     echo
-    echo "- python installs the release's wheels, brew its formula over the release's native archive and julia its" \
+    echo "- python installs the release's wheels, brew its formula over the release's native archive, go its module" \
+        "(a module zip of the commit, fetched as go get fetches it) over that archive in /opt/mojolearn and julia its" \
         "package with the archives as its artifacts; every other" \
         "language installs its adapter's source from the checkout over that archive's library and headers (the release" \
         "builds no package for them yet); each line says what it installed from"

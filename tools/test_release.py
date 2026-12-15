@@ -860,3 +860,22 @@ def test_a_measurement_build_runs_build_linux_only():
     src = (TOOLS / "release_capi.py").read_text()
     assert '"", "build-linux", False' in src
     assert not (TOOLS / "release_native_checks.py").exists()
+
+
+@pytest.mark.parametrize("version, tag", [("0.9.1", "go/mojolearn/v0.9.1"), ("0.9.2rc1", "go/mojolearn/v0.9.2-rc.1"),
+                                          ("0.10.0a2", "go/mojolearn/v0.10.0-a.2"), ("1.0.0b10", "go/mojolearn/v1.0.0-b.10")])
+def test_the_go_module_tag_is_the_subdirectory_and_the_semver_of_the_release(version, tag):
+    assert RC.go_module_tag(version) == tag
+
+
+@pytest.mark.parametrize("version", ["2.0.0", "0.9", "0.9.1.dev3", "0.9.1+local"])
+def test_the_go_module_tag_refuses_a_version_it_cannot_carry(version):
+    with pytest.raises(RC.Failed):
+        RC.go_module_tag(version)
+
+
+def test_the_record_step_tags_the_go_module_on_the_frozen_commit_with_the_release_tag():
+    src = (TOOLS / "release_capi.py").read_text()
+    record = src[src.index("    def step_record(self):"):src.index("    def evidence_context(self):")]
+    assert 'git("tag", go_tag, self.commit)' in record
+    assert 'git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)' in record

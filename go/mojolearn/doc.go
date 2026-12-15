@@ -5,6 +5,15 @@
 //
 // In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 //
+// # Installing
+//
+// The package compiles against the Mojolearn library's header and links the library through cgo (a C compiler is
+// needed; the library is built for macOS on Apple silicon and Linux on x86-64), so the library is installed first:
+// with Homebrew (brew install mojolearn/tap/mojolearn), then go get mojolearn.org/go/mojolearn; nothing needs
+// setting, and the program finds the library at run time by itself. The release's native archive unpacked into a
+// directory of one's own needs MOJOLEARN_LIB_DIR=<that directory>/lib and mojolearn_env.sh; unpacked into
+// /opt/mojolearn it needs nothing. README.md describes these, a development build and the GPU libraries.
+//
 // # Estimators
 //
 // Every estimator is a type named after the Python class, with a constructor that takes its parameters as a typed

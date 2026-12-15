@@ -9,7 +9,7 @@
 // the record is read through the adapter's own function path), what it READS in the canned answers of the stub's
 // functions. Built only with the tag (the normal go test / go vet never compile it):
 //
-//	go test -tags mojolearn_stub_forms -run TestStubForms ./...
+//	go test -tags mojolearn_stub_forms,mojolearn_env -run TestStubForms ./...
 //
 // What it cannot catch: anything the core computes or decides (that stays with the conformance cases).
 package mojolearn

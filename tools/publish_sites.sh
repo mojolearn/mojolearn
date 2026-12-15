@@ -17,7 +17,7 @@
 #   3. docs: install that release (and docs-site/requirements.txt) into the docs venv, then
 #      docs-site/tools/build.sh -> <mojolearn worktree>/docs-site/_site
 #   4. site: mojolearn.org tools/build.sh -> measurements.json from the mojolearn origin/main boards,
-#      astro build -> <mojolearn.org worktree>/dist
+#      astro build -> <mojolearn.org worktree>/dist, then the Go module's go-import tag (docs-site/mojolearn_org)
 #   5. build record (version, both commits, UTC time) as /build.json on both sites and in the run's log dir
 #   6. deploy both with wrangler (skipped by --dry-run)
 #
@@ -173,6 +173,49 @@ cp "$WORK/build.json" "$ML_WT/docs-site/_site/build.json"
 echo "   docs: $(find "$ML_WT/docs-site/_site" -type f | wc -l | tr -d ' ') files; Sphinx warnings: $(wc -l < "$ML_WT/docs-site/_build/warnings.log" | tr -d ' ') ($ML_WT/docs-site/_build/warnings.log)"
 step site-build bash "$ORG_WT/tools/build.sh" "$ML_WT" "$ML_SHA" "$WORK/build.json"
 grep -h -i -E 'warn' "$LOGS/site-build.log" | grep -v -i -E 'npm warn (deprecated|config)' | head -n 5 | cut -c1-240 || true
+
+# THE GO MODULE'S DISCOVERY (docs/release/GO.md). `go get mojolearn.org/go/mojolearn` asks
+# https://mojolearn.org/go/mojolearn?go-get=1 for a <meta name="go-import"> and reads "mojolearn.org git
+# https://github.com/mojolearn/mojolearn": the repository's root is mojolearn.org, and the module is its subdirectory
+# go/mojolearn, tagged go/mojolearn/v<version>. Because that prefix is shorter than the path asked, the go command
+# checks the prefix's own page (https://mojolearn.org/?go-get=1) for the same tag, and a `go get` of the path also asks
+# the shorter candidates (mojolearn.org/go): every one answers the same tag. The pages are in this repository
+# (docs-site/mojolearn_org/: go.html and go/mojolearn.html, served at /go and /go/mojolearn with no redirect by the
+# Worker's static assets) and the tag is put into the built home page's <head>; the static host ignores ?go-get=1, so
+# the page is the answer. Refuses to replace a page the mojolearn.org build already has, and checks all three.
+go_import() {
+  python3 -I - "$ML_WT/docs-site/mojolearn_org" "$ORG_WT/dist" <<'PY'
+import pathlib, re, shutil, sys
+src, dist = (pathlib.Path(a) for a in sys.argv[1:])
+PAGES = ("go.html", "go/mojolearn.html")
+TAG = re.compile(r'<meta name="go-import" content="[^"]*">')
+tags = {rel: TAG.findall((src / rel).read_text(encoding="utf-8")) for rel in PAGES}
+if any(len(t) != 1 for t in tags.values()) or len({t[0] for t in tags.values()}) != 1:
+    sys.exit("go-import: %s must each hold one and the same go-import tag (%s)" % (", ".join(PAGES), tags))
+meta = tags[PAGES[0]][0]
+for rel in PAGES:
+    if (dist / rel).exists():
+        sys.exit("go-import: the mojolearn.org build already has %s; it would be replaced" % rel)
+    (dist / rel).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src / rel, dist / rel)
+index = dist / "index.html"
+html = index.read_text(encoding="utf-8")
+if TAG.search(html):
+    sys.exit("go-import: the built home page already has a go-import tag; it must come from docs-site/mojolearn_org")
+head = re.search(r"<head(\s[^>]*)?>", html, re.I)
+if not head:
+    sys.exit("go-import: no <head> in %s" % index)
+index.write_text(html[:head.end()] + meta + html[head.end():], encoding="utf-8")
+for rel in ("index.html",) + PAGES:
+    text = (dist / rel).read_text(encoding="utf-8")
+    body = re.search(r"<body[\s>]", text, re.I)
+    found = TAG.findall(text)
+    if found != [meta] or (body and text.index(meta) > body.start()):
+        sys.exit("go-import: %s does not carry the tag once in its <head>" % rel)
+print("go-import: %s on /, /go and /go/mojolearn" % meta)
+PY
+}
+step go-import go_import
 
 if [ "$DRY" = 1 ]; then
   echo "publish_sites: dry run done, nothing deployed. Outputs: $ML_WT/docs-site/_site and $ORG_WT/dist; record $LOGS/build.json"
