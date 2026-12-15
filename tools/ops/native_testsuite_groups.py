@@ -716,9 +716,12 @@ def front_bins(members: list[str], rec: FrontRecord, base: tuple[float, float], 
 #: THE DEALING HOLDS (2026-12-15): a recorded program is dealt again as it was while its measured compile is within
 #: this many times the limit a new program is dealt to (a re-deal would miss every program of the unit in the cache)
 REUSE_SLACK = 1.5
-#: ... and while the programs kept plus those dealt for the rest are at most this many more than a fresh dealing's
-#: (each program compiles its unit's code once, so the count is bounded against piecemeal programs piling up)
-REUSE_EXTRA_PROGRAMS = 1
+#: ... and while the programs kept plus those dealt for the rest are at most this many times a fresh dealing's count.
+#: Each program compiles its unit's code once, so more programs cost compiler seconds (never wall time: no kept
+#: program is over REUSE_SLACK x the limit, and they compile side by side); the factor bounds the piecemeal programs a
+#: run of changing selections could pile up. One added check beside three kept programs where a fresh dealing makes
+#: two is four: kept.
+REUSE_PROGRAM_FACTOR = 2
 
 
 def dealing_holds(members: list[str], rec: FrontRecord, limit: float, fresh, rest=None) -> list[list[str]]:
@@ -727,7 +730,7 @@ def dealing_holds(members: list[str], rec: FrontRecord, limit: float, fresh, res
     failed group's file compiled alone, never a dealing) unless it is the unit's only check, and measured within
     REUSE_SLACK x `limit`; the members no kept program holds dealt by `rest` (members -> programs; default `fresh`, the
     dealing of before). The fresh dealing of all `members` instead when nothing is kept or when keeping would make more
-    than REUSE_EXTRA_PROGRAMS programs beyond it.
+    than REUSE_PROGRAM_FACTOR times its programs.
 
     Why: a program's cache key holds its member list (native_testsuite_cache.py: the generated driver), and the dealing
     read the box's record of compiles, which every build moves. Box jobs cpc1c-0002 and cpc1c-0003 planned the same
@@ -755,7 +758,7 @@ def dealing_holds(members: list[str], rec: FrontRecord, limit: float, fresh, res
         return new
     left = sorted(wanted - taken)
     bins = kept + ((rest or fresh)(left) if left else [])
-    return bins if len(bins) <= len(new) + REUSE_EXTRA_PROGRAMS else new
+    return bins if len(bins) <= REUSE_PROGRAM_FACTOR * len(new) else new
 
 
 def plan_front(a, repo: Path, gen: Path, entries, copies: dict[str, str], grouped: list[str],

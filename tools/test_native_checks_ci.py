@@ -615,6 +615,58 @@ def test_a_large_unit_is_split_from_its_first_run(tmp_path):
     assert g.front_bins(members[:3], slow, (1000.0, 1.0), 300) == [[m] for m in members[:3]]
 
 
+def test_a_members_peak_is_the_smallest_of_its_recent_programs():
+    # box job cpc1c-0004: decomposition_0..3 admitted at 13.6 GiB each, measured 2.3 to 11.9 GiB: one heavy member had
+    # lent its program's peak to every mate. Each program a member was in bounds it from above: the smallest is taken.
+    g = _groups_module()
+    rec = g.FrontRecord([(("heavy", "light_a", "light_b"), 600.0, 12_000_000.0),   # the heavy one's program
+                         (("light_a", "light_c"), 400.0, 2_000_000.0),
+                         (("light_b", "light_d"), 400.0, 2_500_000.0)])
+    base = (300.0, 9_000_000.0)
+    assert rec.estimate(["light_a", "light_b"], base)[1] == 2_500_000.0           # was 12,000,000 (the largest)
+    assert rec.estimate(["heavy", "light_c"], base)[1] == 12_000_000.0            # a heavy member keeps its own
+    # a member never measured: the unit library's peak still counts until every member is
+    assert rec.estimate(["light_a", "never"], base)[1] == 9_000_000.0
+    # a program measured with exactly these members: its own runs, as before
+    assert rec.estimate(["heavy", "light_a", "light_b"], base) == (600.0, 12_000_000.0)
+
+
+def test_the_dealing_holds_while_the_selection_does():
+    # box jobs cpc1c-0002 and 0003 planned the same 416 checks; 0003 dealt them anew (32 programs, then 39; 9 member
+    # lists the same) and 29 cache misses read `generated.driver`. A recorded program is kept as dealt.
+    g = _groups_module()
+    members = [f"c{i:02d}" for i in range(12)]
+    base = (500.0, 1.0)
+    # this box's record: last run's programs (newest last in the file), of other sizes than a fresh dealing gives
+    rows = [(tuple(members[0:5]), 900.0, 1.0), (tuple(members[5:9]), 800.0, 1.0), (tuple(members[9:12]), 700.0, 1.0)]
+    rec = g.FrontRecord(rows)
+    assert g.front_bins(members, rec, base, 300) == [members[9:12], members[5:9], members[0:5]]   # newest first
+    assert g.front_bins(list(reversed(members)), rec, base, 300) == g.front_bins(members, rec, base, 300)
+    # a check added: the kept programs stay, the new one is dealt alone
+    more = members + ["c99"]
+    got = g.front_bins(more, rec, base, 300)
+    assert got[:3] == [members[9:12], members[5:9], members[0:5]] and got[3:] == [["c99"]]
+    # a check left out: the program holding it is dealt anew with the rest, the others kept
+    fewer = [m for m in members if m != "c06"]
+    got = g.front_bins(fewer, rec, base, 300)
+    assert members[9:12] in got and members[0:5] in got and sorted(m for b in got for m in b) == fewer
+    # a recorded program measured over REUSE_SLACK x the limit (1,000 s here) is dealt anew
+    slow = g.FrontRecord(rows[:2] + [(tuple(members[9:12]), 1600.0, 1.0)])
+    got = g.front_bins(members, slow, base, 300)
+    assert members[9:12] not in got and members[5:9] in got and sorted(m for b in got for m in b) == members
+    # a newer run's programs win over an older run's of the same checks; a single's record is never a dealing
+    newer = g.FrontRecord(rows + [(tuple(members[0:6]), 900.0, 1.0), (("c07",), 50.0, 1.0)])
+    assert members[0:6] in g.front_bins(members, newer, base, 300)
+    assert ["c07"] not in g.front_bins(members, newer, base, 300)
+    # keeping never makes more than REUSE_PROGRAM_FACTOR times a fresh dealing's programs: five kept pairs and one for
+    # the two checks only singles held make six, a fresh dealing two (the members' own parts 700 s over a 500 s base,
+    # within the 1,000 s limit in two): dealt fresh
+    split = g.FrontRecord([((m,), 600.0, 1.0) for m in members[:2]] + [(tuple(members[i:i + 2]), 600.0, 1.0)
+                                                                      for i in range(2, 12, 2)])
+    got = g.front_bins(members, split, base, 300)
+    assert len(got) == 2 and sorted(m for b in got for m in b) == members
+
+
 def test_a_plan_that_loses_or_doubles_a_check_is_refused(tmp_path):
     # lane w46-plan, THE ACCOUNTING: every planned check in exactly one program (a group member or a single)
     g = _groups_module()
@@ -900,6 +952,21 @@ def test_compile_publishes_its_running_count_for_the_box_job(tmp_path):
                    env={"PATH": "/usr/bin:/bin", "STATE": str(state), "SEEN": str(tmp_path / "seen.txt")})
     assert (tmp_path / "seen.txt").read_text().splitlines() == ["running 1 done 0 of 2", "running 1 done 1 of 2"]
     assert state.read_text() == "running 0 done 2 of 2\n"
+
+
+def test_check_compiles_yield_the_cpu_to_the_library_build(tmp_path):
+    # box job cpc1c-0004: 29 library units beside 32 check compiles on 32 vCPUs; the library is the job's longest path.
+    # Every check compile runs CHECK_COMPILE_NICE above the runner's own priority (the stub reports its niceness).
+    g = _groups_module()
+    gen = tmp_path / "gen"
+    gen.mkdir()
+    (gen / "plan.txt").write_text("group a x\ncost a 100 0 1/1\n")
+    tool = ROOT / "tools/ops/native_testsuite_groups.py"
+    script = ('compile_unit() { ps -o nice= -p $$ >> "$SEEN"; }; export -f compile_unit; '
+              f'"{sys.executable}" "{tool}" compile --gen "{gen}" --cores 1 --workers 1 --report-seconds 5')
+    subprocess.run(["bash", "-c", script], check=True, capture_output=True, text=True,
+                   env={"PATH": "/usr/bin:/bin", "SEEN": str(tmp_path / "seen.txt")})
+    assert int((tmp_path / "seen.txt").read_text().split()[0]) == min(19, os.nice(0) + g.CHECK_COMPILE_NICE)
 
 
 def test_a_built_program_is_runnable_at_once(tmp_path):
