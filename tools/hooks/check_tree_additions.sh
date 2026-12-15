@@ -36,7 +36,9 @@
 # evidence in mojolearn"), written in place by its tool and overwritten by the next run. A new file there is allowed
 # only at:
 #   verification/README.md, verification/EVIDENCE.md, verification/records/<test>/README.md
-#   verification/records/<test>/latest/**   the evidence tests' records  [tools/ops/evidence.py and its *_evidence.py]
+#   verification/records/<test>/latest/**   an evidence record (none since 2026-12-15: the evidence tools became the
+#                                            release checks, tests/native/release_*_check.mojo, whose rows are in
+#                                            docs/tests/latest/)
 #   verification/latest/**                   staged verification evidence [tools/verification_evidence.py]
 # never a dated or sha-named directory beside them, and never a NEW *.log (.gitignore says the same). A record
 # moved in with `git mv` (an exact rename, its log included) is not an addition.

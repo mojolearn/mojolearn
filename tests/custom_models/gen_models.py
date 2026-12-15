@@ -17,9 +17,10 @@ other five are not in the repository and are not light fixtures, so this writes 
 operators and block structure (one or two blocks, 8 to 16 channels, 32 x 32 images, 16 tokens), its weights whole
 numbers over 2**10. Their digests show the imported operators agreeing across devices; they are not the pretrained
 networks. The pretrained networks themselves are the tier "pretrained" cases (lane custom-evidence2): never committed,
-fetched from their published sources by pinned URL and SHA-256 (tools/ops/custom_model_evidence.py fetch), prepared
-by tests/custom_models/export_pretrained.py, and fed the inputs `pretrained_inputs` writes here (image_imagenet.f32,
-600 KB, and token_ids_32.i64).
+fetched from their published sources by the pinned URL and SHA-256 of cases.json, prepared by
+tests/custom_models/export_pretrained.py, kept in the dataset store, and fed the inputs `pretrained_inputs` writes here
+(image_imagenet.f32, 600 KB, and token_ids_32.i64) by the release check tests/native/release_pretrained.mojo (since
+2026-12-15; the evidence tool tools/ops/custom_model_evidence.py and its runner went then).
 
 One small serial pass by nature (a few thousand numbers from one sequence: each value depends on the one before).
 """

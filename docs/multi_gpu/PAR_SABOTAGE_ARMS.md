@@ -118,8 +118,9 @@ read or poison the production cache.
 (`bindings/build*.sh`), `tools/identity_break.py` and its `par-*` lanes are deleted with the old Python package
 and its verify; the commands below are the record of how the arms were watched. The two-device comparison today
 is `tools/two_device_checks.sh` (run on a box with two GPUs through `tools/nvidia_central.sh submit --gpus 2`): the
-`src/training/checks/*_parallel_check.mojo` one-device / two-device checks, then the core's multi-GPU evidence
-(`tools/ops/multi_gpu_evidence.py run`) over the C library `tools/ops/capi_build.sh` builds. An arm's define is
+`src/training/checks/*_parallel_check.mojo` one-device / two-device checks, then the core's multi-GPU parts (the
+release check `tests/native/release_multi_gpu_check.mojo`, which replaced `tools/ops/multi_gpu_evidence.py` on
+2026-12-15) over the C library `tools/ops/capi_build.sh` builds. An arm's define is
 passed to that build with `capi_build.sh --define NAME=1`.
 
 One clean column and one sabotage column, on the same box, the same commit and

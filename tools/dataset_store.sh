@@ -68,6 +68,14 @@
 #                                                               document: the sample the builder was held to across
 #                                                               the M4 and two rented x86 hosts, ranks 06a8b273...)
 #
+#   models/custom_models/<id>.onnx   (2026-12-15) THE SIX PRETRAINED NETWORKS' PREPARED ONNX FILES of the release
+#                              check tests/native/release_pretrained.mojo (MNIST-12, MobileNet V3 Small, ResNet-18,
+#                              ResNet-50, SmolLM2-135M, SqueezeNet 1.1; prepared by tests/custom_models/export_pretrained.py
+#                              from the published sources pinned in tests/custom_models/cases.json, whose
+#                              prepared.sha256 the check requires); derived from third-party weights, so R2 only, never
+#                              committed or shipped; the check reads them from MOJOLEARN_PRETRAINED_DIR (default the
+#                              local path here)
+#
 #   repo-data/<repo dir>.tar   (2026-11-25, lane data-out): a repo directory that tools still read but that left
 #                              the checkout, as one deterministic tar; its per-file pins are tracked in
 #                              bench/results/dataset_store/repo-data/<dir with / as @>.tsv and tools/repo_data.py
@@ -127,6 +135,12 @@ vocab/mojolearn-bpe-fineweb-edu-50257-v1/ranks.tsv	HOME/mojolearn-evidence/gpt3-
 vocab/mojolearn-bpe-fineweb-edu-50257-v1/tokenizer.json	HOME/mojolearn-evidence/gpt3-small-vocab-sep21/m4-shard000/vocab.tokenizer.json
 repo-data/experiments/six_lane_integration/measurements.tar	HOME/.cache/mojolearn/repo-data/experiments@six_lane_integration@measurements.tar
 repo-data/bench/results/cut-bench-cold-20261122.tar	HOME/mojolearn-evidence/repo-data-tars/bench@results@cut-bench-cold-20261122.tar
+models/custom_models/mnist_12.onnx	HOME/.cache/mojolearn-evidence/custom_models/mnist_12.onnx
+models/custom_models/mobilenet_v3_small.onnx	HOME/.cache/mojolearn-evidence/custom_models/mobilenet_v3_small.onnx
+models/custom_models/resnet18.onnx	HOME/.cache/mojolearn-evidence/custom_models/resnet18.onnx
+models/custom_models/resnet50.onnx	HOME/.cache/mojolearn-evidence/custom_models/resnet50.onnx
+models/custom_models/smollm2_135m.onnx	HOME/.cache/mojolearn-evidence/custom_models/smollm2_135m.onnx
+models/custom_models/squeezenet1_1.onnx	HOME/.cache/mojolearn-evidence/custom_models/squeezenet1_1.onnx
 EOF
 }
 
