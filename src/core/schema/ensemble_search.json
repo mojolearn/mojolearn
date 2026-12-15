@@ -213,7 +213,7 @@
         }
       ],
       "attributes": [
-        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a fit on labels)."},
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a search over a classifier only)."},
         {"name": "cv_results_", "shape": "scalar", "dtype": "F64", "doc": "The per-candidate scores, ranks and parameters.", "result": true, "note": "cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (model_selection/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)"},
         {"name": "best_params_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate's parameters.", "result": true, "note": "best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (model_selection/meta_admit_search.mojo `meta_search_attribute`)"},
         {"name": "best_index_", "shape": "scalar", "dtype": "I64", "doc": "Index of the best candidate in cv_results_.", "result": true, "note": "best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)"},
@@ -422,7 +422,7 @@
         }
       ],
       "attributes": [
-        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a fit on labels)."},
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a search over a classifier only)."},
         {"name": "cv_results_", "shape": "scalar", "dtype": "F64", "doc": "The per-candidate scores, ranks and parameters.", "result": true, "note": "cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (model_selection/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)"},
         {"name": "best_params_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate's parameters.", "result": true, "note": "best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (model_selection/meta_admit_search.mojo `meta_search_attribute`)"},
         {"name": "best_index_", "shape": "scalar", "dtype": "I64", "doc": "Index of the best candidate in cv_results_.", "result": true, "note": "best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)"},
@@ -650,7 +650,7 @@
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F64", "score": "member"}
       ],
       "attributes": [
-        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a fit on labels)."},
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a search over a classifier only)."},
         {"name": "cv_results_", "shape": "scalar", "dtype": "F64", "doc": "The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`).", "result": true},
         {"name": "best_params_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate's parameters.", "result": true},
         {"name": "best_index_", "shape": "scalar", "dtype": "I64", "doc": "Index of the best candidate in cv_results_.", "result": true},
@@ -894,7 +894,7 @@
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F64", "score": "member"}
       ],
       "attributes": [
-        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a fit on labels)."},
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of best_estimator_ (a search over a classifier only)."},
         {"name": "cv_results_", "shape": "scalar", "dtype": "F64", "doc": "The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`).", "result": true},
         {"name": "best_params_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate's parameters.", "result": true},
         {"name": "best_index_", "shape": "scalar", "dtype": "I64", "doc": "Index of the best candidate in cv_results_.", "result": true},
