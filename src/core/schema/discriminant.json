@@ -354,7 +354,7 @@
           "columns": "SCALARS:2",
           "shape": "[d,r]",
           "dtype": "F32",
-          "doc": "Projection directions."
+          "doc": "Projection directions (absent after an 'lsqr' fit)."
         },
         {
           "name": "explained_variance_ratio_",
