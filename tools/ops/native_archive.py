@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """THE NATIVE ARCHIVES AND THE HOMEBREW FORMULA (2026-12-15; docs/release/HOMEBREW.md): the release's library files,
-repackaged from its wheels (never rebuilt), for C, C++, Rust, Go, Julia, R, Lean and Mojo users without Python, and the
-Homebrew formula that installs them.
+repackaged from its wheels (never rebuilt), for C, C++, Rust, Go, Julia, R, Lean 4 and Mojo users without Python, the
+Homebrew formula that installs them, and the Lean 4 package's own repository.
 
     native_archive.py archive --wheels DIR --out DIR
         every wheel of DIR that carries libraries, checked against DIR/SHA256SUMS and repackaged as
@@ -15,6 +15,9 @@ Homebrew formula that installs them.
     native_archive.py r --native DIR... --url-base URL [--out FILE]
         the R package's record of the archives (r/mojolearn/R/native_archives.R: the file and sha256 of each platform's
         core and vendor archive), which install_mojolearn() checks a download against (docs/release/R.md).
+    native_archive.py lean4 --commit REV --version V --out DIR
+        the Lean 4 package as its own repository (mojolearn/mojolearn-lean4) holds it: the committed lean/ of REV
+        without the forms test and the install-check program, the licence at its top (docs/release/LEAN4.md).
 
 WHY A FILE OF ITS OWN: tools/ops/capi_wheel.py is an input of every verify key (tools/ops/capi_split.py KEY_BUILD:
 its `relocate` rewrites every shipped library). The archive and the formula change no shipped byte, so they live here,
@@ -24,7 +27,7 @@ file modes, the hashes) are read from capi_wheel.py, never copied.
 
 PARALLEL PLAN (AGENTS.md hard rules): `archive` writes the archive of every wheel at once (one thread per wheel,
 workers = min(wheels, cores); gzip and the hashing run in C without the interpreter lock); `formula` is one small
-file, serial by nature.
+file, serial by nature; `lean4` is one `git archive` of one directory (about two hundred small files), serial by nature.
 """
 
 import argparse
@@ -32,8 +35,10 @@ import concurrent.futures
 import gzip
 import hashlib
 import io
+import json
 import os
 import re
+import subprocess
 import sys
 import tarfile
 import zipfile
@@ -339,6 +344,82 @@ def r_record(args):
     return 0
 
 
+# ---------------------------------------------------------------- lean4 (the Lean 4 package's own repository)
+
+#: the package's directory in this repository (its lakefile, sources, generated files and the C file with its headers)
+LEAN4_DIR = "lean"
+#: what the package's own repository leaves out: the forms test's sources (run from this repository by
+#: tools/ops/adapter_forms.sh, over the stand-in library built here) and the release's install-check program
+LEAN4_LEFT_OUT = ("StubForms.lean", "StubFormsTyped.lean", "install_check/")
+#: the files the package needs to build alone and to be indexed by Reservoir (a lake-manifest.json at the top)
+LEAN4_REQUIRED = ("lakefile.lean", "lean-toolchain", "lake-manifest.json", "README.md", "Mojolearn.lean",
+                  "c/mojolearn_lean.c", "c/mojolearn_core.h", "c/mojolearn_lean_words.h",
+                  "Mojolearn/Generated/Constants.lean")
+#: the repository's licence files, at the top of the package's repository (GitHub reads the licence from LICENSE)
+LEAN4_LICENCES = ("LICENSE", "NOTICE")
+
+
+def lean4_files(commit, version):
+    """{path: (mode, bytes)} of the Lean 4 package's own repository at COMMIT (docs/release/LEAN4.md): the COMMITTED tree
+    of lean/ (git archive: nothing untracked, no .lake build directory), less LEAN4_LEFT_OUT, with the repository's
+    licence files at its top. Refused: a required file missing, a lake-manifest.json naming a dependency (the package
+    has none: a dependency would be cloned from its own repository at the user's), or a package version (the generated
+    Constants.lean `packageVersion`) other than VERSION."""
+    try:
+        raw = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", commit, LEAN4_DIR, *LEAN4_LICENCES],
+                             capture_output=True, check=True).stdout
+    except subprocess.CalledProcessError as e:
+        raise SystemExit("native_archive lean4: git archive %s failed: %s" % (commit, e.stderr.decode(errors="replace")))
+    files = {}
+    with tarfile.open(fileobj=io.BytesIO(raw)) as tar:
+        for m in tar.getmembers():
+            if not m.isfile():
+                continue  # (directories are made as their files are written; the tree holds no symbolic link)
+            if m.name in LEAN4_LICENCES:
+                rel = m.name
+            elif m.name.startswith(LEAN4_DIR + "/"):
+                rel = m.name[len(LEAN4_DIR) + 1:]
+                if rel in LEAN4_LEFT_OUT or any(rel.startswith(d) for d in LEAN4_LEFT_OUT if d.endswith("/")):
+                    continue
+            else:
+                continue
+            files[rel] = (0o755 if m.mode & 0o111 else 0o644, tar.extractfile(m).read())
+    missing = [p for p in LEAN4_REQUIRED + LEAN4_LICENCES if p not in files]
+    if missing:
+        raise SystemExit("native_archive lean4: %s at %s has no %s (the generated files: python3 tools/ops/"
+                         "gen_adapters.py --lang lean)" % (LEAN4_DIR, commit, ", ".join(missing)))
+    manifest = json.loads(files["lake-manifest.json"][1])
+    if manifest.get("packages"):
+        raise SystemExit("native_archive lean4: %s/lake-manifest.json names dependencies (%s); the package has none"
+                         % (LEAN4_DIR, ", ".join(str(p.get("name")) for p in manifest["packages"])))
+    m = re.search(r'^def packageVersion : String := "([^"]*)"$', files["Mojolearn/Generated/Constants.lean"][1].decode(),
+                  re.M)
+    if not m or m.group(1) != version:
+        raise SystemExit("native_archive lean4: %s/Mojolearn/Generated/Constants.lean at %s is of version %s, not %s"
+                         % (LEAN4_DIR, commit, m.group(1) if m else "none", version))
+    return files
+
+
+def lean4(args):
+    """`lean4 --commit REV --version V --out DIR`: the Lean 4 package as its own repository holds it (lean4_files),
+    written whole into DIR (new or empty; nothing else is touched). The release writes it at the frozen commit
+    (tools/release_capi.py record: the release directory's lean4/); the orchestrator copies it into the repository
+    mojolearn/mojolearn-lean4, commits and tags it v<version> (docs/release/LEAN4.md). The install check writes it, makes
+    a local git repository of it tagged the same way, and requires the package from there."""
+    out = Path(args.out)
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        raise SystemExit("native_archive lean4: %s is not a new or empty directory" % out)
+    files = lean4_files(args.commit, args.version)
+    for rel, (mode, data) in sorted(files.items()):
+        path = out / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        path.chmod(mode)
+    print("native_archive lean4: %s (%d files of %s/ at %s, version %s)" % (out, len(files), LEAN4_DIR, args.commit,
+                                                                          args.version))
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
@@ -357,8 +438,12 @@ def main(argv=None):
                                                                     "repeatable (one per platform)")
     r.add_argument("--url-base", required=True, help="where install_mojolearn() downloads the archives from")
     r.add_argument("--out", default=None, help="default: r/mojolearn/R/native_archives.R of this checkout")
+    le = sub.add_parser("lean4", help="the Lean 4 package as its own repository holds it (docs/release/LEAN4.md)")
+    le.add_argument("--commit", required=True, help="the commit whose lean/ is written (the release's frozen commit)")
+    le.add_argument("--version", required=True, help="the release's version (the generated packageVersion must say it)")
+    le.add_argument("--out", required=True, help="a new or empty directory")
     args = ap.parse_args(argv)
-    return {"archive": archive, "formula": formula, "r": r_record}[args.cmd](args)
+    return {"archive": archive, "formula": formula, "r": r_record, "lean4": lean4}[args.cmd](args)
 
 
 if __name__ == "__main__":
