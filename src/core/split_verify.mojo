@@ -40,7 +40,7 @@ other path reads this module.
 Imports no family (only the verify's types). `VerifyAsk`, the ask words and the request's address readers are
 core/verify_ask.mojo's (moved there unchanged, so a unit's table compiles them without the verify's types); they are
 imported here, and the front's modules name them from either module."""
-from core.verify_types import VERIFY_OUTCOME_REFUSED
+from core.verify_types import VERIFY_OUTCOME_REFUSED, VERIFY_ANSWER_UNJUDGED
 from core.verify_ask import (
     VerifyAsk, VERIFY_ASK_RUN, VERIFY_ASK_POOL, VERIFY_ASK_LANE, VERIFY_ASK_INPUT, VERIFY_ASK_ADDRESSES,
     verify_address, verify_ask_at,
@@ -74,6 +74,12 @@ struct VerifyOutcome(Copyable, Movable, Defaultable):
     # GPU launches, uploads, downloads and host tasks its run made: core/runtime_fn_entry.mojo
     # `runtime_activity_json`), taken only by a run with VERIFY_FLAG_ACTIVITY; "" for every other run. Never digested.
     var activity: String
+    # THE ANSWER (2026-12-14): VERIFY_ANSWER_* of the same run's outputs against the lane's stated expectations
+    # (core/verify_run.mojo `_answer_check`), independent of the digest outcome above; `answer_text` the first
+    # expectation that does not hold, in words ("" none). A lane that states none is VERIFY_ANSWER_NONE (set by
+    # core/verify_run.mojo `_outcome_of` for every outcome it answers). Never digested.
+    var answer: Int
+    var answer_text: String
 
     def __init__(out self):
         self.outcome = VERIFY_OUTCOME_REFUSED
@@ -82,6 +88,8 @@ struct VerifyOutcome(Copyable, Movable, Defaultable):
         self.text = String("RuntimeError: " + _WORDS + "the lane did not run")
         self.ns = 0
         self.activity = String("")
+        self.answer = VERIFY_ANSWER_UNJUDGED
+        self.answer_text = String("")
 
     def __init__(out self, outcome: Int, var digest: String, var expected: String, var text: String):
         self.outcome = outcome
@@ -90,6 +98,8 @@ struct VerifyOutcome(Copyable, Movable, Defaultable):
         self.text = text^
         self.ns = 0
         self.activity = String("")
+        self.answer = VERIFY_ANSWER_UNJUDGED
+        self.answer_text = String("")
 
 
 # struct VerifyAsk: core/verify_ask.mojo (lane w55-fn-verify-tables: moved there unchanged; imported above)

@@ -237,6 +237,14 @@ from core.verify_c import (
     VERIFY_C_X_STEPS_SHIFT, VERIFY_C_CLASSES_KEYWORD,
 )
 from core.member_abi import MEMBER_STATE_LOCKED  # lane w110-verify-c-interface: a pool lane's and the peer's lock test
+# THE ANSWER (2026-12-14): a lane's outputs judged against its stated expectations in the same fit (`_answer_check`)
+from std.math import isinf, isnan
+from core.verify_types import (
+    VERIFY_ANSWER_NONE, VERIFY_ANSWER_CORRECT, VERIFY_ANSWER_WRONG, VERIFY_ANSWER_UNJUDGED, VERIFY_EXPECT_VALUES,
+    VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE, VERIFY_EXPECT_SHAPE,
+)
+from core.result_store import result_copy
+from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_DATETIME_NS, MEMBER_DATETIME, MEMBER_TIMEDELTA
 
 comptime _WORDS = "mojolearn core verify: "
 
@@ -987,7 +995,7 @@ def _batch_check(handle: Int, family: Int, index: Int, m: Int, lane: VerifyLane,
 
 
 def _fixture_fit_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixture, tamper: Bool,
-                        held: List[Int]) raises -> String:
+                        held: List[Int], mut judged: VerifyJudged) raises -> String:
     """The lane's state `handle` fitted on its fixture (`_fixture_fit`; lane VERIFY-COVER: no fit when the lane has no
     FIT method), then the digest of the fitted state through mojolearn_member_digest, or (lane VERIFY-COVER) of its one
     call's RESULT (`_call_digest`), or (interface version 13) of its MULTI-CALL run (`_calls_digest`): every step
@@ -1019,7 +1027,8 @@ def _fixture_fit_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: Verif
         # (lane verify-in-core round 2: a lane whose files take the tamper, `_lane_files`, reads its moved word there)
         raise Error("ValueError: " + _WORDS + lane.name + " reads no input word to tamper with")
     if multi:
-        return _calls_digest(lane, handle, held, tamper and not tampered)
+        # (THE ANSWER: judged only when the LANE's run is not tampered, wherever its tamper landed)
+        return _calls_digest(lane, handle, held, tamper and not tampered, not tamper, judged)
     if not calls:
         return verify_c_digest(_family_of(handle), handle)
     return _call_digest(handle, index, lane, fx, tamper and not tampered, held)
@@ -1451,7 +1460,8 @@ def _first_word(kept: List[ResultArray]) -> Int:
     return 0
 
 
-def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool) raises -> String:
+def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, judge: Bool,
+                  mut judged: VerifyJudged) raises -> String:
     """THE MULTI-CALL FORM (interface version 13, lane wire-core; contract A6: lane NN1's W9, lane NN3's keys): the
     lane's calls in order on the lane's state `handle` (or a make, or a state an earlier call made), each made THROUGH
     mojolearn_member_call_named with no dsts and a RESULT asked, as a caller makes it (`_run_method`: an admit method's
@@ -1463,7 +1473,9 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool) 
     Contract B7 (lane wire-core2 takes lane wire-gen's spelling): `on` -1 the lane's state, k make k; `refs` values that
     are made states; `ref_keys` / `ref_calls` values that are an earlier call's product; the digested call is the one
     `lane.digest_call` names (or marked `digest`). `calls_first` lanes run their calls in `_run_calls` before the fit
-    and digest the fitted state instead (`_fixture_fit_digest`)."""
+    and digest the fitted state instead (`_fixture_fit_digest`).
+    THE ANSWER (`judge`: the lane's run is not an input tamper): each digested call that made no state is judged
+    against the lane's expectations (`_judge`: the kept fields its digest reads) into `judged`."""
     var minted = List[Int]()
     var digest = String("")
     # lane nn1b: a shards lane's tamper is its fixture's (_estimator_state); lane leftovers3: a lane with files, its
@@ -1529,10 +1541,11 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool) 
                     digest = part^
                 else:
                     digest = sha256_hex_text(digest + "\n" + part)
-                if len(lane.expect_values) > 0 and not tamper and len(done.made) == 0:
-                    # lane core-verify-commands: THE ORACLE (VerifyLane.expect_values); a tamper run is judged by its
-                    # digest alone (its moved input moves the answer off the oracle by design)
-                    _expect_check(lane, done.kept)
+                if len(lane.expect_names) > 0 and judge and len(done.made) == 0:
+                    # THE ANSWER (lane core-verify-commands' oracle, VERIFY_EXPECT_LEADING, and any named
+                    # expectation): the fields this digest read, judged beside it; a tamper run is judged by its
+                    # digest alone (its moved input moves the answer off the expectation by design)
+                    _judge(lane, List[ResultArray](), done.kept, judged)
         _ = len(kept_bufs)  # W3: the calls' arrays alive until here
     except error:
         _free_held(minted)
@@ -2052,40 +2065,270 @@ def _lane_or_peer_call(lane: VerifyLane, c: Int, digested: Bool, handle: Int, he
     return _run_lane_call(lane, c, handle, held, outs, fields, tampered, digested)
 
 
-def _expect_check(lane: VerifyLane, kept: List[ResultArray]) raises:
-    """Lane core-verify-commands, THE ORACLE (VerifyLane.expect_values): the first numeric field of the digested call's
-    RESULT (float32, float64, int32 or int64; row-major), its leading values against the lane's within
-    `expect_atol`; refused in words naming the first that differs. Once per oracle lane run (a few values)."""
-    for k in range(len(kept)):  # small-loop(the RESULT's fields: a handful)
-        var dtype = kept[k].dtype
+# ---- THE ANSWER (2026-12-14; docs/plans/VERIFY_THROUGH_THE_PUBLIC_FUNCTIONS.md "Expected values in the same fit")
+#
+# A lane's outputs are judged against the expectations its conformance case states (VerifyLane expect_*), IN THE SAME
+# FIT that gives its digest: the check reads the fields the digest reads (a function lane's visible scalars and its
+# RESULT's fields before the RESULT is freed; a multi-call lane's digested call's kept fields), so there is no second
+# call, no second pass over the data and, on a GPU column, no download beside the one the RESULT already holds (a
+# RESULT's fields are host bytes: core/result_store.mojo). The check only READS: no digest changes. The rule is the C
+# runner's (capi/tests/function_smoke.c `replay_case`), so one case means the same thing to both: an output by name (a
+# visible scalar first, then the RESULT's field), its dtype when stated (never a visible scalar's: it is read as
+# float64), a TEXT field's exact value or a text it contains, else its float64 elements (as mojolearn_result_get reads
+# them with dst dtype F64: core/result_store.mojo `result_copy`) as many as stated, each within the tolerance (0: the
+# same float64 bits; a NaN matches any NaN; an infinity only itself); and the stated extents (the case's "shape", which
+# the C runner does not read). A tamper run (VERIFY_FLAG_TAMPER) judges nothing (its moved input moves the answer by
+# design); the answer tamper (VERIFY_FLAG_TAMPER_ANSWER) moves the first expectation so the lane must read WRONG.
+
+
+struct VerifyJudged(Movable, Defaultable):
+    """A lane run's answer so far: VERIFY_ANSWER_* and the first wrong expectation's words. UNJUDGED until a check
+    runs; a WRONG stays WRONG (a lane with several judged calls). One per lane run."""
+    var answer: Int
+    var text: String
+
+    def __init__(out self):
+        self.answer = VERIFY_ANSWER_UNJUDGED
+        self.text = String("")
+
+    def correct(mut self):
+        if self.answer != VERIFY_ANSWER_WRONG:
+            self.answer = VERIFY_ANSWER_CORRECT
+
+    def wrong(mut self, var words: String):
+        if self.answer != VERIFY_ANSWER_WRONG:
+            self.answer = VERIFY_ANSWER_WRONG
+            self.text = words^
+
+
+def _moved(want: Float64, tol: Float64) -> Float64:
+    """THE ANSWER TAMPER of one stated value: a value no check within `tol` accepts (four tolerances away, or the next
+    float64 when that rounds back to `want`; a NaN or an infinity becomes 0)."""
+    if isnan(want) or isinf(want):
+        return 0.0
+    var moved = want + 4.0 * tol
+    if moved == want:
+        moved = bitcast[DType.float64](bitcast[DType.uint64](want) + UInt64(1))
+    return moved
+
+
+def _short(text: String) -> String:
+    """A text for a refusal's words: at most 600 bytes of it (as the C runner prints `%.600s`)."""
+    if text.byte_length() <= 600:
+        return text.copy()
+    return String(text[byte=0:600]) + "..."
+
+
+def _field_text(f: ResultArray, whole: Bool) -> String:
+    """A TEXT field's bytes as a text: up to its first NUL (`whole` False: the exact value the C runner compares), or
+    all of them with each NUL read as a newline (`whole`: the text a `contains` expectation searches)."""
+    var raw = List[UInt8](capacity=len(f.data) + 1)
+    for b in range(len(f.data)):  # small-loop(one TEXT field's bytes)
+        var c = f.data[b]
+        if c == 0:
+            if not whole:
+                break
+            c = UInt8(10)
+        raw.append(c)
+    return String(StringSlice(unsafe_from_utf8=Span(raw)))
+
+
+def _field_f64(f: ResultArray) raises -> List[Float64]:
+    """A field's elements as float64 in row-major order, as a caller reads them through mojolearn_result_get with dst
+    dtype F64 (`result_copy`: a complex field as its (re, im) parts); a time field's int64 ticks widened, as
+    capi/tests/function_smoke.c `read_output` widens a DATETIME_NS field's words. A field no float64 read takes (TEXT)
+    is refused in the reader's words."""
+    var n = f.count()
+    if f.dtype == MEMBER_C64 or f.dtype == MEMBER_C128:
+        n *= 2
+    var out = List[Float64]()
+    if n <= 0:
+        return out^
+    if f.dtype == MEMBER_DATETIME_NS or f.dtype == MEMBER_DATETIME or f.dtype == MEMBER_TIMEDELTA:
+        if len(f.data) < 8 * n:
+            raise Error("ValueError: " + _WORDS + "the time field '" + f.name + "' holds " + String(len(f.data))
+                + " bytes for " + String(n) + " ticks")
+        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(f.data.unsafe_ptr()))
+        for i in range(n):  # small-loop(one judged field's elements: a case states at most 4,096)
+            out.append(words[i].cast[DType.float64]())
+        _ = len(f.data)  # read through `words` above
+        return out^
+    out = List[Float64](length=n, fill=0.0)
+    result_copy(f, Int(out.unsafe_ptr()), 8 * n, MEMBER_F64)
+    return out^
+
+
+def _same_value(got: Float64, want: Float64, tol: Float64) -> Bool:
+    """The C runner's rule for one element (capi/tests/function_smoke.c `replay_case`)."""
+    if isnan(want):
+        return isnan(got)
+    if tol == 0.0:
+        return bitcast[DType.uint64](got) == bitcast[DType.uint64](want)
+    if isinf(want):
+        return got == want
+    return abs(got - want) <= tol
+
+
+def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]) raises:
+    """THE OLD ORACLE's form (VERIFY_EXPECT_LEADING, name ""; lane core-verify-commands): the first numeric field of
+    the digested call's RESULT (float32, float64, int32 or int64; row-major), its leading values equal to the stated
+    ones or within the tolerance (an infinity only itself; a NaN never). Refused in words naming the first that
+    differs."""
+    var n = lane.expect_counts[e]
+    var tol = lane.expect_tolerances[e]
+    for k in range(len(fields)):  # small-loop(the RESULT's fields: a handful)
+        var dtype = fields[k].dtype
         var width = 4 if dtype == MEMBER_F32 or dtype == MEMBER_I32 else (8 if dtype == MEMBER_F64
                                                                           or dtype == MEMBER_I64 else 0)
         if width == 0:
             continue
-        var count = len(kept[k].data) // width
-        if count < len(lane.expect_values):
-            raise Error("ValueError: " + _WORDS + lane.name + ": its answer '" + kept[k].name + "' holds "
-                + String(count) + " values, the oracle states " + String(len(lane.expect_values)))
-        var at = Int(kept[k].data.unsafe_ptr())
-        for i in range(len(lane.expect_values)):  # small-loop(the oracle's values: a few)
+        var count = len(fields[k].data) // width
+        if count < n:
+            raise Error("ValueError: " + _WORDS + lane.name + ": its answer '" + fields[k].name + "' holds "
+                + String(count) + " values, the oracle states " + String(n))
+        var p = Int(fields[k].data.unsafe_ptr())
+        for i in range(n):  # small-loop(the oracle's values: a few)
             var got = Float64(0.0)
             if dtype == MEMBER_F32:
-                got = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[i].cast[DType.float64]()
+                got = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=p)[i].cast[DType.float64]()
             elif dtype == MEMBER_F64:
-                got = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[i]
+                got = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=p)[i]
             elif dtype == MEMBER_I32:
-                got = Float64(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+                got = Float64(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=p)[i]))
             else:
-                got = Float64(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+                got = Float64(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p)[i]))
+            var want = lane.expect_values[at + i]
+            if lane.tamper_answer and e == 0 and i == 0:
+                want = _moved(want, tol)
             # lane verify-in-core round 3 (sub-lane P3; sub-lane C3's ask): an oracle may state -inf / inf (an exact
             # match: inf - inf is NaN), and a NaN answer never passes (NaN > atol was False: it passed)
-            if got != lane.expect_values[i] and not (abs(got - lane.expect_values[i]) <= lane.expect_atol):
-                raise Error("ValueError: " + _WORDS + lane.name + ": its answer '" + kept[k].name + "'[" + String(i)
-                    + "] is " + String(got) + ", the oracle says " + String(lane.expect_values[i]) + " (atol "
-                    + String(lane.expect_atol) + ")")
-        _ = len(kept[k].data)
+            if got != want and not (abs(got - want) <= tol):
+                raise Error("ValueError: " + _WORDS + lane.name + ": its answer '" + fields[k].name + "'[" + String(i)
+                    + "] is " + String(got) + ", the oracle says " + String(want) + " (atol " + String(tol) + ")")
+        _ = len(fields[k].data)  # read through `p` above
         return
     raise Error("ValueError: " + _WORDS + lane.name + ": its answer has no numeric field for the oracle")
+
+
+def _expectation_check(lane: VerifyLane, e: Int, at: Int, at_extent: Int, f: ResultArray, scalar: Bool) raises:
+    """Expectation `e` of `lane` (its values from `expect_values[at]`, its extents from `expect_extents[at_extent]`)
+    against output field `f` (`scalar`: a visible scalar of the call, read as float64), by the C runner's rule (section
+    note above), refused in words naming the output, the element, both values and the tolerance. Under the answer
+    tamper the first expectation's first stated part is moved (`_moved`; a text by one byte, a dtype or an extent to
+    another), so it fails."""
+    var form = lane.expect_forms[e]
+    var move = lane.tamper_answer and e == 0
+    var label = String("ValueError: ") + _WORDS + lane.name + ": its answer '" + f.name + "'"
+    if (form & VERIFY_EXPECT_DTYPE) != 0 and not scalar:
+        var want_dtype = lane.expect_dtypes[e]
+        if move:
+            want_dtype += 64  # no dtype word
+            move = False
+        if f.dtype != want_dtype:
+            raise Error(label + " has dtype " + String(f.dtype) + ", its case states " + String(want_dtype))
+    if (form & VERIFY_EXPECT_SHAPE) != 0:
+        var want_rank = lane.expect_ranks[e]
+        if move and want_rank == 0:
+            want_rank = 1
+            move = False
+        if f.rank != want_rank:
+            raise Error(label + " has rank " + String(f.rank) + ", its case states " + String(want_rank))
+        for a in range(want_rank):  # small-loop(the field's axes: at most 8)
+            var want_extent = lane.expect_extents[at_extent + a]
+            if move and a == 0:
+                want_extent += 1
+                move = False
+            if f.extent(a) != want_extent:
+                raise Error(label + " has extent " + String(f.extent(a)) + " on axis " + String(a)
+                    + ", its case states " + String(want_extent))
+    if (form & (VERIFY_EXPECT_TEXT | VERIFY_EXPECT_CONTAINS)) != 0:
+        if f.dtype != RESULT_DTYPE_TEXT:
+            raise Error(label + " has dtype " + String(f.dtype) + ", its case states a TEXT field")
+        var want_text = lane.expect_texts[e].copy()
+        if move:
+            want_text += chr(1)  # a byte no answer text holds
+        if (form & VERIFY_EXPECT_TEXT) != 0:
+            var got_text = _field_text(f, False)
+            if got_text != want_text:
+                raise Error(label + " is the text '" + _short(got_text) + "', its case states '" + _short(want_text)
+                    + "'")
+        elif _field_text(f, True).find(want_text) < 0:
+            raise Error(label + " lacks the text '" + _short(want_text) + "': '" + _short(_field_text(f, True)) + "'")
+        return
+    if (form & VERIFY_EXPECT_VALUES) == 0:
+        return
+    var n = lane.expect_counts[e]
+    var tol = lane.expect_tolerances[e]
+    var got = _field_f64(f)
+    var want_count = n
+    if move and n == 0:
+        want_count = 1  # an empty output stated: moved to one element
+        move = False
+    if len(got) != want_count:
+        raise Error(label + " holds " + String(len(got)) + " elements, its case states " + String(want_count))
+    for i in range(n):  # small-loop(the stated values of one output: a case states at most 4,096)
+        var want = lane.expect_values[at + i]
+        if move and i == 0:
+            want = _moved(want, tol)
+        if not _same_value(got[i], want, tol):
+            raise Error(label + "[" + String(i) + "] is " + String(got[i]) + ", its case states " + String(want)
+                + " (tolerance " + String(tol) + (String(": the same float64 bits)") if tol == 0.0 else String(")")))
+
+
+def _answer_check(lane: VerifyLane, scalars: List[ResultArray], fields: List[ResultArray]) raises:
+    """Every expectation of `lane` against one call's outputs: its visible scalars (`scalars`, rank-0 float64 fields
+    by name: `_function_c`) and its RESULT's fields (`fields`), each by name (the old oracle's "": the first numeric
+    field of `fields`, `_leading_check`). The first that does not hold is raised in its words; a name the call does
+    not answer is raised too. One pass over a few stated values per judged call."""
+    var at = 0
+    var at_extent = 0
+    for e in range(len(lane.expect_names)):  # small-loop(the lane's expectations: a few)
+        ref name = lane.expect_names[e]
+        if (lane.expect_forms[e] & VERIFY_EXPECT_LEADING) != 0:
+            _leading_check(lane, e, at, fields)
+        else:
+            var found = False
+            for q in range(len(scalars)):  # small-loop(the call's visible scalars: a few)
+                if scalars[q].name == name:
+                    _expectation_check(lane, e, at, at_extent, scalars[q], True)
+                    found = True
+                    break
+            if not found:
+                for q in range(len(fields)):  # small-loop(the RESULT's fields: a handful)
+                    if fields[q].name == name and name != _PRESENT_FIELD:
+                        _expectation_check(lane, e, at, at_extent, fields[q], False)
+                        found = True
+                        break
+            if not found:
+                raise Error("ValueError: " + _WORDS + lane.name + ": its call answers no output named '" + name
+                    + "', which its case states")
+        at += lane.expect_counts[e]
+        if lane.expect_ranks[e] > 0:
+            at_extent += lane.expect_ranks[e]
+
+
+def _judge(lane: VerifyLane, scalars: List[ResultArray], fields: List[ResultArray], mut judged: VerifyJudged):
+    """`_answer_check` of one call into `judged` (CORRECT, or WRONG with the first failing expectation's words).
+    Never raises: a wrong answer is reported beside the digest, never in its place."""
+    try:
+        _answer_check(lane, scalars, fields)
+        judged.correct()
+    except error:
+        judged.wrong(String(error))
+
+
+def _judge_result(lane: VerifyLane, scalars: List[ResultArray], handle: Int, mut judged: VerifyJudged):
+    """`_judge` of a function call's outputs: its visible scalars and the fields of its RESULT `handle` (0: none),
+    read in place before the RESULT is freed. Never raises."""
+    try:
+        if handle != 0:
+            var kept = result_at(handle)
+            _judge(lane, scalars, kept[].arrays, judged)
+            return
+    except error:
+        judged.wrong(String(error))
+        return
+    _judge(lane, scalars, List[ResultArray](), judged)
 
 
 def _unskipped(kept: List[ResultArray], skip: List[String]) -> List[ResultArray]:
@@ -3402,14 +3645,15 @@ comptime _ROUNDTRIP_LATER = 1
 comptime _ROUNDTRIP_SKIP = 2
 
 
-def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int) raises -> String:
+def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
+                      mut judged: VerifyJudged) raises -> String:
     """One estimator lane's digest (module note), every step through the C functions (`_estimator_state`,
     `_fixture_fit_digest`, mojolearn_member_free), its state (and its earlier makes) freed on every path. `made`: the
     lane's state already made by `_estimator_state` and not yet fitted (the pool's GIL_FREE probe hands it over: lane
     AUDIT-VERIFY, was a second construction per lane; never a lane that makes others first), taken over and freed
     here; 0: made here. `roundtrip` (_ROUNDTRIP_*): a round-trip lane run with _ROUNDTRIP_LATER answers its FITTED
     STATE in `kept`, not freed: the caller runs the round trip on it and frees it (`verify_run_roundtrip`); `kept` is
-    left as it was on every other path."""
+    left as it was on every other path. `judged`: THE ANSWER of its digested calls (`_calls_digest`)."""
     var index = _class_index(_lane_index(lane))
     var family = schema_estimator_ref(index)[].family if index >= 0 else -1
     var held = List[Int]()  # lane VERIFY-COVER: the lane's earlier makes (empty, no allocation, for every other lane)
@@ -3433,7 +3677,7 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int,
         family = _family_of(handle)
         # lane AUDIT-VERIFY: the fixture is read inside the try (a refused fixture left the made state in the table)
         var fx = verify_fixture(lane.fixture)
-        digest = _fixture_fit_digest(handle, index, lane, fx, tamper, held)
+        digest = _fixture_fit_digest(handle, index, lane, fx, tamper, held, judged)
         if lane.roundtrip:
             # lane verify-in-core: the old `model` part, on the verify's own thread (_ROUNDTRIP_*)
             if roundtrip == _ROUNDTRIP_NOW:
@@ -3586,7 +3830,7 @@ def _bump_value(mut values: List[SchemaValue], keys: List[String], name: String,
         + "value of the lane")
 
 
-def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
+def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged) raises -> String:
     """One function lane's digest (module note). Interface version 13 (lane wire-core; contract A6): a lane that makes
     states first (misc-a W-VERIFY-1, P1a W3) makes them (fitted where its make says), hands them to its params by
     handle (`refs`), and frees them after the call; `digest_make` >= 0 digests that make after the call, else the
@@ -3594,7 +3838,8 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
     for every function lane (lane wire-core2: lane p1b2's `_function_with_states`, a second body making the same
     states again after `_makes`, folded in). Under VERIFY_FLAG_TAMPER the call's first numeric array word is changed,
     else (no numeric array) the first fitted make's inputs (`_makes`). Lane w110-verify-c-interface: a lane
-    makes its states, runs its calls and calls the function through the C functions, as a caller does."""
+    makes its states, runs its calls and calls the function through the C functions, as a caller does. THE ANSWER: an
+    untampered run's call is judged against the lane's expectations into `judged` (`_function_digest_with`)."""
     var arrays = lane.arrays.copy()  # this run's own bytes (a tamper changes them)
     var tampered = not tamper or _files_take_tamper(lane)  # lane leftovers3: a lane with files, its first file's
     # lane verify-in-core round 2 (sub-lane P): THE VALUE TAMPER (VerifyLane.tamper_value): the named value moves
@@ -3620,8 +3865,8 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
         raise Error("ValueError: " + _WORDS + lane.name + " has no numeric input word to tamper with")
     if len(lane.makes) == 0 and len(lane.refs) == 0 and len(lane.calls) == 0 and len(lane.file_names) == 0:
         if by_value:
-            return _function_digest_with(lane, lane.keys, bumped_values, arrays, List[Int]())
-        return _function_digest_with(lane, lane.keys, lane.values, arrays, List[Int]())
+            return _function_digest_with(lane, lane.keys, bumped_values, arrays, List[Int](), not tamper, judged)
+        return _function_digest_with(lane, lane.keys, lane.values, arrays, List[Int](), not tamper, judged)
     var held = List[Int]()
     var minted = List[Int]()
     var digest = String("")
@@ -3672,7 +3917,7 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
                 if r < 0 or r >= len(outs) or outs[r] == 0:
                     raise Error("RuntimeError: " + _WORDS + lane.name + " names no product of call " + String(r))
                 _append_product(keys, values, lane.ref_keys[s], outs[r])  # lane nn1b: a state as an ESTIMATOR
-        digest = _function_digest_with(lane, keys, values, arrays, held)
+        digest = _function_digest_with(lane, keys, values, arrays, held, not tamper, judged)
         _ = len(kept_bufs)
     except error:
         _free_held(minted)
@@ -3784,7 +4029,8 @@ def _after_digest(lane: VerifyLane, state: Int, held: List[Int]) raises -> Strin
     try:
         if len(post.calls) == 0:
             raise Error("RuntimeError: " + _WORDS + lane.name + " names a state field and no after calls")
-        digest = _calls_digest(post, state, held, False)
+        var none = VerifyJudged()  # (`post` states no expectation: nothing is judged)
+        digest = _calls_digest(post, state, held, False, False, none)
     except error:
         _free_handle(state)
         raise error^
@@ -3858,7 +4104,8 @@ comptime _PRESENT_FIELD = "@present"
 
 
 def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: List[SchemaValue],
-                          arrays: List[VerifyArray], held: List[Int]) raises -> String:
+                          arrays: List[VerifyArray], held: List[Int], judge: Bool,
+                          mut judged: VerifyJudged) raises -> String:
     """`_function_digest`'s call (module note) on this run's `arrays` (tampered by the caller), THROUGH
     mojolearn_function_call as a caller makes it (`_function_c`: the values as named values, the states as handles,
     the arrays as the block of pointers, ranks, extents and dtype words, the scalars into `values`, a RESULT asked,
@@ -3866,7 +4113,10 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
     RESULT's fields and every fitted make's member digest, digested under the function's path (or make
     `digest_make`'s member digest). A call whose RESULT is the whole of what is digested (no scalar beside it, no
     field skipped or replaced, no fitted make) is digested as its caller digests it, through mojolearn_result_digest
-    (the same digest as the fields': core/member_digest.mojo `result_digest_hex` is what that entry runs)."""
+    (the same digest as the fields': core/member_digest.mojo `result_digest_hex` is what that entry runs).
+    THE ANSWER (`judge`: an untampered run): right after the call, the lane's expectations are judged against the
+    call's visible scalars and its RESULT's fields, read in place (`_judge_result`; the same bytes the digest below
+    reads, before the RESULT is freed), into `judged`. The check reads only: the digest is the one it was."""
     # lane verify-in-core: a verify_lanes.json function lane names its function apart from its own name
     var id: Int
     if lane.function_path.byte_length() > 0:
@@ -3885,6 +4135,9 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
     var fields = List[ResultArray]()  # the visible scalars that exist, then the RESULT's fields as digested
     var handle = _function_c(id, keys_in, values_in, block, fields)
     _ = len(arrays)  # the call read the arrays' bytes and shapes in place: alive past it (AGENTS.md part 6)
+    if judge and len(lane.expect_names) > 0:
+        # THE ANSWER: `fields` holds the visible scalars only here; the RESULT's fields are read in place
+        _judge_result(lane, fields, handle, judged)
     # whether the digest is the RESULT's own, whole (no field beside, left out or replaced): then read through the C
     # digest entry
     var whole = handle != 0 and len(fields) == 0
@@ -4059,26 +4312,32 @@ def _lane_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
     multi-GPU evidence (core/multi_gpu_evidence.mojo) and a lane run outside the pool take. `made`: an estimator
     lane's unfitted state made earlier (taken over and freed on every path), 0 none."""
     var none = 0
-    return _lane_digest_kept(lane, tamper, made, _ROUNDTRIP_NOW, none)
+    var judged = VerifyJudged()  # (the multi-GPU evidence compares digests only)
+    return _lane_digest_kept(lane, tamper, made, _ROUNDTRIP_NOW, none, judged)
 
 
-def _lane_digest_kept(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int) raises -> String:
+def _lane_digest_kept(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
+                      mut judged: VerifyJudged) raises -> String:
     """`made`: an estimator lane's unfitted state made earlier (taken over and freed on every path), 0 none. A
     resident lane (lane doors-device, P1: VerifyLane.resident) runs whole inside a caller-held resident scope opened
     on its thread with floor 0 (core/resident_scope.mojo), closed on every path: its fit and calls read their inputs
     from the scope's device copies, and its digest must be its scope-less twin's (same_as). `roundtrip` / `kept`: when
     an estimator lane's model round trip runs (`_estimator_digest`, _ROUNDTRIP_*; a resident lane never runs in the
-    pool, so its two runs take the caller's word)."""
+    pool, so its two runs take the caller's word). `judged`: THE ANSWER of the run that gives the digest (a resident
+    lane's: both of its runs, each judged when untampered)."""
     if not lane.resident:
-        return _lane_digest_run(lane, tamper, made, roundtrip, kept)
+        return _lane_digest_run(lane, tamper, made, roundtrip, kept, judged)
     var scope = resident_open(0)
     var digest = String("")
     try:
         # doors-device-audit: the lane runs TWICE in its scope: the first run puts its inputs (a metric program keeps
         # an input on its second sight only: core/resident_scope.mojo `resident_metric_slots`), the second reads them
         # from the scope's device copies and is the lane's digest; untampered, the two must agree
-        var first = _lane_digest_run(lane, False, made, roundtrip, kept)
-        digest = _lane_digest_run(lane, tamper, 0, roundtrip, kept)
+        var first_judged = VerifyJudged()
+        var first = _lane_digest_run(lane, False, made, roundtrip, kept, first_judged)
+        if not tamper and first_judged.answer == VERIFY_ANSWER_WRONG:
+            judged.wrong(first_judged.text.copy())  # (a tamper run judges nothing)
+        digest = _lane_digest_run(lane, tamper, 0, roundtrip, kept, judged)
         if not tamper and first != digest:
             raise Error("RuntimeError: " + _WORDS + "the resident lane's second run in its scope (inputs from the "
                 + "scope's device copies) gave " + digest + ", its first gave " + first)
@@ -4103,36 +4362,60 @@ def _lane_digest_kept(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int,
     return digest^
 
 
-def _lane_digest_run(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int) raises -> String:
+def _lane_digest_run(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
+                     mut judged: VerifyJudged) raises -> String:
     """`_lane_digest_kept`'s body (the lane's run, a resident lane's inside its scope)."""
     if lane.expect_refusal.byte_length() > 0:
-        return _refusal_digest(lane, tamper, made, roundtrip, kept)
+        return _refusal_digest(lane, tamper, made, roundtrip, kept, judged)
     if lane.kind == VERIFY_KIND_FUNCTION:
-        return _function_digest(lane, tamper)
-    return _estimator_digest(lane, tamper, made, roundtrip, kept)
+        return _function_digest(lane, tamper, judged)
+    return _estimator_digest(lane, tamper, made, roundtrip, kept, judged)
 
 
-def _refusal_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int) raises -> String:
+def _refusal_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
+                    mut judged: VerifyJudged) raises -> String:
     """lane verify-in-core (2026-12-08; the old Python verify's refusal checks: a closed model, an unsupported value,
     a norm the clip refuses): the lane's run must be REFUSED in words that hold `lane.expect_refusal`, read as a
     caller reads them (the C entry's last error: core/verify_c.mojo `verify_c_refusal`); its digest is the SHA-256 of
     those expected words (the same on every column), else the lane is refused in words saying what happened instead.
     The state is freed on every path by the run itself (a run that was NOT refused and kept its fitted state for a
-    later round trip frees it here: the lane is refused)."""
+    later round trip frees it here: the lane is refused).
+    THE ANSWER of such a lane is its refusal's words (a refusal expectation): an untampered run that is refused in
+    them is CORRECT, one that is not refused or refused in other words is WRONG (and REFUSED, as before); under the
+    answer tamper the words looked for are moved by one byte, so the lane reads WRONG. A tamper run judges nothing."""
     var words = String("")
     var fitted = 0
+    var inner = VerifyJudged()  # (a refusal lane states no output expectation: its run judges nothing else)
     try:
         if lane.kind == VERIFY_KIND_FUNCTION:
-            _ = _function_digest(lane, tamper)
+            _ = _function_digest(lane, tamper, inner)
         else:
-            _ = _estimator_digest(lane, tamper, made, roundtrip, fitted)
+            _ = _estimator_digest(lane, tamper, made, roundtrip, fitted, inner)
     except error:
         words = String(error)
     _free_handle(fitted)  # (0 unless the run was not refused and kept its state: nothing to round trip)
     if words.byte_length() == 0:
-        raise Error("ValueError: " + _WORDS + lane.name + " was not refused (expected: " + lane.expect_refusal + ")")
+        var not_refused = (String("ValueError: ") + _WORDS + lane.name + " was not refused (expected: "
+            + lane.expect_refusal + ")")
+        if not tamper:
+            judged.wrong(not_refused.copy())
+        raise Error(not_refused)
     if words.find(lane.expect_refusal) < 0:
-        raise Error("ValueError: " + _WORDS + lane.name + " was refused in other words: " + words)
+        var other = String("ValueError: ") + _WORDS + lane.name + " was refused in other words: " + words
+        if not tamper:
+            judged.wrong(other.copy())
+        raise Error(other)
+    if not tamper:
+        # the answer judged apart from the digest, so the answer tamper moves the answer only (the digest, the stated
+        # words' SHA-256, is the one it was): the words looked for, moved by one byte no refusal holds
+        var stated = lane.expect_refusal.copy()
+        if lane.tamper_answer:
+            stated += chr(1)
+        if words.find(stated) < 0:
+            judged.wrong(String("ValueError: ") + _WORDS + lane.name + " was refused in other words than '"
+                + _short(stated) + "': " + _short(words))
+        else:
+            judged.correct()
     return sha256_hex_text(lane.expect_refusal)
 
 
@@ -4142,6 +4425,11 @@ def _outcome_of(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept:
     var start = perf_counter_ns()
     var got = _outcome_run(lane, tamper, made, pool, kept)
     got.ns = Int(perf_counter_ns() - start)
+    if not lane.states_answer():
+        # THE ANSWER: a lane that states no expectation is digest only, whatever its run did (listed by the generator
+        # in core/verify_expectations.tsv, the work list of its cases)
+        got.answer = VERIFY_ANSWER_NONE
+        got.answer_text = String("")
     return got^
 
 
@@ -4174,32 +4462,50 @@ def _outcome_run(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept
         return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),
                              String("it computes in float64, and the Apple GPU column has no float64"))
     var fitted = 0  # a pool lane's fitted state, kept for its round trip (0 none)
+    var judged = VerifyJudged()  # THE ANSWER of the run that gives the digest (UNJUDGED until a check runs)
     try:
         var expected = lane.expected.copy()
         var note = String("")
         if tamper and expected.byte_length() == 0:
             # no reference yet: the tampered digest is compared with this run's own untampered one (in a pool task
-            # that baseline run keeps no state: its round trip is the lane's next run's)
+            # that baseline run keeps no state: its round trip is the lane's next run's); its answer is not this
+            # run's (a tamper run reports its answer UNJUDGED)
             var first = pending
             pending = 0  # handed over: `_lane_digest_kept` frees it on every path
             var none = 0
-            expected = _lane_digest_kept(lane, False, first, _ROUNDTRIP_SKIP if pool else _ROUNDTRIP_NOW, none)
+            var baseline = VerifyJudged()
+            expected = _lane_digest_kept(lane, False, first, _ROUNDTRIP_SKIP if pool else _ROUNDTRIP_NOW, none,
+                                         baseline)
             note = String("tamper: compared with this run's untampered digest (no reference recorded)")
         var use = pending
         pending = 0
-        var digest = _lane_digest_kept(lane, tamper, use, _ROUNDTRIP_LATER if pool else _ROUNDTRIP_NOW, fitted)
+        var digest = _lane_digest_kept(lane, tamper, use, _ROUNDTRIP_LATER if pool else _ROUNDTRIP_NOW, fitted,
+                                       judged)
         kept = fitted
+        if not tamper and judged.answer == VERIFY_ANSWER_UNJUDGED and lane.states_answer():
+            # the run gave its digest and never reached the outputs its expectations name (a digested call that
+            # made a state, a lane whose digest is not its call's): a check that did not run is never a pass
+            judged.wrong(String("ValueError: ") + _WORDS + lane.name + ": its run gave a digest and judged none of "
+                + "the expectations its case states (no judged call reached them)")
+        var got: VerifyOutcome
         if expected.byte_length() == 0:
-            return VerifyOutcome(VERIFY_OUTCOME_OWED, digest^, String(""),
-                                 String("no reference recorded (tools/ops/gen_verify_table.py --record)"))
-        if digest == expected:
-            return VerifyOutcome(VERIFY_OUTCOME_MATCHED, digest^, expected^, note^)
-        return VerifyOutcome(VERIFY_OUTCOME_DIFFERS, digest^, expected^, note^)
+            got = VerifyOutcome(VERIFY_OUTCOME_OWED, digest^, String(""),
+                                String("no reference recorded (tools/ops/gen_verify_table.py --record)"))
+        elif digest == expected:
+            got = VerifyOutcome(VERIFY_OUTCOME_MATCHED, digest^, expected^, note^)
+        else:
+            got = VerifyOutcome(VERIFY_OUTCOME_DIFFERS, digest^, expected^, note^)
+        got.answer = judged.answer
+        swap(got.answer_text, judged.text)
+        return got^
     except error:
         _free_handle(pending)  # not yet handed over (0 once it was)
         _free_handle(fitted)  # a kept fitted state of a run that then refused (0 otherwise)
         kept = 0
-        return VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), lane.expected.copy(), String(error))
+        var refused = VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), lane.expected.copy(), String(error))
+        refused.answer = judged.answer  # UNJUDGED, or WRONG when its check ran first (a refusal lane's words)
+        swap(refused.answer_text, judged.text)
+        return refused^
 
 
 def _trace_lane(which: Int, name: String, what: StaticString):

@@ -3,25 +3,36 @@
 """Native checks of lane core-verify-commands' bodies (the old verify subcommands in core): the fixtures of the loaded-
 model captures (core/verify_lm_capture.mojo `_lcg`: bindings/mojolearn/_causal_lm_fixtures.py `_lcg_floats`, stated
 here once more by its rule), the commitment, challenge and bump of the evidence documents (core/verify_documents.mojo)
-and the oracle of a verify lane (core/core_verify.mojo `_expect_check`).
+and the expected answer of a verify test (core/verify_run.mojo `_answer_check`: the old oracle's form and the C runner's
+rule for a case's stated outputs).
 
 Every expectation is stated by rule, never taken from this code's output: the LCG is the old fixture's (x = x * A + C
 mod 2^64 after one seeding step, u = (x >> 11) / 2^53, lo + (hi - lo) * u stored as float32); a challenge is the same
 for both orders of its two commitments; a challenge whose first eight hex digits are 0 gives the bump 1, 0x100 gives 2
 (1 + v mod 255); a commitment moves when one cell's digest moves and not when nothing moves; an oracle within its atol
-passes and one value outside it is refused naming it.
+passes and one value outside it is refused naming it; a stated output is judged by capi/tests/function_smoke.c's rule
+(tolerance 0 the same float64 bits, a NaN any NaN, the count equal, a dtype, a text, a contained text, an extent), and
+the answer tamper makes a right answer wrong.
 
 Light fixtures (a few values); the tests run in order, each a few single calls: nothing to split.
 The fault arms (tools/identity_lanes/native_faults.checks): core/sabotage/verify_lm_lcg_step.patch (the LCG's increment
 dropped: test_lcg_rule fails), core/sabotage/verify_challenge_bump.patch (the bump off by one: test_challenge_bump fails)
-and core/sabotage/verify_oracle_atol.patch (the oracle's comparison made inclusive: test_oracle fails); lane fault-arms:
+and core/sabotage/verify_oracle_atol.patch (the oracle's comparison made inclusive: test_oracle fails),
+core/sabotage/verify_answer_bits.patch (a tolerance-0 expectation compared by value: test_answer_values fails); lane fault-arms:
 core/sabotage/fa_evidence_activity_key.patch (the activity record written under another key: test_show_paths_record).
 """
 from std.testing import TestSuite
-from core.member_abi import MEMBER_F32
-from core.result_store import ResultArray
-from core.verify_types import VerifyLane, VERIFY_KIND_ESTIMATOR
-from core.verify_run import _expect_check  # sub-lane split-verify: the lane run moved out of core/core_verify.mojo
+from std.math import nan
+from core.member_abi import MEMBER_F32, MEMBER_F64
+from core.result_store import ResultArray, RESULT_DTYPE_TEXT
+from core.verify_types import VerifyLane, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION
+from core.verify_types import (
+    VERIFY_EXPECT_VALUES, VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE,
+    VERIFY_EXPECT_SHAPE,
+)
+# the expected answer of a verify test (2026-12-14: core/verify_run.mojo `_answer_check`, which replaced the oracle's
+# `_expect_check`)
+from core.verify_run import _answer_check
 from transformer.verify_lm_capture import _lcg
 from core.verify_documents import challenge_of, verify_challenge_bump, commitment_of
 # lane fault-arms: test_show_paths_record
@@ -111,26 +122,153 @@ def test_commitment() raises:
     require(commitment_of(moved, r3) != c1, "a moved digest left the commitment")
 
 
-def test_oracle() raises:
-    var lane = VerifyLane(String("graph.case"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.expect_values = [2.0, 0.0]
-    lane.expect_atol = 0.0
-    var values: List[Float32] = [2.0, 0.0, 6.0]
-    var data = List[UInt8](length=12, fill=UInt8(0))
+def _f32_field(name: String, values: List[Float32]) -> ResultArray:
+    """A rank-1 float32 field holding `values` (its bytes copied)."""
+    var n = len(values)
+    var data = List[UInt8](length=4 * n, fill=UInt8(0))
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr()))
-    for i in range(12):
+    for i in range(4 * n):
         data[i] = src[i]
-    _ = values
-    var kept = List[ResultArray]()
-    kept.append(ResultArray(String("output0"), MEMBER_F32, 1, 3, 0, data^))
-    _expect_check(lane, kept)  # within the oracle: passes
-    lane.expect_values = [2.0, 0.5]
-    var got = String("<no refusal>")
+    _ = len(values)
+    return ResultArray(name.copy(), MEMBER_F32, 1, n, 0, data^)
+
+
+def _f64_scalar(name: String, value: Float64) -> ResultArray:
+    """A visible scalar as `_function_c` writes one: a rank-0 float64 field."""
+    var data = List[UInt8](length=8, fill=UInt8(0))
+    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))[] = value
+    return ResultArray(name.copy(), MEMBER_F64, 0, 1, 0, data^)
+
+
+def _text_field(name: String, text: String) -> ResultArray:
+    """A TEXT field of one value (its bytes and one NUL)."""
+    var data = List[UInt8]()
+    var raw = text.as_bytes()
+    for i in range(len(raw)):
+        data.append(raw[i])
+    data.append(UInt8(0))
+    return ResultArray(name.copy(), RESULT_DTYPE_TEXT, 1, 1, 0, data^)
+
+
+def _expect(mut lane: VerifyLane, name: String, form: Int, values: List[Float64], tol: Float64, text: String,
+            dtype: Int, shape: List[Int]):
+    """One expectation appended as tools/ops/gen_verify_table.py `expectation_lines` writes it."""
+    lane.expect_names.append(name.copy())
+    lane.expect_forms.append(form)
+    lane.expect_counts.append(len(values))
+    for i in range(len(values)):
+        lane.expect_values.append(values[i])
+    lane.expect_tolerances.append(tol)
+    lane.expect_texts.append(text.copy())
+    lane.expect_dtypes.append(dtype)
+    lane.expect_ranks.append(len(shape) if (form & VERIFY_EXPECT_SHAPE) != 0 else -1)
+    if (form & VERIFY_EXPECT_SHAPE) != 0:
+        for a in range(len(shape)):
+            lane.expect_extents.append(shape[a])
+
+
+def _wrong(lane: VerifyLane, scalars: List[ResultArray], fields: List[ResultArray]) -> String:
+    """The words `_answer_check` refuses the answer in ("" when it holds)."""
     try:
-        _expect_check(lane, kept)
+        _answer_check(lane, scalars, fields)
     except problem:
-        got = String(problem)
+        return String(problem)
+    return String("")
+
+
+def test_oracle() raises:
+    # the old oracle's form (name "", VERIFY_EXPECT_LEADING): the first numeric field's leading values, exact or within
+    # the tolerance; the arm core/sabotage/verify_oracle_atol.patch (the comparison exclusive) refuses the exact answer
+    var lane = VerifyLane(String("graph.case"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    var none = List[Int]()
+    var within: List[Float64] = [2.0, 0.0]
+    _expect(lane, String(""), VERIFY_EXPECT_LEADING, within, 0.0, String(""), -1, none)
+    var values: List[Float32] = [2.0, 0.0, 6.0]
+    var kept = List[ResultArray]()
+    kept.append(_f32_field(String("output0"), values))
+    var scalars = List[ResultArray]()
+    require(_wrong(lane, scalars, kept) == "", "an answer on the oracle was refused: " + _wrong(lane, scalars, kept))
+    lane.expect_values = [2.0, 0.5]
+    var got = _wrong(lane, scalars, kept)
     require(got.find("'output0'[1] is 0.0, the oracle says 0.5") >= 0, "an answer off the oracle gave '" + got + "'")
+
+
+def test_answer_values() raises:
+    # the C runner's rule (capi/tests/function_smoke.c replay_case), stated by rule: a tolerance-0 expectation is the
+    # same float64 bits (-0.0 is not 0.0), a tolerance compares |got - want|, a NaN matches any NaN, the count must be
+    # equal, a visible scalar is found by name before the RESULT's fields. The arm core/sabotage/verify_answer_bits.patch
+    # (a tolerance-0 compare by value) passes -0.0 for 0.0 and fails this test
+    var none = List[Int]()
+    var scalars = List[ResultArray]()
+    scalars.append(_f64_scalar(String("score"), 0.75))
+    var fields = List[ResultArray]()
+    var vec: List[Float32] = [1.0, -0.0, 0.25]
+    fields.append(_f32_field(String("x"), vec))
+    var lane = VerifyLane(String("f.case"), VERIFY_KIND_FUNCTION, String(""), False)
+    var score: List[Float64] = [0.7500001]
+    _expect(lane, String("score"), VERIFY_EXPECT_VALUES, score, 1e-6, String(""), -1, none)
+    var x_bits: List[Float64] = [1.0, -0.0, 0.25]
+    _expect(lane, String("x"), VERIFY_EXPECT_VALUES | VERIFY_EXPECT_DTYPE, x_bits, 0.0, String(""), MEMBER_F32, none)
+    require(_wrong(lane, scalars, fields) == "", "a right answer was refused: " + _wrong(lane, scalars, fields))
+    lane.expect_values[2] = 0.0  # x[0] stays 1.0; x[1] is now stated +0.0 against the answer's -0.0
+    var bits = _wrong(lane, scalars, fields)
+    require(bits.find("'x'[1]") >= 0 and bits.find("the same float64 bits") >= 0,
+            "-0.0 against a stated 0.0 at tolerance 0 gave '" + bits + "'")
+    lane.expect_values[2] = -0.0
+    lane.expect_values[0] = 0.751  # outside 1e-6
+    require(_wrong(lane, scalars, fields).find("'score'[0]") >= 0, "a scalar off its tolerance was not refused")
+    lane.expect_values[0] = 0.75
+    lane.expect_dtypes[1] = MEMBER_F64
+    require(_wrong(lane, scalars, fields).find("has dtype") >= 0, "a stated dtype that differs was not refused")
+    lane.expect_dtypes[1] = MEMBER_F32
+    lane.expect_counts[1] = 2  # two values stated for a three-element output (the third read as the next entry's)
+    require(_wrong(lane, scalars, fields).find("holds 3 elements, its case states 2") >= 0,
+            "a count that differs was not refused")
+    lane.expect_counts[1] = 3
+    lane.expect_names[0] = String("absent")
+    require(_wrong(lane, scalars, fields).find("no output named 'absent'") >= 0, "an absent output was not refused")
+    lane.expect_names[0] = String("score")
+    var nan_lane = VerifyLane(String("f.nan"), VERIFY_KIND_FUNCTION, String(""), False)
+    var nan_fields = List[ResultArray]()
+    nan_fields.append(_f64_scalar(String("v"), nan[DType.float64]()))
+    var any_nan: List[Float64] = [nan[DType.float64]()]
+    _expect(nan_lane, String("v"), VERIFY_EXPECT_VALUES, any_nan, 0.0, String(""), -1, none)
+    require(_wrong(nan_lane, List[ResultArray](), nan_fields) == "", "a NaN answer against a stated NaN was refused")
+
+
+def test_answer_text_shape_tamper() raises:
+    # a TEXT field's exact value, a text it contains (its NULs read as newlines), a field's extents; and THE ANSWER
+    # TAMPER (VerifyLane.tamper_answer): the first expectation moved, so a right answer reads wrong
+    var none = List[Int]()
+    var fields = List[ResultArray]()
+    fields.append(_text_field(String("name"), String("ridge")))
+    fields.append(_text_field(String("report"), String("line one")))
+    var vec: List[Float32] = [1.0, 2.0, 3.0]
+    fields.append(_f32_field(String("y"), vec))
+    var lane = VerifyLane(String("f.text"), VERIFY_KIND_FUNCTION, String(""), False)
+    var no_values = List[Float64]()
+    _expect(lane, String("name"), VERIFY_EXPECT_TEXT, no_values, 0.0, String("ridge"), -1, none)
+    _expect(lane, String("report"), VERIFY_EXPECT_CONTAINS, no_values, 0.0, String("one"), -1, none)
+    var three: List[Int] = [3]
+    var y: List[Float64] = [1.0, 2.0, 3.0]
+    _expect(lane, String("y"), VERIFY_EXPECT_VALUES | VERIFY_EXPECT_SHAPE, y, 0.0, String(""), -1, three)
+    var scalars = List[ResultArray]()
+    require(_wrong(lane, scalars, fields) == "", "a right answer was refused: " + _wrong(lane, scalars, fields))
+    lane.expect_extents[0] = 4
+    require(_wrong(lane, scalars, fields).find("has extent 3 on axis 0") >= 0, "a stated extent that differs passed")
+    lane.expect_extents[0] = 3
+    lane.expect_texts[0] = String("ridg")
+    require(_wrong(lane, scalars, fields).find("is the text 'ridge'") >= 0, "a text that differs passed")
+    lane.expect_texts[0] = String("ridge")
+    lane.expect_texts[1] = String("two")
+    require(_wrong(lane, scalars, fields).find("lacks the text 'two'") >= 0, "a text not contained passed")
+    lane.expect_texts[1] = String("one")
+    lane.tamper_answer = True
+    require(_wrong(lane, scalars, fields).find("'name'") >= 0, "the answer tamper left a right answer right")
+    var values_first = VerifyLane(String("f.values"), VERIFY_KIND_FUNCTION, String(""), False)
+    _expect(values_first, String("y"), VERIFY_EXPECT_VALUES, y, 0.0, String(""), -1, none)
+    values_first.tamper_answer = True
+    require(_wrong(values_first, scalars, fields).find("'y'[0]") >= 0, "the answer tamper did not move a value")
 
 
 def test_show_paths_record() raises:
