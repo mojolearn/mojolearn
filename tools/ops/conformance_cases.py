@@ -4497,6 +4497,25 @@ def _lane_call_at(v, method):
     return None
 
 
+#: the case directory word of a path value (member_cases_run.h `mc_text`)
+CASE_DIR_WORD = "{case_dir}/"
+
+
+def _own_case_dir(raw, name):
+    """A default-settings case's files under {case_dir} get the case's own names ("{case_dir}/<case>__<file>", its
+    "files" entries likewise): a default case taken from a hand-written one wrote that case's own path, which the
+    hand-written case (overwrite=True) had written first in the same replay. 2026-12-15, job 0008: SCVI.save of
+    {case_dir}/conv_b_nnscvi_model was refused "already exists; pass overwrite=True or another directory" (the
+    default call omits overwrite, as it must). In place; the fixture's words are left as written."""
+    prefix = CASE_DIR_WORD + name + "__"
+    for key in ("calls", "construct"):
+        if key in raw:
+            raw[key] = json.loads(json.dumps(raw[key]).replace(CASE_DIR_WORD, prefix))
+    for f in raw.get("files") or []:
+        if isinstance(f, dict) and isinstance(f.get("name"), str):
+            f["name"] = name + "__" + f["name"]
+
+
 def _made_state_call_at(v, method):
     """The index of the first call of `method` on a state an earlier call of verify form `v` made ({"on": "$x"}, "$x"
     an earlier call's "as"), or None."""
@@ -5039,6 +5058,8 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
         if name in names:
             name = "%s_%d" % (name, len(records))
         names.add(name)
+        for raw, _meta in candidates:
+            _own_case_dir(raw, name)
         raw, meta, record = _first_admitted(candidates, name, man, len(records))
         if raw is None:
             return ("DEFAULT-CASE %s %s: every generated case (%d) breaks a case rule; the first: %s" % (

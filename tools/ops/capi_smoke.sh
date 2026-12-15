@@ -68,6 +68,18 @@ fi
 if [ -n "${MOJOLEARN_VERIFY_UNITS:-}" ]; then
     keep="$keep MOJOLEARN_VERIFY_UNITS=$MOJOLEARN_VERIFY_UNITS"
 fi
+# 2026-12-15 (job 0008: SCVI.save refused "build/capi/conv_b_nnscvi_model/model.npz already exists"): the member cases
+# write their files under {case_dir} (src/capi/tests/member_cases_run.h `mc_case_dir`), which was build/capi itself, so
+# a file an earlier run wrote was found again. Each run now starts from its own empty directory; a MOJOLEARN_CASE_DIR
+# the caller gives is used as given (never emptied here)
+if [ -n "${MOJOLEARN_CASE_DIR:-}" ]; then
+    case_dir=$MOJOLEARN_CASE_DIR
+else
+    case_dir="$PWD/build/capi/case_scratch_$name"
+    rm -rf "$case_dir"
+    mkdir -p "$case_dir"
+fi
+keep="$keep MOJOLEARN_CASE_DIR=$case_dir"
 env -i PATH=/usr/bin:/bin $keep "build/capi/capi_smoke_$name" || estimator_rc=$?
 # ABI 9 (lane P3-W1): the function surface's C runner against the same library (capi/tests/function_smoke.c: the
 # r2_score / roc_curve fixture, RESULT handles, the X records' cases of the case file); prints
