@@ -3299,28 +3299,36 @@ def _new_state(name_b, named, block, x):
 
 #: capi/mojolearn_core.h MOJOLEARN_NESTING_MAPPING (ABI 15, audit core-forms): an empty mapping at a "@nesting" path
 _NESTING_MAPPING = _W.get("NESTING_MAPPING", 3)
-#: THE KEY SEGMENTS' whole-segment marks (capi/mojolearn_core.h beside MOJOLEARN_NESTING_MAPPING)
-_SEGMENT_MARKS = {"%T": True, "%F": False, "%N": None}
+#: THE KEY SEGMENTS, decoded by the core (capi/mojolearn_core.h mojolearn_result_key): a key's kind is a value kind
+_result_key = _C["mojolearn_result_key"]
+_KEY_INT, _KEY_FLOAT, _KEY_BOOL, _KEY_NONE = (_K.VALUE_KINDS["int"], _K.VALUE_KINDS["float"], _K.VALUE_KINDS["bool"],
+                                              _K.VALUE_KINDS["None"])
 
 
 def _segment(p):
-    """One path segment of a RESULT field name as the Python key it encodes (capi/mojolearn_core.h THE KEY SEGMENTS, in
-    the header's order): "%T" / "%F" / "%N" True / False / None; "%r<repr>" a float; "%i<digits>" a negative int;
-    "%s<text>" a text (empty or all digits); then "%2E" -> '.' and "%25" -> '%'; a segment of ASCII decimal digits
-    alone an int. A name the core writes itself holds no '%': one membership test and one digit test then. Layout
-    only (lane adopt-py: was `int(p) if p.isdigit() else p`)."""
-    if "%" in p:
-        if p in _SEGMENT_MARKS:
-            return _SEGMENT_MARKS[p]
-        head, rest = p[:2], p[2:]
-        if head == "%r":
-            return float(rest.replace("%2E", ".").replace("%25", "%"))
-        if head == "%i":
-            return int(rest)
-        if head == "%s":
-            return rest.replace("%2E", ".").replace("%25", "%")
-        return p.replace("%2E", ".").replace("%25", "%")
-    return int(p) if p.isdigit() and p.isascii() else p
+    """One path segment of a RESULT field name as the Python key it encodes, decoded by the core (capi/mojolearn_core.h
+    mojolearn_result_key, THE KEY SEGMENTS): an int or a bool from the key's integer, None, and a text or a float's
+    repr from the key's text, which is read only when the decoding changed the segment (a second call). Layout only:
+    the grammar is the core's."""
+    raw = p.encode("utf-8")
+    kind, integer, length = c_int64(0), c_int64(0), c_int64(0)
+    rc = _result_key(raw, len(raw), byref(kind), byref(integer), None, 0, byref(length))
+    if rc:
+        _raise("result_key", rc)
+    if kind.value == _KEY_INT:
+        return integer.value
+    if kind.value == _KEY_BOOL:
+        return integer.value != 0
+    if kind.value == _KEY_NONE:
+        return None
+    text = p
+    if length.value != len(raw):
+        buf = ctypes.create_string_buffer(length.value + 1)
+        rc = _result_key(raw, len(raw), None, None, ctypes.addressof(buf), length.value + 1, byref(length))
+        if rc:
+            _raise("result_key", rc)
+        text = buf.raw[:length.value].decode("utf-8")
+    return float(text) if kind.value == _KEY_FLOAT else text
 
 
 def _nest_flat(fields):
