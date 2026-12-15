@@ -1080,7 +1080,8 @@ def _lane_join_form(lane, fixtures, by_class):
     setup = [k for k in JOIN_SETUP_KEYS if src.get(k)]
     if setup:
         return None, "its own setup (%s)" % ", ".join(setup)
-    if src.get("estimator", lane["name"]) != lane["name"] or src.get("fit_method", "fit") != "fit" or \
+    fits = src.get("fit_method", "fit")
+    if src.get("estimator", lane["name"]) != lane["name"] or fits not in ("fit", "") or \
             src.get("fit_form", "xy") != "xy":
         return None, "its own fit form (estimator, fit method or fit form)"
     name = src.get("fixture", "shared")
@@ -1089,9 +1090,10 @@ def _lane_join_form(lane, fixtures, by_class):
         return None, "its fixture %s is a form no member case states here" % name
     e = by_class.get(lane["name"]) or {}
     methods = {m.get("name"): m for m in e.get("methods") or []}
-    fit = _inputs_of(methods.get("fit"))
+    # (fit_method "": a state the lane calls unfitted, a layer's forward: the case's first call is the lane's call)
+    fit = _inputs_of(methods.get("fit")) if fits else {}
     x = fit.get("X")
-    if x is None or x.get("optional") or str(x.get("shape", "")).count(",") != 1:
+    if fits and (x is None or x.get("optional") or str(x.get("shape", "")).count(",") != 1):
         return None, "its fit takes no plain rows x features X"
     if any(o.get("kind") == "state" for o in (methods.get(call["method"]) or {}).get("outputs") or []):
         # (core/verify_run.mojo `_call_digest` digests the state such a call makes, and judges no RESULT field)
@@ -1104,13 +1106,15 @@ def _lane_join_form(lane, fixtures, by_class):
     rows, cols = fx["rows"], fx["cols"]
     form = {"construct": construct, "fit_keywords": fit_keywords, "method": call["method"], "input": call["input"],
             "keywords": keywords, "rows": rows, "cols": cols, "x": fx["x"], "y": None, "codes": False,
-            "classes": fx.get("classes")}
+            "classes": fx.get("classes"), "fits": bool(fits)}
     if "y" in fit:
         form["codes"] = bool(fit["y"].get("class_codes"))
         form["y"] = fx.get("y_codes") if form["codes"] else fx.get("y")
         if not isinstance(form["y"], list):
             return None, "its fixture has no y for its fit"
-    if call["input"] == "xy" and (form["y"] is None or form["codes"]):
+    # the call's y (an xy call: `_call_digest` hands the fixture's float y unless the fit took codes)
+    form["call_y"] = fx.get("y") if not form["codes"] else None
+    if call["input"] == "xy" and (form["codes"] or not isinstance(form["call_y"], list)):
         return None, "its call scores class codes, which the C caller hands without their count"
     return form, ""
 
@@ -1151,7 +1155,8 @@ def _case_call_is(c, form):
         return False
     if form["input"] == "x":
         return len(arrays) == 1
-    return len(arrays) == 2 and _array_is(arrays[1], "y", ("F32",), [[form["rows"]], [form["rows"], 1]], form["y"])
+    return len(arrays) == 2 and _array_is(arrays[1], "y", ("F32",), [[form["rows"]], [form["rows"], 1]],
+                                          form["call_y"])
 
 
 def member_join(lane, cases, fixtures, by_class):
@@ -1171,11 +1176,14 @@ def member_join(lane, cases, fixtures, by_class):
         if _keys_of(case.get("construct"), _construct_key) != form["construct"]:
             continue
         stage = max(stage, 1)
-        fit_ok = len(calls) >= 2 and _case_fit_is(calls[0], form)
-        call_ok = len(calls) >= 2 and _case_call_is(calls[1], form)
-        same_method = len(calls) >= 2 and _plain_call(calls[1], form["method"]) and \
-            _keys_of(calls[1].get("values"), _value_key) == form["keywords"] and calls[0].get("name") == "fit" and \
-            _keys_of(calls[0].get("values"), _value_key) == form["fit_keywords"]
+        k = 1 if form["fits"] else 0  # the lane's call: after its fit, or first (a lane that fits nothing)
+        if len(calls) <= k:
+            continue
+        fit_ok = not form["fits"] or _case_fit_is(calls[0], form)
+        call_ok = _case_call_is(calls[k], form)
+        same_method = _plain_call(calls[k], form["method"]) and \
+            _keys_of(calls[k].get("values"), _value_key) == form["keywords"] and (not form["fits"] or (
+                _plain_call(calls[0], "fit") and _keys_of(calls[0].get("values"), _value_key) == form["fit_keywords"]))
         if same_method:
             stage = max(stage, 2)
         if same_method and not (fit_ok and call_ok):
@@ -1184,7 +1192,7 @@ def member_join(lane, cases, fixtures, by_class):
         if not (fit_ok and call_ok):
             continue
         entries = []
-        for x in calls[1].get("expect") or []:
+        for x in calls[k].get("expect") or []:
             got, reason = member_entries(x)
             entries += got
             if reason:

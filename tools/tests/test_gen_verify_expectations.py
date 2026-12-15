@@ -198,6 +198,17 @@ def test_a_member_case_on_other_data_is_counted_never_joined():
                                      {"GaussianNB": MANIFEST_E})[4]) == "fitted-state digest"
 
 
+def test_a_lane_that_fits_nothing_joins_the_case_whose_first_call_is_its_call():
+    # fit_method "": the lane calls its unfitted state (a layer's forward); the case's first call is that call
+    lane = _est_lane()
+    lane["src"]["fit_method"] = ""
+    case = _member_case()
+    case["calls"] = case["calls"][1:]
+    lines, joined, carried, _left, why = T.member_join(lane, [case], {"shared": FIXTURE},
+                                                       {"GaussianNB": MANIFEST_E})
+    assert joined == ["csmoke_a.proba"] and carried == 2 and why == ""
+
+
 def test_member_expectations_by_the_member_runners_rule():
     entries, why = T.member_entries({"of": "y", "column": "any", "tolerance": 0.1, "rtol": 0.0, "abs": False,
                                      "values": [1.0], "dtype": "F32", "finite": True, "in_set": [0, 1]})
