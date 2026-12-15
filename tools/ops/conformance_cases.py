@@ -3160,9 +3160,15 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True):
     construct += _verify_refs_construct(v.get("refs"), names) + _grid_construct(world, lane, v.get("grid"))
     for param, rc in (v.get("refs_call") or {}).items():
         # (the lane's param given the state a call on a make answers: that call first, its state taken)
-        call, _made_cls = _state_call(world, rc, names, classes, "%s's verify refs_call %s" % (e["name"], param))
+        call, made_cls = _state_call(world, rc, names, classes, "%s's verify refs_call %s" % (e["name"], param))
         calls.append(call)
-        construct.append({"param": param, "ref": call["states"][0]["as"]})
+        taken = call["states"][0]["as"]
+        if param in {p.get("name") for p in (world.man.estimator(lane) or {}).get("params") or []}:
+            construct.append({"param": param, "ref": taken})
+        # (else the param is the lane's call method's: the state is made all the same, a state of the case; the
+        # TransformerState allocate_state answers is the one TransformerState's own methods run on)
+        if made_cls == cls and found is None:
+            found = _State(taken, cls, e, world.fixtures.get(v.get("fixture", "shared")), v.get("fixture", "shared"))
     name = world.fresh("s")
     calls.append({"make": {"estimator": lane, "construct": construct}, "as": name})
     if v.get("arrays"):
@@ -3447,7 +3453,7 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
         if stated:
             tally.ops[kind][op] = ("listed", stated)
         elif real:
-            tally.ops[kind][op] = ("listed", real[0].words)
+            tally.ops[kind][op] = ("listed", real[0].words, real[0].kind)  # (its kind as met, not read from words)
         else:
             text = problem or ("DEFAULT-CASE %s %s: no default-settings case could be made (%s) and "
                                "capi/tests/default_cases_listed.json gives no reason" % (
@@ -3551,7 +3557,7 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
         by_reason = {k: 0 for k in REASON_KINDS}
         for v in ops.values():
             if v[0] == "listed":
-                by_reason[_reason_kind(v[1])] += 1
+                by_reason[v[2] if len(v) > 2 and v[2] in by_reason else _reason_kind(v[1])] += 1
         lines.append("default-settings cases: %s %d with a case (%s); %d listed with a reason (%s); %d of %d without "
                      "either" % (kind, len(cases), ", ".join("%s %d" % kv for kv in sorted(by_source.items())) or "none",
                                  sum(by_reason.values()), ", ".join("%s %d" % kv for kv in by_reason.items()),
