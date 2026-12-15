@@ -405,8 +405,8 @@ class Release:
         build/adapter_forms and verdict_table.write_forms writes docs/tests/latest/verdicts-forms.tsv from it (the CPU
         column's write keeps that file; the record step commits it). A red or skipped language FAILS by name. Then THE
         DELIBERATE-MISTAKE CHECK (tools/ops/stand_in_sabotage.py, about 5 minutes on the laptop: every kind of mistake in
-        every language's adapter must turn its forms test red; the tree is restored and compared byte for byte): a
-        mistake not caught FAILS the freeze."""
+        every language's adapter must turn its forms test red; the tree is restored and compared byte for byte), once per
+        freeze (release_sabotage): a mistake not caught FAILS the freeze."""
         logs = self.dir / "logs"
         if not VT.forms_gate(ROOT, head):
             self.release_sabotage(head, logs)
@@ -425,12 +425,22 @@ class Release:
 
     def release_sabotage(self, head, logs):
         """THE DELIBERATE-MISTAKE CHECK of HEAD beside the forms (release_forms): rc 0 only when every kind of mistake of
-        every language applied and turned that language's forms test red."""
+        every language applied and turned that language's forms test red. ONCE PER FREEZE: its result is the forms
+        table's `sabotage` rows (tools/ops/stand_in_sabotage.py writes them, verdict_table.write_sabotage), and a freeze
+        call that finds every language's row passed, executed at HEAD and at its key now (verdict_table.sabotage_gate)
+        executes nothing (before 2026-12-15 every call executed it, about 5 minutes, also each poll while the release
+        run was pending on the box). A red row is never taken: the check runs again, whole (no --reuse)."""
+        if not VT.sabotage_gate(ROOT, head):
+            return
         rc = run(["python3", "tools/ops/stand_in_sabotage.py", "--out", str(ROOT / "build" / "stand_in_sabotage")],
                  logs / "release-sabotage.log", env=dict(self.orch), check=False)
         if rc != 0:
             raise Failed("the deliberate-mistake check of %s (%s): rc %s" % (head[:12], logs / "release-sabotage.log",
                                                                              rc))
+        problems = VT.sabotage_gate(ROOT, head)
+        if problems:
+            raise Failed("the deliberate-mistake rows of %s after the check (%s): %s" % (
+                head[:12], logs / "release-sabotage.log", "; ".join(problems)))
 
     # ---- builds
     def step_build_linux(self):
@@ -505,7 +515,45 @@ class Release:
         line = "%s green; %d Linux wheels in %s" % (st["job"], len(list(out.glob("*.whl"))), out)
         if isinstance(self, Candidate):
             return line   # a measurement build dispatches no GitHub workflow (the two below are release-only)
+        line += "; " + self.release_installs(st["job"], dest)
         return line + "; " + self.dispatch_release_workflows(st)
+
+    def linux_artifacts(self):
+        """The sha256 of the release's dist/linux/SHA256SUMS (the Linux wheels build-linux fetched and checked), "" before
+        they exist: the artifacts every install row must be of (verdict_table.install_gate)."""
+        sums = self.dist("linux") / "SHA256SUMS"
+        return sha256(sums) if sums.is_file() else ""
+
+    def release_installs(self, job, dest):
+        """THE INSTALL ROWS of the release (tools/ops/verdict_table.py install_gate; AGENTS.md part 2 "One install check
+        per language at the release"). The release's Linux build job ran tools/ops/install_checks.sh ONCE over the wheels
+        it packed (tools/ops/capi_release_build_job.sh: every language installed from them into a fresh directory, its
+        program run over the real library); its results came back with the fetch (DEST/.../install-checks/). Here they
+        become the rows (verdict_table.write_install, at the frozen commit, of these wheels): a red or missing language
+        FAILS the step by name, with what the job's summary says of it. Nothing is executed again here."""
+        found = sorted(Path(dest).rglob("install-checks/artifacts.sha256"))
+        if not found:
+            raise Failed("%s left no install checks (install-checks/ under %s): the release's Linux build runs "
+                         "tools/ops/install_checks.sh after the wheels are packed" % (job, dest))
+        run_dir = found[0].parent
+        want = self.linux_artifacts()
+        if VT.install_artifacts(run_dir) != want:
+            raise Failed("the install checks of %s installed other wheels (%s) than the release's dist/linux/SHA256SUMS "
+                         "(%s)" % (job, VT.install_artifacts(run_dir)[:12] or "none", want[:12]))
+        if git("rev-parse", "HEAD") != self.commit:
+            raise Failed("the checkout is at %s, not the frozen %s: the install rows are written at the frozen commit" % (
+                git("rev-parse", "HEAD")[:12], self.commit[:12]))
+        rc, written = VT.write_install(ROOT, run_dir)
+        if rc != 0:
+            summary = run_dir / "SUMMARY.md"
+            red = [ln for ln in summary.read_text(errors="replace").splitlines() if ln.startswith("- ") and ": red:" in ln] \
+                if summary.is_file() else []
+            raise Failed("the install checks of %s (%s): %s%s" % (job, run_dir, written,
+                                                                  (" | " + " | ".join(red[:9])) if red else ""))
+        problems = VT.install_gate(ROOT, self.commit, want)
+        if problems:
+            raise Failed("the install rows of %s after the write: %s" % (self.commit[:12], "; ".join(problems)))
+        return "every language's install check green (%s/%s)" % (LATEST_DIR, VT.INSTALL_TABLE)
 
     def dispatch_release_workflows(self, st):
         """THE RELEASE-ONLY GITHUB WORKFLOWS (lane w13-ci, 2026-12-12; before, every measurement build dispatched
@@ -868,9 +916,10 @@ class Release:
         # THE RELEASE GATE over every device column (tools/ops/verdict_table.py release_gate): the evidence table of
         # exactly the frozen commit, with every native check, the C program's replay of every case, the nine
         # languages' forms rows, every unit's verify on the CPU and the admitted columns cpu, metal, cuda, ptx and hip
-        # passed, and each language's install check of this release's package executed at the frozen commit
-        # (verdict_table.install_gate; AGENTS.md part 2 "One install check per language at the release"). No waiver.
-        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS), install=True)
+        # passed, and each language's install check of this release's package executed at the frozen commit over these
+        # very wheels (verdict_table.install_gate with the digest of dist/linux/SHA256SUMS; AGENTS.md part 2 "One
+        # install check per language at the release"; build-linux wrote the rows). No waiver.
+        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS), install=self.linux_artifacts())
         if not ok:
             raise Failed("the release gate blocks publication (%s/verdicts.tsv; %d items): %s" % (
                 LATEST_DIR, len(problems), "; ".join(problems[:15])
