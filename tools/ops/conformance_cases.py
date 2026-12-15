@@ -2222,11 +2222,11 @@ def _synth_array(a, extents):
                                "flatten")):
         return None
     dtypes = [d for d in a.get("dtypes") or []]
-    dtype = None
+    dtype, labels = None, False
     for d in dtypes:
         word = {"labels": "F32", "text": "TEXT"}.get(d, d)
         if word in SYNTH_DTYPES:
-            dtype = word
+            dtype, labels = word, d == "labels"
             break
     if dtype is None:
         return None
@@ -2254,7 +2254,16 @@ def _synth_array(a, extents):
             return None
         return {"key": a["name"], "dtype": "TEXT", "shape": extents_of, "data": ["w%d" % (i % 3) for i in range(count)]}
     count *= DTYPE_PARTS.get(dtype, 1)
-    if dtype in ("F32", "F64", "C64", "C128"):
+    square = len(syms) == 2 and syms[0] == syms[1] and not syms[0].isdigit()
+    if labels:
+        # (class labels: two classes, alternating, as a classifier's or a clustering metric's labels are)
+        data = [float(i % 2) for i in range(count)]
+    elif dtype in ("F32", "F64") and square:
+        # (a square matrix, "[n,n]": symmetric and strictly diagonally dominant with a positive diagonal, so positive
+        # definite (Gershgorin): a covariance, a Gram or affinity matrix, a linear system, any square input is valid)
+        n = extents_of[0]
+        data = [(float(n) if i == j else 0.0) + (((i + j) * 7) % 11 + 1) / 16.0 for i in range(n) for j in range(n)]
+    elif dtype in ("F32", "F64", "C64", "C128"):
         data = [((i * 7) % 11 + 1) / 8.0 for i in range(count)]
     elif dtype == "DATETIME_NS":
         data = [i * 1000000000 for i in range(count)]
