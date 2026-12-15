@@ -595,7 +595,7 @@ def test_build_linux_writes_the_install_rows_of_the_frozen_commit_and_its_wheels
     rows.pop(("install", "julia"))                                                                        # (1)
     RC.VT.write_table(latest, rows, RC.VT.INSTALL_TABLE, sha=COMMIT, column="install")
     assert RC.VT.install_gate(RC.ROOT, COMMIT, digest) == ["install julia: no verdict in the install table"]
-    rows = dict(keep, **{("install", "r"): dict(keep[("install", "r")], verdict="failed")})                # (2)
+    rows = {**keep, ("install", "r"): dict(keep[("install", "r")], verdict="failed")}                     # (2)
     RC.VT.write_table(latest, rows, RC.VT.INSTALL_TABLE, sha=COMMIT, column="install")
     assert RC.VT.install_gate(RC.ROOT, COMMIT, digest) == ["install r: failed"]
     RC.VT.write_table(latest, keep, RC.VT.INSTALL_TABLE, sha=COMMIT, column="install")
