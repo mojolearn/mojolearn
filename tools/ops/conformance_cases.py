@@ -2191,6 +2191,11 @@ def _e_construct(construct):
         elif kind == "integers" and isinstance(value, dict):
             out.append({"param": c["param"], "kind": "integers", "value": list(value.get("integers") or [])})
         elif kind in CONSTRUCT_KINDS and kind not in ("dict", "tree"):
+            if kind in ("array", "numbers") and isinstance(value, dict) and set(value) == {"zeros"} \
+                    and _is_int(value["zeros"]):
+                # (2026-12-15: a verify make's {"zeros": n}, a state made from zero buffers given flat (Mamba2State's
+                # conv_window): carried whole as its n zeros, never an empty vector)
+                value = [0.0] * value["zeros"]
             n = {"param": c["param"], "kind": kind, "value": value}
             if kind == "array":
                 n["cols"] = c.get("cols", 0)
@@ -3626,6 +3631,11 @@ def _verify_array(a, fixture, outputs):
         raise _NoCase("other", "a verify call's array %s comes from %r, no fixture part" % (key, kind))
     if "ref" in a:
         made = outputs.get(a.get("ref"))
+        if a.get("field") == "*" or key.endswith("."):
+            # (every field of an earlier answer under a key prefix, lowbit.unpack's "weights." of "$p.*": the member
+            # case form has no word for it)
+            raise _NoCase("case word", "a verify call's array %s passes every field of %s, which the member case "
+                                       "form has no word for" % (key, a.get("ref")))
         if made is None or not isinstance(a.get("field"), str):
             raise _NoCase("other", "a verify call's array %s reads %s, no earlier answer's field" % (key, a.get("ref")))
         return {"key": key, "ref": "%s.%s" % (made[0], a["field"])}
@@ -3966,11 +3976,9 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
             for x in c.get("values") or []):
         # (2026-12-15: the calls the case keeps make a tensor with requires_grad=True, which a session refuses outside
         # a recording, "ops: requires_grad needs a recording session (Session(record=True))": the recipe's record=True
-        # is the calls' own need, not a setting; the case is made on the recipe's model, `_method_candidates`)
-        err = _NoCase("other", "%s's verify calls make a tensor with requires_grad=True, which a session refuses "
+        # is the calls' own need: such a lane is taken only on the recipe's model, `_method_candidates`)
+        raise _NoCase("other", "%s's verify calls make a tensor with requires_grad=True, which a session refuses "
                                "outside a recording (Session(record=True))" % e["name"])
-        err.recipe = True
-        raise err
     if v.get("calls_first"):
         # (the calls build the state before its fit: Sequential's layer methods and compile; a builder method's
         # case is the build up to its own first call, else the build less its last call, no fit)
@@ -4043,7 +4051,14 @@ def _verify_lane_state(world, e, m, builder, recipe):
     the class's own verify form does not call (that form states it); the lanes in order: a lane on every column
     first, then the fewest calls before the method. _NoCase "no verify form" when no lane calls it."""
     name = m.get("name")
-    if _lane_call_at((world.e_records.get(e["name"]) or {}).get("verify"), name) is not None:
+    own = (world.e_records.get(e["name"]) or {}).get("verify")
+    own = own if isinstance(own, dict) else {}
+    if _lane_call_at(own, name) is not None or (own.get("call") or {}).get("method") == name \
+            or (own.get("arrays") or {}).get("method") == name:
+        # (the class's own verify form calls it: among its calls, as its one call, or as its fill (the blocks'
+        # load_state_dict, forward): that form states it. 2026-12-15, the first generation: the Mamba blocks' lanes of
+        # lowbit-packed weights (a "*" field ref) and of a state made from {"zeros": n} were taken instead and broke
+        # the case rules)
         raise _NoCase("other", "no verify form")
     found = []
     for k, v in enumerate(world.v_lanes.get(e["name"]) or []):
@@ -4059,8 +4074,7 @@ def _verify_lane_state(world, e, m, builder, recipe):
             return _verify_state(world, e, {"verify": cut}, builder, True, recipe, name)
         except _NoCase as err:
             errors.append(err)
-    # (a lane whose calls need the recipe's recording first, so that the recipe's pass makes the case)
-    raise next((x for x in errors if getattr(x, "recipe", False)), errors[0])
+    raise errors[0]
 
 
 def _verify_refs_construct(refs, names):
@@ -4108,12 +4122,12 @@ def _method_candidates(world, e, m, found):
                (lambda w, x, r: _verify_state(w, x, w.e_records.get(x["name"]), builder, True, r, m.get("name")),
                 "verify form"),
                (lambda w, x, r: _verify_state(w, x, w.e_records.get(x["name"]), builder, False, r), "verify form"))
-    lane_recipe = False  # (a verify lane's calls need the recipe's recording: `_verify_state`)
+    # (2026-12-15, the first generation: a verify lane whose calls record requires_grad tensors is never taken at the
+    # defaults (`_verify_state`), and it does not by itself move a method to the recipe's model: relu or mul read from
+    # a gradient lane run on Session() as made by default all the same (the first generation had moved ~50 Session
+    # methods so). A method whose own operands need the recording (vjp, jvp, hvp, grad_tensor: "every input of vjp
+    # must require a gradient") is listed in default_cases_listed.json "recipe" with that reason)
     for recipe, (build, source) in [(r, s) for r in ((True,) if listed_recipe else (False, True)) for s in sources]:
-        if lane_recipe and not recipe and source == "verify form":
-            # (the verify lane's own operands need the recipe's recording session: its case is made in the recipe's
-            # pass, never one of operands synthesized on the default session beside it)
-            continue
         if source == "estimator record" and m.get("name") != "fit" and "%s.fit" % e["name"] in world.refused:
             # (w319: the generic fit is refused by design at the defaults (SplitConformal*'s prefit=True: "call
             # conformalize directly"): the other methods take the verify form's state, not a state behind that fit)
@@ -4148,8 +4162,6 @@ def _method_candidates(world, e, m, found):
             reasons.append(err)
             if not recipe and err.words not in ("no generic case", "no verify form"):
                 why_recipe.append(err.words)
-            if not recipe and source == "verify lane" and getattr(err, "recipe", False):
-                lane_recipe = True
             continue
         except (KeyError, TypeError, ValueError, IndexError, AttributeError) as err:
             # (a recipe of a form this reading does not expect: that candidate is not made, in words; never a raise)
