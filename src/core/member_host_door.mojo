@@ -1618,6 +1618,18 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         else:
             fit_read = schema_given(fit_at[], fit_keys, fit_values)
         schema_check_missing(fit_at[], fit_read)  # a required fit keyword (forecast(y, h)'s h): Python's binding words
+    # w313 (the default-settings cases, 2026-12-15): a fit given NO keywords by a caller that passes none (C, every
+    # language but Python, whose wrapper passes each keyword) packed no option words, so a member that reads its fit
+    # option words refused the default call (Sequential.fit "packed 0 option words, not 16", 25 cases): the fit
+    # method's option words are packed at their declared defaults, as the Python call packs them. Once per fit without
+    # keywords of a state made by name whose fit method has option words; nothing for any other fit.
+    var fit_defaults = False
+    if not keywords and named >= 0:
+        var fd = _fit_keyword_method_at(e, partial, call.fit_output if call.fit_output != 0 else call.keyword_output)
+        if fd >= 0 and e.methods[fd].options > 0:
+            fit_at = schema_method_view_ref(named, fd)
+            fit_read = schema_given(fit_at[], own_keys, own_values)  # (both empty: every keyword at its default)
+            fit_defaults = True
     ref fit_e = fit_at[]
     if named >= 0 and not call.y.supplied():
         # decision (o) (audit-a3-r SN1): a GIVEN-but-EMPTY y (a pointer, 0 rows: Python's y=[]) is GIVEN: it reaches the
@@ -1973,7 +1985,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     call.flags |= record.fit_flags  # 0 for a state not made by name
     call.flags |= kernel_family_fit_flags(plan.family)
     var options = List[Float64]()
-    if keywords:
+    if keywords or fit_defaults:
         # the one reading (lane LOOP-SPINE), packed as the C path checked it (lane SFIX-BIO: a text_read str)
         var fit_packed = schema_words_read(fit_e, fit_read, True)
         swap(options, fit_packed.words)  # moved out, not copied
