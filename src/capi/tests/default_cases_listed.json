@@ -263,6 +263,8 @@
   "signal.idwt": "At least one coefficient parameter must be specified",
   "ecg.calc_mean_hr": "fs must be a positive sampling frequency in Hz",
   "linalg_fast.matmul_fused": "has no gemm_fused entry",
+  "LanguageModelTrainer.export_gradients": "export_gradients requires an open resident session",
+  "NonlinearMixedEffects.to_nmtran": "to_nmtran writes the control stream of an estimator made by NonlinearMixedEffects.from_nmtran",
   "CSP.inverse_transform": "X must be 2D with X[1]=4",
   "SPoC.inverse_transform": "X must be 2D with X[1]=4"
  }

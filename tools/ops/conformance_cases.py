@@ -4269,6 +4269,8 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
     return {}, calls, found, kept
 
 
+#: the verify's scratch directory in a verify call's path value (core/verify_scratch.mojo VERIFY_DIR_MARK)
+VERIFY_DIR_WORD = "{verify_dir}"
 #: the calls that end a state (a verify form's last calls, dropped before a method that is not among them)
 CLOSING_METHODS = ("close", "free", "leave", "shutdown", "reset_state")
 #: a call value that needs a recording session (Session(record=True)): `_verify_state`
@@ -4416,6 +4418,12 @@ def _method_candidates(world, e, m, found):
                 _gradient_of_forward(world, state, m, call, calls)
             else:
                 call = _method_call(world, state, m, calls, given)
+            if VERIFY_DIR_WORD in json.dumps(calls + [call]):
+                # (the fifth replay: a verify call's path under the verify's own scratch directory, "{verify_dir}"
+                # (core/verify_scratch.mojo VERIFY_DIR_MARK), which only the verify fills: the byte models'
+                # export_checkpoint wrote to "{verify_dir}/cover2-byte-lm.json" literally, "No such file or directory")
+                raise _NoCase("file", "%s.%s writes a file under the verify's scratch directory (%s), which no case "
+                                      "directory replaces" % (e["name"], m.get("name"), VERIFY_DIR_WORD))
         except _NoCase as err:
             reasons.append(err)
             if not recipe and err.words not in ("no generic case", "no verify form"):
