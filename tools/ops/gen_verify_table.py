@@ -1390,7 +1390,8 @@ _ATTRIBUTE_UNJUDGED = ("when_word", "none", "none_sentinel", "none_negative", "r
                        "c_pending", "self", "python_method", "compose", "container", "shape_by_state", "ragged_lengths",
                        "text", "class_value", "param", "refuse_unless_zero")
 #: an attribute whose DOC declares that a setting, the fit's inputs or an earlier call decide whether it exists or
-#: holds anything (Python's None, "present when", "only with", "empty when", "a DecisionTree has none"): its shape is
+#: holds anything (Python's None, "present when", "only with", "empty when", "(with `compute_distances`)", "set by
+#: `search`", "of the last backward", "a DecisionTree has none"): its shape is
 #: not judged ("attribute conditional"), as a `when` the schema states only in words. RandomForestClassifier's
 #: feature_importances_ ("present when `fit` was called with feature_importances=True") and oob_score_ are refused
 #: with an AttributeError by the member at the default settings (ensemble/forest_member_run.mojo `_export`: "fitted
@@ -1399,7 +1400,8 @@ _ATTRIBUTE_UNJUDGED = ("when_word", "none", "none_sentinel", "none_negative", "r
 #: be false. Read from the schema's words only, as `states_nonfinite` reads NaN (tools/ops/conformance_cases.py)
 _ATTRIBUTE_CONDITIONAL_RE = re.compile(
     r"\bNone\b|(?i:\bpresent (?:only )?(?:when|with|after|if|for|once)\b|\bonly (?:when|if|after|with|for|once)\b"
-    r"|\bempty (?:when|for|unless|if|before|after|without|while|otherwise)\b|\babsent\b)|\ban? [A-Z][A-Za-z]* has none\b")
+    r"|\bempty (?:when|with|for|unless|if|before|after|without|while|otherwise)\b|\babsent\b|\bset by\b"
+    r"|\((?:with|without) `|\bthe last (?:backward|forward|search|step)\b)|\ban? [A-Z][A-Za-z]* has none\b")
 
 
 def _attribute_expects(lane, src, e, fixtures):
