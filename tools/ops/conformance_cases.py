@@ -3924,6 +3924,16 @@ def _tensor_operands(world, state, m, calls, op):
             if p.get("reading") == "tensor" and p.get("required"):
                 out[name] = _session_tensor(world, holder, name, calls, op, p, x)
         return out, {"mark": mark, "x": x, "session": holder.name, "plain": m.get("python_name"), "forward": None}
+    refused = world.refused.get("%s.%s" % (state.cls, forward.get("name")))
+    if refused is not None:
+        # (2026-12-15 audit: a forward listed refused (MoEBlock.forward_tensor on the CPU column: "this binding has no
+        # device forward", sequence/nn_graph_layer_member.mojo `_moe_forward_tensor`) answers no tensor there, so the
+        # backward's gradient, the forward's output, cannot be stated; the case read `from $f.y` of a refused call)
+        column = refused.get("column") if isinstance(refused, dict) else None
+        raise _NoCase("gpu" if column == "cpu" else "state",
+                      "%s's gradient is the output of %s on the same session, which is refused by design%s "
+                      "(capi/tests/default_cases_listed.json \"refused\")" % (
+                          op, forward.get("name"), " on the %s column" % column if column else ""))
     fcall = _method_call(world, state, forward, calls)
     fpair = fcall.pop(TENSOR_PAIR, None)
     y = _first_output(forward, ("tensor",))
@@ -3996,41 +4006,70 @@ TWIN_FORMS = ("make", "method", "set_params")
 READ_FORMS = ("attribute", "result", "get_params", "get_param", "present", "digest")
 
 
-def _twin_calls(world, state, before):
+#: the name of the case's own state, made by the case's "estimator" and "construct" (`_member_case`), not by a make
+CASE_STATE = "$self"
+
+
+def _on_state(c, name):
+    """Is call `c` a call on state `name`? A call without "on" is on the case's own state (CASE_STATE), unless it is a
+    make or a function call, which is on none."""
+    on = c.get("on")
+    if on is None and name == CASE_STATE and "make" not in c and "function" not in c:
+        return True
+    return on == name
+
+
+def _twin_calls(world, state, before, base=None):
     """A second state of `state`'s class made by the same calls (`before`: the case's calls before its tensor operands
     were made): the make of `state` and every later call on it, copied in order, each answer renamed. (twin name,
-    calls), or (None, []) when `state` is not made by a make among them or a call on it is of another form, refused or
-    takes states. Its history is `state`'s own: the same construction, weights and call count, so a forward that draws
-    from a counter-based stream (Dropout2d's mask of (random_state, calls)) draws the same on both."""
-    made = next((k for k, c in enumerate(before) if isinstance(c, dict) and isinstance(c.get("make"), dict)
-                 and c.get("as") == state.name), None)
-    if made is None:
-        return None, []
+    calls), or (None, []) when `state` is not made by a make among them (nor is the case's own state, `base` its
+    {"estimator", "construct"}) or a call on it is of another form, refused or takes states. Its history is `state`'s
+    own: the same construction, weights and call count, so a forward that draws from a counter-based stream
+    (Dropout2d's mask of (random_state, calls)) draws the same on both."""
     names = {state.name: world.fresh("w")}
     out = []
-    for c in before[made:]:
-        if not isinstance(c, dict) or not (c is before[made] or c.get("on") == state.name) \
-                or any(f in c for f in READ_FORMS):
+    if state.name == CASE_STATE:
+        # (2026-12-15 audit: the case's own state, made by the case's estimator and construct (the estimator-record
+        # source, `_e_state`): its twin is a make of the same class and construction; before, no make named "$self"
+        # was found and the pair check was dropped without a word)
+        if not isinstance(base, dict) or not isinstance(base.get("estimator"), str):
+            return None, []
+        out.append({"make": {"estimator": base["estimator"], "construct": copy.deepcopy(base.get("construct") or [])},
+                    "as": names[state.name]})
+        made, start = None, 0
+    else:
+        made = next((k for k, c in enumerate(before) if isinstance(c, dict) and isinstance(c.get("make"), dict)
+                     and c.get("as") == state.name), None)
+        if made is None:
+            return None, []
+        start = made
+    for k in range(start, len(before)):
+        c = before[k]
+        if not isinstance(c, dict) or not (k == made or _on_state(c, state.name)) or any(f in c for f in READ_FORMS):
             continue  # (another state's call, or a read of this one, which changes nothing)
         if "refusal" in c or "states" in c or not any(f in c for f in TWIN_FORMS):
             return None, []
-        t = _renamed({k: copy.deepcopy(v) for k, v in c.items() if k not in ("expect", "note", "as")}, names)
-        if c is before[made]:
+        t = _renamed({k2: copy.deepcopy(v) for k2, v in c.items() if k2 not in ("expect", "note", "as")}, names)
+        if k == made:
             t["as"] = names[state.name]
-        elif c.get("as"):
+            out.append(t)
+            continue
+        t["on"] = names[state.name]  # (a call on the case's own state may state no "on")
+        if c.get("as"):
             names[c["as"]] = world.fresh("w")
             t["as"] = names[c["as"]]
         out.append(t)
     return names[state.name], out
 
 
-def _tensor_pair_calls(world, state, m, call, calls, pair):
+def _tensor_pair_calls(world, state, m, call, calls, pair, base=None):
     """The pair check after tensor method `m`'s call (`call`, its answer `call["as"]`): where the product offers the
     host form too (its "python_name": forward_tensor's forward, backward_tensor's backward), a twin of the state
-    (`_twin_calls`) runs the host form on the same input (a backward: the host forward, then the host backward of the
-    forward's own answer), and the tensor the call answered, read back with Session.numpy, holds the same values,
-    element for element, as the host form's answer: the same kernel on the same column, an answer check independent of
-    stored numbers. [] when there is no host form or no twin can be made (the case keeps its schema expectations)."""
+    (`_twin_calls`; `base` the case's {"estimator", "construct"} when the state is the case's own) runs the host form
+    on the same input (a backward: the host forward, then the host backward of the forward's own answer), and the
+    tensor the call answered, read back with Session.numpy, holds the same values, element for element, as the host
+    form's answer: the same kernel on the same column, an answer check independent of stored numbers. [] when there is
+    no host form or no twin can be made (the case keeps its schema expectations)."""
     plain_fwd = _Manifest.method(state.entry, pair.get("plain")) if pair.get("plain") else None
     plain_bwd = None
     if pair.get("forward") is not None:
@@ -4040,7 +4079,7 @@ def _tensor_pair_calls(world, state, m, call, calls, pair):
     held = _first_output(m, ("tensor",))
     if plain_fwd is None or pair.get("x") is None or held is None or not call.get("as"):
         return []
-    twin, out = _twin_calls(world, state, calls[:pair["mark"]])
+    twin, out = _twin_calls(world, state, calls[:pair["mark"]], base)
     if twin is None:
         return []
     pcall = _plain_call(plain_fwd, twin, pair["x"], None)
@@ -5194,11 +5233,13 @@ def _method_candidates(world, e, m, found):
                 call = _method_call(world, state, m, calls, given)
             pair = call.pop(TENSOR_PAIR, None)
             pair_after = []
-            if pair is not None:
+            if pair is not None and "%s.%s" % (e["name"], m.get("name")) not in world.refused:
                 # (2026-12-15: a tensor method's answer read back and compared with its host form's on a twin of the
-                # state, `_tensor_pair_calls`)
+                # state, `_tensor_pair_calls`. 2026-12-15 audit: not after a call listed refused, on one column or
+                # every one: there its answer does not exist and the pair's read of it broke the case;
+                # MoEBlock.forward_tensor, refused by design on the CPU column, failed the CPU replay so)
                 call["as"] = call.get("as") or world.fresh("y")
-                pair_after = _tensor_pair_calls(world, state, m, call, calls, pair)
+                pair_after = _tensor_pair_calls(world, state, m, call, calls, pair, base)
             for c in calls:
                 c.pop(TENSOR_PAIR, None)  # (a tensor method called first by another rule: its pair is not stated)
             member_after = _own_member_refs(world, e, base, state, m, call, calls)
