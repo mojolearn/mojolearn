@@ -1552,13 +1552,39 @@ is_live <- function(model) {
 # THE KEY SEGMENTS (capi/mojolearn_core.h beside MOJOLEARN_NESTING_MAPPING): a dotted path's segments, each decoded BY
 # THE CORE (mojolearn_result_key, through the glue's ml_keys: one .Call per path): the key's text, an int key's digits,
 # a float key's repr; a bool key R's "TRUE" / "FALSE" and None R's "NULL" (R's names for them, by the key's value kind).
+# A path is decoded once per process and then read from `.ml_key_memo` (one hashed lookup), as Python's `_segment`
+# keeps each decoded segment: get_params, cv_results_ and keyed attributes read in a user's loop over folds or models
+# make no core call for a path already decoded (was: one .Call per path on every read). The decoding is a function of
+# the path's bytes and the answer is an immutable character vector; a refusal raises and is not kept. Bounded: past
+# 4096 paths the memory starts again empty.
+.ml_key_memo <- new.env(parent = emptyenv())
+.ml_key_memo$keys <- new.env(hash = TRUE, parent = emptyenv())
+.ml_key_memo$count <- 0L
+.ml_key_forget <- function() {
+  .ml_key_memo$keys <- new.env(hash = TRUE, parent = emptyenv())
+  .ml_key_memo$count <- 0L
+  invisible(NULL)
+}
 .ml_segments <- function(path) {
+  memo <- .ml_key_memo$keys
+  if (nzchar(path)) {
+    kept <- memo[[path]]
+    if (!is.null(kept)) return(kept)
+  }
   keys <- .Call(C_ml_keys, strsplit(path, ".", fixed = TRUE)[[1L]])
   kind <- attr(keys, "kind")
   attr(keys, "kind") <- NULL
   logical_key <- kind == .ml_value_kinds[["bool"]]
   keys[logical_key] <- toupper(keys[logical_key])
   keys[kind == .ml_value_kinds[["None"]]] <- "NULL"
+  if (nzchar(path)) {
+    if (.ml_key_memo$count >= 4096L) {
+      .ml_key_forget()
+      memo <- .ml_key_memo$keys
+    }
+    assign(path, keys, envir = memo)
+    .ml_key_memo$count <- .ml_key_memo$count + 1L
+  }
   keys
 }
 
