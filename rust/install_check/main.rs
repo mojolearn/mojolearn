@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// The Rust install check (tools/ops/install_checks.sh): src/main.rs of a fresh Cargo project that depends on the
+// `mojolearn` crate (the release publishes no crate yet, so the check's Cargo.toml names the checkout's rust/mojolearn
+// by path) and links the release's core library (MOJOLEARN_LIB_DIR). One small fit and predict over the real library,
+// the same fit in every language's install check: KMeans with 2 clusters and seed 0 over the 6 rows below. It prints
+// what the library says it is (runtime_report: its version, vendor and schema hash), the column it runs on and the
+// predicted rows; exit 1 on an error or when the prediction is not one label per row.
+use mojolearn::{FunctionOutput, KMeans, MatrixView};
+
+fn main() {
+    if let Err(e) = run() {
+        println!("INSTALL_CHECK error: {}", e.text());
+        std::process::exit(1);
+    }
+}
+
+fn run() -> mojolearn::Result<()> {
+    let data: Vec<f32> = vec![0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 10.0, 10.0, 10.0, 11.0, 11.0, 10.0];
+    let x = MatrixView::new(&data, 6, 2)?;
+    let mut model = KMeans::builder().n_clusters(2).random_state(0).build()?;
+    model.fit(x)?;
+    let labels = model.predict(x)?;
+    let report = mojolearn::functions::runtime_report().call()?;
+    let text = match report.get("value") {
+        Some(FunctionOutput::Text(t)) => t.clone(),
+        Some(FunctionOutput::Texts(t)) => t.join(""),
+        other => format!("{other:?}"),
+    };
+    println!("INSTALL_CHECK report {text}");
+    println!("INSTALL_CHECK column {:?}", mojolearn::column()?);
+    println!("INSTALL_CHECK rows {}", labels.as_slice().len());
+    if labels.as_slice().len() != 6 {
+        std::process::exit(1);
+    }
+    Ok(())
+}
