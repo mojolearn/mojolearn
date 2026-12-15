@@ -1356,8 +1356,9 @@ def function_pages(plans):
             # (the one value the code takes; the structure param and the items array are what the runtime packs it
             # into, not R arguments: `function_text`)
             dtypes = next(("/".join(a.get("dtypes") or []) for a in signature_arrays(f) if a["name"] == filled[0]), "")
+            kinds = " (%s)" % dtypes if dtypes else ""
             args = [(filled[0], "the value: a numeric array%s, or any other R value (a number, a text, a raw "
-                                "vector, NULL, a list of those, arrays inside it)." % (" (%s)" % dtypes if dtypes else "")),
+                                "vector, NULL, a list of those, arrays inside it)." % kinds),
                     ("...", "the function's other parameters, by name.")]
         else:
             args = [(a["name"], "an array (%s)%s." % ("/".join(a.get("dtypes") or []),
@@ -1755,11 +1756,16 @@ RUNTIME_DOCS = [
     ("mojolearn_model", "Methods of a mojolearn model",
      "predict() (a transformer's predict is its transform), transform(), coef() (as stats::coef of lm) and "
      "print() of any model.",
-     [("predict", "mojolearn_model", "object, newdata, ..."),
+     # (R CMD check codoc, 2026-12-15: the usage follows R/model.R's predict.mojolearn_model, which also takes the data
+     # by its Python name X; was `object, newdata, ...`)
+     [("predict", "mojolearn_model", "object, newdata = X, ..., X = NULL"),
       ("transform", "mojolearn_model", "`_data`, X = NULL, y = NULL, ..."),
       ("coef", "mojolearn_model", "object, ..."), ("print", "mojolearn_model", "x, ...")],
-     [("object", "a fitted model."), ("newdata", "the data to predict."), ("_data", "a fitted transformer."),
-      ("X", "the data to transform."), ("y", "a label transformer's labels (with X NULL)."), ("x", "a model."),
+     [("object", "a fitted model."),
+      ("newdata", "the data to predict."),
+      ("_data", "a fitted transformer."),
+      ("X", "transform: the data to transform; predict: the data to predict, by its Python name (the same as "
+            "newdata)."), ("y", "a label transformer's labels (with X NULL)."), ("x", "a model."),
       ("...", "predict and transform: the method's keywords, by name; coef and print: not used.")],
      "predict: a vector (labels as a factor whose levels are the sorted classes when the fit took text or factor "
      "labels, TRUE / FALSE for logical labels, numbers for numeric labels) or a matrix; "
