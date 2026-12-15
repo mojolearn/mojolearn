@@ -235,7 +235,7 @@ def block_item(name, block, where):
         item["doc"] = doc
     if renamed:
         item["renamed"] = renamed
-    if prototype(item) != proto:
+    if prototype(item) != proto or any(not d or d != d.strip() for line in item["args"] for d in line):
         out.append("%s: the prototype of %s is not in the one layout (`%s<decl>, ...,` then one indent for every "
                    "continuation line, `, ` between declarations, `);` at the end)" % (where, name, head))
     return item, out
