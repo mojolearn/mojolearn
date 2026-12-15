@@ -781,6 +781,18 @@
        {"method": "fit", "on": "$plain"},
        {"method": "predict", "on": "$plain", "values": [{"key": "start", "kind": "int", "integer": 0}, {"key": "end", "kind": "int", "integer": 22}], "expect": [{"count": 23, "finite": true}, {"at": [0, 1], "values": [0.0, -0.25], "tolerance": 1e-5}]}
      ]},
+    {"name": "hw_predict_negative_index",
+     "fixture": "ExponentialSmoothing(endog the 24 observations of lacka3_holtwinters_file as one series, seasonal_periods 4).fit(): predict counts a negative start or end from the end of the sample as statsmodels' RangeIndex does (-k with k <= nobs is nobs - k; this class's end is the index it stops before), so predict(-3) is predict(21) and predict(0, -1) is predict(0, 23), the same call after the index is resolved (same bits); -25 (below -nobs) is refused for start and for end in statsmodels' KeyError words",
+     "estimator": "ExponentialSmoothing", "construct": [{"param": "endog", "kind": "array", "cols": 24, "value": [[10, 14, 8, 25, 16, 22, 14, 35, 15, 27, 18, 40, 28, 40, 25, 65, 30, 44, 28, 70, 33, 48, 31, 75]]}, {"param": "seasonal_periods", "kind": "int", "value": 4}],
+     "calls": [
+       {"method": "fit"},
+       {"method": "predict", "as": "$p21", "values": [{"key": "start", "kind": "int", "integer": 21}], "expect": [{"count": 3, "finite": true}]},
+       {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": -3}], "expect": [{"same_as": "$p21.predict"}]},
+       {"method": "predict", "as": "$p23", "values": [{"key": "start", "kind": "int", "integer": 0}, {"key": "end", "kind": "int", "integer": 23}], "expect": [{"count": 23, "finite": true}]},
+       {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": 0}, {"key": "end", "kind": "int", "integer": -1}], "expect": [{"same_as": "$p23.predict"}]},
+       {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": -25}], "refusal": {"contains": "The `start` argument could not be matched to a location related to the index of the data."}},
+       {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": 0}, {"key": "end", "kind": "int", "integer": -25}], "refusal": {"contains": "The `end` argument could not be matched to a location related to the index of the data."}}
+     ]},
     {"name": "uc_predict_forecast_irregular",
      "fixture": "UnobservedComponents at its defaults (level False: the irregular component alone, y = noise, statsmodels' model with one state that does nothing): every one-step-ahead prediction and every forecast is 0, as statsmodels' (design 0)",
      "estimator": "UnobservedComponents",
