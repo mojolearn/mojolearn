@@ -1021,14 +1021,23 @@ def _uc_span(slot: _SlotPtr, call: _CallPtr) raises -> Tuple[Int, Int]:
     if query != SS_QUERY_UC_PREDICT:
         raise Error("member ABI: UnobservedComponents has no query " + String(query) + " (predict 0, forecast 1)")
     # statsmodels answers any start from 0 on, past the sample included (predict(start=nobs + 2, end=nobs + 2) is the
-    # third forecast step): `_uc_predict` forecasts from nobs to end and keeps the asked tail. A negative start is
-    # refused (the schema's start is an index from 0).
+    # third forecast step): `_uc_predict` forecasts from nobs to end and keeps the asked tail. A negative start or end
+    # counts from the end of the sample as statsmodels' `get_index_loc` does on its RangeIndex (-k with k <= nobs is
+    # nobs - k); below -nobs it matches no index and is refused in statsmodels' words (`_get_prediction_index`).
     var start = Int(_uc_option(call, 0, 0.0))
     var end = nt - 1
     if _uc_option(call, 2, 0.0) != 0.0:
         end = Int(_uc_option(call, 1, 0.0))
     if start < 0:
-        raise Error("ValueError: UnobservedComponents.predict: start must be 0 or more, got " + String(start))
+        if -start > nt:
+            raise Error("KeyError: The `start` argument could not be matched to a location related to the index of "
+                + "the data.")
+        start += nt
+    if end < 0:
+        if -end > nt:
+            raise Error("KeyError: The `end` argument could not be matched to a location related to the index of "
+                + "the data.")
+        end += nt
     if end < start:
         raise Error("ValueError: Prediction must have `end` after `start`.")
     var nf = max(Int(slot[].scalars[0]), 1)
