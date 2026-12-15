@@ -37,8 +37,9 @@
  * ml_forest_fit, ml_kmeans_centers, ml_linear_coef).
  *
  * THE RUNTIME'S FIVE DUTIES (capi/README.md "ADDING A LANGUAGE"):
- *   1. load and check: ml_abi_check compares the library's ABI version and schema hash with this header's and
- *      with the hash the generated R wrappers were made from, and refuses a mismatch in words;
+ *   1. load and check: ml_bind binds the library R/library.R opened only when its ABI version and schema hash are
+ *      this header's, and ml_abi_check compares the hash the generated R wrappers were made from; a mismatch is
+ *      refused in words;
  *   2. values: R values arrive already sorted into (kind, number, integer, bits, text, tuple) by R/model.R
  *      `.ml_values`; here they become the C arrays of mojolearn_estimator_new_named (an INT as an exact int64:
  *      a whole double converted exactly, or a bit64::integer64's own bits);
