@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Pkg.test("Mojolearn"): the installed package loads its library (the native library Pkg installed with it, or the one
+# MOJOLEARN_LIB_DIR names) and fits and uses one model: KMeans with 2 clusters over two groups of 3 rows. What the
+# core computes is checked by verify, through the C functions; the adapter's forms by test/stub_forms.jl and
+# test/stub_forms_typed.jl over the stand-in library (tools/ops/adapter_forms.sh), which this file does not include.
+# The release's install check runs it in a clean depot (tools/ops/install_checks.sh, the julia unit).
+using Test
+using Mojolearn
+
+@testset "Mojolearn loads its library, fits and predicts" begin
+    @test mojolearn_version() == Mojolearn._PACKAGE_VERSION
+    X = Float32[0 0; 0 1; 1 0; 10 10; 10 11; 11 10]   # 6 rows, 2 features, two groups
+    model = KMeans(n_clusters = 2, random_state = 0)
+    fit!(model, X)
+    labels = predict(model, X)
+    @test length(labels) == 6
+    @test labels[1] == labels[2] == labels[3]
+    @test labels[4] == labels[5] == labels[6]
+    @test labels[1] != labels[4]
+    close(model)
+end
