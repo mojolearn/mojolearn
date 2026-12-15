@@ -7006,6 +7006,10 @@ def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:
     if block == PREP_BLOCK_EXTRA:
         if slot[].extra_at != 0:
             return _target_enc(slot)
+        if slot[].kind() == PREP_KIND_QUANTILE and slot[].features > 0 and len(slot[].extra) > 0 and (
+                len(slot[].extra) % slot[].features == 0):
+            # quantiles_ is n_quantiles_ x features (`_fit_quantile`), scikit-learn's shape; it was exported 1 x (q*d)
+            return MemberMatrix(Int(slot[].extra.unsafe_ptr()), len(slot[].extra) // slot[].features, slot[].features)
         return MemberMatrix(Int(slot[].extra.unsafe_ptr()), 1, len(slot[].extra))
     if block == PREP_BLOCK_ANCHOR:
         if _label_c(slot):
