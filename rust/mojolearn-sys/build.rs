@@ -1,31 +1,65 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Finds libmojolearn_core and emits the link lines. Nothing is generated at build time: src/lib.rs is generated
-//! once from capi/mojolearn_core.h by `python3 tools/ops/gen_adapters.py --lang rust`.
+//! Finds libmojolearn_core and emits the link lines. Nothing is generated and nothing is downloaded at build time:
+//! src/lib.rs is generated once from capi/mojolearn_core.h by `python3 tools/ops/gen_adapters.py --lang rust`, and the
+//! library is installed beside the crate, not shipped in it (it is per platform, and far over crates.io's 10 MB limit).
+//! A build script that fetched binaries would be refused by offline builds, distribution packagers and docs.rs.
 //!
-//! The same environment variables as the R package (r/mojolearn/configure):
-//!   MOJOLEARN_LIB_DIR          the directory holding libmojolearn_core.so (Linux) or .dylib (macOS)
+//! WHERE, in order; the first place that holds the library is used:
+//!   1. MOJOLEARN_LIB_DIR: the directory holding libmojolearn_core.so (Linux) or .dylib (macOS): the release's native
+//!      archive unpacked anywhere (its lib/), or a development build (<repo>/build/capi: rust/.cargo/config.toml gives
+//!      it to every cargo command run in the repository's rust/, with the pixi environment's runtime directory);
+//!   2. the Homebrew formula (packaging/homebrew/mojolearn.rb.in, keg-only): `<brew --prefix mojolearn>/lib` when
+//!      `brew` is on PATH, else Homebrew's default prefix (/opt/homebrew/opt/mojolearn on macOS,
+//!      /home/linuxbrew/.linuxbrew/opt/mojolearn on Linux); no Homebrew is no error;
+//!   3. /opt/mojolearn/lib: the release's native archive unpacked into /opt/mojolearn with its top directory stripped
+//!      (the place the Go module looks too, go/mojolearn/runtime_library.go).
+//! None holds it: the build stops with one message naming the three ways to get the library.
+//!
+//! The same variables as the R package (r/mojolearn/configure), each optional:
+//!   MOJOLEARN_LIB_DIR          above
 //!   MOJOLEARN_RUNTIME_LIB_DIR  the directory holding the Mojo runtime libraries the core library loads by @rpath
-//!                              (libKGENCompilerRTShared, libAsyncRTMojoBindings): <repo>/.pixi/envs/default/lib
-//!   MOJOLEARN_LIB_NAME         (optional) the core library to link: mojolearn_core (the CPU column, the default) or
+//!                              (libKGENCompilerRTShared, libAsyncRTMojoBindings); default: the library's directory,
+//!                              where the native archive and the Homebrew formula keep them
+//!   MOJOLEARN_LIB_NAME         the core library to link: mojolearn_core (the CPU column, the default) or
 //!                              mojolearn_core_<target>_<identical|fast> (a GPU column, tools/ops/capi_build.sh)
 //! MOJOLEARN_CAPI_DIR (the header's directory) is not needed: the declarations were generated from the header.
 //!
+//! RUN TIME. The core library's directory and the runtime's are written as rpaths into this package's own tests and
+//! examples. Cargo passes a build script's link arguments to its OWN package's targets only, never to a program that
+//! depends on the crate, and stable Rust has no other way for a library to give a program an rpath. So the two
+//! directories go on as `links` metadata (DEP_MOJOLEARN_CORE_LIB_DIR, DEP_MOJOLEARN_CORE_RUNTIME_LIB_DIR when it is
+//! another directory), which the
+//! `mojolearn` crate passes on to its dependents (DEP_MOJOLEARN_LIB_DIR, DEP_MOJOLEARN_RUNTIME_LIB_DIR): a program's
+//! three-line build.rs writes them as its rpaths (rust/install_check/build.rs, the mojolearn README "Building").
+//!
+//! DOCS.RS builds the documentation with no Mojolearn library: it sets DOCS_RS for build scripts (`--cfg docsrs`
+//! reaches rustdoc, not this script; CARGO_CFG_DOCSRS is read too, for a RUSTFLAGS that sets it). Then nothing is
+//! looked for or linked; documentation is never linked.
+//!
 //! EVERY cargo command runs this script, `cargo clippy`, `cargo check` and `cargo doc` included (cargo gives a build
-//! script no word for "only checking"), so each needs the same environment as `cargo build`. rust/.cargo/config.toml
-//! gives the repository's defaults ([env], relative to rust/: ../build/capi and ../.pixi/envs/default/lib), so every
-//! cargo command run in rust/ finds them with nothing exported; an exported variable overrides its default.
+//! script no word for "only checking"), so each finds the library the same way.
 use std::env;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 
-/// Stops the build with one clear message naming what is missing and how to give it (no panic backtrace).
+/// The CPU library, linked when no name is given and no selector program chooses another.
+const CPU_LIBRARY: &str = "mojolearn_core";
+/// Where the release's native archive is unpacked by default (README; go/mojolearn/runtime_library.go).
+const DEFAULT_DIR: &str = "/opt/mojolearn";
+
+/// Stops the build with one clear message naming what is missing and the three ways to give it (no panic backtrace).
 fn fail(message: &str) -> ! {
     eprintln!(
-        "mojolearn-sys: {message}\n  set MOJOLEARN_LIB_DIR (the directory of libmojolearn_core) and \
-         MOJOLEARN_RUNTIME_LIB_DIR (the directory of libKGENCompilerRTShared and libAsyncRTMojoBindings, \
-         <repo>/.pixi/envs/default/lib) for EVERY cargo command (build, test, clippy, check, doc: each runs this \
-         script), or build the core library where rust/.cargo/config.toml looks by default (<repo>/build/capi); \
-         optionally MOJOLEARN_LIB_NAME (mojolearn_core, or mojolearn_core_<target>_<identical|fast>); see \
-         rust/README.md"
+        "mojolearn-sys: {message}\n\
+         \x20 the Mojolearn library (libmojolearn_core) is installed apart from this crate; one of:\n\
+         \x20   1. Homebrew:  brew install mojolearn/tap/mojolearn\n\
+         \x20   2. the release's native archive (mojolearn-<version>-<platform>.tar.gz, a file of the GitHub release at\n\
+         \x20      https://github.com/mojolearn/mojolearn/releases) unpacked into {DEFAULT_DIR}:\n\
+         \x20        sudo mkdir -p {DEFAULT_DIR} && sudo tar -xzf <archive> -C {DEFAULT_DIR} --strip-components=1\n\
+         \x20   3. MOJOLEARN_LIB_DIR=<the directory of libmojolearn_core>: an archive unpacked elsewhere (its lib/), or a\n\
+         \x20      development build (<repo>/build/capi, with MOJOLEARN_RUNTIME_LIB_DIR=<repo>/.pixi/envs/default/lib)\n\
+         \x20 optionally MOJOLEARN_LIB_NAME (mojolearn_core, or mojolearn_core_<target>_<identical|fast>); see the\n\
+         \x20 mojolearn-sys README"
     );
     std::process::exit(1);
 }
@@ -34,53 +68,105 @@ fn var(name: &str) -> Option<String> {
     env::var(name).ok().filter(|v| !v.is_empty())
 }
 
-fn has_library(dir: &Path, stem: &str) -> bool {
-    dir.join(format!("{stem}.so")).is_file() || dir.join(format!("{stem}.dylib")).is_file()
+/// The file of library STEM in DIR (.so on Linux, .dylib on macOS), if there is one.
+fn library_file(dir: &Path, stem: &str) -> Option<PathBuf> {
+    ["so", "dylib"].iter().map(|ext| dir.join(format!("{stem}.{ext}"))).find(|f| f.is_file())
+}
+
+/// The Homebrew formula's lib/: `brew --prefix mojolearn` (any prefix) when brew runs, else the default prefix of the
+/// target's system. None when brew is absent or answers nothing and the default holds no library.
+fn homebrew_lib() -> Option<PathBuf> {
+    let asked = Command::new("brew")
+        .args(["--prefix", "mojolearn"])
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .map(|out| PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()).join("lib"));
+    let default = match env::var("CARGO_CFG_TARGET_OS").as_deref() {
+        Ok("macos") => Some(PathBuf::from("/opt/homebrew/opt/mojolearn/lib")),
+        Ok("linux") => Some(PathBuf::from("/home/linuxbrew/.linuxbrew/opt/mojolearn/lib")),
+        _ => None,
+    };
+    asked.into_iter().chain(default).find(|dir| library_file(dir, &format!("lib{CPU_LIBRARY}")).is_some())
 }
 
 fn main() {
-    for name in ["MOJOLEARN_LIB_DIR", "MOJOLEARN_RUNTIME_LIB_DIR", "MOJOLEARN_LIB_NAME"] {
+    // (not PATH, which decides whether brew is asked: a PATH that differs between a terminal and an editor would run
+    // this script, and so rebuild both crates, at every switch; a library installed later is found by the next build
+    // that has none, which always runs this script again)
+    for name in ["MOJOLEARN_LIB_DIR", "MOJOLEARN_RUNTIME_LIB_DIR", "MOJOLEARN_LIB_NAME", "DOCS_RS", "CARGO_CFG_DOCSRS"] {
         println!("cargo:rerun-if-env-changed={name}");
     }
     println!("cargo:rerun-if-changed=build.rs");
-    let lib_dir = var("MOJOLEARN_LIB_DIR").unwrap_or_else(|| fail("MOJOLEARN_LIB_DIR is not set"));
-    let runtime_dir = var("MOJOLEARN_RUNTIME_LIB_DIR").unwrap_or_else(|| fail("MOJOLEARN_RUNTIME_LIB_DIR is not set"));
-    // a library installed or removed changes the choice below
-    println!("cargo:rerun-if-changed={lib_dir}/columns.json");
+    if var("DOCS_RS").is_some() || env::var_os("CARGO_CFG_DOCSRS").is_some() {
+        // documentation only: src/lib.rs names the library it linked (LINKED_LIBRARY); nothing is linked here
+        println!("cargo:rustc-env=MOJOLEARN_LINKED_LIBRARY={CPU_LIBRARY}");
+        return;
+    }
+    // WHERE (the module's docs): the explicit directory, the Homebrew formula, the default directory
+    let lib_dir: PathBuf = if let Some(dir) = var("MOJOLEARN_LIB_DIR") {
+        PathBuf::from(dir)
+    } else if let Some(dir) = homebrew_lib() {
+        dir
+    } else if library_file(&Path::new(DEFAULT_DIR).join("lib"), &format!("lib{CPU_LIBRARY}")).is_some() {
+        Path::new(DEFAULT_DIR).join("lib")
+    } else {
+        fail(&format!(
+            "no libmojolearn_core: MOJOLEARN_LIB_DIR is not set, the Homebrew formula is not installed and \
+             {DEFAULT_DIR}/lib holds no library"
+        ));
+    };
+    let runtime_dir = var("MOJOLEARN_RUNTIME_LIB_DIR").map(PathBuf::from).unwrap_or_else(|| lib_dir.clone());
     // WHICH LIBRARY: adapters/select/mojolearn_select.c, the one place the rule lives for every adapter (an explicit
     // MOJOLEARN_LIB_NAME wins; else the installed identical GPU library whose device is present; else the CPU library;
     // else an error), run here as the program tools/ops/capi_build.sh builds beside the libraries
     // An explicit name goes to the selector too, which refuses a name that is no installed library (naming the
-    // installed ones): this script has no name pattern of its own. Without the selector (a hand-made directory): the
-    // name as given, else the CPU library.
+    // installed ones): this script has no name pattern of its own. Without the selector (the native archive, the
+    // Homebrew formula, a hand-made directory): the name as given, else the CPU library.
     let explicit = var("MOJOLEARN_LIB_NAME");
-    let select = Path::new(&lib_dir).join("mojolearn_select");
+    let select = lib_dir.join("mojolearn_select");
     let lib_name = if select.is_file() {
-        match std::process::Command::new(&select).arg(&lib_dir).arg(explicit.as_deref().unwrap_or("")).output() {
+        match Command::new(&select).arg(&lib_dir).arg(explicit.as_deref().unwrap_or("")).output() {
             Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout).trim().to_owned(),
             Ok(out) => fail(String::from_utf8_lossy(&out.stderr).trim()),
             Err(e) => fail(&format!("cannot run {}: {e}", select.display())),
         }
     } else {
-        explicit.unwrap_or_else(|| "mojolearn_core".to_owned())
+        explicit.unwrap_or_else(|| CPU_LIBRARY.to_owned())
     };
-    let lib = Path::new(&lib_dir);
-    if !has_library(lib, &format!("lib{lib_name}")) {
-        fail(&format!("no lib{lib_name}.so or .dylib in {lib_dir}"));
+    if library_file(&lib_dir, &format!("lib{lib_name}")).is_none() {
+        fail(&format!("no lib{lib_name}.so or .dylib in {}", lib_dir.display()));
     }
-    let runtime = Path::new(&runtime_dir);
     for rt in ["libKGENCompilerRTShared", "libAsyncRTMojoBindings"] {
-        if !has_library(runtime, rt) {
-            fail(&format!("no {rt}.dylib or .so in {runtime_dir}"));
+        if library_file(&runtime_dir, rt).is_none() {
+            fail(&format!(
+                "no {rt}.dylib or .so in {} (MOJOLEARN_RUNTIME_LIB_DIR; default: the library's directory)",
+                runtime_dir.display()
+            ));
         }
     }
-    // absolute directories: they are also the run-time search paths (rpaths) of the test and example binaries
-    let lib_dir = lib.canonicalize().unwrap_or_else(|_| lib.to_path_buf());
-    let runtime_dir = runtime.canonicalize().unwrap_or_else(|_| runtime.to_path_buf());
+    // a library installed or removed in a directory with a selector changes the choice above: its table runs this script
+    // again (not the library file itself: a rebuilt library of the same name needs a new link, never a new compile of
+    // both crates)
+    if lib_dir.join("columns.json").is_file() {
+        println!("cargo:rerun-if-changed={}", lib_dir.join("columns.json").display());
+    }
+    // absolute directories: they are also the run-time search paths (rpaths)
+    let lib_dir = lib_dir.canonicalize().unwrap_or(lib_dir);
+    let runtime_dir = runtime_dir.canonicalize().unwrap_or(runtime_dir);
     println!("cargo:rustc-link-search=native={}", lib_dir.display());
     println!("cargo:rustc-link-lib=dylib={lib_name}");
     println!("cargo:rustc-env=MOJOLEARN_LINKED_LIBRARY={lib_name}");
-    // for the crates that depend on this one directly (`links`): DEP_MOJOLEARN_CORE_LIB_DIR and _RUNTIME_LIB_DIR
+    // this package's own tests and examples (cargo applies a build script's link arguments to its own package only)
+    println!("cargo:rustc-link-arg=-Wl,-rpath,{}", lib_dir.display());
+    if runtime_dir != lib_dir {
+        println!("cargo:rustc-link-arg=-Wl,-rpath,{}", runtime_dir.display());
+    }
+    // for the crates that depend on this one directly (`links`): DEP_MOJOLEARN_CORE_LIB_DIR, and
+    // DEP_MOJOLEARN_CORE_RUNTIME_LIB_DIR only when it is another directory (the archive and the formula keep the runtime
+    // beside the library), so no program is linked with the same rpath twice (as this package's own link lines above)
     println!("cargo:lib_dir={}", lib_dir.display());
-    println!("cargo:runtime_lib_dir={}", runtime_dir.display());
+    if runtime_dir != lib_dir {
+        println!("cargo:runtime_lib_dir={}", runtime_dir.display());
+    }
 }

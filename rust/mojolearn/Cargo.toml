@@ -1,6 +1,6 @@
 [package]
 name = "mojolearn"
-description = "Mojolearn from Rust (beta): the estimators and functions of the Mojolearn core library"
+description = "Mojolearn from Rust: the estimators and functions of the Mojolearn core library"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,12 +9,24 @@ homepage.workspace = true
 repository.workspace = true
 documentation.workspace = true
 readme = "README.md"
+keywords = ["machine-learning", "scikit-learn", "gpu", "reproducibility", "statistics"]
+categories = ["science", "algorithms", "mathematics"]
 build = "build.rs"
-# nothing is published until Andrew says otherwise
-publish = false
+# THE DIRECTORIES OF THE LIBRARY, FOR A PROGRAM'S build.rs: this crate links nothing itself (mojolearn-sys does);
+# `links` only lets its build.rs pass mojolearn-sys's directories on to the crates that depend on THIS one, as
+# DEP_MOJOLEARN_LIB_DIR and DEP_MOJOLEARN_RUNTIME_LIB_DIR (cargo gives `links` metadata to direct dependents only, and
+# no build script can put an rpath into a dependent program: build.rs, README "Building")
+links = "mojolearn"
+# THE .crate HOLDS: src/ (the hand-written runtime and the generated estimators, functions and constants), the build
+# script, the README (also the crate's documentation, src/lib.rs), the repository's LICENSE and NOTICE (the same
+# blobs). Not the tests (the forms test needs the repository's stand-in library). About 0.45 to 0.65 MB compressed
+# (src/ is 4.9 MB of text); tools/ops/install_checks.sh prints the size and is red at crates.io's 10 MiB.
+include = ["/src/**/*.rs", "/build.rs", "/README.md", "/LICENSE", "/NOTICE"]
 
 [dependencies]
-mojolearn-sys = { path = "../mojolearn-sys", version = "0.9.1" }
+# by version AND path: the workspace builds against the path, the published crate resolves the version. `=`: this
+# crate's generated code is written against exactly the declarations of the same release (one version for both)
+mojolearn-sys = { path = "../mojolearn-sys", version = "=0.9.1" }
 # off by default: TryFrom impls from ndarray's 1-D and 2-D views (no copy for C or Fortran order)
 ndarray = { version = ">=0.15, <0.17", optional = true, default-features = false }
 
@@ -31,3 +43,10 @@ ndarray = ["dep:ndarray"]
 # does not fail `cargo clippy --all-targets -- -D warnings` on that file's `#![cfg(...)]`.
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(mojolearn_stub_forms)"] }
+
+# docs.rs builds the documentation with no Mojolearn library (and no network in the build): mojolearn-sys's build.rs
+# sees DOCS_RS and links nothing; the ndarray conversions are documented too
+[package.metadata.docs.rs]
+features = ["ndarray"]
+rustdoc-args = ["--cfg", "docsrs"]
+targets = ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin"]

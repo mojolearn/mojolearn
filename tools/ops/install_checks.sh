@@ -23,7 +23,12 @@
 #           module cache, offline); the core archive unpacked into /opt/mojolearn, where the package looks with
 #           nothing set (go/mojolearn/runtime_library.go); go/install_check/main.go built and run with no MOJOLEARN_*,
 #           CGO_* or library path variable (docs/release/GO.md)
-#   rust    a fresh Cargo project depending on the checkout's rust/mojolearn by path; rust/install_check/main.rs
+#   rust    the crates as the release publishes them: the commit's rust/ (git archive) packed and verified by
+#           `cargo publish --dry-run --workspace` (each .crate under crates.io's 10 MiB, its version the library's);
+#           a fresh Cargo project outside the repository depending on `mojolearn = "=<version>"`, crates.io replaced
+#           by a directory source of those two .crate files, built offline with an empty CARGO_HOME and only
+#           MOJOLEARN_LIB_DIR (the archive's lib/) set; the two crates' documentation built as docs.rs does, with no
+#           library; rust/install_check/main.rs (and its build.rs, the README's rpath lines) run with nothing set
 #   cpp     a fresh CMake project: add_subdirectory(<checkout>/cpp), cpp/install_check/install_check.cpp
 #   julia   a CLEAN depot and environment: the commit's julia/Mojolearn.jl as a git package of its own, `Pkg.add` (as
 #           General installs it), its Artifacts.toml naming the release's native archives (tools/ops/julia_artifacts.jl,
@@ -49,18 +54,21 @@
 # MOJOLEARN_RUNTIME_LIB_DIR) and the headers (MOJOLEARN_CAPI_DIR) from the release's NATIVE ARCHIVE (INSTALL_NATIVE:
 # the core wheel's library files byte for byte with the commit's headers, tools/ops/native_archive.py archive; unpacked
 # once), what a user of those languages downloads; the per-language packages the release does not build yet are
-# listed in each program's header. So Python, Go, brew, Julia and the archive install what a user installs (Go's module
-# zip is made here from the commit, as the module proxy makes it from the release's tag); every other language installs
-# its adapter's SOURCE from the checkout over the archive, and its row says so: each unit prints
-# `INSTALL_CHECK from <what it installed>`, which its detail line and its row carry.
+# listed in each program's header. So Python, Go, Rust, brew, Julia and the archive install what a user installs (Go's
+# module zip is made here from the commit, as the module proxy makes it from the release's tag; Rust's are the .crate
+# files cargo packs for crates.io); every other language installs its adapter's SOURCE from the checkout over the
+# archive, and its row says so: each unit prints `INSTALL_CHECK from <what it installed>`, which its detail line and
+# its row carry.
 #
 # NETWORK. The checks download only what installing that language needs, and nothing of ours: python numpy from PyPI
 # (the package's numpy extra); julia the General registry into its clean depot (the adapter's own dependencies are
 # standard libraries; its artifacts are the local archives, file://, unless INSTALL_JULIA_ARTIFACTS=committed); lean
-# the toolchain of lean/lean-toolchain through elan when absent. Go (GOPROXY=file:// of a directory, GOTOOLCHAIN=local)
-# and Rust (cargo --offline) are run offline: the adapters have no third-party dependency, so a download there would be
-# a defect. The go unit writes /opt/mojolearn (the box runs as root; it refuses a /opt/mojolearn it did not make, and
-# removes its own after). R, C++, MATLAB/Octave and Mojo need none. The toolchains themselves come from
+# the toolchain of lean/lean-toolchain through elan when absent; rust's packing step (`cargo publish --dry-run`) reads
+# the crates.io index (the optional ndarray's entries: a crate's Cargo.lock resolves every feature) and uploads nothing,
+# and its consumer is built offline from the packed crates. Go (GOPROXY=file:// of a directory, GOTOOLCHAIN=local) is
+# run offline: the adapter has no third-party dependency, so a download there would be a defect. The go unit writes
+# /opt/mojolearn (the box runs as root; it refuses a /opt/mojolearn it did not make, and removes its own after). R,
+# C++, MATLAB/Octave and Mojo need none. The toolchains themselves come from
 # tools/ops/adapter_toolchains.sh (apt, go.dev, rustup, julialang, elan; kept in AT_TOOLCHAINS); brew is the Mac's own
 # Homebrew and downloads nothing of ours (the archive is a local file). A red language whose
 # log shows a failed download is the network's, not ours: its SUMMARY line names what that unit downloads; run it again
@@ -190,6 +198,13 @@ for u in "${US[@]}"; do
 done
 
 # ---- toolchains, once (kept: tools/ops/adapter_toolchains.sh)
+# Rust: the rust unit packs and verifies the two crates together (`cargo publish --dry-run --workspace`: the packed
+# mojolearn is built against the packed mojolearn-sys before either is on crates.io), which cargo does from 1.90 on
+# (its CHANGELOG, 1.90: multi-package publishing). The adapters' forms and suites keep their own pin (1.83.0,
+# adapter_toolchains.sh), which this does not move; INSTALL_RUST_VERSION overrides this one. The crates' own floor
+# (rust-version 1.77) is what a USER's compiler needs; this is the release's packing tool.
+AT_RUST_VERSION=${INSTALL_RUST_VERSION:-1.90.0}
+export AT_RUST_VERSION
 # shellcheck source=adapter_toolchains.sh
 . "$TREE/tools/ops/adapter_toolchains.sh"
 at_toolchains_env
@@ -285,15 +300,61 @@ unit_go() {
     return "$rc"
 }
 unit_rust() {
-    from "the checkout's rust/mojolearn by path (no published crate), the release's native archive (library)"
-    need cargo cc || return 1
-    mkdir -p "$W/rust/src" && cp "$TREE/rust/install_check/main.rs" "$W/rust/src/main.rs" || return 1
-    printf '[package]\nname = "install_check"\nversion = "0.1.0"\nedition = "2021"\npublish = false\n\n[dependencies]\nmojolearn = { path = "%s" }\n\n[workspace]\n' \
-        "$TREE/rust/mojolearn" > "$W/rust/Cargo.toml"
-    # offline: the crates' only registry dependency (ndarray) is an optional feature this program does not turn on;
-    # the run-time path: a dependent program gets no rpath from the crate (rust/mojolearn/build.rs), so LD_LIBRARY_PATH
-    cd "$W/rust" && LD_LIBRARY_PATH="$LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" CARGO_TARGET_DIR="$W/rust/target" \
-        cargo run --offline -q
+    from "the two crates as cargo publish --dry-run packs them, by version from a directory source (offline), the" \
+        "release's native archive (library)"
+    need cargo cc git tar || return 1
+    local src="$W/rust/src" reg="$W/rust/registry" app="$W/rust/app" pkg="$W/rust/package-target/package"
+    local f base size sys crate version want
+    mkdir -p "$src" "$reg" "$app/src" "$app/.cargo" || return 1
+    # 1. PACK AND VERIFY, as the release publishes (docs/release/RUST.md): the commit's rust/ as git holds it (the files
+    # cargo reads from a checkout), outside the checkout; `cargo publish --dry-run --workspace` packs both crates (each
+    # include list), builds each .crate from scratch (mojolearn against the packed mojolearn-sys, cargo's overlay:
+    # cargo 1.90 or later, AT_RUST_VERSION above) and uploads nothing. The workspace's development defaults
+    # (rust/.cargo/config.toml: ../build/capi, the pixi runtime) are overridden by the archive's lib/. It reads the
+    # crates.io index (the optional ndarray's entry: a crate's Cargo.lock resolves every feature)
+    git -C "$TREE" archive --format=tar HEAD rust | tar -x -C "$src" || return 1
+    ( cd "$src/rust" && env -u MOJOLEARN_CAPI_DIR -u MOJOLEARN_LIB_NAME -u RUSTFLAGS MOJOLEARN_LIB_DIR="$LIB" \
+        MOJOLEARN_RUNTIME_LIB_DIR="$LIB" CARGO_TARGET_DIR="$W/rust/package-target" cargo publish --dry-run --workspace ) \
+        || { echo "INSTALL_CHECK error: cargo publish --dry-run --workspace failed: the crates do not pack and build"; return 1; }
+    # 2. THE TWO .crate FILES: one each, each under crates.io's 10 MiB limit, versions the library's (the archive's
+    # VERSION in Cargo's semver form: 0.9.2rc1 -> 0.9.2-rc.1, tools/ops/check_versions.py cargo_version)
+    want=$(sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+)(a|b|rc)([0-9]+)$/\1-\2.\3/' "$LIB/../VERSION")
+    sys=$(ls "$pkg"/mojolearn-sys-[0-9]*.crate 2> /dev/null); crate=$(ls "$pkg"/mojolearn-[0-9]*.crate 2> /dev/null)
+    [ "$(printf '%s\n' "$sys" | grep -c .)" = 1 ] && [ "$(printf '%s\n' "$crate" | grep -c .)" = 1 ] \
+        || { echo "INSTALL_CHECK error: not one mojolearn-sys and one mojolearn .crate in $pkg: ${sys:-none} ${crate:-none}"; return 1; }
+    for f in "$sys" "$crate"; do
+        base=$(basename "$f" .crate); size=$(wc -c < "$f" | tr -d ' ')
+        echo "INSTALL_CHECK crate $base.crate $size bytes"
+        [ "$size" -lt 10485760 ] || { echo "INSTALL_CHECK error: $base.crate is $size bytes, over crates.io's 10 MiB"; return 1; }
+        case "$base" in mojolearn-sys-*) version=${base#mojolearn-sys-} ;; *) version=${base#mojolearn-} ;; esac
+        [ "$version" = "$want" ] \
+            || { echo "INSTALL_CHECK error: $base.crate is not version $want (the library's VERSION $(cat "$LIB/../VERSION"))"; return 1; }
+        # the directory source (cargo vendor's layout): the crate unpacked, its checksum file naming the .crate's sha256
+        # (shasum on the Mac: the sha256sum shim above is not exported into the units)
+        tar -xzf "$f" -C "$reg" \
+            && printf '{"files":{},"package":"%s"}\n' "$( { sha256sum "$f" 2> /dev/null || shasum -a 256 "$f"; } | cut -d' ' -f1)" \
+            > "$reg/$base/.cargo-checksum.json" || return 1
+    done
+    # 3. A CLEAN CONSUMER outside the repository: `mojolearn = "=<version>"`, crates.io replaced by that directory, offline,
+    # its own empty CARGO_HOME (no cache, no other configuration); build.rs is the README's three lines (the rpaths). The
+    # library: MOJOLEARN_LIB_DIR, the one variable for a library outside the default places (the archive is unpacked in
+    # this run's directory); no other MOJOLEARN_* variable, no library path variable, here or when the program runs
+    cp "$TREE/rust/install_check/main.rs" "$app/src/main.rs" && cp "$TREE/rust/install_check/build.rs" "$app/build.rs" || return 1
+    printf '[package]\nname = "install_check"\nversion = "0.1.0"\nedition = "2021"\npublish = false\n\n[dependencies]\nmojolearn = "=%s"\n\n[workspace]\n' \
+        "$version" > "$app/Cargo.toml"
+    printf '[source.crates-io]\nreplace-with = "packed"\n\n[source.packed]\ndirectory = "%s"\n\n[net]\noffline = true\n' \
+        "$reg" > "$app/.cargo/config.toml"
+    local clean=(env -u MOJOLEARN_CAPI_DIR -u MOJOLEARN_LIB_DIR -u MOJOLEARN_RUNTIME_LIB_DIR -u MOJOLEARN_LIB_NAME
+                 -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH -u RUSTFLAGS -u RUSTDOCFLAGS
+                 -u CARGO_BUILD_RUSTFLAGS -u CARGO_TARGET_DIR CARGO_HOME="$W/rust/cargo-home")
+    ( cd "$app" && "${clean[@]}" MOJOLEARN_LIB_DIR="$LIB" cargo build --offline ) || return 1
+    # 4. DOCS.RS's build: the two crates' documentation with no library at all (DOCS_RS, as docs.rs sets it)
+    ( cd "$app" && "${clean[@]}" DOCS_RS=1 RUSTDOCFLAGS="--cfg docsrs" CARGO_TARGET_DIR="$W/rust/doc-target" \
+        cargo doc --offline --no-deps -p mojolearn-sys -p mojolearn ) \
+        || { echo "INSTALL_CHECK error: the documentation does not build without the library (docs.rs)"; return 1; }
+    echo "INSTALL_CHECK docs.rs build of mojolearn-sys $version and mojolearn $version without the library passed"
+    # 5. the program, from outside the build, with nothing set
+    cd "$W/rust" && "${clean[@]}" "$app/target/debug/install_check"
 }
 unit_cpp() {
     from "the checkout's cpp/ (add_subdirectory, no installed CMake package), the release's native archive (library, header)"
@@ -534,6 +595,7 @@ for u in "${US[@]}"; do
             python) net="downloads numpy from PyPI" ;;
             julia) net="downloads the General registry into its clean depot$([ "${INSTALL_JULIA_ARTIFACTS:-generated}" = committed ] && echo ", and the release's archives from GitHub")" ;;
             lean) net="downloads the Lean toolchain through elan when absent" ;;
+            rust) net="reads the crates.io index while packing (cargo publish --dry-run), and the Rust toolchain through rustup when absent" ;;
             brew) net="downloads nothing of ours (the archive is a local file; Homebrew may fetch its own Ruby)" ;;
             *) net="downloads nothing" ;;
         esac
@@ -551,8 +613,8 @@ BUSY=$( { declare -F busy_of > /dev/null && busy_of "$RES/busy_cores.txt"; } || 
     printf '%s\n' "${LINES[@]}"
     echo
     echo "- python installs the release's wheels, brew its formula over the release's native archive, go its module" \
-        "(a module zip of the commit, fetched as go get fetches it) over that archive in /opt/mojolearn and julia its" \
-        "package with the archives as its artifacts; every other" \
+        "(a module zip of the commit, fetched as go get fetches it) over that archive in /opt/mojolearn, rust the two" \
+        "crates as cargo packs them for crates.io and julia its package with the archives as its artifacts; every other" \
         "language installs its adapter's source from the checkout over that archive's library and headers (the release" \
         "builds no package for them yet); each line says what it installed from"
     echo "- native archives $(cat "$RES/native.sha256") (NATIVE-SHA256SUMS); this machine's: $(basename "$NATIVE_CORE")"

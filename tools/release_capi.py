@@ -6,6 +6,7 @@
     pixi run release 0.9.2 --plan                 the steps, what each runs and what is done; runs nothing
     pixi run release 0.9.2                        every step up to publication (resumable: a rerun does what is left)
     pixi run release 0.9.2 --publish testpypi|pypi   ... and the publication, the published check, the record
+    CARGO_REGISTRY_TOKEN=... pixi run release 0.9.2 --publish pypi --crates   ... and the Rust crates on crates.io
     pixi run release candidate --commit <sha>     a measurement build: build-linux only (wheels of a commit; never a
                                                   release candidate: no tag, no main, no PyPI)
 
@@ -103,6 +104,14 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
   published         --publish pypi: .github/workflows/published-check.yml (one CPU job on a free GitHub runner:
                     every file downloaded by its platform tag, sha256 equal; pip install mojolearn==<version>; import;
                     python -m mojolearn verify --quick)
+  crates            --publish pypi --crates, with CARGO_REGISTRY_TOKEN in the environment (both, or nothing is done):
+                    the Rust crates on crates.io from a clean worktree of the frozen commit: `cargo publish -p
+                    mojolearn-sys`, the sparse index read until it lists that version, then `cargo publish -p mojolearn`
+                    (docs/release/RUST.md). --no-verify: the same crates were packed and verified at the frozen commit by
+                    the rust install check (`cargo publish --dry-run --workspace`), whose row the publish gate required.
+                    A crates.io version is PERMANENT (it cannot be overwritten or deleted, only yanked), so it comes
+                    after the PyPI publication and its check; the first publish reserves the names mojolearn and
+                    mojolearn-sys (first come). Never for a measurement build
   record            --publish pypi: THE RELEASE EVIDENCE SET (tools/release_evidence_set.py) at
                     bench/results/release_evidence/: every column's core verify evidence document, the admission, the
                     ledger (which must still pass over those very files), the references' summary, the audit, the
@@ -161,6 +170,7 @@ import release_core_columns as CC  # noqa: E402  (the columns, the ledger over t
 import release_changed as CHANGED  # noqa: E402  (THE ONE DECISION of which verify units changed; the column records)
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 import check_tiers as CT  # noqa: E402  (the adapters)
+import check_versions as CV  # noqa: E402  (the version in Cargo's form: the crates step)
 import verdict_table as VT  # noqa: E402  (THE RELEASE GATE: the evidence table of exactly the commit; docs/tests/latest/)
 COLUMN_JOB = "tools/release_core_columns.py"
 # the columns of the release's verification: column word -> (where its report comes from, its core library)
@@ -177,7 +187,12 @@ GATE_COLUMNS = {
     "amd": ("mojolearn_core_gfx942_identical", "mojolearn_core_gfx942_fast"),
 }
 STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "build-linux", "build-macos", "audit",
-         "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit", "publish", "published", "record")
+         "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit", "publish", "published", "crates", "record")
+#: the Rust crates (rust/), in publication order: mojolearn requires exactly its release's mojolearn-sys
+CRATES = ("mojolearn-sys", "mojolearn")
+#: crates.io's sparse index (https://doc.rust-lang.org/cargo/reference/registry-index.html): one file per crate, one JSON
+#: line per version; read after mojolearn-sys is published until its version is there
+CRATES_INDEX = "https://index.crates.io"
 #: what a step's record keeps across reruns (go: the box job, its R2 tag). The release run's job lives in
 #: state["release_tier"] (its commit, job, tag, fetched run), outside every step's record
 KEPT = ("job", "tag")
@@ -1123,6 +1138,87 @@ class Release:
                              self.rel / "logs" / "published.log")
         return "published check passed (run %s)" % run_id
 
+    def crates_published(self):
+        """The crates of this release already on crates.io (state["crates"]: written after each `cargo publish`)."""
+        rec = self.state.get("crates") or {}
+        return list(rec.get("published") or []) if rec.get("version") == self.version else []
+
+    def crates_index_lists(self, crate, version):
+        """True when crates.io's sparse index lists VERSION of CRATE (its file: <2 letters>/<2 letters>/<name> for a
+        name of four letters or more), the index cargo resolves `=VERSION` from."""
+        import urllib.request
+        url = "%s/%s/%s/%s" % (CRATES_INDEX, crate[:2], crate[2:4], crate)
+        try:
+            with urllib.request.urlopen(url, timeout=30) as fh:
+                lines = fh.read().decode("utf-8", "replace").splitlines()
+        except OSError:
+            return False
+        return any(json.loads(ln).get("vers") == version for ln in lines if ln.strip())
+
+    def step_crates(self):
+        """THE RUST CRATES ON crates.io (docs/release/RUST.md), only when asked: `--crates` with `--publish pypi`, and
+        the token in the environment (CARGO_REGISTRY_TOKEN, which cargo reads itself: Andrew exports it for the one
+        command or keeps it as a GitHub Actions secret; it is never written anywhere). From a clean worktree of the
+        frozen commit (cargo packs what git holds there): mojolearn-sys first, then crates.io's index is read until it
+        lists that version, then mojolearn, which requires exactly it. `--no-verify`: these crates were packed and built
+        from scratch at the frozen commit by the rust install check (`cargo publish --dry-run --workspace`, over the
+        release's native archive), whose row the publish gate required; the sources are the same (only the Cargo.lock
+        cargo writes into each .crate is resolved again), so they are not built again ("every check runs once per
+        content"), and the Mac needs no library for this step. A published version is permanent (never overwritten or
+        deleted; only yanked), so this comes after the PyPI publication and its check. Resumable: each crate is
+        recorded as published as soon as cargo says so, and a recorded crate is not sent again; a crate whose version
+        crates.io already has (a run stopped between the upload and the record) fails its `cargo publish`, which is
+        read as published only on cargo's or crates.io's words for that or when the index lists the version."""
+        if not getattr(self.args, "crates", False):
+            return "skipped (no --crates: the Rust crates are published only when asked, docs/release/RUST.md)"
+        if self.args.publish != "pypi" or not self.done("published"):
+            raise Owed("the crates go to crates.io after the PyPI publication and its check (published, --publish "
+                       "pypi): a crates.io version is permanent")
+        if not os.environ.get("CARGO_REGISTRY_TOKEN"):
+            raise Owed("CARGO_REGISTRY_TOKEN is not in the environment (the crates.io API token: export it for this "
+                       "command; docs/release/RUST.md)")
+        if not shutil.which("cargo"):
+            raise Failed("no cargo on PATH (the crates are published with `cargo publish`)")
+        try:
+            version = CV.cargo_version(self.version)
+        except ValueError as e:
+            raise Failed(str(e))
+        tree = self.rel / "crates-tree"
+        if tree.exists():
+            git("worktree", "remove", "--force", str(tree), check=False)
+            shutil.rmtree(tree, ignore_errors=True)
+        git("worktree", "add", "--detach", str(tree), self.commit)
+        try:
+            for crate in CRATES:
+                if crate in self.crates_published():
+                    continue
+                if crate != CRATES[0]:
+                    # the crate before it must be in the index cargo resolves from (cargo publish waits for it too,
+                    # but only for a while): read it for up to ten minutes
+                    deadline = time.time() + 600
+                    while not self.crates_index_lists(CRATES[0], version):
+                        if time.time() > deadline:
+                            raise Owed("crates.io's index does not list %s %s yet: run the step again" % (
+                                CRATES[0], version))
+                        time.sleep(15)
+                log = self.rel / "logs" / ("crates-%s.log" % crate)
+                rc = run(["cargo", "publish", "-p", crate, "--no-verify"], log, check=False, cwd=tree / "rust")
+                text = log.read_text(errors="replace")
+                # a failed publish of a version crates.io already has (an earlier upload whose record was lost, or an
+                # upload that went through before the connection failed) is published: cargo's or crates.io's own words
+                # for it ("crate <name>@<v> already exists on crates.io index", "... is already uploaded"), else the
+                # index itself. Any other failure (a refused manifest, a network error before the upload) stops here
+                if rc != 0 and not ("already exists on crates.io" in text or "is already uploaded" in text
+                                    or self.crates_index_lists(crate, version)):
+                    raise Failed("cargo publish -p %s failed (rc %d, %s): %s" % (
+                        crate, rc, log, " | ".join(text.splitlines()[-5:])))
+                self.state["crates"] = {"version": self.version, "cargo_version": version,
+                                        "published": self.crates_published() + [crate]}
+                self.save()
+        finally:
+            git("worktree", "remove", "--force", str(tree), check=False)
+        return "crates.io: %s %s (permanent; logs %s)" % (" and ".join(CRATES), version, self.rel / "logs")
+
     def step_record(self):
         if self.args.publish != "pypi":
             return "skipped (not published to PyPI)"
@@ -1202,7 +1298,11 @@ class Release:
         by_target = ("publish", "published", "record")
         for s in order:
             rec = (self.state["steps"].get(s) or {}).get("publish")
-            if self.done(s) and (s not in by_target or rec == "pypi" or rec == (self.args.publish or None)):
+            # the crates step done as "skipped (no --crates)" is not done for a later run that asks for the crates
+            asked = (s == "crates" and getattr(self.args, "crates", False)
+                     and self.crates_published() != list(CRATES))
+            if self.done(s) and not asked and (s not in by_target or rec == "pypi"
+                                               or rec == (self.args.publish or None)):
                 print("== %s: done (%s)" % (s, self.state["steps"][s]["line"]))
                 continue
             needs_commit = s not in ("freeze-version", "freeze-changelog", "freeze-commit")
@@ -1260,12 +1360,16 @@ def main(argv=None):
         args.commit = git("rev-parse", "--verify", args.commit + "^{commit}")
         args.version, args.only, args.plan, args.publish, args.macos_libs, args.refreeze, args.record_all = (
             "", "build-linux", False, None, "", False, False)
+        args.crates = False   # a measurement build never publishes crates (and runs build-linux only)
         return Candidate(args).go()
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     ap.add_argument("version")
     ap.add_argument("--plan", action="store_true", help="the steps and their state; runs nothing")
     ap.add_argument("--publish", choices=("testpypi", "pypi"))
+    ap.add_argument("--crates", action="store_true",
+                    help="with --publish pypi and CARGO_REGISTRY_TOKEN set: publish the Rust crates to crates.io "
+                         "(permanent; docs/release/RUST.md)")
     ap.add_argument("--only", default="", help="comma list of steps to run")
     ap.add_argument("--redo", default="", help="comma list of steps whose record is discarded first")
     ap.add_argument("--refreeze", action="store_true", help="move the frozen commit to HEAD")

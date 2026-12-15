@@ -401,6 +401,114 @@ def test_a_testpypi_run_does_not_mark_the_pypi_steps_done(tmp_path, monkeypatch)
     assert len(ran) == 6
 
 
+# ---------------------------------------------------------------- THE RUST CRATES on crates.io (docs/release/RUST.md)
+def _crates_ready(tmp_path, monkeypatch, crates=True, token="token-value", version=VERSION, published=True):
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
+    r = RC.Release(argparse.Namespace(version=version, modes="", macos_libs="", publish="pypi", only="", redo="",
+                                      plan=False, refreeze=False, crates=crates))
+    r.state["commit"] = COMMIT
+    if published:
+        r.state["steps"]["published"] = dict(status="done", line="fixture", publish="pypi")
+    if token:
+        monkeypatch.setenv("CARGO_REGISTRY_TOKEN", token)
+    else:
+        monkeypatch.delenv("CARGO_REGISTRY_TOKEN", raising=False)
+    monkeypatch.setattr(RC.shutil, "which", lambda name: "/usr/bin/" + name)
+    r.calls, r.answers = [], {}
+    monkeypatch.setattr(RC, "git", lambda *a, **kw: r.calls.append(("git",) + a) or "")
+
+    def fake_run(cmd, log, env=None, check=True, cwd=None):
+        r.calls.append(tuple(cmd) + (cwd,))
+        log.parent.mkdir(parents=True, exist_ok=True)
+        rc, text = r.answers.get(cmd[3], (0, "Uploaded %s\n" % cmd[3]))
+        log.write_text(text)
+        return rc
+    monkeypatch.setattr(RC, "run", fake_run)
+    r.crates_index_lists = lambda crate, v: r.calls.append(("index", crate, v)) or True
+    return r
+
+
+def test_the_crates_are_published_sys_first_then_after_the_index_lists_it_from_the_frozen_commit(tmp_path, monkeypatch):
+    r = _crates_ready(tmp_path, monkeypatch, version="0.9.2rc1")
+    line = r.step_crates()
+    tree = r.rel / "crates-tree"
+    cargo = [c for c in r.calls if c[0] == "cargo"]
+    # mojolearn-sys, then the index read for its version (Cargo's semver form), then mojolearn; unverified (the install
+    # check packed and built them), from the worktree of the frozen commit, which is removed after
+    assert cargo == [("cargo", "publish", "-p", "mojolearn-sys", "--no-verify", tree / "rust"),
+                     ("cargo", "publish", "-p", "mojolearn", "--no-verify", tree / "rust")]
+    order = [c[:3] if c[0] == "index" else c[:4] for c in r.calls if c[0] in ("index", "cargo")]
+    assert order == [("cargo", "publish", "-p", "mojolearn-sys"), ("index", "mojolearn-sys", "0.9.2-rc.1"),
+                     ("cargo", "publish", "-p", "mojolearn")]
+    assert ("git", "worktree", "add", "--detach", str(tree), COMMIT) in r.calls
+    assert r.calls[-1] == ("git", "worktree", "remove", "--force", str(tree))
+    assert r.state["crates"]["published"] == list(RC.CRATES) and "0.9.2-rc.1" in line
+    # the token is cargo's to read: it is written nowhere (the state, the logs)
+    assert "token-value" not in json.dumps(r.state)
+    assert all("token-value" not in p.read_text() for p in (r.rel / "logs").glob("crates-*.log"))
+
+
+@pytest.mark.parametrize("kw,raises,named", [
+    (dict(crates=False), None, "skipped (no --crates"),
+    (dict(token=""), RC.Owed, "CARGO_REGISTRY_TOKEN is not in the environment"),
+    (dict(published=False), RC.Owed, "after the PyPI publication"),
+])
+def test_the_crates_need_the_flag_the_token_and_the_pypi_publication(tmp_path, monkeypatch, kw, raises, named):
+    r = _crates_ready(tmp_path, monkeypatch, **kw)
+    if raises:
+        with pytest.raises(raises, match=named):
+            r.step_crates()
+    else:
+        assert r.step_crates().startswith(named)
+    # nothing external: no worktree, no cargo, no index read
+    assert r.calls == []
+
+
+def test_a_crates_run_resumes_and_takes_a_version_crates_io_already_has(tmp_path, monkeypatch):
+    r = _crates_ready(tmp_path, monkeypatch)
+    # the index lists mojolearn-sys only (mojolearn's failed upload never reached crates.io)
+    r.crates_index_lists = lambda crate, v: r.calls.append(("index", crate, v)) or crate == "mojolearn-sys"
+    # mojolearn-sys was uploaded by a run that stopped before recording it: cargo says so, and it is recorded
+    r.answers["mojolearn-sys"] = (101, "error: crate mojolearn-sys@0.9.2 already exists on crates.io index\n")
+    # an "already exists" that is not crates.io's (a file) is a failure like any other
+    r.answers["mojolearn"] = (101, "error: failed to publish: target/package/tmp: File exists (already exists)\n")
+    with pytest.raises(RC.Failed, match="cargo publish -p mojolearn failed"):
+        r.step_crates()
+    assert r.state["crates"]["published"] == ["mojolearn-sys"]
+    r.calls.clear()
+    r.answers.pop("mojolearn")
+    r.step_crates()
+    assert [c[3] for c in r.calls if c[0] == "cargo"] == ["mojolearn"]
+    assert r.state["crates"]["published"] == list(RC.CRATES)
+
+
+def test_a_crates_upload_whose_answer_was_lost_is_published_when_the_index_lists_it(tmp_path, monkeypatch):
+    r = _crates_ready(tmp_path, monkeypatch)
+    # cargo lost the connection after crates.io took the upload: the index lists the version, so it is recorded
+    r.answers["mojolearn-sys"] = (101, "error: failed to publish to registry at https://crates.io: timed out\n")
+    r.step_crates()
+    assert ("index", "mojolearn-sys", "0.9.2") in r.calls
+    assert r.state["crates"]["published"] == list(RC.CRATES)
+
+
+def test_a_skipped_crates_step_runs_when_a_later_run_asks_for_the_crates(tmp_path, monkeypatch):
+    r = _crates_ready(tmp_path, monkeypatch, crates=False)
+    r.args.only = "crates"
+    r.go()
+    assert r.state["steps"]["crates"]["line"].startswith("skipped (no --crates")
+    r.args.crates = True
+    r.go()
+    assert r.state["steps"]["crates"]["status"] == "done" and r.state["crates"]["published"] == list(RC.CRATES)
+    r.calls.clear()
+    r.go()   # published: done for every later run
+    assert r.calls == []
+
+
+def test_the_crates_come_after_the_pypi_publication_and_a_measurement_build_never_reaches_them():
+    assert RC.STEPS.index("published") < RC.STEPS.index("crates") < RC.STEPS.index("record")
+    assert RC.CRATES == ("mojolearn-sys", "mojolearn")
+
+
 # ---------------------------------------------------------------- THE RELEASE GATE (lane w11-release-gate, 2026-12-12)
 # (replaces the native-checks step's tests: tools/release_native_checks.py, the GitHub runners' native checks only, is
 # deleted; the release is gated on THE EVIDENCE TABLE of the commit, tools/ops/verdict_table.py release_gate)
