@@ -162,10 +162,36 @@ def _gen_core_header():
 
 
 def c_code(text):
-    """`text` (C source) with every comment blanked (newlines kept), so a function named only in a comment is not a
-    call. Strings are kept as they are (the template names no core function inside a string literal)."""
-    out = re.sub(r"/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
-    return re.sub(r"//[^\n]*", "", out)
+    """`text` (C source) with every comment and the inside of every string and character literal blanked (newlines
+    kept), so a function named only in a comment or a message ("mojolearn_save_state() ..." in an error text, which
+    names R's function) is not a call."""
+    out = list(text)
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+            for k in range(i, end):
+                if out[k] != "\n":
+                    out[k] = " "
+            i = end
+        elif text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                out[i] = " "
+                i += 1
+        elif c in "\"'":
+            i += 1
+            while i < n and text[i] != c and text[i] != "\n":
+                if text[i] == "\\" and i + 1 < n:
+                    out[i] = " "
+                    i += 1
+                out[i] = " "
+                i += 1
+            i += 1
+        else:
+            i += 1
+    return "".join(out)
 
 
 def api_header(data, manifest):
