@@ -2109,7 +2109,8 @@ def method_call_expects(e, m, call, labels=None):
         # estimator's labels in their own dtype, MultiOutputRegressor / StackingRegressor / TransformedTargetRegressor
         # the regressor's float32, FeatureUnion its transformers' (ensemble_search.json predict's note: "a classifier
         # search fitted on labels answers labels"); the schema's one dtype is no statement about it. 20 verify tests
-        # (of the first 400 WRONG lines) read WRONG "has dtype N" at the first strict verify. Its shape, finiteness and properties stay judged)
+        # (of the first 400 WRONG lines) read WRONG "has dtype N" at the first strict verify. Its shape, finiteness
+        # and properties stay judged)
         expects = [x if set(x) - {"of"} else dict(x, answered=True)
                    for x in ({k: v for k, v in x.items() if k != "dtype"} for x in expects)]
     if (m.get("output") or {}).get("form") == "rows" and any(m.get(k) for k in X_TERMS):
