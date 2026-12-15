@@ -112,7 +112,7 @@ def _forest_classifier() raises:
     var proba = rf.predict_proba(x, 12, 2)
     var back = RandomForestClassifier.load(_onnx_of(rf.member))
     require(same_i32(back.predict(x, 12, 2), codes), "the loaded forest classifier predicts other codes")
-    require(same_f32(back.predict_proba(x, 12, 2), proba), "the loaded forest classifier's probabilities differ")
+    require(same_f64(back.predict_proba(x, 12, 2), proba), "the loaded forest classifier's probabilities differ")
 
 
 def _linear() raises:
@@ -330,9 +330,9 @@ def _hand_classifier() raises:
     var outputs: List[String] = ["label", "scores"]
     var rf = RandomForestClassifier.load(_model(String("TreeEnsembleClassifier"), a^, outputs, False))
     var x: List[Float32] = [0.0, 0.0, 1.0, 1.0, 0.5, 0.25, 0.50000006, 0.24999999]
-    var want_p: List[Float32] = [0.5, 0.25, 0.25, 0.125, 0.375, 0.5, 0.625, 0.0, 0.375, 0.0, 0.625, 0.375]
+    var want_p: List[Float64] = [0.5, 0.25, 0.25, 0.125, 0.375, 0.5, 0.625, 0.0, 0.375, 0.0, 0.625, 0.375]
     var want_c: List[Int32] = [0, 2, 0, 1]
-    require(same_f32(rf.predict_proba(x, 4, 2), want_p), "the hand-written tree classifier's probabilities differ "
+    require(same_f64(rf.predict_proba(x, 4, 2), want_p), "the hand-written tree classifier's probabilities differ "
         + "from the sums worked by hand")
     require(same_i32(rf.predict(x, 4, 2), want_c), "the hand-written tree classifier predicts other classes "
         + "(want 0, 2, 0, 1)")
@@ -535,10 +535,10 @@ def _hand_scaler_forest() raises:
     var rf = RandomForestClassifier.load(onnx)
     var x: List[Float32] = [0.625, 0.0, 0.62500006, 0.5, 0.62500006, 0.49999997, 1.0, 1.0]
     var want_c: List[Int32] = [0, 1, 2, 1]
-    var want_p: List[Float32] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0]
+    var want_p: List[Float64] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0]
     require(same_i32(rf.predict(x, 4, 2), want_c), "the Scaler folded into the tree predicts other classes (want 0, 1, "
         + "2, 1)")
-    require(same_f32(rf.predict_proba(x, 4, 2), want_p), "the Scaler folded into the tree gives other probabilities")
+    require(same_f64(rf.predict_proba(x, 4, 2), want_p), "the Scaler folded into the tree gives other probabilities")
 
 
 def test_onnx_ml_roundtrip() raises:

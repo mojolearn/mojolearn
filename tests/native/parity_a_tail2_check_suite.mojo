@@ -29,7 +29,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (
     expect_words, one_key, one_value, call, call_refusal, is_text, blobs_x, blobs_codes, line_x, line_y, same_bytes,
-    same_f32, same_i32, linked_identical, linked_mode_name,
+    same_f32, same_f64, same_i32, linked_identical, linked_mode_name,
 )
 from mojo_api.member import Member, named_float, named_int
 from mojo_api.functions import FunctionArray
@@ -121,7 +121,7 @@ def _rf_balanced() raises:
     plain.fit(blobs_x(), blobs_codes(), 12, 2, 2)
     var balanced = RandomForestClassifier(10, random_state=0, class_weight=Optional[String](String("balanced")))
     balanced.fit(blobs_x(), blobs_codes(), 12, 2, 2)
-    require(same_f32(plain.predict_proba(blobs_x(), 12, 2), balanced.predict_proba(blobs_x(), 12, 2)),
+    require(same_f64(plain.predict_proba(blobs_x(), 12, 2), balanced.predict_proba(blobs_x(), 12, 2)),
             "class_weight='balanced' on balanced data changed the fit")
 
 
