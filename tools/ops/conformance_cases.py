@@ -3007,9 +3007,30 @@ def _method_call(world, state, m, calls, given=None):
                 raise _NoCase(_reason_kind_of(p), "%s's required %s (%s) has no example" % (op, name, p.get("value")))
             values.append(v)
     getters = _setter_getters(state, m)
+    calls_forward = [False]  # (a backward's forward is called once)
     for a in m.get("arrays") or []:
         if a.get("optional") or a.get("variadic"):
             continue  # (a variadic block takes zero arrays)
+        forward = _Manifest.method(state.entry, "forward") if m.get("name") == "backward" else None
+        if forward is not None and a["name"] in GRAD_ARRAYS and a["name"] not in examples and not calls_forward[0]:
+            # (w319: a backward's output gradient is shaped as its forward's answer: the forward first, its answer
+            # passed back by reference; a synthesized dy was refused "grad_out shape differs from the pool / the
+            # convolution output", "graph grad_out shape differs from forward output", 10 cases)
+            named = [o.get("name") for o in forward.get("outputs") or [] if o.get("kind") in ("data", None)
+                     and o.get("name")]
+            fcall = None
+            if named:
+                try:
+                    fcall = _method_call(world, state, forward, calls)
+                except _NoCase:
+                    fcall = None  # (a forward the case cannot state: the gradient is synthesized, as before)
+            if fcall is not None:
+                f = world.fresh("f")
+                fcall["as"] = f
+                calls.append(fcall)
+                calls_forward[0] = True
+                arrays.append({"key": a["name"], "ref": "%s.%s" % (f, named[0])})
+                continue
         if a["name"] in getters and a["name"] not in examples:
             # (w319: a setter's array is its getter's answer, read first by reference: a round trip, a valid
             # default call with no invented values; set_exp_avg's value was refused "exp_avg does not match the
@@ -3082,6 +3103,8 @@ def _setter_getters(state, m):
     return out
 
 
+#: a backward's arrays that are its forward's answer's gradient (`_method_call`)
+GRAD_ARRAYS = ("dy", "grad_out", "grad_output", "dout")
 #: the arrays that hold token or class ids (integers first, `_synth_block_array`)
 ID_ARRAYS = ("ids", "input_ids", "token_ids", "tokens", "targets_ids", "indices")
 #: a method's params that are data, not settings, given like X and y (w313)
