@@ -57,7 +57,10 @@ Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
   7 `MEMBER_BLOCK_FAMILY + 7` float64 1 x trees: the tree coefficients
   8 `MEMBER_BLOCK_FAMILY + 8` float64 1 x rounds: the tree weights
   9 `MEMBER_BLOCK_SCALARS` float64 [features, K, kind, classes, starts (K)]
-An import needs all ten; the last one carries MEMBER_IMPORT_DONE.
+  10 `DART_BLOCK_NODE_COUNTS` (`MEMBER_BLOCK_FAMILY + 9`) int32 1 x the colid
+      arena's words, each node's training row count; only when held
+An import needs the first ten (the counts optional); the last one carries
+MEMBER_IMPORT_DONE.
 
 The state is OWNED by its slot in a process-wide store of fixed chunks
 (lock for mint, free and lookup only). The predict words (per-tree
@@ -115,12 +118,19 @@ from xtrees.trees_resident_lru import (
 # TREES). V5 (wave 7b TREE-D D5): `lru_kept` / `lru_pins` / `lru_transient` (THE TREE RESIDENT BOUND).
 # V6 (lane dedup-core, 2026-12-10): the store became core/member_store.mojo MemberStoreTable[DartMemberSlot]
 # (generation / live moved from the slot to the store's cell); name and version (6, `_STORE`) moved together.
-comptime _STORE_NAME: StaticString = "MojolearnDartMemberStoreV6"
+# V7 (2026-12-15): the slot gained `counts` (THE NODE COUNTS); name and version (7, `_STORE`) moved together. RUN
+# OWED: re-record the slot layout (tools/ops/check_hand_numbers.py --record-slots).
+comptime _STORE_NAME: StaticString = "MojolearnDartMemberStoreV7"
 comptime _ESTIMATOR = "DART"
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _HEAD = 27
 comptime _BLOCKS = 10
+#: THE NODE COUNTS (2026-12-15): each node's training row count, int32 1 x (the colid arena's words), aligned with
+#: the colid arena (each member's nodes at its DART_M_NODE_START); by name, and in the index walk AFTER the scalars
+#: when held (index 10: a walk written before they were kept ends at the scalars and loads as before). Read by
+#: TreeExplainer made without background data (xtrees/explain_member.mojo `_dart_forest`).
+comptime DART_BLOCK_NODE_COUNTS = MEMBER_BLOCK_FAMILY + 9
 #: THE LENT TREES (wave 7b TREE-D D2; IMPORT). Before, a state held by the public estimator kept the fitted members'
 #: six arenas while the estimator's per-tree arrays (`trees_[j]`'s `_offsets`, `_colid`, `_quesval`, `_left_child`
 #: and `tree_values_[j]`) held the same words: the forest twice on the host for the model's life (the old door kept
@@ -173,6 +183,9 @@ struct DartMemberSlot(Copyable, Movable, Defaultable):
     var left: List[Int32]
     var leaves: List[Float32]
     var values: List[Float32]
+    #: THE NODE COUNTS (DART_BLOCK_NODE_COUNTS): each node's training row count, aligned with `colid`; empty: none
+    #: (a state imported from a walk written before they were kept). Not lent: the lend frees the six arenas only
+    var counts: List[Int32]
     var members: List[Int]
     var coefs: List[Float64]
     var weights: List[Float64]
@@ -234,6 +247,7 @@ struct DartMemberSlot(Copyable, Movable, Defaultable):
         self.left = List[Int32]()
         self.leaves = List[Float32]()
         self.values = List[Float32]()
+        self.counts = List[Int32]()
         self.members = List[Int]()
         self.coefs = List[Float64]()
         self.weights = List[Float64]()
@@ -262,7 +276,7 @@ struct DartMemberSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane dedup-core, 2026-12-10, the tree pilot of the one member state store): core/member_store.mojo, the
 # process this file carried as DartMemberStore / _slot_address and the store half of _mint / _lookup (same lock,
 # same handle words, same refusals; FREE's cleared lists now freed after the unlock).
-comptime _STORE = MemberStore[DartMemberSlot, _STORE_NAME, 6, "DART", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[DartMemberSlot, _STORE_NAME, 7, "DART", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[DartMemberSlot, MutUntrackedOrigin]
 
 
@@ -275,6 +289,7 @@ def _clear(slot: _SlotPtr):
     slot[].left = List[Int32]()
     slot[].leaves = List[Float32]()
     slot[].values = List[Float32]()
+    slot[].counts = List[Int32]()
     slot[].members = List[Int]()
     slot[].coefs = List[Float64]()
     slot[].weights = List[Float64]()
@@ -731,6 +746,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raise
     swap(slot[].left, rounds.left)
     swap(slot[].leaves, rounds.leaves)
     swap(slot[].values, rounds.values)
+    swap(slot[].counts, rounds.counts)
     swap(slot[].members, rounds.members)
     swap(slot[].coefs, rounds.coefs)
     swap(slot[].weights, rounds.weights)
@@ -867,9 +883,16 @@ def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) rai
     call[].value = Float64(hits) / Float64(rows) if rows > 0 else 0.0
 
 
-def _block_of(index: Int) raises -> Int:
-    if index < 0 or index >= _BLOCKS:
-        raise Error("member ABI: a DART member has ten fitted blocks")
+def _block_count(slot: _SlotPtr) -> Int:
+    """The index walk's length: the ten blocks, then the node counts when held (one length test)."""
+    return _BLOCKS + 1 if len(slot[].counts) > 0 else _BLOCKS
+
+
+def _block_of(slot: _SlotPtr, index: Int) raises -> Int:
+    if index < 0 or index >= _block_count(slot):
+        raise Error("member ABI: this DART member has " + String(_block_count(slot)) + " fitted blocks")
+    if index == _BLOCKS:
+        return DART_BLOCK_NODE_COUNTS
     return MEMBER_BLOCK_SCALARS if index == 9 else MEMBER_BLOCK_FAMILY + index
 
 
@@ -880,7 +903,7 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) ra
     _require_fitted(slot)
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        block = _block_of(block)
+        block = _block_of(slot, block)
     if slot[].lent and block >= MEMBER_BLOCK_FAMILY and block <= MEMBER_BLOCK_FAMILY + 5:
         # THE LENT TREES (module flag note): the arenas were freed; the words are the estimator's per-tree arrays.
         raise Error("member ABI: this DART state reads its trees from the estimator's per-tree arrays (lent); "
@@ -906,10 +929,15 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) ra
         call[].dst = MemberMatrix(Int(slot[].weights.unsafe_ptr()), 1, len(slot[].weights), MEMBER_F64)
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].x_scalars.unsafe_ptr()), 1, len(slot[].x_scalars), MEMBER_F64)
+    elif block == DART_BLOCK_NODE_COUNTS:
+        if len(slot[].counts) == 0:
+            raise Error("AttributeError: this DART state holds no training node counts (imported from a state saved "
+                + "before they were kept): fit the model again")
+        call[].dst = MemberMatrix(Int(slot[].counts.unsafe_ptr()), 1, len(slot[].counts), MEMBER_I32)
     else:
         raise Error("member ABI: a DART member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = _BLOCKS
+    call[].out_cols = _block_count(slot)
 
 
 # An EMPTY block (no words: a state fitted with n_estimators=0 has no member words, coefficients or weights) is
@@ -1033,10 +1061,16 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) ra
         slot[].starts = List[Float64](length=slot[].k, fill=0.0)
         for c in range(slot[].k):  # small-loop(K): the class starts
             slot[].starts[c] = scalars[4 + c]
+    elif block == DART_BLOCK_NODE_COUNTS:
+        # THE NODE COUNTS (the walk's last block when held; optional: a walk without it loads with none)
+        slot[].counts = _copy_i32(call[].x)
     else:
         raise Error("member ABI: a DART member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
+    if len(slot[].counts) > 0 and len(slot[].counts) != len(slot[].colid):
+        raise Error("member ABI: the DART node counts block holds " + String(len(slot[].counts))
+            + " values for a node arena of " + String(len(slot[].colid)))
     var members = len(slot[].members) // DART_M_WORDS
     if slot[].features < 1 or slot[].k < 1 or len(slot[].starts) != slot[].k:
         raise Error("member ABI: a fitted DART state needs its ten blocks")

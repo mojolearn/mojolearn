@@ -118,6 +118,9 @@ struct DartRounds(Movable):
     var left: List[Int32]
     var leaves: List[Float32]
     var values: List[Float32]
+    #: each node's training row count (the member's export's sixth array), aligned with `colid` (same start and
+    #: count per member): TreeExplainer's path-dependent covers without background data
+    var counts: List[Int32]
     var members: List[Int]
     var coefs: List[Float64]
     var weights: List[Float64]
@@ -128,6 +131,7 @@ struct DartRounds(Movable):
         self.quesval = List[Float32]()
         self.left = List[Int32]()
         self.leaves = List[Float32]()
+        self.counts = List[Int32]()
         self.values = List[Float32]()
         self.members = List[Int]()
         self.coefs = List[Float64]()
@@ -190,10 +194,11 @@ def _member_fit(plan: DartRoundPlan, mut args: ForestFitArgs, handle: Int, c: In
         _ = _grow_f32(got.quesval, counts[2])
         _ = _grow_i32(got.left, counts[3])
         var leaf = _grow_f32(got.leaves, counts[4])
+        _ = _grow_i32(got.counts, counts[1])  # the node counts share colid's start (`node`)
         var dst: List[Int] = [
             Int(got.offsets.unsafe_ptr()) + off * 4, Int(got.colid.unsafe_ptr()) + node * 4,
             Int(got.quesval.unsafe_ptr()) + node * 4, Int(got.left.unsafe_ptr()) + node * 4,
-            Int(got.leaves.unsafe_ptr()) + leaf * 4,
+            Int(got.leaves.unsafe_ptr()) + leaf * 4, Int(got.counts.unsafe_ptr()) + node * 4,
         ]
         xf_export_into(plan.forest, sizes, dst)
         xf_export_release(plan.forest, fitted)

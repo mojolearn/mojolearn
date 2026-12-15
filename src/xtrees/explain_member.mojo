@@ -393,10 +393,6 @@ def _dart_forest(mut s: ExplainState, data_given: Bool) raises:
     (XT_SPREAD_LEAVES). Without data: the feature count is the model's and the covers are each member's span of
     the training node counts arena (aligned with colid), copied as the colid span is."""
     var scalars = _f64_words(_export(s.model, MEMBER_BLOCK_SCALARS))
-    var counts = List[Int32]()
-    if not data_given:
-        s.d = Int(scalars[0])
-        counts = _node_counts(s.model, _DART_COUNTS)
     var k = max(Int(scalars[1]), 1)
     var members = _f64_words(_export(s.model, _DART_MEMBERS))
     var colid = _i32(_export(s.model, _DART_COLID), "colid")
@@ -407,6 +403,10 @@ def _dart_forest(mut s: ExplainState, data_given: Bool) raises:
     var count = len(members) // DART_M_WORDS
     if count < 1:
         raise Error("RuntimeError: the model is not fitted yet")
+    var counts = List[Int32]()
+    if not data_given:
+        s.d = Int(scalars[0])
+        counts = _node_counts(s.model, _DART_COUNTS)
     s.scales = _f32(coefs, "tree coefficients")
     if coefs.count() != count:
         raise Error("ValueError: DART tree coefficient count differs from tree count")
