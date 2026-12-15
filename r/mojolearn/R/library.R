@@ -140,9 +140,10 @@
                      .ml_package_version), call. = FALSE)
       })
     })
+    # ml_bind checks the library's C API version and schema hash against the glue's before it binds (a library of
+    # another version raises here and is not used); ml_abi_check then compares the schema the R wrappers were
+    # generated from
     .Call(C_ml_bind, addresses, NULL)
-    # the library's C API version and estimator schema against the package's (the glue's check, which also makes the
-    # core's once-per-process setup call first); a library of another version is not used
     abi <- .Call(C_ml_abi_check, .ml_schema_hash)
     if (!identical(as.integer(abi), as.integer(.ml_abi_version))) {
       stop(sprintf("mojolearn: %s has C API version %d but this package was made for version %d", path,
