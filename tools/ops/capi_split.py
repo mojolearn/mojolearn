@@ -1272,6 +1272,10 @@ def build(m, args):
         fronts[front_name] = {"seams": seams_now}
         if front_ok:
             fronts[front_name]["sha256"] = hashlib.sha256(front[0].read_bytes()).hexdigest()
+    elif front is not None and front_name in fronts:
+        # the front was compiled here and failed: an older passing front's sha256 no longer stands (its bytes may be the
+        # ones this failing build left); the seams stay, the record of what the units beside it were judged against
+        fronts[front_name] = {k: v for k, v in fronts[front_name].items() if k != "sha256"}
     lines = [json.dumps(r, sort_keys=True) for r in kept + built_rows]
     manifest.write_text('{"schema": "mojolearn.capi-units-built.v1", "fronts": %s, "units": [\n%s\n]}\n'
                         % (json.dumps(fronts, sort_keys=True), ",\n".join(" " + x for x in sorted(lines))))

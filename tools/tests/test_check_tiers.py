@@ -661,7 +661,10 @@ def test_a_red_build_keeps_the_record_of_what_built_and_the_next_build_rebuilds_
             p = Path(out_dir) / us.library_file(n, target, mode)
             p.write_bytes(b"built " + n.encode())
             sha = hashlib.sha256(p.read_bytes()).hexdigest()
-            if n in failing:
+            if n in failing:  # (the same bytes as a passing build left: only the record tells them apart)
+                rows = [r for r in rows if r.get("unit") != n]
+                if n == "front" and front in fronts:
+                    fronts[front].pop("sha256", None)
                 continue
             if n == "front":
                 fronts[front] = {"seams": dict(keys.seams), "sha256": sha}
