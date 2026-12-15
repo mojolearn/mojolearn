@@ -262,9 +262,11 @@ unit_r() {
     [ -n "$tarball" ] || { echo "INSTALL_CHECK error: R CMD build left no mojolearn_*.tar.gz"; return 1; }
     echo "INSTALL_CHECK r tarball $(basename "$tarball") $(wc -c < "$tarball") bytes"
     # R CMD check --as-cran of the TARBALL, as CRAN checks it: no library (an empty user data directory, no variable),
-    # no network (_R_CHECK_CRAN_INCOMING_REMOTE_=false), no PDF manual (no LaTeX on the box), the Suggests that are not
-    # installed here not forced; zero ERROR and zero WARNING, every NOTE printed
+    # no network (_R_CHECK_CRAN_INCOMING_REMOTE_=false; the clock and file-time checks, which ask a time server, off),
+    # no PDF manual (no LaTeX on the box), the Suggests that are not installed here not forced; zero ERROR and zero
+    # WARNING, every NOTE printed
     ( cd "$W/r/check" && "${plain[@]}" R_USER_DATA_DIR="$W/r/check-user" _R_CHECK_CRAN_INCOMING_REMOTE_=false \
+        _R_CHECK_SYSTEM_CLOCK_=false _R_CHECK_FUTURE_FILE_TIMESTAMPS_=false \
         _R_CHECK_FORCE_SUGGESTS_=false R CMD check --as-cran --no-manual "$tarball" ) > "$W/r/check.log" 2>&1
     local rc=$? log="$W/r/check/mojolearn.Rcheck/00check.log" status ok=0
     [ -f "$log" ] && cp "$log" "$RES/logs/r-00check.log"
