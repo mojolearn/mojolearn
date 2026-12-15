@@ -1405,8 +1405,9 @@ _ATTRIBUTE_CONDITIONAL_RE = re.compile(
 def _attribute_expects(lane, src, e, fixtures):
     """A FIT-ONLY lane (its digest is the fitted state): the shape of each fitted attribute the schema declares
     plainly (a "scalar" rank 0, or "[a,b,...]" of its declared rank), its extents from the fit's input sizes
-    (`_fit_dims`; any other symbol any extent), judged in the run through the attribute's descriptor
-    (core/verify_run.mojo `_attributes_judge`: mojolearn_estimator_attribute_shape_n, no element read). Each tagged
+    (`_fit_dims`; any other symbol any extent), judged in the run through the attribute's run-time shape
+    (core/verify_run.mojo `_attributes_judge`: mojolearn_estimator_attribute_shape_n, the export view the digest's walk
+    already read; no element is judged). Each tagged
     VERIFY_CALL_ATTRIBUTES (-2). dtype and finite are not stated: only the digest's own walk reads the elements."""
     if not src.get("fit_method", "fit"):
         return [], [], "fit only, unfitted: its digest is the state as made (no fitted attribute)"
@@ -3222,7 +3223,7 @@ def expectations_tsv_text(lanes):
             "property %d, refusal %d), none %d. expectations: %s. none, by why: %s. estimator lanes not joined to a "
             "member case, by why: %s.\n"
             "# schema expectations: lanes %d; entries by check: %s; fitted-attribute shapes %d on %d fit-only lanes "
-            "(one descriptor read each); multi-call lanes judging their calls %d; outputs not checked, by why: %s; "
+            "(one shape read each); multi-call lanes judging their calls %d; outputs not checked, by why: %s; "
             "member checks not judged: %s.\n" % (
                 len(lanes), stated, judged["function"], judged["estimator"], counts["values"], counts["structure"],
                 counts["property"], counts["refusal"], counts["none"], listed(entries), listed(none_why),

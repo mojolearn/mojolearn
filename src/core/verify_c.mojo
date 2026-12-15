@@ -933,9 +933,15 @@ def verify_c_param_text(state: Int, key: String) raises -> String:
 
 def verify_c_attribute_shape(class_name: String, state: Int, attribute: String) raises -> List[Int]:
     """THE RUN-TIME SHAPE of fitted attribute `attribute` of C state `state` (a state of class `class_name`) through
-    mojolearn_estimator_attribute_shape_n, as a caller reads it: [rank, extent 0, ..., extent rank - 1]. A descriptor
-    only (core/member_schema_run.mojo `schema_attribute_shape`: no element copied, no download on a GPU column).
-    Refused in the caller's words (an attribute this state does not hold). Once per attribute a fit-only lane judges."""
+    mojolearn_estimator_attribute_shape_n, as a caller reads it: [rank, extent 0, ..., extent rank - 1]. What it
+    reads (core/member_schema_run.mojo `schema_attribute_shape` -> `schema_attribute_read`): the member's EXPORT of the
+    attribute's block, a view of the words the fitted state holds (the same export the digest's attribute walk made
+    just before, core/member_digest.mojo `_attributes`), under the one-state lock rule every entry of a lane's state
+    takes; an element copy only for an attribute the schema converts (`_converted`: negated, as I64 / bool), a TEXT or
+    labels read (a few bytes), never a device download the digest's walk did not already make (a member keeps the
+    words it downloaded: decomposition/xdecomp_member.mojo `_mani_download`, training/optim_member.mojo
+    `_download_moments` when stale). Refused in the caller's words (an attribute this state does not hold). Once per
+    attribute a fit-only lane judges."""
     var cls = _c_text(class_name)
     var name = _c_text(attribute)
     var rank = List[Int64](length=1, fill=Int64(0))

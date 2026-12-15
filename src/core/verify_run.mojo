@@ -2483,11 +2483,11 @@ def _absent_check(lane: VerifyLane, e: Int, scalars: List[ResultArray], fields: 
 def _attributes_judge(lane: VerifyLane, handle: Int, mut judged: VerifyJudged):
     """THE FITTED ATTRIBUTES of a fit-only lane (its digest is the fitted state; 2026-12-15): each entry of
     VERIFY_CALL_ATTRIBUTES names an attribute the schema declares; its run-time shape is read through
-    mojolearn_estimator_attribute_shape_n (core/verify_c.mojo `verify_c_attribute_shape`: a descriptor, no element
-    copied, no download) and judged as a field of that rank and those extents holding no bytes (`_answer_check`: its
-    rank and extents only; the schema's dtype and finiteness need the elements, which only the digest's own walk reads,
-    core/member_digest.mojo `_attributes`, and it hands none back). One descriptor read per such entry, after the fit
-    and its digest. Never raises: an attribute the state does not hold is a WRONG answer in the refusal's words."""
+    mojolearn_estimator_attribute_shape_n (core/verify_c.mojo `verify_c_attribute_shape`: the export view the digest's
+    walk already read, no download of its own) and judged as a field of that rank and those extents holding no bytes
+    (`_answer_check`: its rank and extents only; the schema's dtype and finiteness need the elements, which only the
+    digest's own walk reads, core/member_digest.mojo `_attributes`, and it hands none back). One shape read per such
+    entry, after the fit and its digest. Never raises: an attribute the state does not hold is a WRONG answer in the refusal's words."""
     try:
         var cls = member_state_find(handle)[].record.name.copy()
         var fields = List[ResultArray]()

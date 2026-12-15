@@ -388,6 +388,29 @@ def test_a_fit_only_test_judges_its_fitted_attributes_shapes():
     assert _forms(lane["lines"]) == [T.EXPECT_SHAPE, T.EXPECT_SHAPE]
 
 
+def test_a_conditional_or_text_attribute_and_a_constructor_entry():
+    # an attribute whose doc declares its presence conditional is not judged (RandomForest's feature_importances_ is
+    # refused at the default settings); a TEXT attribute's extents are any (its run-time extent is its byte count); a
+    # constructor entry ("Reg.from_file": no methods of its own) is judged by the class it constructs
+    reg = dict(REG_MANIFEST, attributes=[
+        {"name": "coef_", "shape": "[d]", "rank": 1, "dtype": "F32"},
+        {"name": "feature_importances_", "shape": "[d]", "rank": 1, "dtype": "F32",
+         "doc": "Impurity importances; present when `fit` was called with `feature_importances=True`."},
+        {"name": "scale_", "shape": "[d]", "rank": 1, "dtype": "F32", "doc": "Per-feature scale; None when `with_std=False`."},
+        {"name": "names_", "shape": "[d]", "rank": 1, "dtype": "text", "doc": "Each column's name."},
+        {"name": "_left_child", "shape": "[d]", "rank": 1, "dtype": "I32", "doc": "Each node's left child (a leaf has none)."}])
+    expects, undecided, why = T._lane_schema_expects(_reg_lane(), {}, {"Reg": reg}, {}, {"shared": FIXTURE})
+    assert why == "" and sorted(undecided) == ["attribute conditional", "attribute conditional"]
+    assert expects == [{"of": "coef_", "shape": [2], "_call": T.VERIFY_CALL_ATTRIBUTES},
+                       {"of": "names_", "shape": [-1], "_call": T.VERIFY_CALL_ATTRIBUTES},
+                       {"of": "_left_child", "shape": [2], "_call": T.VERIFY_CALL_ATTRIBUTES}]
+    made = {"name": "Reg.from_file", "constructs": "Reg", "constructor": "from_file", "methods": [], "attributes": []}
+    lane = _reg_lane(estimator="Reg.from_file", call={"method": "predict", "input": "x"})
+    expects, _undecided, why = T._lane_schema_expects(lane, {}, {"Reg": reg, "Reg.from_file": made}, {},
+                                                      {"shared": FIXTURE})
+    assert why == "" and expects == [{"of": "", "dtype": "F32", "shape": [2], "finite": True}]
+
+
 def test_each_call_of_a_multi_call_test_is_judged_by_its_index():
     # calls: fit (self: nothing to judge), predict on the fixture's X (rows bound), a function call (not judged here)
     lane = _reg_lane(calls=[{"method": "fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]},
