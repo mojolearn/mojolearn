@@ -825,7 +825,7 @@ def _whole(call: _CallPtr) raises:
 #
 # FIT (lane vdf-scope-trees4): the device quantizer is the default of every GPU
 # image (gbdt/gpu_data/sym_feat_switches.mojo GBDT_QUANT_DEVICE, promoted on the
-# L40S A/B of lane w100-gbdt-ab; an image built with
+# L40S A/B of 2026-12-15; an image built with
 # -D MOJOLEARN_GBDT_QUANT_DEVICE_OFF answers no XG_CAP_FIT_SLOT_X), so on an image
 # with XG_CAP_FIT_SLOT_X a raw float fit (no cat_features;
 # nan_mode='Forbidden' refuses by a device NaN

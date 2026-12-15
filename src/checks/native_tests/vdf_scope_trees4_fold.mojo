@@ -15,7 +15,7 @@ Host column (CPU_COLUMN_BUILD), the gbdt member's host bookkeeping of a fold (co
 Device column (X put once into the fold store, the fold's rows taken on the device; each entry handed
 `fold_x_word(slot)` and, separately, the host gather of the same rows):
     case 0   gbdt FIT: on the default GPU image (the device quantizer, GBDT_QUANT_DEVICE, the default since its
-             NVIDIA L40S A/B, lane w100-gbdt-ab) the GPU image's ROW-MAJOR fit of the fold word == of the host
+             NVIDIA L40S A/B of 2026-12-15) the GPU image's ROW-MAJOR fit of the fold word == of the host
              gather, model text byte for byte, == the COLUMN-MAJOR fit of the host gather (the estimator's other
              host-input route); on an image built with -D MOJOLEARN_GBDT_QUANT_DEVICE_OFF the row-major fit
              refuses the fold word in words; on both, the device importances of the fold word == of the host
@@ -326,7 +326,7 @@ def _gbdt_case(slot: Int, gathered: List[Float32], n: Int) raises:
                     "gbdt fit: the row-major model differs from the column-major model")
         else:
             # An image built with -D MOJOLEARN_GBDT_QUANT_DEVICE_OFF (gbdt/gpu_data/sym_feat_switches.mojo
-            # GBDT_QUANT_DEVICE, the default since the L40S A/B of lane w100-gbdt-ab) answers no XG_CAP_FIT_SLOT_X
+            # GBDT_QUANT_DEVICE, the default since the L40S A/B of 2026-12-15) answers no XG_CAP_FIT_SLOT_X
             # (gbdt/gbdt_entry.mojo XG_CAPS), the member takes the host fold gather, and the row-major fit refuses
             # the fold word in words, never computing from it.
             _FIT_WORD.get_or_create_ptr()[].word = fold_x_word(slot)

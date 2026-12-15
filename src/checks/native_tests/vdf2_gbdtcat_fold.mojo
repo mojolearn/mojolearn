@@ -25,7 +25,7 @@ compares; equal bytes here put the fold routes in that same column.
 
 DEFAULT IMAGE. The fits of the fold word above (every case's "fit of the fold word == of the host gather") are the
 device quantizer's route (gbdt/gpu_data/sym_feat_switches.mojo GBDT_QUANT_DEVICE), the DEFAULT of every GPU image
-since its NVIDIA L40S A/B (lane w100-gbdt-ab; docs/apple-fast/EXPERIMENTS.md row MOJOLEARN_GBDT_QUANT_DEVICE): the
+since its NVIDIA L40S A/B (2026-12-15; docs/apple-fast/EXPERIMENTS.md row MOJOLEARN_GBDT_QUANT_DEVICE): the
 default image answers XG_CAP_FIT_SLOT_X (gbdt/gbdt_entry.mojo XG_CAPS) and every case compares the fold word's fit
 with the host gather's. An image built with `-D MOJOLEARN_GBDT_QUANT_DEVICE_OFF` (the old staged path, kept until
 its deletion) answers no XG_CAP_FIT_SLOT_X, no member hands its fit a fold word (the member takes the host fold
