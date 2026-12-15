@@ -189,12 +189,16 @@ for k = 1:numel(units)   % (the family units of every column)
         leave{end + 1} = units{k}.file; %#ok<AGROW>
     end
 end
+% (2026-12-15) the archive's lib/ also holds what other languages build against, which the toolbox never uses: the C++
+% CMake package (cmake/), the Mojo API's package (mojo/) and the selector's program form (mojolearn_select, run by
+% the adapters that link when they are built; MATLAB opens the core at run time through libmojolearn_select)
+other = {'cmake', 'mojo', 'mojolearn_select'};
 mkdir(dst);
 files = dir(libdir);
 kept = 0;
 for k = 1:numel(files)   % (the archive's lib/ entries)
     name = files(k).name;
-    if any(strcmp(name, {'.', '..'})) || any(strcmp(name, leave))
+    if any(strcmp(name, {'.', '..'})) || any(strcmp(name, leave)) || any(strcmp(name, other))
         continue;
     end
     if files(k).isdir
