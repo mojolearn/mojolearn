@@ -6849,6 +6849,21 @@ def _function_add_base(function: Int, outs: List[FunctionView], result: Int, bas
         visible += 1
 
 
+#| /* ABI 15 (lane wiring-core): THE INDEX BASE of a state's position outputs, 0 (the core's, the default) or 1 (a 1-based
+#|  * language: Julia, R). The library adds it where it writes an attribute, a method output, a RESULT field or a
+#|  * get_param value the schema marks "positions" (the core's "none" word -1 becomes 0). Values a caller GIVES 1-based
+#|  * carry MOJOLEARN_VALUE_BASE1 (the library takes 1 off once). A function call takes its base as the reserved named
+#|  * INT "__index_base__". No adapter adds or subtracts 1.
+#|  * Lane core12: explicit folds (a TREE of (train, test) sides) are taken in the CALL's base: the state's for a method
+#|  * call, set_params or a grid, the values' own "__index_base__" for a construction or a function, so no adapter marks a
+#|  * folds TREE MOJOLEARN_VALUE_BASE1 (a marked one is still taken once). A method keyword the schema marks "positions"
+#|  * (ParameterGrid.__getitem__'s ind) is taken in the state's base likewise.
+#|  * Lane core12: mojolearn_member_call_named takes the reserved INT keyword "__classes__" on a fit: its class count (y
+#|  * int32 codes 0 .. count-1, as mojolearn_member_fit's `classes`), so a fit with handles or a RESULT form passes it.
+#|  * Lane core-audit3: mojolearn_member_fit takes the same keyword (it then overrides `classes`), so a language passes a
+#|  * class count the same way on either entry. A value given MOJOLEARN_VALUE_BASE1 is shifted once, never again by the
+#|  * state's base. */
+#| int64_t mojolearn_estimator_index_base(int64_t state, int64_t base);
 @export
 def mojolearn_estimator_index_base(state: Int, base: Int) abi("C") -> Int:
     """THE INDEX BASE of a state's position outputs (ABI 15, lane wiring-core): 0 (the core's, the default) or 1 (a
@@ -6964,6 +6979,7 @@ def _estimator_attribute_items_locked(estimator: Int, state: Int, attribute: Int
         return _refused(String(error))
 
 
+#| int64_t mojolearn_estimator_attribute_form(const char *estimator, int64_t state, const char *attribute, int64_t *form);
 @export
 def mojolearn_estimator_attribute_form(estimator: Int, state: Int, attribute: Int, form: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
@@ -7025,6 +7041,13 @@ def _estimator_attribute_form_locked(estimator: Int, state: Int, attribute: Int,
         return _refused(String(error))
 
 
+#| /* Item `item` (0 .. items-1) of a LIST attribute, read as mojolearn_estimator_attribute reads a whole attribute
+#|  * (*rows, *cols, *dtype; copied into dst when dst != NULL; dst_dtype -1 as stored). A TEXT attribute
+#|  * (MOJOLEARN_DTYPE_TEXT) is its UTF-8 values, each followed by a NUL byte: rows 1, cols its byte count (one class of
+#|  * a TEXT classes_: its bytes and one NUL). */
+#| int64_t mojolearn_estimator_attribute_item(const char *estimator, int64_t state, const char *attribute,
+#|                                            int64_t item, void *dst, int64_t dst_bytes, int64_t dst_dtype,
+#|                                            int64_t *rows, int64_t *cols, int64_t *dtype);
 @export
 def mojolearn_estimator_attribute_item(estimator: Int, state: Int, attribute: Int, item: Int, dst: Int,
                                        dst_bytes: Int, dst_dtype: Int, rows: Int, cols: Int,
@@ -7068,6 +7091,13 @@ def _estimator_attribute_item_locked(estimator: Int, state: Int, attribute: Int,
 # ---- ABI 10: attribute shapes, handle-valued attributes, clone (decisions (d), (e), (f))
 
 
+#| /* ABI 10 (decision (f)): THE RUN-TIME SHAPE of attribute `attribute` of `state`: *rank (0 .. 3) and extents[0 .. 2]
+#|  * (the unused ones 0). For an attribute whose rank a setting decides (mojolearn_estimator_attribute_info answers *rank
+#|  * -2: GaussianMixture's covariances_ / precisions_cholesky_ by covariance_type) the state's own rank; a rank-3
+#|  * attribute is rows x n_features_in_ x (cols / n_features_in_) of the row-major words mojolearn_estimator_attribute
+#|  * copies. */
+#| int64_t mojolearn_estimator_attribute_shape(const char *estimator, int64_t state, const char *attribute,
+#|                                             int64_t *rank, int64_t *extents);
 @export
 def mojolearn_estimator_attribute_shape(estimator: Int, state: Int, attribute: Int, rank: Int,
                                         extents: Int) abi("C") -> Int:
@@ -7106,6 +7136,8 @@ def _estimator_attribute_shape_locked(estimator: Int, state: Int, attribute: Int
         return _refused(String(error))
 
 
+#| int64_t mojolearn_estimator_attribute_shape_n(const char *estimator, int64_t state, const char *attribute,
+#|                                               int64_t *rank, int64_t *extents, int64_t capacity);
 @export
 def mojolearn_estimator_attribute_shape_n(estimator: Int, state: Int, attribute: Int, rank: Int, extents: Int,
                                           capacity: Int) abi("C") -> Int:
@@ -7195,6 +7227,7 @@ def _free_states(pairs: List[Int64]):
             pass
 
 
+#| int64_t mojolearn_estimator_result(int64_t state, const char *name, int64_t *result);
 @export
 def mojolearn_estimator_result(state: Int, name: Int, result: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
@@ -7394,6 +7427,21 @@ def _estimator_result_arrays(entry: MemberStatePtr, state: Int, wanted: String) 
     return arrays^
 
 
+#| /* ABI 15 (lane core-forms, B1; same bump): EVERY ATTRIBUTE ANSWER, BY THE CORE, in ONE RESULT (*result; free it with
+#|  * mojolearn_result_free) the one nested reader reads, for any attribute the manifest marks with an answer and for every
+#|  * other one: a class constant one TEXT rank 0; the construction's value (the manifest's "param") get_params()[name] as
+#|  * mojolearn_estimator_get_params writes it; a composed object (the manifest's "compose": monitor_) FIELDS, one per
+#|  * Python field name (each attribute as presented, each parameter as get_params writes it) and "@result_class" (TEXT) its
+#|  * class; a state attribute keyed by another (the manifest's "dict" + "keys_from") the NEW states with their families
+#|  * in the NAMED_STATES form ("@handles", "@names": the names the keys' values, a text as given, a whole number its
+#|  * digits, any other Python's repr); a U8 text (the manifest's "text") utf8 / json ONE TEXT rank 0, trailing NULs cut
+#|  * (a JSON text is never parsed), bool a BOOL rank 1; a list of byte strings a LIST of uint8 rank-1 fields; a
+#|  * container, handle-valued or meta-estimator RESULT attribute what mojolearn_estimator_result answers (its NEW states
+#|  * the caller frees); any other attribute its PRESENTED value (mojolearn_estimator_attribute_form's form) as one field
+#|  * named `name`, a list a LIST at the root (an item None MOJOLEARN_DTYPE_NONE, an optional item int64, a scalar int64
+#|  * for an integer read else float64), positions in the state's index base. Refused in the core's words for an unknown
+#|  * name. One call where the adapter made two per read (and 1 + 2k for a composed object). */
+#| int64_t mojolearn_estimator_present(int64_t state, const char *name, int64_t *result);
 @export
 def mojolearn_estimator_present(state: Int, name: Int, result: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
@@ -7536,6 +7584,13 @@ def _estimator_present_locked(state: Int, name: Int, result: Int, mut lock: Proc
         return _refused(String(error))
 
 
+#| /* ABI 10 (decision (e)): scikit-learn's clone: a NEW UNFITTED state with the state's parameters (its named values;
+#|  * nested estimators as the core cloned them at construction), *family its member family, *clone its handle (free it
+#|  * with mojolearn_member_free). What an adapter sizes a refit on, and remakes a state from. */
+#| /* ABI 14 (lane core-state, row 19): a META state, or one holding a param grid or explicit folds, is cloned too, through
+#|  * its settings (core/member_meta_archive.mojo meta_clone: each nested estimator made again from its current settings,
+#|  * the grid and folds carried, unfitted). */
+#| int64_t mojolearn_estimator_clone(int64_t state, int64_t *family, int64_t *clone);
 @export
 def mojolearn_estimator_clone(state: Int, family: Int, clone: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
@@ -7567,6 +7622,12 @@ def _estimator_clone_locked(state: Int, family: Int, clone: Int, mut lock: Proce
         return _refused(String(error))
 
 
+#| /* ABI 11 (decision (m); audit-a3-go / -rust / -cpp / -julia SHARED NEED "the class of a state"): the Python class name
+#|  * of a state made by name, loaded (mojolearn_model_load), cloned (mojolearn_estimator_clone) or handed out
+#|  * (mojolearn_estimator_result), UTF-8 into buf with its NUL; THE TEXT BUFFER PROTOCOL (*length, the name's bytes without
+#|  * the NUL, always written first; a buffer too short refused, nothing written; buf NULL asks the length). A state of
+#|  * mojolearn_member_new is refused in words (it has no class). It reads the state's record: one state, one thread. */
+#| int64_t mojolearn_estimator_class(int64_t state, char *buf, int64_t cap, int64_t *length);
 @export
 def mojolearn_estimator_class(state: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
