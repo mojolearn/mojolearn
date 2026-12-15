@@ -543,6 +543,11 @@ def test_the_deliberate_mistake_check_runs_again_only_when_its_rows_are_not_of_t
     # (3) rows of another commit (the freeze of a refreeze's new commit)
     assert all("not " + "e" * 10 in p for p in RC.VT.sabotage_gate(RC.ROOT, "e" * 40))
     assert len(RC.VT.sabotage_gate(RC.ROOT, "e" * 40)) == len(RC.CT.FORMS_ADAPTERS)
+    # ... is executed again (never skipped): here the check writes its rows at the checkout's HEAD (COMMIT), not at the
+    # asked commit, so the freeze FAILS by name after the run rather than take rows of another commit
+    with pytest.raises(RC.Failed, match="deliberate-mistake rows of eeeeeeeeeeee after the check"):
+        r.release_sabotage("e" * 40, logs)
+    assert sum(c == sabotage for c in calls) == 4
 
 
 def _install_run(dest, artifacts, red="", commit=COMMIT):
