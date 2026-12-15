@@ -2,8 +2,9 @@
 feature set outside histograms and leaf estimation (quantization, index
 build, predict). Every switch but `GBDT_QUANT_DEVICE` is compiled
 ONLY under `GLOBAL_NUMERIC_MODE == NUMERIC_FAST and has_apple_gpu_accelerator()`
-and is OFF by default; `GBDT_QUANT_DEVICE` is OFF by default and opts in on
-any GPU image (its note below). One module so `train.mojo`, `gls_borders_device.mojo`,
+and is OFF by default; `GBDT_QUANT_DEVICE` is the DEFAULT on every GPU image
+(promoted on the L40S A/B; `-D MOJOLEARN_GBDT_QUANT_DEVICE_OFF` keeps the
+staged path; its note below). One module so `train.mojo`, `gls_borders_device.mojo`,
 `doc_parallel_boosting.mojo` and `resident_model.mojo`
 read the same flags without importing each other. Every other switch here is
 deleted (2026-11-15; the Apple fast prerequisites again 2026-12-03, lane purge-trees)."""
@@ -54,7 +55,55 @@ from std.sys.compile import is_defined
 # docs/apple-fast/EXPERIMENTS.md row MOJOLEARN_GBDT_QUANT_DEVICE (pending).
 # Kept by lane purge-trees (2026-12-03): re-opened 2026-11-24 for its owed L40S
 # A/B, under four weeks; GBDT_INDEX_PACK_DEVICE no longer implies it (deleted).
-comptime GBDT_QUANT_DEVICE = is_defined["MOJOLEARN_GBDT_QUANT_DEVICE"]()
+# PROMOTED 2026-12-15 on the NVIDIA L40S A/B (tools/ops/ab_gbdt_quant_device_job.sh
+# and ab_gbdt_quant_device.py; source main bfe054a002 with the A/B tooling; one host,
+# 32cf01adaae2/GPU-158b644d-db42-17da-d3d8-bb443492030c, AMD EPYC 7702, 28 cores
+# allocated; jobs nvc1-0001 = tag nvc-w100-gbdt-ab-20261215T022804Z-e5c607 (the
+# build of both arms; the table's taxi, taxireg and taxicat rows are nvc1-0003's),
+# nvc1-0002 = tag nvc-w100-gbdt-ab-20261215T034117Z-7ad301
+# (covtype2 and the three synthetic sets; its istella rows superseded), nvc1-0003 = tag
+# nvc-w100-gbdt-ab-20261215T035116Z-b0d57f (taxi, taxireg, taxicat, istella);
+# record ~/mojolearn-evidence/job-gbdt-ab-main3/final/SUMMARY.md, ab_table.tsv,
+# ab_verdict.json, job/box.txt). NVIDIA L40S alone decides while AGENTS.md part 8
+# stands, AMD not measured. The device quantizer is the DEFAULT on every GPU image
+# (sm_80, sm_89, gfx942, Metal; identical and fast), so a model-selection fold
+# reaches the fit as the fold X word and a C-order X is transposed on the device:
+# no host gather, no host transpose and no hand-off read-back inside a GPU fit
+# (AGENTS.md part 2, "The GPU path"). The A/B: A = quantizer on, B = the staged
+# path, timed B1, A, B2 per dataset, each its own process, one scored call after
+# one excluded warm-up (ratio A / mean(B1, B2), noise floor |B2 - B1| / mean):
+#   14 cases, none incomplete; geometric mean ratio 0.8751, mean noise floor 0.1529:
+#   NOISE overall
+#   FASTER: istella gb_plain 0.819 (noise 0.031), synth-2500000x20 gb_plain 0.726
+#   (noise 0.008), taxicat gb_cat_cv 0.985 (noise 0.001)
+#   SLOWER (flagged): covtype2 gbc_plain (GradientBoostingClassifier, plain fit)
+#   1.098 (noise 0.033), taxicat gb_cat (cat_features, plain fit) 1.010 (noise 0.007)
+#   NOISE: istella gb_cv 0.756 (noise 0.329), taxi gb_cv 0.831 (0.255), taxi
+#   gb_plain 0.817 (0.285), taxi gb_resident 0.806 (0.299), taxi gbc_grid 0.830
+#   (0.246), taxicat gb_cat_cv_res 0.979 (0.022), taxireg gbr_cv 0.927 (0.310),
+#   synth-1000000x48 0.843 (0.197), synth-600000x200 0.903 (0.116)
+#   (OrderedRMSE is not timed: its fit never reads this switch)
+# Limits: this host was noisy (|B2 - B1| above 0.19 on istella gb_cv, taxi, taxireg
+# and synth-1000000x48), so most cases are NOISE, not FASTER; two cases are slower.
+# Earlier jobs on another, quiet L40S host (2026-12-14, source ede62425a7;
+# plain cases only, the cross-validation cases did not execute then): taxi gb_plain
+# 0.955 (noise 0.007), taxi gb_resident 0.977 (0.009), istella gb_plain 0.918
+# (0.005), synth-2500000x20 0.959 (0.015), synth-600000x200 0.920 (0.024), all
+# FASTER; covtype2 1.056 (noise 0.189).
+# Decision (the tool's): PROMOTE, arm A at least as fast (within the noise floor,
+# same bits); the GPU-path rule decides the tie: arm B does host work inside a GPU
+# fit (gbdt/gbdt_member.mojo `_fold_op` gathers each fold's rows on the host,
+# `_handoff_op` reads a device hand-off X back to the host first).
+# Identity: the model and prediction hashes of A equal B's on every case where
+# both are hashed (the same border kernels, the same binarize arithmetic, the same
+# index words): no bit changes on any column; the CPU image (GbdtHostNativeImage)
+# never reads this switch. Quality equal on all 14 cases.
+# docs/apple-fast/EXPERIMENTS.md rows MOJOLEARN_GBDT_QUANT_DEVICE and _OFF.
+# `-D MOJOLEARN_GBDT_QUANT_DEVICE_OFF` keeps the staged per-chunk path (the old
+# default): kept, not deleted ("A measured winner is never deleted on reasoning",
+# and two cases measured slower); the former opt-in word
+# `MOJOLEARN_GBDT_QUANT_DEVICE` is refused (core/experiment_guards_trees.mojo).
+comptime GBDT_QUANT_DEVICE = not is_defined["MOJOLEARN_GBDT_QUANT_DEVICE_OFF"]()
 # TOMBSTONE: MOJOLEARN_GBDT_EVAL_SKIP_EMPTY (NEUTRAL) deleted 2026-11-15 by lane/expdel-05-trees; code recoverable at
 # 8815b00d75.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_EVAL_SKIP_EMPTY.patch
