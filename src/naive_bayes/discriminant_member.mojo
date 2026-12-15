@@ -825,7 +825,9 @@ def _outputs(call: _Call) raises:
             # 'eigen' keeps every direction: the width is the parameters'
             call[].out_cols = min(classes - 1, call[].x.cols) if components < 0 else components
         else:
-            raise Error("member ABI: the width of a LinearDiscriminantAnalysis transform is chosen by its fit "
+            # "known after its fit": a fit output's sizing then presents the width after the fit (one fit, then the
+            # transform of the fitted state: core/member_present_entry.mojo `_WIDTH_AFTER_FIT`)
+            raise Error("member ABI: the width of a LinearDiscriminantAnalysis transform is known after its fit "
                         + "(solver 'svd': the rank), or needs the class and feature counts ('eigen')")
         call[].out_dtype = MEMBER_F32
     else:

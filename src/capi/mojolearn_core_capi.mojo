@@ -2514,7 +2514,9 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
     whose outputs are not a RESULT)."""
     # a fit method the C path does not serve, or not under these settings, refused in its words before any sizing
     member_host_pending_fit_refuse(entry[].record, query)
-    var features = cols // steps if steps > 0 else cols
+    # a rank-3 X is sized as every other sizing ask sizes it: its whole row width with its steps (the member's OUTPUTS
+    # reads x.cols and x.steps together; was cols // steps without the steps, so CSP / SPoC sized k from no channels)
+    var features = cols
     var targets = call.y.cols if call.y.given() else 0
     var y_word = call.y.dtype if call.y.supplied() else -1
     # a label transformer's fit (LabelEncoder / LabelBinarizer: y only, no X) sizes its rows by y's
@@ -2556,6 +2558,41 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
             + "by the core for this input (" + String(out_rows) + " x " + String(out_cols) + "): pass its dst")
     var bytes = List[UInt8](length=max(out_rows * out_cols * member_dtype_bytes(dtype), 8), fill=UInt8(0))
     call.dst = MemberMatrix(Int(bytes.unsafe_ptr()), out_rows, out_cols, dtype)
+    if m.second_in_weights and len(m.out_names) > 1 and call.y.given():
+        # A fit output of TWO arrays (`second_in_weights`: PLS / CCA fit_transform(X, y), Python's tuple (x_scores,
+        # y_scores), both [n, c] in the schema): the core sizes the second as the first (float32, the form
+        # core/member_host_door.mojo `_fit_second_pair` takes) and hands both as the n_dst 2 call does; both are kept
+        # as RESULT fields named as the method's outputs. Was refused "call it with ... n_dst 2" (the RESULT rule,
+        # no dst and a RESULT asked, sized one). Only such a fit pays the second buffer
+        var second = List[UInt8](length=max(out_rows * out_cols * 4, 8), fill=UInt8(0))
+        var ptrs: List[Int] = [Int(bytes.unsafe_ptr()), Int(second.unsafe_ptr())]
+        var ranks: List[Int64] = [Int64(2), Int64(2)]
+        var shape0: List[Int64] = [Int64(out_rows), Int64(out_cols)]
+        var shape1: List[Int64] = [Int64(out_rows), Int64(out_cols)]
+        var shapes: List[Int] = [Int(shape0.unsafe_ptr()), Int(shape1.unsafe_ptr())]
+        var dtypes: List[Int64] = [Int64(dtype), Int64(MEMBER_F32)]
+        call.dsts = Int(ptrs.unsafe_ptr())
+        call.dst_count = 2
+        call.dst_ranks = Int(ranks.unsafe_ptr())
+        call.dst_shapes = Int(shapes.unsafe_ptr())
+        call.dst_dtypes = Int(dtypes.unsafe_ptr())
+        try:
+            member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+        finally:
+            call.dsts = 0
+            call.dst_count = 0
+            call.dst_ranks = 0
+            call.dst_shapes = 0
+            call.dst_dtypes = 0
+        _ = len(ptrs)  # read through call.dsts during the fit
+        _ = len(ranks)
+        _ = len(shape0)
+        _ = len(shape1)
+        _ = len(shapes)
+        _ = len(dtypes)
+        kept.append(ResultArray(name^, dtype, 2, out_rows, out_cols, bytes^))
+        kept.append(ResultArray(m.out_names[1].copy(), MEMBER_F32, 2, out_rows, out_cols, second^))
+        return
     member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
     var rank = form[3]
     if rank == 3:
@@ -3312,7 +3349,7 @@ def _member_outputs_locked(family: Int, state: Int, op: Int, flags: Int, rows: I
             # a fit output is sized from the constructor settings and THIS input, fitted or not (a refit on wider X
             # never answers from the last fit): core/member_host_door.mojo `member_host_fit_outputs_sized`
             var sized = member_host_fit_outputs_sized(entry[].plan, entry[].record, entry[].state, op, rows,
-                                                      features, targets)
+                                                      features, targets, steps)
             _put_or_skip(out_rows, sized[0])
             _put(out_cols, sized[1])
             _put_or_skip(out_dtype, sized[2])

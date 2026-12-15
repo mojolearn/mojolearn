@@ -142,7 +142,7 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
     var sized: List[Int]
     if fit_ask:
         try:
-            sized = member_host_fit_outputs_sized(plan, record, state, operation, rows, features, targets)
+            sized = member_host_fit_outputs_sized(plan, record, state, operation, rows, features, targets, steps)
         except error:
             # lane fix-csmoke (round 1: OneHotEncoder, SimpleImputer, VarianceThreshold, HighlyVariableGenes,
             # LabelBinarizer, MultiLabelBinarizer, TargetEncoder, IterativeImputer fit_transform refused "... output

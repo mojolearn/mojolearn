@@ -8046,8 +8046,10 @@ def _outputs_transform(call: _CallPtr, slot: _SlotPtr) raises:
     var classifier = _classifier_kind(slot[].kind)
     var needs_k = (slot[].kind == META_VOTE_CLASSIFIER and slot[].flag) or slot[].kind == META_STACK_CLASSIFIER
     if needs_k and k < 1:
-        raise Error("NotFittedError: this " + _name(slot[].kind) + " member's transform columns follow its classes: "
-                    + "give the fit's class count, or fit it first")
+        # "known after its fit": a fit output's sizing then presents the width after the fit (one fit, then the
+        # transform of the fitted state: core/member_present_entry.mojo `_WIDTH_AFTER_FIT`)
+        raise Error("NotFittedError: this " + _name(slot[].kind) + " member's transform columns follow its classes, "
+                    + "known after its fit: give the fit's class count, or fit it first")
     if _stack_kind_code(slot[].kind):
         var width = d if slot[].flag else 0
         for j in range(len(slot[].stack_kinds)):  # small-loop(the stacked members' stack methods)
