@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Pkg.test("Mojolearn"): the installed package loads its library (the native library Pkg installed with it, or the one
-# MOJOLEARN_LIB_DIR names) and fits and uses one model: KMeans with 2 clusters over two groups of 3 rows. What the
-# core computes is checked by verify, through the C functions; the adapter's forms by test/stub_forms.jl and
-# test/stub_forms_typed.jl over the stand-in library (tools/ops/adapter_forms.sh), which this file does not include.
-# The release's install check runs it in a clean depot (tools/ops/install_checks.sh, the julia unit).
+# MOJOLEARN_LIB_DIR names) and fits and uses one model: KMeans with 2 clusters over two groups of 3 rows, with values
+# known without running anything: the two groups are the two clusters, two new points near each group are predicted
+# into it, and the centers are the groups' means (1/3, 1/3) and (31/3, 31/3). What the core computes is checked by
+# verify, through the C functions; the adapter's forms by test/stub_forms.jl and test/stub_forms_typed.jl over the
+# stand-in library (tools/ops/adapter_forms.sh), which this file does not include. The release's install check runs
+# it in a clean depot (tools/ops/install_checks.sh, the julia unit).
 using Test
 using Mojolearn
 
@@ -15,8 +17,13 @@ using Mojolearn
     fit!(model, X)
     labels = predict(model, X)
     @test length(labels) == 6
+    @test sort(unique(labels)) == [0, 1]              # clusters numbered from 0
     @test labels[1] == labels[2] == labels[3]
     @test labels[4] == labels[5] == labels[6]
     @test labels[1] != labels[4]
+    near = predict(model, Float32[0.5 0.5; 10.5 10.5])
+    @test near[1] == labels[1] && near[2] == labels[4]
+    # the centers, in whatever order the fit numbered the clusters: each coordinate of each center is a group's mean
+    @test isapprox(sort(vec(Float64.(model.cluster_centers_))), [1 / 3, 1 / 3, 31 / 3, 31 / 3]; atol = 1e-4)
     close(model)
 end
