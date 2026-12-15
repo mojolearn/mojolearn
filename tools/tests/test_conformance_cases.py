@@ -815,6 +815,28 @@ def test_an_output_that_may_be_none_states_no_dtype_and_a_nonfinite_one_no_finit
     assert "finite" not in x
 
 
+def test_nan_for_a_constant_feature_is_judged_by_the_call_s_own_x():
+    # (spatial_autocorr's docs: NaN only for a constant feature; a corrected p-value NaN where its source is)
+    docs = {"I": "Moran's I; NaN for a constant feature (zero variance), as squidpy's.",
+            "pval_norm": "p-values; NaN for a constant feature (its statistic is NaN), as squidpy's.",
+            "pval_norm_fdr_bh": "Corrected pval_norm; NaN where pval_norm is (statsmodels keeps it).",
+            "x": "The primal solution; NaN for an infeasible problem.", "y": "The dual solution; NaN where x is.",
+            "genes": "The columns, sorted by the statistic, NaN last.", "var_norm": "Normality variances."}
+    marks = {name: cc.nonfinite_mark(doc, docs) for name, doc in docs.items()}
+    assert marks == {"I": "constant_feature", "pval_norm": "constant_feature", "pval_norm_fdr_bh": "constant_feature",
+                     "x": True, "y": True, "genes": True, "var_norm": None}
+    specs = [{"name": "X", "role": "x"}, {"name": "genes", "role": "columns"}]
+    x = {"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [0.5, 0.3, 2.5, 1.0, 0.9, 2.5, 2.1, 0.1, 2.5]}
+    assert cc.constant_feature(specs, [x]) is True  # (the third column holds 2.5 in every row)
+    assert cc.constant_feature(specs, [x, {"key": "genes", "dtype": "I32", "rows": 2, "cols": 0, "data": [1, 0]}]) \
+        is False  # (only columns 1 and 0 are tested)
+    assert cc.constant_feature(specs, [dict(x, data=None, fill={"rule": "arange"})]) is None
+    o = {"name": "I", "kind": "data", "dtype": "F32", "nonfinite": "constant_feature"}
+    assert cc._output_expect(o, {}, constant=False)["finite"] is True
+    assert "finite" not in cc._output_expect(o, {}, constant=True)
+    assert "finite" not in cc._output_expect(o, {}, constant=None)
+
+
 def test_an_admit_method_s_one_int_output_is_the_value_word():
     m = {"name": "contains", "call": "admit", "outputs": [{"name": "found", "kind": "int", "dtype": "I64"}]}
     out, _ = cc._case_reading(m, [{"of": "found", "answered": True}], [])

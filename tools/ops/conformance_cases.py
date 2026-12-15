@@ -1961,6 +1961,58 @@ def states_nonfinite(*texts):
     return any(isinstance(t, str) and NONFINITE_RE.search(t) for t in texts)
 
 
+#: an output's manifest "nonfinite" mark (`nonfinite_mark`) when its doc states NaN only for a constant feature (a
+#: tested column of the call's X holding one value: spatial_autocorr's statistic, p-values and variances "NaN for a
+#: constant feature ... as squidpy's", f_classif's p_values): judged finite on a call whose X shows its values and
+#: holds no constant tested column (`constant_feature`), else not judged finite. 2026-12-15: read as "never finite",
+#: the mark had taken the finite checks of the verify tests whose tested columns are not constant
+#: (identity.x-neighbors-spatial-autocorr.raw, function test spatial_autocorr)
+NONFINITE_CONSTANT = "constant_feature"
+#: the doc's statement of that condition, with the parenthesis that explains it ("(zero variance)", "(its statistic is
+#: NaN)", "(its kurtosis is 0 / 0)")
+NONFINITE_CONSTANT_RE = re.compile(r"\bnan for a constant feature\b(?:\s*\([^()]*\))?", re.I)
+#: a doc's "NaN where <output> is" (a corrected p-value keeps its source's NaN): that output's condition
+NONFINITE_WHERE_RE = re.compile(r"\bnan where (\w+) is\b", re.I)
+
+
+def nonfinite_mark(doc, siblings=None):
+    """An output's manifest "nonfinite" mark from its doc: None when it states no NaN or infinity; NONFINITE_CONSTANT
+    when every such statement is "NaN for a constant feature", or "NaN where <output> is" for an output of `siblings`
+    ({name: doc}, the same call's outputs) whose own mark is NONFINITE_CONSTANT; else True (never judged finite)."""
+    if not states_nonfinite(doc):
+        return None
+    rest = NONFINITE_CONSTANT_RE.sub("", doc)
+    for name in NONFINITE_WHERE_RE.findall(rest):
+        if nonfinite_mark((siblings or {}).get(name)) != NONFINITE_CONSTANT:
+            return True
+    return True if states_nonfinite(NONFINITE_WHERE_RE.sub("", rest)) else NONFINITE_CONSTANT
+
+
+def constant_feature(specs, arrays):
+    """Whether a tested feature of a call's X is constant (one value in every row): True, False, or None when the call
+    does not show X's values (a fill, a reference, a fixture by name). X is the declared array of role "x" (`specs`: the
+    manifest's arrays); the tested features its columns the given array of role "columns" names (spatial_autocorr's
+    genes, "Columns of X to test"), else every column."""
+    roles = {s.get("role"): s.get("name") for s in specs or [] if isinstance(s, dict) and s.get("role")}
+    given = {a.get("key"): a for a in arrays or [] if isinstance(a, dict)}
+    x = given.get(roles.get("x")) if roles.get("x") else None
+    shape = _given_shape(x) if x is not None else None
+    data = x.get("data") if x is not None else None
+    if shape is None or len(shape) not in (1, 2) or not isinstance(data, list) or not all(_is_num(v) for v in data):
+        return None
+    rows, cols = shape[0], (shape[1] if len(shape) == 2 else 1)
+    if rows < 1 or rows * cols != len(data):
+        return None
+    picked = given.get(roles["columns"]) if roles.get("columns") else None
+    if picked is not None:
+        tested = picked.get("data")
+        if not isinstance(tested, list) or not all(_is_int(j) and 0 <= j < cols for j in tested):
+            return None
+    else:
+        tested = range(cols)
+    return any(len({data[i * cols + j] for i in range(rows)}) == 1 for j in tested)
+
+
 def function_nonfinite(f):
     """Whether manifest function `f`'s docs (its own, its params') state that a value may be NaN or an infinity: then
     none of its outputs is judged finite (an output's own doc saying so is its manifest "nonfinite" mark)."""
@@ -1998,14 +2050,15 @@ def _bound_rows(bound, dims):
     return rows + (int(found.group(5)) if found.group(5) else 0)
 
 
-def _output_expect(o, dims, function=True, nonfinite=False):
+def _output_expect(o, dims, function=True, nonfinite=False, constant=None):
     """The structure expectation of one present output `o` (a manifest function output or method output): its dtype
     where the schema fixes it, its extents where its shape is plain, else that it is answered; a floating output
     (FINITE_DTYPES) finite unless `nonfinite` (its call's docs state NaN or an infinity) or its own "nonfinite" mark
-    says so; an int32 output's range; None for an output answered under other names: a function's split parts, list
-    items or container items as its first part "<name>.0" (core/function_call.mojo `_nest_outputs` /
-    `_contain_outputs`, the names nested_expect gives); fields named by the data's keys, a sparse output's parts, or a
-    method's nested output: the UNDECIDED word."""
+    says so (a NONFINITE_CONSTANT mark: unless `constant` is False, the call's X shown with no constant tested
+    feature, `constant_feature`); an int32 output's range; None for an output answered under other names: a
+    function's split parts, list items or container items as its first part "<name>.0" (core/function_call.mojo
+    `_nest_outputs` / `_contain_outputs`, the names nested_expect gives); fields named by the data's keys, a sparse
+    output's parts, or a method's nested output: the UNDECIDED word."""
     if o.get("fields_by_key") or o.get("named") or o.get("per_output"):
         # (2026-12-15: "per_output", one field per program output, "parameters_0", "parameters_1": named by the data
         # too; the fourth replay read "no output parameters_" on DistributedProgram.state / PartitionedProgram.state)
@@ -2031,7 +2084,9 @@ def _output_expect(o, dims, function=True, nonfinite=False):
         return "form"
     x = {"of": o["name"]}
     kind = o.get("kind")
-    finite = o.get("dtype") in FINITE_DTYPES and "text" not in o and not nonfinite and not o.get("nonfinite")
+    mark = o.get("nonfinite")
+    finite = o.get("dtype") in FINITE_DTYPES and "text" not in o and not nonfinite and (
+        not mark or (mark == NONFINITE_CONSTANT and constant is False))
     if kind == "scalar" and function:
         x["shape"] = []  # (a function's scalar output: the values buffer's number, rank 0, member_cases_run.h)
         if finite:
@@ -2134,11 +2189,11 @@ UNDECIDED = {"entry": "the entry decides it (entry_omits)",
              "form": "a method answer named by the data (a dict of outputs, nodes, steps)"}
 
 
-def _outputs_expects(outputs, presence, dims, function, nonfinite=False):
+def _outputs_expects(outputs, presence, dims, function, nonfinite=False, constant=None):
     """The structure expectations of a call's declared `outputs` (`presence` {name: True / False / None, or the
     UNDECIDED word why not known}), and the UNDECIDED words of the outputs not checked. A layout output (another
     output's lengths or families: split_lengths, layout_of) is no output of its own and is neither. `nonfinite`: the
-    call's docs state NaN or an infinity (`_output_expect`)."""
+    call's docs state NaN or an infinity; `constant`: whether a tested feature of its X is constant (`_output_expect`)."""
     out, undecided = [], []
     for o in outputs or []:
         name = o.get("name")
@@ -2159,7 +2214,7 @@ def _outputs_expects(outputs, presence, dims, function, nonfinite=False):
         if present is False:
             out.append({"of": name, "absent": True})
         elif present is True:
-            x = _output_expect(o, dims, function, nonfinite)
+            x = _output_expect(o, dims, function, nonfinite, constant)
             if isinstance(x, str):
                 undecided.append(x)
             else:
@@ -2197,7 +2252,8 @@ def function_call_expects(f, presence, arrays):
             else:
                 o = dict(o, shape=None, rank="any")
         outputs.append(o)
-    return _outputs_expects(outputs, presence, dims, True, function_nonfinite(f))
+    return _outputs_expects(outputs, presence, dims, True, function_nonfinite(f),
+                            constant_feature(f.get("arrays"), arrays))
 
 
 def method_call_expects(e, m, call, labels=None):
