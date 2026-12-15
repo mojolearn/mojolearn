@@ -1,0 +1,303 @@
+# SPDX-License-Identifier: Apache-2.0
+"""TRAINING ON TWO GPUS AT ONCE, THROUGH THE C FUNCTIONS (2026-12-15; suite module, no `main`: the release check
+tests/native/release_multi_gpu_check.mojo runs it). It replaces the multi-GPU evidence tool (tools/ops/
+multi_gpu_evidence.py, deleted with this change) and asserts what it asserted: every verdict is the core's
+(src/core/multi_gpu_evidence.mojo, reached through the library's one internal C function `mojolearn_verify_multi_gpu`,
+which has no header row, no adapter and no public verify entry); this module only starts the parts and reads the
+core's documents, as the tool did.
+
+THE PARTS (the tool's `units_of`), each one process of this check's own program (THE CHILD PROCESS below), its document
+in a scratch directory:
+  devices        part 1 on device counts N .. 1: every composed-model lane of the distributed and partitioned profiles
+                 gives the digest of one device at every N, a checkpoint saved on N restores on 1 and on 1 restores on N
+  profiles       part 8: DistributedProgram and PartitionedProgram as their verify profiles check them
+  optimizer_<k>  part 4 once per optimizer device count k = 1 .. N (MOJOLEARN_OPTIMIZER_DEVICE_COUNT=k, read once a
+                 process: one process each): step_all_reduce on device-resident parameters equals the host step
+  processes_os   part 2 in its OS-process form, for each of the core's two joined lanes: one Coordinator and P = 2
+                 workers as separate OS processes started together (one GPU per worker when the machine shows two,
+                 else both on GPU 0, said in the compare's placement word), then one compare process, where the core
+                 runs the one-process lane, reads every role's document and makes the verdict: every worker's state
+                 equals the one-process run. (The loopback form of part 2, every worker in one process, is SKIPPED by
+                 the core on every column, its own words: it is not run here.)
+Each document's status must be PASS (no case DIFFER or REFUSED; a SKIPPED case is the core's statement, not a failure).
+The dist faults (tools/ops/native_fault_runner.py --rows dist_, the tool's --faults) are not run here: they rebuild the
+library per patch and are the fault runner's own job.
+
+N, THE DEVICES: MOJOLEARN_MGPU_DEVICES when set, else 1 on the CPU and Apple columns and the GPUs the machine shows on
+NVIDIA (nvidia-smi -L) and AMD (rocm-smi --showid), as the tool probed them. On a machine with fewer than two GPUs the
+check runs every part at N = 1 and prints the line `NOT ASSERTED on this build: ...` (tools/ops/native_checks_report.py
+NOT_ASSERTED: the result and SUMMARY.md name it on the check's row): the two-GPU claim is not on this machine. At the
+release it runs once on one two-GPU machine (AGENTS.md part 5 "Runs": multi-GPU on one two-GPU machine).
+
+THE CHILD PROCESS: the check's program started again (its argv[0], through libc `system`, with the job's environment
+and working directory) with MOJOLEARN_MGPU_OUT (the document's path) and either MOJOLEARN_MGPU_ARGS ("<devices>
+<processes> <parts>") or MOJOLEARN_MGPU_MODE (one role's words: "coordinator case=C port=N workers=P", "worker case=C
+port=N worker=I workers=P device=D", "compare workers=P placement=<word>"); its main() calls `mgpu_child` first, which
+calls the C function once and ends the process (a refusal: the core's words and a non-zero exit). The Coordinator's port
+is chosen from this process' id, once per joined lane; a worker retries its connect for the core's join timeout.
+
+PARALLEL PLAN (the tool's): the parts that use one device (devices at N = 1, profiles, optimizer_1) start side by side
+as processes in one `system` call; each part that uses more than one GPU (devices at N > 1, optimizer_k for k > 1) runs
+alone after them, one at a time; then processes_os, whose P + 1 processes of one joined lane run together (they wait on
+each other's sockets) and need every worker GPU, the two lanes one after another, then the compare. Inside a part the
+core runs its lanes on the calling thread (its own rule for lanes that make other states).
+"""
+from std.os import getenv
+from std.sys import argv
+from std.ffi import external_call
+from checks.native_tests.testsuite_base import require
+from native.parity_a_files import scratch_dir, drop_dir
+from native.release_common import read_text, text_lines, column_is_cpu
+from mojo_api.capi_extern import VENDOR_CPU, VENDOR_METAL, VENDOR_CUDA, VENDOR_HIP
+from mojo_api.capi_pack import c_text, capi_check, core_column
+
+comptime MGPU_PART_DEVICES = 1
+comptime MGPU_PART_PROCESSES = 2
+comptime MGPU_PART_OPTIMIZER = 4
+comptime MGPU_PART_PROFILES = 8
+comptime MGPU_PROCESSES = 2
+#: the core's joined lanes (src/core/multi_gpu_evidence.mojo `_joined_lanes()`: two); the compare reads both, so a
+#: lane not started here is REFUSED there in words, never silently missing
+comptime MGPU_JOINED_CASES = 2
+comptime MGPU_OUT_ENV = "MOJOLEARN_MGPU_OUT"
+comptime MGPU_ARGS_ENV = "MOJOLEARN_MGPU_ARGS"
+comptime MGPU_MODE_ENV = "MOJOLEARN_MGPU_MODE"
+comptime MGPU_DEVICES_ENV = "MOJOLEARN_MGPU_DEVICES"
+
+
+# ---- THE CHILD PROCESS
+
+
+def mgpu_child() raises -> Bool:
+    """When this process is a part (MOJOLEARN_MGPU_OUT set): the one C call, True; else False (the check runs)."""
+    var out_path = String(getenv(MGPU_OUT_ENV))
+    if out_path.byte_length() == 0:
+        return False
+    var mode = String(getenv(MGPU_MODE_ENV))
+    var devices = 1
+    var processes = MGPU_PROCESSES
+    var parts = 0
+    if mode.byte_length() == 0:
+        var words = String(getenv(MGPU_ARGS_ENV)).split(" ")
+        require(len(words) == 3, String(MGPU_ARGS_ENV) + " is not '<devices> <processes> <parts>'")
+        devices = Int(atol(String(words[0])))
+        processes = Int(atol(String(words[1])))
+        parts = Int(atol(String(words[2])))
+    var out_c = c_text(out_path)
+    var mode_c = c_text(mode)
+    var mode_at = Int(mode_c.unsafe_ptr()) if mode.byte_length() > 0 else 0
+    var rc = external_call["mojolearn_verify_multi_gpu", Int](Int(out_c.unsafe_ptr()), devices, processes, parts,
+                                                              mode_at)
+    _ = len(out_c)  # read through its address by the call
+    _ = len(mode_c)
+    capi_check(rc)
+    return True
+
+
+# ---- the parent
+
+
+def _quoted(text: String) -> String:
+    """`text` as one single-quoted shell word (a quote inside closed, escaped and reopened)."""
+    return "'" + text.replace("'", "'\\''") + "'"
+
+
+def _shell(command: String) raises -> Int:
+    """libc system(command): the shell's exit status word."""
+    var c = c_text(command)
+    var status = Int(external_call["system", Int32](Int(c.unsafe_ptr())))
+    _ = len(c)
+    return status
+
+
+def _self() -> String:
+    """This check's program, as it was started (argv[0])."""
+    return String(argv()[0])
+
+
+def _child(doc: String, log: String, args: String, mode: String, optimizer_devices: Int) -> String:
+    """The shell command of one part (THE CHILD PROCESS), its output into `log`."""
+    var cmd = String(MGPU_OUT_ENV) + "=" + _quoted(doc) + " "
+    if mode.byte_length() > 0:
+        cmd += String(MGPU_MODE_ENV) + "=" + _quoted(mode) + " "
+    else:
+        cmd += String(MGPU_ARGS_ENV) + "=" + _quoted(args) + " "
+    if optimizer_devices > 0:
+        cmd += "MOJOLEARN_OPTIMIZER_DEVICE_COUNT=" + String(optimizer_devices) + " "
+    return cmd + _quoted(_self()) + " > " + _quoted(log) + " 2>&1"
+
+
+def _together(commands: List[String]) raises:
+    """Every command started at once, then waited for (`a & b & ... & wait`); each judged by its document."""
+    if len(commands) == 0:
+        return
+    var line = String("")
+    for i in range(len(commands)):  # small-loop(a few parts)
+        line += commands[i] + " & "
+    _ = _shell(line + "wait")
+
+
+def _probe_gpus(directory: String) raises -> Int:
+    """N (module note THE DEVICES)."""
+    var given = String(getenv(MGPU_DEVICES_ENV))
+    if given.byte_length() > 0:
+        return Int(atol(given))
+    var vendor = core_column()[1]
+    if vendor == VENDOR_CPU or vendor == VENDOR_METAL:
+        return 1
+    var listing = directory + "/gpus.txt"
+    if vendor == VENDOR_CUDA:
+        _ = _shell("nvidia-smi -L > " + _quoted(listing) + " 2>/dev/null")
+    elif vendor == VENDOR_HIP:
+        _ = _shell("rocm-smi --showid > " + _quoted(listing) + " 2>/dev/null")
+    else:
+        return 1
+    var lines = text_lines(read_text(listing)) if _shell("test -s " + _quoted(listing)) == 0 else List[String]()
+    var seen = List[String]()
+    for i in range(len(lines)):  # small-loop(a few lines per GPU)
+        var line = lines[i].copy()
+        var id = String("")
+        if vendor == VENDOR_CUDA and line.startswith("GPU "):
+            id = String(line[byte=0:line.find(":")]) if line.find(":") > 0 else line.copy()
+        elif vendor == VENDOR_HIP and line.startswith("GPU[") and line.find("]") > 0:
+            id = String(line[byte=0:line.find("]") + 1])
+        if id.byte_length() == 0:
+            continue
+        var known = False
+        for j in range(len(seen)):  # small-loop(the GPUs seen)
+            if seen[j] == id:
+                known = True
+        if not known:
+            seen.append(id^)
+    return max(1, len(seen))
+
+
+def _status(doc: String, unit: String, log: String) raises -> String:
+    """"" when the part's document says PASS, else what failed (the core's case lines that are DIFFER or REFUSED,
+    or the missing document and the part's log)."""
+    var have = _shell("test -s " + _quoted(doc)) == 0
+    if not have:
+        var tail = String("")
+        if _shell("test -s " + _quoted(log)) == 0:
+            var lines = text_lines(read_text(log))
+            for i in range(max(0, len(lines) - 6), len(lines)):  # small-loop(the log's last lines)
+                tail += " | " + lines[i]
+        return unit + ": no document written (its process failed or was stopped; " + log + ")" + tail
+    var text = read_text(doc)
+    var at = text.rfind("\"status\"")  # the root's, written after its cases
+    require(at >= 0, unit + ": the document " + doc + " holds no status")
+    var verdict = String(text[byte=at:min(at + 24, text.byte_length())])
+    if verdict.find("PASS") >= 0:
+        return String("")
+    var why = unit + ": FAIL (" + doc + ")"
+    var words: List[String] = ["\"DIFFER\"", "\"REFUSED\""]
+    for w in range(2):  # small-loop(two failing verdicts)
+        var n = 0
+        var from_at = 0
+        while True:  # small-loop(the document's cases)
+            var hit = text.find(words[w], from_at)
+            if hit < 0:
+                break
+            n += 1
+            from_at = hit + 1
+        if n > 0:
+            why += "; " + String(n) + " cases " + words[w]
+    return why^
+
+
+struct Parts(Movable):
+    """The in-process parts to start (module note THE PARTS): each one's name, document, log and command, dealt into
+    the ones that run side by side and the ones that run alone (PARALLEL PLAN)."""
+    var directory: String
+    var units: List[String]
+    var docs: List[String]
+    var logs: List[String]
+    var shared: List[String]
+    var alone: List[String]
+
+    def __init__(out self, directory: String):
+        self.directory = directory.copy()
+        self.units = List[String]()
+        self.docs = List[String]()
+        self.logs = List[String]()
+        self.shared = List[String]()
+        self.alone = List[String]()
+
+    def add(mut self, name: String, devices: String, part: Int, optimizer_devices: Int, side_by_side: Bool):
+        var doc = self.directory + "/" + name + ".json"
+        var log = self.directory + "/" + name + ".log"
+        var cmd = _child(doc, log, devices + " " + String(MGPU_PROCESSES) + " " + String(part), String(""),
+                         optimizer_devices)
+        self.units.append(name.copy())
+        self.docs.append(doc^)
+        self.logs.append(log^)
+        if side_by_side:
+            self.shared.append(cmd^)
+        else:
+            self.alone.append(cmd^)
+
+
+def check_multi_gpu() raises:
+    """Every part (module note THE PARTS) on this machine's N; each document PASS; the NOT ASSERTED line when N < 2."""
+    var directory = scratch_dir(String("release-multi-gpu"))
+    try:
+        var n = _probe_gpus(directory)
+        var gpu_column = not column_is_cpu()
+        print("release multi-gpu: " + String(n) + " device(s) on this machine, processes " + String(MGPU_PROCESSES))
+        if n < 2:
+            print("NOT ASSERTED on this build: the device counts above 1 and one GPU per worker (this machine shows "
+                  + String(n) + " device(s)); the release runs this check on one two-GPU machine")
+        var parts = Parts(directory)
+        parts.add(String("devices"), String(n), MGPU_PART_DEVICES, 0, n == 1)
+        parts.add(String("profiles"), String(n), MGPU_PART_PROFILES, 0, True)
+        for k in range(1, n + 1):  # small-loop(the optimizer's device counts: N)
+            parts.add(String("optimizer_") + String(k), String(k), MGPU_PART_OPTIMIZER, k, k == 1)
+        _together(parts.shared)
+        for i in range(len(parts.alone)):  # small-loop(the parts that use every GPU: one at a time)
+            _ = _shell(parts.alone[i])
+        var units = parts.units.copy()
+        var docs = parts.docs.copy()
+        var logs = parts.logs.copy()
+        # processes_os: per joined lane the Coordinator and the workers together, then the compare
+        var doc = directory + "/processes_os.json"
+        var placement = String("cpu")
+        var worker_device = List[Int](length=MGPU_PROCESSES, fill=0)
+        if gpu_column:
+            if n >= MGPU_PROCESSES:
+                placement = String("one-gpu-per-worker")
+                for t in range(MGPU_PROCESSES):  # small-loop(the workers)
+                    worker_device[t] = t
+            else:
+                placement = String("shared-gpu-0-of-") + String(n)
+        var pid = Int(external_call["getpid", Int32]())
+        for which in range(MGPU_JOINED_CASES):  # small-loop(the joined lanes: two, one after another)
+            var port = 20000 + (pid * 7 + which * 4099) % 40000
+            var group = List[String]()
+            var role_log = directory + "/processes_os." + String(which)
+            group.append(_child(doc, role_log + ".coordinator.log", String(""), String("coordinator case=") + String(which)
+                                + " port=" + String(port) + " workers=" + String(MGPU_PROCESSES), 0))
+            for t in range(MGPU_PROCESSES):  # small-loop(the workers)
+                group.append(_child(doc, role_log + ".worker-" + String(t) + ".log", String(""),
+                                    String("worker case=") + String(which) + " port=" + String(port) + " worker="
+                                    + String(t) + " workers=" + String(MGPU_PROCESSES) + " device="
+                                    + String(worker_device[t]), 0))
+            _together(group)
+        _ = _shell(_child(doc, directory + "/processes_os.log", String(""), String("compare workers=")
+                          + String(MGPU_PROCESSES) + " placement=" + placement, 0))
+        units.append(String("processes_os"))
+        docs.append(doc)
+        logs.append(directory + "/processes_os.log")
+        var problems = String("")
+        for i in range(len(units)):  # small-loop(the parts)
+            var why = _status(docs[i], units[i], logs[i])
+            if why.byte_length() > 0:
+                problems += "\n      " + why
+            else:
+                print("release multi-gpu: " + units[i] + " PASS")
+        require(problems.byte_length() == 0, "multi-GPU parts failed:" + problems)
+    finally:
+        drop_dir(directory)
+
+
+def run_checks() raises:
+    check_multi_gpu()
