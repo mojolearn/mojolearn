@@ -1,10 +1,13 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* The paper's cross-language experiment, the C program (experiments/paper/cross_language/README.md). It only calls the
  * exported C functions: one estimator made by name with the experiment's settings (mojolearn_estimator_new_named),
- * fitted on the input files (mojolearn_member_fit; the int32 class labels given as labels, MOJOLEARN_CLASSES_LABELS,
- * as the language adapters give theirs), one prediction sized by the library and written in the dtype the library
- * answers (mojolearn_member_outputs, mojolearn_member_call), and the fitted-state digest (mojolearn_member_digest).
- * No numerics, no defaults, no verdict: the compare is the entry script's.
+ * fitted on the input files (mojolearn_member_fit; X the file's float32 words, row-major, read in place; the int32
+ * labels handed AS GIVEN, MOJOLEARN_CLASSES_GIVEN, the word every generated adapter's fit hands y with: the core
+ * routes it by the fit's schema and encodes the labels, so classes_ is int64 [0, 1] as in every language), one
+ * prediction sized by the library and written in the dtype the library answers (mojolearn_member_outputs,
+ * mojolearn_member_call), and the fitted-state digest (mojolearn_member_digest). No numerics, no defaults, no verdict:
+ * the compare is the entry script's. ISO C99 (built with -std=c11 -Wall -Wextra, as tools/ops/capi_smoke.sh builds
+ * the conformance replay over the same header).
  *
  *     xlang_paper <kmeans|random_forest|gradient_boosting|mlp> <inputs_dir> <out_dir> <n_train> <n_test> <features>
  *
@@ -171,7 +174,7 @@ int main(int argc, char **argv) {
     if (mojolearn_member_fit(family, state, x_train, n_train, d, MOJOLEARN_DTYPE_F32, e->classifier ? y_train : NULL,
                              e->classifier ? n_train : 0, e->classifier ? 1 : 0,
                              e->classifier ? MOJOLEARN_DTYPE_I32 : 0, NULL, 0, 0,
-                             e->classifier ? MOJOLEARN_CLASSES_LABELS : 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL,
+                             e->classifier ? MOJOLEARN_CLASSES_GIVEN : 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL,
                              NULL, NULL, NULL) != 0)
         fail("mojolearn_member_fit");
 
