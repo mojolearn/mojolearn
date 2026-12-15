@@ -3581,7 +3581,8 @@ def _round_trip_change(world, state, m, calls):
     """The calls that change `state` between a round trip's first answer and its set (`_round_trip_call`): the last
     call on the state that moves it (a FIT / PARTIAL_FIT method, or step / partial_fit; never the tested method `m`)
     made again, as it was made; before a fit (op FIT: it starts again from the state's seed) a set_params moving the
-    class's seed (SEED_PARAMS) to another value, so the fit lands elsewhere; a step or a partial fit moves on from where
+    class's seed (SEED_PARAMS) to another value, so the fit lands elsewhere, or, for a class whose seed is the fit's own
+    keyword, the fit made with another value of it; a step or a partial fit moves on from where
     the state is and needs none. Without such a call the class's generic fit (`state.fit`, its fixture's arrays) is
     the change. _NoCase "case word" when nothing changes the state: the round trip would set what it holds.
     The getter after the change must answer something else (`_round_trip_call`'s differs_from), so a change that
@@ -3613,6 +3614,23 @@ def _round_trip_change(world, state, m, calls):
             # differs_from after the change)
             value = default + 1 if _is_int(default) else 1
             out.append({"set_params": [{"key": seed, "kind": "int", "integer": value}], "on": state.name})
+        else:
+            # (2026-12-15, job cpc1-0001: a class whose seed is the FIT's own keyword (Sequential.fit(seed=0): "the seed
+            # of the initial weights, the shuffles and dropout", nn_sequential.json) has no constructor seed: the fit
+            # made again at the same seed starts from the same initial weights and lands on the same state, and the
+            # round trip's guard fired, "the state already holds what the round trip sets". The fit is made again
+            # with another value of its own seed keyword: a fresh model of the same construction with another seed)
+            fparams = {p.get("name"): p for p in (cm or {}).get("params") or [] if isinstance(p, dict)}
+            fseed = next((p for p in SEED_PARAMS if p in fparams), None)
+            if fseed is not None:
+                default = fparams[fseed].get("default")
+                given = next((v.get("integer") for v in moved.get("values") or []
+                              if isinstance(v, dict) and v.get("key") == fseed and _is_int(v.get("integer"))), None)
+                was = given if given is not None else default
+                value = was + 1 if _is_int(was) else 1
+                moved["values"] = [v for v in moved.get("values") or [] if not (isinstance(v, dict)
+                                                                                 and v.get("key") == fseed)]
+                moved["values"].append({"key": fseed, "kind": "int", "integer": value})
     out.append(moved)
     return out
 

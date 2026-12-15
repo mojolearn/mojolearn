@@ -462,6 +462,23 @@ def test_own_member_refs_give_the_bag_its_own_trees():
     assert cc._own_member_refs(world, e, {}, state, {"name": "predict"}, call, calls) == []
 
 
+def test_round_trip_change_moves_the_fits_own_seed():
+    # (a class whose seed is the fit's own keyword (Sequential.fit(seed=0)): the change is the fit made again with
+    # another seed, never the same fit, which lands on the same state)
+    e = {"name": "Seq", "params": [],
+         "methods": [{"name": "fit", "op": "FIT", "params": [{"name": "seed", "default": 0}, {"name": "epochs"}]},
+                     {"name": "load_state_dict", "op": "PREDICT"}]}
+    world = cc._World(cc._Manifest({"estimators": [e]}), {}, {}, {})
+    state = cc._State("$s", "Seq", e)
+    calls = [{"method": "fit", "on": "$s", "arrays": [], "values": [{"key": "epochs", "kind": "int", "integer": 2}]}]
+    (refit,) = cc._round_trip_change(world, state, cc._Manifest.method(e, "load_state_dict"), calls)
+    assert refit["values"] == [{"key": "epochs", "kind": "int", "integer": 2},
+                               {"key": "seed", "kind": "int", "integer": 1}]
+    calls[0]["values"].append({"key": "seed", "kind": "int", "integer": 5})
+    (refit,) = cc._round_trip_change(world, state, cc._Manifest.method(e, "load_state_dict"), calls)
+    assert refit["values"][-1] == {"key": "seed", "kind": "int", "integer": 6} and len(refit["values"]) == 2
+
+
 def test_inout_verify_call_is_stated_and_refusal_lanes_are_no_state():
     # (a verify call marked inout (the verify digests its INOUT arrays as left) is the same call: stated when no later
     # call reads it back; with an "as" it is not)
