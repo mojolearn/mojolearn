@@ -33,7 +33,7 @@
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64",
          "note": "scikit-learn's score(X_test, y=None): the Gaussian log-likelihood of X_test under location_ and precision_ (covariance/covariance_member.mojo `_score`)."},
         {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F64",
+        {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[d,d]"], "output": "F64",
          "note": "query 1 is COV_QUERY_ERROR_NORM (covariance/covariance_member.mojo); X is scikit-learn's comp_cov, a features x features matrix.",
          "params": [
            {"name": "norm", "type": "enum", "default": "frobenius", "pack": {"option": 0}, "spellings": {"frobenius": 0, "spectral": 1},
@@ -91,7 +91,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
         {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F64",
+        {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[d,d]"], "output": "F64",
          "params": [
            {"name": "norm", "type": "enum", "default": "frobenius", "pack": {"option": 0}, "spellings": {"frobenius": 0, "spectral": 1},
             "enum_text": "NotImplementedError: Only spectral and frobenius norms are implemented",
@@ -145,7 +145,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
         {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F64",
+        {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[d,d]"], "output": "F64",
          "params": [
            {"name": "norm", "type": "enum", "default": "frobenius", "pack": {"option": 0}, "spellings": {"frobenius": 0, "spectral": 1},
             "enum_text": "NotImplementedError: Only spectral and frobenius norms are implemented",
@@ -196,7 +196,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
         {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F64",
+        {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[d,d]"], "output": "F64",
          "params": [
            {"name": "norm", "type": "enum", "default": "frobenius", "pack": {"option": 0}, "spellings": {"frobenius": 0, "spectral": 1},
             "enum_text": "NotImplementedError: Only spectral and frobenius norms are implemented",
