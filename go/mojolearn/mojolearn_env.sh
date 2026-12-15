@@ -12,7 +12,10 @@
 # exports them; a missing one is named and nothing is exported. Where, in order:
 #
 #     1. the variables (the same ones the R package reads):
-#        MOJOLEARN_CAPI_DIR         the directory of mojolearn_core.h (an archive's include/, a checkout's src/capi/)
+#        MOJOLEARN_CAPI_DIR         the directory of mojolearn_core.h (an archive's include/, a checkout's src/capi/;
+#                                   default: <MOJOLEARN_LIB_DIR>/../include when the header is there, so the archive
+#                                   unpacked into a directory of one's own needs MOJOLEARN_LIB_DIR=<that directory>/lib
+#                                   only, and no root)
 #        MOJOLEARN_LIB_DIR          the directory of libmojolearn_core (.so or .dylib)
 #        MOJOLEARN_RUNTIME_LIB_DIR  the directory of libKGENCompilerRTShared and libAsyncRTMojoBindings, which
 #                                   libmojolearn_core finds through the rpaths of the program that loads it (default:
@@ -36,6 +39,10 @@
 mojolearn_go_env() {
     _ml_capi="${MOJOLEARN_CAPI_DIR:-}"
     _ml_lib="${MOJOLEARN_LIB_DIR:-}"
+    # the archive's and the formula's layout (include/ beside lib/): the library's directory alone names both
+    if [ -z "$_ml_capi" ] && [ -n "$_ml_lib" ] && [ -f "$_ml_lib/../include/mojolearn_core.h" ]; then
+        _ml_capi=$(cd "$_ml_lib/../include" && pwd) || _ml_capi=""
+    fi
     if [ -z "$_ml_capi" ] && [ -z "$_ml_lib" ]; then
         # the Homebrew formula (keg-only: its opt directory, at whatever prefix this Homebrew has), else the archive's
         # default directory; `brew --prefix <formula>` answers the path even when it is not installed, so the header
@@ -49,9 +56,9 @@ mojolearn_go_env() {
             _ml_prefix=/opt/mojolearn
         fi
         if [ -z "$_ml_prefix" ]; then
-            echo "mojolearn: no Mojolearn library: set MOJOLEARN_CAPI_DIR and MOJOLEARN_LIB_DIR, or" \
-                "brew install mojolearn/tap/mojolearn, or unpack the release's native archive into /opt/mojolearn" \
-                "(go/mojolearn/README.md)" >&2
+            echo "mojolearn: no Mojolearn library: set MOJOLEARN_LIB_DIR to the lib/ of the release's native archive" \
+                "unpacked where you like (or MOJOLEARN_CAPI_DIR and MOJOLEARN_LIB_DIR for a build tree), or" \
+                "brew install mojolearn/tap/mojolearn, or unpack the archive into /opt/mojolearn (go/mojolearn/README.md)" >&2
             unset _ml_capi _ml_lib _ml_prefix
             return 1
         fi
