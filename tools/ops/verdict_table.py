@@ -510,7 +510,11 @@ BREW = "brew"
 BREW_KIND = "brew"
 BREW_LOGS = "logs/brew/"
 BREW_FILES = ("packaging/homebrew/", "src/capi/mojolearn_core.h", "src/capi/mojolearn_estimators.h",
-              "src/capi/mojolearn_functions.h")
+              "src/capi/mojolearn_functions.h",
+              # (2026-12-15) what else the core archive carries from the commit, and so the keg: the C++ adapter's
+              # headers and CMake package, and the Mojo API the archive's mojo_api.mojoc is precompiled from
+              # (tools/ops/native_archive.py cpp_files, mojo)
+              "cpp/include/mojolearn/", "cpp/cmake/", "src/mojo_api/")
 #: every unit tools/ops/install_checks.sh knows (its ALL): the languages (the Linux run's rows), then brew (the Mac's)
 INSTALL_UNITS = tuple(CT.FORMS_ADAPTERS) + (BREW,)
 #: what one language's install check reads besides its adapter's files and its program (2026-12-15, Julia's General
