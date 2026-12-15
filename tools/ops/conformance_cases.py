@@ -2082,8 +2082,9 @@ class _Tally:
         self.not_made = []  # "Class: why" of each construction not made
 
     def count(self, raw, meta):
-        """The expectations of the chosen case's last call, its undecided outputs and its numerical kinds."""
-        for x in raw["calls"][-1].get("expect") or []:
+        """The expectations of the chosen case's own call (its last, or the last before a round trip's getter call,
+        meta "after"), its undecided outputs and its numerical kinds."""
+        for x in raw["calls"][-1 - meta.get("after", 0)].get("expect") or []:
             if x.get("absent"):
                 self.expect["absent"] += 1
                 continue
@@ -3280,12 +3281,11 @@ def _method_call(world, state, m, calls, given=None):
             and op not in world.examples:
         # (2026-12-15: a method whose arrays the caller names, a dict of them (load_state_dict, set_state: the
         # manifest's "arrays_named", the schema's "named", "dict_keywords"), takes the names its state's own
-        # state_dict / state answers; a round trip needs a word that passes every field of an earlier answer under its
-        # own name, which the member case form has no word for; the empty dict was refused "no entry 'weight'",
-        # "KeyError: 'weight_ih_l0'", "state slot count changed")
-        raise _NoCase("case word", "%s takes its arrays by the names its state's state_dict or state answers: a round "
-                                   "trip passing every field of an earlier answer by its own name, which the member "
-                                   "case form has no word for" % op)
+        # state_dict / state answers; the empty dict was refused "no entry 'weight'", "KeyError: 'weight_ih_l0'",
+        # "state slot count changed". Now a ROUND TRIP (the case word every_field): the getter's answer first, every
+        # field of it given back by its own name, then the getter again, whose every field must hold the same bits
+        # (`_method_candidates` appends that call): the expectation is the round trip's own, never a number of ours)
+        return _round_trip_call(world, state, m, calls, op)
     # (a listed example wins over the verify form's own value: the fifth replay's LearningRateTable.call took the verify
     # call's step 11 of a table made with start_step 10, which the default construction does not keep, "step falls
     # outside its retained schedule")
@@ -3501,6 +3501,51 @@ def _recipe_arrays_of(state, a):
     if not given:
         return None
     return [dict(copy.deepcopy(x), key=a["name"]) for x in given]
+
+
+def _round_trip_getter(state, m):
+    """The method of `state`'s class whose answer names the arrays method `m` reads by name (a round trip): for
+    load_<x> / set_<x>, the first of <x>, get_<x>, <x>_items (Adafactor's per-parameter factors, what its state
+    setter reads) and state_dict that the class has (a state_dict-like load reads what state_dict answers; a sequence
+    optimizer's state setter its "state.<i>" slots); None when it has none."""
+    name = str(m.get("name", ""))
+    stem = name[len("load_"):] if name.startswith("load_") else name[len("set_"):] if name.startswith("set_") else None
+    if not stem:
+        return None
+    for g in (stem, "get_" + stem, stem + "_items", "state_dict"):
+        getter = _Manifest.method(state.entry, g)
+        if getter is not None and getter is not m:
+            return getter
+    return None
+
+
+def _round_trip_call(world, state, m, calls, op):
+    """The call of named-array method `m` (`_method_call`) as a ROUND TRIP (the case word every_field): its getter
+    (`_round_trip_getter`) called first at its defaults, its answer given back field by field under each field's own
+    name ({"key": "", "ref": "$r.*"}); the call carries "_round_trip" (the getter's call again and the first answer's
+    name), from which `_method_candidates` appends the getter called again, whose every field must hold the same bits
+    as the first answer's. A method refused by design at its defaults (default_cases_listed.json "refused": the byte
+    language models' load_parameters, "given once, at construction", refused before any array is read) is its call
+    alone. _NoCase "case word" for a method with a required value (its dict, not arrays) or no getter."""
+    params, required, _ = _method_specs(m)
+    inputs = {i.get("name") for i in m.get("inputs") or []}
+    if isinstance(world.refused.get(op), str):
+        return {"method": m["name"], "on": state.name, "values": [], "arrays": []}
+    if [r for r in required if r not in inputs]:
+        raise _NoCase("case word", "%s takes a required %s beside its named arrays: a dict value the round trip does "
+                                   "not give" % (op, ", ".join(sorted(r for r in required if r not in inputs))))
+    getter = _round_trip_getter(state, m)
+    if getter is None:
+        raise _NoCase("case word", "%s takes its arrays by the names an earlier answer gives, and no method of %s "
+                                   "answers them (load_<x> / set_<x>: <x>, get_<x>, <x>_items, state_dict)"
+                      % (op, state.cls))
+    gcall = _method_call(world, state, getter, calls)
+    again = {k: copy.deepcopy(v) for k, v in gcall.items()}
+    first = world.fresh("r")
+    gcall["as"] = first
+    calls.append(gcall)
+    return {"method": m["name"], "on": state.name, "values": [], "arrays": [{"key": "", "ref": first + ".*"}],
+            "_round_trip": (again, first)}
 
 
 def _setter_getters(state, m):
@@ -4572,11 +4617,21 @@ def _method_candidates(world, e, m, found):
                 e["name"], source, type(err).__name__, err)))
             continue
         labels = state.fixture["y_codes"] if state.codes and state.fixture else None
+        trip = call.pop("_round_trip", None)
         call["expect"], undecided, numeric = method_call_expects(e, m, call, labels)
         call["expect"], undecided = _case_reading(m, call["expect"], undecided)
-        if call.get("on") == "$self":
-            call.pop("on")
-        raw = dict(base, calls=calls + [call], column="gpu" if (world.e_records.get(e["name"]) or {}).get(
+        after = []
+        if trip is not None:
+            # (the round trip's last call, `_round_trip_call`: the getter again, every field the same bits as its first
+            # answer's; the tested call stays the case's call (meta "after" counts the calls after it))
+            again, first = trip
+            again["as"] = world.fresh("r")
+            again["expect"] = [{"of": EVERY_FIELD, "same_as": first + "." + EVERY_FIELD}]
+            after.append(again)
+        for c in [call] + after:
+            if c.get("on") == "$self":
+                c.pop("on")
+        raw = dict(base, calls=calls + [call] + after, column="gpu" if (world.e_records.get(e["name"]) or {}).get(
             "gpu_only") or ((world.e_records.get(e["name"]) or {}).get("verify") or {}).get("gpu_only")
             or state.gpu_only else "any")
         recipe_words = {"estimator record": "the schema's conformance construction and generic fit",
@@ -4592,8 +4647,12 @@ def _method_candidates(world, e, m, found):
         raw["fixture"] = ("default settings of %s.%s: the state %s; the method called with its required inputs only; "
                           "expectations: its outputs at the defaults (present or absent, dtype, extents)%s" % (
                               e["name"], m["name"], made, _numeric_note(call["expect"])))
+        if after:
+            raw["fixture"] += ("; a round trip: the arrays are every field of the state's own %s answer, each under its "
+                               "own name, and %s called again answers every field with the same bits"
+                               % (after[0]["method"], after[0]["method"]))
         meta = {"source": source + (RECIPE_SOURCE if kept else ""), "undecided": undecided, "numeric": numeric,
-                "verify": None}
+                "verify": None, "after": len(after)}
         if kept:
             meta["suffix"] = RECIPE_SUFFIX
         out.append((raw, meta))
@@ -4906,13 +4965,19 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
             # in its own words ("this build has no device-resident parameter entries (a CPU-only install)"); served,
             # and its answer judged, on every other column)
             for raw, meta in candidates:
-                raw["calls"][-1]["refusal"] = {"contains": refused["contains"], "column": refused["column"]}
+                # (the case's own call: the last, or the last before a round trip's getter call, meta "after")
+                raw["calls"][-1 - meta.get("after", 0)]["refusal"] = {"contains": refused["contains"],
+                                                                      "column": refused["column"]}
                 meta["source"] += " (refused by design on %s)" % refused["column"]
                 raw["fixture"] += "; refused by design on the %s column: the refusal is expected there" % (
                     refused["column"])
         elif refused is not None:
             # (its defaults refuse it by design, as listed: the call expects that refusal, no answer)
             for raw, meta in candidates:
+                # (a round trip's getter call after it has nothing to compare: dropped, meta "after" 0)
+                if meta.get("after"):
+                    del raw["calls"][-meta["after"]:]
+                    meta["after"] = 0
                 raw["calls"][-1]["refusal"] = {"contains": refused}
                 raw["calls"][-1]["expect"] = []
                 meta["numeric"], meta["undecided"], meta["source"] = [], [], meta["source"] + " (refused by design)"
