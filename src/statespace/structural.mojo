@@ -475,13 +475,15 @@ def _uc_irregular_one[W: Int](
     ex[4] = used
     ex[5] = Float32(0.0)
     ex[6] = Float32(1.0)
-    # the smoothed state that does nothing (n = 1): never observed and not carried forward (transition 0, no noise),
-    # so its smoothed mean is its prior mean 0 at every step, its covariance the approximate diffuse prior's 1e6 at the
-    # first step (statsmodels' initial_variance) and 0 after it (0 * P * 0 + 0). Written as such: the RTS smoother
-    # would divide by that zero predicted covariance
+    # the smoothed state that does nothing (n = 1): statsmodels' `_unused_state` is initialized KNOWN, mean 0 and
+    # covariance 0 (structural.py `initialize_default`: "The state is then irrelevant and we can't put it as diffuse,
+    # since then the filter will never leave the diffuse state": init.set(0, 'known', constant=[0])), and is never
+    # observed (design 0) nor moved (transition 0, no noise), so its smoothed mean and covariance are 0 at every step.
+    # (2026-12-15 audit: the first step's covariance was written as the approximate diffuse 1e6; statsmodels answers 0.)
+    # Written as such: the RTS smoother would divide by the zero predicted covariance
     var om = out_mean + b * n * nt
     var oc = out_cov + b * n * n * nt
     for t in range(nt):  # the smoothed state's steps (one state)
         om[t] = Float32(0.0)
-        oc[t] = UC_DIFFUSE if t == 0 else Float32(0.0)
+        oc[t] = Float32(0.0)
     return Int32(0)
