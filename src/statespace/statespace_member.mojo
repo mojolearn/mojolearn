@@ -1020,7 +1020,7 @@ def _uc_span(slot: _SlotPtr, call: _CallPtr) raises -> Tuple[Int, Int]:
     if _uc_option(call, 2, 0.0) != 0.0:
         end = Int(_uc_option(call, 1, 0.0))
     if start < 0 or start > nt:
-        raise Error("ValueError: UnobservedComponentsResults.predict: start must be in 0 .. nobs (" + String(nt)
+        raise Error("ValueError: UnobservedComponents.predict: start must be in 0 .. nobs (" + String(nt)
             + "), got " + String(start))
     if end < start:
         raise Error("ValueError: Prediction must have `end` after `start`.")
@@ -1053,7 +1053,7 @@ def _uc_forecast_job(slot: _SlotPtr, steps: Int) raises -> SsMemberJob:
     """The forecast request of `steps` steps past the sample (SS_OP_UC_FORECAST): the model's flags and period from
     the NEW words (checked against the fitted state count), the last filtered state of each series (the smoothed
     state's last column, which the smoother leaves as the filter wrote it), nf x steps outputs."""
-    var who = String("UnobservedComponentsResults.forecast")
+    var who = String("UnobservedComponents.forecast")
     var nf = Int(slot[].scalars[0])
     var nt = Int(slot[].scalars[1])
     var n = Int(slot[].scalars[3])
@@ -1101,7 +1101,7 @@ def _uc_predict(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: the prediction buffer holds " + String(nf) + " x " + String(count)
             + " float32 values (series x steps)")
     if len(slot[].b6) != nf * nt:
-        raise Error("ValueError: UnobservedComponentsResults.predict: this fit holds no predictions; fit it again")
+        raise Error("ValueError: UnobservedComponents.predict: this fit holds no predictions; fit it again")
     var dst = _F32P(unsafe_from_address=call[].dst.data)
     var inside = max(0, min(first + count, nt) - first)  # the columns of the kept in-sample block
     for b in range(nf):  # small-loop(the series: one copy of the kept words each)

@@ -741,6 +741,30 @@
        {"make": {"estimator": "UnobservedComponents", "construct": [{"param": "endog", "kind": "array", "value": [1.0, 2.5, 2.0, 3.5, 3.0, 4.5, 4.0, 5.5, 5.0, 6.5, 6.0, 7.5, 7.0, 8.5, 8.0, 9.5]}, {"param": "level", "kind": "str", "value": "random walk"}, {"param": "seasonal", "kind": "int", "value": 2}]}, "as": "$walk"},
        {"method": "fit", "on": "$walk", "refusal": {"contains": "NotImplementedError: UnobservedComponents.fit: level='random walk' has no irregular component or no level"}}
      ]},
+    {"name": "uc_predict_forecast_local_level",
+     "fixture": "UnobservedComponents(endog the 16 observations, level 'local level') fitted, then statsmodels' UnobservedComponentsResults.predict / forecast (2026-12-15): unfitted predict refused as not fitted; predict(0, 0) is 0 (the approximate diffuse prior's zero mean predicts the first step); predict(14, 17) four finite values; forecast(steps=2) equals predict(16, 17) word for word (the part past the sample is the forecast); dynamic=True, end before start and steps 0 refused in words",
+     "estimator": "UnobservedComponents",
+     "construct": [{"param": "endog", "kind": "array", "value": [1.0, 2.5, 2.0, 3.5, 3.0, 4.5, 4.0, 5.5, 5.0, 6.5, 6.0, 7.5, 7.0, 8.5, 8.0, 9.5]}, {"param": "level", "kind": "str", "value": "local level"}],
+     "calls": [
+       {"method": "predict", "refusal": {"contains": "not fitted"}},
+       {"method": "fit"},
+       {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": 0}, {"key": "end", "kind": "int", "integer": 0}], "expect": [{"values": [0.0]}]},
+       {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": 14}, {"key": "end", "kind": "int", "integer": 17}], "expect": [{"count": 4, "finite": true}]},
+       {"method": "forecast", "as": "$f", "values": [{"key": "steps", "kind": "int", "integer": 2}], "expect": [{"count": 2, "finite": true}]},
+       {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": 16}, {"key": "end", "kind": "int", "integer": 17}], "expect": [{"same_as": "$f.forecast"}]},
+       {"method": "predict", "values": [{"key": "dynamic", "kind": "bool", "integer": 1}], "refusal": {"contains": "dynamic prediction is not available"}},
+       {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": 5}, {"key": "end", "kind": "int", "integer": 3}], "refusal": {"contains": "Prediction must have `end` after `start`."}},
+       {"method": "forecast", "values": [{"key": "steps", "kind": "int", "integer": 0}], "refusal": {"contains": "Prediction must have `end` after `start`."}}
+     ]},
+    {"name": "uc_predict_forecast_irregular",
+     "fixture": "UnobservedComponents at its defaults (level False: the irregular component alone, y = noise, statsmodels' model with one state that does nothing): every one-step-ahead prediction and every forecast is 0, as statsmodels' (design 0)",
+     "estimator": "UnobservedComponents",
+     "construct": [{"param": "endog", "kind": "array", "value": [0.5, -1.25, 2.0, -0.75, 1.5, -2.5]}],
+     "calls": [
+       {"method": "fit"},
+       {"method": "predict", "expect": [{"values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}]},
+       {"method": "forecast", "values": [{"key": "steps", "kind": "int", "integer": 3}], "expect": [{"values": [0.0, 0.0, 0.0]}]}
+     ]},
     {"name": "p3seqss_particle_case",
      "fixture": "capi/tests/smoke_p3seqss.h:356-386 (5962180d95) ssq_particle_case: two ParticleFilter(model = a StochVol() state, N 200, random_state 1) filters of the docstring's five observations (_seqmc_pf.py:237-240): means_ is 5 x 1 and the two logLt_ are the same bits (lane conv-b, version 2 construct ref)",
      "calls": [
