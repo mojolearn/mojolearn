@@ -139,6 +139,23 @@ def test_an_apple_only_check_is_listed_not_run_on_the_cpu_and_gpu_columns(tmp_pa
     assert "def main(" not in (ROOT / "src/gemm/checks/gemm_int8_apple_chunk_check.mojo").read_text()
 
 
+def test_the_release_word_marks_a_release_check_and_is_no_column(tmp_path, capsys):
+    # 2026-12-15: `release` beside the columns marks a check that only the release tier runs (check_tiers.py select);
+    # it changes no column flag, so both column lists still hold it (the device job runs only at the release)
+    nt = tmp_path / "src/checks/native_tests"
+    nt.mkdir(parents=True)
+    (nt / "plain.mojo").write_text("# SPDX-License-Identifier: Apache-2.0\n# native-check: cpu gpu\n")
+    (nt / "heavy.mojo").write_text("# SPDX-License-Identifier: Apache-2.0\n# native-check: cpu gpu release\n")
+    checks = ncr.load_checks(tmp_path)
+    assert checks == {"plain": (True, True, False), "heavy": (True, True, False)}
+    assert ncr.release_only(tmp_path) == {"heavy"}
+    assert ncr.main(["list", "--root", str(tmp_path), "--column", "gpu"]) == 0
+    assert capsys.readouterr().out.split() == ["heavy", "plain"]
+    # the repository's four release checks carry it
+    assert {"release_multi_gpu_check", "release_tree_import_check", "release_byte_lm_check",
+            "release_pretrained_check"} <= ncr.release_only(ROOT)
+
+
 def test_testsuite_files_at_the_top_of_checks(tmp_path, capsys):
     # lane ts-b9 (2026-11-22): the standalone checks at the top of checks/ are TestSuite files in place
     (tmp_path / "src/checks/native_tests").mkdir(parents=True)

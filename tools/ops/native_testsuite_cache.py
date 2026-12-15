@@ -416,8 +416,12 @@ def unit_fields(repo: Path, column: str, gen: Path, flags: list[str], environ=No
 # THE CHECK MACHINERY: every tier or cache file (this module, the selection, the report reader, the import walker, the
 # binary cache, the build and run scripts) is in no key and selects only the tool tests that name it
 # (tools/ops/check_tiers.py MACHINERY); the toolchain moves every key through `toolchain`.
-#: where the checks' run-time data lives (fixtures, oracle values, packed cases): repository-relative
-DATA_ROOTS = ("src/checks", "tests/native", "fixtures", "bench")
+#: where the checks' run-time data lives (fixtures, oracle values, packed cases): repository-relative.
+#: tests/custom_models (its input arrays and the pins of the six pretrained networks) and src/training/corpus (the
+#: pinned byte-LM corpus) since 2026-12-15: the release checks tests/native/release_pretrained.mojo and
+#: release_byte_lm.mojo read them by literal path, so a changed input moves their keys (before, parity_c_common2.mojo's
+#: and the loss checks' reads there were in no key: their keys move once with this change)
+DATA_ROOTS = ("src/checks", "tests/native", "fixtures", "bench", "tests/custom_models", "src/training/corpus")
 _LITERAL = re.compile(r'"([^"\n]{3,240})"')
 # mojo_api directly, or the linked checks' package `native` (tests/native: mojo_api through it; cpc1-0098, lane w30-groups)
 _LINKED = re.compile(r"^[ \t]*(from|import)[ \t]+(mojo_api|native)([.\s]|$)", re.M)
