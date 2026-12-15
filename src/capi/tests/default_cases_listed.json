@@ -97,6 +97,8 @@
   "LocalOutlierFactor.decision_function": "This 'LocalOutlierFactor' has no attribute 'decision_function'",
   "LocalOutlierFactor.score_samples": "This 'LocalOutlierFactor' has no attribute 'score_samples'",
   "KernelPCA.inverse_transform": "The fit_inverse_transform parameter was not set to True",
+  "SplitConformalRegressor.fit": "the estimator is prefit (prefit=True)",
+  "SplitConformalClassifier.fit": "the estimator is prefit (prefit=True)",
   "GridSearchCV.transform": "a LogisticRegression member has no transform",
   "RandomizedSearchCV.transform": "a LogisticRegression member has no transform",
   "HalvingGridSearchCV.transform": "a LogisticRegression member has no transform",
