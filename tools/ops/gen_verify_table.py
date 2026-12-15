@@ -51,6 +51,8 @@ RECORDING RULES (AGENTS.md "Identity and bits"; "The CPU column is required"): a
 checked against it), only from a report of this schema, and never from a failing column to make it pass: a lane that
 reports DIFFERS refuses the whole record unless --new-version says the version's bits changed on purpose (then the CPU
 column's digests are the new references, and every GPU column must match them in the release's one verification).
+A report in which a lane's ANSWER is WRONG (2026-12-14: its outputs against its case's stated expectations, judged in
+the same fit) refuses the whole record, with no override: a wrong answer's digest is never a reference.
 --new-version takes --explained FILE (audit fix-verify, 2026-12-10): the differing lanes whose change is EXPLAINED (a
 named commit that changed the lane's inputs, its digest definition or its algorithm on purpose); a differing lane the
 file does not name is a suspected regression and refuses the whole record, so an unexplained difference is never
@@ -71,6 +73,10 @@ TABLES (sub-lane split-verify, 2026-12-08: the verify untangled by unit of the s
   core/verify_fixtures.mojo      the conformance fixtures (read by core/verify_run.mojo in the unit)
   core/verify_coverage.tsv       lane verify-cover2: per estimator and function, the lanes that execute it and their
                                  arms (read by tools/ops/check_verify_coverage.py; data, not compiled)
+  core/verify_expectations.tsv   (2026-12-14) per lane, what its run judges beside its digest: its case's stated
+                                 values, structure or refusal words, or none (digest only: the work list of the
+                                 default-settings cases), and whether its expectations are independent of this
+                                 library (`expectations_tsv_text`; data, not compiled)
   core/verify_lanes.mojo         the single library's ask of a table (direct calls)
   capi/split/front/core/verify_lanes.mojo   its split-build overlay (the unit's entry, SPLIT_OP_VERIFY)
 --check compares every one of them, and refuses a core/verify_table_<unit>.mojo of a unit the map no longer has.
@@ -799,15 +805,93 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
         if v.get("same_as"):
             lines.append("    lane.same_as = String(%s)" % mojo_string(v["same_as"]))
         if v.get("expect_values"):
-            lines.append("    lane.expect_values = [%s]" % ", ".join(
-                "Float64(%s)" % mojo_f64(x) for x in v["expect_values"]))
-            lines.append("    lane.expect_atol = Float64(%s)" % mojo_f64(v.get("expect_atol", 0.0)))
+            # the analytic oracle as ONE expectation of the old form (2026-12-14: VERIFY_EXPECT_LEADING, name "": the
+            # digested call's first numeric field, its leading values within the atol; core/verify_run.mojo
+            # `_leading_check`), judged beside the digest
+            lines += oracle_lines(v["expect_values"], v.get("expect_atol", 0.0))
         lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                       "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                       "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
                       "before_fit": bool(v.get("before_fit")), "lines": lines, "same_as": v.get("same_as", ""),
                       "estimator": v["estimator"], "src": v, "own": ""})
     return lanes, why
+
+
+# ---- THE EXPECTED ANSWER (2026-12-14; docs/plans/VERIFY_THROUGH_THE_PUBLIC_FUNCTIONS.md "Expected values in the same
+# fit"). A lane whose source is a conformance case carries that case's `expect` list (the same case, the same inputs:
+# the lane IS the case's call), so the core verify judges the outputs of its one fit by the rule the C runner
+# capi/tests/function_smoke.c replays the case with (core/verify_run.mojo `_answer_check`). ONE source of expectations:
+# capi/tests/conformance.cases (written from the case files by tools/ops/gen_function_schema.py); nothing here states a
+# value of its own. A lane with no such case is digest only and LISTED (`expectations_tsv_text`).
+
+#: an expectation's form bits (core/verify_types.mojo VERIFY_EXPECT_*: the same numbers)
+EXPECT_VALUES = 1
+EXPECT_LEADING = 2
+EXPECT_TEXT = 4
+EXPECT_CONTAINS = 8
+EXPECT_DTYPE = 16
+EXPECT_SHAPE = 32
+#: a case expectation's dtype name -> its MOJOLEARN_DTYPE_* code (the arrays' codes, and the time word the C runner's
+#: loader knows: capi/tests/function_cases_load.h `fcl_dtype`, capi/mojolearn_core.h MOJOLEARN_DTYPE_DATETIME_NS 15)
+EXPECT_DTYPE_CODES = dict(DTYPE_CODES, DATETIME_NS=15)
+
+
+def expectation_lines(expect, where):
+    """The statements of a conformance case's `expect` list (tools/ops/gen_function_schema.py CASE_EXPECT_KEYS: name,
+    values, tolerance, text, contains, dtype, shape) as the lane's expectation entries (core/verify_types.mojo
+    VerifyLane expect_*), one entry per expectation with every per-entry list appended once, in the case's order. The
+    form follows the C runner: a stated dtype is judged; a text (exact) or a contained text is judged INSTEAD of
+    values (function_smoke.c `replay_case` continues past the values); else the values within the tolerance (0: the
+    same float64 bits); a stated shape is judged too (the C runner does not read it). A malformed expectation refuses
+    the table (TableError): a case the C runner can read is one this generator can."""
+    lines = []
+    for x in expect:
+        if not isinstance(x, dict) or not isinstance(x.get("name"), str):
+            raise TableError("%s: an expectation is {name, values | text | contains, tolerance, dtype, shape}" % where)
+        form, values, text = 0, [], ""
+        if "dtype" in x:
+            if x["dtype"] not in EXPECT_DTYPE_CODES:
+                raise TableError("%s: expectation %s states dtype %r, which is no MOJOLEARN_DTYPE_ name here" % (
+                    where, x["name"], x["dtype"]))
+            form |= EXPECT_DTYPE
+        shape = x.get("shape")
+        if shape is not None:
+            form |= EXPECT_SHAPE
+        if "text" in x:
+            form |= EXPECT_TEXT
+            text = x["text"]
+        elif "contains" in x:
+            form |= EXPECT_CONTAINS
+            text = x["contains"]
+        else:
+            form |= EXPECT_VALUES
+            values = list(x.get("values") or [])
+        lines.append("    lane.expect_names.append(String(%s))" % mojo_string(x["name"]))
+        lines.append("    lane.expect_forms.append(%d)" % form)
+        lines.append("    lane.expect_counts.append(%d)" % len(values))
+        for value in values:
+            lines.append("    lane.expect_values.append(Float64(%s))" % mojo_f64(value))
+        lines.append("    lane.expect_tolerances.append(Float64(%s))" % mojo_f64(x.get("tolerance", 0) or 0))
+        lines.append("    lane.expect_texts.append(String(%s))" % mojo_string(text))
+        lines.append("    lane.expect_dtypes.append(%d)" % (EXPECT_DTYPE_CODES[x["dtype"]] if "dtype" in x else -1))
+        lines.append("    lane.expect_ranks.append(%d)" % (len(shape) if shape is not None else -1))
+        for extent in shape or []:
+            lines.append("    lane.expect_extents.append(%d)" % int(extent))
+    return lines
+
+
+def oracle_lines(values, atol):
+    """The old verify commands' analytic oracle (a verify_lanes.json lane's "expect_values" / "expect_atol") as ONE
+    expectation of the leading form (EXPECT_LEADING, name ""): the digested call's first numeric field's leading
+    values within `atol` (core/verify_run.mojo `_leading_check`)."""
+    lines = ['    lane.expect_names.append(String(""))', "    lane.expect_forms.append(%d)" % EXPECT_LEADING,
+             "    lane.expect_counts.append(%d)" % len(values)]
+    for value in values:
+        lines.append("    lane.expect_values.append(Float64(%s))" % mojo_f64(value))
+    lines += ["    lane.expect_tolerances.append(Float64(%s))" % mojo_f64(atol or 0.0),
+              '    lane.expect_texts.append(String(""))', "    lane.expect_dtypes.append(-1)",
+              "    lane.expect_ranks.append(-1)"]
+    return lines
 
 
 # ---- function lanes
@@ -1524,10 +1608,15 @@ def function_lanes(function_conformance, manifest, references):
                 "no succeeding conformance case (owes a case)" if fc.get("owes_case")
                 else "every conformance case is a refusal")
             continue
+        if chosen_form == "case" and chosen_src.get("expect"):
+            # THE EXPECTED ANSWER (2026-12-14): the lane is this case's call, so it carries this case's expectations
+            # (outside the try above: an expectation the table cannot state refuses the table, never drops the lane)
+            chosen = chosen + expectation_lines(chosen_src["expect"], path)
         lanes.append({"name": path, "kind": 1, "key": "function:" + path,
                       "expected": references.get("function:" + path, ""),
                       "gpu_only": chosen_gpu or "cpu" not in m.get("devices", ["cpu"]), "fixture": 0, "fit_form": 0,
-                      "before_fit": False, "lines": chosen, "function": path, "src": chosen_src, "own": path})
+                      "before_fit": False, "lines": chosen, "function": path, "src": chosen_src, "own": path,
+                      "source_form": chosen_form})
     return lanes, fixture, why
 
 
@@ -2021,7 +2110,9 @@ _ARM_LINES = (("lane.fit_partial = True", "partial_fit"), ("lane.partial_fits = 
               ("lane.batch = True", "batch"), ("(lane.set_keys, ", "set_params"),
               ("lane.param_reads = ", "get_params"), ("lane.grid.append", "grid"), ("lane.resident = True", "resident"),
               ("lane.shards = True", "shards"), ("lane.peer.append", "peer"), ("lane.file_names.append", "files"),
-              (".tamper = True", "tamper"), ("lane.same_as = ", "same_as"), ("lane.expect_values = ", "oracle"),
+              (".tamper = True", "tamper"), ("lane.same_as = ", "same_as"),
+              # 2026-12-14: the old oracle is the one expectation named "" (`oracle_lines`)
+              ('lane.expect_names.append(String(""))', "oracle"),
               ("lane.needs_float64 = True", "float64"), ("lane.expect_refusal = ", "refusal"))
 _CALL_RE = re.compile(r'^    lane\.call_method = String\("([^"]*)"\)|^    var (?:call|after)_\d+ = VerifyCall\(String\("([^"]+)"\)\)')
 
@@ -2153,6 +2244,9 @@ def lane_arms(lane):
         if word not in seen and any(needle in line for line in lane["lines"]):
             seen.add(word)
             arms.append(word)
+    if any(line.startswith("    lane.expect_forms.append(") and line != "    lane.expect_forms.append(%d)" % (
+            EXPECT_LEADING) for line in lane["lines"]):
+        arms.append("answer")  # 2026-12-14: its case's stated outputs, judged in its fit (`expectation_lines`)
     if lane["gpu_only"]:
         arms.append("gpu")
     if lane.get("cpu_column"):
@@ -2225,6 +2319,92 @@ def coverage_tsv_text(rows, cover, lanes):
     return "".join(out)
 
 
+#: THE EXPECTED ANSWER'S LISTING (2026-12-14): one row per verify lane, what its run judges beside its digest (values,
+#: structure, refusal words) or "none" (digest only: the work list of the default-settings cases), and where its
+#: expectations come from. Data for people and the release gate's report; nothing compiles or reads it at run time.
+EXPECTATIONS_TSV = SRC / "core" / "verify_expectations.tsv"
+#: the words of a case's `source` that say its expected values were RECORDED from this library (never independent),
+#: and the words that name an outside source (a reference implementation's number, its docstring, a definition or
+#: formula evaluated by hand, an analytic answer). A source with neither is "unstated": not counted independent.
+_RECORDED_WORDS = ("recorded", "our output", "our own output", "mojolearn's output", "this library's output",
+                   "the core answers", "as the core answers", "the core verify lane", "golden", "snapshot",
+                   "from the core's", "the library's answer")
+_INDEPENDENT_WORDS = ("scikit-learn", "sklearn", "scipy", "numpy", "statsmodels", "lifelines", "pandas", "pytorch",
+                      "torch.", "xgboost", "lightgbm", "docstring", "by hand", "hand calculation", "hand-computed",
+                      "computed by hand", "definition", "formula", "closed form", "closed-form", "analytic", "exact",
+                      "textbook", "reference implementation", "worked example", "the paper", "oracle fixture")
+
+
+def expectation_origin(text):
+    """'recorded', 'independent' or 'unstated' for a case's `source` text (the words above; recorded wins)."""
+    t = (text or "").lower()
+    if any(w in t for w in _RECORDED_WORDS):
+        return "recorded"
+    if any(w in t for w in _INDEPENDENT_WORDS):
+        return "independent"
+    return "unstated"
+
+
+def lane_expectations(lane):
+    """(kinds, entries, origin, source) of lane `lane`, read from its statements (what the core judges): kinds of
+    "values" (numbers or a text), "structure" (a dtype or extents) and "refusal" (its refusal's words); entries the
+    count of its expectations (a refusal one); origin as `expectation_origin` ("own-words" for a refusal: the
+    library's own words stated by the lane; "-" none); source the text its origin is read from."""
+    forms = [int(line.rsplit("(", 1)[1].rstrip(")")) for line in lane["lines"]
+             if line.startswith("    lane.expect_forms.append(")]
+    refusal = lane_refuses(lane)
+    kinds = []
+    if any(f & (EXPECT_VALUES | EXPECT_LEADING | EXPECT_TEXT | EXPECT_CONTAINS) for f in forms):
+        kinds.append("values")
+    if any(f & (EXPECT_DTYPE | EXPECT_SHAPE) for f in forms):
+        kinds.append("structure")
+    if refusal:
+        kinds.append("refusal")
+    src = lane.get("src") or {}
+    if any(f & EXPECT_LEADING for f in forms):
+        source = src.get("note") or ("the old verify commands' analytic oracle (core/schema/verify_lanes.json "
+                                     "expect_values)")
+        origin = expectation_origin(source)
+    elif forms:
+        source = src.get("source") or ""
+        origin = expectation_origin(source)
+    elif refusal:
+        source, origin = "the library's own refusal words, stated by the lane", "own-words"
+    else:
+        source, origin = "", "-"
+    return kinds, len(forms) + (1 if refusal else 0), origin, source
+
+
+def expectations_tsv_text(lanes):
+    """EXPECTATIONS_TSV: its counts (comment lines), then lane, kind, answer (the kinds joined, or "none"),
+    expectations, origin, source, one row per lane in lane order."""
+    def clean(text):
+        return text.replace("\t", " ").replace("\n", " ")
+
+    rows, counts, entries = [], {"values": 0, "structure": 0, "refusal": 0, "none": 0}, {}
+    for lane in lanes:
+        kinds, n, origin, source = lane_expectations(lane)
+        for k in kinds:
+            counts[k] += 1
+        if not kinds:
+            counts["none"] += 1
+        if n:
+            entries[origin] = entries.get(origin, 0) + n
+        rows.append("%s\t%s\t%s\t%d\t%s\t%s\n" % (clean(lane["name"]), "function" if lane["kind"] else "estimator",
+                                                  ",".join(kinds) or "none", n, origin, clean(source)[:300]))
+    stated = sum(1 for lane in lanes if lane_expectations(lane)[0])
+    head = ("# GENERATED by tools/ops/gen_verify_table.py (2026-12-14): per verify lane, what its run judges beside its "
+            "digest (core/verify_run.mojo `_answer_check`); do not edit.\n"
+            "# answer: values (numbers or a text), structure (a dtype or extents), refusal (its words), or none (digest "
+            "only: the work list of the default-settings cases). origin of its expectations: independent (its case's "
+            "source names an outside source), recorded (recorded from this library), unstated (neither), own-words "
+            "(a refusal: the library's own words).\n"
+            "# lanes %d: with an expectation %d (values %d, structure %d, refusal %d), none %d. expectations by origin: "
+            "%s.\n" % (len(lanes), stated, counts["values"], counts["structure"], counts["refusal"], counts["none"],
+                       ", ".join("%s %d" % (k, entries[k]) for k in sorted(entries)) or "none"))
+    return head + "lane\tkind\tanswer\texpectations\torigin\tsource\n" + "".join(rows)
+
+
 def table_text(conformance, function_conformance, manifest, references):
     gen = member_schema()
     _FIXTURES.clear()
@@ -2258,6 +2438,7 @@ def table_text(conformance, function_conformance, manifest, references):
     files = {}
     files[TABLE] = index_text(conformance, lanes, est, rows, units, cover)
     files[COVERAGE_TSV] = coverage_tsv_text(rows, cover, lanes)
+    files[EXPECTATIONS_TSV] = expectations_tsv_text(lanes)  # 2026-12-14: what each lane judges beside its digest
     files[FIXTURES_TABLE] = fixtures_text(conformance, fixture_codes)
     # lane w55-fn-verify-tables: the unit tables are packed rows, read by the one generated decoder
     packing = LanePacking()
@@ -2658,7 +2839,10 @@ def lanes_split_text(units):
 
 
 LINE_COLUMN = re.compile(r"capi_smoke: verify column device (\S+) vendor (\S+) mode (\S+) schema (\S+)")
-LINE_LANE = re.compile(r"capi_smoke: verify lane (\S+) kind (\d+) outcome (\w+) digest (\S+) expected (\S+)")
+#: (2026-12-14: and the lane's answer, capi/tests/smoke_verify.h's " answer <WORD>" last, after the reference and its
+#: time; "" in a report of a library before it)
+LINE_LANE = re.compile(r"capi_smoke: verify lane (\S+) kind (\d+) outcome (\w+) digest (\S+) expected (\S+)"
+                       r"(?: ms \S+)?(?: answer (\w+))?")
 
 
 #: lane verify-in-core: the core verify's evidence document (core/verify_documents.mojo EVIDENCE_FORMAT), written by
@@ -2667,9 +2851,10 @@ EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
 
 
 def report_column(report_path):
-    """(device, vendor, mode, schema, [(name, kind, outcome, digest, expected)]) of a verify report: the C smoke's
-    lines, or the core verify's evidence document (lane verify-in-core: its provenance's device_code, vendor,
-    mode_code, schema_hash; its cells, kind 1 a function), all as the smoke's words (strings)."""
+    """(device, vendor, mode, schema, [(name, kind, outcome, digest, expected, answer)]) of a verify report: the C
+    smoke's lines, or the core verify's evidence document (lane verify-in-core: its provenance's device_code, vendor,
+    mode_code, schema_hash; its cells, kind 1 a function), all as the smoke's words (strings; the answer lower case,
+    "" when the report has none)."""
     text = Path(report_path).read_text(errors="replace")
     stripped = text.lstrip()
     if stripped.startswith("{"):
@@ -2686,7 +2871,8 @@ def report_column(report_path):
         lanes = []
         for cell in doc.get("cells") or []:
             lanes.append((str(cell.get("lane", "")), str(cell.get("kind", 0)), str(cell.get("outcome", "")).lower(),
-                          str(cell.get("digest") or "-"), str(cell.get("expected") or "-")))
+                          str(cell.get("digest") or "-"), str(cell.get("expected") or "-"),
+                          str(cell.get("answer") or "").lower()))
         return (str(prov.get("device_code", "")), str(prov.get("vendor", "")), str(prov.get("mode_code", "")),
                 str(prov.get("schema_hash", "")), lanes)
     column = LINE_COLUMN.search(text)
@@ -2694,7 +2880,7 @@ def report_column(report_path):
         raise TableError("%s has no 'capi_smoke: verify column ...' line (the smoke part `verify`'s output) and is "
                          "no evidence document" % report_path)
     device, vendor, mode, schema = column.groups()
-    return device, vendor, mode, schema, LINE_LANE.findall(text)
+    return device, vendor, mode, schema, [m[:5] + (m[5].lower(),) for m in LINE_LANE.findall(text)]
 
 
 def read_explained(path):
@@ -2723,7 +2909,14 @@ def record(report_path, references, schema_hash, new_version, explained=None):
             report_path, schema, schema_hash))
     if not lanes:
         raise TableError("%s has no 'capi_smoke: verify lane ...' line" % report_path)
-    differs = [name for name, kind, outcome, digest, expected in lanes if outcome == "differs"]
+    # 2026-12-14: a lane whose ANSWER is wrong fails whatever its digest; a column with one is never recorded (its
+    # digest would be the reference of a wrong answer): fix the code, or the case whose expectation is wrong
+    wrong = [lane[0] for lane in lanes if lane[5] == "wrong"]
+    if wrong:
+        raise TableError("%d lanes answer WRONG against the expectations their cases state (%s%s): a column with a "
+                         "wrong answer is never recorded" % (len(wrong), ", ".join(wrong[:8]),
+                                                              " ..." if len(wrong) > 8 else ""))
+    differs = [lane[0] for lane in lanes if lane[2] == "differs"]
     if differs and not new_version:
         raise TableError("%d lanes DIFFER from their references (%s%s): a failing column is never recorded to make "
                          "it pass; fix the code, or pass --new-version when this version changes the bits on purpose "
@@ -2744,7 +2937,7 @@ def record(report_path, references, schema_hash, new_version, explained=None):
                                             " ..." if len(unexplained) > 8 else ""))
     updated = dict(references)
     recorded, seen, left = set(), set(), []
-    for name, kind, outcome, digest, expected in lanes:
+    for name, kind, outcome, digest, expected, _answer in lanes:
         key = ("function:" if kind == "1" else "estimator:") + name
         seen.add(key)
         if outcome in ("owed", "matched") or (outcome == "differs" and new_version):
@@ -2920,10 +3113,11 @@ def main():
     # lane verify-cover2: and how many rows some lane executes (COVERAGE_TSV's "covered" > 0)
     executed = sum(1 for line in files[COVERAGE_TSV].splitlines()
                    if not line.startswith(("#", "name\t")) and line.split("\t")[3] != "0")
+    answered = sum(1 for l in lanes if lane_expectations(l)[0])  # 2026-12-14: lanes that judge an answer
     summary = ("%d lanes (%d estimators, %d functions), %d OWED, in %d unit tables; coverage %d rows: %d with a lane "
-               "of their own name, %d executed by a lane" % (
+               "of their own name, %d executed by a lane; %d lanes judge an answer, %d digest only (%s)" % (
                    len(lanes), est, len(lanes) - est, owed, len(tables), len(rows), sum(r[2] for r in rows),
-                   executed))
+                   executed, answered, len(lanes) - answered, EXPECTATIONS_TSV.relative_to(SRC)))
     # sub-lane split-verify: every generated file, and no stale unit table (a unit the map no longer has); lane
     # verify-parts: every unit's reference file and the merged view, and no reference file of a unit the map no
     # longer has (its references are placed in the units' files first)
