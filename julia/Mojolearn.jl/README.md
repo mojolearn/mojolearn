@@ -17,29 +17,19 @@ close(model)                                 # optional: frees the native state 
 
 ## Install
 
-```julia
-using Pkg
-Pkg.add("Mojolearn")
-Pkg.test("Mojolearn")                        # loads the library, fits and predicts one model
-```
-
-Pkg installs the Mojolearn native library with the package, as an artifact: the libraries of the release, for
-macOS on Apple silicon (CPU and Metal) and Linux x86-64 (CPU; the NVIDIA and AMD libraries too where their driver is
-installed). Nothing is compiled, and no Python or library path is needed. When the package loads it uses the GPU
-library whose device is present, else the CPU library.
-
-To load a library of your own instead (a build of a checkout, `tools/ops/capi_build.sh`), set these variables before
-`using Mojolearn`; they take the place of the artifact:
+The package loads the core library when it is loaded. Build the library (`tools/ops/capi_build.sh`), then set these
+variables before `using Mojolearn`:
 
 | variable | what it names |
 |---|---|
 | `MOJOLEARN_LIB_DIR` | the directory holding `libmojolearn_core.so` (Linux) or `.dylib` (macOS) |
-| `MOJOLEARN_RUNTIME_LIB_DIR` | the directory holding `libKGENCompilerRTShared` and `libAsyncRTMojoBindings` (the same directory for a released library; the pixi environment's `lib`, `<repo>/.pixi/envs/default/lib`, for a build of a checkout) |
-| `MOJOLEARN_LIB_NAME` | optional, with or without the two above: `mojolearn_core` (the CPU column) or `mojolearn_core_<target>_<identical\|fast>` (a GPU column, `target` = `metal`, `sm_80`, `sm_89` or `gfx942`) |
+| `MOJOLEARN_RUNTIME_LIB_DIR` | the directory holding `libKGENCompilerRTShared` and `libAsyncRTMojoBindings` (the pixi environment's `lib`, `<repo>/.pixi/envs/default/lib`) |
+| `MOJOLEARN_LIB_NAME` | optional: `mojolearn_core` (the CPU column, the default) or `mojolearn_core_<target>_<identical\|fast>` (a GPU column, `target` = `metal`, `sm_80`, `sm_89` or `gfx942`) |
 
 ```julia
 using Pkg
 Pkg.develop(path = "julia/Mojolearn.jl")     # a checkout, from the repository root
+Pkg.test("Mojolearn")                        # loads the library, fits and predicts one model
 ```
 
 A library that cannot be found is refused when the package loads, with a message saying what to set. The package
