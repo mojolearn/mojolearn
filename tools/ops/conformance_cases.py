@@ -2132,8 +2132,9 @@ def method_call_expects(e, m, call, labels=None):
 def _case_reading(m, expects, undecided):
     """A default-settings case's reading of method `m`'s answer where the case runner reads it otherwise than the core
     verify, which answers both by name (so `method_call_expects`, shared with gen_verify_table, keeps them):
-    (expectations, undecided). 2026-12-15, the third replay: an admit method's first SCALAR output is the call's
-    value word (core/verify_run.mojo `_value_scalars`), read by the case as "value", the call's *value
+    (expectations, undecided). 2026-12-15, the third replay: an admit method's (the manifest's "call": "admit") first
+    SCALAR output is the call's value word (core/verify_run.mojo `_value_scalars`), read by the case as "value", the
+    call's *value
     (member_cases_run.h mc_read_quiet): Sequential.train_step / evaluate / loss_and_grads read "no output loss" by
     name; an "absent_is_none" output (an optimizer step's total_norm, answered only with max_norm given) is the
     member's to decide at a default call: "no output total_norm"."""
@@ -2145,7 +2146,8 @@ def _case_reading(m, expects, undecided):
         if x.get("of") in absent_none:
             undecided.append("entry")
             continue
-        out.append(dict(x, of="value") if m.get("admit") and scalar is not None and x.get("of") == scalar else x)
+        out.append(dict(x, of="value") if m.get("call") == "admit" and scalar is not None and x.get("of") == scalar
+                   else x)
     return out, undecided
 
 
@@ -3076,11 +3078,13 @@ def _method_call(world, state, m, calls, given=None):
     examples for a required one."""
     op = "%s.%s" % (state.cls, m.get("name"))
     params, required, specs = _method_specs(m)
-    if (m.get("named") is True or m.get("dict_keywords")) and not m.get("arrays") and op not in world.examples:
-        # (2026-12-15: a method whose arrays the caller names, a dict of them (load_state_dict, set_state: "named",
-        # "dict_keywords"), takes the names its state's own state_dict / state answers; a round trip needs a word that
-        # passes every field of an earlier answer under its own name, which the member case form has no word for; the
-        # empty dict was refused "no entry 'weight'", "KeyError: 'weight_ih_l0'", "state slot count changed")
+    if (m.get("arrays_named") or m.get("named") is True or m.get("dict_keywords")) and not m.get("arrays") \
+            and op not in world.examples:
+        # (2026-12-15: a method whose arrays the caller names, a dict of them (load_state_dict, set_state: the
+        # manifest's "arrays_named", the schema's "named", "dict_keywords"), takes the names its state's own
+        # state_dict / state answers; a round trip needs a word that passes every field of an earlier answer under its
+        # own name, which the member case form has no word for; the empty dict was refused "no entry 'weight'",
+        # "KeyError: 'weight_ih_l0'", "state slot count changed")
         raise _NoCase("case word", "%s takes its arrays by the names its state's state_dict or state answers: a round "
                                    "trip passing every field of an earlier answer by its own name, which the member "
                                    "case form has no word for" % op)
@@ -3132,7 +3136,8 @@ def _method_call(world, state, m, calls, given=None):
             values.append(v)
     getters = _setter_getters(state, m)
     calls_forward = [False]  # (a backward's forward is called once)
-    holds = any(isinstance(p, dict) and p.get("type") == "held_arrays" for p in (state.entry or {}).get("params") or [])
+    holds = any(isinstance(p, dict) and "held_arrays" in (p.get("type"), p.get("reading"))
+                for p in (state.entry or {}).get("params") or [])
     for a in m.get("arrays") or []:
         if a["name"] not in examples and _made_by_method(state, m, a["name"]) is not None:
             arrays.append(_answer_of(world, state, _made_by_method(state, m, a["name"]), a["name"], calls))
@@ -3314,10 +3319,10 @@ ID_DTYPES = ("I8", "I32", "I64", "U8", "U32")
 
 
 def _takes_tensor_list(p):
-    """Does session op param `p` take a LIST of tensor ids that a single id does not stand for (a list param without
-    "scalar_as_list": stack's tensors, einsum's operands)? Its `from` value is then of kind "tensors"
-    (MOJOLEARN_VALUE_TENSORS); 2026-12-15: an int was refused "object of type 'int' has no len()"."""
-    return _first_kind(p.get("value")) == "tensors" or bool(p.get("list") and not p.get("scalar_as_list"))
+    """Does session op param `p` take a LIST of tensor ids (the manifest's "list": stack's tensors, einsum's operands)?
+    Its synthesized `from` value is then of kind "tensors" (MOJOLEARN_VALUE_TENSORS, a list of one id); 2026-12-15:
+    an int was refused "object of type 'int' has no len()" where the param takes no scalar as a list."""
+    return _first_kind(p.get("value")) == "tensors" or bool(p.get("list"))
 
 
 def _session_tensor(world, state, name, calls, op, p=None, array=None):
@@ -3692,7 +3697,9 @@ def _verify_calls_m(world, calls, names, classes, lane_name, lane_cls, fixture):
             if set(v) & {"saved", "json_dict"}:
                 raise _NoCase("file", "a verify call's value is a saved model file or an earlier answer's JSON")
             if "ref" in v and v["ref"] in outputs:
-                taking = _takes_tensor_list(params.get(v["key"]) or {})
+                # (a single tensor id as the verify itself passes it, an INT the C library takes as a list of one for a
+                # list param, repeated keys joined into one list: core/verify_run.mojo `_append_product`)
+                taking = _first_kind((params.get(v["key"]) or {}).get("value")) == "tensors"
                 values.append({"key": v["key"], "from": "%s.%s" % outputs[v["ref"]],
                                "kind": "tensors" if taking else "int"})
             elif "ref" in v:
