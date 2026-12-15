@@ -88,9 +88,9 @@ file, no second copy. `add-columns` joins the release's admitted device columns;
 (tools/release_capi.py freeze-commit and publish, .github/workflows/release-provenance.yml).
 
     keys --sha S --out FILE [--tier T] [--names FILE] [--adapters all|a,b] [--flags F] [--timeout T] [--unit-keys-out F]
-         [--unit-reach-out F]
-        every row's key at S (one line each; `-` when a native key cannot be computed); the unit keys and the seam
-        reach for `lib`
+         [--unit-reach-out F] [--lib-facts-out F]
+        every row's key at S (one line each; `-` when a native key cannot be computed); the unit keys, the seam
+        reach and the library build keys and seams (one staging per job) for `lib`
     plan --keys FILE --table DIR --out DIR [--native FILE] [--adapters a,b] [--units all] [--results DIR] [--all]
         the rows to really run (stale, missing or failed) and the carried ones; DIR/run-native.txt, run-adapters.txt,
         run-units.txt, carried.txt (run-forms.txt went 2026-12-14 with the box's forms unit, lane
@@ -2169,8 +2169,9 @@ def cmd_keys(a) -> int:
     import tempfile
     m = capi_split.load_map()
     closures = None
+    seams: dict = {}
     try:
-        build, closures = CT.library_facts(m, "host", "identical")
+        build, closures = CT.library_facts(m, "host", "identical", seams_out=seams)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"verdict_table keys: WARNING: no library build keys ({exc}): the library key is the verify keys', and "
               "every unit reaches every unit")
@@ -2178,6 +2179,13 @@ def cmd_keys(a) -> int:
     reach = CT.unit_reach(m, units, closures, {u: v.get("reaches") or [] for u, v in facts.items()})
     if a.unit_reach_out:
         Path(a.unit_reach_out).write_text(json.dumps(reach, sort_keys=True, indent=1))
+    # ONE STAGING OF THE LIBRARY PER JOB (tools/ops/check_tiers.py LIB_FACTS): the build keys and seams of this walk for
+    # `check_tiers.py lib --lib-facts`; none written without build keys (lib then stages and walks itself)
+    lib_facts_out = getattr(a, "lib_facts_out", "")
+    if lib_facts_out:
+        Path(lib_facts_out).unlink(missing_ok=True)
+        if build:
+            CT.write_lib_facts(lib_facts_out, "host", "identical", build, seams)
     with tempfile.TemporaryDirectory(prefix="verdict_check_tree_") as tmp:
         tree = check_overlay.stage_tree(Path(tmp) / "tree")
         rows = compute_keys(repo, a.sha, names, a.flags.split(), a.timeout, adapters, units, build=build,
@@ -2212,6 +2220,8 @@ def main(argv=None) -> int:
     s.add_argument("--unit-keys-out", default="", help="write the unit keys here (check_tiers.py lib --unit-keys)")
     s.add_argument("--unit-reach-out", default="",
                    help="write the seam reach here (check_tiers.py lib --unit-reach)")
+    s.add_argument("--lib-facts-out", default="",
+                   help="write the library build keys and seams here (check_tiers.py lib --lib-facts)")
     s.add_argument("--column", default="cpu", help="cpu, or a device column (sm_89, gfx942, metal): its native rows")
     s.add_argument("--gpu", default="", help="a device column's GPU model (in every row's key)")
     s.add_argument("--driver", default="", help="a device column's driver (in every row's key)")
