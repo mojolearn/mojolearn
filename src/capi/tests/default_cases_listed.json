@@ -65,6 +65,8 @@
   "ColumnTransformer.get_feature_names_out": "as ColumnTransformer.fit: its transformers are estimators inside a nested value, which the member case form has no word for"
  },
  "recipe": {
+  "HalvingGridSearchCV": "its default min_resources 'smallest' is 2 x n_splits (5) x n_classes (2) = 20 samples, above the fixture's 12, which scikit-learn's halving search refuses in the same words (min_resources_=20 is greater than max_resources_=12); the recipe's cv keeps it within 12",
+  "HalvingRandomSearchCV": "as HalvingGridSearchCV's: the default min_resources 20 exceeds the fixture's 12 rows (scikit-learn's refusal); the recipe's cv keeps it within 12",
   "TSNE": "its default perplexity 30 is not below the fixture's 12 rows, which scikit-learn's TSNE refuses (the recipe: perplexity 3)",
   "SelectKBest": "its default k 10 exceeds the fixture's 3 features, which scikit-learn's SelectKBest refuses (the recipe: k 2)",
   "PLSCanonical": "its default n_components 2 exceeds the one target of the fixture's y, which scikit-learn's _PLS refuses (the recipe: 1)",
