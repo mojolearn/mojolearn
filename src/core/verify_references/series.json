@@ -6,14 +6,14 @@
     "reports": [
       "run.log"
     ],
-    "commit": "50426ad1a58adf9c7497586fe77c7d56f1b2f292",
+    "commit": "6714915945",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 637986835774770147,
+    "schema_hash": 306342125170394278,
     "new_version": true,
     "explained": "explained.txt",
     "unit": "series",
-    "lanes": 372
+    "lanes": 374
   },
   "lanes": {
     "estimator:AutoARIMA": "fe79d20d1bf922a9d466bcef2ff98b5ee3d47dae36c71fbc9dbe9f4567d6a0c3",
@@ -91,7 +91,9 @@
     "estimator:identity.fn-statespace-nl.ukf-sqrt": "10a870aaf6381832a5b504e51b2f79e339f777007ea6d188625697ef73377859",
     "estimator:identity.fn-statespace-nl.ukf-sqrt-loglikelihood": "4cc372dfedff3a45808f989a8c1e7e87dc2c8edccd51256ba8f1e376a9df5fab",
     "estimator:identity.fn-statespace-uc.batch": "9c8ed3114769212fa0bc5c4bd05eb9f53c42b7908fe67e6edd72faba70fd46c8",
-    "estimator:identity.fn-statespace-uc.level": "0923192c5b5c37b1be2acdb094cd994133d86d6a5bd5cd5fc47c2a02694f0637",
+    "estimator:identity.fn-statespace-uc.forecast": "d03c4a0a1f013fe21201d44f99161c39845d840eb1ce4d8ca4ef420409508f66",
+    "estimator:identity.fn-statespace-uc.level": "013a6015b231d0b77fe830a44ab7edcd9f6ff78d30c255ec1c62773835e7a6a9",
+    "estimator:identity.fn-statespace-uc.predict": "bfb29d06208276c5605c664199cb7c0ef00e3abd100a129fdbbc5cbeb7e65076",
     "estimator:identity.generic-params-seqmc.constructed": "8f80f2392a7045ceecb6bd1038abb918e78cce27995986ffce29480987f1c310",
     "estimator:identity.generic-params-seqmc.get-params": "66205dea61a932392ab8cae1413405e33e74144fea304e7b77c90082c1f36616",
     "estimator:identity.generic-params-seqmc.set-params": "8f80f2392a7045ceecb6bd1038abb918e78cce27995986ffce29480987f1c310",
