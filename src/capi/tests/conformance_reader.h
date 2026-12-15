@@ -353,6 +353,34 @@ static inline int64_t cr_integer(const cr_record *r, int64_t node) {
     }
 }
 
+/* an F16 case value (a number, or "inf" / "-inf" / "nan") as its IEEE half bits, round half to even, as the C++
+   runner's f16_bits (cpp/tests/conformance.cpp) and numpy's float16 encode it. THE ONE ENCODER of both C programs
+   (lane w17-core wrote it for function_smoke.c's function cases; capi_smoke.c's member cases write F16 arrays with it
+   too, 2026-12-15): a value conversion only, no arithmetic on the case's numbers */
+static inline uint16_t cr_f16_round(uint64_t m, unsigned shift) {
+    uint64_t q = m >> shift, rem = m & (((uint64_t)1 << shift) - 1), half = (uint64_t)1 << (shift - 1);
+    if (rem > half || (rem == half && (q & 1) == 1)) ++q;
+    return (uint16_t)q;
+}
+
+static inline uint16_t cr_f16_bits(double v) {
+    uint64_t b = 0;
+    memcpy(&b, &v, sizeof b);
+    uint16_t sign = (uint16_t)((b >> 48) & 0x8000u);
+    int exp = (int)((b >> 52) & 0x7ffu);
+    uint64_t man = b & 0x000fffffffffffffull;
+    if (exp == 0x7ff) return (uint16_t)(sign | (man != 0 ? 0x7e00u : 0x7c00u));
+    int e = exp - 1023 + 15;
+    if (e >= 0x1f) return (uint16_t)(sign | 0x7c00u);
+    if (e <= 0) {
+        if (e < -10) return sign;
+        /* a subnormal half: the 53-bit significand in units of 2^-24 (a carry to 0x400 is the smallest normal) */
+        return (uint16_t)(sign | cr_f16_round(man | ((uint64_t)1 << 52), (unsigned)(43 - e)));
+    }
+    /* a normal half: exponent and the top 10 fraction bits (a carry into the exponent is right, up to inf) */
+    return (uint16_t)(sign | cr_f16_round(((uint64_t)e << 52) | man, 42));
+}
+
 /* zeroed, checked (cr_xalloc ends the run when memory is refused); a negative count from a record is malformed */
 static inline void *cr_alloc(size_t count, size_t size) { return cr_xalloc(count ? count : 1, size); }
 
