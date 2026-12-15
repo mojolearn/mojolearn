@@ -20,7 +20,9 @@ What is written here is the generic engine only:
     construction or set_params gave, and the shape a fit leaves.
   * THE DISPATCHER: the function directory, the sizing call, the DST writes (1, 2, .. in the caller's dtype and
     layout, by the core's converter core/member_convert.mojo), the scalars, the canned RESULT fields, the method
-    table, the model bytes, the device word and the text buffer protocol.
+    table, the fitted attributes of a fitted state (canned.json group "attributes", read by name; an assignment
+    recorded and accepted for the canned "assignable" names), the model bytes, the device word and the text buffer
+    protocol.
 What it reuses from the core, unchanged: the RESULT store (core/result_store.mojo: every RESULT here is minted, read,
 converted and freed by it), the RESULT readers (capi/result_c.mojo, the C library's own bodies), the refusal-as-RESULT
 rule (core/refusal_result.mojo), the per-thread refusal slot (core/last_error.mojo), the float writer
@@ -1459,6 +1461,115 @@ def _raising_mojolearn_estimator_notice(family: Int, state: Int, index: Int, buf
     if index < 0:
         return CAPI_OK
     return _fail(CAPI_REFUSED, _words("no_warning").replace("{index}", String(index)))
+
+
+# ---- fitted attributes: the canned fields of group "attributes" (canned.json), read by name; nothing is learned
+
+
+def _attribute_canned(state: Int, attribute: Int) raises -> _Canned:
+    """The canned field named `attribute` of the group "attributes" for live state `state`. Raised: a state that is
+    not live in the C library's words, an unfitted one in the canned NotFittedError words, a name the group does not
+    hold in the canned "no_attribute" words."""
+    var slot = _stand_in()
+    var word = _lock_word(slot)
+    shared_slot_lock(word)
+    var s = _state_live(slot, state)
+    var fitted = s >= 0 and slot[].states[s].fitted
+    var cls = slot[].states[s].cls.copy() if s >= 0 else String("")
+    shared_slot_unlock(word)
+    if s < 0:
+        raise Error("ValueError: mojolearn core C API: state " + String(state) + " is not a live state of this library")
+    if not fitted:
+        raise Error(_words("not_fitted").replace("{class}", cls))
+    var name = _c_text(attribute)
+    # (the tables are read only once filled: no lock, as `_group`)
+    for g in range(len(slot[].table.group_names)):  # small-loop(the canned groups: a couple of dozen)
+        if slot[].table.group_names[g] == "attributes":
+            for k in range(len(slot[].table.groups[g])):  # small-loop(the canned attributes: a dozen)
+                if slot[].table.groups[g][k].name == name:
+                    return slot[].table.groups[g][k].copy()
+    raise Error(_words("no_attribute").replace("{class}", cls).replace("{name}", name))
+
+
+def _raising_mojolearn_estimator_attribute_form(estimator: Int, state: Int, attribute: Int, form: Int) raises -> Int:
+    """THE PRESENTED FORM of a canned attribute: form[0] its kind (a rank-0 field a scalar, a TEXT field texts, a NONE
+    field none, else an array), form[1] its rank, form[2 .. 4] its extents (the unused 0), form[5] its stored dtype."""
+    if estimator == 0 or attribute == 0 or form == 0:
+        return _fail(CAPI_ARGUMENTS, "mojolearn_estimator_attribute_form: estimator, attribute and form must not be NULL")
+    var c = _attribute_canned(state, attribute)
+    var rank = len(c.shape)
+    var kind = H_PRESENT_SCALAR if rank == 0 else H_PRESENT_ARRAY
+    if c.dtype == H_DTYPE_TEXT:
+        kind = H_PRESENT_TEXTS
+    elif c.dtype == H_DTYPE_NONE:
+        kind = H_PRESENT_NONE
+    _put(form, kind)
+    _put(form + 8, rank)
+    for j in range(3):  # small-loop(three extent words)
+        _put(form + 8 * (2 + j), c.shape[j] if j < rank else 0)
+    _put(form + 40, c.dtype)
+    return CAPI_OK
+
+
+def _raising_mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, dst: Int, dst_bytes: Int,
+                                           dst_dtype: Int, rows: Int, cols: Int, dtype: Int) raises -> Int:
+    """READ a canned attribute: *rows x *cols its stored shape (a scalar 1 x 1, a vector 1 x n, a rank-2 or rank-3
+    field its first extent x the rest, a TEXT field 1 x its bytes), *dtype its stored dtype; with dst != NULL copied
+    into dst as stored (dst_dtype -1 or the stored dtype) or converted to dst_dtype by the core's converter."""
+    if estimator == 0 or attribute == 0:
+        return _fail(CAPI_ARGUMENTS, "mojolearn_estimator_attribute: estimator and attribute must not be NULL")
+    var c = _attribute_canned(state, attribute)
+    var rank = len(c.shape)
+    var r = 1
+    var k = 1
+    if c.dtype == H_DTYPE_TEXT:
+        k = len(c.data)
+    elif rank == 1:
+        k = c.shape[0]
+    elif rank >= 2:
+        r = c.shape[0]
+        for a in range(1, rank):  # small-loop(the field's axes)
+            k *= c.shape[a]
+    _put_if(rows, r)
+    _put_if(cols, k)
+    _put_if(dtype, c.dtype)
+    if dst == 0 or c.dtype == H_DTYPE_NONE:
+        return CAPI_OK
+    if dst_dtype < 0 or dst_dtype == c.dtype or c.dtype == H_DTYPE_TEXT:
+        if dst_bytes < len(c.data):
+            return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn_estimator_attribute: dst holds " + String(dst_bytes)
+                + " bytes, the attribute needs " + String(len(c.data)))
+        var out = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst)
+        for b in range(len(c.data)):  # small-loop(the bytes of one canned attribute)
+            out[b] = c.data[b]
+        return CAPI_OK
+    if dst_bytes < r * k * _item(dst_dtype):
+        return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn_estimator_attribute: dst holds " + String(dst_bytes)
+            + " bytes, the attribute needs " + String(r * k * _item(dst_dtype)))
+    member_convert(Int(c.data.unsafe_ptr()), c.dtype, k, dst, dst_dtype, r, k, False)
+    _ = len(c.data)  # read through its address above
+    return CAPI_OK
+
+
+def _raising_mojolearn_estimator_set_attribute(estimator: Int, state: Int, attribute: Int, src: Int, rows: Int,
+                                               cols: Int, dtype: Int) raises -> Int:
+    """ASSIGN a fitted attribute: recorded ("set_attribute <name>" and the array line of `src`, a strided descriptor
+    when `dtype` carries MOJOLEARN_LAYOUT_STRIDED), accepted for a name of the canned word "assignable" (the next read
+    still answers the canned field: nothing is kept), refused in the canned "not_assignable" words for any other."""
+    if estimator == 0 or attribute == 0 or src == 0:
+        return _fail(CAPI_ARGUMENTS, "mojolearn_estimator_set_attribute: estimator, attribute and src must not be NULL")
+    var cls = _state_class(state)
+    var name = _c_text(attribute)
+    var ext = List[Int](length=8, fill=0)
+    ext[0] = rows
+    ext[1] = cols
+    var record = "set_attribute " + name + "\n" + _describe_array(name, src, 2, ext, dtype)
+    _keep(_LAST, record)
+    var names = _words("assignable")
+    for part in names.split(" "):  # small-loop(the canned assignable names: a few)
+        if String(part) == name:
+            return CAPI_OK
+    return _fail(CAPI_REFUSED, _words("not_assignable").replace("{class}", cls).replace("{name}", name))
 
 
 @export

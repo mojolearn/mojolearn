@@ -13,6 +13,9 @@
     "set_params_refused": "ValueError: Invalid value for parameter {key} of {class}: the stub refuses 'refuse' (the estimator is left as it was)",
     "not_a_parameter": "KeyError: '{key}' is not a parameter of {class} (the stub knows the values it was given)",
     "not_fitted": "NotFittedError: This {class} instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.",
+    "no_attribute": "AttributeError: the stub's {class} has no fitted attribute '{name}' (canned.json groups.attributes)",
+    "assignable": "components_ random_weights_ running_mean_ cluster_centers_",
+    "not_assignable": "AttributeError: {class}.{name} cannot be assigned (the stub assigns only the canned word 'assignable')",
     "nan_refused": "ValueError: Input X contains NaN or infinity",
     "framework_regression_mode": "regression",
     "framework_regression_class": "LinearRegression",
@@ -191,6 +194,21 @@
     ],
     "text_default": [
       {"name": "", "dtype": "TEXT", "shape": [2], "texts": ["a", "b"]}
+    ],
+    "attributes": [
+      {"name": "cluster_centers_", "dtype": "F64", "shape": [2, 2], "values": [0.5, 1.5, 2.5, 3.5]},
+      {"name": "n_iter_", "dtype": "I64", "shape": [], "values": [3]},
+      {"name": "inertia_", "dtype": "F64", "shape": [], "values": [2.5]},
+      {"name": "n_features_in_", "dtype": "I64", "shape": [], "values": [2]},
+      {"name": "objective_", "dtype": "F64", "shape": [], "values": [0.75]},
+      {"name": "retcode_", "dtype": "I32", "shape": [], "values": [0]},
+      {"name": "coef_", "dtype": "F32", "shape": [1, 2], "values": [0.25, -0.5]},
+      {"name": "core_sample_indices_", "dtype": "I32", "shape": [2], "values": [0, 1]},
+      {"name": "components_", "dtype": "F32", "shape": [2, 2], "values": [1.0, 0.0, 0.0, 1.0]},
+      {"name": "embedding_", "dtype": "F32", "shape": [2, 2], "values": [0.5, -0.5, 1.5, -1.5]},
+      {"name": "random_weights_", "dtype": "F32", "shape": [2, 3], "values": [1, 2, 3, 4, 5, 6]},
+      {"name": "running_mean_", "dtype": "F32", "shape": [2], "values": [0.0, 0.0]},
+      {"name": "labels_", "dtype": "I32", "shape": [3], "values": [0, 1, -1]}
     ],
     "verify_run": [
       {"name": "lane", "dtype": "TEXT", "shape": [2], "texts": ["StubEstimator", "stub.function"]},
