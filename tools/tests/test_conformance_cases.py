@@ -831,6 +831,12 @@ def test_nan_for_a_constant_feature_is_judged_by_the_call_s_own_x():
     assert cc.constant_feature(specs, [x, {"key": "genes", "dtype": "I32", "rows": 2, "cols": 0, "data": [1, 0]}]) \
         is False  # (only columns 1 and 0 are tested)
     assert cc.constant_feature(specs, [dict(x, data=None, fill={"rule": "arange"})]) is None
+    # (the function reads X as float32: two values equal there are one value, so the column is constant)
+    near = {"key": "X", "dtype": "F64", "rows": 2, "cols": 1, "data": [1.0, 1.0 + 2.0 ** -40]}
+    assert cc.constant_feature(specs, [near]) is True
+    assert cc.constant_feature(specs, [dict(near, data=[1.0, 1.5])]) is False
+    assert cc.constant_feature(specs, [dict(near, data=[1.0, float("nan")])]) is None
+    assert cc.constant_feature(specs, [dict(near, data=[1.0, 1e300])]) is None
     o = {"name": "I", "kind": "data", "dtype": "F32", "nonfinite": "constant_feature"}
     assert cc._output_expect(o, {}, constant=False)["finite"] is True
     assert "finite" not in cc._output_expect(o, {}, constant=True)
@@ -935,3 +941,30 @@ def test_a_layer_s_tensor_methods_make_their_session_and_check_the_host_form():
     # (a session's own methods keep their own form)
     assert cc._tensor_session_param(cc._State("$k", "Session", TENSOR_SESSION),
                                     cc._Manifest.method(layer, "forward_tensor")) is None
+
+
+def test_the_case_s_own_state_has_its_twin_and_a_refused_forward_has_no_backward_case():
+    # (the case's own state, made by the case's estimator and construct, its calls stating no "on": its twin is a make
+    # of the same class and construction and the same calls; before, the pair check was dropped without a word)
+    layer = _tensor_layer()
+    world = cc._World(cc._Manifest({"estimators": [layer, TENSOR_SESSION]}), {}, {}, {})
+    state = cc._State(cc.CASE_STATE, "Layer", layer)
+    state.sample_x = {"key": "x", "dtype": "F32", "shape": [1, 1, 2, 2], "data": [0.0, 0.25, 0.5, 0.75]}
+    calls = [{"method": "forward", "arrays": [copy.deepcopy(state.sample_x)], "values": []}]
+    m = cc._Manifest.method(layer, "forward_tensor")
+    call = cc._method_call(world, state, m, calls)
+    pair = call.pop(cc.TENSOR_PAIR)
+    call["as"] = "$y"
+    base = {"estimator": "Layer", "construct": [{"param": "p", "kind": "int", "value": 1}]}
+    twin_make, twin_forward, plain, read = cc._tensor_pair_calls(world, state, m, call, calls, pair, base)
+    assert twin_make == {"make": {"estimator": "Layer", "construct": base["construct"]}, "as": twin_make["as"]}
+    assert twin_make["as"] != cc.CASE_STATE and twin_forward["on"] == plain["on"] == twin_make["as"]
+    assert twin_forward["method"] == "forward" and plain["method"] == "forward"
+    assert read["expect"] == [{"of": "array", "same_as": plain["as"] + ".y"}]
+    assert cc._tensor_pair_calls(world, state, m, call, calls, pair) == []  # (no base: no twin, no pair)
+    # (a forward listed refused on a column answers no tensor there: its backward has no case, a reason of kind gpu)
+    refused = cc._World(world.man, {}, {}, {"refused": {"Layer.forward_tensor": {"contains": "no device", "column":
+                                                                                "cpu"}}})
+    with pytest.raises(cc._NoCase) as err:
+        cc._method_call(refused, cc._State("$s", "Layer", layer), cc._Manifest.method(layer, "backward_tensor"), [])
+    assert err.value.kind == "gpu" and "refused by design on the cpu column" in err.value.words
