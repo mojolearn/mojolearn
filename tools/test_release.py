@@ -821,4 +821,4 @@ def test_the_record_step_tags_the_go_module_on_the_frozen_commit_with_the_releas
     src = (TOOLS / "release_capi.py").read_text()
     record = src[src.index("    def step_record(self):"):src.index("    def evidence_context(self):")]
     assert 'git("tag", go_tag, self.commit)' in record
-    assert 'git("push", "-q", "origin", "v" + self.version, go_tag)' in record
+    assert 'git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)' in record

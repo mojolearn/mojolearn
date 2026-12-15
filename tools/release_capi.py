@@ -1091,11 +1091,12 @@ class Release:
         # the release's tag and THE GO MODULE's (docs/release/GO.md: mojolearn.org/go/mojolearn lives in the
         # repository's go/mojolearn, so its versions are the tags go/mojolearn/v<semver>), both on the frozen commit,
         # pushed together. Once anyone fetches a Go tag, the Go module proxy and the checksum database keep its
-        # contents for ever: a tag is never moved, deleted or reused, a fix is a new version.
+        # contents for ever: a tag is never moved, deleted or reused, a fix is a new version. --atomic: both tags land
+        # or neither (never the release's tag without the module's)
         go_tag = go_module_tag(self.version)
         git("tag", "v" + self.version, self.commit)
         git("tag", go_tag, self.commit)
-        git("push", "-q", "origin", "v" + self.version, go_tag)
+        git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)
         return "evidence committed (%d items); tagged v%s and %s at %s" % (len(manifest["items"]), self.version,
                                                                           go_tag, self.commit[:12])
 
