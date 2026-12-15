@@ -1768,12 +1768,14 @@ def install_gate(repo: Path, sha: str, artifacts: str) -> list[str]:
 def sabotage_gate(repo: Path, sha: str) -> list[str]:
     """What is missing, red, stale or of another commit among the deliberate-mistake rows (THE DELIBERATE-MISTAKE ROWS)
     for the freeze of SHA: every language of check_tiers.FORMS_ADAPTERS needs its `sabotage` row passed, executed at SHA
-    and at the key its files have at the checkout's HEAD. Empty: the freeze executes the check no more (it runs ONCE
-    per freeze, tools/release_capi.py release_sabotage)."""
+    and at the key its files have now. Empty: the freeze executes the check no more (it runs ONCE per freeze,
+    tools/release_capi.py release_sabotage). The key is over the files AS ON DISK (worktree_blobs), as the check itself
+    keys its rows (tools/ops/stand_in_sabotage.py): an untracked file of an adapter's tree is in both, so a row the check
+    just wrote is never read as stale."""
     _head, rows = read_table(Path(repo) / LATEST, FORMS_TABLE)
     try:
-        blobs = tree_blobs(Path(repo), "HEAD")
-    except (subprocess.CalledProcessError, OSError) as e:
+        blobs = worktree_blobs(Path(repo))
+    except (subprocess.CalledProcessError, OSError, ValueError) as e:
         return [f"{SABOTAGE_KIND}: the checkout's files could not be read ({e})"]
     problems = []
     for x in CT.FORMS_ADAPTERS:
