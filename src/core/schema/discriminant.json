@@ -370,7 +370,8 @@
           "block": "FAMILY+7",
           "shape": "[d,d]",
           "dtype": "F32",
-          "doc": "Pooled within-class covariance; empty when not stored."
+          "doc": "Pooled within-class covariance, when stored.",
+          "note": "2026-12-15 (audit of the first strict verify's schema edits): kept judged. The default 'svd' fit without store_covariance exports this block 1 x 0 and the read answers a (0, d) matrix, where scikit-learn has no covariance_ attribute (AttributeError): a product defect, listed; the doc stays the mirrored API's (it read '; empty when not stored' for one round, which hid it)"
         },
         {
           "name": "n_features_in_",
