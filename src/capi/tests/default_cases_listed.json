@@ -75,7 +75,6 @@
   "SelfOrganizingMap": "its default 10 x 10 grid exceeds the fixture's 12 rows ('xdim * ydim must not exceed n_samples' when the codes start from samples)",
   "FlowSOM": "its default 10 x 10 grid exceeds the fixture's 12 rows ('xdim * ydim must not exceed n_samples')",
   "IVFPQIndex": "its default pq_dim 4 is not within the fixture's 3 features ('pq_dim must be in [1, 3]')",
-  "MixedGLM": "its family defaults to None, read as Gaussian, which MixedGLM refuses ('family must be Binomial or Poisson (use MixedLM for a Gaussian response)', mixedmodels/mixedmodels_schema.mojo:199): a GLMM has no default family; the recipe names one",
   "TreeExplainer": "made without background data it is refused ('TreeExplainer requires background data for node covers', NotImplementedError): the recipe gives the data",
   "SmallByteLanguageModelTrainer": "its required parameters are a model laid out at the recipe's sizes (its d_model, layers and context, settings): at the default sizes the same parameters are refused ('Byte-LM parameters has an unexpected shape', the first replay); no parameters exist without sizes",
   "LanguageModelTrainer": "as SmallByteLanguageModelTrainer's: its required parameters are laid out at the recipe's sizes ('Byte-LM parameters has an unexpected shape' at the defaults)",
