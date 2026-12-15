@@ -2308,6 +2308,14 @@ def _from_x_cases(entry, f):
     expectations carry), then the others in file order."""
     params, required, specs = _function_specs(f)
     bf16_outputs = {o.get("name") for o in f.get("outputs") or [] if o.get("dtype") == "BF16"}
+    # (the fifth replay: an output whose items take each item's own dtype ("as_item": lowbit.pack's per-key fields, a
+    # BF16Weight's bits or an Int8Weight's codes) holds words the function case states as function_smoke compares
+    # them (raw words: 0x3F80 for bfloat16 1.0), which the member runner reads in the item's dtype ("w[0] = 1,
+    # expected 16256"); which dtype, the entry decides. The items are named by the call's own keys ("w", "b"), no
+    # declared output's name. Their values stay judged by the function case itself; the default case keeps the
+    # structure expectations only for them)
+    declared = {o.get("name") for o in f.get("outputs") or []}
+    as_item = any(o.get("dtype") == "as_item" for o in f.get("outputs") or [])
     first, out = [], []
     for c in entry.get("cases") or []:
         if c.get("refusal") or c.get("column", "any") not in ("any", "gpu"):
@@ -2316,7 +2324,8 @@ def _from_x_cases(entry, f):
         if any(a.get("dtype") not in DTYPES for a in arrays):
             continue
         call = {"function": entry["function"], "values": list(values), "arrays": [_member_array(a) for a in arrays]}
-        carried = [_member_expect(x, bf16_outputs) for x in c.get("expect") or []] if defaulted else []
+        carried = [_member_expect(x, bf16_outputs) for x in c.get("expect") or []
+                   if not (as_item and x.get("name") not in declared)] if defaulted else []
         source = str(c.get("source") or "a function case")
         verify = source if source.startswith("the core verify lane") else None
         candidate = ([call], carried, "the function case: %s" % source[:160], verify, c.get("column", "any"))
