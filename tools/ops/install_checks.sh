@@ -24,8 +24,11 @@
 #   cpp     a fresh CMake project: add_subdirectory(<checkout>/cpp), cpp/install_check/install_check.cpp
 #   julia   a fresh project environment: Pkg.develop(path = <checkout>/julia/Mojolearn.jl);
 #           julia/install_check/install_check.jl
-#   r       `R CMD build` of a copy of r/mojolearn, `R CMD INSTALL --library=<fresh>` of that tarball;
-#           r/install_check/install_check.R with that library
+#   r       `R CMD build` of a copy of r/mojolearn (its R/native_archives.R written from this release's archives by
+#           tools/ops/native_archive.py r), `R CMD check --as-cran` of that tarball with no library (zero ERROR and
+#           WARNING; every NOTE printed; 00check.log kept as logs/r-00check.log), `R CMD INSTALL --library=<fresh>`;
+#           r/install_check/install_check.R with that library and NO MOJOLEARN_* variable: it runs
+#           install_mojolearn(from = file://<the archives>) into a fresh user data directory (sha256 checked), then fits
 #   matlab  a copy of matlab/mojolearn, `build_mojolearn` there (GNU Octave; MATLAB where `matlab` is on the PATH);
 #           matlab/install_check/install_check.m
 #   lean    a fresh Lake package requiring mojolearn from <checkout>/lean; lean/install_check/Main.lean
@@ -39,7 +42,8 @@
 #           dist/macos and native/macos; tools/ops/verdict_table.py brew writes the row, the publish gate requires it).
 #           Anywhere else (the Linux release build, where the box runs as root and has no Homebrew) the unit is not
 #           run: its rc word is `elsewhere` and its SUMMARY line says "not on this machine", never green, never red
-# Every language but Python and brew takes the core library, its units and its runtime closure (MOJOLEARN_LIB_DIR =
+# Every language but Python, brew and R (whose package installs the archive itself, install_mojolearn(), as a user's
+# does) takes the core library, its units and its runtime closure (MOJOLEARN_LIB_DIR =
 # MOJOLEARN_RUNTIME_LIB_DIR) and the headers (MOJOLEARN_CAPI_DIR) from the release's NATIVE ARCHIVE (INSTALL_NATIVE:
 # the core wheel's library files byte for byte with the commit's headers, tools/ops/native_archive.py archive; unpacked
 # once), what a user of those languages downloads; the per-language packages the release does not build yet are
@@ -238,16 +242,51 @@ unit_julia() {
         && julia --project="$W/julia/env" "$TREE/julia/install_check/install_check.jl"
 }
 unit_r() {
-    from "a tarball R CMD build made here of the checkout's r/mojolearn (no released tarball), the release's native" \
-        "archive (library, header)"
-    need R Rscript cc || return 1
-    # the copy keeps the package's own directory name (R CMD build reads DESCRIPTION; configure and cleanup keep their
-    # modes, 100755 in git, through cp -R); built and installed outside the checkout
-    mkdir -p "$W/r/lib" "$W/r/pkg" && cp -R "$TREE/r/mojolearn" "$W/r/pkg/mojolearn" || return 1
-    ( cd "$W/r" && R CMD build --no-build-vignettes --no-manual "$W/r/pkg/mojolearn" ) || return 1
+    from "the source tarball R CMD build made here of the checkout's r/mojolearn (what CRAN and R-universe build: no" \
+        "library, no header), R CMD check --as-cran of it, then the library by install_mojolearn() from the release's" \
+        "core native archive, its sha256 checked against the package's record"
+    need R Rscript cc "$PY" || return 1
+    # the copy keeps the package's own directory name (R CMD build reads DESCRIPTION); built, checked and installed
+    # outside the checkout, with no MOJOLEARN_* variable: the package finds the library only through install_mojolearn()
+    mkdir -p "$W/r/lib" "$W/r/pkg" "$W/r/check" "$W/r/check-user" "$W/r/user" && cp -R "$TREE/r/mojolearn" "$W/r/pkg/mojolearn" \
+        || return 1
+    rm -f "$W/r/pkg/mojolearn/src/Makevars" "$W/r/pkg/mojolearn/src/"*.o "$W/r/pkg/mojolearn/src/"*.so
+    # the package's record of the release's archives (r/mojolearn/R/native_archives.R, committed at the release by
+    # docs/release/R.md), written into the copy from this release's NATIVE-SHA256SUMS, the archives' directory as its
+    # address
+    "$PY" "$TREE/tools/ops/native_archive.py" r --native "$NATIVE" --url-base "file://$NATIVE" \
+        --out "$W/r/pkg/mojolearn/R/native_archives.R" || return 1
+    local plain=(env -u MOJOLEARN_CAPI_DIR -u MOJOLEARN_LIB_DIR -u MOJOLEARN_RUNTIME_LIB_DIR -u MOJOLEARN_LIB_NAME)
+    ( cd "$W/r" && "${plain[@]}" R CMD build --no-build-vignettes --no-manual "$W/r/pkg/mojolearn" ) || return 1
     local tarball; tarball=$(ls "$W"/r/mojolearn_*.tar.gz 2> /dev/null | head -n 1)
     [ -n "$tarball" ] || { echo "INSTALL_CHECK error: R CMD build left no mojolearn_*.tar.gz"; return 1; }
-    R CMD INSTALL --library="$W/r/lib" "$tarball" && cd "$W/r" && R_LIBS="$W/r/lib" Rscript "$TREE/r/install_check/install_check.R"
+    echo "INSTALL_CHECK r tarball $(basename "$tarball") $(wc -c < "$tarball") bytes"
+    # R CMD check --as-cran of the TARBALL, as CRAN checks it: no library (an empty user data directory, no variable),
+    # no network (_R_CHECK_CRAN_INCOMING_REMOTE_=false), no PDF manual (no LaTeX on the box), the Suggests that are not
+    # installed here not forced; zero ERROR and zero WARNING, every NOTE printed
+    ( cd "$W/r/check" && "${plain[@]}" R_USER_DATA_DIR="$W/r/check-user" _R_CHECK_CRAN_INCOMING_REMOTE_=false \
+        _R_CHECK_FORCE_SUGGESTS_=false R CMD check --as-cran --no-manual "$tarball" ) > "$W/r/check.log" 2>&1
+    local rc=$? log="$W/r/check/mojolearn.Rcheck/00check.log" status ok=0
+    [ -f "$log" ] && cp "$log" "$RES/logs/r-00check.log"
+    status=$(grep -m 1 '^Status:' "$log" 2> /dev/null)
+    echo "INSTALL_CHECK r check rc $rc: ${status:-no Status line (the end of R CMD check's output below)}"
+    grep -n -A 12 '\.\.\. NOTE$' "$log" 2> /dev/null | head -n 300
+    # green: R CMD check exited 0 and its Status line ("OK", or NOTEs only) names no ERROR and no WARNING
+    if [ "$rc" = 0 ] && [ -n "$status" ]; then
+        case "$status" in *ERROR*|*WARNING*) ;; *) ok=1 ;; esac
+    fi
+    if [ "$ok" != 1 ]; then
+        echo "INSTALL_CHECK error: R CMD check --as-cran: ${status:-it did not finish}"
+        grep -n -B 2 -A 25 '\.\.\. \(ERROR\|WARNING\)$' "$log" 2> /dev/null | head -n 300
+        [ -f "$log" ] || tail -n 40 "$W/r/check.log"
+        return 1
+    fi
+    # the package installed from the tarball into a fresh library, still with no variable; the program installs the
+    # library itself (install_mojolearn(from = <the archives' directory>), sha256 checked) into a fresh user data
+    # directory, then fits and predicts
+    "${plain[@]}" R CMD INSTALL --library="$W/r/lib" "$tarball" || return 1
+    cd "$W/r" && "${plain[@]}" R_LIBS="$W/r/lib" R_USER_DATA_DIR="$W/r/user" MOJOLEARN_INSTALL_FROM="file://$NATIVE" \
+        Rscript "$TREE/r/install_check/install_check.R"
 }
 unit_matlab() {
     from "a copy of the checkout's matlab/mojolearn, its MEX built here (no toolbox file), the release's native" \
