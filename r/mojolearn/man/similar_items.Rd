@@ -6,13 +6,11 @@
 \description{The fitted model's similar_items (the Python method similar_items): the core runs the operation and gives its output.}
 \usage{
 similar_items(.model, ...)
-\method{similar_items}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
+\method{similar_items}{mojolearn_model}(.model, ...)
 }
 \arguments{
 \item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
-\item{X}{the data, one row per sample (NULL for a method without X).}
-\item{y}{the true targets or labels, where the method takes them.}
-\item{...}{the method's keywords, by name.}
+\item{...}{the method's arguments as the Python method takes them, by position or by name: the data X, one row per sample, and the true targets or labels y where the method takes them, then its keywords by name.}
 }
 \value{a vector, a matrix or one number, as the method's output; several outputs as a named list.}
 \examples{

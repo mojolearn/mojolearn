@@ -931,7 +931,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 672737254230052864
+comptime MOJO_API_SCHEMA_HASH = 56158369909862180
 
 
 trait MojolearnModel:
@@ -43803,6 +43803,39 @@ struct UnobservedComponents(MojolearnModel, Movable):
             fit_keys.append(String("disp"))
             fit_values.append(named_bool(disp.value()))
         self.member.fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
+
+    def predict(mut self, *, start: Optional[Int] = None, end: Optional[Int] = None, dynamic: Optional[Bool] = None, information_set: Optional[String] = None, signal_only: Optional[Bool] = None) raises -> NamedOutputs:
+        """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if start:
+            keys.append(String("start"))
+            values.append(named_int(start.value()))
+        if end:
+            keys.append(String("end"))
+            values.append(named_int(end.value()))
+        if dynamic:
+            keys.append(String("dynamic"))
+            values.append(named_bool(dynamic.value()))
+        if information_set:
+            keys.append(String("information_set"))
+            values.append(named_text(information_set.value()))
+        if signal_only:
+            keys.append(String("signal_only"))
+            values.append(named_bool(signal_only.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def forecast(mut self, *, steps: Optional[Int] = None, signal_only: Optional[Bool] = None) raises -> NamedOutputs:
+        """`forecast` (the Python method forecast): its outputs (forecast) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if steps:
+            keys.append(String("steps"))
+            values.append(named_int(steps.value()))
+        if signal_only:
+            keys.append(String("signal_only"))
+            values.append(named_bool(signal_only.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, 1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def params(self) raises -> List[Float32]:
         """The fitted variances per series, in the order of param_names ((n_params,) in Python for one series) (shape [s,k], F32)."""

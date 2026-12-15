@@ -6,13 +6,11 @@
 \description{The fitted model's segment_mean (the Python method segment_mean): the core runs the operation and gives its output.}
 \usage{
 segment_mean(.model, ...)
-\method{segment_mean}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
+\method{segment_mean}{mojolearn_model}(.model, ...)
 }
 \arguments{
 \item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
-\item{X}{the data, one row per sample (NULL for a method without X).}
-\item{y}{the true targets or labels, where the method takes them.}
-\item{...}{the method's keywords, by name.}
+\item{...}{the method's arguments as the Python method takes them, by position or by name: the data X, one row per sample, and the true targets or labels y where the method takes them, then its keywords by name.}
 }
 \value{a vector, a matrix or one number, as the method's output; several outputs as a named list.}
 \examples{

@@ -16995,9 +16995,11 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'fit'};
-s.method_info = cell(1, 1);
+s.method_names = {'fit', 'predict', 'forecast'};
+s.method_info = cell(1, 3);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'start_params', 'method', 'maxiter', 'disp', 'callback'}}, 'param_types', {{'array|None', 'str', 'int', 'bool', 'None'}}, 'positional', {{'start_params', 'method', 'maxiter', 'disp', 'callback'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'start', 'end', 'dynamic', 'information_set', 'signal_only'}}, 'param_types', {{'int|None', 'int|None', 'bool', 'str', 'bool'}}, 'positional', {{'start', 'end', 'dynamic', 'information_set', 'signal_only'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'steps', 'signal_only'}}, 'param_types', {{'int', 'bool'}}, 'positional', {{'steps', 'signal_only'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_KaplanMeierFitter()

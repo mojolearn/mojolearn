@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 444
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 672737254230052864LL
+#define MOJOLEARN_SCHEMA_HASH 56158369909862180LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -11315,6 +11315,8 @@
  *   device                     device                 construct default null
  * UnobservedComponents methods:
  *   fit                MOJOLEARN_OP_FIT (, *, start_params=null, *, method="nm", *, maxiter=500, *, disp=false, *, callback=null) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (, *, start=null, *, end=null, *, dynamic=false, *, information_set="predicted", *, signal_only=false) -> F32[s,h]
+ *   forecast           MOJOLEARN_OP_PREDICT query 1 (, *, steps=1, *, signal_only=false) -> F32[s,h]
  * UnobservedComponents attributes:
  *   params                 MOJOLEARN_BLOCK_FAMILY [s,k] F32
  *   param_names            MOJOLEARN_BLOCK_FAMILY+1 [k] text

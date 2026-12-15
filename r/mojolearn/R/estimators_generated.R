@@ -648,6 +648,8 @@
 # LEFT: RepeatedStratifiedKFold.get_n_splits: Python's positional keywords (groups) are given by name in R
 # LEFT: KalmanFilter.filter_information: Python's positional keywords (initial_information_vector, initial_information_matrix) are given by name in R
 # LEFT: UnobservedComponents.fit: Python's positional keywords (start_params, method, maxiter, disp, callback) are given by name in R
+# LEFT: UnobservedComponents.predict: Python's positional keywords (start, end, dynamic, information_set, signal_only) are given by name in R
+# LEFT: UnobservedComponents.forecast: Python's positional keywords (steps, signal_only) are given by name in R
 # LEFT: KaplanMeierFitter.fit: Python's positional keywords (event_observed, timeline, entry, label, alpha, ci_labels, weights) are given by name in R
 # LEFT: KaplanMeierFitter.fit_right_censoring: Python's positional keywords (event_observed, timeline, entry, label, alpha, ci_labels, weights) are given by name in R
 # LEFT: KaplanMeierFitter.predict: Python's positional keywords (interpolate) are given by name in R
@@ -716,7 +718,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "672737254230052864"
+.ml_schema_hash <- "56158369909862180"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -2019,7 +2021,7 @@
     methods = list(filter = list(output = "result", shape = NULL, query = 0L, call = "result"), loglikelihood = list(output = "result", shape = NULL, query = 2L, call = "result")),
     attributes = c()),
   UnobservedComponents = list(r_class = "mojolearn_unobserved_components", role = "forecaster", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "STATESPACE", result_r_class = "mojolearn_unobserved_components_results",
-    methods = list(fit = list(output = "self", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[s,h]", call = "result"), forecast = list(output = "rows", shape = "[s,h]", query = 1L, call = "result")),
     attributes = c("params", "param_names", "llf", "aic", "bic", "nobs_effective", "mle_retvals", "nobs", "smoothed_state", "smoothed_state_cov", "model"),
     selves = c("model")),
   KaplanMeierFitter = list(r_class = "mojolearn_kaplan_meier_fitter", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SURVIVAL",

@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 672737254230052864
+const schemaHash int64 = 56158369909862180
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -38046,6 +38046,17 @@ type UnobservedComponentsFitArgs struct {
 	Disp        Opt[bool]             `ml:"disp"`         // Accepted for statsmodels compatibility; nothing is printed. Default: False.
 	Callback    Opt[Value]            `ml:"callback"`     // A Python callable is not supported; anything but None raises TypeError. Default: None.
 }
+type UnobservedComponentsPredictArgs struct {
+	Start          Opt[int]    `ml:"start"`           // The first index to predict, from 0 to nobs; None is 0. Default: None.
+	End            Opt[int]    `ml:"end"`             // The last index to predict (included); past nobs - 1 the predictions are forecasts. None is nobs - 1. Default: None.
+	Dynamic        Opt[bool]   `ml:"dynamic"`         // Must be False: the predictions are one step ahead. Default: False.
+	InformationSet Opt[string] `ml:"information_set"` // 'predicted': each prediction is made from the state predicted before its observation. One of 'predicted'. Default: 'predicted'.
+	SignalOnly     Opt[bool]   `ml:"signal_only"`     // Accepted for statsmodels compatibility: the model has no observation intercept, so the values are the same. Default: False.
+}
+type UnobservedComponentsForecastArgs struct {
+	Steps      Opt[int]  `ml:"steps"`       // The number of steps past the sample to forecast, at least 1. Default: 1.
+	SignalOnly Opt[bool] `ml:"signal_only"` // Accepted for statsmodels compatibility: the model has no observation intercept, so the values are the same. Default: False.
+}
 
 func (e *UnobservedComponents) bind(m *Model) {
 	*e = UnobservedComponents{m, cloner[UnobservedComponents]{m}}
@@ -38064,6 +38075,20 @@ var unobservedComponentsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutpu
 func (e *UnobservedComponents) Fit(opts ...CallOption) error {
 	_, err := modelOf(e).fit(unobservedComponentsFitMethod, nil, nil, opts)
 	return err
+}
+
+var unobservedComponentsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[UnobservedComponentsPredictArgs]}
+
+// Predict returns the Python method predict: its outputs by name (predict), each read once from the core's RESULT. Its keyword options: Args(UnobservedComponentsPredictArgs{...}), or Arg(name, v) by name.
+func (e *UnobservedComponents) Predict(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(unobservedComponentsPredictMethod, nil, nil, opts)
+}
+
+var unobservedComponentsForecastMethod = &methodInfo{name: "forecast", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[UnobservedComponentsForecastArgs]}
+
+// Forecast returns the Python method forecast: its outputs by name (forecast), each read once from the core's RESULT. Its keyword options: Args(UnobservedComponentsForecastArgs{...}), or Arg(name, v) by name.
+func (e *UnobservedComponents) Forecast(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(unobservedComponentsForecastMethod, nil, nil, opts)
 }
 
 // Params returns the fitted attribute params: The fitted variances per series, in the order of param_names ((n_params,) in Python for one series).
@@ -38119,7 +38144,7 @@ func (e *UnobservedComponents) SmoothedStateCov() (*Matrix[float32], error) {
 // ModelAttr returns the fitted attribute model: The model that was fitted. The model itself.
 func (e *UnobservedComponents) ModelAttr() (Estimator, error) { return e, nil }
 
-var unobservedComponentsInfo = &estimatorInfo{name: "UnobservedComponents", params: paramsOf[UnobservedComponentsParams], wrap: wrapAs[UnobservedComponents], fit: unobservedComponentsFitMethod, methods: []*methodInfo{unobservedComponentsFitMethod}, attributes: []string{"params", "param_names", "llf", "aic", "bic", "nobs_effective", "mle_retvals", "nobs", "smoothed_state", "smoothed_state_cov", "model"}}
+var unobservedComponentsInfo = &estimatorInfo{name: "UnobservedComponents", params: paramsOf[UnobservedComponentsParams], wrap: wrapAs[UnobservedComponents], fit: unobservedComponentsFitMethod, methods: []*methodInfo{unobservedComponentsFitMethod, unobservedComponentsPredictMethod, unobservedComponentsForecastMethod}, attributes: []string{"params", "param_names", "llf", "aic", "bic", "nobs_effective", "mle_retvals", "nobs", "smoothed_state", "smoothed_state_cov", "model"}}
 
 // KaplanMeierFitter is Kaplan-Meier estimate of a survival function, with Greenwood's variance and a pointwise band (lifelines' KaplanMeierFitter).
 //

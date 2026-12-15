@@ -4,12 +4,11 @@
 \title{The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest}
 \description{The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.}
 \usage{
-digest(value = NULL, ...)
+digest(value, ...)
 }
 \arguments{
-\item{value}{an array (F32/F64/I32/I64).}
-\item{structure}{The value when it is not an array: ONE TREE of it (lane adapters-thin: every adapter's tree packer, with the leaf kinds BYTES, BIGINT, RECORD and OTHER; an ARRAY node is item k of `items`), made its structure text (N, T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;, d<n>;, r<hex>;, a<k>;, o<hex>;) by the core; a TEXT is that structure text itself (default NULL).}
-\item{...}{nothing positional: the parameters after it are given by name.}
+\item{value}{the value: a numeric array (F32/F64/I32/I64), or any other R value (a number, a text, a raw vector, NULL, a list of those, arrays inside it).}
+\item{...}{the function's other parameters, by name.}
 }
 \value{its outputs, by name.}
 \examples{

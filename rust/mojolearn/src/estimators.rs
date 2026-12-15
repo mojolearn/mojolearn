@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 672737254230052864;
+pub const SCHEMA_HASH: i64 = 56158369909862180;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -24729,11 +24729,17 @@ impl UnobservedComponentsBuilder {
 }
 
 static M_UNOBSERVEDCOMPONENTS__FIT: MethodCell = MethodCell::new(c"UnobservedComponents", c"fit");
+static M_UNOBSERVEDCOMPONENTS__PREDICT: MethodCell = MethodCell::new(c"UnobservedComponents", c"predict");
+static M_UNOBSERVEDCOMPONENTS__FORECAST: MethodCell = MethodCell::new(c"UnobservedComponents", c"forecast");
 
 impl UnobservedComponents {
     crate::runtime::members! {
         #[doc = " `fit` of the Python class: no input -> the estimator, fitted in place. `start_params`, `method`, `maxiter`, `disp`, `callback` by name in [`Options`]."] rw fit() -> () = fit_spec(M_UNOBSERVEDCOMPONENTS__FIT.get()?, View::none(), None, None);
         #[doc = " [`Self::fit`] with [`Options`]: the method's keywords, `start_params` by name, `method` by name, `maxiter` by name, `disp` by name, `callback` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `start_params` (array|None, default `None`): Starting variances (positive), in the order of param_names; None starts every variance at the variance of the first differences over the parameter count.\n - `method` (str, default `'nm'`): The optimizer: 'nm' (Nelder-Mead over the log variances).\n - `maxiter` (int, default `500`): The most Nelder-Mead iterations.\n - `disp` (bool, default `False`): Accepted for statsmodels compatibility; nothing is printed.\n - `callback` (None, default `None`): A Python callable is not supported; anything but None raises TypeError."] rw fit_with['a](options: &Options<'a>) -> () = fit_spec(M_UNOBSERVEDCOMPONENTS__FIT.get()?, View::none(), None, Some(options));
+        #[doc = " `predict` of the Python class: no input -> `F32[s,h]`. `start`, `end`, `dynamic`, `information_set`, `signal_only` by name in [`Options`]."] ro predict() -> Outputs = call_result(M_UNOBSERVEDCOMPONENTS__PREDICT.get()?, View::none(), None, None);
+        #[doc = " [`Self::predict`] with [`Options`]: the method's keywords, `start` by name, `end` by name, `dynamic` by name, `information_set` by name, `signal_only` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `start` (int|None, default `None`): The first index to predict, from 0 to nobs; None is 0.\n - `end` (int|None, default `None`): The last index to predict (included); past nobs - 1 the predictions are forecasts. None is nobs - 1.\n - `dynamic` (bool, default `False`): Must be False: the predictions are one step ahead.\n - `information_set` (str, default `'predicted'`): 'predicted': each prediction is made from the state predicted before its observation.\n - `signal_only` (bool, default `False`): Accepted for statsmodels compatibility: the model has no observation intercept, so the values are the same."] ro predict_with['a](options: &Options<'a>) -> Outputs = call_result(M_UNOBSERVEDCOMPONENTS__PREDICT.get()?, View::none(), None, Some(options));
+        #[doc = " `forecast` of the Python class: no input -> `F32[s,h]`. `steps`, `signal_only` by name in [`Options`]."] ro forecast() -> Outputs = call_result(M_UNOBSERVEDCOMPONENTS__FORECAST.get()?, View::none(), None, None);
+        #[doc = " [`Self::forecast`] with [`Options`]: the method's keywords, `steps` by name, `signal_only` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `steps` (int, default `1`): The number of steps past the sample to forecast, at least 1.\n - `signal_only` (bool, default `False`): Accepted for statsmodels compatibility: the model has no observation intercept, so the values are the same."] ro forecast_with['a](options: &Options<'a>) -> Outputs = call_result(M_UNOBSERVEDCOMPONENTS__FORECAST.get()?, View::none(), None, Some(options));
         #[doc = " The fitted variances per series, in the order of param_names ((n_params,) in Python for one series) (`[s,k]`, F32)."] ro params() -> Matrix<f32> = attribute_matrix(c"params");
         #[doc = " The names of the variances: sigma2.irregular, sigma2.level, sigma2.trend, sigma2.seasonal (those in the model) (`[k]`, text)."] ro param_names() -> Vec<String> = attribute_text(c"param_names");
         #[doc = " The exact diffuse log-likelihood at params, per series (a float in Python for one series) (`[s]`, F32)."] ro llf() -> Matrix<f32> = attribute_matrix(c"llf");

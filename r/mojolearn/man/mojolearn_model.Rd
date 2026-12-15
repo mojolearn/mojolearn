@@ -8,7 +8,7 @@
 \title{Methods of a mojolearn model}
 \description{predict() (a transformer's predict is its transform), transform(), coef() (as stats::coef of lm) and print() of any model.}
 \usage{
-\method{predict}{mojolearn_model}(object, newdata, ...)
+\method{predict}{mojolearn_model}(object, newdata = X, ..., X = NULL)
 \method{transform}{mojolearn_model}(`_data`, X = NULL, y = NULL, ...)
 \method{coef}{mojolearn_model}(object, ...)
 \method{print}{mojolearn_model}(x, ...)
@@ -17,7 +17,7 @@
 \item{object}{a fitted model.}
 \item{newdata}{the data to predict.}
 \item{_data}{a fitted transformer.}
-\item{X}{the data to transform.}
+\item{X}{transform: the data to transform; predict: the data to predict, by its Python name (the same as newdata).}
 \item{y}{a label transformer's labels (with X NULL).}
 \item{x}{a model.}
 \item{...}{predict and transform: the method's keywords, by name; coef and print: not used.}
