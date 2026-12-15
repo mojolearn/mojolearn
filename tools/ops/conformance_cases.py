@@ -315,7 +315,10 @@ V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "
             # a sparse array ("sparse": its parts and counts, wrong ones included, laid into the C descriptor), a
             # nested value (kind "tree": its nodes laid out as MOJOLEARN_VALUE_TREE), a block of output arrays
             # ("dsts": the call writes one dst per output, read back as the field "dsts")
-            "sparse", "tree", "dsts")
+            "sparse", "tree", "dsts",
+            # an expectation that the call answers the output at all (no dtype or rank to state: an output whose dtype
+            # or rank the call decides); member_cases_run.h's read of the field is the whole check
+            "answered")
 #: a sparse array's layout words (capi/mojolearn_core.h MOJOLEARN_SPARSE_CSR / _CSC / _COO)
 SPARSE_LAYOUTS = {"csr": 1, "csc": 2, "coo": 3}
 SPARSE_KEYS = {"layout", "rows", "cols", "nnz", "indptr", "indices", "data", "counts", "canonical"}
@@ -374,11 +377,11 @@ EXPECT_KEYS = {"of", "column", "values", "tolerance", "rtol", "abs", "text", "co
                "shape", "same_as", "differs_from", "finite", "range", "rows_sum", "monotone", "in_set", "note",
                # version 2
                "at", "row", "col", "apply", "bits", "nan", "absent", "count", "partition", "distinct", "not_in",
-               "less_than", "at_most", "ratio_to", "ratio"} | set(REF_KEYS)
+               "less_than", "at_most", "ratio_to", "ratio", "answered"} | set(REF_KEYS)
 EXPECT_CHECKS = ("values", "text", "contains", "not_contains", "dtype", "shape", "same_as", "differs_from", "finite",
                  "range", "rows_sum", "monotone", "in_set",
                  "bits", "nan", "absent", "count", "partition", "distinct", "not_in", "less_than", "at_most",
-                 "ratio_to")
+                 "ratio_to", "answered")
 #: a refusal's match: the exact text, its prefix, a substring, any refusal at all, or a refusal whose text LACKS a
 #: substring (csmoke-b M2's five)
 REFUSAL_KEYS = {"text", "prefix", "contains", "not_contains", "any", "column", "or_served"}
@@ -1187,6 +1190,12 @@ def _expect(case, items, outputs, call, positions=frozenset()):
             if x["finite"] is not True:
                 case.fail("an expectation's finite is true", call)
             n["finite"] = True
+        if "answered" in x:
+            # the output is answered (read by name; nothing else is stated about it)
+            if x["answered"] is not True:
+                case.fail("an expectation's answered is true", call)
+            n["answered"] = True
+            case.words.add("answered")
         if "range" in x:
             if not isinstance(x["range"], list) or len(x["range"]) != 2 or not all(_is_number_word(v) for v in x["range"]):
                 case.fail("an expectation's range is [lo, hi] (closed)", call)
