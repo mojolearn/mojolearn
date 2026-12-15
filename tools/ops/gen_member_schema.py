@@ -9975,7 +9975,17 @@ VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "
                              # doors-device-audit (B): a function lane equal to another lane of the run, and a
                              # function lane run inside a caller-held resident scope (core VerifyLane.same_as /
                              # .resident)
-                             "same_as", "resident"}
+                             "same_as", "resident",
+                             # 2026-12-15: the lane's EXPECTED ANSWER, the word an estimator lane of this file has
+                             # ("expect"), in the form a function's outputs take: a conformance case's `expect` list
+                             # ({"name": an output, "values" ("nan" / "inf" / "-inf" as text), "tolerance", "dtype",
+                             # "shape", "text", "contains"}), judged in the lane's one call by the same statements a
+                             # case-sourced function lane carries (tools/ops/gen_verify_table.py `expectation_lines`;
+                             # core/verify_run.mojo `_answer_check`). The estimator form's leading oracle cannot state
+                             # a NaN (`_leading_check`: a NaN never passes) nor name an output. "expect_source": where
+                             # the values come from (a definition worked by hand, never this library's output), read
+                             # by the expectations listing (`expectation_origin`)
+                             "expect", "expect_source"}
 
 
 def check_verify_lanes(estimators, functions=()):
@@ -10041,9 +10051,25 @@ def check_verify_lanes(estimators, functions=()):
                 problem("%s %s" % (path.name, name), "resident takes true (the lane runs inside a resident scope of "
                         "its thread)")
                 continue
+            expect = x.get("expect")
+            if expect is not None and (not isinstance(expect, list) or not expect or not all(
+                    isinstance(e, dict) and isinstance(e.get("name"), str) and e["name"] for e in expect)
+                    or not isinstance(x.get("expect_source"), str) or not x["expect_source"]
+                    or x.get("expect_refusal")):
+                problem("%s %s" % (path.name, name), "expect is a list of a conformance case's expectations "
+                        "({\"name\": an output, \"values\", \"tolerance\", ...}) with its expect_source (where the "
+                        "values come from), on a lane that expects no refusal")
+                continue
+            if expect is None and "expect_source" in x:
+                problem("%s %s" % (path.name, name), "expect_source states where an expect list comes from: "
+                        "give the expect list")
+                continue
             function_lanes.append({"name": name, "function": x["function"], "values": list(x.get("values", [])),
                                    "arrays": list(x.get("arrays", [])), "verify": dict(x.get("verify") or {}),
                                    "expect_refusal": str(x.get("expect_refusal") or "")})
+            if expect is not None:
+                function_lanes[-1]["expect"] = [dict(e) for e in expect]
+                function_lanes[-1]["expect_source"] = x["expect_source"]
             if tv is not None:
                 function_lanes[-1]["tamper_value"] = str(tv)
             if "same_as" in x:

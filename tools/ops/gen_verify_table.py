@@ -2456,11 +2456,16 @@ def verify_function_lanes(conformance, manifest, references):
             lines += function_value_lines(v, name)
         for a in entry.get("arrays", []):
             lines.append(array_line("lane", "arrays", a, name))
+        if entry.get("expect"):
+            # 2026-12-15: THE EXPECTED ANSWER of a function lane of these files (tools/ops/gen_member_schema.py
+            # VERIFY_FUNCTION_LANE_KEYS "expect"): a conformance case's expectation list, written by the statements a
+            # case-sourced function lane carries (`expectation_lines` above), judged in the lane's one call
+            lines += expectation_lines(entry["expect"], name)
         lanes.append({"name": name, "kind": 1, "key": "function:" + name,
                       "expected": references.get("function:" + name, ""),
                       "gpu_only": "cpu" not in m.get("devices", ["cpu"]), "fixture": 0, "fit_form": 0,
                       "before_fit": False, "lines": lines, "function": path, "same_as": entry.get("same_as", ""),
-                      "src": entry, "own": path})
+                      "src": entry, "own": path, "expect_source": entry.get("expect_source", "")})
     return lanes
 
 
