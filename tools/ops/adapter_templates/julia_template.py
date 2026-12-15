@@ -1897,6 +1897,7 @@ def render(manifest, conformance, function_conformance=None):
     """The Julia package's generated files. `function_conformance`: conformance.cases' X records as
     gen_adapters.py hands it over (its cases inline); None renders no function case. The manifest is read once, by
     plan.build_plans; everything below renders plans."""
+    plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     plans = plan.build_plans(manifest, conformance, function_conformance)
     files = {PKG + "/src/constants_generated.jl": constants_jl(plans),
              PKG + "/src/estimators_generated.jl": estimators_jl(plans),

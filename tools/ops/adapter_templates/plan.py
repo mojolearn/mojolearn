@@ -1589,6 +1589,34 @@ def constant_plan(c):
     })
 
 
+#: THE CORE'S FACTS every adapter writes from the manifest (tools/ops/gen_member_schema.py writes each one): the vendor
+#: words, the operation codes, the operations that change no state, the 32-bit integer names; with a verify table, the
+#: verify test's argument name and the lane word of every test. A manifest without one is a broken manifest: every
+#: language's `render` refuses it here, in words naming the fact (agent task w281), never a default of a template's own
+MANIFEST_FACTS = {"vendor_codes": dict, "op_codes": dict, "ops_keep_state": list, "int32_names": list}
+VERIFY_FACTS = {"verify_test": str, "verify_all": int}
+
+
+def manifest_facts_check(manifest):
+    """Refuse (ValueError) a manifest that lacks one of MANIFEST_FACTS (and VERIFY_FACTS when it has a verify table)
+    or holds one of the wrong form, or whose ops_keep_state names an operation op_codes does not. Called once by
+    each language's `render` before it reads the manifest."""
+    wanted = dict(MANIFEST_FACTS)
+    if manifest.get("verify_report"):
+        wanted.update(VERIFY_FACTS)
+    missing = sorted(k for k in wanted if k not in manifest)
+    if missing:
+        raise ValueError("the manifest lacks the core's facts %s: it is not one tools/ops/gen_member_schema.py wrote "
+                         "(regenerate capi/mojolearn_api.json)" % ", ".join(missing))
+    for key, form in sorted(wanted.items()):
+        value = manifest[key]
+        if not isinstance(value, form) or (form is int and isinstance(value, bool)):
+            raise ValueError("the manifest's %s is a %s, not a %s" % (key, type(value).__name__, form.__name__))
+    unknown = sorted(set(manifest["ops_keep_state"]) - set(manifest["op_codes"]))
+    if unknown:
+        raise ValueError("the manifest's ops_keep_state names operations op_codes does not: %s" % ", ".join(unknown))
+
+
 def build_plans(manifest, conformance=None, function_conformance=None):
     """THE PLANS of a manifest (module note): {"estimators", "functions", "constants": [plans in manifest order],
     "words": the core's words and versions, "verify": the verify tables or None, "conformance",

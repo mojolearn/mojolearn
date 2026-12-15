@@ -3855,6 +3855,7 @@ def forms_typed_py(plans):
 def render(manifest, conformance, function_conformance=None):
     """The six files (thin-core audit: no generated conformance case file; the tests read the shared
     src/capi/tests/conformance.cases). The manifest is read once (plan.build_plans); everything below renders plans."""
+    plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     plans = plan.build_plans(manifest, conformance, function_conformance)
     return {MOD + "/_generated_adapters.py": adapters_py(manifest),
             MOD + "/_generated_constants.py": constants_py(plans),

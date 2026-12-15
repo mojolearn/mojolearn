@@ -1434,6 +1434,7 @@ def forms_typed_file(plans, estimators, functions):
 def render(manifest, conformance, function_conformance=None):
     """{repo-relative path: text} of every MATLAB file the manifest gives (module note): the manifest is read once, by
     plan.build_plans; everything below renders plans."""
+    plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     plans = plan.build_plans(manifest, conformance, function_conformance)
     estimators, functions, constants, folders, left = offer_all(plans)
     out = {ROOT + "tests/run_stub_forms_typed.m": forms_typed_file(plans, estimators, functions)}

@@ -2938,6 +2938,7 @@ def render(manifest, conformance, function_conformance=None):
     """The five files (the four of the crate and the forms test's typed entries). `function_conformance` is
     conformance.cases' X records, handed over by tools/ops/gen_adapters.py, read by plan.build_plans only. The manifest
     is read once (plan.build_plans); everything below renders plans."""
+    plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     plans = plan.build_plans(manifest, conformance, function_conformance)
     FORMS["functions"].clear()
     FORMS["estimators"].clear()

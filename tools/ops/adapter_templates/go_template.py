@@ -3053,6 +3053,7 @@ def forms_typed_go(plans):
 def render(manifest, conformance, function_conformance=None):
     """The Go files; `function_conformance` is conformance.cases' X records, handed over by gen_adapters.py
     (lane P3-W1B: its cases inline; this template reads no file itself)."""
+    plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     # the manifest is read once (plan.build_plans); everything below renders plans
     plans = plan.build_plans(manifest, conformance, function_conformance)
     FORMS["functions"].clear()

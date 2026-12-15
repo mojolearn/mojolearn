@@ -1780,6 +1780,7 @@ def forms_typed_lean(plans, estimators, functions):
 def render(manifest, conformance, function_conformance=None):
     """The Lean package's generated files (repo-relative path -> text). `function_conformance` is not read: the Lean
     tests call the functions they check by their generated names."""
+    plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     plans = plan.build_plans(manifest, conformance, function_conformance)   # the manifest is read once
     estimators, left = lean_offered(plans)
     classes = [e for e in estimators if not e.get("named_ctor")]

@@ -2006,6 +2006,7 @@ def forms_typed_r(plans):
 
 def render(manifest, conformance, function_conformance=None):
     # `function_conformance` (lane P3-W1B): conformance.cases' X records, handed over by gen_adapters.py to the plan
+    plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     # the manifest is read once (plan.build_plans); everything below renders plans
     plans = plan.build_plans(manifest, conformance, function_conformance)
     # (no generated case helpers: the R adapter replays no conformance case; its test is the forms test)

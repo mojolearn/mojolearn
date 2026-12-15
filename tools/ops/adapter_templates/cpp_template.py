@@ -3097,6 +3097,7 @@ def render(manifest, conformance, function_conformance=None):
     # only plan.build_plans (lane thin2-g1: cpp/tests/conformance.cpp reads the cases from src/capi/tests/conformance.cases).
     # One table of names per C++ scope, shared by the three headers (a function and a constant of one module meet in
     # one namespace); namespace mojolearn starts with the runtime's names
+    plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     top = {n: "the name %s, which the generated code uses" % n for n in SCOPE_RESERVED}
     top.update({n: "the runtime's %s" % n for n in RUNTIME_NAMES})
     scopes = {"mojolearn": top}

@@ -2359,6 +2359,7 @@ def forms_typed_mojo(plans):
 def render(manifest, conformance, function_conformance=None):
     # `function_conformance` (lane P3-W1B): the X records of capi/tests/conformance.cases, handed over by
     # gen_adapters.py (read by the plans only; its cases are replayed from the one case file by the C program)
+    plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     # the manifest is read once (plan.build_plans); everything below renders plans
     plans = plan.build_plans(manifest, conformance, function_conformance)
     FORMS["estimators"].clear()
