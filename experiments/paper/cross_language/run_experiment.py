@@ -247,8 +247,9 @@ def octave_or_matlab(ctx, code):
     return (["octave", "--no-gui", "--quiet", "--eval", code] if ctx.octave else ["matlab", "-batch", code])
 
 
-# Each entry: (version command, build steps, run command). A build step is (argv, cwd, env) or a Python callable that
-# prepares files; the run command is a function of (ctx, algo, out_dir) -> (argv, cwd, env).
+# Per language: build_<lang>(ctx) gives its build steps, each (argv, cwd, env) or a Python callable that prepares files
+# in the scratch directory; run_cmd(ctx, lang, algo, out_dir) gives one combination's (argv, cwd, env); version_cmd
+# names the toolchain.
 
 
 def build_c(ctx):
@@ -706,8 +707,10 @@ def main(argv=None):
     if not permitted(args):
         print(REFUSAL)
         return 2
-    if not args.library or not Path(args.library).is_file():
-        print("run_experiment: --library must name the release's CPU core library file; nothing was run.")
+    if not args.library or not Path(args.library).is_file() or not re.fullmatch(r"lib.+\.(so|dylib)",
+                                                                                  Path(args.library).name):
+        print("run_experiment: --library must name the release's CPU core library file (lib<name>.so or "
+              "lib<name>.dylib); nothing was run.")
         return 2
     if sys.byteorder != "little":
         print("run_experiment: the programs read and write little-endian bytes as they are; this host is big-endian.")
