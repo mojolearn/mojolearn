@@ -1236,7 +1236,7 @@ them for you.
   view, or the address as an `Int`, and build the pointer in a local `var` at the launch site.
 - An `import` sits at module scope or directly in a function body (also directly under that function's
   `comptime if`), never nested deeper: inside an `if`, `elif`, `else` or a loop the parser refuses it with
-  "'import' statements must be at module or function scope" and stops reading the file (2026-12-15:
+  "'import' statements must be at module or function scope" and the whole file fails to parse (2026-12-15:
   `src/capi/split/unit_nntrain.mojo` failed to parse on CPU job cpc1-0002). Hoist the import to the function's top
   or to the module.
 - Code behind an opt-in define is still parsed and type-checked in the default build. An arm's compile error breaks
