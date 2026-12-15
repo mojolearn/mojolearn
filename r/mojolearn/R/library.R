@@ -20,6 +20,15 @@
 # (ml_bind). When none is found, every call refuses with ONE sentence saying how to get it (or, on a platform the
 # release builds no library for, saying so); mojolearn_available() is FALSE. Nothing here writes outside the R
 # session's temporary directory except install_mojolearn(), which asks first in an interactive session.
+#
+# dyn.load's defaults (local = TRUE, now = TRUE: RTLD_LOCAL | RTLD_NOW) are the flags every adapter uses for these
+# libraries (python_capi/mojolearn_capi/_runtime.py `_MODE`): the core's functions are reached only through the
+# addresses handed to the glue, and a GPU library finds its CPU sibling and the runtime by its own run path, not
+# through global symbols. NOTHING IS UNLOADED when the namespace is unloaded (no .onUnload): the Mojo runtime keeps
+# worker threads running inside its library, so dyn.unload of it (or of the core it serves) could pull code from
+# under a running thread, and the glue's finalizers (models still referenced from R) call the core through the
+# table at the next garbage collection. A namespace loaded again reuses the open libraries (dyn.load of a loaded path
+# returns the same handle) and binds the table again.
 
 .ml_lib <- new.env(parent = emptyenv())
 
@@ -152,12 +161,15 @@
   .ml_lib$bound
 }
 
-# R CMD check (--as-cran sets _R_CHECK_LIMIT_CORES_) allows a package at most two threads at once: the library's host
-# thread ceiling, MOJOLEARN_CPU_THREADS (read once per process, at the core's first split), is set to 2 before the
-# library is opened, unless the user set it. Elsewhere nothing is changed.
+# R CMD check allows a package at most two threads at once: the library's host thread ceiling, MOJOLEARN_CPU_THREADS
+# (read once per process, at the core's first split; every host split of the core goes through it,
+# src/core/host_parallel.mojo), is set to 2 before the library is opened, unless the user set it. R CMD check is seen
+# by _R_CHECK_LIMIT_CORES_ (set by --as-cran) or _R_CHECK_PACKAGE_NAME_ (set by every R CMD check for the processes
+# that run the examples and tests). Elsewhere nothing is changed.
 .ml_limit_check_threads <- function() {
   limit <- Sys.getenv("_R_CHECK_LIMIT_CORES_")
-  if (nzchar(limit) && !identical(tolower(limit), "false") && !nzchar(Sys.getenv("MOJOLEARN_CPU_THREADS"))) {
+  checking <- (nzchar(limit) && !identical(tolower(limit), "false")) || nzchar(Sys.getenv("_R_CHECK_PACKAGE_NAME_"))
+  if (checking && !nzchar(Sys.getenv("MOJOLEARN_CPU_THREADS"))) {
     Sys.setenv(MOJOLEARN_CPU_THREADS = "2")
   }
 }
