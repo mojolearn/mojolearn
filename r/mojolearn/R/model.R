@@ -1549,20 +1549,17 @@ is_live <- function(model) {
   out
 }
 
-# THE KEY SEGMENTS (lane adopt-r-matlab; core-forms AUDIT ADDENDA, capi/mojolearn_core.h beside
-# MOJOLEARN_NESTING_MAPPING): a dotted path's segments, each a segment the core wrote from a CALLER'S KEY decoded in the
-# header's order: a whole-segment mark ("%T" TRUE, "%F" FALSE, "%N" None: R's names "TRUE", "FALSE", "NULL"), then "%r"
-# (a float key: Python's repr), "%i" (a negative int key), "%s" (a text that is empty or all digits), then "%2E" -> "."
-# and "%25" -> "%". A segment of digits alone stays as it is (an int key, or a list item's position). Names the core
-# writes itself hold neither "." nor "%": a path without "%" is split and nothing else (one grepl per path).
+# THE KEY SEGMENTS (capi/mojolearn_core.h beside MOJOLEARN_NESTING_MAPPING): a dotted path's segments, each decoded BY
+# THE CORE (mojolearn_result_key, through the glue's ml_keys: one .Call per path): the key's text, an int key's digits,
+# a float key's repr; a bool key R's "TRUE" / "FALSE" and None R's "NULL" (R's names for them, by the key's value kind).
 .ml_segments <- function(path) {
-  parts <- strsplit(path, ".", fixed = TRUE)[[1L]]
-  if (!grepl("%", path, fixed = TRUE)) return(parts)
-  vapply(parts, function(s) {
-    if (s %in% c("%T", "%F", "%N")) return(c("%T" = "TRUE", "%F" = "FALSE", "%N" = "NULL")[[s]])
-    if (startsWith(s, "%r") || startsWith(s, "%i") || startsWith(s, "%s")) s <- substring(s, 3L)
-    gsub("%25", "%", gsub("%2E", ".", s, fixed = TRUE), fixed = TRUE)
-  }, character(1), USE.NAMES = FALSE)
+  keys <- .Call(C_ml_keys, strsplit(path, ".", fixed = TRUE)[[1L]])
+  kind <- attr(keys, "kind")
+  attr(keys, "kind") <- NULL
+  logical_key <- kind == .ml_value_kinds[["bool"]]
+  keys[logical_key] <- toupper(keys[logical_key])
+  keys[kind == .ml_value_kinds[["None"]]] <- "NULL"
+  keys
 }
 
 # AN INTEGER ANSWER BY ITS SCHEMA RANGE (Andrew, 2026-12-14: "Preserve exact integer semantics. Put the intended
