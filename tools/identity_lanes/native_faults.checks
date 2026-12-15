@@ -1110,12 +1110,12 @@ checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_lm_lcg_step.
 # challenge run's tamper amount); names: verify_challenge, verify_compare (its challenge lines). Caught by
 # verify_commands_check test_challenge_bump. C smoke: none
 checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_challenge_bump.patch
-# faults-verify-oracle-atol: core/verify_run.mojo:2205 `_leading_check` (was `_expect_check`) compares exclusively
+# faults-verify-oracle-atol: core/verify_run.mojo:2215 `_leading_check` (was `_expect_check`) compares exclusively
 # (both columns: every lane with an analytic oracle reads its answer WRONG); names: mojolearn_verify_run's graph. /
 # distributed. / partitioned. lanes, verify_graph, verify_distributed_program, verify_partitioned_program. Caught by
 # verify_commands_check test_oracle. C smoke: capi/tests/smoke_verify.h (its lanes with an oracle read answer WRONG)
 checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_oracle_atol.patch
-# faults-verify-answer-bits (2026-12-14): core/verify_run.mojo:2166 `_same_value` compares a tolerance-0 expectation by
+# faults-verify-answer-bits (2026-12-14): core/verify_run.mojo:2176 `_same_value` compares a tolerance-0 expectation by
 # value, not by its float64 bits (both columns: -0.0 passes for 0.0); names: every verify test whose case states a value
 # at tolerance 0. Caught by verify_commands_check test_answer_values. C smoke: capi/tests/smoke_verify.h does not catch
 # it unless an answer is -0.0 against a stated 0.0

@@ -1,7 +1,7 @@
 diff --git a/core/verify_run.mojo b/core/verify_run.mojo
 --- a/core/verify_run.mojo
 +++ b/core/verify_run.mojo
-@@ -2202,7 +2202,7 @@ def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]) raises:
+@@ -2212,7 +2212,7 @@ def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]) raises:
                  want = _moved(want, tol)
              # lane verify-in-core round 3 (sub-lane P3; sub-lane C3's ask): an oracle may state -inf / inf (an exact
              # match: inf - inf is NaN), and a NaN answer never passes (NaN > atol was False: it passed)
