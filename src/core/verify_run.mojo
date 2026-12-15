@@ -252,8 +252,10 @@ from std.math import isinf, isnan
 from core.verify_types import (
     VERIFY_ANSWER_NONE, VERIFY_ANSWER_CORRECT, VERIFY_ANSWER_WRONG, VERIFY_ANSWER_UNJUDGED, VERIFY_EXPECT_VALUES,
     VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE, VERIFY_EXPECT_SHAPE,
+    VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET,
 )
 from core.result_store import result_copy
+from core.result_array import RESULT_NOTICES, RESULT_NOTICE_CATEGORIES  # `_one_public`: a member case's "" output
 from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_DATETIME_NS, MEMBER_DATETIME, MEMBER_TIMEDELTA
 
 comptime _WORDS = "mojolearn core verify: "
@@ -805,13 +807,17 @@ def _result_states(method: SchemaMethod, fields: List[ResultArray]) -> List[Int]
 
 
 def _call_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixture, tamper: Bool,
-                 held: List[Int]) raises -> String:
+                 held: List[Int], judge: Bool, mut judged: VerifyJudged) raises -> String:
     """The lane's ONE method call (lane VERIFY-COVER) on its state `handle`, THROUGH mojolearn_member_call_named as a
     caller makes it with no output buffers and a RESULT asked (every output sized and kept by the core under its name;
     the method's query in the flags), on what the lane's call reads of its fixture (nothing, X, or X and y); its
     digest the RESULT's, read through mojolearn_result_digest under "<class>.<method>" (a call that made a STATE: that
     state's member digest; `digest_make`: that make's). `tamper`: the first word of X is changed (the caller checked
-    the call reads X)."""
+    the call reads X).
+    THE ANSWER (`judge`: the lane's run is not an input tamper): a lane whose digest is this call's RESULT judges the
+    expectations its joined member case states for this call (tools/ops/gen_verify_table.py `member_join`) against
+    the RESULT's fields read in place before it is freed (`_judge_result`: the bytes the digest reads; no copy, no
+    second call, no download), into `judged`."""
     ref e = schema_estimator_ref(index)[]
     var m = schema_method_find(e, lane.call_method)
     if m < 0:
@@ -920,6 +926,10 @@ def _call_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixtur
             if lane.batch:
                 # lane verify-in-core: the old `batch` part
                 _batch_check(handle, family, index, m, lane, fx, _result_fields(result))
+            if judge and len(lane.expect_names) > 0:
+                # THE ANSWER: the RESULT's fields in place, before the digest reads the same bytes (a RESULT 0: the
+                # call kept nothing, so no output it states exists)
+                _judge_result(lane, List[ResultArray](), result, judged)
             if result != 0:
                 digest = verify_c_result_digest(result, name)  # as a caller digests the call's RESULT
             else:
@@ -1041,7 +1051,7 @@ def _fixture_fit_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: Verif
         return _calls_digest(lane, handle, held, tamper and not tampered, not tamper, judged)
     if not calls:
         return verify_c_digest(_family_of(handle), handle)
-    return _call_digest(handle, index, lane, fx, tamper and not tampered, held)
+    return _call_digest(handle, index, lane, fx, tamper and not tampered, held, not tamper, judged)
 
 
 def _set_params(handle: Int, lane: VerifyLane) raises:
@@ -2179,6 +2189,66 @@ def _same_value(got: Float64, want: Float64, tol: Float64) -> Bool:
     return abs(got - want) <= tol
 
 
+def _member_check(lane: VerifyLane, e: Int, at: Int, f: ResultArray, got: List[Float64], label: String) raises:
+    """Expectation `e`'s member-case check (VERIFY_EXPECT_FINITE / _RANGE / _ROWS_SUM / _IN_SET; its stated values from
+    `expect_values[at]`) against `got`, field `f`'s elements as float64, by capi/tests/member_cases_run.h `mc_expect`'s
+    rule (no selection, rtol 0: the generator carries no other). Refused in words naming the element. One pass over
+    the field's elements; once per such expectation of a judged call."""
+    var form = lane.expect_forms[e]
+    var tol = lane.expect_tolerances[e]
+    if (form & VERIFY_EXPECT_FINITE) != 0:
+        for i in range(len(got)):  # small-loop(one judged field's elements: the fixture's dozen rows)
+            if isnan(got[i]) or isinf(got[i]):
+                raise Error(label + "[" + String(i) + "] is " + String(got[i]) + ", which is not finite")
+    elif (form & VERIFY_EXPECT_RANGE) != 0:
+        var lo = lane.expect_values[at]
+        var hi = lane.expect_values[at + 1]
+        for i in range(len(got)):  # small-loop(one judged field's elements)
+            if not (got[i] >= lo and got[i] <= hi):
+                raise Error(label + "[" + String(i) + "] is " + String(got[i]) + ", outside [" + String(lo) + ", "
+                    + String(hi) + "]")
+    elif (form & VERIFY_EXPECT_ROWS_SUM) != 0:
+        var want = lane.expect_values[at]
+        # (mc_expect: a rank-2 field's rows; any other field is one row)
+        var rows = f.extent(0) if f.rank == 2 and len(got) == f.count() else 1
+        var cols = len(got) // rows if rows > 0 and len(got) > 0 else 0
+        for r in range(rows):  # small-loop(one judged field's rows)
+            var total = Float64(0.0)
+            for j in range(cols):  # small-loop(one row's elements)
+                total += got[r * cols + j]
+            if not (abs(total - want) <= tol):
+                raise Error(label + " row " + String(r) + " sums to " + String(total) + ", its case states "
+                    + String(want) + " (tolerance " + String(tol) + ")")
+    elif (form & VERIFY_EXPECT_IN_SET) != 0:
+        var n = lane.expect_counts[e]
+        for i in range(len(got)):  # small-loop(one judged field's elements)
+            var found = False
+            for p in range(n):  # small-loop(the stated set: a few values)
+                if _same_value(got[i], lane.expect_values[at + p], tol):
+                    found = True
+                    break
+            if not found:
+                raise Error(label + "[" + String(i) + "] is " + String(got[i]) + ", in none of the " + String(n)
+                    + " values its case states")
+
+
+def _one_public(fields: List[ResultArray]) -> Int:
+    """The index of a call's ONE public field (a name that does not start with '@' and is not a notice field), as a
+    member case's expectation of "" reads it (capi/tests/member_cases_run.h `mc_read_quiet`: its one output); -1 when
+    the call answers none or several. A scan of the call's few fields."""
+    var found = -1
+    for q in range(len(fields)):  # small-loop(the RESULT's fields: a handful)
+        var bytes = fields[q].name.as_bytes()
+        if len(bytes) == 0 or bytes[0] == UInt8(64):  # '@': a form field
+            continue
+        if fields[q].name == RESULT_NOTICES or fields[q].name == RESULT_NOTICE_CATEGORIES:
+            continue
+        if found >= 0:
+            return -1
+        found = q
+    return found
+
+
 def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]) raises:
     """THE OLD ORACLE's form (VERIFY_EXPECT_LEADING, name ""; lane core-verify-commands): the first numeric field of
     the digested call's RESULT (float32, float64, int32 or int64; row-major), its leading values equal to the stated
@@ -2238,17 +2308,15 @@ def _expectation_check(lane: VerifyLane, e: Int, at: Int, at_extent: Int, f: Res
             raise Error(label + " has dtype " + String(f.dtype) + ", its case states " + String(want_dtype))
     if (form & VERIFY_EXPECT_SHAPE) != 0:
         var want_rank = lane.expect_ranks[e]
-        if move and want_rank == 0:
-            want_rank = 1
+        if move:
+            want_rank += 1  # a rank this field does not have (the extents below are then never read)
             move = False
         if f.rank != want_rank:
             raise Error(label + " has rank " + String(f.rank) + ", its case states " + String(want_rank))
         for a in range(want_rank):  # small-loop(the field's axes: at most 8)
             var want_extent = lane.expect_extents[at_extent + a]
-            if move and a == 0:
-                want_extent += 1
-                move = False
-            if f.extent(a) != want_extent:
+            # (an extent stated -1 is any extent: the member cases' "shape_any", capi/tests/member_cases_run.h)
+            if want_extent >= 0 and f.extent(a) != want_extent:
                 raise Error(label + " has extent " + String(f.extent(a)) + " on axis " + String(a)
                     + ", its case states " + String(want_extent))
     if (form & (VERIFY_EXPECT_TEXT | VERIFY_EXPECT_CONTAINS)) != 0:
@@ -2265,11 +2333,15 @@ def _expectation_check(lane: VerifyLane, e: Int, at: Int, at_extent: Int, f: Res
         elif _field_text(f, True).find(want_text) < 0:
             raise Error(label + " lacks the text '" + _short(want_text) + "': '" + _short(_field_text(f, True)) + "'")
         return
-    if (form & VERIFY_EXPECT_VALUES) == 0:
-        return
+    var checks = VERIFY_EXPECT_FINITE | VERIFY_EXPECT_RANGE | VERIFY_EXPECT_ROWS_SUM | VERIFY_EXPECT_IN_SET
+    if (form & (VERIFY_EXPECT_VALUES | checks)) == 0:
+        return  # (a dtype, a shape, or "answered": the field exists by name)
     var n = lane.expect_counts[e]
     var tol = lane.expect_tolerances[e]
     var got = _field_f64(f)
+    if (form & VERIFY_EXPECT_VALUES) == 0:
+        _member_check(lane, e, at, f, got, label)
+        return
     var want_count = n
     if move and n == 0:
         want_count = 1  # an empty output stated: moved to one element
@@ -2289,29 +2361,42 @@ def _answer_check(lane: VerifyLane, scalars: List[ResultArray], fields: List[Res
     """Every expectation of `lane` against one call's outputs: its visible scalars (`scalars`, rank-0 float64 fields
     by name: `_function_c`) and its RESULT's fields (`fields`), each by name (the old oracle's "": the first numeric
     field of `fields`, `_leading_check`). The first that does not hold is raised in its words; a name the call does
-    not answer is raised too. One pass over a few stated values per judged call."""
+    not answer is raised too. A member case's "" (a joined estimator lane: VERIFY_EXPECT_LEADING not set) is the
+    call's one public field (`_one_public`). Under the answer tamper, a first expectation that states no value, text,
+    dtype or shape (finite, range, rows_sum, in_set, answered) is moved by its NAME (one byte no output name holds), so
+    the lane reads WRONG. One pass over a few stated values per judged call."""
     var at = 0
     var at_extent = 0
+    var stated = (VERIFY_EXPECT_VALUES | VERIFY_EXPECT_TEXT | VERIFY_EXPECT_CONTAINS | VERIFY_EXPECT_DTYPE
+                  | VERIFY_EXPECT_SHAPE)
     for e in range(len(lane.expect_names)):  # small-loop(the lane's expectations: a few)
-        ref name = lane.expect_names[e]
-        if (lane.expect_forms[e] & VERIFY_EXPECT_LEADING) != 0:
+        var form = lane.expect_forms[e]
+        if (form & VERIFY_EXPECT_LEADING) != 0:
             _leading_check(lane, e, at, fields)
         else:
+            var name = lane.expect_names[e].copy()
+            if lane.tamper_answer and e == 0 and (form & stated) == 0:
+                name += chr(1)
             var found = False
-            for q in range(len(scalars)):  # small-loop(the call's visible scalars: a few)
+            if name.byte_length() == 0:
+                var one = _one_public(fields)
+                if one >= 0:
+                    _expectation_check(lane, e, at, at_extent, fields[one], False)
+                    found = True
+            for q in range(len(scalars) if not found else 0):  # small-loop(the call's visible scalars: a few)
                 if scalars[q].name == name:
                     _expectation_check(lane, e, at, at_extent, scalars[q], True)
                     found = True
                     break
             if not found:
                 for q in range(len(fields)):  # small-loop(the RESULT's fields: a handful)
-                    if fields[q].name == name and name != _PRESENT_FIELD:
+                    if name.byte_length() > 0 and fields[q].name == name and name != _PRESENT_FIELD:
                         _expectation_check(lane, e, at, at_extent, fields[q], False)
                         found = True
                         break
             if not found:
                 raise Error("ValueError: " + _WORDS + lane.name + ": its call answers no output named '" + name
-                    + "', which its case states")
+                    + "' (or no one output for ''), which its case states")
         at += lane.expect_counts[e]
         if lane.expect_ranks[e] > 0:
             at_extent += lane.expect_ranks[e]

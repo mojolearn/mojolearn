@@ -28,7 +28,7 @@ from core.result_store import ResultArray, RESULT_DTYPE_TEXT
 from core.verify_types import VerifyLane, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION
 from core.verify_types import (
     VERIFY_EXPECT_VALUES, VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE,
-    VERIFY_EXPECT_SHAPE,
+    VERIFY_EXPECT_SHAPE, VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET,
 )
 # the expected answer of a verify test (2026-12-14: core/verify_run.mojo `_answer_check`, which replaced the oracle's
 # `_expect_check`)
@@ -269,6 +269,58 @@ def test_answer_text_shape_tamper() raises:
     _expect(values_first, String("y"), VERIFY_EXPECT_VALUES, y, 0.0, String(""), -1, none)
     values_first.tamper_answer = True
     require(_wrong(values_first, scalars, fields).find("'y'[0]") >= 0, "the answer tamper did not move a value")
+
+
+def test_answer_member_checks() raises:
+    # a joined estimator lane's member-case checks (capi/tests/member_cases_run.h `mc_expect`, stated by rule): an
+    # expectation of "" reads the call's one public field (a form field "@..." is not one); a shape extent -1 is any
+    # extent; finite, range [lo, hi], rows_sum (a rank-2 field's rows) within the tolerance, in_set; and the answer
+    # tamper of a first expectation that states no value (finite) moves its name, so a right answer reads wrong
+    var proba: List[Float32] = [0.25, 0.75, 0.5, 0.5]
+    var data = List[UInt8](length=16, fill=UInt8(0))
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(proba.unsafe_ptr()))
+    for i in range(16):
+        data[i] = src[i]
+    _ = len(proba)
+    var fields = List[ResultArray]()
+    fields.append(_text_field(String("@form"), String("x")))
+    fields.append(ResultArray(String("predict_proba"), MEMBER_F32, 2, 2, 2, data^))  # a 2 x 2 matrix
+    var lane = VerifyLane(String("GaussianNB"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    var none = List[Int]()
+    var no_values = List[Float64]()
+    _expect(lane, String(""), VERIFY_EXPECT_FINITE, no_values, 0.0, String(""), -1, none)
+    var any_rows: List[Int] = [-1, 2]
+    _expect(lane, String(""), VERIFY_EXPECT_SHAPE | VERIFY_EXPECT_DTYPE, no_values, 0.0, String(""), MEMBER_F32,
+            any_rows)
+    var unit: List[Float64] = [0.0, 1.0]
+    _expect(lane, String(""), VERIFY_EXPECT_RANGE, unit, 0.0, String(""), -1, none)
+    var one: List[Float64] = [1.0]
+    _expect(lane, String(""), VERIFY_EXPECT_ROWS_SUM, one, 1e-6, String(""), -1, none)
+    var quarters: List[Float64] = [0.25, 0.5, 0.75]
+    _expect(lane, String(""), VERIFY_EXPECT_IN_SET, quarters, 0.0, String(""), -1, none)
+    var scalars = List[ResultArray]()
+    require(_wrong(lane, scalars, fields) == "", "a right answer was refused: " + _wrong(lane, scalars, fields))
+    lane.expect_values[1] = 0.6  # the range [0, 0.6]: 0.75 is outside
+    require(_wrong(lane, scalars, fields).find("outside [0.0, 0.6]") >= 0, "an element outside its range passed")
+    lane.expect_values[1] = 1.0
+    lane.expect_values[2] = 0.9  # each row sums to 1, not 0.9
+    require(_wrong(lane, scalars, fields).find("row 0 sums to 1.0") >= 0, "a row sum off its tolerance passed")
+    lane.expect_values[2] = 1.0
+    lane.expect_values[5] = 0.7  # {0.25, 0.5, 0.7}: 0.75 is in none
+    require(_wrong(lane, scalars, fields).find("in none of the 3 values") >= 0, "an element outside its set passed")
+    lane.expect_values[5] = 0.75
+    lane.expect_extents[1] = 3
+    require(_wrong(lane, scalars, fields).find("has extent 2 on axis 1") >= 0, "a stated extent that differs passed")
+    lane.expect_extents[1] = 2
+    lane.tamper_answer = True
+    require(_wrong(lane, scalars, fields).find("answers no output named") >= 0,
+            "the answer tamper left a right answer right (finite first: its name moved)")
+    lane.tamper_answer = False
+    var two_public = List[ResultArray]()
+    two_public.append(_f32_field(String("a"), proba))
+    two_public.append(_f32_field(String("b"), proba))
+    require(_wrong(lane, scalars, two_public).find("no one output for ''") >= 0,
+            "an expectation of '' read a call that answers two outputs")
 
 
 def test_show_paths_record() raises:
