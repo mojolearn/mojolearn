@@ -27,7 +27,8 @@
 //! RUN TIME. The core library's directory and the runtime's are written as rpaths into this package's own tests and
 //! examples. Cargo passes a build script's link arguments to its OWN package's targets only, never to a program that
 //! depends on the crate, and stable Rust has no other way for a library to give a program an rpath. So the two
-//! directories go on as `links` metadata (DEP_MOJOLEARN_CORE_LIB_DIR, DEP_MOJOLEARN_CORE_RUNTIME_LIB_DIR), which the
+//! directories go on as `links` metadata (DEP_MOJOLEARN_CORE_LIB_DIR, DEP_MOJOLEARN_CORE_RUNTIME_LIB_DIR when it is
+//! another directory), which the
 //! `mojolearn` crate passes on to its dependents (DEP_MOJOLEARN_LIB_DIR, DEP_MOJOLEARN_RUNTIME_LIB_DIR): a program's
 //! three-line build.rs writes them as its rpaths (rust/install_check/build.rs, the mojolearn README "Building").
 //!
@@ -161,7 +162,11 @@ fn main() {
     if runtime_dir != lib_dir {
         println!("cargo:rustc-link-arg=-Wl,-rpath,{}", runtime_dir.display());
     }
-    // for the crates that depend on this one directly (`links`): DEP_MOJOLEARN_CORE_LIB_DIR and _RUNTIME_LIB_DIR
+    // for the crates that depend on this one directly (`links`): DEP_MOJOLEARN_CORE_LIB_DIR, and
+    // DEP_MOJOLEARN_CORE_RUNTIME_LIB_DIR only when it is another directory (the archive and the formula keep the runtime
+    // beside the library), so no program is linked with the same rpath twice (as this package's own link lines above)
     println!("cargo:lib_dir={}", lib_dir.display());
-    println!("cargo:runtime_lib_dir={}", runtime_dir.display());
+    if runtime_dir != lib_dir {
+        println!("cargo:runtime_lib_dir={}", runtime_dir.display());
+    }
 }

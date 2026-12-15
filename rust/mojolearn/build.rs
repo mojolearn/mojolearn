@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The run-time search paths of the core library and the Mojo runtime (libmojolearn_core loads
 //! @rpath/libKGENCompilerRTShared and @rpath/libAsyncRTMojoBindings, resolved against the loading image's rpaths), as
-//! the R package's Makevars writes them. mojolearn-sys found both (DEP_MOJOLEARN_CORE_LIB_DIR,
-//! DEP_MOJOLEARN_CORE_RUNTIME_LIB_DIR: its build.rs says where it looks). Nothing is generated here.
+//! the R package's Makevars writes them. mojolearn-sys found both (DEP_MOJOLEARN_CORE_LIB_DIR, and
+//! DEP_MOJOLEARN_CORE_RUNTIME_LIB_DIR only when the runtime is in another directory: its build.rs says where it looks).
+//! Nothing is generated here.
 //!
 //! - This crate's own tests and examples get them as rpaths.
 //! - A PROGRAM that depends on this crate cannot get them from here: cargo applies a build script's link arguments to
