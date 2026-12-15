@@ -671,7 +671,7 @@ def result_key_name(name: String) raises -> String:
                                             Int(length.unsafe_ptr())))
             decoded += text_of(buf, Int(length[0]))
         start = i + 1
-    _ = len(name)  # (its bytes were read through their address: named again, AGENTS.md part 6)
+    _ = name.byte_length()  # (its bytes were read through their address: named again, AGENTS.md part 6)
     return decoded^
 
 

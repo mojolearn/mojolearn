@@ -312,7 +312,10 @@ def test_x_form_info():
     mex = (ROOT / "matlab" / "mojolearn" / "private" / "mojolearn_mex.c").read_text()
     # lane behind-c-b (E2): one ask, mojolearn_member_call_form with the call's own arguments
     assert "ml_member_call_form(family, state, op, flags, x->data, x->rows, x->cols, x->dtype, yv, ny," in mex
-    assert "X(member_call_form)" in mex and "X(member_output_form_x)" not in mex
+    # 2026-12-15: the gateway's entry list is generated into mojolearn_mex_words.h from the calls the file makes
+    words = (ROOT / "matlab" / "mojolearn" / "private" / "mojolearn_mex_words.h").read_text()
+    assert "X(member_call_form)" in words and "X(member_output_form_x)" not in words
+    assert "X(member_output_form_x)" not in mex
     assert "int by_x = in.x.data != NULL && (in.x.dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;" in mex
     assert "int to_dst = (by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7])) && !ML_COMPLEX_FORM(form);" in mex
     model = (ROOT / PKG / "Model.m").read_text()

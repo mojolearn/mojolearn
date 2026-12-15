@@ -592,7 +592,9 @@ def test_every_r_call_of_the_checkout_matches_the_glue_on_disk():
     # caller (bfc610efe3); the template, the glue on disk and src/init.c changed together. 37 (2026-12-14): ml_verify_lane
     # (mojolearn_verify(tamper, test) names one verify test: mojolearn_verify_find, 1afdd4cbad). 40 (2026-12-15, CRAN
     # preparation): ml_core_symbols, ml_bind and ml_select, which R/library.R calls to open the library at load
-    assert len(found) == 40
+    # 41 (2026-12-15): ml_keys, the one key decoder of the core (mojolearn_result_key) that replaced R's own
+    assert len(found) == 41
+    assert "ml_keys" in {n for n, _ in found}
     assert ("ml_verify_lane", 1) in found
     assert {("ml_core_symbols", 0), ("ml_bind", 2), ("ml_select", 3)} <= set(found)
     assert not {"ml_get_param", "ml_attribute_items", "ml_state_class", "ml_text_protocol"} & {n for n, _ in found}
