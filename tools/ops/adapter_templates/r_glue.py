@@ -194,9 +194,9 @@ def c_code(text):
     return "".join(out)
 
 
-def api_header(data, manifest, head=API_HEAD, functions=False):
+def api_header(data, manifest, opening=API_HEAD, functions=False):
     """r/mojolearn/src/mojolearn_core_api.h: the core header's items but its functions, rendered by
-    gen_core_header.render, its estimators include replaced by MOJOLEARN_SCHEMA_HASH. HEAD is the file's own opening
+    gen_core_header.render, its estimators include replaced by MOJOLEARN_SCHEMA_HASH. OPENING is the file's own opening
     comment (it ends with its closing mark). FUNCTIONS keeps the function declarations too: the Lean 4 package's
     lean/c/mojolearn_core.h (adapter_templates/lean_template.py), whose C file resolves each entry into a pointer typed
     by the header's own prototype. One renderer of a package's copy of the core header, for both."""
@@ -219,11 +219,12 @@ def api_header(data, manifest, head=API_HEAD, functions=False):
     # The core header's opening comment goes on after its GENERATED lines (" *" lines up to its own closing mark):
     # this file's head then stays open and that comment closes it. Closing the head first left those lines outside
     # any comment (the first R CMD check: "a type specifier is required for all declarations").
-    head_text = head
+    head_text = opening
     if body and body[0].lstrip().startswith("*"):
-        if not head.endswith(" */"):
-            raise ValueError("r_glue: the header's head (API_HEAD or the caller's) no longer ends with its closing mark")
-        head_text = head[:-len(" */")]
+        if not opening.endswith(" */"):
+            raise ValueError("r_glue: the header's opening comment (API_HEAD or the caller's) no longer ends with its "
+                             "closing mark")
+        head_text = opening[:-len(" */")]
     return head_text + "\n" + "\n".join(body)
 
 

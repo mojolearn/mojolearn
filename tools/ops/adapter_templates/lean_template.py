@@ -1836,4 +1836,4 @@ def core_header(manifest):
     declarations) as tools/ops/gen_core_header.py renders src/capi/mojolearn_core.h, its estimators include replaced by
     the manifest's MOJOLEARN_SCHEMA_HASH: r_glue.api_header, the one renderer of a package's copy of the core header."""
     data = json.loads((r_glue.REPO / r_glue.CORE_HEADER_DATA).read_text(encoding="utf-8"))
-    return r_glue.api_header(data, manifest, head=CORE_HEAD, functions=True)
+    return r_glue.api_header(data, manifest, opening=CORE_HEAD, functions=True)
