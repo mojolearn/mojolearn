@@ -101,7 +101,7 @@
 #endif
 
 /* THE CORE'S FUNCTIONS, THROUGH ONE TABLE (tools/ops/adapter_templates/r_glue.py, from
- * src/capi/mojolearn_core_capi.mojo's C blocks: the 52 functions this file calls). The package links no Mojolearn
+ * src/capi/mojolearn_core_capi.mojo's C blocks: the 53 functions this file calls). The package links no Mojolearn
  * library: R/library.R opens it at load (dyn.load) and hands every function's address to ml_bind ONCE; each call
  * below goes through its pointer (the macros at the end of this block), as a call into a linked library goes
  * through its PLT slot: no lookup per call. Until then every pointer is its ABSENT stand-in: it returns 2
@@ -158,6 +158,7 @@ typedef int64_t (*ml_fn_mojolearn_result_read)(int64_t result, int64_t *form, in
 typedef int64_t (*ml_fn_mojolearn_estimator_present_read)(int64_t state, const char *name, int64_t *result, int64_t *form, int64_t *words, int64_t n_fields, char *names, int64_t names_cap);
 typedef int64_t (*ml_fn_mojolearn_estimator_get_params_read)(int64_t state, int64_t deep, int64_t *result, int64_t *form, int64_t *words, int64_t n_fields, char *names, int64_t names_cap);
 typedef int64_t (*ml_fn_mojolearn_result_notice)(int64_t result, int64_t index, int64_t *category, char *buf, int64_t cap, int64_t *length);
+typedef int64_t (*ml_fn_mojolearn_result_key)(const char *segment, int64_t length, int64_t *kind, int64_t *integer, char *buf, int64_t cap, int64_t *len);
 typedef int64_t (*ml_fn_mojolearn_result_free)(int64_t result);
 typedef int64_t (*ml_fn_mojolearn_verify_find)(const char *name, int64_t *lane);
 typedef int64_t (*ml_fn_mojolearn_verify_run)(int64_t lane, int64_t flags, int64_t *result);
@@ -650,6 +651,16 @@ static int64_t ml_absent_mojolearn_result_notice(int64_t result, int64_t index, 
     (void)length;
     return 2;
 }
+static int64_t ml_absent_mojolearn_result_key(const char *segment, int64_t length, int64_t *kind, int64_t *integer, char *buf, int64_t cap, int64_t *len) {
+    (void)segment;
+    (void)length;
+    (void)kind;
+    (void)integer;
+    (void)buf;
+    (void)cap;
+    (void)len;
+    return 2;
+}
 static int64_t ml_absent_mojolearn_result_free(int64_t result) {
     (void)result;
     return 2;
@@ -728,6 +739,7 @@ static struct {
     ml_fn_mojolearn_estimator_present_read mojolearn_estimator_present_read;
     ml_fn_mojolearn_estimator_get_params_read mojolearn_estimator_get_params_read;
     ml_fn_mojolearn_result_notice mojolearn_result_notice;
+    ml_fn_mojolearn_result_key mojolearn_result_key;
     ml_fn_mojolearn_result_free mojolearn_result_free;
     ml_fn_mojolearn_verify_find mojolearn_verify_find;
     ml_fn_mojolearn_verify_run mojolearn_verify_run;
@@ -781,6 +793,7 @@ static struct {
     ml_absent_mojolearn_estimator_present_read,
     ml_absent_mojolearn_estimator_get_params_read,
     ml_absent_mojolearn_result_notice,
+    ml_absent_mojolearn_result_key,
     ml_absent_mojolearn_result_free,
     ml_absent_mojolearn_verify_find,
     ml_absent_mojolearn_verify_run,
@@ -788,7 +801,7 @@ static struct {
     ml_absent_mojolearn_estimator_set_attribute
 };
 
-#define ML_CORE_COUNT 52
+#define ML_CORE_COUNT 53
 static const char *const ml_core_names[ML_CORE_COUNT] = {
     "mojolearn_core_abi_version",
     "mojolearn_core_schema_hash",
@@ -837,6 +850,7 @@ static const char *const ml_core_names[ML_CORE_COUNT] = {
     "mojolearn_estimator_present_read",
     "mojolearn_estimator_get_params_read",
     "mojolearn_result_notice",
+    "mojolearn_result_key",
     "mojolearn_result_free",
     "mojolearn_verify_find",
     "mojolearn_verify_run",
@@ -894,11 +908,12 @@ static void ml_core_set(int i, DL_FUNC f) {
         case 44: ml_core.mojolearn_estimator_present_read = (ml_fn_mojolearn_estimator_present_read)f; break;
         case 45: ml_core.mojolearn_estimator_get_params_read = (ml_fn_mojolearn_estimator_get_params_read)f; break;
         case 46: ml_core.mojolearn_result_notice = (ml_fn_mojolearn_result_notice)f; break;
-        case 47: ml_core.mojolearn_result_free = (ml_fn_mojolearn_result_free)f; break;
-        case 48: ml_core.mojolearn_verify_find = (ml_fn_mojolearn_verify_find)f; break;
-        case 49: ml_core.mojolearn_verify_run = (ml_fn_mojolearn_verify_run)f; break;
-        case 50: ml_core.mojolearn_verify_coverage = (ml_fn_mojolearn_verify_coverage)f; break;
-        case 51: ml_core.mojolearn_estimator_set_attribute = (ml_fn_mojolearn_estimator_set_attribute)f; break;
+        case 47: ml_core.mojolearn_result_key = (ml_fn_mojolearn_result_key)f; break;
+        case 48: ml_core.mojolearn_result_free = (ml_fn_mojolearn_result_free)f; break;
+        case 49: ml_core.mojolearn_verify_find = (ml_fn_mojolearn_verify_find)f; break;
+        case 50: ml_core.mojolearn_verify_run = (ml_fn_mojolearn_verify_run)f; break;
+        case 51: ml_core.mojolearn_verify_coverage = (ml_fn_mojolearn_verify_coverage)f; break;
+        case 52: ml_core.mojolearn_estimator_set_attribute = (ml_fn_mojolearn_estimator_set_attribute)f; break;
         default: break;
     }
 }
@@ -952,6 +967,7 @@ static void ml_core_reset(void) {
     ml_core.mojolearn_estimator_present_read = ml_absent_mojolearn_estimator_present_read;
     ml_core.mojolearn_estimator_get_params_read = ml_absent_mojolearn_estimator_get_params_read;
     ml_core.mojolearn_result_notice = ml_absent_mojolearn_result_notice;
+    ml_core.mojolearn_result_key = ml_absent_mojolearn_result_key;
     ml_core.mojolearn_result_free = ml_absent_mojolearn_result_free;
     ml_core.mojolearn_verify_find = ml_absent_mojolearn_verify_find;
     ml_core.mojolearn_verify_run = ml_absent_mojolearn_verify_run;
@@ -1007,6 +1023,7 @@ static void ml_core_reset(void) {
 #define mojolearn_estimator_present_read (*ml_core.mojolearn_estimator_present_read)
 #define mojolearn_estimator_get_params_read (*ml_core.mojolearn_estimator_get_params_read)
 #define mojolearn_result_notice (*ml_core.mojolearn_result_notice)
+#define mojolearn_result_key (*ml_core.mojolearn_result_key)
 #define mojolearn_result_free (*ml_core.mojolearn_result_free)
 #define mojolearn_verify_find (*ml_core.mojolearn_verify_find)
 #define mojolearn_verify_run (*ml_core.mojolearn_verify_run)
@@ -4838,6 +4855,34 @@ SEXP ml_model_format(SEXP bytes) {
     ML_TEXT_READ(rc, buf, len, 0, mojolearn_model_format(b, (int64_t)XLENGTH(bytes), ML_TB, ML_TC, &len));
     if (rc != 0) ml_raise_core("model_format", rc);
     return Rf_ScalarString(Rf_mkCharLenCE(buf, (int)len, CE_UTF8));
+}
+
+/* THE KEY SEGMENTS decoded by the core (mojolearn_result_key), one call per segment over its bytes in place: the keys'
+ * texts ("True" / "False" / "None" for a mark), the attribute "kind" their value kinds (MOJOLEARN_VALUE_*). A segment
+ * the decoding leaves as it is keeps its own CHARSXP (no copy); any other is read once more into R's transient memory. */
+SEXP ml_keys(SEXP segments) {
+    if (TYPEOF(segments) != STRSXP) Rf_error("mojolearn: the path segments are a character vector");
+    R_xlen_t n = XLENGTH(segments);
+    SEXP out = PROTECT(Rf_allocVector(STRSXP, n));
+    SEXP kinds = PROTECT(Rf_allocVector(INTSXP, n));
+    for (R_xlen_t k = 0; k < n; k++) {  /* driver-loop: over one path's segments */
+        SEXP s = STRING_ELT(segments, k);
+        int64_t len = (int64_t)LENGTH(s), kind = 0, got = 0;
+        int64_t rc = mojolearn_result_key(CHAR(s), len, &kind, NULL, NULL, 0, &got);
+        if (rc != 0) ml_raise_core("result_key", rc);
+        INTEGER(kinds)[k] = (int)kind;
+        if (got == len) {
+            SET_STRING_ELT(out, k, s);
+            continue;
+        }
+        char *buf = R_alloc((size_t)got + 1, 1);
+        rc = mojolearn_result_key(CHAR(s), len, NULL, NULL, buf, got + 1, &got);
+        if (rc != 0) ml_raise_core("result_key", rc);
+        SET_STRING_ELT(out, k, Rf_mkCharLenCE(buf, (int)got, CE_UTF8));
+    }
+    Rf_setAttrib(out, Rf_install("kind"), kinds);
+    UNPROTECT(2);
+    return out;
 }
 
 /* c(features, outputs, classes) of a fitted state (mojolearn_member_shape). */

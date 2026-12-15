@@ -6,7 +6,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 737682797619961259
+const SCHEMA_HASH = 306342125170394278
 const _ABI_VERSION = 15
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072,)
@@ -22,6 +22,9 @@ const _PACKAGE_VERSION = "0.9.1"
 # of the model they are called on (its ops_keep_state): the runtime's tables are these
 const _VENDOR_WORDS = Dict{Int64,Symbol}(0 => :cpu, 1 => :metal, 2 => :cuda, 3 => :hip)
 const _PLAIN_OPS = (Int64(4), Int64(5), Int64(6), Int64(7), Int64(9), Int64(10), Int64(12), Int64(13), Int64(64))
+# the Python warning class of each notice category code 1, 2, ... (the manifest's notice_categories, read
+# from the core's own lines; :Warning where it names none)
+const _NOTICE_CATEGORIES = (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning, :DataConversionWarning, :DeprecationWarning, :ComplexWarning, :NumericProfileSpeedWarning, :FitFailedWarning,)
 
 """The public module `Astro` of the Mojolearn core (Python's `mojolearn.astro`): its functions and constants."""
 module Astro

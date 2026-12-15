@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 737682797619961259
+const schemaHash int64 = 306342125170394278
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -33,6 +33,30 @@ func opKeepsState(op int64) bool {
 		return true
 	}
 	return false
+}
+
+// categoryName is a notice category's Python warning class (the manifest's notice_categories, read by
+// tools/ops/gen_member_schema.py from the core's own lines); "Warning" for a code it does not name.
+func categoryName(category int64) string {
+	switch category {
+	case 1:
+		return "UserWarning"
+	case 2:
+		return "RuntimeWarning"
+	case 3:
+		return "UndefinedMetricWarning"
+	case 4:
+		return "DataConversionWarning"
+	case 5:
+		return "DeprecationWarning"
+	case 6:
+		return "ComplexWarning"
+	case 7:
+		return "NumericProfileSpeedWarning"
+	case 8:
+		return "FitFailedWarning"
+	}
+	return "Warning"
 }
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).

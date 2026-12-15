@@ -1406,7 +1406,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 444;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 737682797619961259;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 306342125170394278;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -7813,6 +7813,15 @@ extern "C" {
     /// refused. It reads the RESULT's fields "notices" (TEXT, one value per warning) and "notice_categories" (int64); no
     /// other field may carry those names. category, length may be NULL. A read: any thread (RESULT HANDLES).
     pub fn mojolearn_result_notice(result: i64, index: i64, category: *mut i64, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
+    /// THE KEY A PATH SEGMENT ENCODES (THE KEY SEGMENTS, beside MOJOLEARN_NESTING_MAPPING), decoded by the core for every
+    /// adapter: the `length` bytes at `segment` (one segment of a RESULT field's dotted name, or a SHARED_TABLE key) as
+    /// *kind (MOJOLEARN_VALUE_TEXT, _INT, _FLOAT, _BOOL, _NONE), *integer (an int key's value, a bool key's 1 or 0, else 0)
+    /// and the key's text into buf by the text buffer protocol (*len first, always; buf NULL asks the length; a buffer too
+    /// short for the text and its NUL refused, nothing written to it): a text key its text, an int key its digits, a float
+    /// key Python's repr, a bool key "True" / "False", None "None". The text never exceeds length + 3 bytes, so a buffer of
+    /// length + 4 always holds it; a segment with no '%' that is not all digits is a text key whose text is the segment
+    /// itself (*len == length). kind, integer, len may be NULL. Reads the segment in place, allocates nothing: any thread.
+    pub fn mojolearn_result_key(segment: *const c_char, length: i64, kind: *mut i64, integer: *mut i64, buf: *mut c_char, cap: i64, len: *mut i64) -> i64;
     /// Free a result; 0 and a result already freed are nothing to free (a freed handle is refused by every read).
     pub fn mojolearn_result_free(result: i64) -> i64;
     /// ABI 12: THE DIGEST OF A RESULT (core/member_digest.mojo `result_digest_hex`): 64 lowercase hex digits over the RESULT's

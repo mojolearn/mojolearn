@@ -38,6 +38,22 @@ inline bool op_keeps_state(std::int64_t op) noexcept {
     }
 }
 
+/// A notice category's Python warning class (the manifest's notice_categories, read from the core's own
+/// lines); "Warning" for a code it does not name.
+inline const char *category_word(std::int64_t code) noexcept {
+    switch (code) {
+        case 1: return "UserWarning";
+        case 2: return "RuntimeWarning";
+        case 3: return "UndefinedMetricWarning";
+        case 4: return "DataConversionWarning";
+        case 5: return "DeprecationWarning";
+        case 6: return "ComplexWarning";
+        case 7: return "NumericProfileSpeedWarning";
+        case 8: return "FitFailedWarning";
+        default: return "Warning";
+    }
+}
+
 } // namespace generated
 } // namespace mojolearn
 
