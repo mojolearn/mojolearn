@@ -811,3 +811,11 @@ def test_the_library_claims_from_its_first_second_and_reads_the_keys_steps_facts
     monkeypatch.setattr(us, "checkout_keys", lambda *a, **k: walks.append(1) or us.Keys("host", "identical", build,
                                                                                         seams, []))
     assert tiers.cmd_lib(args) == 0 and walks == [1] and len(runs) == 1
+
+
+def test_the_box_job_hands_the_keys_steps_library_facts_to_lib():
+    # one file, written by the keys step and read by unit lib-cpu (tools/ops/cpu_box_checks_job.sh)
+    job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
+    assert '--lib-facts-out "$EV/lib-facts.json"' in job and '--lib-facts "$EV/lib-facts.json"' in job
+    vt = (ROOT / "tools/ops/verdict_table.py").read_text()
+    assert '"--lib-facts-out"' in vt and "CT.write_lib_facts(" in vt and "seams_out=seams" in vt
