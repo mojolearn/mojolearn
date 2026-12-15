@@ -672,6 +672,12 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block >= MEMBER_BLOCK_FAMILY and block < MEMBER_BLOCK_FAMILY + DA_BLOCKS:
         var index = block - MEMBER_BLOCK_FAMILY
+        if len(slot[].blocks[index]) == 0 and block == DA_BLOCK_COV and slot[].kind() == DA_KIND_LDA and (
+                call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+            # covariance_ of an 'svd' fit without store_covariance does not exist (scikit-learn's AttributeError); it
+            # was answered as an empty block, read as a (0, d) matrix. By name only: the state walk keeps the empty
+            # block. One compare for every other export
+            raise Error("AttributeError: 'LinearDiscriminantAnalysis' object has no attribute 'covariance_'")
         if len(slot[].blocks[index]) == 0:
             call[].dst = MemberMatrix(0, 0, 0)
         else:

@@ -370,7 +370,7 @@
           "block": "FAMILY+7",
           "shape": "[d,d]",
           "dtype": "F32",
-          "doc": "Pooled within-class covariance; empty when not stored."
+          "doc": "Pooled within-class covariance (absent after an 'svd' fit without store_covariance)."
         },
         {
           "name": "n_features_in_",
