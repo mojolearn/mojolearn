@@ -4577,6 +4577,31 @@ def _own_case_dir(raw, name):
             f["name"] = name + "__" + f["name"]
 
 
+def _per_member_refs(e, base, m, call):
+    """`estimators_ = value` of a bag (python_property_setter "estimators_"): one fitted estimator per member, as
+    scikit-learn's estimators_ holds n_estimators of them (ensemble/ensemble_member.mojo `_set_bag_estimators`
+    refuses another count: three of ten would answer probabilities summing to 0.3). A verify lane's list, made for its
+    own n_estimators (identity.api.BaggingClassifier.set_estimators: three trees for a bag of three), is given
+    cyclically up to the case's n_estimators (its construction's value, else the class default: 10), so the default
+    construction's case sets ten fitted trees, not three. 2026-12-15 audit (replaces the recipe that moved the default
+    case onto the lane's three-member bag). In place; nothing else is touched."""
+    if m.get("python_property_setter") != "estimators_":
+        return
+    params = {p.get("name"): p for p in e.get("params") or [] if isinstance(p, dict)}
+    if "n_estimators" not in params:
+        return
+    count = params["n_estimators"].get("default")
+    for c in base.get("construct") or []:
+        if isinstance(c, dict) and c.get("param") == "n_estimators" and _is_int(c.get("value")):
+            count = c["value"]
+    if not _is_int(count) or count < 1:
+        return
+    for v in call.get("values") or []:
+        refs = v.get("refs") if isinstance(v, dict) else None
+        if isinstance(refs, list) and refs and len(refs) < count and not v.get("names"):
+            v["refs"] = [refs[i % len(refs)] for i in range(count)]
+
+
 def _made_state_call_at(v, method):
     """The index of the first call of `method` on a state an earlier call of verify form `v` made ({"on": "$x"}, "$x"
     an earlier call's "as"), or None."""
@@ -4734,6 +4759,7 @@ def _method_candidates(world, e, m, found):
                 _gradient_of_forward(world, state, m, call, calls)
             else:
                 call = _method_call(world, state, m, calls, given)
+            _per_member_refs(e, base, m, call)
             if VERIFY_DIR_WORD in json.dumps(calls + [call]):
                 # (the fifth replay: a verify call's path under the verify's own scratch directory, "{verify_dir}"
                 # (core/verify_scratch.mojo VERIFY_DIR_MARK), which only the verify fills: the byte models'

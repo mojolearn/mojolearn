@@ -425,6 +425,20 @@ def test_every_field_differs_from_is_read():
     assert x["of"] == "*" and x["differs_from"] == "$a.*" and "same_as" not in x
 
 
+def test_per_member_refs_fill_the_default_bag():
+    # (a bag's estimators_ = value takes one fitted estimator per member: the lane's three trees, given to a default
+    # bag of ten, are given cyclically, ten refs)
+    e = {"name": "Bag", "params": [{"name": "n_estimators", "default": 10}]}
+    m = {"name": "set_estimators", "python_property_setter": "estimators_"}
+    call = {"method": "set_estimators", "values": [{"key": "value", "refs": ["$v1", "$v2", "$v3"]}]}
+    cc._per_member_refs(e, {"estimator": "Bag", "construct": []}, m, call)
+    assert call["values"][0]["refs"] == ["$v1", "$v2", "$v3"] * 3 + ["$v1"]
+    # (a construction that gives n_estimators keeps its own count)
+    call = {"method": "set_estimators", "values": [{"key": "value", "refs": ["$v1", "$v2", "$v3"]}]}
+    cc._per_member_refs(e, {"construct": [{"param": "n_estimators", "kind": "int", "value": 3}]}, m, call)
+    assert call["values"][0]["refs"] == ["$v1", "$v2", "$v3"]
+
+
 @pytest.mark.parametrize("call, words", [
     ({"method": "forward", "arrays": [{"key": "ids", "ref": "$a.*"}]}, "whose arrays the caller names"),
     ({"method": "load_state_dict", "arrays": [{"key": "", "ref": "$zz.*"}]}, "whose arrays the caller names"),
