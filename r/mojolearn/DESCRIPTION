@@ -11,11 +11,11 @@ Description: Fits, predicts and transforms with the estimators and functions
     the library returns the same bits on Apple M-series, NVIDIA and AMD GPUs
     and on Arm and x86-64 CPUs. The library is compiled 'Mojo' code and is
     installed apart from this package: install_mojolearn() downloads the
-    release archive of the matching version over https and checks its
-    SHA-256, or an existing installation is used. Without it the package
-    loads and every model function says how to install it. Optional helpers
-    take and return a Bioconductor 'SingleCellExperiment' or
-    'SummarizedExperiment', and a 'parsnip' engine is registered when
+    release archive of the matching version over a secure connection and
+    verifies its checksum, or an existing installation is used. Without it
+    the package loads and every model function says how to install it.
+    Optional helpers take and return a Bioconductor 'SingleCellExperiment'
+    or 'SummarizedExperiment', and a 'parsnip' engine is registered when
     'parsnip' is loaded.
 License: Apache License (== 2.0)
 URL: https://mojolearn.org, https://github.com/mojolearn/mojolearn
