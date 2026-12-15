@@ -7515,7 +7515,24 @@ def manifest_output(o):
         item["absent_when_empty"] = True  # nn3b (2): the field may be missing from the RESULT (Python leaves it out)
     if o.get("named"):
         item["named"] = True  # nn-cnn W3: the member names the fields (read every field the RESULT gives)
+    if _conformance_cases().states_nonfinite(o.get("doc")):
+        # the output's own doc states it may hold NaN or an infinity (an IVF search's distances "padded with inf"):
+        # no generated expectation judges it finite (tools/ops/conformance_cases.py `_output_expect`), as a function
+        # output's (gen_function_schema.py `manifest_output`); manifest only
+        item["nonfinite"] = True
     return item
+
+
+def _conformance_cases():
+    """tools/ops/conformance_cases.py, loaded beside this file (once; gen_function_schema.py `conformance_cases`)."""
+    found = sys.modules.get("conformance_cases")
+    if found is None:
+        spec = importlib.util.spec_from_file_location("conformance_cases",
+                                                      Path(__file__).resolve().parent / "conformance_cases.py")
+        found = importlib.util.module_from_spec(spec)
+        sys.modules["conformance_cases"] = found
+        spec.loader.exec_module(found)
+    return found
 
 
 def manifest_array(a):
