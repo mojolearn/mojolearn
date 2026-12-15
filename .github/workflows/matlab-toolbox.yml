@@ -71,12 +71,12 @@ jobs:
       macos_archive: ${{ steps.native.outputs.macos_archive }}
       native_sha256: ${{ steps.native.outputs.native_sha256 }}
       commit: ${{ steps.native.outputs.commit }}
-      start: ${{ steps.inputs.outputs.start }}
-      macos_runner: ${{ steps.inputs.outputs.macos_runner }}
-      matlab_release: ${{ steps.inputs.outputs.matlab_release }}
+      start: ${{ steps.given.outputs.start }}
+      macos_runner: ${{ steps.given.outputs.macos_runner }}
+      matlab_release: ${{ steps.given.outputs.matlab_release }}
     steps:
       - name: The dispatch is on the release's tag; the free standard runner labels; the MATLAB release
-        id: inputs
+        id: given
         shell: bash
         env:
           IN_TAG: ${{ inputs.tag }}
@@ -112,7 +112,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           IN_TAG: ${{ inputs.tag }}
-          IN_RUNNER: ${{ steps.inputs.outputs.macos_runner }}
+          IN_RUNNER: ${{ steps.given.outputs.macos_runner }}
         run: |
           set -euo pipefail
           mkdir -p native
