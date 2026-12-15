@@ -1733,19 +1733,25 @@ def tree_shap_prepare_run(c: XtCall) raises -> Int:
     ev float32 k (init in, expected value out), meta int32 3 (out)]; params = [nb, d, n_trees, k, n_nodes].
     Returns the retained cache handle (GPU column: the forest, cover and leaf table kept for
     XT_TREE_SHAP_CACHE_VALUES) or 0 (CPU column: XT_TREE_SHAP_VALUES reads the explainer's buffers), as the door
-    found `x_trees_tree_shap_prepare_retain` registered on the GPU binding only."""
+    found `x_trees_tree_shap_prepare_retain` registered on the GPU binding only. nb 0 (TreeExplainer made without
+    background data): `cover` is IN, each node's training row count (shap's path-dependent covers), and is not
+    counted; bg is not read."""
     _addrs(c, 10, "x_trees_tree_shap_prepare")
     var handle = 0
     comptime if XTREES_DEVICE_OPS:
         var p = _shap_words(c, 5, "x_trees_tree_shap_prepare_retain")
-        if p[0] < 1 or p[0] >= (1 << 24) or p[1] < 1 or p[2] < 1 or p[3] < 1 or p[4] < 1:
-            raise Error("x_trees_tree_shap_prepare_retain: needs 1 <= background rows < 2^24, features, trees, outputs, nodes")
+        if p[0] < 0 or p[0] >= (1 << 24) or p[1] < 1 or p[2] < 1 or p[3] < 1 or p[4] < 1:
+            raise Error("x_trees_tree_shap_prepare_retain: needs 0 <= background rows < 2^24, features, trees, outputs, nodes")
+        if p[0] == 0 and _a(c, 7) == 0:
+            raise Error("x_trees_tree_shap_prepare_retain: no background rows and no given node covers")
         handle = shap_dev_prepare_retain(_forest_of(c), _a(c, 5), _a(c, 6), _a(c, 7), _a(c, 8), _a(c, 9), p[0],
                                               p[1], p[2], p[3], p[4])
     else:
         var p = _shap_words(c, 5, "x_trees_tree_shap_prepare")
-        if p[0] < 1 or p[0] >= (1 << 24) or p[1] < 1 or p[2] < 1 or p[3] < 1 or p[4] < 1:
-            raise Error("x_trees_tree_shap_prepare: needs 1 <= background rows < 2^24, features, trees, outputs, nodes")
+        if p[0] < 0 or p[0] >= (1 << 24) or p[1] < 1 or p[2] < 1 or p[3] < 1 or p[4] < 1:
+            raise Error("x_trees_tree_shap_prepare: needs 0 <= background rows < 2^24, features, trees, outputs, nodes")
+        if p[0] == 0 and _a(c, 7) == 0:
+            raise Error("x_trees_tree_shap_prepare: no background rows and no given node covers")
         shap_cpu_prepare(_forest_of(c), _a(c, 5), _a(c, 6), _a(c, 7), _a(c, 8), _a(c, 9), p[0], p[1], p[2],
                               p[3], p[4])
     return handle

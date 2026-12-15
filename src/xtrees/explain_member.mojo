@@ -87,6 +87,7 @@ from xtrees.agnostic_values_run import (
 from gbdt.trees_dart_rounds_run import (
     DART_M_OFF_START, DART_M_OFF_N, DART_M_NODE_START, DART_M_NODES, DART_M_VAL_START, DART_M_VAL_N, DART_M_WORDS,
 )
+from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
 
 comptime EXPLAIN_KIND_TREE = 0
 comptime EXPLAIN_KIND_KERNEL = 1
@@ -131,6 +132,14 @@ comptime _DART_LEFT = MEMBER_BLOCK_FAMILY + 3
 comptime _DART_VALUES = MEMBER_BLOCK_FAMILY + 5
 comptime _DART_MEMBERS = MEMBER_BLOCK_FAMILY + 6
 comptime _DART_COEFS = MEMBER_BLOCK_FAMILY + 7
+#: DART's node counts arena (gbdt/dart_member.mojo DART_BLOCK_NODE_COUNTS), aligned with its colid arena
+comptime _DART_COUNTS = MEMBER_BLOCK_FAMILY + 9
+
+#: TreeExplainer made without background data (shap's feature_perturbation='tree_path_dependent' with data=None) reads
+#: the model's training node counts as the covers; a model that holds none is refused in these words
+comptime _NO_COUNTS = ("NotImplementedError: TreeExplainer: this model holds no training node counts (a model file"
+    + " saved before they were kept, or a forest made from its arrays), so its path-dependent SHAP values without"
+    + " background data cannot be computed: fit the model again (and save it again), or pass background data")
 
 #: the refusals the agnostic door raises natively (bindings/trees_agnostic_native_door.mojo :123-135)
 comptime _NONFINITE = "ValueError: Input X contains NaN or infinity."
@@ -334,9 +343,27 @@ def _path_width(mut s: ExplainState, meta: List[Int32]) raises:
     s.width = width
 
 
-def _flat_forest(mut s: ExplainState, family: Int) raises:
+def _node_counts(model: Int, block: Int) raises -> List[Int32]:
+    """The model's training node counts (block `block`: the forest member's FM_BLOCK_NODE_COUNTS or DART's counts
+    arena), one int32 a node; a model that holds none (its member answers AttributeError) is refused in `_NO_COUNTS`'s
+    words. Once per construction."""
+    var held = True
+    var b = _Block()
+    try:
+        b = _export(model, block)
+    except error:
+        if not String(error).startswith("AttributeError:"):
+            raise error^
+        held = False
+    if not held:
+        raise Error(_NO_COUNTS)
+    return _i32(b, "node counts")
+
+
+def _flat_forest(mut s: ExplainState, family: Int, data_given: Bool) raises:
     """The flat forest of a forest, a decision tree or an ExtraTrees model (the door's `_flat` :262-274): the
-    member's five arrays, the output count, scales 1 / n_trees, initial values 0."""
+    member's five arrays, the output count, scales 1 / n_trees, initial values 0. Without data: the feature count
+    is the model's and the covers are its training node counts (`_node_counts`)."""
     var scalars = _f64_words(_export(s.model, MEMBER_BLOCK_SCALARS))
     if len(scalars) >= 5 and Int(scalars[4]) >= 2 and Int(scalars[4]) != Int(scalars[3]):
         # lane trees-multioutput: a multi-output tree classifier (its class word, the stride, below its leaf width
@@ -354,14 +381,22 @@ def _flat_forest(mut s: ExplainState, family: Int) raises:
         raise Error("ValueError: inconsistent forest tree count")
     s.scales = List[Float32](length=count, fill=Float32(1.0 / Float64(count)))
     s.ev32 = List[Float32](length=s.k, fill=Float32(0))
+    if not data_given:
+        s.d = Int(scalars[0])
+        s.cover = _node_counts(s.model, FM_BLOCK_NODE_COUNTS)
 
 
-def _dart_forest(mut s: ExplainState) raises:
+def _dart_forest(mut s: ExplainState, data_given: Bool) raises:
     """A DART model's flat forest (the door's `_flat` :275-351): each member one tree (offsets [0, size]), its colid,
     quesval and left_child spans and its tree values written once into the flat buffers; the coefficients as the
     scales, the starts as the initial values; with K > 1 outputs each tree's values spread over the K columns
-    (XT_SPREAD_LEAVES)."""
+    (XT_SPREAD_LEAVES). Without data: the feature count is the model's and the covers are each member's span of
+    the training node counts arena (aligned with colid), copied as the colid span is."""
     var scalars = _f64_words(_export(s.model, MEMBER_BLOCK_SCALARS))
+    var counts = List[Int32]()
+    if not data_given:
+        s.d = Int(scalars[0])
+        counts = _node_counts(s.model, _DART_COUNTS)
     var k = max(Int(scalars[1]), 1)
     var members = _f64_words(_export(s.model, _DART_MEMBERS))
     var colid = _i32(_export(s.model, _DART_COLID), "colid")
@@ -390,12 +425,18 @@ def _dart_forest(mut s: ExplainState) raises:
     s.quesval = List[Float32](length=total, fill=Float32(0))
     s.left = List[Int32](length=total, fill=Int32(0))
     var flat_values = List[Float32](length=total, fill=Float32(0))
+    if not data_given:
+        s.cover = List[Int32](length=total, fill=Int32(0))
     for i in range(count):  # driver-loop: over the fitted trees (one block copy of each span)
         var w = i * DART_M_WORDS
         var at = Int(s.offsets[i])
         var size = Int(members[w + DART_M_NODES])
         var ns = Int(members[w + DART_M_NODE_START])
         var vs = Int(members[w + DART_M_VAL_START])
+        if not data_given:
+            if ns + size > len(counts):
+                raise Error("ValueError: DART node counts are shorter than its node arena")
+            unsafe_memcpy(dest=s.cover.unsafe_ptr() + at, src=counts.unsafe_ptr() + ns, count=size)
         unsafe_memcpy(dest=s.colid.unsafe_ptr() + at, src=colid.unsafe_ptr() + ns, count=size)
         unsafe_memcpy(dest=s.quesval.unsafe_ptr() + at, src=quesval.unsafe_ptr() + ns, count=size)
         unsafe_memcpy(dest=s.left.unsafe_ptr() + at, src=left.unsafe_ptr() + ns, count=size)
@@ -415,18 +456,28 @@ def _dart_forest(mut s: ExplainState) raises:
 
 def _tree_prepare(mut s: ExplainState) raises:
     """XT_TREE_SHAP_PREPARE over the flat forest (the door's `_construct` :573-622): the covers counted from the
-    background, the expected value, the path width; a GPU column keeps them under a retained handle."""
+    background, the expected value, the path width; a GPU column keeps them under a retained handle. Without data
+    (`s.nb` 0) the covers are the model's training node counts, already in `s.cover` (`_flat_forest`, `_dart_forest`):
+    the prepare takes them as given (shap's path-dependent `node_sample_weight`) on every column, and the expected
+    value is the cover-weighted mean of the leaves."""
     s.nt = len(s.offsets) - 1
     if s.nt < 1 or s.offsets[0] != 0:
         raise Error("ValueError: TreeExplainer: the model holds no trees")
     s.nn = Int(s.offsets[s.nt])
+    var given = s.nb == 0
+    if given and len(s.cover) < s.nn:
+        raise Error("ValueError: TreeExplainer: the model's node counts differ from its node count")
     for i in range(s.nt):  # driver-loop: forest storage extent admission before kernels dereference it
         if s.offsets[i + 1] <= s.offsets[i]:
             raise Error("ValueError: TreeExplainer requires increasing tree offsets")
+        if given and (Int(s.offsets[i]) >= len(s.cover) or s.cover[Int(s.offsets[i])] < 1):
+            # a root no training row reached: no cover-weighted mean (shap divides by the root's cover)
+            raise Error("ValueError: TreeExplainer: tree " + String(i) + " of the model holds no training rows")
     if (s.nn < 1 or len(s.colid) < s.nn or len(s.quesval) < s.nn or len(s.left) < s.nn
             or len(s.leaves) < s.nn * s.k):
         raise Error("ValueError: TreeExplainer node buffers differ from forest offsets")
-    s.cover = List[Int32](length=s.nn, fill=Int32(0))
+    if not given:
+        s.cover = List[Int32](length=s.nn, fill=Int32(0))
     var meta = List[Int32](length=3, fill=Int32(0))
     var prep: List[Int] = [s.nb, s.d, s.nt, s.k, s.nn]
     var handle = xt_tree_shap_prepare(s.glue, s.forest_words(), Int(s.scales.unsafe_ptr()), Int(s.bg.unsafe_ptr()),
@@ -515,8 +566,10 @@ def _tree_new(mut s: ExplainState, w: _F64Words, data_given: Bool) raises:
         # satisfy)
         raise Error("NotImplementedError: TreeExplainer requires a fitted built-in flat forest, decision tree or DART"
             + " model")
-    if not data_given and not imported and family != MEMBER_FAMILY_GBDT:
-        raise Error("NotImplementedError: TreeExplainer requires background data for node covers")
+    # Without data (shap's tree_path_dependent with data=None, also feature_perturbation='auto' with no data): a flat
+    # model's covers are its training node counts (`_flat_forest` / `_dart_forest`, refused in words when the model
+    # holds none); an imported model's are its file's (XT_IMPORT_SHAP_PREPARE with no background, refused in words when
+    # the file stores none). Was refused here for every flat model ("requires background data for node covers")
     if imported:
         var scalars = _f64_words(_export(s.model, MEMBER_BLOCK_SCALARS))
         var d = Int(scalars[0])
@@ -533,9 +586,9 @@ def _tree_new(mut s: ExplainState, w: _F64Words, data_given: Bool) raises:
         _gbdt_forest(s, data_given)
         return
     if family == MEMBER_FAMILY_DART:
-        _dart_forest(s)
+        _dart_forest(s, data_given)
     else:
-        _flat_forest(s, family)  # (a flat family: every other was refused by its type above)
+        _flat_forest(s, family, data_given)  # (a flat family: every other was refused by its type above)
     _tree_prepare(s)
 
 
@@ -642,6 +695,8 @@ def _rows(s: _StatePtr, call: _CallPtr, mut n: Int) raises -> List[Float32]:
     n = Int(extents[0])
     var d = Int(extents[1])
     if d != s[].d:
+        if s[].kind == EXPLAIN_KIND_TREE and s[].nb == 0:
+            raise Error("ValueError: X has " + String(d) + " features; the explained model reads " + String(s[].d))
         if s[].kind == EXPLAIN_KIND_TREE:
             raise Error("ValueError: X feature count differs from TreeExplainer background data")
         raise Error("ValueError: X has " + String(d) + " features, data has " + String(s[].d))

@@ -29,7 +29,10 @@ THE UNITS AND THEIR FIXED ORDERS:
     (order free).
   * `shap_cover_unit` (tree t, background row r): +1 on every node r's walk
     visits, integer atomics (order free). cover = the count of background
-    rows reaching the node (the flat forest stores no instance counts).
+    rows reaching the node. Without background data (2026-12-15) this unit
+    does not run: cover is GIVEN, each node's training row count the fit kept
+    (shap's `node_sample_weight` of tree_path_dependent with data=None), and
+    every later unit reads it unchanged.
   * `shap_slot_unit` (tree t): the tree's split features, ascending, numbered
     0, 1, ... (its slots); -1 elsewhere. The widest tree's slot count by an
     integer atomic max.
@@ -53,7 +56,9 @@ THE UNITS AND THEIR FIXED ORDERS:
     c, output) sets the diagonal to the SHAP value minus the row's other
     entries, ascending i.
 
-DEVIATIONS. The node cover is the background count (above); a node no
+DEVIATIONS. The node cover is the background count or the given training
+count (above): int32, so a fit's sample_weight does not weigh it (scikit-learn's
+`weighted_n_node_samples` does; its `n_node_samples` does not); a node no
 background row reaches gives both children a zero fraction where shap would
 divide 0 / 0; a leaf whose merged path holds an element with zero and one
 fractions both zero contributes exactly zero and is skipped (the recursion
