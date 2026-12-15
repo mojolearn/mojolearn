@@ -2136,14 +2136,16 @@ def _case_reading(m, expects, undecided):
     SCALAR output is the call's value word (core/verify_run.mojo `_value_scalars`), read by the case as "value", the
     call's *value
     (member_cases_run.h mc_read_quiet): Sequential.train_step / evaluate / loss_and_grads read "no output loss" by
-    name; an "absent_is_none" output (an optimizer step's total_norm, answered only with max_norm given) is the
-    member's to decide at a default call: "no output total_norm"."""
+    name; an "absent_is_none" output (an optimizer step's total_norm, answered only with max_norm given) is stated
+    absent where its "when" says so (a default call: "no output total_norm") and left to the entry where present."""
     scalar = next((o.get("name") for o in m.get("outputs") or [] if isinstance(o, dict) and o.get("kind") == "scalar"),
                   None)
     absent_none = {o.get("name") for o in m.get("outputs") or [] if isinstance(o, dict) and o.get("absent_is_none")}
     out, undecided = [], list(undecided)
     for x in expects:
-        if x.get("of") in absent_none:
+        if x.get("of") in absent_none and not x.get("absent"):
+            # present by its "when" (max_norm given): a GradScaler step skipped for an inf / NaN gradient answers None
+            # all the same, which the entry decides. Absent by its "when" (a default call: max_norm None) is checked
             undecided.append("entry")
             continue
         out.append(dict(x, of="value") if m.get("call") == "admit" and scalar is not None and x.get("of") == scalar

@@ -6166,7 +6166,10 @@ def wave1_method_lines(e, m, k, texts):
             # C55's "when" names a method keyword, which no estimator cond can name; WIRE_WAVE1_CONTRACT.md B)
             # (lane wire-gen2, nn-scvi W7: a FALSY "when" is written -2 - index: the output exists when that keyword's
             # final is falsy; contract B5)
-            if "when" in o:
+            # (2026-12-15: an "absent_is_none" output's "when", an optimizer step's total_norm under max_norm, states
+            # for the expectations when the member answers it; the member's own missing field is the absence, read as
+            # None, so the core writes -1 and marks nothing: no "@present" field per training step)
+            if "when" in o and not o.get("absent_is_none"):
                 at = params.index(o["when"]["param"])
                 out.append("    m%d.out_when.append(%d)" % (k, at if o["when"].get("truthy", True) else -2 - at))
             else:
