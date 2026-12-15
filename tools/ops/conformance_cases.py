@@ -3196,8 +3196,8 @@ def _build_calls(world, cls, name):
 def _method_call(world, state, m, calls, given=None):
     """The call of method `m` on `state` with its required inputs only (the calls it needs first appended to
     `calls`: a state a value needs, the transform an inverse reads): {"method", "on", "values", "arrays"}, or
-    _NoCase. `given`: values the schema's verify form calls the method with ({key: value}), taken before the listed
-    examples for a required one."""
+    _NoCase. `given`: values the schema's verify form calls the method with ({key: value}), taken for a required one
+    the listed examples do not give."""
     op = "%s.%s" % (state.cls, m.get("name"))
     params, required, specs = _method_specs(m)
     if (m.get("arrays_named") or m.get("named") is True or m.get("dict_keywords")) and not m.get("arrays") \
@@ -3210,7 +3210,10 @@ def _method_call(world, state, m, calls, given=None):
         raise _NoCase("case word", "%s takes its arrays by the names its state's state_dict or state answers: a round "
                                    "trip passing every field of an earlier answer by its own name, which the member "
                                    "case form has no word for" % op)
-    examples = dict(_example_values(world, op), **(given or {}))
+    # (a listed example wins over the verify form's own value: the fifth replay's LearningRateTable.call took the verify
+    # call's step 11 of a table made with start_step 10, which the default construction does not keep, "step falls
+    # outside its retained schedule")
+    examples = dict(given or {}, **_example_values(world, op))
     for b in (world.examples.get(op) or {}).get("before") or []:
         # (2026-12-15: a listed call order the schema does not state, "before": the state's methods called first at
         # their defaults, step_device and param_device after params_to_device ("call params_to_device() first"),
@@ -4537,6 +4540,16 @@ def _method_from_member(world, e, m, found):
         if dropped:
             carried = []
         holder["construct"] = kept
+    listed = {k: v for k, v in _example_values(world, "%s.%s" % (e["name"], m.get("name"))).items()
+              if "kind" in v}
+    if listed:
+        # (the fifth replay: a listed example of the call's value states the default call where the source's value
+        # read a setting its stripped construction no longer has: BatchFeed.call's step 6 of a feed made with
+        # start_step 5, "BatchFeed step or shard falls outside its retained data"; the source's expectations were
+        # of its own value)
+        call["values"] = [dict(listed[v["key"]]) if isinstance(v, dict) and v.get("key") in listed else v
+                          for v in call.get("values") or []]
+        carried = []
     entry = world.man.estimator(holder["estimator"]) if holder and holder.get("estimator") else None
     for c in calls[:-1]:
         if c.get("on", "$self") != on or not isinstance(c.get("method"), str):
