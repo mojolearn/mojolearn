@@ -1526,6 +1526,11 @@ def mojolearn_member_route_check(family: Int, device: Int, mode: Int) abi("C") -
 # ---- the member surface
 
 
+#| /* NEW: an unfitted state of `family` from its hyperparameter words params[0 .. n_params) (borrowed for
+#|  * the call; the order is the family's, capi/README.md) on `device` (MOJOLEARN_DEVICE_DEFAULT or the library's own
+#|  * device; ABI 7). *state receives the handle (> 0). */
+#| int64_t mojolearn_member_new(int64_t family, const double *params, int64_t n_params, int64_t device,
+#|                              int64_t *state);
 @export
 def mojolearn_member_new(family: Int, params: Int, n_params: Int, device: Int, state: Int) abi("C") -> Int:
     if state == 0:
@@ -1561,6 +1566,8 @@ def mojolearn_member_new(family: Int, params: Int, n_params: Int, device: Int, s
         return _refused(text^)
 
 
+#| /* FREE: release the state. A handle that is 0 is nothing to free (returns 0). */
+#| int64_t mojolearn_member_free(int64_t family, int64_t state);
 @export
 def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
     if state == 0:
@@ -1582,6 +1589,10 @@ def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
         return _refused(String(error))
 
 
+#| /* HELD: *held = 1 when `state` is live, or freed by its caller while another state still holds it (its free
+#|  * deferred until the last holder goes); 0 once it is released (or it never was a state). Takes no state lock; any
+#|  * thread. */
+#| int64_t mojolearn_member_held(int64_t state, int64_t *held);
 @export
 def mojolearn_member_held(state: Int, held: Int) abi("C") -> Int:
     """*held = 1 when `state` is a live table state or one whose free was deferred because another state holds it
@@ -1607,6 +1618,17 @@ def _free(family: Int, state: Int) raises:
     member_state_free(family, state)
 
 
+#| /* The capability mask (MOJOLEARN_CAN_* bits) of the state's kind; state 0: the family's union. ABI 7: *devices
+#|  * (bits 1 << MOJOLEARN_DEVICE_*) and *modes (bits 1 << MOJOLEARN_MODE_*) this library serves the family on (0 and 0
+#|  * for a family it does not route; `modes` holds FAST on an identical library too, where its identical kernels
+#|  * answer it). Any pointer may be NULL (not all three). ABI 15 (lane old-python-core r2 F9): for a state (state != 0)
+#|  * *mask also carries MOJOLEARN_CALL_NOTICES (bit 61, never a capability) while the state holds warnings to read with
+#|  * mojolearn_estimator_notice: a construction's (a CausalLM / ParallelCausalLM whose numeric profile was measured
+#|  * slower than fp32_v1 on this library's vendor: MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED 7, once per profile and vendor
+#|  * per process), the construction's MOJOLEARN_NOTICED. An adapter that asks the mask once after a construction reads
+#|  * the warnings then, and only then. */
+#| int64_t mojolearn_member_capabilities(int64_t family, int64_t state, int64_t *mask, int64_t *devices,
+#|                                       int64_t *modes);
 @export
 def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: Int, modes: Int) abi("C") -> Int:
     # ABI 7: also the devices (1 << MOJOLEARN_DEVICE_*) and numeric modes (1 << MOJOLEARN_MODE_*) this library serves
@@ -1671,6 +1693,17 @@ def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: I
         return _refused(String(error))
 
 
+#| /* THE FITTED DIGESTS (ABI 7; one rule in core, lane M-DIGEST 2026-12-06: core/member_digest.mojo). digest: 64
+#|  * lowercase hex digits over the schema's served fitted attributes that decide the answers (less the training and run
+#|  * records) in name order, then the packed settings, hashed under the class name by core/fitted_digest.mojo
+#|  * `fitted_digest_hex`. training_digest (ABI 10): the training records (iteration counts, losses, convergence) under
+#|  * "<class>#training". They are the core's: not the existing Python package's digest_ until its Python pass. Nothing
+#|  * of the device or vendor is hashed: in `identical` mode the same fit gives the same digests on every column.
+#|  * Written into buf with a NUL (cap >= 65); *length 64 (each may be NULL: buf NULL answers the length alone). A buffer
+#|  * too short is refused, nothing written. Refused in words: a state of a FAST library (fast promises no identical
+#|  * bits); a state made by mojolearn_member_new (no schema estimator: "<Estimator> has no digest_ through the C library
+#|  * yet: ..."); an unfitted state, in the member's words; a fitted state whose read fails (a failed factorization). */
+#| int64_t mojolearn_member_digest(int64_t family, int64_t state, char *buf, int64_t cap, int64_t *length);
 @export
 def mojolearn_member_digest(family: Int, state: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock (module imports note): taken in the body, given back here
@@ -1702,6 +1735,7 @@ def _member_digest_locked(family: Int, state: Int, buf: Int, cap: Int, length: I
         return _refused(String(error))
 
 
+#| int64_t mojolearn_member_training_digest(int64_t family, int64_t state, char *buf, int64_t cap, int64_t *length);
 @export
 def mojolearn_member_training_digest(family: Int, state: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
@@ -1732,6 +1766,11 @@ def _member_training_digest_locked(family: Int, state: Int, buf: Int, cap: Int, 
         return _refused(String(error))
 
 
+#| /* WHAT THE STATE RUNS ON (ABI 10, lane P3-F9): the column a state of this library runs on, from its route record
+#|  * (core/member_used.mojo): *device MOJOLEARN_DEVICE_CPU / _GPU, *vendor MOJOLEARN_VENDOR_*, *mode MOJOLEARN_MODE_IDENTICAL
+#|  * / _FAST (each pointer may be NULL, not all three). Python's numeric_mode_used() is 'identical' / 'fast' of *mode;
+#|  * vendor_used() is 'cpu' / 'metal' / 'cuda' / 'hip' of *vendor. Needs no fit. */
+#| int64_t mojolearn_member_used(int64_t family, int64_t state, int64_t *device, int64_t *vendor, int64_t *mode);
 @export
 def mojolearn_member_used(family: Int, state: Int, device: Int, vendor: Int, mode: Int) abi("C") -> Int:
     """What the state runs on (ABI 10, lane F9; core/member_used.mojo): its route record's device, vendor and mode
@@ -1756,6 +1795,35 @@ def mojolearn_member_used(family: Int, state: Int, device: Int, vendor: Int, mod
         return _refused(String(error))
 
 
+#| /* FIT: x is rows x cols of x_dtype; y is y_rows x y_cols of y_dtype (NULL / 0 rows: none, for a
+#|  * transformer or a clusterer); weights is weights_len sample weights of weights_dtype (MOJOLEARN_DTYPE_F32 or
+#|  * _F64, cast once by the core; NULL: none; non-NULL with 0: given empty, refused); classes is a classifier's class count (y holds int32 codes
+#|  * 0 .. classes-1), MOJOLEARN_CLASSES_LABELS (y holds the caller's numeric labels: the core encodes them, ABI 6), 0
+#|  * otherwise; flags (ABI 8: the caller's fields only; the core sets a fit's own flags; any other bit is refused in
+#|  * words): 0 for FIT, or MOJOLEARN_OP_PARTIAL_FIT (partial_fit: one more batch over the state, after the same
+#|  * admission and weights; fit_output 0; y a classifier's class codes, numeric labels refused), plus
+#|  * MOJOLEARN_X_STEPS(t) when X is rank 3 (n x t x f, cols = t * f). fit_output 0, or the
+#|  * operation whose output for the training rows the fit also writes into dst (dst_rows x dst_cols of dst_dtype, in
+#|  * that dtype and layout: "DTYPES") in the same call: MOJOLEARN_OP_PREDICT (KMeans labels, LinearRegression / Ridge
+#|  * predictions) or MOJOLEARN_OP_TRANSFORM (the scalers); a family without the form refuses it (the forests). The
+#|  * fit method's KEYWORDS (ABI 6; a state made by mojolearn_estimator_new_named only, n_keywords 0 otherwise):
+#|  * keywords[i] a keyword name with its value (kinds[i], numbers[i], integers[i], texts[i], tuples[i]) as in
+#|  * mojolearn_estimator_new_named (each array may be NULL when n_keywords is 0; texts / tuples when no value needs
+#|  * them); an unknown keyword is refused with Python's words ("<Name>.fit() got an unexpected keyword argument ..."),
+#|  * every value at its stage. Every buffer is borrowed for the call only. A refit replaces the state's fitted words.
+#|  * ABI 11 (decision (p)): A REFUSED REFIT (a stage, the admission or the member refusing a fit of a fitted state) leaves
+#|  * the state's previous fit as it was, as scikit-learn's fit raising before it sets attributes; only where the existing
+#|  * Python package clears the fit on that refusal for that estimator (the core keeps that list, beside its refusal) is
+#|  * the state then unfitted. */
+#| int64_t mojolearn_member_fit(int64_t family, int64_t state,
+#|                              const void *x, int64_t rows, int64_t cols, int64_t x_dtype,
+#|                              const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype,
+#|                              const void *weights, int64_t weights_len, int64_t weights_dtype,
+#|                              int64_t classes, int64_t flags,
+#|                              int64_t fit_output, void *dst, int64_t dst_rows, int64_t dst_cols, int64_t dst_dtype,
+#|                              int64_t n_keywords, const char *const *keywords, const int64_t *kinds,
+#|                              const double *numbers, const int64_t *integers, const char *const *texts,
+#|                              const double *const *tuples);
 @export
 def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
                          y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int,
@@ -1876,6 +1944,33 @@ def _call_named_one_dst(family: Int, state: Int, op: Int, x: Int, rows: Int, col
     return rc
 
 
+#| /* One operation over a fitted state: op is MOJOLEARN_OP_PREDICT, _PREDICT_PROBA, _DECISION, _SCORE,
+#|  * _TRANSFORM, _INVERSE_TRANSFORM, _PREDICT_STD or _SCORE_SAMPLES (NEW, FREE, FIT, OUTPUTS, EXPORT and
+#|  * IMPORT have their own functions and are refused here; PARTIAL_FIT is mojolearn_member_fit's flags
+#|  * MOJOLEARN_OP_PARTIAL_FIT). x as for fit; y only for SCORE (else NULL /
+#|  * 0; the labels themselves for a classifier fitted on numeric labels: a label the fit did not see is a miss);
+#|  * weights (ABI 8) SCORE's sample_weight, weights_len of weights_dtype (MOJOLEARN_DTYPE_F32 or _F64, cast once; NULL:
+#|  * none; non-NULL with 0: given empty, refused; refused for every other op);
+#|  * dst is dst_rows x dst_cols of dst_dtype (its dtype and layout as the caller wants them: "DTYPES"; a classifier
+#|  * fitted on numeric labels predicts the labels), written by the call (NULL / 0 for SCORE); *value receives SCORE's
+#|  * value (value may be NULL for every other op). flags (ABI 8): bits 0-15 the method's QUERY field: its *query from
+#|  * mojolearn_estimator_method plus 1 (predict_log_proba, kneighbors, sample, ...: the base op with a query word), 0 for
+#|  * a method without one; plus MOJOLEARN_X_STEPS(t) when X is rank 3; any other bit is refused in words. A state whose call-stage parameters were refused after
+#|  * its fit (the CALL stage) is refused here with that text, as Python's first predict / transform refuses it; a method
+#|  * the C path does not serve yet (its manifest "c_pending" words) is refused here in those words. x is never written
+#|  * (const): an in-place transform (StandardScaler(copy=False)) is the caller passing its own X buffer as dst, of the
+#|  * same dtype, layout and shape (ABI 8). THE ONE EXCEPTION, which the caller asks for (lane doors-data P9): x_dtype
+#|  * or-ed with MOJOLEARN_ARRAY_INOUT says X is WRITABLE (here and in mojolearn_member_call_named); a StandardScaler or
+#|  * MinMaxScaler transform / inverse_transform whose copy is False (the call's keyword, else the constructor's) then
+#|  * also writes its result into X when X is a dense row-major float32 host matrix of the output's shape that the core
+#|  * read in place (any other X: a copy, as numpy's copy=False; not written). The bit is taken out of x_dtype before X
+#|  * is read; without it X is never written by any operation. */
+#| int64_t mojolearn_member_call(int64_t family, int64_t state, int64_t op,
+#|                               const void *x, int64_t rows, int64_t cols, int64_t x_dtype,
+#|                               const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype,
+#|                               const void *weights, int64_t weights_len, int64_t weights_dtype,
+#|                               void *dst, int64_t dst_rows, int64_t dst_cols, int64_t dst_dtype,
+#|                               int64_t flags, double *value);
 @export
 def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
                           y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int,
