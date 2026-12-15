@@ -3403,6 +3403,13 @@ def _method_call(world, state, m, calls, given=None):
             arrays += [copy.deepcopy(x) for x in last.get("arrays") or []
                        if isinstance(x, dict) and x.get("key") == a["name"]]
             continue
+        if (a.get("optional") or a.get("variadic")) and isinstance(examples.get(a["name"]), dict) \
+                and "dtype" in examples[a["name"]]:
+            # (2026-12-15, job 0008: a listed example of an OPTIONAL array is the call's array all the same: Session.take's
+            # listed indices [1, 0] were never passed, the take read its absent indices_tensor and refused "handle must
+            # be an integer")
+            arrays.append(dict(copy.deepcopy(examples[a["name"]]), key=a["name"]))
+            continue
         if a.get("optional") or a.get("variadic"):
             continue  # (a variadic block takes zero arrays)
         forward = _Manifest.method(state.entry, "forward") if m.get("name") == "backward" else None
