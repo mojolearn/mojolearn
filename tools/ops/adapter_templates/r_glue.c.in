@@ -3740,6 +3740,10 @@ SEXP ml_attribute(SEXP state, SEXP name) {
 static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator) {
     /* the class name held whole after the struct, in the handle's one allocation (one malloc per model, as before) */
     size_t n = strlen(estimator);
+    /* the R pointer first (an R allocation may longjmp: nothing of C's is held yet), its finalizer registered, then
+     * the handle (was: malloc first, so an R allocation error leaked the handle) */
+    SEXP ptr = PROTECT(R_MakeExternalPtr(NULL, ml_tag_state(), R_NilValue));
+    R_RegisterCFinalizerEx(ptr, ml_finalize, TRUE);
     ml_handle *h = (ml_handle *)malloc(sizeof(ml_handle) + n + 1);
     if (h == NULL) {
         (void)mojolearn_member_free(family, state);
@@ -3756,8 +3760,7 @@ static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator) {
     /* lane wiring-core (no adapter shifts an index): R counts from 1; the library adds the base to this state's position
      * outputs (attributes, method outputs, get_params). Every model R holds is adopted here, once. */
     (void)mojolearn_estimator_index_base(state, 1);
-    SEXP ptr = PROTECT(R_MakeExternalPtr(h, ml_tag_state(), R_NilValue));
-    R_RegisterCFinalizerEx(ptr, ml_finalize, TRUE);
+    R_SetExternalPtrAddr(ptr, h);
     return ptr;
 }
 
