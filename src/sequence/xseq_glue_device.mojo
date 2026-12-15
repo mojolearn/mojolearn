@@ -81,4 +81,5 @@ def _x_sequence_glue_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, n
 # (`XSequenceDeviceOwner`, "MojolearnXSequenceDeviceGlueOwnerV1"), the old device image's table publication of this
 # entry and the member store. Nothing called it: the GPU route rows (sequence/member_route_rows_fam2g.mojo,
 # tsa/forecast_x_rows.mojo) reach `x_sequence_glue_device_v1` and `seq_member_store_v1` through the nnrt seam
-# (autograd/seam_nnrt_entries.mojo, capi/split/unit_nnrt.mojo), not through the table. Recoverable at a115eb634e.
+# (autograd/seam_nnrt_entries.mojo; in a split build capi/split/unit_nnkern.mojo and unit_nnseq.mojo answer them since
+# the nnrt unit was cut, 2026-12-15), not through the table. Recoverable at a115eb634e.
