@@ -301,7 +301,8 @@ if [ "$TIER" != suite ]; then
     ts_flags=$(bash tools/ops/native_testsuite.sh flags cpu)
     if python3 tools/ops/verdict_table.py keys --sha "$SHA" --tier "$TIER" --names "$RES/plan/planned.txt" \
             --adapters all --flags "$ts_flags" --timeout "${NC_TIMEOUT:-900}" --unit-keys-out "$EV/unit-keys.json" \
-            --unit-reach-out "$EV/unit-reach.json" --out "$EV/keys.tsv" > "$RES/logs/keys.log" 2>&1; then
+            --unit-reach-out "$EV/unit-reach.json" --lib-facts-out "$EV/lib-facts.json" \
+            --out "$EV/keys.tsv" > "$RES/logs/keys.log" 2>&1; then
         say "$(grep -m 1 '^verdict_table keys' "$RES/logs/keys.log")"
         # the verify smoke's unit, named in its row's note (verdict_table.py smoke_note: `smoke unit <unit> (N lanes)`)
         SMOKE_UNIT=$(awk -F'\t' '$1 == "verify-smoke" && $2 == "cpu" && $4 ~ /^smoke unit / {split($4, w, " "); print w[3]}' \
@@ -462,9 +463,10 @@ run_unit() {
             # THE TIERS' LIBRARY (QUEUE note): only the changed units rebuilt in the box's store, copied here; a lock
             # unit (the scheduler holds the build lock for it); the unit keys are the evidence keys' (never walked
             # twice); `release --all` (CPU_CHECK_ALL=1) rebuilds every unit, every other tier only the moved ones; the
-            # seam reach too (check_tiers.py THE SEAM REACH: the verify scope adds the units reaching a rebuilt one)
+            # seam reach too (check_tiers.py THE SEAM REACH: the verify scope adds the units reaching a rebuilt one); and
+            # the library build keys and seams of the same staging (check_tiers.py LIB_FACTS: one staging per job)
             cmd=(python3 tools/ops/check_tiers.py lib --store "$LIB_STORE" --out-dir "$LINK_LIB_DIR"
-                 --unit-keys "$EV/unit-keys.json" --unit-reach "$EV/unit-reach.json"
+                 --unit-keys "$EV/unit-keys.json" --unit-reach "$EV/unit-reach.json" --lib-facts "$EV/lib-facts.json"
                  $([ "${CPU_CHECK_ALL:-0}" = 1 ] && echo --all)) ;;
         adapters)
             # the selected adapters over this job's library (tools/ops/adapter_tests_job.sh: every one at once): the
@@ -790,11 +792,14 @@ if [ "$DO_NATIVE" = 1 ]; then
                     [ -f "$RES/rc/$u" ] || NOTRUN_WHY+=("- native $u ($(wc -w < "$t" | tr -d ' ') checks): $(why_not_run "$u")")
                 done
                 [ ! -s "$RES/notrun/front-units" ] || NOTRUN_WHY+=("- $(cat "$RES/notrun/front-units")")
-                NOTRUN_WHY+=("- $m native checks have no result file or stopped on a full disk in total (native/REPORT.txt lists them)")
+                NOTRUN_WHY+=("- $m native checks have no result file or stopped on a full disk or for memory in total (native/REPORT.txt lists them)")
             fi
-            # the DISK rows (native_checks_report.py disk_full): named here, counted not run, never failed
+            # the DISK and OUT OF MEMORY rows (native_checks_report.py machine_stopped): named here, counted not run,
+            # never failed
             disk_note=$(grep -m 1 '^- DISK: ' "$RES/native/SUMMARY.md" 2> /dev/null)
             [ -z "$disk_note" ] || NOTRUN_WHY+=("$disk_note")
+            oom_note=$(grep -m 1 '^- OUT OF MEMORY: ' "$RES/native/SUMMARY.md" 2> /dev/null)
+            [ -z "$oom_note" ] || NOTRUN_WHY+=("$oom_note")
         fi
     else
         TOTAL=$(( TOTAL + planned )); NOTRUN=$(( NOTRUN + planned )); NT=$planned; NN=$planned
@@ -885,7 +890,13 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
     cat "$RES/tool-notes.txt"
     echo "- busy cores of $CORES: $BUSY (sampled every 60 s); wall ${WALL}s"
     echo "- parallel plan: units admitted by memory (budget $(( BUDGET_KB / GIB )) GiB of $(( TOTAL_KB / GIB )), one ledger shared by every job on the box; a unit waits for memory, never skipped), estimates from measured peaks ($BASE/peaks.tsv; this job's in peaks.tsv)"
-    echo "- source $SHA; tools tree $(git -C "$TOOLS" rev-parse --short=10 HEAD 2> /dev/null); box $(hostname)"
+    # the CPU model beside the box (AGENTS.md part 3 "Times are compared only on the same box": the jobs' times are read
+    # side by side; before, only tools/cpu_central.sh up's log named the model), and the RunPod flavor the box was rented
+    # as (CPU_BOX_FLAVOR, passed by tools/cpu_central.sh check from the box's state: the picker falls back from cpu5m
+    # to cpu3m when cpu5m has no capacity, and the two run the same job at different speeds)
+    echo "- source $SHA; tools tree $(git -C "$TOOLS" rev-parse --short=10 HEAD 2> /dev/null); box $(hostname)," \
+         "flavor ${CPU_BOX_FLAVOR:-unknown}, CPU" \
+         "$(grep -m 1 '^model name' /proc/cpuinfo 2> /dev/null | cut -d: -f2 | sed 's/^ *//' || true)"
     echo
     echo "## first error per failed group"
     if [ ${#FIRST[@]} -eq 0 ]; then echo "none"; else for l in "${FIRST[@]}"; do echo "$l"; done; fi

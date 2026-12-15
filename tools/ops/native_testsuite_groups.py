@@ -655,10 +655,15 @@ class FrontRecord:
     def __init__(self, rows):
         self.program: dict[tuple[str, ...], list[tuple[float, float]]] = {}
         self.share: dict[str, list[tuple[float, int, float]]] = {}
+        order: list[tuple[str, ...]] = []
         for members, secs, peak in rows:
             _keep_recent(self.program.setdefault(members, []), (secs, peak))
             for m in members:
                 _keep_recent(self.share.setdefault(m, []), (secs, len(members), peak))
+            order.append(members)
+        # each recorded program's members once, newest first (THE DEALING HOLDS); appended then reversed once (was an
+        # insert at the front per row, quadratic in a record of up to COSTS_COMPACT_BYTES, with every repeat kept)
+        self.newest: list[tuple[str, ...]] = list(dict.fromkeys(reversed(order)))
 
     def measured(self, m: str) -> bool:
         return m in self.share
@@ -677,8 +682,26 @@ class FrontRecord:
             return max(s for s, _ in got), max(p for _, p in got)
         secs = base[0] + sum(self.own(m, base[0], member) for m in members)
         # the reservation is the unit library's peak UNTIL MEASURED (lane w46-plan): every member measured, the largest
-        # of their programs' peaks; else that and the library's, whichever is more
-        seen = [max(p for _, _, p in self.share[m]) for m in members if m in self.share]
+        # of their own peaks; else that and the library's, whichever is more.
+        # A MEMBER'S OWN PEAK IS THE SMALLEST OF ITS RECENT PROGRAMS' (2026-12-15, box job cpc1c-0004). A program peaks
+        # at its largest member's (module note MEMORY-BOUND CHECKS), so every program a member was compiled in bounds
+        # that member's peak from above, and the smallest of them is the tightest bound measured. Before, the largest:
+        # one heavy member lent its peak to every program-mate for RECENT_RUNS runs, and the re-dealt mates carried it
+        # into every program of their unit. cpc1c-0004 admitted decomposition_0..3 at 13.6 GiB each and measured 2.3,
+        # 1.7, 11.9 and 2.6 GiB; nnsession_0..10 at 9.4 GiB each against 3.1 to 5.8 GiB. Its first 19 programs reserved
+        # 191.5 of the box's 202.7 GiB for about 98 GiB of peaks, so the library ran 3 units while 26 waited 150 to
+        # 417 s (logs/lib-cpu.log `wait=`).
+        # WHAT THE RECORD CAN SAY (audit, 2026-12-15): peaks are recorded per PROGRAM (compile_unit: /usr/bin/time's
+        # maximum resident set of the one compiler), never per check, so a member's own peak is unknown. The smallest
+        # program it was in is still an upper bound of it (that program compiled its whole closure); a program's peak is
+        # not shared among its members (memory is not additive: the module note's trees programs peaked at their largest
+        # member's), so no division. What is NOT bounded is a NEW mix whose closures' union compiles larger than any
+        # program measured. Guards: PEAK_MARGIN; the gate's reading at each admission (capi_split.MemoryGate counts what
+        # running compiles hold now, not what they will grow to; it neither waits on nor kills a running compile); and
+        # a compile the out-of-memory killer stops is a machine fault, never a check's (OOM_RETRY_FACTOR,
+        # CHECK_COMPILE_OOM_SCORE_ADJ, native_checks_report.py OUT OF MEMORY). Most programs are not new mixes: THE
+        # DEALING HOLDS keeps recorded programs, which take their own measured peak (above).
+        seen = [min(p for _, _, p in self.share[m]) for m in members if m in self.share]
         peak = max(seen) if seen and len(seen) == len(members) else max([base[1]] + seen)
         return secs, peak
 
@@ -688,14 +711,66 @@ def front_bins(members: list[str], rec: FrontRecord, base: tuple[float, float], 
     every estimate is within max(target, FRONT_SPLIT_FACTOR x the unit's library compile), measured or not (lane
     w46-plan: split only after a measurement, the first run compiled trees' 158 checks as one program of about 4,970 s,
     1,021 s base plus 25 s a check, against a limit of 2,042 s: now four programs of about 2,000 s from the first run);
-    one a check when even that is over. `deal` places each member in exactly one program (THE ACCOUNTING checks it)."""
+    one a check when even that is over. `deal` places each member in exactly one program (THE ACCOUNTING checks it).
+    The programs recorded on this box are kept as they were dealt (`dealing_holds`), the rest dealt so."""
     limit = max(target, FRONT_SPLIT_FACTOR * base[0])
-    secs = {m: rec.own(m, base[0], FRONT_MEMBER_SECONDS) for m in members}
-    for k in range(1, len(members) + 1):
-        bins = [b for b in deal(members, secs, k) if b]
-        if all(rec.estimate(b, base)[0] <= limit for b in bins):
-            return bins
-    return [[m] for m in sorted(members)]
+
+    def fresh(ms: list[str]) -> list[list[str]]:
+        secs = {m: rec.own(m, base[0], FRONT_MEMBER_SECONDS) for m in ms}
+        for k in range(1, len(ms) + 1):
+            bins = [b for b in deal(ms, secs, k) if b]
+            if all(rec.estimate(b, base)[0] <= limit for b in bins):
+                return bins
+        return [[m] for m in sorted(ms)]
+    return dealing_holds(members, rec, limit, fresh)
+
+
+#: THE DEALING HOLDS (2026-12-15): a recorded program is dealt again as it was while its measured compile is within
+#: this many times the limit a new program is dealt to (a re-deal would miss every program of the unit in the cache)
+REUSE_SLACK = 1.5
+#: ... and while the programs kept plus those dealt for the rest are at most this many times a fresh dealing's count.
+#: Each program compiles its unit's code once, so more programs cost compiler seconds (never wall time: no kept
+#: program is over REUSE_SLACK x the limit, and they compile side by side); the factor bounds the piecemeal programs a
+#: run of changing selections could pile up. One added check beside three kept programs where a fresh dealing makes
+#: two is four: kept.
+REUSE_PROGRAM_FACTOR = 2
+
+
+def dealing_holds(members: list[str], rec: FrontRecord, limit: float, fresh, rest=None) -> list[list[str]]:
+    """A unit's programs (THE DEALING HOLDS, 2026-12-15): the programs recorded on this box (FrontRecord, newest first)
+    whose members are all among `members`, none in an earlier kept one, of more than one check (a single's record is a
+    failed group's file compiled alone, never a dealing) unless it is the unit's only check, and measured within
+    REUSE_SLACK x `limit`; the members no kept program holds dealt by `rest` (members -> programs; default `fresh`, the
+    dealing of before). The fresh dealing of all `members` instead when nothing is kept or when keeping would make more
+    than REUSE_PROGRAM_FACTOR times its programs.
+
+    Why: a program's cache key holds its member list (native_testsuite_cache.py: the generated driver), and the dealing
+    read the box's record of compiles, which every build moves. Box jobs cpc1c-0002 and cpc1c-0003 planned the same
+    416 checks, one file apart (src/capi/split/unit_nntrain.mojo, a library unit's root); 0002 dealt them into 32
+    programs, 0003 into 39, and only 9 member lists were the same. 29 of 0003's 30 cache misses were `first differing
+    field generated.driver` (native/logs/build-cpu.log): the programs of the split units (shared, prepsel,
+    decomposition, nnsession) compiled again, 12,966 compiler seconds and 18:43 of wall; the units dealt as one program
+    (stats, cluster, trees ...) were reused. A program kept here has the members it had, so its key moves only with its
+    sources. Deterministic from the record and the names."""
+    wanted = set(members)
+    taken: set[str] = set()
+    kept: list[list[str]] = []
+    for prog in rec.newest:
+        held = set(prog)
+        if not held <= wanted or held & taken or (len(prog) == 1 and len(wanted) > 1):
+            continue
+        if max(s for s, _ in rec.program[prog]) > REUSE_SLACK * limit:
+            continue
+        kept.append(sorted(prog))
+        taken |= held
+        if taken == wanted:
+            break
+    new = fresh(sorted(members))
+    if not kept:
+        return new
+    left = sorted(wanted - taken)
+    bins = kept + ((rest or fresh)(left) if left else [])
+    return bins if len(bins) <= REUSE_PROGRAM_FACTOR * len(new) else new
 
 
 def plan_front(a, repo: Path, gen: Path, entries, copies: dict[str, str], grouped: list[str],
@@ -733,9 +808,16 @@ def plan_front(a, repo: Path, gen: Path, entries, copies: dict[str, str], groupe
     bins = {u: front_bins(ms, rec, base(u), a.target_seconds) for u, ms in units.items() if u != "shared"}
     if units.get("shared"):
         # the checks of no library unit share no unit's code: split for wall time as the whole-core plan splits its
-        # light checks (split_bins: the target, and the cores the unit programs leave)
-        bins["shared"] = split_bins({"shared": units["shared"]}, lambda m: rec.own(m, 0.0, DEFAULT_CHECK_SECONDS),
-                                    max(1, a.cores - sum(len(b) for b in bins.values())), a.target_seconds)["shared"]
+        # light checks (split_bins: the target, and the cores the unit programs leave); THE DEALING HOLDS as for a
+        # unit's programs, the checks no kept program holds split by the target alone (no core floor: a floor would
+        # deal two new checks into two programs and outnumber a fresh dealing)
+        def shared_secs(m):
+            return rec.own(m, 0.0, DEFAULT_CHECK_SECONDS)
+        left = max(1, a.cores - sum(len(b) for b in bins.values()))
+        bins["shared"] = dealing_holds(
+            units["shared"], rec, a.target_seconds,
+            lambda ms: split_bins({"shared": ms}, shared_secs, left, a.target_seconds)["shared"],
+            lambda ms: split_bins({"shared": ms}, shared_secs, 1, a.target_seconds)["shared"])
     programs = name_programs(bins)
     plan, est, progs = [f"tree {tree}"], [], []
     for gid, members in programs.items():
@@ -864,8 +946,29 @@ def compile_units(gen: Path, units_file: str = "") -> list[tuple[str, str, float
 
 #: compile_unit's own line for a group (tools/ops/native_testsuite.sh): `testsuite build group <k> rc=<rc> ...`
 _GROUP_RC = re.compile(r"^testsuite build group (\S+) rc=(\d+)", re.M)
+#: ... and for a single the out-of-memory killer stopped (`testsuite build single <name> rc=<rc> ... killed for memory`)
+_SINGLE_KILLED = re.compile(r"^testsuite build single (\S+) rc=\d+ .* killed for memory$", re.M)
+#: A SINGLE KILLED FOR MEMORY IS COMPILED ONCE MORE (audit of the per-member peaks, 2026-12-15): at this many times the
+#: reservation it was killed at (a unit alone always starts, so a reservation above the memory waits until nothing
+#: else of this build runs). A group killed so is already compiled again, one file at a time (A FAILED GROUP'S FILES IN
+#: THE SAME PASS). A second kill writes the check's row as OUT OF MEMORY (tools/ops/native_checks_report.py): not run,
+#: never failed, run again by the next job.
+OOM_RETRY_FACTOR = 2.0
+#: ... and every check compile asks the kernel to pick it first when the box runs out of memory: the library's units
+#: (unit lib-cpu, the job's longest path, whose loss ends every front check NOT RUN) are not chosen while a check
+#: compile is there to free the memory. Raising one's own oom_score_adj needs no privilege; 500 of 1000.
+CHECK_COMPILE_OOM_SCORE_ADJ = 500
 
 GIB_KB = 1048576
+
+#: THE CHECK COMPILES YIELD THE CPU TO THE LIBRARY (2026-12-15). Each check compile runs at this `nice` value. On the
+#: CPU box the library build (unit lib-cpu: one single-threaded compile per library unit) runs beside these compiles,
+#: and the library is the job's longest path: the linked checks, the adapters and every check that opens the built
+#: units wait for it. Box job cpc1c-0004 ran 29 library units beside 32 check compiles on 32 vCPUs (16 cores); its
+#: longest unit, nnrt, took real 1,206 s for 947 s of its own CPU (logs/lib-cpu.log), while every check compile ended
+#: before the library did (build-cpu 27:38, lib-cpu 29:47). A lower priority changes only who runs first when there are
+#: more compiles than cores: the box stays as busy, and no compile is held back while a core is free.
+CHECK_COMPILE_NICE = 10
 
 
 class LibraryClaim:
@@ -887,6 +990,11 @@ class LibraryClaim:
         tmp = self.path.with_name(self.path.name + ".tmp")
         tmp.write_text(f"{os.getpid()} {sum(self.need.values())} {self.entry}\n")
         os.replace(tmp, self.path)
+
+    def want(self, need_kb: dict[str, int]) -> None:
+        """Claim `need_kb` from now on (the library's plan, once known: tools/ops/check_tiers.py cmd_lib)."""
+        self.need = dict(need_kb)
+        self._write()
 
     def line(self, text: str) -> None:
         m = self._DONE.match(text)
@@ -980,6 +1088,7 @@ def cmd_compile(a) -> int:
     out_lock = threading.Lock()
     state = {"running": 0, "done": 0, "total": len(units)}
     stop = threading.Event()
+    retried: set[str] = set()   # the singles compiled once more after an out-of-memory kill (OOM_RETRY_FACTOR)
 
     def publish():  # under cond: the running count for the box job (docstring)
         if a.state:
@@ -1029,11 +1138,16 @@ def cmd_compile(a) -> int:
                     unit = take()
                 state["running"] += 1
                 publish()
-            kind, ident, _, kb = unit
+            kind, ident, secs, kb = unit
+            last = kind == "single" and ident in retried
             text = ""
             try:
-                r = subprocess.run(["bash", "-c", 'compile_unit "$0" "$1"', kind, ident], stdin=subprocess.DEVNULL,
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                # at a lower CPU priority (CHECK_COMPILE_NICE): the library units beside these compiles go first; and
+                # the first the kernel kills when the box's memory runs out (CHECK_COMPILE_OOM_SCORE_ADJ)
+                r = subprocess.run(["nice", "-n", str(CHECK_COMPILE_NICE), "bash", "-c",
+                                    f'{{ echo {CHECK_COMPILE_OOM_SCORE_ADJ} > /proc/self/oom_score_adj; }} 2> /dev/null; '
+                                    'compile_unit "$0" "$1" "$2"', kind, ident, "last" if last else ""],
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 text = r.stdout.decode(errors="replace")
             finally:
                 failed = (kind == "group" and not a.no_regroup and bool(groups.get(ident))
@@ -1041,6 +1155,11 @@ def cmd_compile(a) -> int:
                 # a failed group's files, beside the compiles still running (docstring), queued in the same decision
                 # as this unit's end so no worker sees an empty queue in between
                 extra = longest_first([("single", n) for n in groups.get(ident, [])], cost) if failed else []
+                # a single the out-of-memory killer stopped, once more at OOM_RETRY_FACTOR x its reservation
+                killed = kind == "single" and not last and ident in _SINGLE_KILLED.findall(text)
+                if killed:
+                    retried.add(ident)
+                    extra = [("single", ident, secs, kb * OOM_RETRY_FACTOR)]
                 with cond:
                     gate.finish(kb / 1048576.0)
                     state["running"] -= 1
@@ -1054,6 +1173,9 @@ def cmd_compile(a) -> int:
             if failed:
                 text += (f"testsuite: group {ident} did not compile (logs/build-ts-group-{ident}.log); its "
                          f"{len(groups[ident])} files one at a time, queued now\n")
+            if killed:
+                text += (f"testsuite: single {ident} was killed for memory at {kb / 1048576.0:.1f} GiB reserved; "
+                         f"compiled once more at {kb * OOM_RETRY_FACTOR / 1048576.0:.1f} GiB, queued now\n")
             with out_lock:
                 sys.stdout.write(text if text.endswith("\n") or not text else text + "\n")
                 sys.stdout.flush()

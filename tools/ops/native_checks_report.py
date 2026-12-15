@@ -235,8 +235,25 @@ def disk_full(result: dict) -> bool:
                                       or _DISK_FULL.search(result.get("first_error") or ""))
 
 
+#: A check whose compile the MACHINE's out-of-memory killer stopped twice (tools/ops/native_testsuite.sh compile_unit
+#: writes the line; native_testsuite_groups.py compile retries a first kill at twice its reservation; audit of the
+#: per-member peaks, 2026-12-15) says nothing about the check either: an OUT OF MEMORY row, counted not run (never
+#: failed), kept out of the evidence table like a DISK row, so it runs again in the next job.
+_OUT_OF_MEMORY = re.compile(r"^OUT OF MEMORY: ", re.M)
+
+
+def out_of_memory(result: dict) -> bool:
+    """True for a non-zero result whose compile was killed for memory (_OUT_OF_MEMORY), not the check's."""
+    return result["rc"] != 0 and bool(_OUT_OF_MEMORY.search(result.get("error") or ""))
+
+
+def machine_stopped(result: dict) -> bool:
+    """True when the machine, not the check, stopped it (disk_full, out_of_memory): not run, never failed."""
+    return disk_full(result) or out_of_memory(result)
+
+
 def failed(result: dict) -> bool:
-    return result["rc"] != 0 and not disk_full(result)
+    return result["rc"] != 0 and not machine_stopped(result)
 
 
 def summarize(results: list[dict], planned: list[str] | None = None, notes: list[str] | None = None,
@@ -248,13 +265,15 @@ def summarize(results: list[dict], planned: list[str] | None = None, notes: list
     missing = sorted(set(planned or []) - seen)
     bad = [r for r in results if failed(r)]
     disk = [r for r in results if disk_full(r)]
+    oom = [r for r in results if out_of_memory(r) and not disk_full(r)]
+    stopped = len(disk) + len(oom)
     reused = [r for r in results if r.get("reused")]
-    # a disk row is not run (counted with the missing: the job's NOT RUN), never passed and never failed
+    # a disk or out-of-memory row is not run (counted with the missing: the job's NOT RUN), never passed, never failed
     lines = [
         "# Native checks",
         "",
-        f"checks: {len(results) + len(missing)}  passed: {len(results) - len(bad) - len(disk)}  failed: {len(bad)}"
-        f"  missing: {len(missing) + len(disk)}  reused: {len(reused)}"
+        f"checks: {len(results) + len(missing)}  passed: {len(results) - len(bad) - stopped}  failed: {len(bad)}"
+        f"  missing: {len(missing) + stopped}  reused: {len(reused)}"
         + (f"  not run on this column: {len(elsewhere)}" if elsewhere else ""),
         "",
     ]
@@ -262,6 +281,10 @@ def summarize(results: list[dict], planned: list[str] | None = None, notes: list
     if disk:
         notes.append(f"DISK: {len(disk)} checks stopped on the machine's full disk (not run, not a check failure; they "
                      f"run again in the next job): {', '.join(r['task'] for r in disk)}")
+    if oom:
+        notes.append(f"OUT OF MEMORY: {len(oom)} checks whose compile the machine's out-of-memory killer stopped twice "
+                     f"(not run, not a check failure; they run again in the next job): "
+                     f"{', '.join(r['task'] for r in oom)}")
     partial = [r for r in results if r.get("not_asserted")]
     if partial:
         notes.append(f"NOT ASSERTED: {len(partial)} checks skipped an assertion this build cannot make (named on their "
@@ -279,6 +302,8 @@ def summarize(results: list[dict], planned: list[str] | None = None, notes: list
         msg = r["first_error"].replace("|", "\\|")[:200]
         if disk_full(r):
             msg = "DISK FULL (not run): " + msg
+        elif out_of_memory(r):
+            msg = "OUT OF MEMORY (not run): " + msg
         elif r.get("not_asserted") and not failed(r):
             msg = r["not_asserted"].replace("|", "\\|")[:200]
         if r.get("reused"):
@@ -292,20 +317,24 @@ def summarize(results: list[dict], planned: list[str] | None = None, notes: list
     for name, marks in elsewhere.items():
         lines.append(f"| {name} | NOT RUN ON THIS COLUMN |  |  |  | marked `{marks}` only; this job runs the "
                      f"{column or 'other'} column and no runner plans `{marks}` yet |")
-    return "\n".join(lines) + "\n", len(bad) + len(missing) + len(disk)
+    return "\n".join(lines) + "\n", len(bad) + len(missing) + stopped
 
 
 def report(results: list[dict]) -> str:
     """Failing tasks grouped by normalized first error, largest group first."""
     groups: dict[str, list[dict]] = {}
     disk = [r["task"] for r in results if disk_full(r)]
+    oom = [r["task"] for r in results if out_of_memory(r) and not disk_full(r)]
     for r in results:
         if failed(r):
             groups.setdefault(group_key(r["first_error"]), []).append(r)
     head = ([f"DISK: {len(disk)} checks stopped on the machine's full disk (not run, not a check failure): "
              + ", ".join(disk), ""] if disk else [])
+    head += ([f"OUT OF MEMORY: {len(oom)} checks whose compile the machine's out-of-memory killer stopped twice (not "
+              "run, not a check failure): " + ", ".join(oom), ""] if oom else [])
     if not groups:
-        tail = f"all {len(results) - len(disk)} other checks passed" if disk else f"all {len(results)} checks passed"
+        stopped = len(disk) + len(oom)
+        tail = f"all {len(results) - stopped} other checks passed" if stopped else f"all {len(results)} checks passed"
         return "\n".join(head + [tail]) + "\n"
     out = head + [f"{sum(len(v) for v in groups.values())} of {len(results)} checks failed, {len(groups)} distinct "
                   "first errors", ""]

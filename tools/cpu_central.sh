@@ -415,6 +415,10 @@ check)
     sha=$(git -C "$ROOT" rev-parse --verify -q "$sha_in^{commit}") || die "no commit $sha_in in this checkout (fetch it first)"
     choose_box
     need_box
+    # the flavor the box was rented as (its state's GPU field, `cpu cpu3m 32 vCPU 256 GB`), for the job's SUMMARY
+    # (tools/ops/cpu_box_checks_job.sh: the picker's fallback flavor runs the same job slower); spaces as `_` so the job
+    # line carries it (env_kv_ok)
+    jenv+=(--env "CPU_BOX_FLAVOR=$(printf '%s' "${GPU:-}" | tr -c 'A-Za-z0-9_.,:/@+=%-' '_')")
     # the commit into the box's source repo (dev_pod.sh seed: GitHub first, else shipped from this checkout); one seed
     # at a time, the repo's index is shared
     t0=$(date +%s)

@@ -471,6 +471,25 @@ def _summary_verdict(tmp_path, text):
                           capture_output=True, text=True, timeout=60)
 
 
+def test_the_job_summary_names_the_flavor_and_cpu_it_ran_on():
+    # audit of w370 (2026-12-15): the picker takes cpu5m and falls back to cpu3m without capacity
+    # (devpods/cpc1.attempts.log 2026-12-15T16:08:58Z), and AGENTS.md part 3 reads times only beside the box they ran
+    # on: `check` passes the box's flavor from its state (the GPU field), and the SUMMARY's source line names it with the
+    # CPU model
+    import re
+    text = (ROOT / "tools/cpu_central.sh").read_text()
+    line = next(ln for ln in text.splitlines() if "CPU_BOX_FLAVOR=" in ln)
+    assert "jenv+=(--env" in line and '"${GPU:-}"' in line
+    assert text.index("CPU_BOX_FLAVOR=") > text.index("    need_box\n", text.index("\ncheck)"))
+    tr_set = re.search(r"tr -c '([^']*)' '_'", line).group(1)
+    got = subprocess.run(["tr", "-c", tr_set, "_"], input="cpu cpu3m 32 vCPU 256 GB", capture_output=True, text=True)
+    value = "CPU_BOX_FLAVOR=" + got.stdout
+    assert value == "CPU_BOX_FLAVOR=cpu_cpu3m_32_vCPU_256_GB"
+    assert re.fullmatch(r"[A-Z_][A-Z0-9_]*=[A-Za-z0-9_.,:/@+=%-]*", value)   # nvidia_central.sh env_kv_ok
+    job = JOB.read_text()
+    assert "flavor ${CPU_BOX_FLAVOR:-unknown}, CPU" in job and "'^model name' /proc/cpuinfo" in job
+
+
 def test_the_tiers_reach_the_job_and_release_is_the_orchestrators(tmp_path):
     # lane w9-test-tiers: `check <sha>` is the affected tier by default; release only with MOJOLEARN_ORCHESTRATOR=1
     text = (ROOT / "tools/cpu_central.sh").read_text()
