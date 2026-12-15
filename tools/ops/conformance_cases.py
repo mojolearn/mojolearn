@@ -2095,7 +2095,24 @@ def method_call_expects(e, m, call, labels=None):
     (expectations, outputs left undecided, numerical kinds) as `_method_expects` gives them."""
     _params, _required, specs = _method_specs(m)
     dims = _bind(specs, call.get("arrays"))
-    return _method_expects(m, call, dims, labels, estimator_nonfinite(e, m))
+    expects, undecided, numeric = _method_expects(m, call, dims, labels, estimator_nonfinite(e, m))
+    if (m.get("output") or {}).get("form") == "rows" and answers_members(e):
+        # (w315: a composite's one rows answer is its member's: GridSearchCV / RFE predict answers the best
+        # estimator's labels in their own dtype, MultiOutputRegressor / StackingRegressor / TransformedTargetRegressor
+        # the regressor's float32, FeatureUnion its transformers' (ensemble_search.json predict's note: "a classifier
+        # search fitted on labels answers labels"); the schema's one dtype is no statement about it. 27 verify tests
+        # read WRONG "has dtype N" at the first strict verify. Its shape, finiteness and properties stay judged)
+        expects = [x if set(x) - {"of", "dtype"} else dict(x, answered=True)
+                   for x in ({k: v for k, v in x.items() if k != "dtype"} for x in expects)]
+    return expects, undecided, numeric
+
+
+def answers_members(e):
+    """Whether manifest estimator `e` is a COMPOSITE whose answer is a member's: a param read as an estimator or a list
+    of estimators (manifest param "reading" "estimator" / "estimator_list": a search's estimator, a pipeline's steps,
+    a stack's estimators)."""
+    return any(isinstance(p, dict) and p.get("reading") in ("estimator", "estimator_list")
+               for p in (e or {}).get("params") or [])
 
 
 def _construct_list(construct):
