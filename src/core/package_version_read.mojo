@@ -252,7 +252,7 @@ def package_version() -> String:
 # the closure of every unit reaching the state blob (core/member_meta_archive.mojo), the column forward
 # (core/column_forward.mojo), the runtime report (core/runtime_fn_entry.mojo) or the language-model capture
 # (transformer/verify_lm_capture.mojo): one estimator's or one function's schema mark rebuilt every such unit (CPU check
-# cpc1-0029 rebuilt 10 of 26 units, most for this word alone). Those readers now call `schema_hash()`, which answers
+# cpc1-0029 rebuilt 10 of 26 units, part of them for this word alone). Those readers now call `schema_hash()`, which answers
 # THIS image's front's `mojolearn_core_schema_hash` (the C root's word, core/member_schema_table.mojo SCHEMA_HASH: the
 # same generated number the old constant held, so every saved blob, refusal, report and capture digest is unchanged).
 #
@@ -260,8 +260,15 @@ def package_version() -> String:
 # the column forward refuses another library whose schema is not this one's. So the answer is this image's own front
 # (`_front_path`: the image itself when it is libmojolearn_core*, the libmojolearn_core<suffix> beside it when it is a
 # unit), never a word another library published. Kept per image in the process slot `MojolearnSchemaHashV1`, keyed by
-# the image's anchor address (`_image_anchor`), so the front is opened and asked once per image; a program with no
-# front beside it (a native test that compiled the core in) reads SCHEMA_HASH_UNKNOWN.
+# the image's anchor address (`_image_anchor`), so the front is opened and asked once per image.
+#
+# A CHECK PROGRAM (tools/ops/check_overlay.py THE RUN DIRECTORY) is hard-linked under the front's name beside the built
+# units, and a program cannot be opened as a library, so it and its units cannot ask that front. On a device column
+# the run directory also links the CPU column's front (libmojolearn_core<ext>, built from the same checkout and judged
+# by the checks' library keys), and the program and its units take that front's word: the word a GPU library of the
+# build answers, so a blob the program writes still loads in the CPU library and the column forward still compares
+# words. On the CPU column (no other front) and in a program with no Mojolearn name (a whole-core check) every image
+# of the program reads SCHEMA_HASH_UNKNOWN: its blobs round-trip, and no other library is beside it to forward to.
 #
 # COST. A read is one slot lookup, one uncontended lock and a scan of the few images that asked (a front and its
 # units); the first read of an image opens its front once. Read where the old code used the word: a state blob's save
@@ -269,8 +276,8 @@ def package_version() -> String:
 # process per target), the runtime report and a capture's source digest. None of them is per row, per element, per
 # batch or per step of a fit, predict, transform or forward.
 
-#: What an image with no Mojolearn front beside it reads (a program that compiled the core in: a native test): no
-#: library's word, so its own blobs round-trip and every library refuses them.
+#: What an image no Mojolearn front answers for reads (a CPU-column or whole-core check program, above): no library's
+#: word, so its own blobs round-trip and every library refuses them.
 comptime SCHEMA_HASH_UNKNOWN: Int = 0
 comptime _C0 = def() thin abi("C") -> Int
 
@@ -295,10 +302,10 @@ comptime _HASH_SLOT = SharedSlot[SchemaHashWords, "MojolearnSchemaHashV1", 1]
 comptime _HashPtr = UnsafePointer[SchemaHashWords, MutUntrackedOrigin]
 
 
-def _ask_front_schema_hash(slot: _HashPtr) -> Int:
-    """This image's front's mojolearn_core_schema_hash, or SCHEMA_HASH_UNKNOWN when this image is no Mojolearn library
-    or the front does not answer. Under the slot's lock, once per image."""
-    var path = _front_path(_own_path())
+def _schema_hash_of(slot: _HashPtr, path: String, mut answered: Bool) -> Int:
+    """The mojolearn_core_schema_hash of the Mojolearn front at `path` (`answered` True), or SCHEMA_HASH_UNKNOWN when
+    there is none or it does not answer (`answered` False). Under the slot's lock, once per image."""
+    answered = False
     if path.byte_length() == 0:
         return SCHEMA_HASH_UNKNOWN
     var flags = 2  # RTLD_NOW | RTLD_LOCAL (Linux RTLD_LOCAL is 0): the front is already loaded, this takes its handle
@@ -314,9 +321,23 @@ def _ask_front_schema_hash(slot: _HashPtr) -> Int:
         var word = address
         var callee = UnsafePointer(to=word).bitcast[_C0]()[]
         _ = word
+        answered = True
         return callee()
     except:
         return SCHEMA_HASH_UNKNOWN
+
+
+def _cpu_front_beside(front: String) -> String:
+    """The CPU column's front in the directory of `front` (libmojolearn_core and the extension alone); "" when `front`
+    is that file itself."""
+    var slash = front.rfind("/")
+    var dot = front.rfind(".")
+    if dot <= slash:
+        return String("")
+    var cpu = String(front[byte=0 : slash + 1]) + "libmojolearn_core" + String(front[byte=dot : front.byte_length()])
+    if cpu == front:
+        return String("")
+    return cpu^
 
 
 def schema_hash() -> Int:
@@ -336,7 +357,13 @@ def schema_hash() -> Int:
                 found = True
                 break
         if not found:
-            answer = _ask_front_schema_hash(slot)
+            # this image's front; when it cannot answer (a check program standing in as a device column's front: a
+            # program is not a library to open), the CPU column's front beside it, which the run directory links
+            var front = _front_path(_own_path())
+            var answered = False
+            answer = _schema_hash_of(slot, front, answered)
+            if not answered and front.byte_length() > 0:
+                answer = _schema_hash_of(slot, _cpu_front_beside(front), answered)
             slot[].images.append(image)
             slot[].hashes.append(answer)
         shared_slot_unlock(words)
