@@ -396,9 +396,12 @@ operation's math, on any column or in any kernel, is a defect.
   or needs special machines: multi-GPU (on one two-GPU machine at the release), import of real LightGBM, CatBoost
   and XGBoost model files, the 128-step byte language model, the six pretrained networks. The separate evidence
   tools for these are folded into it and removed. There is no cross-language identity test.
-- **Mojo test programs outside verify are being moved into verify lanes.** What cannot be seen through the public
-  functions (a counter of host crossings, a sabotage arm, an internal lifetime) stays a small internal check and is
-  listed as such. No new test is written outside verify when a verify lane can express it.
+- **Mojo test programs outside verify stay where they are valuable (Andrew, 2026-12-15: "i think we should do it
+  this way").** The Mojo checks hold numerical correctness, internal state, memory lifetimes and difficult edge
+  cases; they are not shipped and they are not removed for being outside verify. Only a check whose coverage a
+  verify test truly duplicates is moved or deleted, one at a time, with the verify test named. What ships to the
+  customer is verify: correctness and the same bits, through the C functions. (The text this replaces is in
+  docs/rules/RULES_HISTORY.md.)
 
 ### Verify is started and judged through C; its evidence is in the repository (Andrew, 2026-12-14)
 
@@ -693,8 +696,9 @@ REDUNDANT runs".
 - `docs/tests/latest/` holds the evidence table of the last commit merged to main or released (`verdicts.tsv`, the
   log of each row's last real run, `README.md`): one row per native check, per adapter suite and per verify unit,
   with its verdict and the commit at which that exact code last really ran. It is written only by the tool
-  (`tools/cpu_central.sh evidence <id>`), overwritten in place: never a dated or sha-named file, no pile-up. Every
-  run's complete history is kept outside the repository (R2 and `~/mojolearn-evidence/`).
+  (`tools/cpu_central.sh evidence <id>`), overwritten in place: never a dated or sha-named file, no pile-up. Older
+  evidence is what git history holds; R2 and `~/mojolearn-evidence/` are transport and scratch, never a second
+  store (part 2, "Evidence is stored once").
 - It is written only when every row for that commit passed at its current key. The writer refuses a tree with a
   red, missing or stale row and names them, so the repository only ever shows passing evidence.
 - No redundant runs: a row whose inputs did not change (source closure, compiler, flags, target) keeps its earlier

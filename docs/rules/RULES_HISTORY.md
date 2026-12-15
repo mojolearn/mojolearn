@@ -1375,3 +1375,22 @@ Replaced in AGENTS.md part 5 "Experiments" by "The faster arm, with quality main
 Why it changed: "noise" counted as a loss, which kept the old arm whenever two arms were close, and the orchestrator
 had put a tie between the GBDT staged path and the device quantizer to Andrew as a question of which arm to prefer.
 Andrew, 2026-12-14: no arm is preferred; the faster one with quality maintained wins.
+
+## 2026-12-15: Mojo checks outside verify, and where evidence history lives (replaced text, verbatim)
+
+Replaced in AGENTS.md part 2 "All testing is in verify, at the C interface":
+
+> - **Mojo test programs outside verify are being moved into verify lanes.** What cannot be seen through the public
+>   functions (a counter of host crossings, a sabotage arm, an internal lifetime) stays a small internal check and is
+>   listed as such. No new test is written outside verify when a verify lane can express it.
+
+Why it changed: Andrew, 2026-12-15, on the proposal to keep the Mojo checks for numerical correctness, internal
+state, memory lifetimes and difficult edge cases and to move only true duplicates: "i think we should do it this
+way". The plan item "all old Mojo checks into verify (836 marked convertible)" ends with it.
+
+Replaced in AGENTS.md part 4 "Test evidence in the repository":
+
+> Every run's complete history is kept outside the repository (R2 and `~/mojolearn-evidence/`).
+
+Why it changed: it contradicted the later rule of part 2, "Evidence is stored once, in this repository, and
+overwritten every time" (2026-12-13, restated 2026-12-14), which wins.
