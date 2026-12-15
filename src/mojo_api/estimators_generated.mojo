@@ -931,7 +931,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 637986835774770147
+comptime MOJO_API_SCHEMA_HASH = 285657943557909136
 
 
 trait MojolearnModel:
@@ -28121,13 +28121,24 @@ struct Adafactor(MojolearnModel, Movable):
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 15, keys, values, arrays_, array_keys_, flags_, words_)
 
     def state_dict(mut self) raises -> NamedOutputs:
-        """`state_dict` (the Python method state_dict): a typed core admission. Outputs: none."""
+        """`state_dict` (the Python method state_dict): a typed core admission. Outputs: state (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         var flags_ = List[Bool]()
+        flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
+
+    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+        """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit_named(MEMBER_OP_PREDICT, 5, keys, values, arrays_, array_keys_, flags_, words_)
 
     def _state_items(mut self) raises -> NamedOutputs:
         """`_state_items` (the Python method state_items): a typed core admission. Outputs: state (data)."""
@@ -29011,72 +29022,57 @@ struct GradScaler(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 43, keys, values, arrays_, flags_, words_)
 
-    def get_scale(mut self, *, which: Optional[Int] = None) raises -> NamedOutputs:
+    def get_scale(mut self) raises -> NamedOutputs:
         """`get_scale` (the Python method get_scale): a typed core admission. Outputs: value (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        if which:
-            keys.append(String("which"))
-            values.append(named_int(which.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
 
-    def get_growth_factor(mut self, *, which: Optional[Int] = None) raises -> NamedOutputs:
+    def get_growth_factor(mut self) raises -> NamedOutputs:
         """`get_growth_factor` (the Python method get_growth_factor): a typed core admission. Outputs: value (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        if which:
-            keys.append(String("which"))
-            values.append(named_int(which.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 46, keys, values, arrays_, flags_, words_)
 
-    def get_backoff_factor(mut self, *, which: Optional[Int] = None) raises -> NamedOutputs:
+    def get_backoff_factor(mut self) raises -> NamedOutputs:
         """`get_backoff_factor` (the Python method get_backoff_factor): a typed core admission. Outputs: value (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        if which:
-            keys.append(String("which"))
-            values.append(named_int(which.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 47, keys, values, arrays_, flags_, words_)
 
-    def get_growth_interval(mut self, *, which: Optional[Int] = None) raises -> NamedOutputs:
+    def get_growth_interval(mut self) raises -> NamedOutputs:
         """`get_growth_interval` (the Python method get_growth_interval): a typed core admission. Outputs: value (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        if which:
-            keys.append(String("which"))
-            values.append(named_int(which.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 48, keys, values, arrays_, flags_, words_)
 
-    def is_enabled(mut self, *, which: Optional[Int] = None) raises -> NamedOutputs:
+    def is_enabled(mut self) raises -> NamedOutputs:
         """`is_enabled` (the Python method is_enabled): a typed core admission. Outputs: value (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        if which:
-            keys.append(String("which"))
-            values.append(named_int(which.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 49, keys, values, arrays_, flags_, words_)
 
-    def set_growth_factor(mut self, *, new_factor: Optional[Float64] = None, which: Optional[Int] = None) raises -> NamedOutputs:
+    def set_growth_factor(mut self, *, new_factor: Optional[Float64] = None) raises -> NamedOutputs:
         """`set_growth_factor` (the Python method set_growth_factor): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29084,15 +29080,12 @@ struct GradScaler(MojolearnModel, Movable):
         if new_factor:
             keys.append(String("new_factor"))
             values.append(named_float(new_factor.value()))
-        if which:
-            keys.append(String("which"))
-            values.append(named_int(which.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 45, keys, values, arrays_, flags_, words_)
 
-    def set_backoff_factor(mut self, *, new_factor: Optional[Float64] = None, which: Optional[Int] = None) raises -> NamedOutputs:
+    def set_backoff_factor(mut self, *, new_factor: Optional[Float64] = None) raises -> NamedOutputs:
         """`set_backoff_factor` (the Python method set_backoff_factor): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29100,15 +29093,12 @@ struct GradScaler(MojolearnModel, Movable):
         if new_factor:
             keys.append(String("new_factor"))
             values.append(named_float(new_factor.value()))
-        if which:
-            keys.append(String("which"))
-            values.append(named_int(which.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 45, keys, values, arrays_, flags_, words_)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 50, keys, values, arrays_, flags_, words_)
 
-    def set_growth_interval(mut self, *, new_interval: Optional[Int] = None, which: Optional[Int] = None) raises -> NamedOutputs:
+    def set_growth_interval(mut self, *, new_interval: Optional[Int] = None) raises -> NamedOutputs:
         """`set_growth_interval` (the Python method set_growth_interval): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -29116,13 +29106,10 @@ struct GradScaler(MojolearnModel, Movable):
         if new_interval:
             keys.append(String("new_interval"))
             values.append(named_int(new_interval.value()))
-        if which:
-            keys.append(String("which"))
-            values.append(named_int(which.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 45, keys, values, arrays_, flags_, words_)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 51, keys, values, arrays_, flags_, words_)
 
     def state_dict(mut self) raises -> NamedOutputs:
         """`state_dict` (the Python method state_dict): a typed core admission. Outputs: state (data)."""

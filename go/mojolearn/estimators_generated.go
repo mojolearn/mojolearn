@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 637986835774770147
+const schemaHash int64 = 285657943557909136
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -23862,11 +23862,28 @@ func (e *Adafactor) SetState(opts ...CallOption) error {
 
 var adafactorStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: true, result: false}
 
-// StateDict runs the Python method state_dict (a typed core admission: the values in Python's order, checked by the core).
-func (e *Adafactor) StateDict(opts ...CallOption) error {
+// StateDict runs the Python method state_dict (a typed core admission: the values in Python's order, checked by the core); it returns state (data).
+func (e *Adafactor) StateDict(opts ...CallOption) (Array, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	_, err := modelOf(e).callAdmit(adafactorStateDictMethod, arrs_, keys_, []admitOut{}, opts)
-	return err
+	r, err := modelOf(e).callAdmit(adafactorStateDictMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("state"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var adafactorLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: true, result: false}
+
+// LoadStateDict runs the Python method load_state_dict (a typed core admission: the values in Python's order, checked by the core); it returns the object.
+func (e *Adafactor) LoadStateDict(sd Value, opts ...CallOption) (*Adafactor, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	if _, err := modelOf(e).callAdmit(adafactorLoadStateDictMethod, arrs_, keys_, []admitOut{{kind: "self"}}, append([]CallOption{Keyword("sd", sd)}, opts...)); err != nil {
+		return nil, err
+	}
+	return e, nil
 }
 
 var adafactorStateItemsMethod = &methodInfo{name: "state_items", op: opPredict, fitOutput: 0, query: 17, takesY: false, noX: true, result: false}
@@ -23943,7 +23960,7 @@ func (e *Adafactor) LrSchedule() (Estimator, error) {
 	return attributeEstimator(modelOf(e), "lr_schedule")
 }
 
-var adafactorInfo = &estimatorInfo{name: "Adafactor", params: paramsOf[AdafactorParams], wrap: wrapAs[Adafactor], fit: nil, methods: []*methodInfo{adafactorBindParamsMethod, adafactorStepMethod, adafactorSetLrMethod, adafactorSetLrScheduleMethod, adafactorSetTMethod, adafactorSetStateMethod, adafactorStateDictMethod, adafactorStateItemsMethod, adafactorStepAllReduceMethod, adafactorJoinMethod, adafactorLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state", "lr_schedule"}}
+var adafactorInfo = &estimatorInfo{name: "Adafactor", params: paramsOf[AdafactorParams], wrap: wrapAs[Adafactor], fit: nil, methods: []*methodInfo{adafactorBindParamsMethod, adafactorStepMethod, adafactorSetLrMethod, adafactorSetLrScheduleMethod, adafactorSetTMethod, adafactorSetStateMethod, adafactorStateDictMethod, adafactorLoadStateDictMethod, adafactorStateItemsMethod, adafactorStepAllReduceMethod, adafactorJoinMethod, adafactorLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state", "lr_schedule"}}
 
 // LAMB is LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
 //
@@ -24559,30 +24576,6 @@ type GradScalerStepArgs struct {
 type GradScalerUpdateArgs struct {
 	NewScale Opt[float64] `ml:"new_scale"` // Default: None.
 }
-type GradScalerGetScaleArgs struct {
-	Which Opt[int] `ml:"which"` // Default: 0.
-}
-type GradScalerGetGrowthFactorArgs struct {
-	Which Opt[int] `ml:"which"` // Default: 1.
-}
-type GradScalerGetBackoffFactorArgs struct {
-	Which Opt[int] `ml:"which"` // Default: 2.
-}
-type GradScalerGetGrowthIntervalArgs struct {
-	Which Opt[int] `ml:"which"` // Default: 3.
-}
-type GradScalerIsEnabledArgs struct {
-	Which Opt[int] `ml:"which"` // Default: 4.
-}
-type GradScalerSetGrowthFactorArgs struct {
-	Which Opt[int] `ml:"which"` // Default: 1.
-}
-type GradScalerSetBackoffFactorArgs struct {
-	Which Opt[int] `ml:"which"` // Default: 2.
-}
-type GradScalerSetGrowthIntervalArgs struct {
-	Which Opt[int] `ml:"which"` // Default: 3.
-}
 
 func (e *GradScaler) bind(m *Model) {
 	*e = GradScaler{m, cloner[GradScaler]{m}}
@@ -24639,9 +24632,9 @@ func (e *GradScaler) Update(opts ...CallOption) error {
 	return err
 }
 
-var gradScalerGetScaleMethod = &methodInfo{name: "get_scale", op: opPredict, fitOutput: 0, query: 44, takesY: false, noX: true, result: false, args: argsOf[GradScalerGetScaleArgs]}
+var gradScalerGetScaleMethod = &methodInfo{name: "get_scale", op: opPredict, fitOutput: 0, query: 44, takesY: false, noX: true, result: false}
 
-// GetScale runs the Python method get_scale (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(GradScalerGetScaleArgs{...}), or Arg(name, v) by name; it returns value (data).
+// GetScale runs the Python method get_scale (a typed core admission: the values in Python's order, checked by the core); it returns value (data).
 func (e *GradScaler) GetScale(opts ...CallOption) (Array, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
 	r, err := modelOf(e).callAdmit(gradScalerGetScaleMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
@@ -24654,9 +24647,9 @@ func (e *GradScaler) GetScale(opts ...CallOption) (Array, error) {
 	return nil, nil
 }
 
-var gradScalerGetGrowthFactorMethod = &methodInfo{name: "get_growth_factor", op: opPredict, fitOutput: 0, query: 44, takesY: false, noX: true, result: false, args: argsOf[GradScalerGetGrowthFactorArgs]}
+var gradScalerGetGrowthFactorMethod = &methodInfo{name: "get_growth_factor", op: opPredict, fitOutput: 0, query: 46, takesY: false, noX: true, result: false}
 
-// GetGrowthFactor runs the Python method get_growth_factor (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(GradScalerGetGrowthFactorArgs{...}), or Arg(name, v) by name; it returns value (data).
+// GetGrowthFactor runs the Python method get_growth_factor (a typed core admission: the values in Python's order, checked by the core); it returns value (data).
 func (e *GradScaler) GetGrowthFactor(opts ...CallOption) (Array, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
 	r, err := modelOf(e).callAdmit(gradScalerGetGrowthFactorMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
@@ -24669,9 +24662,9 @@ func (e *GradScaler) GetGrowthFactor(opts ...CallOption) (Array, error) {
 	return nil, nil
 }
 
-var gradScalerGetBackoffFactorMethod = &methodInfo{name: "get_backoff_factor", op: opPredict, fitOutput: 0, query: 44, takesY: false, noX: true, result: false, args: argsOf[GradScalerGetBackoffFactorArgs]}
+var gradScalerGetBackoffFactorMethod = &methodInfo{name: "get_backoff_factor", op: opPredict, fitOutput: 0, query: 47, takesY: false, noX: true, result: false}
 
-// GetBackoffFactor runs the Python method get_backoff_factor (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(GradScalerGetBackoffFactorArgs{...}), or Arg(name, v) by name; it returns value (data).
+// GetBackoffFactor runs the Python method get_backoff_factor (a typed core admission: the values in Python's order, checked by the core); it returns value (data).
 func (e *GradScaler) GetBackoffFactor(opts ...CallOption) (Array, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
 	r, err := modelOf(e).callAdmit(gradScalerGetBackoffFactorMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
@@ -24684,9 +24677,9 @@ func (e *GradScaler) GetBackoffFactor(opts ...CallOption) (Array, error) {
 	return nil, nil
 }
 
-var gradScalerGetGrowthIntervalMethod = &methodInfo{name: "get_growth_interval", op: opPredict, fitOutput: 0, query: 44, takesY: false, noX: true, result: false, args: argsOf[GradScalerGetGrowthIntervalArgs]}
+var gradScalerGetGrowthIntervalMethod = &methodInfo{name: "get_growth_interval", op: opPredict, fitOutput: 0, query: 48, takesY: false, noX: true, result: false}
 
-// GetGrowthInterval runs the Python method get_growth_interval (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(GradScalerGetGrowthIntervalArgs{...}), or Arg(name, v) by name; it returns value (data).
+// GetGrowthInterval runs the Python method get_growth_interval (a typed core admission: the values in Python's order, checked by the core); it returns value (data).
 func (e *GradScaler) GetGrowthInterval(opts ...CallOption) (Array, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
 	r, err := modelOf(e).callAdmit(gradScalerGetGrowthIntervalMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
@@ -24699,9 +24692,9 @@ func (e *GradScaler) GetGrowthInterval(opts ...CallOption) (Array, error) {
 	return nil, nil
 }
 
-var gradScalerIsEnabledMethod = &methodInfo{name: "is_enabled", op: opPredict, fitOutput: 0, query: 44, takesY: false, noX: true, result: false, args: argsOf[GradScalerIsEnabledArgs]}
+var gradScalerIsEnabledMethod = &methodInfo{name: "is_enabled", op: opPredict, fitOutput: 0, query: 49, takesY: false, noX: true, result: false}
 
-// IsEnabled runs the Python method is_enabled (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(GradScalerIsEnabledArgs{...}), or Arg(name, v) by name; it returns value (data).
+// IsEnabled runs the Python method is_enabled (a typed core admission: the values in Python's order, checked by the core); it returns value (data).
 func (e *GradScaler) IsEnabled(opts ...CallOption) (Array, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
 	r, err := modelOf(e).callAdmit(gradScalerIsEnabledMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
@@ -24714,27 +24707,27 @@ func (e *GradScaler) IsEnabled(opts ...CallOption) (Array, error) {
 	return nil, nil
 }
 
-var gradScalerSetGrowthFactorMethod = &methodInfo{name: "set_growth_factor", op: opPredict, fitOutput: 0, query: 45, takesY: false, noX: true, result: false, args: argsOf[GradScalerSetGrowthFactorArgs]}
+var gradScalerSetGrowthFactorMethod = &methodInfo{name: "set_growth_factor", op: opPredict, fitOutput: 0, query: 45, takesY: false, noX: true, result: false}
 
-// SetGrowthFactor runs the Python method set_growth_factor (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(GradScalerSetGrowthFactorArgs{...}), or Arg(name, v) by name.
+// SetGrowthFactor runs the Python method set_growth_factor (a typed core admission: the values in Python's order, checked by the core).
 func (e *GradScaler) SetGrowthFactor(newFactor float64, opts ...CallOption) error {
 	arrs_, keys_ := []Array{}, []string(nil)
 	_, err := modelOf(e).callAdmit(gradScalerSetGrowthFactorMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("new_factor", Float(newFactor))}, opts...))
 	return err
 }
 
-var gradScalerSetBackoffFactorMethod = &methodInfo{name: "set_backoff_factor", op: opPredict, fitOutput: 0, query: 45, takesY: false, noX: true, result: false, args: argsOf[GradScalerSetBackoffFactorArgs]}
+var gradScalerSetBackoffFactorMethod = &methodInfo{name: "set_backoff_factor", op: opPredict, fitOutput: 0, query: 50, takesY: false, noX: true, result: false}
 
-// SetBackoffFactor runs the Python method set_backoff_factor (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(GradScalerSetBackoffFactorArgs{...}), or Arg(name, v) by name.
+// SetBackoffFactor runs the Python method set_backoff_factor (a typed core admission: the values in Python's order, checked by the core).
 func (e *GradScaler) SetBackoffFactor(newFactor float64, opts ...CallOption) error {
 	arrs_, keys_ := []Array{}, []string(nil)
 	_, err := modelOf(e).callAdmit(gradScalerSetBackoffFactorMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("new_factor", Float(newFactor))}, opts...))
 	return err
 }
 
-var gradScalerSetGrowthIntervalMethod = &methodInfo{name: "set_growth_interval", op: opPredict, fitOutput: 0, query: 45, takesY: false, noX: true, result: false, args: argsOf[GradScalerSetGrowthIntervalArgs]}
+var gradScalerSetGrowthIntervalMethod = &methodInfo{name: "set_growth_interval", op: opPredict, fitOutput: 0, query: 51, takesY: false, noX: true, result: false}
 
-// SetGrowthInterval runs the Python method set_growth_interval (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(GradScalerSetGrowthIntervalArgs{...}), or Arg(name, v) by name.
+// SetGrowthInterval runs the Python method set_growth_interval (a typed core admission: the values in Python's order, checked by the core).
 func (e *GradScaler) SetGrowthInterval(newInterval int, opts ...CallOption) error {
 	arrs_, keys_ := []Array{}, []string(nil)
 	_, err := modelOf(e).callAdmit(gradScalerSetGrowthIntervalMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("new_interval", Int(int64(newInterval)))}, opts...))

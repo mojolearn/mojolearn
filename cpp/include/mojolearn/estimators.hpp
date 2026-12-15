@@ -252,7 +252,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 637986835774770147LL;
+inline constexpr std::int64_t schema_hash = 285657943557909136LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -10520,11 +10520,12 @@ public:
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
-    /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
-    Adafactor &state_dict(const Keywords &keywords = Keywords()) {
-        static const detail::Method method_ = detail::method_of(python_class, "state_dict");
+    Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    Adafactor &load_state_dict(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
         std::vector<Input> arrays_;
-        call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
+        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
 private:

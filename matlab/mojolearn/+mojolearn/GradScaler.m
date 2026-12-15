@@ -76,42 +76,42 @@ classdef GradScaler < mojolearn.Model
         end
 
         function varargout = get_scale(obj, varargin)
-            %GET_SCALE  The Python method get_scale (keywords: which).
+            %GET_SCALE  The Python method get_scale.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_scale', varargin{:});
         end
 
         function varargout = get_growth_factor(obj, varargin)
-            %GET_GROWTH_FACTOR  The Python method get_growth_factor (keywords: which).
+            %GET_GROWTH_FACTOR  The Python method get_growth_factor.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_growth_factor', varargin{:});
         end
 
         function varargout = get_backoff_factor(obj, varargin)
-            %GET_BACKOFF_FACTOR  The Python method get_backoff_factor (keywords: which).
+            %GET_BACKOFF_FACTOR  The Python method get_backoff_factor.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_backoff_factor', varargin{:});
         end
 
         function varargout = get_growth_interval(obj, varargin)
-            %GET_GROWTH_INTERVAL  The Python method get_growth_interval (keywords: which).
+            %GET_GROWTH_INTERVAL  The Python method get_growth_interval.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_growth_interval', varargin{:});
         end
 
         function varargout = is_enabled(obj, varargin)
-            %IS_ENABLED  The Python method is_enabled (keywords: which).
+            %IS_ENABLED  The Python method is_enabled.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('is_enabled', varargin{:});
         end
 
         function varargout = set_growth_factor(obj, varargin)
-            %SET_GROWTH_FACTOR  The Python method set_growth_factor (keywords: new_factor, which).
+            %SET_GROWTH_FACTOR  The Python method set_growth_factor (keywords: new_factor).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_growth_factor', varargin{:});
         end
 
         function varargout = set_backoff_factor(obj, varargin)
-            %SET_BACKOFF_FACTOR  The Python method set_backoff_factor (keywords: new_factor, which).
+            %SET_BACKOFF_FACTOR  The Python method set_backoff_factor (keywords: new_factor).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_backoff_factor', varargin{:});
         end
 
         function varargout = set_growth_interval(obj, varargin)
-            %SET_GROWTH_INTERVAL  The Python method set_growth_interval (keywords: new_interval, which).
+            %SET_GROWTH_INTERVAL  The Python method set_growth_interval (keywords: new_interval).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_growth_interval', varargin{:});
         end
 

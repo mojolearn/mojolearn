@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 637986835774770147;
+pub const SCHEMA_HASH: i64 = 285657943557909136;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -15358,6 +15358,7 @@ static M_ADAFACTOR__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Adafactor", 
 static M_ADAFACTOR__SET_T: MethodCell = MethodCell::new(c"Adafactor", c"set_t");
 static M_ADAFACTOR__SET_STATE: MethodCell = MethodCell::new(c"Adafactor", c"set_state");
 static M_ADAFACTOR__STATE_DICT: MethodCell = MethodCell::new(c"Adafactor", c"state_dict");
+static M_ADAFACTOR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"Adafactor", c"load_state_dict");
 static M_ADAFACTOR__STATE_ITEMS: MethodCell = MethodCell::new(c"Adafactor", c"state_items");
 static M_ADAFACTOR__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Adafactor", c"step_all_reduce");
 static M_ADAFACTOR__JOIN: MethodCell = MethodCell::new(c"Adafactor", c"join");
@@ -15430,9 +15431,17 @@ impl<'p> Adafactor<'p> {
     /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn state_dict(&self, options: &Options<'_>) -> Result<()> {
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_ADAFACTOR__STATE_DICT.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(self.inner.call_admit(M_ADAFACTOR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADAFACTOR__LOAD_STATE_DICT.get()?, &arrays_, None, &["self"], Some(options))?;
         Ok(())
     }
 

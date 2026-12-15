@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 444
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 637986835774770147LL
+#define MOJOLEARN_SCHEMA_HASH 285657943557909136LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -7723,7 +7723,8 @@
  *   set_lr_schedule    MOJOLEARN_OP_PREDICT query 13 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
  *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
- *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> ()
+ *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, sd=null) -> (self self)
  *   state_items        MOJOLEARN_OP_PREDICT query 17 admit () -> (state F32)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
  *   join               MOJOLEARN_OP_PREDICT query 32 admit (params[], *, address=null, *, ranks=null, *, world_size=null, *, name=null, *, connect_timeout=60.0, *, timeout=120.0) -> (self self)
@@ -7870,14 +7871,14 @@
  *   unscale_           MOJOLEARN_OP_PREDICT query 41 admit (grads[], *, optimizer=null) -> (none none)
  *   step               MOJOLEARN_OP_PREDICT query 42 admit (params[], grads[], *, max_norm=null, *, optimizer=null) -> (total_norm F64)
  *   update             MOJOLEARN_OP_PREDICT query 43 admit (, *, new_scale=null) -> (none none)
- *   get_scale          MOJOLEARN_OP_PREDICT query 44 admit (, *, which=0) -> (value F64)
- *   get_growth_factor  MOJOLEARN_OP_PREDICT query 44 admit (, *, which=1) -> (value F64)
- *   get_backoff_factor MOJOLEARN_OP_PREDICT query 44 admit (, *, which=2) -> (value F64)
- *   get_growth_interval MOJOLEARN_OP_PREDICT query 44 admit (, *, which=3) -> (value I64)
- *   is_enabled         MOJOLEARN_OP_PREDICT query 44 admit (, *, which=4) -> (value U8)
- *   set_growth_factor  MOJOLEARN_OP_PREDICT query 45 admit (, *, new_factor=null, *, which=1) -> (none none)
- *   set_backoff_factor MOJOLEARN_OP_PREDICT query 45 admit (, *, new_factor=null, *, which=2) -> (none none)
- *   set_growth_interval MOJOLEARN_OP_PREDICT query 45 admit (, *, new_interval=null, *, which=3) -> (none none)
+ *   get_scale          MOJOLEARN_OP_PREDICT query 44 admit () -> (value F64)
+ *   get_growth_factor  MOJOLEARN_OP_PREDICT query 46 admit () -> (value F64)
+ *   get_backoff_factor MOJOLEARN_OP_PREDICT query 47 admit () -> (value F64)
+ *   get_growth_interval MOJOLEARN_OP_PREDICT query 48 admit () -> (value I64)
+ *   is_enabled         MOJOLEARN_OP_PREDICT query 49 admit () -> (value U8)
+ *   set_growth_factor  MOJOLEARN_OP_PREDICT query 45 admit (, *, new_factor=null) -> (none none)
+ *   set_backoff_factor MOJOLEARN_OP_PREDICT query 50 admit (, *, new_factor=null) -> (none none)
+ *   set_growth_interval MOJOLEARN_OP_PREDICT query 51 admit (, *, new_interval=null) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state=null) -> (none none)
  * GradScaler attributes:
