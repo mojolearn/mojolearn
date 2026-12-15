@@ -7659,6 +7659,12 @@ def _estimator_class_locked(state: Int, buf: Int, cap: Int, length: Int, mut loc
         return _refused(String(error))
 
 
+#| /* ABI 11 (decision (m)): the model file format class `estimator` saves (mojolearn_model_save: "mojolearn-kmeans-1",
+#|  * ...), UTF-8 into buf with its NUL by the text buffer protocol; *length 0 and an empty text when the class has no
+#|  * model file (its save is refused in words: use the block form, mojolearn_member_export / _import). The same table the
+#|  * save and the load read (core/archive_member_entry.mojo), so an adapter's one `save` picks the model file or the
+#|  * blocks without trying. A schema read: any time, any thread. */
+#| int64_t mojolearn_estimator_model_format(const char *estimator, char *buf, int64_t cap, int64_t *length);
 @export
 def mojolearn_estimator_model_format(estimator: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
     """ABI 11 (decision (m)): the model file format class `estimator` saves (core/archive_member_entry.mojo
@@ -7685,6 +7691,15 @@ def mojolearn_estimator_model_format(estimator: Int, buf: Int, cap: Int, length:
 # core/member_schema_types.mojo `schema_closed_text` (SCHEMA_CLOSED_TEXT).
 
 
+#| /* Lane core12: the words a call on a CLOSED model of class `estimator` is refused in (an adapter's model freed by its
+#|  * close / reset / move: it holds no state the core could name), by the text buffer protocol: the class's own words
+#|  * where its schema states them ("RuntimeError: ParallelCausalLM is closed"), else the core's one default "RuntimeError:
+#|  * this <Class> has been closed" (the old package's). The adapter raises them as any refusal (the class word first), so
+#|  * no language keeps words of its own. A schema read: any time, any thread; read on the refusal path only.
+#|  * ABI 15 (lane core-forms, B8b; same bump, signature unchanged): buf NULL with cap -1 asks the words AS A REFUSAL: they
+#|  * become the calling thread's last refusal and the call returns 1, a refusal (*length answered when given), so
+#|  * mojolearn_core_last_error_result answers their kind and message and no adapter classes a text. */
+#| int64_t mojolearn_estimator_closed_text(const char *estimator, char *buf, int64_t cap, int64_t *length);
 @export
 def mojolearn_estimator_closed_text(estimator: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
     """Lane core12 (last-g1 (a)): the refusal words of a call on a CLOSED (freed, reset, moved-from) model of class
@@ -7726,6 +7741,23 @@ def _entry_here(state: Int, what: String) raises -> MemberStatePtr:
     return entry
 
 
+#| /* scikit-learn's set_params on a state made by name: the n named values (as mojolearn_estimator_new_with_handles
+#|  * takes them) replace or join the state's own and the state is made again from them (its construct-stage checks run
+#|  * again). The handle stays the same. A key that is not a parameter is refused as scikit-learn refuses it
+#|  * ("ValueError: Invalid parameter ..."); another library's spelling of a parameter (a GBDT's CatBoost / XGBoost /
+#|  * LightGBM names) is mapped onto the class's first. ABI 10: a FITTED state KEEPS ITS FIT, as scikit-learn's does: its
+#|  * fitted blocks, labels and fitted shape are carried into the new state, so predict answers from the fit and a
+#|  * partial_fit / warm start continues it with the new values; where the member refuses the carry (the new values change
+#|  * what its blocks mean) it is refused in words and the state is left as it was. Refused in words: a specification's
+#|  * set_params (the GP kernels: Python's have none).
+#|  * ABI 14 (lane core-params, rows 16, 35): keys as scikit-learn takes them: `a__b` at any depth (the nested state set,
+#|  * each state above made again), a NAMED MEMBER of a list parameter replaced whole (an ESTIMATOR, 'drop' or
+#|  * 'passthrough'), a whole param_grid as ONE TREE value, cv given drops explicit folds; a fit the new values cannot carry
+#|  * WAITS: the state answers its old fit until the next fit, which takes the new values (a partial_fit is refused in the
+#|  * carry's words). */
+#| int64_t mojolearn_estimator_set_params(int64_t state, int64_t n, const char *const *keys, const int64_t *kinds,
+#|                                        const double *numbers, const int64_t *integers, const char *const *texts,
+#|                                        const double *const *tuples, const int64_t *const *handles);
 @export
 def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int,
                                    texts: Int, tuples: Int, handles: Int) abi("C") -> Int:
@@ -8030,6 +8062,14 @@ def _set_params_home(state: Int, family: Int, library: Int, n: Int, keys: Int, k
 # model description, the method a flagged call runs
 
 
+#| /* ABI 14 (lane core-params, rows 17, 20): get_param takes `name__key` (a nested state's or a named member's value), a
+#|  * member name (its state, or 'drop' / 'passthrough' as TEXT), a whole grid; a waiting set_params' values answer.
+#|  * mojolearn_estimator_param_names: scikit-learn's get_params(deep) KEYS of a state made by name (core/member_host_params
+#|  * .mojo member_host_param_names): every parameter; with deep != 0 a nested estimator's keys as name__key and the named
+#|  * members of a list parameter, depth first. The keys joined by "\x1f" into buf (the text buffer protocol: *length
+#|  * first, buf NULL asks it), *count their number. Read each value with mojolearn_estimator_get_param. */
+#| int64_t mojolearn_estimator_param_names(int64_t state, int64_t deep, char *buf, int64_t cap, int64_t *length,
+#|                                         int64_t *count);
 @export
 def mojolearn_estimator_param_names(state: Int, deep: Int, buf: Int, cap: Int, length: Int,
                                     count: Int) abi("C") -> Int:
@@ -8207,6 +8247,21 @@ def _estimator_method_for_locked(state: Int, method: Int, n: Int, keys: Int, kin
         return _refused(String(error))
 
 
+#| /* scikit-learn's get_params()[key] of a state made by name: the value it was made with, else the parameter's
+#|  * default. *kind MOJOLEARN_VALUE_*, *number, *integer (an INT's exact value, the element count of a NUMBERS /
+#|  * ARRAY / DICT value, the count of an ESTIMATOR_LIST), a TEXT into text_buf with its NUL, *text_length the TEXT's
+#|  * length in bytes without the NUL (0 for every other kind), *handle (an ESTIMATOR's handle as given, an
+#|  * ESTIMATOR_LIST's first). THE TEXT BUFFER PROTOCOL (as every text entry): *text_length is ALWAYS written; a buffer
+#|  * too short (text_cap <= *text_length) is refused and nothing is written into it: call again with *text_length + 1
+#|  * bytes; text_buf NULL asks the length alone. ABI 9 (amended, lane P3-W1B: text_length added before handle). Every
+#|  * pointer but key may be NULL. An unknown key is refused with Python's KeyError words. ABI 10: a value given as
+#|  * MOJOLEARN_VALUE_INTEGERS / _TEXTS answers that kind (*integer its count; a TEXTS value's text its items joined by
+#|  * "\x1f"). ABI 11 (audit-a3-rust SHARED NEED 2): *number is an ARRAY's (or a matrix INTEGERS value's) COLUMN COUNT, 0
+#|  * for a vector, as the value encoding's numbers[i]; a DATETIMES value answers MOJOLEARN_VALUE_DATETIMES; a value given
+#|  * LENT answers its plain kind, and *handle THE ADDRESS THE CALLER LENT (no copy; 0 for a value the core copied). */
+#| int64_t mojolearn_estimator_get_param(int64_t state, const char *key, int64_t *kind, double *number,
+#|                                       int64_t *integer, char *text_buf, int64_t text_cap, int64_t *text_length,
+#|                                       int64_t *handle);
 @export
 def mojolearn_estimator_get_param(state: Int, key: Int, kind: Int, number: Int, integer: Int, text_buf: Int,
                                   text_cap: Int, text_length: Int, handle: Int) abi("C") -> Int:
@@ -8319,6 +8374,20 @@ def _param_value_named(entry: MemberStatePtr, wanted: String) raises -> SchemaVa
     return value^
 
 
+#| /* ABI 10 (a2-go SHARED NEED 1): THE ELEMENTS of get_params()[key]: `numbers` the value's doubles as stored (a NUMBERS
+#|  * / ARRAY value's elements row-major; a DICT with text keys its n values, with numeric keys its n keys then its n
+#|  * values; numbers_cap doubles), `integers` an ESTIMATOR_LIST's handles or an INTEGERS value's exact elements
+#|  * (integers_cap words), `texts_buf` a DICT's text keys, a TEXTS value's items or an ESTIMATOR_LIST's names joined by
+#|  * "\x1f" with a NUL (texts_cap bytes); *count the item count (as get_param's *integer), *texts_length the text's bytes
+#|  * without the NUL. The counts are written first; a buffer too short for its part is refused before anything is
+#|  * written into any. Every pointer but key may be NULL (that part not written). ABI 11: a DATETIMES value answers as an
+#|  * INTEGERS value does: its int64 nanoseconds in `integers` (exact) and their float64 views in `numbers`.
+#|  * ABI 15 (lane core-forms, B6; same bump, signature unchanged): numbers_cap or integers_cap passed NEGATED (-cap) asks
+#|  * that part of a MATRIX value (an ARRAY, a matrix INTEGERS or DATETIMES value) COLUMN-MAJOR: the same one copy in
+#|  * MATLAB's / R's / Julia's order (a vector, a list or a dict is the same either way). */
+#| int64_t mojolearn_estimator_get_param_items(int64_t state, const char *key, double *numbers, int64_t numbers_cap,
+#|                                             int64_t *integers, int64_t integers_cap, char *texts_buf,
+#|                                             int64_t texts_cap, int64_t *count, int64_t *texts_length);
 @export
 def mojolearn_estimator_get_param_items(state: Int, key: Int, numbers: Int, numbers_cap: Int, integers: Int,
                                         integers_cap: Int, texts_buf: Int, texts_cap: Int, count: Int,
@@ -8416,6 +8485,13 @@ def _estimator_get_param_items_locked(state: Int, key: Int, numbers: Int, number
         return _refused(String(error))
 
 
+#| /* ABI 15 (lane behind-c-a, E3; same bump): THE PARTS OF get_params()[key], SIZED BY THE CORE: *n_numbers, *n_integers
+#|  * and *texts_length are the element counts mojolearn_estimator_get_param_items writes into numbers, integers and
+#|  * texts_buf for this value (0 for a part the value has not; *texts_length without the NUL: give texts_cap
+#|  * *texts_length + 1). Allocate exactly those and call mojolearn_estimator_get_param_items once: no adapter keeps a
+#|  * table of the parts each kind has. Every pointer but key may be NULL. */
+#| int64_t mojolearn_estimator_get_param_sizes(int64_t state, const char *key, int64_t *n_numbers, int64_t *n_integers,
+#|                                             int64_t *texts_length);
 @export
 def mojolearn_estimator_get_param_sizes(state: Int, key: Int, n_numbers: Int, n_integers: Int,
                                         texts_length: Int) abi("C") -> Int:
@@ -8466,6 +8542,19 @@ comptime _FW_GET_PARAMS = 59
 comptime _FW_PRESENT = 58
 
 
+#| /* ABI 15 (lane core-forms, B4; same bump): scikit-learn's get_params(deep) WHOLE, in ONE RESULT (*result; free it with
+#|  * mojolearn_result_free), read with the one nested reader: one field per key in mojolearn_estimator_param_names order
+#|  * (deep as there; a key whose read is refused refuses the call): an int an int64 rank 0, a float float64 rank 0, a bool BOOL
+#|  * rank 0, a text TEXT rank 0 (a list of texts TEXT rank 1), None MOJOLEARN_DTYPE_NONE, a tuple / list of numbers
+#|  * float64 rank 1 (exact integers int64) listed in "@nesting" as a TUPLE where the parameter's stated type is a tuple,
+#|  * else a LIST; an array float64 (int64) rank 1 / 2; date-times MOJOLEARN_DTYPE_DATETIME_NS; a dict a mapping of its
+#|  * entries (each key a segment encoded as MOJOLEARN_NESTING_MAPPING states: a whole numeric key its digits, an empty
+#|  * dict an empty mapping listed there), a nested value (MOJOLEARN_VALUE_TREE) its nested fields; an estimator
+#|  * the handle GIVEN (a MOJOLEARN_DTYPE_ESTIMATOR field: never a new state; the adapter answers its own model for it), an
+#|  * estimator list a LIST of them ((name, handle) TUPLEs when named; 'drop' / 'passthrough' their TEXT). A lent array's
+#|  * field holds its elements and "@lent.<key>" (int64) the address the caller lent (the adapter answers its own array).
+#|  * One call where the adapter made 1 + N (or 1 + 3N) reads. */
+#| int64_t mojolearn_estimator_get_params(int64_t state, int64_t deep, int64_t *result);
 @export
 def mojolearn_estimator_get_params(state: Int, deep: Int, result: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
@@ -8527,6 +8616,14 @@ def _estimator_get_params_locked(state: Int, deep: Int, result: Int, mut lock: P
         return _refused(String(error))
 
 
+#| /* ABI 15: THE ELEMENTS of a DATETIMES get_params()[key] in the CALLER'S tick: int64 ticks of `unit` x `unit_count`
+#|  * (the mojolearn_strided unit words: D 4, h 5, m 6, s 7, ms 8, us 9, ns 10; floored as numpy's astype), counted from
+#|  * 1970-01-01, or from 0000-12-31 with MOJOLEARN_STRIDED_EPOCH_RATA_DIE in `flags` (Julia's DateTime milliseconds).
+#|  * The core converts; the adapter wraps the ticks in its own date-time type. NaT stays INT64_MIN. *count the element
+#|  * count, written first (ticks may be NULL to ask it; count may be NULL); a ticks_cap too short is refused before
+#|  * anything is written; a value that is not DATETIMES, or a calendar unit, is refused in words. */
+#| int64_t mojolearn_estimator_get_param_times(int64_t state, const char *key, int64_t unit, int64_t unit_count,
+#|                                             int64_t flags, int64_t *ticks, int64_t ticks_cap, int64_t *count);
 @export
 def mojolearn_estimator_get_param_times(state: Int, key: Int, unit: Int, unit_count: Int, flags: Int, ticks: Int,
                                         ticks_cap: Int, count: Int) abi("C") -> Int:
@@ -8576,6 +8673,13 @@ def _estimator_get_param_times_locked(state: Int, key: Int, unit: Int, unit_coun
         return _refused(String(error))
 
 
+#| /* One entry of a search's param_grid (or param_distributions): `grid` the index of its dict in a list of dicts
+#|  * (0 for one dict), `key` the parameter, its n candidate values (kinds[i], numbers[i], integers[i], texts[i],
+#|  * tuples[i], handles[i], as named values without names). Called once per (dict, key), before the fit. An empty
+#|  * list is refused in scikit-learn's words. */
+#| int64_t mojolearn_estimator_grid(int64_t state, int64_t grid, const char *key, int64_t n, const int64_t *kinds,
+#|                                  const double *numbers, const int64_t *integers, const char *const *texts,
+#|                                  const double *const *tuples, const int64_t *const *handles);
 @export
 def mojolearn_estimator_grid(state: Int, grid: Int, key: Int, n: Int, kinds: Int, numbers: Int, integers: Int,
                              texts: Int, tuples: Int, handles: Int) abi("C") -> Int:
@@ -8639,6 +8743,10 @@ def _estimator_grid_locked(state: Int, grid: Int, key: Int, n: Int, kinds: Int, 
         return _refused(String(error))
 
 
+#| /* Explicit folds of a `cv` parameter: fold `fold` (given in order 0, 1, ...) of n_train train and n_test test row
+#|  * numbers (int64), before the fit. */
+#| int64_t mojolearn_estimator_folds(int64_t state, int64_t fold, const int64_t *train, int64_t n_train,
+#|                                   const int64_t *test, int64_t n_test);
 @export
 def mojolearn_estimator_folds(state: Int, fold: Int, train: Int, n_train: Int, test: Int, n_test: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
@@ -8664,6 +8772,16 @@ def _estimator_folds_locked(state: Int, fold: Int, train: Int, n_train: Int, tes
         return _refused(String(error))
 
 
+#| /* The WARNINGS a fit left (UMAP's n_neighbors truncation, a forest's max_samples ignored, ...), as Python raises
+#|  * them: index -1 answers *count alone; index i writes warning i's text into buf (UTF-8 with a NUL; a buffer too
+#|  * short is refused, nothing written into it, *length still set: call again with *length + 1 bytes; buf NULL asks
+#|  * the length alone), *length its length in bytes without the NUL and *category its class
+#|  * (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3
+#|  * UndefinedMetricWarning, ABI 15 _DATA_CONVERSION 4 DataConversionWarning, _DEPRECATION 5 DeprecationWarning,
+#|  * _COMPLEX 6 numpy's ComplexWarning, _NUMERIC_SPEED 7 NumericProfileSpeedWarning, _FIT_FAILED 8 scikit-learn's
+#|  * FitFailedWarning: mojolearn_estimators.h). Every pointer may be NULL. */
+#| int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index, char *buf, int64_t cap,
+#|                                    int64_t *length, int64_t *category, int64_t *count);
 @export
 def mojolearn_estimator_notice(family: Int, state: Int, index: Int, buf: Int, cap: Int, length: Int, category: Int,
                                count: Int) abi("C") -> Int:
