@@ -601,3 +601,98 @@ def test_cases_writes_a_scoped_copy_per_adapter_and_release_scopes_nothing(tmp_p
     assert (out / "go.cases").is_file() and (out / "c.cases").is_file()
     assert tiers.main(base + ["--tier", "release", "--since", since]) == 0
     assert (out / "scope.tsv").read_text() == "c\tall\ngo\tall\njulia\tall\n" and not (out / "go.cases").exists()
+
+
+# ---- A RED BUILD KEEPS WHAT BUILT and THE KEYS ONCE PER CHECK (check_tiers.py cmd_lib, 2026-12-15)
+
+def test_a_missing_library_file_is_planned_and_the_record_names_only_what_it_may():
+    names = ["front", "a", "b", "c"]
+    assert tiers.with_missing("none", [], names) == "none"
+    assert tiers.with_missing("none", ["b"], names) == "b"
+    assert tiers.with_missing("a", ["front"], names) == "front,a"
+    assert tiers.with_missing("a,c", ["front", "b"], names) == "all"
+    assert tiers.with_missing("all", ["b"], names) == "all"
+    doc = {"target": "host", "mode": "identical", "units": {"a": "va", "b": "vb", "c": "vc"},
+           "build": {"front": "kf", "a": "ka", "b": "kb", "c": "kc"}}
+    assert tiers.record_of(doc, {"a", "front"}, {"a", "front"}) == {
+        "target": "host", "mode": "identical", "units": {"a": "va"}, "build": {"front": "kf", "a": "ka"}}
+    # no build keys to keep: no "build" (the next plan is the verify keys', which rebuilds every unit not named)
+    assert tiers.record_of(doc, {"a"}, set()) == {"target": "host", "mode": "identical", "units": {"a": "va"}}
+    assert tiers.plan_units({"a": "va", "b": "vb", "c": "vc"}, {"a": "va"}) == "b,c"
+
+
+def _lib_args(tmp_path, store):
+    (tmp_path / "unit-keys.json").write_text(json.dumps({"alpha": "va", "beta": "vb"}))
+    (tmp_path / "unit-reach.json").write_text(json.dumps({"alpha": [], "beta": []}))
+    import argparse
+    return argparse.Namespace(repo=str(ROOT), store=str(store), out_dir=str(store), target="host", mode="identical",
+                              all=False, unit_keys=str(tmp_path / "unit-keys.json"),
+                              unit_reach=str(tmp_path / "unit-reach.json"))
+
+
+def test_a_red_build_keeps_the_record_of_what_built_and_the_next_build_rebuilds_only_the_rest(tmp_path, monkeypatch):
+    import hashlib
+    import unit_store as us
+    monkeypatch.setenv("MOJOLEARN_COMPILE_JOBS", "1")
+    store = tmp_path / "store"
+    build = {"front": "f" * 64, "alpha": "a" * 64, "beta": "b" * 64}
+    system = {"os": {}, "apple": {}, "build_env": {}, "stage_env": {}}
+    walks = []
+
+    def keys_of(target, mode, workers=None, m=None):
+        walks.append(target)
+        return us.Keys(target, mode, build, {"alpha": "sa", "beta": "sb"}, [], system,
+                       closures={"front": set(), "alpha": set(), "beta": set()})
+    monkeypatch.setattr(us, "checkout_keys", keys_of)
+    monkeypatch.setattr(tiers.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0))
+    calls = []
+
+    def assemble(target, mode, out_dir, *, fail=(), **kw):
+        # capi_split.py build as unit_store.assemble runs it: the planned files removed, each library that passed
+        # written with its row (a unit) or its sha256 beside its seams (the front); a failing one left without either
+        record_then = json.loads((Path(out_dir) / "build-keys.json").read_text())
+        calls.append((kw.get("wanted"), kw.get("keys") is not None, kw.get("generated"), record_then))
+        keys = kw["keys"]
+        names = keys.names if kw.get("wanted") is None else kw["wanted"]
+        us.drop_libraries(out_dir, target, mode, names)
+        rows, fronts = us.read_units(Path(out_dir))
+        front = us.front_file(target, mode)
+        for n in names:
+            p = Path(out_dir) / us.library_file(n, target, mode)
+            p.write_bytes(b"built " + n.encode())
+            sha = hashlib.sha256(p.read_bytes()).hexdigest()
+            if n in failing:
+                continue
+            if n == "front":
+                fronts[front] = {"seams": dict(keys.seams), "sha256": sha}
+            else:
+                rows = [r for r in rows if r.get("unit") != n] + [
+                    {"unit": n, "file": p.name, "front": front, "sha256": sha, "seam": keys.seams[n]}]
+        us.write_units(Path(out_dir), rows, fronts)
+        return 1 if any(n in failing for n in names) else 0
+    monkeypatch.setattr(us, "assemble", assemble)
+    record = store / "build-keys.json"
+    # 1. an empty store: every library planned; beta fails, the front and alpha pass
+    failing = {"beta"}
+    assert tiers.cmd_lib(_lib_args(tmp_path, store)) == 1
+    assert calls[0][:3] == (None, True, True)  # the keys handed over, the generators not run again
+    assert calls[0][3] == {"target": "host", "mode": "identical", "units": {}}  # before the build: nothing planned
+    assert json.loads(record.read_text()) == {"target": "host", "mode": "identical", "units": {"alpha": "va"},
+                                              "build": {"front": build["front"], "alpha": build["alpha"]}}
+    # 2. the same commit again: only beta is built (was: no record after a red build, so all 26 again)
+    failing = set()
+    assert tiers.cmd_lib(_lib_args(tmp_path, store)) == 0
+    assert calls[1][0] == ["beta"]
+    assert json.loads(record.read_text()) == {"target": "host", "mode": "identical",
+                                              "units": {"alpha": "va", "beta": "vb"}, "build": build}
+    assert (store / "changed-units.txt").read_text().strip() == "beta"
+    # the keys were computed once per check (one staging and walk each)
+    assert walks == ["host", "host"]
+    # 3. a red build that loses its front: only the front is built next (its file is gone), not every unit
+    build["front"] = "e" * 64
+    failing = {"front"}
+    assert tiers.cmd_lib(_lib_args(tmp_path, store)) == 1
+    assert calls[2][0] == ["front"]
+    assert json.loads(record.read_text())["build"] == {"alpha": build["alpha"], "beta": build["beta"]}
+    failing = set()
+    assert tiers.cmd_lib(_lib_args(tmp_path, store)) == 0 and calls[3][0] == ["front"]
