@@ -917,7 +917,7 @@ func readWarnings(what string, count C.int64_t,
 		if !ok {
 			break
 		}
-		out = append(out, Warning{Category: categoryName(category), Text: string(text)})
+		out = append(out, Warning{Category: categoryName(int64(category)), Text: string(text)})
 	}
 	return out, nil
 }
@@ -2450,28 +2450,8 @@ func (m *Model) readNotices(state C.int64_t) error {
 	return err
 }
 
-// categoryName is a notice category's Python class word (MOJOLEARN_NOTICE_CATEGORY_*, capi/mojolearn_estimators.h).
-func categoryName(category C.int64_t) string {
-	switch category {
-	case C.MOJOLEARN_NOTICE_CATEGORY_USER:
-		return "UserWarning"
-	case C.MOJOLEARN_NOTICE_CATEGORY_RUNTIME:
-		return "RuntimeWarning"
-	case C.MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC:
-		return "UndefinedMetricWarning"
-	case C.MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION:
-		return "DataConversionWarning"
-	case C.MOJOLEARN_NOTICE_CATEGORY_DEPRECATION:
-		return "DeprecationWarning"
-	case C.MOJOLEARN_NOTICE_CATEGORY_COMPLEX:
-		return "ComplexWarning"
-	case C.MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED:
-		return "NumericProfileSpeedWarning"
-	case C.MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED:
-		return "FitFailedWarning"
-	}
-	return "Warning"
-}
+// (categoryName, a notice category's Python class, is generated into estimators_generated.go from the manifest's
+// notice_categories: was a hand table here)
 
 // resultNotices are the warnings a RESULT carries (ABI 11, mojolearn_result_notice: a function call's or a method's,
 // in the order Python raises them): notice 0, 1, ... until *category is -1. One call when there are none (the past-the-
