@@ -505,8 +505,10 @@ BREW_FILES = ("packaging/homebrew/", "src/capi/mojolearn_core.h", "src/capi/mojo
 #: the install rows: every language's, then brew's
 INSTALL_UNITS = tuple(CT.FORMS_ADAPTERS) + (BREW,)
 # THE MLTBX ROW (2026-12-15; docs/release/MATLAB.md): one more install row, kind `install`, name `mltbx`: the release's
-# MATLAB toolbox file built, installed into a clean MATLAB and run there (one fit, one predict, on Linux x86-64 and
-# macOS arm64) by .github/workflows/matlab-toolbox.yml, whose artifact `mltbx-result` is the run directory
+# MATLAB toolbox file built, installed into a clean MATLAB and run there (one fit, one predict, on Linux x86-64, which
+# decides the row, and on macOS arm64, recorded in the row's detail and log and never blocking it; the log opens with
+# each platform's MATLAB release, version, computer('arch') and runner) by .github/workflows/matlab-toolbox.yml, whose
+# artifact `mltbx-result` is the run directory
 # (`install --unit mltbx --run <it>`). Not a unit of tools/ops/install_checks.sh (the CPU box has no MATLAB; its matlab
 # row stays the Octave one): it is written on its own, after the candidate holds both platforms' native archives, and
 # the other install rows are kept. Its ARTIFACTS are the sha256 of the release's NATIVE-SHA256SUMS (the archives the
