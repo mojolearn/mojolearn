@@ -2259,7 +2259,13 @@ def native_archive_holtwinters_plan(members: List[NativeArchiveDecoded], numpy: 
     var rows = n - period
     # n > period: rows >= 1. The products are exact or -1 (matches no shape: the old Python ints never wrapped).
     var cl = archive_mul(rows, batch)
-    var comps = _archive_series(members, "components", "<f4", archive_dims(archive_mul(3, cl) if cl >= 0 else -1))
+    # the three component blocks, then the in-sample head (2 * seasonal_periods x ts_num: the predictions at t < 2 *
+    # seasonal_periods, holtwinters/impl/tsa/holtwinters_params.mojo `hw_packed_len`); a file without the head (the
+    # layout before 2026-12-15) is refused by its shape
+    var blocks3 = archive_mul(3, cl) if cl >= 0 else -1
+    var head = archive_mul(2 * period, batch)
+    var packed = blocks3 + head if blocks3 >= 0 and head >= 0 else -1
+    var comps = _archive_series(members, "components", "<f4", archive_dims(packed))
     var sse = _archive_series(members, "sse", "<f4", archive_dims(batch))
     var alpha = _archive_series(members, "alpha", "<f4", archive_dims(batch))
     var beta = _archive_series(members, "beta", "<f4", archive_dims(batch))

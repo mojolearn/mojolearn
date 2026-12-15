@@ -9,8 +9,10 @@ start_periods 2, eps 2.24e-3, initialization 'estimated') through the host
 fit body the reference training context runs
 (core/mojolearn_tsa_host_impl.mojo::holtwinters_fit_host_into), then:
 
-- the in-sample prediction over [0, n) is NaN before 2 * period and finite
-  after;
+- the in-sample prediction over [0, n) is finite everywhere (before 2 *
+  period it is the fit's in-sample head, statsmodels' fitted values from
+  the initial state); in [period, 2 * period) it agrees with the smoothing
+  updates of the stored level and season (rtol = atol = 2e-3);
 - the stored level at i = t - period agrees, within float32 rounding
   (rtol = atol = 2e-4), with the smoothing update applied to y[t] and the
   in-sample prediction's inputs level[i - 1] + trend[i - 1] and
@@ -64,7 +66,8 @@ def fixture(unit: Int) raises:
     var name = String("additive") if additive else String("multiplicative")
     var y = hw_series()
     var plane = (HW_N - HW_F) * HW_B
-    var components = List[Float32](length=3 * plane, fill=0)
+    # the three blocks and the in-sample head (holtwinters_params.mojo `hw_packed_len`)
+    var components = List[Float32](length=3 * plane + 2 * HW_F * HW_B, fill=0)
     var scalars = List[Float32](length=4 * HW_B, fill=0)
     var flags = List[Int32](length=2 * HW_B, fill=0)
     var cp = f32_ptr(Int(components.unsafe_ptr()))
@@ -79,12 +82,40 @@ def fixture(unit: Int) raises:
     var yp = y.unsafe_ptr()
     var kp = components.unsafe_ptr()
     var ap = scalars.unsafe_ptr() + HW_B
-    def cell(index: Int) {imm fp, imm ip, imm yp, imm kp, imm ap, imm plane, imm additive}:
+    var gp = scalars.unsafe_ptr() + 3 * HW_B
+    def cell(index: Int) {imm fp, imm ip, imm yp, imm kp, imm ap, imm gp, imm plane, imm additive}:
         var t = index // HW_B
         var s = index % HW_B
         var value = ip[index]
         if t < 2 * HW_F:
-            fp.unsafe_store(index, Int(not isnan(value)))
+            # THE IN-SAMPLE HEAD (statsmodels' fitted values from the estimated initial state; was NaN): finite, and
+            # for f <= t < 2 f the recurrence's own step at t: the season update gives the season it read, stmp =
+            # (s' - gamma * (y - l')) / (1 - gamma) (multiplicative: y / l'), and the level update then holds with
+            # this prediction, l' = alpha * (y - xhat) + xhat - stmp (multiplicative: alpha * y / stmp + (1 - alpha)
+            # * xhat / stmp), l' and s' the components at t - f
+            if not isfinite(value):
+                fp.unsafe_store(index, 5)
+                return
+            if t < HW_F:
+                return
+            var j = t - HW_F
+            var gamma = Float64(gp[s])
+            if 1.0 - gamma < 1e-3:
+                return  # gamma at its bound: the season update does not give the season it read
+            var l_new = Float64(kp[s + j * HW_B])
+            var s_new = Float64(kp[2 * plane + s + j * HW_B])
+            var alpha_h = Float64(ap[s])
+            var y_t = Float64(yp[s * HW_N + t])
+            var xhat = Float64(value)
+            var level_want: Float64
+            if additive:
+                var stmp_h = (s_new - gamma * (y_t - l_new)) / (1.0 - gamma)
+                level_want = alpha_h * (y_t - xhat) + xhat - stmp_h
+            else:
+                var stmp_m = (s_new - gamma * (y_t / l_new)) / (1.0 - gamma)
+                level_want = alpha_h * y_t / stmp_m + (1.0 - alpha_h) * xhat / stmp_m
+            if not close(l_new, level_want, 2e-3):
+                fp.unsafe_store(index, 6)
             return
         if not isfinite(value):
             fp.unsafe_store(index, 2)
@@ -108,7 +139,9 @@ def fixture(unit: Int) raises:
             fp.unsafe_store(index, 4)
     host_parallelize(cell, HW_N * HW_B)
     for failure in failures:
-        require(failure != 1, name + ": in-sample prediction before 2 * period is not NaN")
+        require(failure != 5, name + ": in-sample prediction before 2 * period (the fit's head) is not finite")
+        require(failure != 6, name + ": in-sample prediction in [period, 2 * period) disagrees with the smoothing "
+            + "updates of the stored level and season")
         require(failure != 2, name + ": in-sample prediction after 2 * period is not finite")
         require(failure != 3, name + ": stored level disagrees with the smoothing update")
         require(failure != 4, name + ": in-sample prediction disagrees with its inputs")

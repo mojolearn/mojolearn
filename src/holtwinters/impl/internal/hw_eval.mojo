@@ -229,6 +229,76 @@ def holtwinters_eval_device(
     return error_
 
 
+@always_inline
+def hw_head_heuristic(
+    t: Int,
+    frequency: Int,
+    start_level: Float32,
+    start_trend: Float32,
+    stmp: Float32,
+    plevel: Float32,
+    ptrend: Float32,
+    additive_seasonal: Bool,
+) -> Float32:
+    """THE IN-SAMPLE HEAD of the heuristic (cuML) fit at time `t < 2 *
+    frequency` (`holtwinters_params.mojo` `hw_packed_len`). This fit's
+    recurrence starts at `t = frequency` from the decomposition's state
+    (`start_level`, `start_trend`, `start_season`), so:
+      * `frequency <= t < 2 * frequency` is the recurrence's own one-step
+        prediction (`holtwinters_eval_device`'s xhat, the same spelling):
+        `plevel` / `ptrend` the start state at `t = frequency`, else the
+        fitted level / trend at `t - frequency - 1`; `stmp` the start season
+        of phase `t - frequency`;
+      * `t < frequency` precedes the first update: the start state's own
+        forecast equation at horizon `t - frequency + 1 <= 0` (the forecast
+        kernel's `fma(trend, h, level)`), with the start season of phase `t`
+        (statsmodels' fitted values there read its initial state the same
+        way: level and trend carried along the trend, the season of the
+        step's phase).
+    One cell, no loop; the host oracle and the device kernel call it."""
+    var lt: Float32
+    if t < frequency:
+        lt = _f(identical_mul_add(start_trend, Float32(t - frequency + 1), start_level))
+    else:
+        lt = _f(plevel + ptrend)
+    if additive_seasonal:
+        return _f(lt + stmp)
+    return _f(lt * stmp)
+
+
+def hw_head_heuristic_kernel(
+    head: MutPointer[Float32, MutAnyOrigin],
+    start_level: MutPointer[Float32, MutAnyOrigin],
+    start_trend: MutPointer[Float32, MutAnyOrigin],
+    start_season: MutPointer[Float32, MutAnyOrigin],
+    level: MutPointer[Float32, MutAnyOrigin],
+    trend: MutPointer[Float32, MutAnyOrigin],
+    batch_size_in: Int64,
+    frequency_in: Int64,
+    additive_in: Int32,
+):
+    """`hw_head_heuristic` over the `2 * frequency x batch_size` head, one
+    thread per cell (time-major `s + t * batch_size`): every cell reads the
+    fit's own start state and components, so cells are independent."""
+    var bs = Int(batch_size_in)
+    var f = Int(frequency_in)
+    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if idx >= 2 * f * bs:
+        return
+    var t = idx // bs
+    var s = idx - t * bs
+    var lv = start_level.unsafe_load(s)
+    var tr = start_trend.unsafe_load(s)
+    var plevel = lv
+    var ptrend = tr
+    if t > f:
+        plevel = level.unsafe_load(s + (t - f - 1) * bs)
+        ptrend = trend.unsafe_load(s + (t - f - 1) * bs)
+    var phase = t if t < f else t - f
+    head.unsafe_store(idx, hw_head_heuristic(
+        t, f, lv, tr, start_season.unsafe_load(s + phase * bs), plevel, ptrend, additive_in != 0))
+
+
 def holtwinters_eval_gpu_global_kernel(
     ts: MutPointer[Float32, MutAnyOrigin],
     n_in: Int32,

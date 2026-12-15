@@ -31,7 +31,7 @@ from core.identity_trace import IdentityTrace
 from core.neural_context import process_ctx, neural_device_plan
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from holtwinters.impl.holtwinters import forecast
-from holtwinters.impl.tsa.holtwinters_params import SEASONAL_ADDITIVE, seasonal_from_name
+from holtwinters.impl.tsa.holtwinters_params import SEASONAL_ADDITIVE, seasonal_from_name, hw_packed_len
 from holtwinters.estimator import hw_predict_in_sample_kernel, HW_PREDICT_TPB, holtwinters_forecast_ptr
 from core.shared_slot import SharedSlot
 
@@ -46,8 +46,9 @@ def _device_of(root: Int) -> Int:
 
 
 struct ResidentHWComponents(Movable):
-    """One fitted model's packed components (`3 * components_len` float32,
-    level then trend then season, each time-major) on the device."""
+    """One fitted model's packed state (`hw_packed_len` float32: level then
+    trend then season, each time-major, then the in-sample head) on the
+    device."""
 
     var ctx: DeviceContext
     var comps: DeviceBuffer[DType.float32]
@@ -69,7 +70,7 @@ struct ResidentHWComponents(Movable):
             )
         var dplan = neural_device_plan()
         var ctx = process_ctx[_HW_CTX_SLOT](dplan)
-        var count = 3 * (n - frequency) * batch_size
+        var count = hw_packed_len(n, batch_size, frequency)  # the three blocks and the in-sample head
         var comps = ctx.enqueue_create_buffer[DType.float32](count)
         ctx.enqueue_copy(dst_buf=comps, src_ptr=comps_ptr)
         ctx.synchronize()
@@ -226,7 +227,7 @@ def _hw_view_on_device(handle: Int) raises -> _HWView:
     var view = _locked_view(state, handle)
     if view.device == device:
         return view^
-    var count = 3 * (view.n - view.frequency) * view.batch_size
+    var count = hw_packed_len(view.n, view.batch_size, view.frequency)
     var host = List[Float32](length=count, fill=Float32(0))
     var host_ptr = rebind[_F32P](host.unsafe_ptr())
     view.ctx.enqueue_copy(dst_ptr=host_ptr, src_buf=view.comps)
@@ -283,7 +284,7 @@ def holtwinters_query_resident(handle: Int, out_ptr: _F32P, seasonal: String, st
         if trace.enabled:
             # The traced sequence runs on the host (`holtwinters_forecast_ptr`
             # itself), over a host copy of the same words.
-            var host = List[Float32](length=3 * cl, fill=Float32(0))
+            var host = List[Float32](length=hw_packed_len(n, bs, f), fill=Float32(0))
             var host_ptr = rebind[_F32P](host.unsafe_ptr())
             view.ctx.enqueue_copy(dst_ptr=host_ptr, src_buf=view.comps)
             view.ctx.synchronize()

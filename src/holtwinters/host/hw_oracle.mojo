@@ -44,9 +44,11 @@ from holtwinters.impl.internal.hw_optim import (
 from holtwinters.impl.internal.hw_estimate import (
     HW_INIT_ESTIMATED,
     HW_INIT_HEURISTIC,
+    hw_est_head,
     hw_est_scratch_len,
     hw_estimate_series,
 )
+from holtwinters.impl.internal.hw_eval import hw_head_heuristic
 from holtwinters.impl.internal.hw_utils import STMP_EPS
 from holtwinters.impl.runner import (
     HW_ALPHA0,
@@ -184,6 +186,9 @@ struct HWOracleFit[dt: DType](Movable):
     #: the estimated path's chosen theta (`[j * batch + s]`, d = f + 5);
     #: empty under the heuristic path.
     var theta: List[Scalar[Self.dt]]
+    #: the in-sample head (holtwinters_params.mojo `hw_packed_len`): the one-step predictions at t < 2 * frequency,
+    #: `[s + t * batch]`; float32 fits only (empty for the float64 restatement)
+    var head: List[Float32]
 
     def __init__(out self, n: Int, batch_size: Int, frequency: Int, additive: Bool, trace_iters: Int):
         self.n = n
@@ -210,6 +215,7 @@ struct HWOracleFit[dt: DType](Movable):
         self.trend = List[Scalar[Self.dt]]()
         self.season = List[Scalar[Self.dt]]()
         self.theta = List[Scalar[Self.dt]]()
+        self.head = List[Float32]()
 
 
 def _zeros[dt: DType](n: Int) -> List[Scalar[dt]]:
@@ -428,6 +434,7 @@ def oracle_fit[dt: DType](
     if init_method == HW_INIT_ESTIMATED:
         comptime if dt == DType.float32:
             _oracle_estimate(fit, n, batch_size, frequency, additive)
+            _oracle_head(fit, True)
             return fit^
         else:
             raise Error("oracle_fit: initialization 'estimated' has a float32 arm only")
@@ -620,6 +627,8 @@ def oracle_fit[dt: DType](
             fit.start_level[s], fit.start_trend[s], pseason, fit.start_season,
             x1, x2, x3, additive, True, fit.level, fit.trend, fit.season,
         )
+    comptime if dt == DType.float32:
+        _oracle_head(fit, False)
     return fit^
 
 
@@ -700,6 +709,54 @@ def _oracle_estimate[dt: DType](
         fit.criterion.append(Int(crit[s]))
         fit.niter.append(Int(nit[s]))
         fit.decisions.append(0)
+
+
+def _oracle_head[dt: DType](mut fit: HWOracleFit[dt], estimated: Bool) raises:
+    """THE IN-SAMPLE HEAD on the host (the device's `hw_head_heuristic_kernel` /
+    `hw_est_head_kernel`, the same cell bodies): `2 * frequency x batch`,
+    time-major, into `fit.head`. Estimated: `hw_est_head` per series from the
+    chosen theta; heuristic: `hw_head_heuristic` per cell from the start state
+    and the fitted components. Series split across the host's cores (each
+    writes only its own column). float32 only."""
+    comptime assert dt == DType.float32
+    var bs = fit.batch_size
+    var f = fit.frequency
+    var additive = fit.additive
+    var n = fit.n
+    fit.head = List[Float32](length=2 * f * bs, fill=Float32(0.0))
+    var hd_p = fit.head.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ts_p = _p32[dt](fit.ts)
+    var th_p = _p32[dt](fit.theta)
+    var sl_p = _p32[dt](fit.start_level)
+    var st_p = _p32[dt](fit.start_trend)
+    var ss_p = _p32[dt](fit.start_season)
+    var lv_p = _p32[dt](fit.level)
+    var tr_p = _p32[dt](fit.trend)
+    var tasks = host_predict_task_count(bs)
+    if tasks > bs:
+        tasks = bs
+    var chunk = host_predict_chunk(bs, tasks)
+
+    def _series(c: Int) {imm}:
+        for s in range(c * chunk, min((c + 1) * chunk, bs)):
+            if estimated:
+                hw_est_head(s, ts_p, n, bs, f, additive, th_p, hd_p)
+                continue
+            var lv = sl_p[s]
+            var tr = st_p[s]
+            for t in range(2 * f):  # this series' head cells
+                var plevel = lv
+                var ptrend = tr
+                if t > f:
+                    plevel = lv_p[s + (t - f - 1) * bs]
+                    ptrend = tr_p[s + (t - f - 1) * bs]
+                var phase = t if t < f else t - f
+                hd_p[s + t * bs] = hw_head_heuristic(t, f, lv, tr, ss_p[s + phase * bs], plevel, ptrend, additive)
+
+    if tasks <= 1:
+        _series(0)
+    else:
+        host_parallelize(_series, tasks)
 
 
 def oracle_forecast[dt: DType](fit: HWOracleFit[dt], h: Int) -> List[Scalar[dt]]:

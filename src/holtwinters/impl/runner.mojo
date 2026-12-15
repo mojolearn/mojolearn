@@ -69,9 +69,10 @@ from holtwinters.impl.internal.hw_decompose import stl_decomposition_gpu
 from holtwinters.impl.internal.hw_estimate import (
     HW_INIT_ESTIMATED,
     HW_INIT_HEURISTIC,
+    hw_est_head_kernel,
 )
 from holtwinters.impl.internal.hw_estimate_launch import holtwinters_estimate_gpu
-from holtwinters.impl.internal.hw_eval import HW_WRITE_ALL, holtwinters_eval_gpu
+from holtwinters.impl.internal.hw_eval import HW_WRITE_ALL, holtwinters_eval_gpu, hw_head_heuristic_kernel
 from holtwinters.impl.internal.hw_forecast import holtwinters_forecast_gpu
 from holtwinters.impl.internal.hw_optim import holtwinters_optim_gpu
 from holtwinters.impl.internal.hw_utils import (
@@ -264,6 +265,7 @@ def holtwinters_fit_helper(
     mut niter_d: DeviceBuffer[DType.int32],
     mut decisions_d: DeviceBuffer[DType.int32],
     mut iter_trace_d: DeviceBuffer[DType.float32],
+    mut head_d: DeviceBuffer[DType.float32],
     trace_iters: Int,
     mut trace: IdentityTrace,
     tpb_decomp: Int = -1,
@@ -292,6 +294,11 @@ def holtwinters_fit_helper(
         raise Error("holtwinters_fit_helper: per-series outputs must hold batch_size")
     if trace_iters > 0 and len(iter_trace_d) < trace_iters * 3 * batch_size:
         raise Error("holtwinters_fit_helper: iter_trace_d must hold trace_iters * 3 * batch_size")
+    # THE IN-SAMPLE HEAD (holtwinters_params.mojo `hw_packed_len`): the one-step predictions at t < 2 * frequency,
+    # written on the device from the fit's own start state below (each arm's), so predict(start=0) needs no state
+    # the fit dropped. It was not kept: predict answered NaN there (identity.holtwinters-methods)
+    if len(head_d) < 2 * frequency * batch_size:
+        raise Error("holtwinters_fit_helper: head_d must hold 2 * frequency * batch_size")
 
     # initial values for alpha, beta and gamma
     alpha_d.enqueue_fill(HW_ALPHA0)
@@ -358,6 +365,13 @@ def holtwinters_fit_helper(
             criterion_d, niter_d, theta_d, tpb_optim, scratch_pad, scratch_poison,
         )
         decisions_d.enqueue_fill(Int32(0))
+        # the head from the chosen theta (`hw_est_head`: the final pass's first 2 f steps), one thread per series
+        ctx.enqueue_function[hw_est_head_kernel](
+            dataset_d.unsafe_ptr(), Int64(n), Int64(batch_size), Int64(frequency), Int32(1 if additive else 0),
+            theta_d.unsafe_ptr(), head_d.unsafe_ptr(),
+            grid_dim=((batch_size + tpb_d - 1) // tpb_d, 1, 1),
+            block_dim=(tpb_d, 1, 1),
+        )
         ctx.synchronize()
         if trace.enabled:
             var est_scratch = ctx.enqueue_create_buffer[DType.float32](d_est * batch_size)
@@ -419,6 +433,17 @@ def holtwinters_fit_helper(
         p.linesearch_tau, p.linesearch_c, p.linesearch_step_size,
         pseason_d, tpb_optim,
     )
+    # the head from the decomposition's start state and the fitted components (`hw_head_heuristic`), one thread
+    # per cell
+    var head_cells = 2 * frequency * batch_size
+    ctx.enqueue_function[hw_head_heuristic_kernel](
+        head_d.unsafe_ptr(), level_seed_d.unsafe_ptr(), trend_seed_d.unsafe_ptr(), start_season_d.unsafe_ptr(),
+        level_d.unsafe_ptr(), trend_d.unsafe_ptr(), Int64(batch_size), Int64(frequency),
+        Int32(1 if additive else 0),
+        grid_dim=((head_cells + tpb_d - 1) // tpb_d, 1, 1),
+        block_dim=(tpb_d, 1, 1),
+    )
+    ctx.synchronize()
     if trace.enabled:
         # the per-iteration stages, up to the largest niter in the batch
         var nh = ctx.enqueue_create_host_buffer[DType.int32](batch_size)

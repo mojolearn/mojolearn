@@ -234,8 +234,9 @@ def archive_load_arima(members: List[NativeArchiveDecoded], exog: Bool, saved: S
 # `native_archive_holtwinters_plan`). The member (sequence/forecast_x_member.mojo, FORECAST_X kind 6): NEW words [1]
 # seasonal, [2] seasonal_periods, [3] start_periods, [4] ts_num, [5] eps, [6] initialization_method; blocks SCALARS
 # float64 [6, ts_num, n, seasonal_periods, 0, 0, 0], FAMILY+4 .. +7 sse_ / alpha_ / beta_ / gamma_ (float32 ts_num x 1),
-# +8 / +9 n_iter_ / criterion_ (int32 ts_num x 1), +10 the packed time-major components (float32 1 x 3 * cl, cl = (n -
-# seasonal_periods) * ts_num). The file: alpha, beta, gamma, sse <f4 (ts_num,), components <f4 (3 * cl,), criterion,
+# +8 / +9 n_iter_ / criterion_ (int32 ts_num x 1), +10 the packed time-major components and the in-sample head (float32
+# 1 x (3 * cl + 2 * seasonal_periods * ts_num), cl = (n - seasonal_periods) * ts_num; holtwinters_params.mojo
+# `hw_packed_len`). The file: alpha, beta, gamma, sse <f4 (ts_num,), components <f4 (that length,), criterion,
 # n_iter <i4 (ts_num,), seasonal and initialization_method (text, as given), eps <f8 (1,), meta <i8 [n, ts_num,
 # seasonal_periods, start_periods]. endog is not saved (Python's `save`): the loaded state holds none and answers from
 # its components, as Python's loaded model (no refit). Cost: once per save or load; the save reads the blocks in place.
@@ -268,8 +269,9 @@ def archive_save_holtwinters(plan: MemberPlan, record: MemberSchemaRecord,
     var admitted = List[NativeArchiveMember]()  # name order
     admitted.append(archive_view_member(String("alpha"), archive_block(plan, state, _HW_ALPHA, est), [batch]))
     admitted.append(archive_view_member(String("beta"), archive_block(plan, state, _HW_BETA, est), [batch]))
+    # the three blocks and the in-sample head (2 * period rows of batch: holtwinters_params.mojo `hw_packed_len`)
     admitted.append(archive_view_member(String("components"), archive_block(plan, state, _HW_COMPONENTS, est),
-                                        [3 * cl]))
+                                        [3 * cl + 2 * period * batch]))
     admitted.append(archive_view_member(String("criterion"), archive_block(plan, state, _HW_CRITERION, est), [batch]))
     admitted.append(archive_view_member(String("gamma"), archive_block(plan, state, _HW_GAMMA, est), [batch]))
     admitted.append(archive_string(String("initialization_method"),
@@ -358,7 +360,7 @@ def archive_load_holtwinters(members: List[NativeArchiveDecoded], saved: String)
     var init = archive_saved_text(members, String("initialization_method")) if w[6] != 0 else String("heuristic")
     load.put(String("initialization_method"), archive_value_text(init))
     ref b = plan.blocks
-    load.block(archive_block_of(_HW_COMPONENTS, members[b[0]], 1, 3 * cl))
+    load.block(archive_block_of(_HW_COMPONENTS, members[b[0]], 1, 3 * cl + 2 * period * batch))  # with the head
     load.block(archive_block_of(_HW_SSE, members[b[1]], batch, 1))
     load.block(archive_block_of(_HW_ALPHA, members[b[2]], batch, 1))
     load.block(archive_block_of(_HW_BETA, members[b[3]], batch, 1))

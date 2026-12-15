@@ -2017,9 +2017,10 @@ def _predict(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], p
                 # a HostForest of a regressor file: origin/main bindings/host_tree_native_door.mojo:642's words
                 raise Error("AttributeError: this forest regressor has no predict_proba")
             member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
-        # parity-main G14: an ExtraTrees classifier also writes a float64 buffer (origin/main's public dtype, its
-        # OUTPUTS answer below): the float32 vote into a scratch, then one widening pass. One compare otherwise.
-        var wide = slot[].et and call[].dst.dense_host(MEMBER_F64)
+        # a float64 buffer (every classifier's public dtype, its OUTPUTS answer below; scikit-learn's): the float32
+        # vote into a scratch, then one widening pass; a caller's float32 buffer (an ensemble member's) is voted into
+        # directly. One compare otherwise
+        var wide = call[].dst.dense_host(MEMBER_F64)
         if not wide:
             _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != slot[].outputs:
@@ -2835,10 +2836,9 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         # parameters (word 0) and the caller's `call.classes` (item 10).
         var proba = call[].flags == MEMBER_OP_PREDICT_PROBA
         var classifier: Bool
-        var et_layout = not rf_layout  # ExtraTrees' words (the slot's `et`, word 1 of its NEW words)
+        # (the ExtraTrees layout no longer decides the probabilities' dtype: every classifier's is float64, below)
         if call[].state != 0:
             var known = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state))
-            et_layout = known[].et
             if known[].rte:
                 # RandomTreesEmbedding: TRANSFORM writes float64 rows x n_output_features_ (0 before a fit)
                 call[].classes = 0
@@ -2881,15 +2881,13 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                     return 0
             if known[].mo.multi():
                 # THE MULTI-OUTPUT CLASSIFIER (lane trees-multioutput): predict int32 codes rows x n_outputs,
-                # predict_proba rows x the counts' sum, float64 for ExtraTrees as its one-output probabilities (below)
-                # and float32 for the random forest. It answered float32 for both, so an ExtraTreesClassifier fit on
-                # two outputs answered float32 parts its schema declares float64 (identity.trees-multi.et-proba). One
-                # compare for every other state
+                # predict_proba rows x the counts' sum, float64 (scikit-learn's: a list of float64 arrays for every
+                # tree and forest, below). One compare for every other state
                 call[].out_cols = known[].mo.proba_cols() if proba else known[].mo.n_outputs
                 if call[].flags == MEMBER_OP_PREDICT:
                     call[].out_dtype = MEMBER_I32
                 elif proba:
-                    call[].out_dtype = MEMBER_F64 if et_layout else MEMBER_F32
+                    call[].out_dtype = MEMBER_F64
                 return 0
             if not known[].classifier and known[].outputs > 1 and call[].flags == MEMBER_OP_PREDICT:
                 # THE MULTI-OUTPUT REGRESSOR (lane trees-multi2): predict float32 rows x targets (its leaf width)
@@ -2901,8 +2899,6 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                 raise Error("member ABI: a forest member answers OUTPUTS without a state from its parameter words")
             var word = _F64P(unsafe_from_address=call[].params)[0]
             classifier = word == 0.0 or word == 2.0
-            if call[].param_count > 1:
-                et_layout = _F64P(unsafe_from_address=call[].params)[1] != 0.0
             if classifier and call[].y.cols > 1 and call[].class_counts != 0:
                 # THE 2-D y with no state (lane trees-multioutput, as the k-NN member answers it): every output's
                 # columns in turn for predict_proba, one code per output for predict
@@ -2914,7 +2910,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                 if call[].flags == MEMBER_OP_PREDICT:
                     call[].out_dtype = MEMBER_I32
                 elif proba:
-                    call[].out_dtype = MEMBER_F64 if et_layout else MEMBER_F32  # (as with a state, above)
+                    call[].out_dtype = MEMBER_F64  # (as with a state, above)
                 return 0
             if not classifier and call[].y.cols > 1 and call[].flags == MEMBER_OP_PREDICT:
                 # THE 2-D y of a regressor with no state (lane trees-multi2): one value per target
@@ -2923,13 +2919,15 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                 return 0
         call[].out_cols = call[].classes if proba else 1
         # predict: int32 codes (classifier) or float32 values; predict_proba
-        # (classifier only) float32. Another operation stays unsaid.
+        # (classifier only) float64. Another operation stays unsaid.
         if call[].flags == MEMBER_OP_PREDICT:
             call[].out_dtype = MEMBER_I32 if classifier else MEMBER_F32
         elif proba and classifier:
-            # parity-main G14: ExtraTrees probabilities are float64 (origin/main's public dtype, _forest_host.py
-            # :208-212; `_predict` widens into a float64 buffer), the random forest's float32
-            call[].out_dtype = MEMBER_F64 if et_layout else MEMBER_F32
+            # 2026-12-15: every tree and forest classifier's probabilities are float64, scikit-learn's predict_proba
+            # dtype for DecisionTree, ExtraTree, RandomForest and ExtraTrees alike (`_predict` widens the float32
+            # vote into a float64 buffer). Was float64 for ExtraTrees only (parity-main G14) and float32 for the
+            # random forest and the trees, against their schema's F64 since this change and scikit-learn's
+            call[].out_dtype = MEMBER_F64
         return 0
     if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
             and call[].block == FM_QUERY_TREE_SHAPE):

@@ -154,10 +154,11 @@ def fixture(multiplicative: Bool) raises:
     var seasonal = 1 if multiplicative else 0
     var cl = (_N - _FREQ) * _B
     var data = series(multiplicative)
-    var comps = List[Float32](length=3 * cl, fill=0)
+    var packed = 3 * cl + 2 * _FREQ * _B  # the blocks and the in-sample head (holtwinters_params `hw_packed_len`)
+    var comps = List[Float32](length=packed, fill=0)
     var stats = List[Float32](length=4 * _B, fill=0)
     var flags = List[Int32](length=2 * _B, fill=0)
-    var direct_comps = List[Float32](length=3 * cl, fill=0)
+    var direct_comps = List[Float32](length=packed, fill=0)
     var direct_stats = List[Float32](length=4 * _B, fill=0)
     var direct_flags = List[Int32](length=2 * _B, fill=0)
     var written = tsa_hw_fit_run(route, Int(data.unsafe_ptr()), Int(comps.unsafe_ptr()), Int(stats.unsafe_ptr()),
