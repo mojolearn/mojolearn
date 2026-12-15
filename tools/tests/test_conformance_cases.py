@@ -578,6 +578,9 @@ def test_default_method_cases_from_the_estimator_record():
     assert {"of": "", "shape": [2]} in predict and {"of": "", "in_set": [0.0, 1.0]} in predict
     assert report["ops"]["methods"]["Layer.forward"][0] == "listed"
     assert "m__layer__forward" not in records
+    # the construction at the defaults: made with its required values only, nothing called
+    assert records["e__reg"]["construct"] == [] and records["e__reg"]["calls"] == []
+    assert "make_only" in records["e__reg"]["words"]
 
 
 def test_default_cases_report_an_operation_with_neither_a_case_nor_a_reason():

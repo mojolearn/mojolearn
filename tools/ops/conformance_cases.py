@@ -1897,6 +1897,7 @@ class _Tally:
         self.numeric = {k: 0 for k in DEFAULT_NUMERIC}
         self.problems = []
         self.verify_joined = []
+        self.constructions = {"made": 0, "not made": 0}  # (not made: a required value of no plain kind, or refused by name)
 
     def count(self, raw, meta):
         """The expectations of the chosen case's last call, its undecided outputs and its numerical kinds."""
@@ -2502,6 +2503,32 @@ def _method_from_member(e, m, found):
                  "verify": None}
 
 
+def _construction_case(e, e_rec):
+    """The estimator made with its required values only (every other parameter at its default), nothing called: the
+    make is the check (version 2 `make_only`). A required value is its conformance construction's, else a plain one
+    (SYNTH_VALUES); None when one has neither (a nested estimator, an array), or the library refuses the class by name
+    (c_pending, unrouted)."""
+    if (e_rec or {}).get("skip") in ("c_pending", "unrouted") or e.get("constructs"):
+        return None
+    given = {c.get("param"): c for c in _e_construct((e_rec or {}).get("construct")) or []}
+    construct = []
+    for p in e.get("params") or []:
+        if not isinstance(p, dict) or not p.get("required"):
+            continue
+        if p.get("name") in given:
+            construct.append(given[p["name"]])
+            continue
+        v = _synth_value(p)
+        if v is None:
+            return None
+        value = {"int": "integer", "float": "number", "bool": "integer", "str": "text"}[v["kind"]]
+        construct.append({"param": p["name"], "kind": v["kind"],
+                          "value": bool(v[value]) if v["kind"] == "bool" else v[value]})
+    return {"estimator": e["name"], "construct": construct, "calls": [], "column": "any",
+            "fixture": "%s made with every parameter at its default (its required values: %s), nothing called: the "
+                       "construction is not refused" % (e["name"], ", ".join(c["param"] for c in construct) or "none")}
+
+
 def _first_admitted(candidates, name, man, index):
     """The first candidate (raw case, meta) that the case rules admit (`_member_case`), named `name`, with its
     normalized record: (raw, meta, record), or (None, None, the first refusal's words) when none is admitted."""
@@ -2576,6 +2603,22 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
         seen.add(name)
         e_rec = e_records.get(name)
         fixture = fixtures.get((e_rec or {}).get("fixture", "shared")) if e_rec is not None else None
+        # the construction at its defaults (its own case: the method cases below make the estimator with its
+        # conformance construction, which a fixture of 12 rows may need)
+        made = _construction_case(e, e_rec)
+        if made is None:
+            tally.constructions["not made"] += 1
+        else:
+            cname = _case_name("e", name)
+            raw, _, record = _first_admitted([(made, {})], cname if cname not in names else cname + "_e", man,
+                                             len(records))
+            names.add(raw["name"] if raw is not None else cname)
+            if raw is None:
+                tally.problems.append("DEFAULT-CASE construction %s: the generated case breaks a case rule: %s"
+                                      % (name, record))
+            else:
+                records.append(record)
+                tally.constructions["made"] += 1
         for m in e.get("methods") or []:
             op = "%s.%s" % (name, m.get("name"))
             if op in listed["methods"]:
@@ -2629,6 +2672,8 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
         lines.append("default-settings cases: %s %d with a case (%s), %d listed with a reason, %d of %d without either"
                      % (kind, len(cases), ", ".join("%s %d" % kv for kv in sorted(by_source.items())) or "none",
                         sum(1 for v in ops.values() if v[0] == "listed"), len(total - set(ops)), len(total)))
+    lines.append("default-settings constructions (an estimator made with its required values only): %s" % ", ".join(
+        "%s %d" % kv for kv in tally.constructions.items()))
     lines.append("default-settings expectations: %s" % ", ".join("%s %d" % kv for kv in tally.expect.items()))
     lines.append("default-settings numerical expectations: %s" % ", ".join(
         "%s %d (%s)" % (k, tally.numeric[k], DEFAULT_NUMERIC[k]) for k in DEFAULT_NUMERIC))
