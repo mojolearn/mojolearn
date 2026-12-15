@@ -742,13 +742,13 @@
        {"method": "fit", "on": "$walk", "refusal": {"contains": "NotImplementedError: UnobservedComponents.fit: level='random walk' has no irregular component or no level"}}
      ]},
     {"name": "uc_predict_forecast_local_level",
-     "fixture": "UnobservedComponents(endog the 16 observations, level 'local level') fitted, then statsmodels' UnobservedComponentsResults.predict / forecast (2026-12-15): unfitted predict refused as not fitted; predict(0, 0) is 0 (the approximate diffuse prior's zero mean predicts the first step); predict(14, 17) four finite values; forecast(steps=2) equals predict(16, 17) word for word (the part past the sample is the forecast); dynamic=True, end before start and steps 0 refused in words",
+     "fixture": "UnobservedComponents(endog the 16 observations, level 'local level') fitted, then statsmodels' UnobservedComponentsResults.predict / forecast (2026-12-15): unfitted predict refused as not fitted; predict(0, 1) is 0 then 1.0 (the approximate diffuse prior's zero mean predicts the first step; the second is the first observation filtered under the prior variance 1e6 x the scale, y0 P0 / (P0 + s2_irregular) = 1.0 within 1e-5 for any fitted variance); predict(14, 17) four finite values; forecast(steps=2) equals predict(16, 17) word for word (the part past the sample is the forecast); dynamic=True, end before start and steps 0 refused in words",
      "estimator": "UnobservedComponents",
      "construct": [{"param": "endog", "kind": "array", "value": [1.0, 2.5, 2.0, 3.5, 3.0, 4.5, 4.0, 5.5, 5.0, 6.5, 6.0, 7.5, 7.0, 8.5, 8.0, 9.5]}, {"param": "level", "kind": "str", "value": "local level"}],
      "calls": [
        {"method": "predict", "refusal": {"contains": "not fitted"}},
        {"method": "fit"},
-       {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": 0}, {"key": "end", "kind": "int", "integer": 0}], "expect": [{"values": [0.0]}]},
+       {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": 0}, {"key": "end", "kind": "int", "integer": 1}], "expect": [{"values": [0.0, 1.0], "tolerance": 1e-5}]},
        {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": 14}, {"key": "end", "kind": "int", "integer": 17}], "expect": [{"count": 4, "finite": true}]},
        {"method": "forecast", "as": "$f", "values": [{"key": "steps", "kind": "int", "integer": 2}], "expect": [{"count": 2, "finite": true}]},
        {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": 16}, {"key": "end", "kind": "int", "integer": 17}], "expect": [{"same_as": "$f.forecast"}]},
