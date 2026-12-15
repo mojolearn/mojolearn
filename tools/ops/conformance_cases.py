@@ -1729,9 +1729,12 @@ def read_listed(path=None):
     construct value}}}: the smallest valid value of a required input the schema states no plain form for, given once;
     "default_estimator": the class an estimator value with no declared kinds is made of. "refused": an operation its
     defaults refuse by design (scikit-learn's rule: SVC's predict_proba without probability=True): its case expects
-    that refusal. "recipe": {class: why its default construction does not fit the conformance fixture}: its method
-    cases keep the recipe's construction (a default call on a recipe-made model); a "Class.method" key: that method's
-    case only. Raises MemberCaseError on another form."""
+    that refusal; {"contains": phrase, "column": word}: refused on that column only, served and judged elsewhere (a
+    device op on a CPU-only install). "recipe": {class: why its default construction does not fit the conformance
+    fixture}: its method cases keep the recipe's construction (a default call on a recipe-made model); a
+    "Class.method" key: that method's case only. An example's value may be {"tensor": a case array} (a session op's
+    tensor operand, made first) or {"arrays": [case arrays]} (a variadic block), and an example may name "before":
+    [methods of the state called first at their defaults]. Raises MemberCaseError on another form."""
     path = Path(path or DEFAULT_LISTED)
     out = {"functions": {}, "methods": {}, "refused": {}, "recipe": {}, "examples": {}, "default_estimator": None}
     if not path.exists():
@@ -1742,19 +1745,26 @@ def read_listed(path=None):
         raise MemberCaseError("%s: not JSON: %s" % (path.name, err))
     if not isinstance(doc, dict) or set(doc) - DEFAULT_LISTED_KEYS:
         raise MemberCaseError("%s is {%s}" % (path.name, ", ".join(sorted(DEFAULT_LISTED_KEYS))))
+    def on_column(v):
+        # (a refusal on one column only: {"contains": a phrase, "column": a COLUMNS word other than "any"})
+        return isinstance(v, dict) and set(v) == {"contains", "column"} and isinstance(v["contains"], str) and \
+            v["contains"].strip() and v["column"] in COLUMNS and v["column"] != "any"
+
     for key in ("functions", "methods", "refused", "recipe"):
         items = doc.get(key, {})
-        if not isinstance(items, dict) or not all(isinstance(k, str) and isinstance(v, str) and v.strip()
-                                                  for k, v in items.items()):
-            raise MemberCaseError("%s: %s is {name: the reason, a nonempty text}" % (path.name, key))
+        if not isinstance(items, dict) or not all(isinstance(k, str) and ((isinstance(v, str) and v.strip()) or (
+                key == "refused" and on_column(v))) for k, v in items.items()):
+            raise MemberCaseError("%s: %s is {name: the reason, a nonempty text}%s" % (
+                path.name, key, " (refused: or {contains, column})" if key == "refused" else ""))
         out[key] = dict(items)
     examples = doc.get("examples", {})
     if not isinstance(examples, dict) or not all(
-            isinstance(v, dict) and set(v) <= {"values", "construct", "note"} and all(
+            isinstance(v, dict) and set(v) <= {"values", "construct", "note", "before"} and all(
                 isinstance(v.get(k, {}), dict) and all(isinstance(x, dict) for x in v.get(k, {}).values())
-                for k in ("values", "construct")) for v in examples.values()):
+                for k in ("values", "construct")) and isinstance(v.get("before", []), list) and all(
+                isinstance(b, str) and b for b in v.get("before", [])) for v in examples.values()):
         raise MemberCaseError("%s: examples is {operation or class: {values: {key: value}, construct: {param: "
-                              "value}, note}}" % path.name)
+                              "value}, before: [methods called first], note}}" % path.name)
     out["examples"] = examples
     if doc.get("default_estimator") is not None and not isinstance(doc["default_estimator"], str):
         raise MemberCaseError("%s: default_estimator is a class name" % path.name)
@@ -2987,7 +2997,27 @@ def _method_call(world, state, m, calls, given=None):
     examples for a required one."""
     op = "%s.%s" % (state.cls, m.get("name"))
     params, required, specs = _method_specs(m)
+    if (m.get("named") is True or m.get("dict_keywords")) and not m.get("arrays") and op not in world.examples:
+        # (2026-12-15: a method whose arrays the caller names, a dict of them (load_state_dict, set_state: "named",
+        # "dict_keywords"), takes the names its state's own state_dict / state answers; a round trip needs a word that
+        # passes every field of an earlier answer under its own name, which the member case form has no word for; the
+        # empty dict was refused "no entry 'weight'", "KeyError: 'weight_ih_l0'", "state slot count changed")
+        raise _NoCase("case word", "%s takes its arrays by the names its state's state_dict or state answers: a round "
+                                   "trip passing every field of an earlier answer by its own name, which the member "
+                                   "case form has no word for" % op)
     examples = dict(_example_values(world, op), **(given or {}))
+    for b in (world.examples.get(op) or {}).get("before") or []:
+        # (2026-12-15: a listed call order the schema does not state, "before": the state's methods called first at
+        # their defaults, step_device and param_device after params_to_device ("call params_to_device() first"),
+        # execution_profile_end after execution_profile_begin; a listed refusal of one on a column is its own)
+        bm = _Manifest.method(state.entry, b)
+        if bm is None:
+            raise _NoCase("other", "%s's listed call first, %s, is no method of %s" % (op, b, state.cls))
+        bcall = _method_call(world, state, bm, calls)
+        refused = world.refused.get("%s.%s" % (state.cls, b))
+        if isinstance(refused, dict):
+            bcall["refusal"] = {"contains": refused["contains"], "column": refused["column"]}
+        calls.append(bcall)
     fixture = state.fixture or world.fixtures.get("shared") or {}
     rows, cols = fixture.get("rows", 6), fixture.get("cols", 3)
     values, arrays = [], []
@@ -2996,12 +3026,26 @@ def _method_call(world, state, m, calls, given=None):
         p = params.get(name)
         if name in inputs and p is None:
             continue  # (a required input array: below, a listed example's or the fixture's)
-        if name in examples:
+        if name in examples and "tensor" in examples[name]:
+            # (2026-12-15: a listed example of a session op's tensor operand, {"tensor": a case array}: the tensor is
+            # made first on the same session of that array and passed by its handle, as the op's form needs it,
+            # conv's (N, C, H, W), a complex (..., 2) fft input; where no verify lane calls the op)
+            values.append(_session_tensor(world, state, name, calls, op, p, examples[name]["tensor"]))
+        elif name in examples:
             values.append(examples[name])
         elif p is None:
             raise _NoCase("other", "%s's required input %s takes no fixture form" % (op, name))
         elif _takes_state(p):
             values.append(_made_state(world, p, calls, op))
+        elif _session_made(state, m, name) is not None:
+            # (2026-12-15: a session's optimizer id is what Session.optimizer answers, made first at its defaults (the
+            # int 2 synthesized before was refused "ops: 2 is not an optimizer of this session"); a step's block the
+            # int64 words its block op answers ("the int64 words mamba_block returned"), that op called first)
+            maker, field, kind = _session_made(state, m, name)
+            mcall = _method_call(world, state, maker, calls)
+            mcall["as"] = world.fresh("o")
+            calls.append(mcall)
+            values.append({"key": name, "from": "%s.%s" % (mcall["as"], field), "kind": kind})
         elif p.get("reading") == "tensor" or p.get("type") == "tensor":
             values.append(_session_tensor(world, state, name, calls, op, p))
         else:
@@ -3013,7 +3057,26 @@ def _method_call(world, state, m, calls, given=None):
             values.append(v)
     getters = _setter_getters(state, m)
     calls_forward = [False]  # (a backward's forward is called once)
+    holds = any(isinstance(p, dict) and p.get("type") == "held_arrays" for p in (state.entry or {}).get("params") or [])
     for a in m.get("arrays") or []:
+        listed_arrays = (examples.get(a["name"]) or {}).get("arrays")
+        if isinstance(listed_arrays, list):
+            # (2026-12-15: a listed example of a variadic block, {"arrays": [case arrays]}: each under the block's
+            # name, in order; Session.mamba_block's weights refused zero arrays, "block weights must hold the block's
+            # weight arrays")
+            arrays += [dict(copy.deepcopy(x), key=a["name"]) for x in listed_arrays]
+            continue
+        given_arrays = _recipe_arrays_of(state, a) if holds and not a.get("optional") and (
+            a.get("held") or a.get("variadic")) and a["name"] not in examples else None
+        if given_arrays is not None:
+            # (2026-12-15: a state that holds its arrays (an optimizer's params, bound once by bind_params) reads its
+            # registry on every such call: the held params are the recipe's bound ones again and a gradient block the
+            # recipe's own gradients (one list of one per parameter for a nested one: replica_grads,
+            # microbatch_grads); zero arrays were refused "params does not match the optimizer's registry (1
+            # tensors, 6 floats)", "-1 microbatch gradient lists", "the replica gradient lists must each hold one
+            # gradient per parameter")
+            arrays += given_arrays
+            continue
         if a.get("optional") or a.get("variadic"):
             continue  # (a variadic block takes zero arrays)
         forward = _Manifest.method(state.entry, "forward") if m.get("name") == "backward" else None
@@ -3092,6 +3155,16 @@ def _method_call(world, state, m, calls, given=None):
     return {"method": m["name"], "on": state.name, "values": values, "arrays": arrays}
 
 
+def _recipe_arrays_of(state, a):
+    """The recipe's own arrays (`_State.recipe_arrays`) for method array `a`, each keyed by `a`'s name: those of its
+    own name; for a nested gradient block (python_nested: replica_grads, microbatch_grads, a list of lists of one
+    gradient per parameter) the recipe's "grads", one list. None when the recipe passes none."""
+    given = state.recipe_arrays.get(a["name"]) or (state.recipe_arrays.get("grads") if a.get("python_nested") else None)
+    if not given:
+        return None
+    return [dict(copy.deepcopy(x), key=a["name"]) for x in given]
+
+
 def _setter_getters(state, m):
     """{array name: the attribute that answers it} of a setter method `m`: its python_property_setter attribute for
     its one required array, or each python_attribute_setters attribute for the array of the same name, where the
@@ -3121,6 +3194,23 @@ INDEX_TENSORS = ("ids", "index", "indices", "lengths", "input_lengths", "target_
                  "rows", "batch", "src", "dst", "rev", "segment_ids")
 #: the session ops whose target is class ids (`_session_tensor`)
 CLASS_ID_OPS = ("nll_loss", "cross_entropy", "ctc_loss")
+#: a session op's param that another session method answers: {(op, or "*" for any, param): (that method, its output,
+#: the `from` kind)}; the method is called first at its defaults (`_method_call`)
+SESSION_MADE = {("*", "optimizer"): ("optimizer", "optimizer", "int"),
+                ("mamba_step", "block"): ("mamba_block", "block", "integers"),
+                ("attention_step", "block"): ("attention_block", "block", "integers")}
+
+
+def _session_made(state, m, name):
+    """(the method of `state`'s class that answers param `name` of method `m`, its output, the `from` kind) when
+    SESSION_MADE names one and the class has it, else None."""
+    made = SESSION_MADE.get((m.get("name"), name)) or SESSION_MADE.get(("*", name))
+    if made is None:
+        return None
+    maker = _Manifest.method(state.entry, made[0])
+    return None if maker is None else (maker, made[1], made[2])
+#: the dtypes of a tensor made with Session.ids (`_session_tensor`)
+ID_DTYPES = ("I8", "I32", "I64", "U8", "U32")
 
 
 def _takes_tensor_list(p):
@@ -3130,21 +3220,27 @@ def _takes_tensor_list(p):
     return _first_kind(p.get("value")) == "tensors" or bool(p.get("list") and not p.get("scalar_as_list"))
 
 
-def _session_tensor(world, state, name, calls, op, p=None):
+def _session_tensor(world, state, name, calls, op, p=None, array=None):
     """A required tensor param of a session op (reading "tensor"): a tensor the case makes first on the same session
-    (`Session.tensor` of a 2 x 3 array: floats in (0, 1), or 0 / 1 integers for an index tensor), passed as its
-    handle (`from` its answer; a list of one for a param taking a list, `_takes_tensor_list`). w313: the int 2
-    synthesized before named no live tensor ("handle 2 is not a live tensor of this session", ~200 Session cases).
-    _NoCase "state" when the state is no session."""
+    (`Session.tensor` of a 2 x 3 array: floats in (0, 1), or 0 / 1 integers for an index tensor; `array`: a listed
+    example's case array instead, made with Session.ids when its dtype is an integer one), passed as its handle
+    (`from` its answer; a list of one for a param taking a list, `_takes_tensor_list`). w313: the int 2 synthesized
+    before named no live tensor ("handle 2 is not a live tensor of this session", ~200 Session cases). _NoCase
+    "state" when the state is no session."""
     if _Manifest.method(state.entry, "tensor") is None:
         raise _NoCase("state", "%s's required %s is a tensor of a session another call makes" % (op, name))
     t = world.fresh("t")
-    ints = name in INDEX_TENSORS or (name in ("target", "targets") and any(w in op for w in CLASS_ID_OPS))
-    # (w319: an integer tensor is made with Session.ids, as the ops require: "index must be an integer tensor made
-    # with Session.ids" (scatter*, segment_*, nn_conv's src, nll_loss's target); Session.tensor of int64 was refused)
-    calls.append({"method": "ids" if ints else "tensor", "on": state.name, "values": [], "as": t,
-                  "arrays": [{"key": "x", "dtype": "I64" if ints else "F32", "shape": [2, 3],
-                              "data": [i % 2 for i in range(6)] if ints else _query_column(6)}]})
+    if array is not None:
+        ints = array.get("dtype") in ID_DTYPES
+        made = dict(copy.deepcopy(array), key="x")
+    else:
+        ints = name in INDEX_TENSORS or (name in ("target", "targets") and any(w in op for w in CLASS_ID_OPS))
+        # (w319: an integer tensor is made with Session.ids, as the ops require: "index must be an integer tensor
+        # made with Session.ids" (scatter*, segment_*, nn_conv's src, nll_loss's target); Session.tensor of int64 was
+        # refused)
+        made = {"key": "x", "dtype": "I64" if ints else "F32", "shape": [2, 3],
+                "data": [i % 2 for i in range(6)] if ints else _query_column(6)}
+    calls.append({"method": "ids" if ints else "tensor", "on": state.name, "values": [], "as": t, "arrays": [made]})
     return {"key": name, "from": "%s.result" % t, "kind": "tensors" if _takes_tensor_list(p or {}) else "int"}
 
 
@@ -4163,7 +4259,16 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
         if not candidates:
             return None, reasons
         refused = listed.get("refused", {}).get(op)
-        if refused is not None:
+        if isinstance(refused, dict):
+            # (2026-12-15: refused on one column only, {"contains", "column"}: a device op a CPU-only install refuses
+            # in its own words ("this build has no device-resident parameter entries (a CPU-only install)"); served,
+            # and its answer judged, on every other column)
+            for raw, meta in candidates:
+                raw["calls"][-1]["refusal"] = {"contains": refused["contains"], "column": refused["column"]}
+                meta["source"] += " (refused by design on %s)" % refused["column"]
+                raw["fixture"] += "; refused by design on the %s column: the refusal is expected there" % (
+                    refused["column"])
+        elif refused is not None:
             # (its defaults refuse it by design, as listed: the call expects that refusal, no answer)
             for raw, meta in candidates:
                 raw["calls"][-1]["refusal"] = {"contains": refused}
