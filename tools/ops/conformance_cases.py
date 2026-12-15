@@ -3483,6 +3483,16 @@ def _made_by_method(state, m, name):
     """(the method of `state`'s class that answers param or array `name` of method `m`, its output, the `from` kind)
     when MADE_BY_METHOD names one and the class has it, else None."""
     made = MADE_BY_METHOD.get((m.get("name"), name)) or MADE_BY_METHOD.get(("*", name))
+    getter = _Manifest.method(state.entry, "get_state") if m.get("name") == "set_state" else None
+    optional = any(a.get("name") == name and a.get("optional") for a in m.get("arrays") or [] if isinstance(a, dict))
+    if made is None and getter is not None and not optional:
+        # (the fifth replay: a set_state whose state is given field by field (SCVI.set_state's params, loss_curve,
+        # n_genes, ...) takes each from the state's own get_state answer, a round trip: the synthesized 12 params were
+        # refused "params must hold 6170 float32 values for these settings")
+        out = next((o for o in getter.get("outputs") or [] if isinstance(o, dict) and o.get("name") == name), None)
+        if out is not None:
+            ranked = out.get("rank") not in (0, [0, 0]) or out.get("kind") == "array"
+            return getter, name, "array" if ranked else ("float" if out.get("dtype") in FINITE_DTYPES else "int")
     if made is None:
         return None
     maker = _Manifest.method(state.entry, made[0])
