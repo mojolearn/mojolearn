@@ -1400,10 +1400,10 @@ _ATTRIBUTE_UNJUDGED = ("when_word", "none", "none_sentinel", "none_negative", "r
 #: be false. Read from the schema's words only, as `states_nonfinite` reads NaN (tools/ops/conformance_cases.py)
 _ATTRIBUTE_CONDITIONAL_RE = re.compile(
     r"\bNone\b|(?i:\bpresent (?:only )?(?:when|with|after|if|for|once)\b|\bonly (?:when|if|after|with|for|once)\b"
-    r"|\bempty (?:when|with|for|unless|if|before|after|without|while|otherwise)\b|\babsent\b|\bset by\b"
+    r"|\bempty (?:when|with|for|unless|if|before|after|without|while|otherwise)\b|\babsent\b|\bset by `"
     r"|\((?:with|without) `|\bthe last (?:backward|forward|search|step)\b"
-    r"|\b(?:does|do) not (?:compute|keep|store|set|hold)\b|\(\w+ only\)|\bwhen ``|\braises \w*Error\b)"
-    r"|\ban? [A-Z][A-Za-z]* has none\b")
+    r"|\b(?:does|do) not (?:compute|keep|store|set|hold)\b|\(\w+ only\)|\bwhen ``|\braises \w*Error\b"
+    r"|\b\w+ only\.?\s*$)|^(?:With|Without) |\ban? [A-Z][A-Za-z]* has none\b")
 
 
 def _attribute_expects(lane, src, e, fixtures):
