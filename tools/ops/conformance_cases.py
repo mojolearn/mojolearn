@@ -2053,7 +2053,10 @@ def _outputs_expects(outputs, presence, dims, function, nonfinite=False):
     out, undecided = [], []
     for o in outputs or []:
         name = o.get("name")
-        if o.get("split_lengths") or o.get("layout_of"):
+        if o.get("split_lengths") or o.get("layout_of") or o.get("kind") in ("self", "none"):
+            # (w315: an output of kind "self" or "none", an optimizer step's or apply_gradients' answer, is the state
+            # itself or nothing: the call answers no field of that name, as `_method_expects` reads a "self" / "none"
+            # form; 83 verify tests read WRONG "no output named 'none'" / "'self'" at the first strict verify)
             continue
         present = presence.get(name, "entry" if o.get("conditional") else True)
         if present is False:
