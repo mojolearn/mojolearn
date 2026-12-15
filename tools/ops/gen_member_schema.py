@@ -6046,7 +6046,7 @@ def output_shape_form(m):
     """lane wire5-gen (core-labels-out W7): the presented form code of a method's one rows output, from the schema's
     "output" ("F32[n,t]") and its X input ("X:F32[n,t,f]"): 4 when the output has X's rank-3 shape (the Python
     template's `rank3_output`), else 1 "[n]", 3 "[n,t]", 2 any other second axis (the template's `output_shape`); 0 no
-    shape, more axes, or no rows output (nothing written: the core's UNSET rule, "a matrix unless one column"). 6 for
+    shape, more axes, a DECISION method's "[n,c]" (one column a vector, scikit-learn's binary form), or no rows output (nothing written: the core's UNSET rule, "a matrix unless one column"). 6 for
     a method with "staged_by" (lane runtime-decisions: SCHEMA_SHAPE_FORM_STAGES, the rows x (s * o) answer at rank
     3)."""
     if m.get("squeeze_single_output"):
@@ -6068,6 +6068,12 @@ def output_shape_form(m):
             # lane parity-wiring round 2: series-major "[s,h]" SCHEMA_SHAPE_FORM_SERIES_BY_Y ((h,) for one series of a
             # 1-D y); time-major "[t,s]" the BY_Y rule on its one series column
             return 5 if dims[0] == "s" else 3
+        if dims[1] != "t" and m.get("op") == "DECISION":
+            # (2026-12-15) a decision_function's one column is one score per row: scikit-learn answers (n,) for a
+            # binary fit (SVC, NearestCentroid, a search or pipeline forwarding one) and (n, c) otherwise, the UNSET
+            # rule ("a matrix unless one column"). MATRIX kept it (n, 1) in the dst form and, since the RESULT path
+            # took the MATRIX rank too, in a RESULT (identity.svc-linear and 10 other verify tests)
+            return 0
         return 3 if dims[1] == "t" else 2
     return 0
 
