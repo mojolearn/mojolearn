@@ -486,7 +486,7 @@ def test_the_freeze_submits_the_release_run_once_then_reads_writes_and_gates_it(
     assert calls.index(sabotage) < [i for i, c in enumerate(calls) if "check" in c][0]
     assert sum(c == sabotage for c in calls) == 3                               # one per freeze call
     # a later freeze of the same commit reads the record: nothing submitted, fetched, summarized or run again but the
-    # deliberate-mistake check (stand_in_sabotage.py reuses each language's green result of the same key itself)
+    # deliberate-mistake check (release_sabotage: the release runs it whole, without --reuse)
     n = len(calls)
     r.state.pop("commit")
     r.step_freeze_commit()
