@@ -459,8 +459,12 @@ NATIVE_RESULT="not made (a measurement build: CAPI_NATIVE=0)"
 if [ "${CAPI_NATIVE:-$([ "${CAPI_VERIFY:-quick}" = full ] && echo 1 || echo 0)}" = 1 ]; then
     case "$PACK_RESULT" in
         green:*)
-            rm -rf "$RES/native"
-            if python3 tools/ops/native_archive.py archive --wheels "$RES/dist" --out "$RES/native" > "$RES/logs/native.log" 2>&1; then
+            rm -rf "$RES/native" "$RES/mojo-package"
+            # the Mojo API's package first (native_archive.py mojo: src/mojo_api precompiled by the pinned toolchain,
+            # one compile), carried by the core archive at lib/mojo/ for Mojo programs built without a checkout
+            if python3 tools/ops/native_archive.py mojo --out "$RES/mojo-package" > "$RES/logs/native.log" 2>&1 \
+                && python3 tools/ops/native_archive.py archive --wheels "$RES/dist" --out "$RES/native" \
+                    --mojo-package "$RES/mojo-package/mojo_api.mojoc" >> "$RES/logs/native.log" 2>&1; then
                 NATIVE_RESULT="green: $(grep -c . "$RES/native/NATIVE-SHA256SUMS") archives (native/NATIVE-SHA256SUMS)"
             else
                 NATIVE_RESULT="red: $(tail -n 2 "$RES/logs/native.log" | tr '\n' ' ' | cut -c1-200) (logs/native.log)"
