@@ -855,7 +855,7 @@ structure Params where
   groups : Arg := .unset
   /-- The random-effects design; None is a random intercept. Default: `none`. -/
   exogRe : Arg := .unset
-  /-- Binomial or Poisson (a specification) or 'binomial' / 'poisson'; required (a mixed GLM has no default family; use MixedLM for a Gaussian response). Required. -/
+  /-- Binomial or Poisson (a specification) or 'binomial' / 'poisson'. The default None is the Gaussian family, which this model does not fit: give a family, or use MixedLM for a Gaussian response. Default: `none`. -/
   family : Arg := .unset
   /-- Must be 'none'. One of: "none". Default: `"none"`. -/
   missing : Arg := .unset

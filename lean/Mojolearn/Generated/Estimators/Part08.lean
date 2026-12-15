@@ -882,9 +882,9 @@ namespace UnobservedComponents
 structure Params where
   /-- The series: (nobs,), (nobs, 1) or (n_series, nobs); NaN marks a missing observation. Required. -/
   endog : Arg := .unset
-  /-- A specification name ('local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches. One of: "local level", "llevel", "local linear trend", "lltrend", "smooth trend", "strend", "deterministic constant", "dconstant", "deterministic trend", "dtrend", "local linear deterministic trend", "lldtrend", "random walk", "rwalk", "random trend", "rtrend", "fixed intercept", "fixed slope", "random walk with drift", "rwdrift", "ntrend", "irregular". Default: `false`. -/
+  /-- A specification name ('local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches. False (the default) with no trend fits the irregular component alone (y = noise), as statsmodels does for a model with no stochastic component; False with a trend adds a deterministic level, as statsmodels does. One of: "local level", "llevel", "local linear trend", "lltrend", "smooth trend", "strend", "deterministic constant", "dconstant", "deterministic trend", "dtrend", "local linear deterministic trend", "lldtrend", "random walk", "rwalk", "random trend", "rtrend", "fixed intercept", "fixed slope", "random walk with drift", "rwdrift", "ntrend", "irregular". Default: `false`. -/
   level : Arg := .unset
-  /-- Include a trend (with level=True). Default: `false`. -/
+  /-- Include a trend (with level=False a deterministic level is added, as statsmodels adds it). Default: `false`. -/
   trend : Arg := .unset
   /-- The seasonal period (at least 2); the state has at most 16 entries. Default: `none`. -/
   seasonal : Arg := .unset

@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 870495214503484973;
+pub const SCHEMA_HASH: i64 = 40001164798836268;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -2925,7 +2925,7 @@ impl KernelDensity {
         #[doc = " [`Self::score_samples`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro score_samples_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_KERNELDENSITY__SCORE_SAMPLES.get()?, x.into(), dst, None);
         #[doc = " `score` of the Python class: `X` -> one number."] ro score['a](x: impl Into<View<'a>>) -> f64 = call_scalar(M_KERNELDENSITY__SCORE.get()?, x.into(), None, None);
         #[doc = " `sample` of the Python class: no input -> `F32[s,d]`. `n_samples`, `random_state` by name in [`Options`]."] ro sample() -> Outputs = call_result(M_KERNELDENSITY__SAMPLE.get()?, View::none(), None, None);
-        #[doc = " [`Self::sample`] with [`Options`]: the method's keywords, `n_samples` by name, `random_state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n_samples` (int, default `1`): Number of rows to draw.\n - `random_state` (int|None, default `None`): Seed of the draws."] ro sample_with['a](options: &Options<'a>) -> Outputs = call_result(M_KERNELDENSITY__SAMPLE.get()?, View::none(), None, Some(options));
+        #[doc = " [`Self::sample`] with [`Options`]: the method's keywords, `n_samples` by name, `random_state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n_samples` (int, default `1`): Number of rows to draw.\n - `random_state` (int|None, default `None`): Seed of the draws; None draws a new seed each call."] ro sample_with['a](options: &Options<'a>) -> Outputs = call_result(M_KERNELDENSITY__SAMPLE.get()?, View::none(), None, Some(options));
         #[doc = " Number of training rows (`scalar`, I64)."] ro n_samples_fit_() -> i64 = attribute_i64(c"n_samples_fit_");
         #[doc = " The training rows the density is built on (`[n,d]`, F32)."] ro _fit_x() -> Matrix<f32> = attribute_matrix(c"_fit_X");
         #[doc = " The training weights (empty when fit had none) (`[n]`, F32)."] ro _sample_weight() -> Matrix<f32> = attribute_matrix(c"_sample_weight");
@@ -9705,7 +9705,7 @@ impl MixedGLMBuilder {
         #[doc = " The fixed-effects design (include a column of ones for an intercept). Python default: `None`; required."] exog(impl Into<Value>) c"exog" => |value| value.into();
         #[doc = " The group label of each row: numbers or text. Python default: `None`; required."] groups(impl Into<Value>) c"groups" => |value| value.into();
         #[doc = " The random-effects design; None is a random intercept. Python default: `None`."] exog_re(impl Into<Value>) c"exog_re" => |value| value.into();
-        #[doc = " Binomial or Poisson (a specification) or 'binomial' / 'poisson'; required (a mixed GLM has no default family; use MixedLM for a Gaussian response). Python default: `None`; required."] family(impl Into<Value>) c"family" => |value| value.into();
+        #[doc = " Binomial or Poisson (a specification) or 'binomial' / 'poisson'. The default None is the Gaussian family, which this model does not fit: give a family, or use MixedLM for a Gaussian response. Python default: `None`."] family(impl Into<Value>) c"family" => |value| value.into();
         #[doc = " Must be 'none'. Python default: `'none'`."] missing(&str) c"missing" => |value| Value::Text(value.to_owned());
         #[doc = " Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -24706,8 +24706,8 @@ crate::runtime::estimator_type! {
 impl UnobservedComponentsBuilder {
     crate::runtime::setters! {
         #[doc = " The series: (nobs,), (nobs, 1) or (n_series, nobs); NaN marks a missing observation. Python default: `None`; required."] endog(impl Into<Value>) c"endog" => |value| value.into();
-        #[doc = " A specification name ('local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches. Python default: `False`."] level(impl Into<Value>) c"level" => |value| value.into();
-        #[doc = " Include a trend (with level=True). Python default: `False`."] trend(bool) c"trend" => |value| Value::Bool(value);
+        #[doc = " A specification name ('local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches. False (the default) with no trend fits the irregular component alone (y = noise), as statsmodels does for a model with no stochastic component; False with a trend adds a deterministic level, as statsmodels does. Python default: `False`."] level(impl Into<Value>) c"level" => |value| value.into();
+        #[doc = " Include a trend (with level=False a deterministic level is added, as statsmodels adds it). Python default: `False`."] trend(bool) c"trend" => |value| Value::Bool(value);
         #[doc = " The seasonal period (at least 2); the state has at most 16 entries. Python default: `None`."] seasonal(Option<i64>) c"seasonal" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " statsmodels' frequency-domain seasonal; not supported (leave None). Python default: `None`."] freq_seasonal(impl Into<Value>) c"freq_seasonal" => |value| value.into();
         #[doc = " statsmodels' cycle component; not supported (leave False). Python default: `False`."] cycle(bool) c"cycle" => |value| Value::Bool(value);

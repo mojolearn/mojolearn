@@ -6,8 +6,8 @@ classdef UnobservedComponents < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     endog: The series: (nobs,), (nobs, 1) or (n_series, nobs); NaN marks a missing observation (array, required).
-%     level: A specification name ('local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches (bool|str, default false).
-%     trend: Include a trend (with level=True) (bool, default false).
+%     level: A specification name ('local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches. False (the default) with no trend fits the irregular component alone (y = noise), as statsmodels does for a model with no stochastic component; False with a trend adds a deterministic level, as statsmodels does (bool|str, default false).
+%     trend: Include a trend (with level=False a deterministic level is added, as statsmodels adds it) (bool, default false).
 %     seasonal: The seasonal period (at least 2); the state has at most 16 entries (int|None, default null).
 %     freq_seasonal: statsmodels' frequency-domain seasonal; not supported (leave None) (list|None, default null).
 %     cycle: statsmodels' cycle component; not supported (leave False) (bool, default false).

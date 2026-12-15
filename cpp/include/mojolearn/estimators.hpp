@@ -252,7 +252,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 870495214503484973LL;
+inline constexpr std::int64_t schema_hash = 40001164798836268LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -2273,7 +2273,7 @@ public:
     template <class T = float> Matrix<T> score_samples(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< score_samples(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void score_samples(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords); }  ///< score(X, y): one number.
-    Outputs sample(const Value &n_samples = Value(), const Value &random_state = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, 70, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"n_samples", &n_samples}, {"random_state", &random_state}}); }  ///< sample(n_samples, random_state): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields). Keywords (by name): n_samples (int, default 1): Number of rows to draw.; random_state (int or None, default None): Seed of the draws..
+    Outputs sample(const Value &n_samples = Value(), const Value &random_state = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, 70, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"n_samples", &n_samples}, {"random_state", &random_state}}); }  ///< sample(n_samples, random_state): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields). Keywords (by name): n_samples (int, default 1): Number of rows to draw.; random_state (int or None, default None): Seed of the draws; None draws a new seed each call..
     std::int64_t n_samples_fit_() { return integer_attribute("n_samples_fit_"); }  ///< n_samples_fit_: Number of training rows.
     template <class T = float> Matrix<T> _fit_X() { return attribute<T>("_fit_X"); }  ///< _fit_X: The training rows the density is built on.
     template <class T = float> Matrix<T> _sample_weight() { return attribute<T>("_sample_weight"); }  ///< _sample_weight: The training weights (empty when fit had none).
@@ -6883,7 +6883,7 @@ public:
         std::optional<Value> exog;  ///< array or list of numbers or None, required: The fixed-effects design (include a column of ones for an intercept).
         std::optional<Value> groups;  ///< array or list of numbers or None, required: The group label of each row: numbers or text.
         std::optional<Value> exog_re;  ///< array or list of numbers or None, default None: The random-effects design; None is a random intercept.
-        std::optional<Value> family;  ///< str or None or estimator, required: Binomial or Poisson (a specification) or 'binomial' / 'poisson'; required (a mixed GLM has no default family; use MixedLM for a Gaussian response).
+        std::optional<Value> family;  ///< str or None or estimator, default None: Binomial or Poisson (a specification) or 'binomial' / 'poisson'. The default None is the Gaussian family, which this model does not fit: give a family, or use MixedLM for a Gaussian response.
         std::optional<Value> missing;  ///< str, default 'none': Must be 'none'.
         std::optional<Value> device;  ///< str or None, default None: Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"endog", &Params::endog}, {"exog", &Params::exog}, {"groups", &Params::groups}, {"exog_re", &Params::exog_re}, {"family", &Params::family}, {"missing", &Params::missing}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
@@ -15342,8 +15342,8 @@ class UnobservedComponents : public Model {
 public:
     struct Params {
         std::optional<Value> endog;  ///< array, required: The series: (nobs,), (nobs, 1) or (n_series, nobs); NaN marks a missing observation.
-        std::optional<Value> level;  ///< bool or str, default False: A specification name ('local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches.
-        std::optional<Value> trend;  ///< bool, default False: Include a trend (with level=True).
+        std::optional<Value> level;  ///< bool or str, default False: A specification name ('local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches. False (the default) with no trend fits the irregular component alone (y = noise), as statsmodels does for a model with no stochastic component; False with a trend adds a deterministic level, as statsmodels does.
+        std::optional<Value> trend;  ///< bool, default False: Include a trend (with level=False a deterministic level is added, as statsmodels adds it).
         std::optional<Value> seasonal;  ///< int or None, default None: The seasonal period (at least 2); the state has at most 16 entries.
         std::optional<Value> freq_seasonal;  ///< list of numbers or None, default None: statsmodels' frequency-domain seasonal; not supported (leave None).
         std::optional<Value> cycle;  ///< bool, default False: statsmodels' cycle component; not supported (leave False).

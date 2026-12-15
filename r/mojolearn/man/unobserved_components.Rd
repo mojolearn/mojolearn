@@ -8,8 +8,8 @@ unobserved_components(endog, level = FALSE, trend = FALSE, seasonal = NULL, freq
 }
 \arguments{
 \item{endog}{The series: (nobs,), (nobs, 1) or (n_series, nobs); NaN marks a missing observation (required).}
-\item{level}{A specification name ('local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches (default FALSE).}
-\item{trend}{Include a trend (with level=True) (default FALSE).}
+\item{level}{A specification name ('local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches. False (the default) with no trend fits the irregular component alone (y = noise), as statsmodels does for a model with no stochastic component; False with a trend adds a deterministic level, as statsmodels does (default FALSE).}
+\item{trend}{Include a trend (with level=False a deterministic level is added, as statsmodels adds it) (default FALSE).}
 \item{seasonal}{The seasonal period (at least 2); the state has at most 16 entries (default NULL).}
 \item{freq_seasonal}{statsmodels' frequency-domain seasonal; not supported (leave None) (default NULL).}
 \item{cycle}{statsmodels' cycle component; not supported (leave False) (default FALSE).}

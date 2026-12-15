@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 870495214503484973
+const schemaHash int64 = 40001164798836268
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -4433,7 +4433,7 @@ type KernelDensityParams struct {
 }
 type KernelDensitySampleArgs struct {
 	NSamples    Opt[int] `ml:"n_samples"`    // Number of rows to draw. Default: 1.
-	RandomState Opt[int] `ml:"random_state"` // Seed of the draws. Default: None.
+	RandomState Opt[int] `ml:"random_state"` // Seed of the draws; None draws a new seed each call. Default: None.
 }
 
 func (e *KernelDensity) bind(m *Model) {
@@ -15285,6 +15285,7 @@ type MixedGLM struct {
 }
 type MixedGLMParams struct {
 	ExogRe  Opt[Value]  `ml:"exog_re"` // The random-effects design; None is a random intercept. Default: None.
+	Family  Opt[Value]  `ml:"family"`  // Binomial or Poisson (a specification) or 'binomial' / 'poisson'. The default None is the Gaussian family, which this model does not fit: give a family, or use MixedLM for a Gaussian response. Default: None.
 	Missing Opt[string] `ml:"missing"` // Must be 'none'. One of 'none'. Default: 'none'.
 	Device  Opt[string] `ml:"device"`  // Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). One of 'gpu', 'cpu'. Default: None.
 }
@@ -15308,8 +15309,8 @@ func (e *MixedGLM) bind(m *Model) {
 }
 
 // NewMixedGLM makes a MixedGLM from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewMixedGLM(endog Value, exog Value, groups Value, family Value, p MixedGLMParams, more ...Option) (*MixedGLM, error) {
-	return newFrom[MixedGLM](mixedGLMInfo, []Option{With("endog", endog), With("exog", exog), With("groups", groups), With("family", family)}, p, more)
+func NewMixedGLM(endog Value, exog Value, groups Value, p MixedGLMParams, more ...Option) (*MixedGLM, error) {
+	return newFrom[MixedGLM](mixedGLMInfo, []Option{With("endog", endog), With("exog", exog), With("groups", groups)}, p, more)
 }
 
 var RestoreMixedGLM = restoreOf[MixedGLM](mixedGLMInfo)
@@ -38019,8 +38020,8 @@ type UnobservedComponents struct {
 	cloner[UnobservedComponents]
 }
 type UnobservedComponentsParams struct {
-	Level                  Opt[Value]            `ml:"level"`                    // A specification name ('local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches. One of 'local level', 'llevel', 'local linear trend', 'lltrend', 'smooth trend', 'strend', 'deterministic constant', 'dconstant', 'deterministic trend', 'dtrend', 'local linear deterministic trend', 'lldtrend', 'random walk', 'rwalk', 'random trend', 'rtrend', 'fixed intercept', 'fixed slope', 'random walk with drift', 'rwdrift', 'ntrend', 'irregular'. Default: False.
-	Trend                  Opt[bool]             `ml:"trend"`                    // Include a trend (with level=True). Default: False.
+	Level                  Opt[Value]            `ml:"level"`                    // A specification name ('local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches. False (the default) with no trend fits the irregular component alone (y = noise), as statsmodels does for a model with no stochastic component; False with a trend adds a deterministic level, as statsmodels does. One of 'local level', 'llevel', 'local linear trend', 'lltrend', 'smooth trend', 'strend', 'deterministic constant', 'dconstant', 'deterministic trend', 'dtrend', 'local linear deterministic trend', 'lldtrend', 'random walk', 'rwalk', 'random trend', 'rtrend', 'fixed intercept', 'fixed slope', 'random walk with drift', 'rwdrift', 'ntrend', 'irregular'. Default: False.
+	Trend                  Opt[bool]             `ml:"trend"`                    // Include a trend (with level=False a deterministic level is added, as statsmodels adds it). Default: False.
 	Seasonal               Opt[int]              `ml:"seasonal"`                 // The seasonal period (at least 2); the state has at most 16 entries. Default: None.
 	FreqSeasonal           Opt[[]float64]        `ml:"freq_seasonal"`            // statsmodels' frequency-domain seasonal; not supported (leave None). Default: None.
 	Cycle                  Opt[bool]             `ml:"cycle"`                    // statsmodels' cycle component; not supported (leave False). Default: False.
