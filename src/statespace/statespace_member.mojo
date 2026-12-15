@@ -1020,15 +1020,20 @@ def _uc_span(slot: _SlotPtr, call: _CallPtr) raises -> Tuple[Int, Int]:
         return (nt, steps)
     if query != SS_QUERY_UC_PREDICT:
         raise Error("member ABI: UnobservedComponents has no query " + String(query) + " (predict 0, forecast 1)")
+    # statsmodels answers any start from 0 on, past the sample included (predict(start=nobs + 2, end=nobs + 2) is the
+    # third forecast step): `_uc_predict` forecasts from nobs to end and keeps the asked tail. A negative start is
+    # refused (the schema's start is an index from 0).
     var start = Int(_uc_option(call, 0, 0.0))
     var end = nt - 1
     if _uc_option(call, 2, 0.0) != 0.0:
         end = Int(_uc_option(call, 1, 0.0))
-    if start < 0 or start > nt:
-        raise Error("ValueError: UnobservedComponents.predict: start must be in 0 .. nobs (" + String(nt)
-            + "), got " + String(start))
+    if start < 0:
+        raise Error("ValueError: UnobservedComponents.predict: start must be 0 or more, got " + String(start))
     if end < start:
         raise Error("ValueError: Prediction must have `end` after `start`.")
+    var nf = max(Int(slot[].scalars[0]), 1)
+    if end >= nt and end - nt + 1 > Int.MAX // 4 // nf:
+        raise Error("ValueError: UnobservedComponents.predict: the prediction extent exceeds native indexing bounds")
     return (start, end - start + 1)
 
 

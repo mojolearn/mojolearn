@@ -9443,7 +9443,7 @@ _DOC_LINES = (
     '            Accepted for statsmodels compatibility; nothing is printed.',
     '        callback : None, default=None',
     '            A Python callable is not supported; anything but None raises TypeError.',
-    '            The first index to predict, from 0 to nobs; None is 0.',
+    '            The first index to predict, 0 or more; from nobs on the predictions are forecasts. None is 0.',
     '            The last index to predict (included); past nobs - 1 the predictions are forecasts. None is nobs - 1.',
     '        dynamic : bool, default=False',
     '            Must be False: the predictions are one step ahead.',

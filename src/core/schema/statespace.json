@@ -373,7 +373,7 @@
          "params": [
            {"name": "start", "type": "number", "default": null, "none": 0.0, "pack": {"option": 0},
             "kind_texts": ["", "TypeError: UnobservedComponents.predict: start must be an int or None", "TypeError: UnobservedComponents.predict: start must be an int or None", "TypeError: UnobservedComponents.predict: start must be an int or None", "", "TypeError: UnobservedComponents.predict: start must be an int or None", "TypeError: UnobservedComponents.predict: start must be an int or None", "TypeError: UnobservedComponents.predict: start must be an int or None"],
-            "stage": "call", "value": "int|None", "doc": "The first index to predict, from 0 to nobs; None is 0."},
+            "stage": "call", "value": "int|None", "doc": "The first index to predict, 0 or more; from nobs on the predictions are forecasts. None is 0."},
            {"name": "end", "type": "number", "default": null, "none": 0.0, "pack": {"option": 1}, "none_flag_word": 2,
             "kind_texts": ["", "TypeError: UnobservedComponents.predict: end must be an int or None", "TypeError: UnobservedComponents.predict: end must be an int or None", "TypeError: UnobservedComponents.predict: end must be an int or None", "", "TypeError: UnobservedComponents.predict: end must be an int or None", "TypeError: UnobservedComponents.predict: end must be an int or None", "TypeError: UnobservedComponents.predict: end must be an int or None"],
             "stage": "call", "value": "int|None", "doc": "The last index to predict (included); past nobs - 1 the predictions are forecasts. None is nobs - 1."},

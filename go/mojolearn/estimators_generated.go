@@ -38101,7 +38101,7 @@ type UnobservedComponentsFitArgs struct {
 	Callback    Opt[Value]            `ml:"callback"`     // A Python callable is not supported; anything but None raises TypeError. Default: None.
 }
 type UnobservedComponentsPredictArgs struct {
-	Start          Opt[int]    `ml:"start"`           // The first index to predict, from 0 to nobs; None is 0. Default: None.
+	Start          Opt[int]    `ml:"start"`           // The first index to predict, 0 or more; from nobs on the predictions are forecasts. None is 0. Default: None.
 	End            Opt[int]    `ml:"end"`             // The last index to predict (included); past nobs - 1 the predictions are forecasts. None is nobs - 1. Default: None.
 	Dynamic        Opt[bool]   `ml:"dynamic"`         // Must be False: the predictions are one step ahead. Default: False.
 	InformationSet Opt[string] `ml:"information_set"` // 'predicted': each prediction is made from the state predicted before its observation. One of 'predicted'. Default: 'predicted'.
