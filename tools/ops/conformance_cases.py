@@ -4705,6 +4705,19 @@ def _refused_lane_call(v, method):
     return bool(calls) and isinstance(calls[-1], dict) and calls[-1].get("method") == method
 
 
+def _drops_settings(c, m):
+    """Does verify call `c` of method `m` pass a setting its default-settings call drops (`_verify_call_at_defaults`
+    keeps a required value, a data param and a state or an earlier answer; every other value and keyword goes)?"""
+    _, required, _ = _method_specs(m)
+    if not isinstance(c, dict):
+        return False
+    if c.get("keywords"):
+        return True
+    return any(isinstance(v, dict) and not (v.get("key") in required or v.get("key") in DATA_PARAMS
+                                            or "ref" in v or "refs" in v or "from" in v)
+               for v in c.get("values") or [])
+
+
 def _verify_lane_state(world, e, m, builder, recipe):
     """The state of class `e` for method `m` from a core verify lane of the class that calls `m` (core/schema/
     verify_lanes.json and verify_lanes.d, `_World.v_lanes`): the lane's calls up to its first call of `m`, which is the
@@ -4740,7 +4753,7 @@ def _verify_lane_state(world, e, m, builder, recipe):
             continue
         at = _lane_call_at(v, name)
         if at is not None:
-            found.append((bool(v.get("gpu_only")), at, k, v))
+            found.append((bool(v.get("gpu_only")), _drops_settings(v["calls"][at], m), at, k, v))
     if not found and _made_by_call(world, e["name"]):
         # (2026-12-15, job 0008: a class only another call makes (a Program Session.capture answers) is the state of no
         # lane of its own; a lane of another class that makes one and calls the method on it states the op's real
@@ -4751,11 +4764,16 @@ def _verify_lane_state(world, e, m, builder, recipe):
             for k, v in enumerate(lanes):
                 at = None if _refused_lane_call(v, name) else _made_state_call_at(world, v, name, e["name"])
                 if at is not None:
-                    found.append((bool(v.get("gpu_only")), at, k, v))
+                    found.append((bool(v.get("gpu_only")), _drops_settings(v["calls"][at], m), at, k, v))
     if not found:
         raise _NoCase("other", "no verify form")
     errors = []
-    for _gpu, at, _k, v in sorted(found, key=lambda x: x[:3]):
+    # (2026-12-15, job cpc1-0001: a lane whose own call of the method is at its defaults comes before one whose call
+    # passes a setting the default call drops: the lane's operands may be shaped for that setting. graph.dynamic_shapes
+    # runs its (2, 4, 3) capture on a (3, 2, 3) input with dynamic_shapes=True; its default call, the setting dropped,
+    # was refused "input 0 must keep its captured shape (2, 4, 3); got (3, 2, 3)", where a lane that runs a program
+    # on its captured shape at the defaults states the op's real operands)
+    for _gpu, _drops, at, _k, v in sorted(found, key=lambda x: x[:4]):
         cut = dict(v, calls=copy.deepcopy(v["calls"][:at + 1]))
         try:
             # (the fifth replay: on a lane that builds its state by calls first (Sequential's layer calls, then

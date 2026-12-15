@@ -479,6 +479,16 @@ def test_round_trip_change_moves_the_fits_own_seed():
     assert refit["values"][-1] == {"key": "seed", "kind": "int", "integer": 6} and len(refit["values"]) == 2
 
 
+def test_drops_settings_reads_the_default_call():
+    # (a lane's call that passes a setting the default call drops (Program.run's dynamic_shapes) comes after a lane
+    # whose call is at its defaults: its operands may be shaped for that setting)
+    m = {"name": "run", "params": [{"name": "dynamic_shapes", "default": False}], "arrays": [{"name": "arrays"}]}
+    assert cc._drops_settings({"method": "run", "values": [{"key": "dynamic_shapes", "kind": "bool", "integer": 1}]}, m)
+    assert cc._drops_settings({"method": "run", "keywords": {"optimize": True}}, m)
+    assert not cc._drops_settings({"method": "run", "arrays": [{"key": "arrays", "shape": [2, 3]}]}, m)
+    assert not cc._drops_settings({"method": "run", "values": [{"key": "optimizer", "ref": "$opt"}]}, m)
+
+
 def test_inout_verify_call_is_stated_and_refusal_lanes_are_no_state():
     # (a verify call marked inout (the verify digests its INOUT arrays as left) is the same call: stated when no later
     # call reads it back; with an "as" it is not)
