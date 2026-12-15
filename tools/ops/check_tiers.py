@@ -1109,10 +1109,15 @@ def _lib(a, claim) -> int:
     facts_path = getattr(a, "lib_facts", "")
     held = read_lib_facts(facts_path, a.target, a.mode) if reach is not None else None
     if held is not None:
-        keys = unit_store.Keys(a.target, a.mode, held[0], held[1], capi_split.target_flags(a.target, a.mode))
-        built = dict(keys.build)
-        print(f"check_tiers lib: the library build keys and seams of the keys step ({facts_path}): no second staging")
-    else:
+        try:
+            keys = unit_store.Keys(a.target, a.mode, held[0], held[1], capi_split.target_flags(a.target, a.mode))
+            built = dict(keys.build)
+            print(f"check_tiers lib: the library build keys and seams of the keys step ({facts_path}): no second "
+                  f"staging")
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            print(f"check_tiers lib: WARNING: the keys step's library facts are not usable here ({exc}): staging here")
+            keys, held = None, None
+    if held is None:
         if subprocess.run(["pixi", "run", "bash", "tools/ops/write_build_sources.sh", "check_tiers"], cwd=repo,
                           env=env).returncode:
             print("check_tiers lib: the build-written sources failed (tools/ops/write_build_sources.sh): nothing built")
