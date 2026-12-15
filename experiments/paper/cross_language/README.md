@@ -25,7 +25,8 @@ MOJOLEARN_PAPER_EXPERIMENT_PERMISSION=express \
     --python <a Python with numpy>
 ```
 
-Without either one it prints one sentence and exits 2 before doing anything. `--plan` prints the 40 combinations and
+The date must be a real calendar day, YYYY-MM-DD, not later than today; it is written into the evidence. Without
+either one it prints one sentence and exits 2 before doing anything. `--plan` prints the 40 combinations and
 the command each would execute, and runs and writes nothing. The tool test
 `tools/tests/test_paper_cross_language.py` proves both; no test runs the experiment.
 
