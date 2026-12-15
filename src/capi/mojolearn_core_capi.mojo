@@ -465,10 +465,14 @@ def _entry_read(e: SchemaEstimator, handle: Int) raises -> MemberStatePtr:
     """The live state `handle` for an ATTRIBUTE READ naming class `e`: a state of `e`'s family, or a state another
     class's construction made as `e` (HostForest's saved RandomForest* / ExtraTrees* state, whose record keeps
     `made_as`; core/member_schema_state.mojo). The same table read as `_entry`, one family compare; a text compare only
-    when the families differ; any other state refused in `_entry`'s words."""
-    var entry = member_state_find(handle)
-    if entry[].family == e.family or entry[].record.is_class(e.name):
-        return entry
+    when the families differ; any other state, and a stale or made-up handle, refused in `_entry`'s words (the find's
+    own words name no family: a dead handle's refusal stays the one `_entry` gave)."""
+    try:
+        var entry = member_state_find(handle)
+        if entry[].family == e.family or entry[].record.is_class(e.name):
+            return entry
+    except:
+        pass  # refused just below, in `_entry`'s words
     return member_state_at(e.family, handle)  # refuses, in its words
 
 

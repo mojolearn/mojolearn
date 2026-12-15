@@ -120,6 +120,7 @@ from core.seam_meta import seam_meta_fitted_clone
 from core.member_schema_types import SchemaEstimator
 from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.member_schema_cache import schema_estimator_ref
+from core.host_forest_words import host_forest_serves  # `member_state_new_named`: HostForest's made_as
 from core.member_present import member_present_take_y_matrix, member_present_y_role
 from core.member_present import member_present_take_text_objects  # lane w14-core item 1
 from core.member_labels_types import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
@@ -695,10 +696,14 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
             member_host_spec_nested_fit(minted[].record, values)
             # the public class whose construction made the state, when the state is another class's (HostForest and
             # HostForest.from_file make the saved forest's state): its attributes are read naming that class
-            # (MemberSchemaRecord.made_as). One text compare per construction
-            ref made_class = schema_estimator_ref(e.constructs if e.constructs >= 0 else index)[].name
-            if minted[].record.name != made_class:
-                minted[].record.made_as = made_class.copy()
+            # (MemberSchemaRecord.made_as). Only the saved-forest loader's constructions (`host_forest_serves`): a
+            # schedule's from_config also makes another class's record, but Python's from_config returns THAT class's
+            # instance, so its class stays the record's. Two integer compares per construction (a text compare only
+            # for HostForest's)
+            if host_forest_serves(e):
+                ref made_class = schema_estimator_ref(e.constructs if e.constructs >= 0 else index)[].name
+                if minted[].record.name != made_class:
+                    minted[].record.made_as = made_class.copy()
         except error:
             try:
                 member_state_free(own, handle)
