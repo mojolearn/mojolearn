@@ -41,7 +41,7 @@
         {"name": "status", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "QPInfo's status word (osqp's: one str, or a list of B)."},
         {"name": "status_val", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "QPInfo's status code: a scalar or (B,)."},
         {"name": "iter", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Iterations: a scalar or (B,)."},
-        {"name": "obj_val", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The objective: a scalar or (B,)."},
+        {"name": "obj_val", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The objective: a scalar or (B,); 1e30 for a primal infeasible problem and -1e30 for a dual infeasible one (osqp's OSQP_INFTY), NaN for a non-convex problem, as osqp answers."},
         {"name": "pri_res", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The primal residual: a scalar or (B,)."},
         {"name": "dua_res", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The dual residual: a scalar or (B,)."},
         {"name": "rho_estimate", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The final rho: a scalar or (B,)."},

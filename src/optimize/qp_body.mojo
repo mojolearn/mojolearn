@@ -561,7 +561,10 @@ def opt_qp_problem(b: Int, P: PF, q: PF, A: PF, l: PF, u: PF, xo: PF, yo: PF, in
             xb[j] = nan
         for i in range(m):  # small-loop(over the rows)
             yb[i] = nan
-        ib[QI_OBJ] = nan
+        # osqp auxil.c check_termination: a primal infeasible problem's obj_val is OSQP_INFTY, a dual infeasible one's
+        # -OSQP_INFTY; only a non-convex stop (osqp's OSQP_NAN) leaves it NaN. It was NaN for every unsolved status
+        ib[QI_OBJ] = QP_INFTY if status == QP_PRIMAL_INFEASIBLE else (
+            -QP_INFTY if status == QP_DUAL_INFEASIBLE else nan)
     ib[QI_STATUS] = Float32(status)
     ib[QI_ITER] = Float32(iters)
     ib[QI_PRI] = res.pri if iters > 0 else nan
