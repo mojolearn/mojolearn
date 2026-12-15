@@ -50,7 +50,10 @@ that library is installed, else the CPU library. For a GPU, unpack the release's
 macOS archive and the Homebrew formula hold the Metal libraries. The Python, R, Julia, MATLAB and Lean 4 packages
 choose each time a program starts, on the machine it runs on. The C++, Rust, Go and Mojo packages link one library
 when the program is built, so they choose then, on the machine that builds it (`lib/mojolearn_select <lib dir>`
-prints the choice): a program built on a machine with no GPU links the CPU library.
+prints the choice): a program built on a machine with no GPU links the CPU library. These four link an AMD library
+only when `MOJOLEARN_LIB_NAME` names it, and such a program is started with
+`MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824` (the packages that choose at start set it themselves); with no
+name, an AMD machine links the CPU library.
 
 A package refuses, with a message naming both versions, a library built from a different description than the one
 it was generated from.

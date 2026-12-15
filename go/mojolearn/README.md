@@ -144,7 +144,12 @@ chooses it by running the library choice program the archive and the formula kee
 machine when that library is installed, else the CPU library. On Linux, unpack the release's NVIDIA archive
 (`mojolearn-nvidia-<version>-<platform>.tar.gz`: `mojolearn_core_sm_89_<mode>` for compute capability 8.9,
 `mojolearn_core_sm_80_<mode>` for 8.0 and newer) or AMD archive (`mojolearn_core_gfx942_<mode>`) into the same
-directory as the core one, with the same `--strip-components=1`; nothing else is set. For example, with both in
+directory as the core one, with the same `--strip-components=1`; nothing else is set for NVIDIA. AMD is linked only
+when you name it: a program that links the core must be started with
+`MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824` on AMD (the languages that open the core at run time set it
+for you), so with no name `mojolearn_env.sh` links the CPU library there and says so; set
+`MOJOLEARN_LIB_NAME=mojolearn_core_gfx942_identical` before sourcing it and run the program with that variable set.
+For example, with both in
 `$HOME/mojolearn`:
 
 ```
