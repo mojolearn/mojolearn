@@ -582,7 +582,7 @@ def test_build_linux_writes_the_install_rows_of_the_frozen_commit_and_its_wheels
     head, rows = RC.VT.read_table(latest, RC.VT.INSTALL_TABLE)
     assert head["sha"] == COMMIT and sorted(n for _, n in rows) == sorted(RC.CT.FORMS_ADAPTERS)
     assert rows[("install", "go")]["detail"].startswith("version %s, schema hash 7" % VERSION)
-    assert rows[("install", "go")]["ran_sha"] == COMMIT
+    assert rows[("install", "go")]["ran_sha"] == COMMIT and rows[("install", "go")]["job"] == "cpc1-1"
     assert RC.VT.install_gate(RC.ROOT, COMMIT, digest) == []
     keep = dict(rows)
     rows.pop(("install", "julia"))                                                                        # (1)

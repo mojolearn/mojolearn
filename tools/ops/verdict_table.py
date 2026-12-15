@@ -487,21 +487,22 @@ def install_artifacts(run: Path) -> str:
     return word if re.fullmatch(r"[0-9a-f]{64}", word) else ""
 
 
-def write_install(repo: Path, run: Path) -> tuple[int, str]:
+def write_install(repo: Path, run: Path, job: str = "laptop") -> tuple[int, str]:
     """docs/tests/latest/verdicts-install.tsv and logs/install/ from the release's install checks (THE INSTALL ROWS):
     (0, what was written) or (1, why nothing was written); refused, every language named, as write_forms is, and when
-    the run names no artifacts (artifacts.sha256)."""
+    the run names no artifacts (artifacts.sha256). JOB: the box job that ran them (the release build's)."""
     artifacts = install_artifacts(run)
     if not artifacts:
         return 1, (f"REFUSED: {run} names no artifacts (artifacts.sha256, the sha256 of the SHA256SUMS installed): not "
                    "an install checks' directory of tools/ops/install_checks.sh")
     return write_language_rows(repo, run, "install", INSTALL_TABLE, INSTALL_LOGS,
                                lambda blobs, a: install_key(blobs, a, artifacts),
-                               "the language's release package installed and its program run over the real library")
+                               "the language's release package installed and its program run over the real library",
+                               job=job)
 
 
-def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str, key_fn, detail: str
-                        ) -> tuple[int, str]:
+def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str, key_fn, detail: str,
+                        job: str = "laptop") -> tuple[int, str]:
     """The one writer of the per-language rows run on this machine (THE FORMS ROWS, THE INSTALL ROWS): TABLE and LOGS
     under docs/tests/latest/ from RUN, one row of KIND per language of check_tiers.FORMS_ADAPTERS, keyed by KEY_FN at
     the checkout's HEAD; nothing written unless every language passed and the checkout is that commit. A row's detail is
@@ -530,7 +531,7 @@ def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str,
         # (one line, no tab: a table field)
         text = " ".join(own.read_text(errors="replace").split())[:300] if own.is_file() else ""
         rows[(kind, a)] = dict(kind=kind, name=a, verdict="passed", key=key_fn(blobs, a), ran_sha=sha,
-                               ran_date=date, job="laptop", seconds=secs, log=f"{logs}{a}.log", detail=text or detail)
+                               ran_date=date, job=job, seconds=secs, log=f"{logs}{a}.log", detail=text or detail)
     if problems:
         return 1, f"REFUSED: {len(problems)} languages are not green (nothing written): " + "; ".join(problems)
     dest = repo / LATEST

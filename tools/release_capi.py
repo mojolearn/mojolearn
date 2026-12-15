@@ -543,7 +543,7 @@ class Release:
         if git("rev-parse", "HEAD") != self.commit:
             raise Failed("the checkout is at %s, not the frozen %s: the install rows are written at the frozen commit" % (
                 git("rev-parse", "HEAD")[:12], self.commit[:12]))
-        rc, written = VT.write_install(ROOT, run_dir)
+        rc, written = VT.write_install(ROOT, run_dir, job=job)
         if rc != 0:
             summary = run_dir / "SUMMARY.md"
             red = [ln for ln in summary.read_text(errors="replace").splitlines() if ln.startswith("- ") and ": red:" in ln] \
