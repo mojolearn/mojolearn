@@ -1979,6 +1979,11 @@ def _output_expect(o, dims, function=True, nonfinite=False):
         return "form"
     if o.get("sparse"):
         return "sparse"
+    if o.get("may_be_none"):
+        # (2026-12-15, the fifth replay: an output the schema says may be None, a schedule's total_steps
+        # "none_negative" and its device "None when not given", answered as None at the defaults: "total_steps: dtype
+        # 14, expected I64" (3), "device: dtype N, expected TEXT" (3); answered, its dtype unstated)
+        return {"of": o["name"], "answered": True}
     if any(o.get(k) for k in NESTED_OUTPUT_KEYS):
         # (w313: not "<name>.0" for a function either: trim_propensity answers "band" whole, lowbit.pack "w" and
         # "b", cross_val_predict "predictions", deeponet_backward "branch_weights_0", npde "npde_tests.n": the nesting

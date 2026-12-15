@@ -7520,6 +7520,11 @@ def manifest_output(o):
         # no generated expectation judges it finite (tools/ops/conformance_cases.py `_output_expect`), as a function
         # output's (gen_function_schema.py `manifest_output`); manifest only
         item["nonfinite"] = True
+    if o.get("none_negative") or (isinstance(o.get("given"), dict) and "param" in o["given"]):
+        # the output may be answered as None: a "none_negative" one (the member's -1 is None, a schedule's
+        # total_steps) or a construction value answered as given (a schedule's device, "None when not given"): no
+        # generated expectation states its dtype (tools/ops/conformance_cases.py `_output_expect`); manifest only
+        item["may_be_none"] = True
     return item
 
 
