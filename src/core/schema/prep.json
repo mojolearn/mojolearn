@@ -398,7 +398,7 @@
         {"name": "lambdas_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Fitted lambda of each column."},
         {"name": "scaler_mean_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): x_prep/prep_member.mojo PREP_BLOCK_CENTER, the standardize mean transform reads (:2316-2338); with the three blocks below, hashed by digest_", "doc": "Mean of each transformed column (standardize=True; empty otherwise)."},
         {"name": "scaler_scale_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_SCALE, read by transform", "doc": "Standard deviation of each transformed column (standardize=True; empty otherwise)."},
-        {"name": "anchor_", "block": "FAMILY+3", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_ANCHOR, read by transform", "doc": "Per-column anchor of the power transform."},
+        {"name": "anchor_", "block": "FAMILY+3", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_ANCHOR, read by transform; 2026-12-15: 1 x 0 when the fit keeps no anchor (x_prep/prep_member.mojo block table, PowerTransformer 4: `_pt_anchor`; the first strict verify read extent 0 on a default fit)", "doc": "Per-column anchor of the power transform; empty when the fit keeps none."},
         {"name": "anchor_kind_", "block": "FAMILY+4", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_ANCHOR_KIND, read by transform", "doc": "Per-column anchor kind of the power transform."}
       ]
     },
@@ -771,7 +771,7 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (x_prep/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "Sorted categories of each column, float32, NaN last when present."},
         {"name": "infrequent_groups_", "block": "FAMILY+5", "shape": "[g]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): x_prep/prep_member.mojo PREP_BLOCK_GROUPS, the infrequent grouping transform reads (:3651); hashed by digest_", "doc": "The infrequent grouping of each column's categories, flat."},
-        {"name": "infrequent_flags_", "block": "FAMILY+6", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_INFREQUENT, read by transform (:3705-3706)", "doc": "Whether each column holds an infrequent category."}
+        {"name": "infrequent_flags_", "block": "FAMILY+6", "shape": "[w]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_INFREQUENT, read by transform (:3705-3706); 2026-12-15: the block is `_infrequent`'s words, per column [k, k category indices], 1 x 0 with no grouping (x_prep/prep_member.mojo block table, OrdinalEncoder 7; `_block_view` 1 x len(inf_words)): its extent is the words' count w, never the column count (was [d]: the first strict verify read extents 0 and 9 where it stated 3)", "doc": "Per column, the count of its infrequent categories followed by their indices; empty when no category is grouped."}
       ]
     },
     {
@@ -869,7 +869,7 @@
         {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (x_prep/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "Sorted categories of each column, float32, NaN last when present."},
         {"name": "drop_idx_", "block": "FAMILY+15", "shape": "[d]", "dtype": "I64", "none_sentinel": -1,"note": "lane lack-b2: x_prep/prep_member.mojo PREP_BLOCK_DERIVED (int64, once per fit / import; old door prep_encode_cats_pack `encode_drop_fields`): -1 for a column with no dropped category (Python's None entry), empty (length 0) for drop=None (Python's None): the adapter gives its language's None / missing value for those, as WIRING says", "doc": "Index into ``categories_[j]`` of the dropped category of each column (None for no drop)."},
         {"name": "infrequent_groups_", "block": "FAMILY+5", "shape": "[g]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): x_prep/prep_member.mojo PREP_BLOCK_GROUPS, the infrequent grouping transform reads (:4006); hashed by digest_", "doc": "The infrequent grouping of each column's categories, flat."},
-        {"name": "infrequent_flags_", "block": "FAMILY+6", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_INFREQUENT, read by transform", "doc": "Whether each column holds an infrequent category."}
+        {"name": "infrequent_flags_", "block": "FAMILY+6", "shape": "[w]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_INFREQUENT, read by transform; 2026-12-15: as OrdinalEncoder's, per column [k, k category indices], 1 x 0 with no grouping (was [d])", "doc": "Per column, the count of its infrequent categories followed by their indices; empty when no category is grouped."}
       ]
     },
     {
