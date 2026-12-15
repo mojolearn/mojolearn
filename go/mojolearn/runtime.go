@@ -3811,27 +3811,22 @@ func nestOutputs(fields Outputs, nest resultNesting, prefix string) Outputs {
 	return out
 }
 
-// decodeSegment is a path segment as the caller's key it encodes (capi/mojolearn_core.h THE KEY SEGMENTS, beside
-// MOJOLEARN_NESTING_MAPPING; core-forms AUDIT ADDENDA): a whole-segment mark first ("%T" True, "%F" False, "%N" None),
-// then "%r" (a float key, Python's repr) / "%i" (a negative int key) / "%s" (a text key that is empty or all digits),
-// then "%2E" -> '.' and "%25" -> '%'. A segment of decimal digits alone is an int key: its digits. A name the core
-// writes itself holds no '%' and is answered as it is (one byte search).
+// decodeSegment is a path segment as the caller's key it encodes, decoded by the core (C.mojolearn_result_key, THE
+// KEY SEGMENTS beside MOJOLEARN_NESTING_MAPPING): the key's text, "True" / "False" / "None" for a mark. One C call per
+// segment over its bytes in place; a segment the decoding leaves as it is (every name the core writes itself: its
+// length unchanged) is answered as it is with no copy, any other with one buffer viewed as the string.
 func decodeSegment(s string) string {
-	if strings.IndexByte(s, '%') < 0 {
+	seg := (*C.char)(unsafe.Pointer(unsafe.StringData(s)))
+	var n C.int64_t
+	if C.mojolearn_result_key(seg, C.int64_t(len(s)), nil, nil, nil, 0, &n) != 0 || int(n) == len(s) {
 		return s
 	}
-	switch s {
-	case "%T":
-		return "True"
-	case "%F":
-		return "False"
-	case "%N":
-		return "None"
+	buf := make([]byte, int(n)+1)
+	if C.mojolearn_result_key(seg, C.int64_t(len(s)), nil, nil, (*C.char)(unsafe.Pointer(&buf[0])),
+		C.int64_t(len(buf)), &n) != 0 {
+		return s
 	}
-	if strings.HasPrefix(s, "%r") || strings.HasPrefix(s, "%i") || strings.HasPrefix(s, "%s") {
-		s = s[2:]
-	}
-	return strings.ReplaceAll(strings.ReplaceAll(s, "%2E", "."), "%25", "%")
+	return unsafe.String(&buf[0], int(n))
 }
 
 // emptyMappings places THE EMPTY MAPPINGS of a RESULT (MOJOLEARN_NESTING_MAPPING, count 0: a path with no field of its
