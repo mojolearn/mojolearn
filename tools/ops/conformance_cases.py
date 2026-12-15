@@ -3960,7 +3960,7 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
                 lane_calls.pop()
     if verify_call is None and fill_call is not None:
         verify_call = fill_call  # (the tested method is the fill method: the fill is its call)
-    if not recipe and strip_lane and _records(v.get("construct")) and any(
+    if not recipe and strip_lane and _recording_construct(v.get("construct")) and any(
             isinstance(x, dict) and x.get("key") in RECORDING_VALUES and _value_truth(x)
             for c in calls + lane_calls + ([verify_call] if verify_call is not None else [])
             for x in c.get("values") or []):
@@ -4019,7 +4019,7 @@ CLOSING_METHODS = ("close", "free", "leave", "shutdown", "reset_state")
 RECORDING_VALUES = ("requires_grad",)
 
 
-def _records(construct):
+def _recording_construct(construct):
     """Does a verify form's construction (construct values) make a recording session (record=True)?"""
     return any(isinstance(c, dict) and c.get("param") == "record" and c.get("value") is True for c in construct or [])
 
