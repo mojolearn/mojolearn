@@ -2333,7 +2333,7 @@ def _from_x_cases(entry, f):
     return first + out
 
 
-def _from_estimator_cases(entry, f):
+def _from_estimator_cases(world, entry, f):
     """The function's estimator cases (make a state, fit it, pass it as the estimator value), stripped, as
     candidates."""
     params, required, specs = _function_specs(f)
@@ -2344,8 +2344,17 @@ def _from_estimator_cases(entry, f):
         values, arrays, _ = _strip(c.get("values"), c.get("arrays"), params, required, specs)
         calls = [{"make": {"estimator": c["make"]["estimator"], "construct": list(c["make"].get("construct") or [])},
                   "as": "$e"}]
+        borrowed = (params.get(c.get("estimator_key")) or {}).get("fitted") in ("borrow", "prefit")
         if c.get("prefit"):
             calls.append({"method": "fit", "on": "$e", "arrays": [_member_array(a) for a in c["prefit"]]})
+        elif borrowed and _e_fit(world, c["make"]["estimator"]) is not None:
+            # (the fifth replay: a function whose estimator value is declared fitted (parallel_forecasting's
+            # predict / forecast_exponential_smoothing: "A fitted ExponentialSmoothing") takes the make fitted by its
+            # class's generic fit at the fit's defaults when the case gives no prefit; unfitted it was refused "fit the
+            # model before prediction" (src/parallel/parallel_fn_entry.mojo:1231 par_fitted_admit))
+            fitted = _e_fit(world, c["make"]["estimator"])
+            calls.append({"method": fitted[2]["name"], "on": "$e", "arrays": copy.deepcopy(fitted[3]),
+                          "values": _required_values(fitted[2], fitted[4])[0]})
         calls.append({"function": entry["function"],
                       "values": [{"key": c["estimator_key"], "ref": "$e"}] +
                                 [v for v in values if v.get("key") != c["estimator_key"]],
@@ -2599,7 +2608,7 @@ def _function_candidates(world, f, entry, member_found, defaults):
     sources, reasons = [], []
     if entry is not None:
         sources += [({}, c) for c in _from_x_cases(entry, f)]
-        sources += [({}, c) for c in _from_estimator_cases(entry, f)]
+        sources += [({}, c) for c in _from_estimator_cases(world, entry, f)]
     for found in member_found or ():
         base, calls, carried, where = _from_member_case(found, required, params, specs)
         sources.append((base, (calls, carried, "the inputs of %s" % where, None, "any")))
