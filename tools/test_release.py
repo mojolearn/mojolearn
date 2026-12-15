@@ -545,9 +545,10 @@ def test_the_deliberate_mistake_check_runs_again_only_when_its_rows_are_not_of_t
     assert len(RC.VT.sabotage_gate(RC.ROOT, "e" * 40)) == len(RC.CT.FORMS_ADAPTERS)
 
 
-def _install_run(dest, artifacts, red=""):
+def _install_run(dest, artifacts, red="", commit=COMMIT):
     """A fetched release build's install-checks/ as tools/ops/install_checks.sh leaves it: rc/, seconds/, logs/,
-    detail/ of every language (RED: rc 1, its toolchain missing, named in SUMMARY.md), artifacts.sha256."""
+    detail/ of every language (RED: rc 1, its toolchain missing, named in SUMMARY.md), artifacts.sha256, commit (the
+    checkout the box ran)."""
     run = dest / "res" / "install-checks"
     lines = []
     for a in RC.CT.FORMS_ADAPTERS:
@@ -562,6 +563,7 @@ def _install_run(dest, artifacts, red=""):
                                    if a == red else "green"))
     put(run / "SUMMARY.md", "# install checks\n\nlanguages: 9\nresult: x\n\n" + "\n".join(lines) + "\n")
     put(run / "artifacts.sha256", artifacts + "\n")
+    put(run / "commit", commit + "\n")
     return dest
 
 
@@ -569,8 +571,8 @@ def test_build_linux_writes_the_install_rows_of_the_frozen_commit_and_its_wheels
     """THE INSTALL ROWS (release_installs): the release build's install checks become one row per language at the
     frozen commit, keyed by the wheels they installed; the publish gate refuses (1) a missing row by name, (2) a red
     row, (3) a row of another commit, (4) rows of other wheels; build-linux FAILS (5) on a red language, by name, with
-    the job summary's reason, writing nothing, (6) on install checks of other wheels than the release's and (7) when
-    the job left none."""
+    the job summary's reason, writing nothing, (6) on install checks of other wheels than the release's, (7) when
+    the job left none and (8) on install checks the box ran at another commit."""
     r, _calls = _freezing(tmp_path, monkeypatch, [0])
     r.state["commit"] = COMMIT
     sums = put(r.dist("linux") / "SHA256SUMS", "%s  mojolearn_core-%s.whl\n" % ("a" * 64, VERSION))
@@ -606,6 +608,8 @@ def test_build_linux_writes_the_install_rows_of_the_frozen_commit_and_its_wheels
         r.release_installs("cpc1-1", _install_run(tmp_path / "other", "f" * 64))
     with pytest.raises(RC.Failed, match="left no install checks"):                                        # (7)
         r.release_installs("cpc1-1", tmp_path / "none")
+    with pytest.raises(RC.Failed, match=r"ran at eeeeeeeeeeee, not the checkout's %s" % COMMIT[:12]):     # (8)
+        r.release_installs("cpc1-1", _install_run(tmp_path / "commit", digest, commit="e" * 40))
     assert not (latest / RC.VT.INSTALL_TABLE).exists()
 
 

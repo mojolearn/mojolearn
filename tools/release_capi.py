@@ -533,8 +533,9 @@ class Release:
         per language at the release"). The release's Linux build job ran tools/ops/install_checks.sh ONCE over the wheels
         it packed (tools/ops/capi_release_build_job.sh: every language installed from them into a fresh directory, its
         program run over the real library); its results came back with the fetch (DEST/.../install-checks/). Here they
-        become the rows (verdict_table.write_install, at the frozen commit, of these wheels): a red or missing language
-        FAILS the step by name, with what the job's summary says of it. Nothing is executed again here."""
+        become the rows (verdict_table.write_install, at the frozen commit, of these wheels; refused for checks the box
+        ran at another commit): a red or missing language FAILS the step by name, with what the job's summary says of
+        it. Nothing is executed again here."""
         found = sorted(Path(dest).rglob("install-checks/artifacts.sha256"))
         if not found:
             raise Failed("%s left no install checks (install-checks/ under %s): the release's Linux build runs "
