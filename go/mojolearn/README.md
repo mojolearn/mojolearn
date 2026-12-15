@@ -65,22 +65,15 @@ The package documentation (`go doc mojolearn.org/go/mojolearn`, from `doc.go`) d
 
 ## Installing
 
-Go 1.21 or later (generics, `runtime.Pinner`) and a C compiler for cgo. `go get` fetches the Go source only; the
-package compiles against the library's header and links the library itself, so install the library first, one of:
+Go 1.21 or later (generics, `runtime.Pinner`), cgo and a C compiler, on macOS on Apple silicon or Linux on x86-64
+(the platforms the library is built for). `go get` fetches the Go source only; the package compiles against the
+library's header and links the library itself, so install the library first. With Homebrew (no root):
 
 ```
 brew install mojolearn/tap/mojolearn          # macOS (Apple silicon) and Linux (x86-64)
 ```
 
-or the release's native archive for your platform (`mojolearn-<version>-<platform>.tar.gz`, a file of the GitHub
-release) unpacked into `/opt/mojolearn`:
-
-```
-sudo mkdir -p /opt/mojolearn
-sudo tar -xzf mojolearn-<version>-<platform>.tar.gz -C /opt/mojolearn --strip-components=1
-```
-
-Then, in your module:
+then, in your module:
 
 ```
 go get mojolearn.org/go/mojolearn
@@ -95,12 +88,32 @@ When neither has the library, the build stops at `#error "mojolearn: mojolearn_c
 the places it looked. On macOS the linker warns about whichever of the two library directories is absent; the
 build is not affected.
 
+Without Homebrew, take the release's native archive for your platform (`mojolearn-<version>-<platform>.tar.gz`, a
+file of the GitHub release) and unpack it into a directory of your own; one variable names it, and
+`mojolearn_env.sh` (below) sets the flags from it:
+
+```
+mkdir -p "$HOME/mojolearn"
+tar -xzf mojolearn-<version>-<platform>.tar.gz -C "$HOME/mojolearn" --strip-components=1
+go get mojolearn.org/go/mojolearn
+export MOJOLEARN_LIB_DIR="$HOME/mojolearn/lib"     # the header is found beside it, in ../include
+. "$(go env GOMODCACHE)/mojolearn.org/go/mojolearn@$(go list -m -f '{{.Version}}' mojolearn.org/go/mojolearn)/mojolearn_env.sh"
+go build ./...
+```
+
+Or unpack it into `/opt/mojolearn` (root), a place the package looks in with nothing set:
+
+```
+sudo mkdir -p /opt/mojolearn
+sudo tar -xzf mojolearn-<version>-<platform>.tar.gz -C /opt/mojolearn --strip-components=1
+```
+
 ## Another place, a development build, or a GPU library
 
 `mojolearn_env.sh` (in the package directory: `$(go env GOMODCACHE)/mojolearn.org/go/mojolearn@<version>/`, or
 `go/mojolearn/` in a checkout) builds `CGO_CFLAGS` and `CGO_LDFLAGS` from, in order, the `MOJOLEARN_*` variables
-(the same ones the R package reads), the Homebrew formula at any prefix (`brew --prefix mojolearn`), or
-`/opt/mojolearn`. It also adds the build tag `mojolearn_env` to `GOFLAGS`, which leaves the default places out, so
+(the same ones the R package reads; for an archive `MOJOLEARN_LIB_DIR` alone, the header being in `../include`), the
+Homebrew formula at any prefix (`brew --prefix mojolearn`), or `/opt/mojolearn`. It also adds the build tag `mojolearn_env` to `GOFLAGS`, which leaves the default places out, so
 the library it names is the only one linked. A command line that gives `-tags` itself must name `mojolearn_env` too.
 
 ```
@@ -123,11 +136,23 @@ they are written as `DT_RPATH` (`--disable-new-dtags`), which also serves a buil
 the default `DT_RUNPATH` serves only the program's (the archive's and the formula's libraries find theirs beside
 them). No header is copied into the package: `#include "mojolearn_core.h"` is found through the flags.
 
-A GPU column: build its library (`pixi run capi-build --target sm_89 --mode identical`, or `--target metal` on
-macOS), or unpack the release's NVIDIA or AMD archive over the core one, and set
-`MOJOLEARN_LIB_NAME=mojolearn_core_sm_89_identical` before sourcing `mojolearn_env.sh`: the program then runs every
-model on that GPU in that numeric mode (`mojolearn.Column()` says which). The macOS archive and the Homebrew formula
-hold the Metal libraries beside the CPU one (`MOJOLEARN_LIB_NAME=mojolearn_core_metal_identical`).
+A GPU library. The program links ONE core library, chosen when it is built; with nothing set that is the CPU
+library. For a GPU, name its library in `MOJOLEARN_LIB_NAME` before sourcing `mojolearn_env.sh`; the program then
+runs every model on that GPU in that numeric mode (`mojolearn.Column()` says which). On Linux, unpack the release's
+NVIDIA archive (`mojolearn-nvidia-<version>-<platform>.tar.gz`: `mojolearn_core_sm_89_<mode>` for compute
+capability 8.9, `mojolearn_core_sm_80_<mode>` for 8.0 and newer) or AMD archive (`mojolearn_core_gfx942_<mode>`) into
+the same directory as the core one, with the same `--strip-components=1`; `lib/columns.json` lists the libraries
+there. For example, with both in `$HOME/mojolearn`:
+
+```
+export MOJOLEARN_LIB_DIR="$HOME/mojolearn/lib" MOJOLEARN_LIB_NAME=mojolearn_core_sm_89_identical
+. "$(go env GOMODCACHE)/mojolearn.org/go/mojolearn@<version>/mojolearn_env.sh"
+go build ./...
+```
+
+The macOS archive and the Homebrew formula hold the Metal libraries beside the CPU one
+(`MOJOLEARN_LIB_NAME=mojolearn_core_metal_identical`). From a checkout, build the library first
+(`pixi run capi-build --target sm_89 --mode identical`, or `--target metal` on macOS).
 
 The estimator types, options, methods, accessors, functions and constants are generated
 (`estimators_generated.go`, `functions_generated.go`, `constants_generated.go`) from the core's description of
