@@ -2,10 +2,12 @@
 #
 # The C++ adapter of Mojolearn: a header-only INTERFACE target over the core's C library.
 #
-#   find_package-free use:  add_subdirectory(cpp)  then  target_link_libraries(app PRIVATE mojolearn::cpp)
+#   from a checkout:        add_subdirectory(cpp)  then  target_link_libraries(app PRIVATE mojolearn::cpp)
+#   installed (the release's native archive or the Homebrew formula: cmake/mojolearnConfig.cmake at
+#   <prefix>/lib/cmake/mojolearn/): find_package(mojolearn REQUIRED), the same target (cpp/README.md)
 #
-# The core's C API is found as the other adapters find it, through four variables (the environment, or -D cache
-# variables of the same names):
+# From a checkout the core's C API is found as the other adapters find it, through four variables (the environment, or
+# -D cache variables of the same names):
 #   MOJOLEARN_CAPI_DIR         the directory holding mojolearn_core.h (the repository's src/capi/)
 #   MOJOLEARN_LIB_DIR          the directory holding libmojolearn_core.so (Linux) or .dylib (macOS)
 #   MOJOLEARN_RUNTIME_LIB_DIR  the directory holding the Mojo runtime libraries libmojolearn_core links by @rpath
@@ -26,82 +28,15 @@ set(MOJOLEARN_CAPI_DIR "$ENV{MOJOLEARN_CAPI_DIR}" CACHE PATH "the directory of m
 set(MOJOLEARN_LIB_DIR "$ENV{MOJOLEARN_LIB_DIR}" CACHE PATH "the directory of libmojolearn_core")
 set(MOJOLEARN_RUNTIME_LIB_DIR "$ENV{MOJOLEARN_RUNTIME_LIB_DIR}" CACHE PATH
     "the directory of libKGENCompilerRTShared and libAsyncRTMojoBindings")
-# WHICH LIBRARY: adapters/select/mojolearn_select.c, the one place the rule lives for every adapter (an explicit
-# MOJOLEARN_LIB_NAME wins; else the installed identical GPU library whose device is present; else the CPU library;
-# else an error), run here as the program tools/ops/capi_build.sh builds beside the libraries
-# An explicit name goes to the selector too, which refuses a name that is no installed library (naming the installed
-# ones): CMake has no name pattern of its own. Without the selector (a hand-made directory): the name as given.
-if(NOT "${MOJOLEARN_LIB_DIR}" STREQUAL "" AND EXISTS "${MOJOLEARN_LIB_DIR}/mojolearn_select")
-  execute_process(COMMAND "${MOJOLEARN_LIB_DIR}/mojolearn_select" "${MOJOLEARN_LIB_DIR}" "$ENV{MOJOLEARN_LIB_NAME}"
-                  OUTPUT_VARIABLE _mojolearn_lib_name ERROR_VARIABLE _mojolearn_select_error
-                  RESULT_VARIABLE _mojolearn_select_rc OUTPUT_STRIP_TRAILING_WHITESPACE)
-  if(NOT _mojolearn_select_rc EQUAL 0)
-    message(FATAL_ERROR "mojolearn C++: ${_mojolearn_select_error}")
-  endif()
-elseif(NOT "$ENV{MOJOLEARN_LIB_NAME}" STREQUAL "")
-  set(_mojolearn_lib_name "$ENV{MOJOLEARN_LIB_NAME}")
-else()
-  set(_mojolearn_lib_name "mojolearn_core")
-endif()
-set(MOJOLEARN_LIB_NAME "${_mojolearn_lib_name}" CACHE STRING
-    "the core library: mojolearn_core or mojolearn_core_<target>_<identical|fast>")
 
-function(_mojolearn_fail what)
-  message(FATAL_ERROR "mojolearn C++: ${what}\n"
-                      "  set MOJOLEARN_CAPI_DIR (the directory of mojolearn_core.h), MOJOLEARN_LIB_DIR (the directory "
-                      "of libmojolearn_core) and MOJOLEARN_RUNTIME_LIB_DIR (the directory of libKGENCompilerRTShared "
-                      "and libAsyncRTMojoBindings, <repo>/.pixi/envs/default/lib) in the environment or as -D cache "
-                      "variables; see cpp/README.md")
-endfunction()
-
-if(MOJOLEARN_CAPI_DIR STREQUAL "")
-  _mojolearn_fail("MOJOLEARN_CAPI_DIR is not set")
-endif()
-if(MOJOLEARN_LIB_DIR STREQUAL "")
-  _mojolearn_fail("MOJOLEARN_LIB_DIR is not set")
-endif()
-if(MOJOLEARN_RUNTIME_LIB_DIR STREQUAL "")
-  _mojolearn_fail("MOJOLEARN_RUNTIME_LIB_DIR is not set")
-endif()
-if(NOT EXISTS "${MOJOLEARN_CAPI_DIR}/mojolearn_core.h")
-  _mojolearn_fail("no mojolearn_core.h in ${MOJOLEARN_CAPI_DIR}")
-endif()
-if(EXISTS "${MOJOLEARN_LIB_DIR}/lib${MOJOLEARN_LIB_NAME}.dylib")
-  set(MOJOLEARN_CORE_LIBRARY "${MOJOLEARN_LIB_DIR}/lib${MOJOLEARN_LIB_NAME}.dylib")
-elseif(EXISTS "${MOJOLEARN_LIB_DIR}/lib${MOJOLEARN_LIB_NAME}.so")
-  set(MOJOLEARN_CORE_LIBRARY "${MOJOLEARN_LIB_DIR}/lib${MOJOLEARN_LIB_NAME}.so")
-else()
-  _mojolearn_fail("no lib${MOJOLEARN_LIB_NAME}.so or .dylib in ${MOJOLEARN_LIB_DIR}")
-endif()
-foreach(_rt libKGENCompilerRTShared libAsyncRTMojoBindings)
-  if(NOT EXISTS "${MOJOLEARN_RUNTIME_LIB_DIR}/${_rt}.dylib" AND NOT EXISTS "${MOJOLEARN_RUNTIME_LIB_DIR}/${_rt}.so")
-    _mojolearn_fail("no ${_rt}.dylib or .so in ${MOJOLEARN_RUNTIME_LIB_DIR}")
-  endif()
-endforeach()
-foreach(_generated estimators.hpp functions.hpp constants.hpp words.hpp)
-  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/include/mojolearn/${_generated}")
-    message(FATAL_ERROR "mojolearn C++: include/mojolearn/${_generated} is not generated yet: run "
-                        "python3 tools/ops/gen_adapters.py --lang cpp from the repository")
-  endif()
-endforeach()
-
-# The runtime's family and function locks are std::mutex (capi/mojolearn_core.h "THREADS"): the platform's threads
-# library, which older glibc needs linked explicitly.
-find_package(Threads REQUIRED)
-
-add_library(mojolearn_cpp INTERFACE)
-add_library(mojolearn::cpp ALIAS mojolearn_cpp)
-target_include_directories(mojolearn_cpp INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include" "${MOJOLEARN_CAPI_DIR}")
-target_compile_features(mojolearn_cpp INTERFACE cxx_std_17)
-target_link_libraries(mojolearn_cpp INTERFACE "${MOJOLEARN_CORE_LIBRARY}" Threads::Threads)
-target_link_options(mojolearn_cpp INTERFACE "LINKER:-rpath,${MOJOLEARN_LIB_DIR}"
-                    "LINKER:-rpath,${MOJOLEARN_RUNTIME_LIB_DIR}")
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  # The Mojo runtime libraries are a dependency of libmojolearn_core, not of the program: a DT_RUNPATH (the GNU
-  # linkers' default) is not searched for a library's own dependencies, a DT_RPATH is. macOS resolves the core
-  # library's @rpath entries against the program's rpaths already.
-  target_link_options(mojolearn_cpp INTERFACE "LINKER:--disable-new-dtags")
-endif()
+# The target, its library choice and its checks: one body with the installed CMake package (cmake/mojolearnConfig.cmake,
+# which the release's native archive and the Homebrew formula install at <prefix>/lib/cmake/mojolearn/)
+set(_mojolearn_cpp_include "${CMAKE_CURRENT_SOURCE_DIR}/include")
+set(_mojolearn_imported OFF)
+set(_mojolearn_how "set MOJOLEARN_CAPI_DIR (the directory of mojolearn_core.h), MOJOLEARN_LIB_DIR (the directory of \
+libmojolearn_core) and MOJOLEARN_RUNTIME_LIB_DIR (the directory of libKGENCompilerRTShared and libAsyncRTMojoBindings, \
+<repo>/.pixi/envs/default/lib) in the environment or as -D cache variables; see cpp/README.md")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/mojolearn_target.cmake")
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   set(_mojolearn_tests_default ON)
