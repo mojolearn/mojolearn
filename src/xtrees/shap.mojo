@@ -57,8 +57,11 @@ THE UNITS AND THEIR FIXED ORDERS:
     entries, ascending i.
 
 DEVIATIONS. The node cover is the background count or the given training
-count (above): int32, so a fit's sample_weight does not weigh it (scikit-learn's
-`weighted_n_node_samples` does; its `n_node_samples` does not); a node no
+count (above), int32. The given count equals scikit-learn's
+`weighted_n_node_samples` (shap's cover) for a fit without row weights (bootstrap
+draws counted with their multiplicity); a fit with sample_weight or class_weight
+keeps no counts (the weighted sum is not exported) and is refused without
+background data (xtrees/explain_member.mojo `_NO_COUNTS`); a node no
 background row reaches gives both children a zero fraction where shap would
 divide 0 / 0; a leaf whose merged path holds an element with zero and one
 fractions both zero contributes exactly zero and is skipped (the recursion
