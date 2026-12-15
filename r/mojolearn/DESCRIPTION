@@ -21,7 +21,7 @@ License: Apache License (== 2.0)
 URL: https://mojolearn.org, https://github.com/mojolearn/mojolearn
 BugReports: https://github.com/mojolearn/mojolearn/issues
 Depends: R (>= 4.0.0)
-Imports: stats, tools, utils
+Imports: methods, stats, tools, utils
 Suggests: testthat (>= 3.1.7), bit64, digest, tibble, dplyr, generics,
     parsnip (>= 1.0.0), workflows, recipes, data.table,
     SingleCellExperiment, SummarizedExperiment, Matrix, S4Vectors, jsonlite
