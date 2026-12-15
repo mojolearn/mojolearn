@@ -2363,7 +2363,8 @@ def _method_expects(m, call, dims, labels=None):
     out, undecided, numeric = [], 0, []
     if "dsts" in call:
         return out, undecided, numeric  # (the call answers its dsts block only)
-    if m.get("outputs") and form == "result":
+    if m.get("outputs"):
+        # (its outputs by name, whatever its form: kneighbors' rows are its distances and indices)
         presence = _method_presence(m, {v.get("key") for v in call.get("values") or [] if isinstance(v, dict)})
         out, undecided = _outputs_expects(m["outputs"], presence, dims, False)
     elif form == "rows":
@@ -2387,8 +2388,8 @@ def _method_expects(m, call, dims, labels=None):
             numeric.append("in_set")
     elif form == "scalar":
         out.append({"of": "", "answered": True})
-    else:
-        undecided += 1
+    elif form not in ("self", "none"):
+        undecided += 1  # (a tuple, a dict of outputs, pairs, nodes: answered under names the manifest does not spell)
     return out, undecided, numeric
 
 
