@@ -1480,7 +1480,8 @@ def _calls_expects(lane, src, e, by_class, fixtures):
                 or any(str(p).startswith("made:") for p in (call.get("also") or {}).values())):
             skipped += 1
             continue
-        cls = e if on == -1 else by_class.get((makes[on] if 0 <= on < len(makes) else {}).get("estimator") or "")
+        cls = e if on == -1 else _constructed(
+            by_class.get((makes[on] if 0 <= on < len(makes) else {}).get("estimator") or ""), by_class)
         m = _method_of(cls, call["method"])
         if m is None or any(o.get("kind") == "state" for o in m.get("outputs") or []):
             skipped += 1
@@ -1513,6 +1514,15 @@ def _calls_expects(lane, src, e, by_class, fixtures):
                                          "judged: a function, make or load call, a call making a state)" % skipped
 
 
+def _constructed(e, by_class):
+    """Manifest estimator `e`, or for a CONSTRUCTOR entry ("BpeTokenizer.from_token_bytes", "HFConfig.from_json",
+    "DistributedIVFIndex.from_index": no methods or attributes of its own, "constructs" naming its class) the class it
+    makes, whose methods and attributes the made state has (core/schema/*.json "constructs"). None stays None."""
+    if e is not None and e.get("constructs") and not e.get("methods"):
+        return by_class.get(e["constructs"]) or e
+    return e
+
+
 def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
     """(expects, undecided, why) of one lane: the member-form expectations the schema implies for its own call
     (section note), the UNDECIDED words of its outputs not checked, and, when it carries none, why."""
@@ -1535,7 +1545,7 @@ def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
         return expects, undecided, "" if expects else "every output undecided (%s)" % ", ".join(sorted(set(undecided)))
     call = src.get("call")
     estimator = src.get("estimator") or lane["name"]
-    e = by_class.get(estimator)
+    e = _constructed(by_class.get(estimator), by_class)
     if e is None:
         return [], [], "no schema entry for %s in the manifest" % estimator
     if src.get("peer"):
