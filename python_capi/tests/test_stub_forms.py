@@ -2246,7 +2246,8 @@ def test_an_assigned_attribute_reaches_the_core_described_and_clears_the_kept_re
     # test_replaced_centers_answer_the_next_query_and_are_detached and the replacement half of
     # test_a_fitted_array_is_read_only_and_a_replacement_of_its_values_keeps_the_answers: the array goes as the caller's
     # memory described (THE COPY RULE), the core converts and copies it once, a kept read of it is dropped, and the
-    # package keeps no reference to it; that the next call uses it is the core's: member_cases_old_python.json)
+    # package keeps no reference to it; that the next call uses it is the core's, which the case runner cannot ask yet:
+    # it has no set_attribute call)
     sampler = ml.SkewedChi2Sampler(n_components=3, random_state=0).fit(_FX)
     before = sampler.random_weights_
     w = np.full((2, 3), 0.25, dtype=np.float32)
