@@ -2432,6 +2432,19 @@ def _synth_array(a, extents):
     return {"key": a["name"], "dtype": dtype, "shape": extents_of, "data": data}
 
 
+#: the array roles of a function's sample axis (`_synthesized_function`)
+PAIRED_ROLES = ("x", "y", "labels", "y_true", "y_pred", "weights")
+
+
+def _lead_symbol(shape):
+    """The leading symbol of a declared array shape ("[n,d]" -> "n", "[m] or [m,t]" -> "m"), or None."""
+    syms = _shape_symbols(shape)
+    if syms:
+        return syms[0]
+    lead = SHAPE_OR_RE.match(shape or "") if isinstance(shape, str) else None
+    return lead.group(1) if lead is not None else None
+
+
 def _synthesized_function(world, f):
     """The call of function `f` from its schema: its required arrays at small extents (an unnamed array list one item
     "<list>.0"; an estimator function's optional y too: the data its estimator fits), its required values of a plain
@@ -2456,12 +2469,22 @@ def _synthesized_function(world, f):
             values.append(v)
     # (an estimator's function: ten rows, so a five-fold default split tests two rows a fold)
     extents, arrays = ({"n": 10} if calls else {}), []
+    rows_symbol = None
     for a in f.get("arrays") or []:
-        if a.get("optional") and not (calls and a.get("role") == "y"):
-            continue
+        if a.get("optional") and a["name"] not in examples and not (calls and a.get("role") == "y"):
+            continue  # (an optional array a listed example gives is given: d2_log_loss_score's y_proba)
         if a["name"] in examples:
             arrays.append(dict(examples[a["name"]], key=a["name"]))
             continue
+        lead = _lead_symbol(a.get("shape"))
+        if a.get("role") in PAIRED_ROLES and lead is not None and not lead.isdigit():
+            # (2026-12-15: the arrays of one sample axis (X and y, y_true and y_pred) share its extent whatever
+            # symbol each declares ("[n,d]" and "[m] or [m,t]"): mutual_info_* refused "X and y have different
+            # numbers of rows", regression_report "y_true and y_pred have different shapes (6, 1) and (3, 1)")
+            if rows_symbol is None:
+                rows_symbol = lead
+            elif lead != rows_symbol and lead not in extents:
+                extents[lead] = extents.setdefault(rows_symbol, SYNTH_EXTENTS.get(rows_symbol, SYNTH_EXTENT_OTHER))
         if a.get("list") and a.get("named"):
             raise _NoCase("state" if a.get("role") in ("parameter", "graph") else "other",
                           "%s's required %s is a named list of arrays (a model's parameters, a record's columns) the "
@@ -2496,7 +2519,15 @@ def _function_candidates(world, f, entry, member_found, defaults):
         if verify_form is not None:
             sources.append(({}, verify_form))
     try:
-        sources.append(({}, _synthesized_function(world, f)))
+        synthesized = ({}, _synthesized_function(world, f))
+        if any(isinstance(v, dict) and "dtype" in v for v in _example_values(world, f["path"]).values()):
+            # (2026-12-15: a listed example that states the data states the smallest valid call of the function, so
+            # its call goes first: a stripped source too small for the defaults (knn_graph's 6 rows for the default
+            # 15 neighbours) or of a form the defaults refuse (precision_score's multiclass labels at
+            # average='binary') came first before)
+            sources.insert(0, synthesized)
+        else:
+            sources.append(synthesized)
     except _NoCase as err:
         reasons.append(err)
     out = []
