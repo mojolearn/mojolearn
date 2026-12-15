@@ -20,7 +20,8 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         installs every column, `pip install mojolearn-nvidia` the core and NVIDIA). Every library lands in
         mojolearn/lib/, where the adapter loads it (python_capi/mojolearn_capi/_runtime.py `_load`), with its runtime
         closure (the Mojo runtime libraries and, on Linux, the archive codecs the core opens by name), RUNPATH `$ORIGIN`
-        (Linux, patchelf) or LC_RPATH `@loader_path` (macOS, install_name_tool + an ad-hoc re-sign), and
+        (Linux, patchelf) or LC_RPATH `@loader_path` and install name `@rpath/<file>` (macOS, install_name_tool + an
+        ad-hoc re-sign), and
         mojolearn/lib/columns.json naming each library's column. Writes SHA256SUMS beside the wheels.
         THE OWNED HOST MATH (tools/ops/host_math.py, switch MOJOLEARN_HOST_MATH_OWNED, default on): libMojolearnMath
         (built beside the libraries by capi_build.sh / capi_split.py) ships in the package's wheel, and every bundled
@@ -50,16 +51,27 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
     capi_wheel.py published --version V --manifest SHA256SUMS --out DIR [--index-url URL]
         after a publish: each wheel the manifest names downloaded by its own platform tag (no deps), sha256 equal to
         the manifest; then `pip install mojolearn==V` in a fresh venv, `import mojolearn`, `verify --quick` (CPU).
+    capi_wheel.py archive --wheels DIR --out DIR
+        THE NATIVE ARCHIVES (docs/release/HOMEBREW.md): every wheel of DIR that carries libraries, checked against
+        DIR/SHA256SUMS and repackaged (never rebuilt) as <project>-<version>-<wheel tag>.tar.gz: the wheel's
+        mojolearn/lib/ byte for byte under mojolearn-<version>/lib/, the commit's headers under include/ (the core
+        archive), the licence, VERSION and SHA256SUMS; NATIVE-SHA256SUMS beside them. For C, C++, Rust, Go, Julia, R,
+        Lean and Mojo users without Python, and the Homebrew formula's download.
+    capi_wheel.py formula --native DIR... --url-base URL --out FILE [--platforms macos-arm64,linux-x86_64]
+        the Homebrew formula (packaging/homebrew/mojolearn.rb.in filled with the version and each platform's core
+        archive URL and sha256).
 
 PARALLEL PLAN (AGENTS.md hard rules): the wheels of `pack` are independent units, written at once (one thread per
 wheel, workers = min(wheels, cores)); `audit` reads every wheel at once the same way; `smoke` runs the CPU columns at
 once (one process each, workers = min(columns, cores)) and the columns of one GPU one after another (they share the
-device: running them together measures nothing and can exhaust its memory); `published` downloads every file at once.
+device: running them together measures nothing and can exhaust its memory); `published` downloads every file at once;
+`archive` writes the archive of every wheel at once (one thread per wheel); `formula` is one small file, serial by nature.
 """
 
 import argparse
 import base64
 import concurrent.futures
+import gzip
 import hashlib
 import io
 import json
@@ -69,6 +81,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import zipfile
 from pathlib import Path
@@ -318,6 +331,30 @@ def macho_dynamic(data):
     return dylibs, rpaths
 
 
+LC_ID_DYLIB = 0xD
+
+
+def macho_id(data):
+    """The install name (LC_ID_DYLIB) of a 64-bit Mach-O image, None when it has none; a fat image at its arm64 slice."""
+    if struct.unpack_from("<I", data, 0)[0] == 0xBEBAFECA:
+        n = struct.unpack_from(">I", data, 4)[0]
+        for i in range(n):
+            cputype, _s, offset, size, _a = struct.unpack_from(">iiIII", data, 8 + 20 * i)
+            if cputype == 0x0100000C:
+                return macho_id(data[offset:offset + size])
+        return None
+    ncmds = struct.unpack_from("<I", data, 16)[0]
+    off = 32
+    for _ in range(ncmds):
+        cmd, size = struct.unpack_from("<II", data, off)
+        if cmd == LC_ID_DYLIB:
+            name_off = struct.unpack_from("<I", data, off + 8)[0]
+            raw = data[off + name_off:off + size]
+            return raw[:raw.index(b"\0")].decode()
+        off += size
+    return None
+
+
 def dependencies(platform, data):
     """(names it needs, its search paths): basenames for every non-system dependency, with the system ones marked."""
     if platform == "linux":
@@ -420,6 +457,13 @@ def relocate(platform, src, dst, tools):
             subprocess.run(["install_name_tool", "-delete_rpath", rp, str(dst)], check=True)
     if "@loader_path" not in rpaths:
         subprocess.run(["install_name_tool", "-add_rpath", "@loader_path", str(dst)], check=True)
+    # THE INSTALL NAME @rpath/<file> (the native archive, 2026-12-15): a program linked against the library records its
+    # install name as the path to load, so a name of the build tree would send every C, C++, Rust, Go or Mojo program
+    # linked against the archive's lib/ to a directory that does not exist; @rpath/<file> is found through the
+    # program's own rpath to wherever lib/ is. The wheel ships the same bytes (Python opens the files by path, so the
+    # name changes nothing for it); libMojolearnMath is already linked so (tools/ops/host_math.py)
+    if macho_id(dst.read_bytes()) not in (None, "@rpath/" + dst.name):
+        subprocess.run(["install_name_tool", "-id", "@rpath/" + dst.name, str(dst)], check=True)
     # THE LOCAL SYMBOLS GO (w34-tools, 2026-12-12: the Apple wheel was 262,291,365 bytes, over PyPI's 262,144,000; the
     # per-unit Metal dylibs are most of its 900 MB unpacked): `strip -x` drops the non-exported local symbols only, so
     # every exported entry (the C interface, the kernels a loader resolves by name) and every section stays. It runs
@@ -507,8 +551,7 @@ def write_wheel(out, project, version, tag, files, meta_text, entry_points):
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for name in order:
             zi = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
-            executable = name.endswith((".so", ".dylib")) or ".so." in name
-            zi.external_attr = ((0o100755 if executable else 0o100644) << 16)
+            zi.external_attr = ((0o100755 if executable(name) else 0o100644) << 16)
             zi.compress_type = zipfile.ZIP_DEFLATED
             # the level is given per entry: writestr with a ZipInfo takes the ZipInfo's level, never the ZipFile's
             # compresslevel=9 above, so every entry was written at zlib's default (6) (w34-tools, 2026-12-12)
@@ -1195,6 +1238,238 @@ def published(args):
     return 0 if ok else 1
 
 
+# ---------------------------------------------------------------- archive (the native archive of each wheel)
+
+#: the headers the core archive carries, from the checkout of the release's commit (the C interface and the generated
+#: estimator and function headers that mojolearn_core.h documents beside it)
+HEADERS = tuple(ROOT / "src" / "capi" / h for h in ("mojolearn_core.h", "mojolearn_estimators.h",
+                                                     "mojolearn_functions.h"))
+#: the manifest of the native archives beside them (sha256sum's format, as SHA256SUMS of the wheels)
+NATIVE_SUMS = "NATIVE-SHA256SUMS"
+#: the archive of each wheel that carries libraries: the core wheel's (Linux mojolearn-core, macOS mojolearn) is
+#: `mojolearn`, with the headers; a vendor wheel's is its own, its libraries only, unpacked over the core archive
+ARCHIVE_PROJECT = {"mojolearn_core": "mojolearn", "mojolearn": "mojolearn", "mojolearn_nvidia": "mojolearn-nvidia",
+                   "mojolearn_amd": "mojolearn-amd"}
+#: <project>-<version>-<the wheel's platform tag>.tar.gz: the tag says the platform and its floor (glibc, macOS)
+NATIVE_NAME = re.compile(r"^(?P<project>mojolearn(?:-nvidia|-amd)?)-(?P<version>[^-]+)-"
+                         r"(?P<tag>(?:manylinux|macosx)_[A-Za-z0-9_]+)\.tar\.gz$")
+#: the time every archive member carries (the wheels' fixed 1980-01-01): the archive is a function of its inputs
+ARCHIVE_TIME = 315532800
+
+
+def executable(name):
+    """A shipped library (wheel and archive members alike): written with mode 0755, every other file 0644."""
+    return name.endswith((".so", ".dylib")) or ".so." in name
+
+
+class _Hashing:
+    """A reader that hashes what it hands on (tarfile reads the member's bytes once, through it)."""
+
+    def __init__(self, f):
+        self.f, self.h = f, hashlib.sha256()
+
+    def read(self, n=-1):
+        data = self.f.read(n)
+        self.h.update(data)
+        return data
+
+
+def _member(name, size, mode, kind=tarfile.REGTYPE):
+    info = tarfile.TarInfo(name)
+    info.size, info.mode, info.mtime, info.type = size, mode, ARCHIVE_TIME, kind
+    info.uid = info.gid = 0
+    info.uname = info.gname = ""
+    return info
+
+
+def archive_one(wheel, out):
+    """THE NATIVE ARCHIVE of one wheel: OUT/<project>-<version>-<tag>.tar.gz, or None for a wheel with no library (the
+    Linux file-free mojolearn). Every file of the wheel's mojolearn/lib/ (the libraries, their family units, the runtime
+    closure, libMojolearnMath, libmojolearn_select, columns.json, units.json) with the EXACT bytes the wheel holds, read
+    from the wheel, under mojolearn-<version>/lib/; the wheel's licence files; VERSION; for the core archive the headers
+    under include/; then SHA256SUMS (a vendor's: SHA256SUMS-<vendor>, so a vendor archive unpacked over the core one
+    keeps both) naming every other member. Deterministic: sorted members, fixed time, owner and modes, gzip without a
+    name or time. The libraries already look for what they load in their own directory (pack's `relocate`: RUNPATH
+    $ORIGIN, LC_RPATH @loader_path and install name @rpath/<file> on macOS), so lib/ loads wherever it is moved;
+    columns.json there lets the library choice (adapters/select/mojolearn_select.c) find the vendor libraries a vendor
+    archive puts beside the core one, and skip the ones not unpacked."""
+    m = WHEEL_NAME.match(wheel.name)
+    if not m or m.group("dist") not in ARCHIVE_PROJECT:
+        raise SystemExit("capi_wheel archive: %s is not a wheel of %s" % (wheel.name, ", ".join(sorted(ARCHIVE_PROJECT))))
+    project, version = ARCHIVE_PROJECT[m.group("dist")], m.group("version")
+    core = project == "mojolearn"
+    with zipfile.ZipFile(wheel) as z:
+        libs = sorted(n for n in z.namelist() if n.startswith(LIBDIR + "/") and not n.endswith("/"))
+        if not libs:
+            return None
+        licences = sorted(n for n in z.namelist() if re.match(r"^[^/]+\.dist-info/licenses/[^/]+$", n))
+        if not licences:
+            raise SystemExit("capi_wheel archive: %s carries no licence (dist-info/licenses/)" % wheel.name)
+        top = "mojolearn-%s" % version
+        name = "%s-%s-%s.tar.gz" % (project, version, m.group("plat"))
+        dest = out / name
+        part = out / (name + ".part")
+        sums = []
+        with open(part, "wb") as raw, \
+                gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=9) as gz, \
+                tarfile.open(fileobj=gz, mode="w", format=tarfile.PAX_FORMAT) as tar:
+            dirs = {"lib"} | ({"include"} if core else set())
+            dirs |= {str(Path("lib", n[len(LIBDIR) + 1:]).parent) for n in libs}
+            tar.addfile(_member(top, 0, 0o755, tarfile.DIRTYPE))
+            for d in sorted(dirs):
+                tar.addfile(_member(top + "/" + d, 0, 0o755, tarfile.DIRTYPE))
+
+            def add_bytes(rel, data, mode=0o644):
+                tar.addfile(_member(top + "/" + rel, len(data), mode), io.BytesIO(data))
+                sums.append((sha256_bytes(data), rel))
+
+            if core:
+                for h in HEADERS:
+                    if not h.is_file():
+                        raise SystemExit("capi_wheel archive: %s is missing" % h)
+                    add_bytes("include/" + h.name, h.read_bytes())
+            for n in libs:
+                rel = "lib/" + n[len(LIBDIR) + 1:]
+                with z.open(n) as f:
+                    reader = _Hashing(f)
+                    tar.addfile(_member(top + "/" + rel, z.getinfo(n).file_size, 0o755 if executable(n) else 0o644),
+                                reader)
+                sums.append((reader.h.hexdigest(), rel))
+            for n in licences:
+                add_bytes(n.rsplit("/", 1)[-1], z.read(n))
+            add_bytes("VERSION", (version + "\n").encode())
+            listing = "".join("%s  %s\n" % (h, rel) for h, rel in sorted(sums, key=lambda s: s[1])).encode()
+            tar.addfile(_member(top + "/" + ("SHA256SUMS" if core else "SHA256SUMS-" + project.split("-", 1)[1]),
+                                len(listing), 0o644), io.BytesIO(listing))
+    os.replace(part, dest)
+    return dest
+
+
+def archive(args):
+    """`archive --wheels DIR --out DIR`: the native archive of every wheel in DIR that carries libraries (archive_one),
+    each checked first against DIR/SHA256SUMS (the bytes repackaged are the release's), and OUT/NATIVE-SHA256SUMS
+    naming them. PARALLEL: one archive per wheel, at once (workers = min(wheels, cores)); gzip and the hashing run in C
+    without the interpreter lock."""
+    wheels_dir = Path(args.wheels).resolve()
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    wheels = sorted(wheels_dir.glob("*.whl"))
+    if not wheels:
+        raise SystemExit("capi_wheel archive: no wheel in %s" % wheels_dir)
+    sums = wheels_dir / "SHA256SUMS"
+    if not sums.is_file():
+        raise SystemExit("capi_wheel archive: no SHA256SUMS in %s (the archives repackage the release's wheels)"
+                         % wheels_dir)
+    listed = {}
+    for line in sums.read_text().splitlines():
+        if line.strip():
+            h, n = line.split(None, 1)
+            listed[n.strip()] = h
+
+    def one(wheel):
+        if listed.get(wheel.name) != sha256_file(wheel):
+            raise SystemExit("capi_wheel archive: %s does not match %s" % (wheel, sums))
+        return archive_one(wheel, out)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers(len(wheels))) as pool:
+        made = [p for p in pool.map(one, wheels) if p is not None]
+    if not any(NATIVE_NAME.match(p.name).group("project") == "mojolearn" for p in made):
+        raise SystemExit("capi_wheel archive: no core wheel (mojolearn-core, or mojolearn on macOS) in %s" % wheels_dir)
+    (out / NATIVE_SUMS).write_text("".join("%s  %s\n" % (sha256_file(p), p.name) for p in sorted(made)))
+    for p in sorted(made):
+        print("capi_wheel archive: %s (%d bytes)" % (p.name, p.stat().st_size))
+    return 0
+
+
+# ---------------------------------------------------------------- formula (the Homebrew formula of the core archives)
+
+FORMULA_TEMPLATE = ROOT / "packaging" / "homebrew" / "mojolearn.rb.in"
+#: the platforms the formula serves: its name in the template's `# @begin <name>` blocks, from the archive's tag
+FORMULA_PLATFORMS = {"macos-arm64": re.compile(r"^macosx_(\d+)_(\d+)_arm64$"),
+                     "linux-x86_64": re.compile(r"^manylinux_\d+_\d+_x86_64$")}
+#: Homebrew's name of each macOS major release, for `depends_on macos:` (the macOS floor of the archive's tag)
+MACOS_NAMES = {11: "big_sur", 12: "monterey", 13: "ventura", 14: "sonoma", 15: "sequoia", 26: "tahoe"}
+
+
+def formula_text(template, version, archives, url_base, platforms):
+    """The formula from TEMPLATE: @VERSION@, and per platform of PLATFORMS its core archive's URL (URL_BASE/<file>) and
+    sha256 (ARCHIVES {platform: (file, sha256, tag)}), @MACOS_FLOOR@ Homebrew's name of the macOS archive's floor; the
+    `# @begin <platform>` ... `# @end <platform>` block of a platform not in PLATFORMS is dropped (the install check's
+    local formula serves the machine's own platform only). Refused: a platform asked with no archive, an unknown macOS
+    floor, a placeholder left."""
+    lines, keep, block = [], True, None
+    for line in template.splitlines(keepends=True):
+        b = re.match(r"^\s*# @(begin|end) (\S+)\s*$", line)
+        if b:
+            if b.group(2) not in FORMULA_PLATFORMS:
+                raise SystemExit("capi_wheel formula: %s names an unknown platform %s" % (FORMULA_TEMPLATE, b.group(2)))
+            block = b.group(2) if b.group(1) == "begin" else None
+            keep = block is None or block in platforms
+            continue
+        if keep:
+            lines.append(line)
+    text = "".join(lines).replace("@VERSION@", version)
+    for plat in platforms:
+        if plat not in archives:
+            raise SystemExit("capi_wheel formula: no core archive for %s (the archives: %s)"
+                             % (plat, ", ".join(sorted(archives)) or "none"))
+        name, digest, tag = archives[plat]
+        key = plat.upper().replace("-", "_")
+        text = text.replace("@%s_URL@" % key, url_base.rstrip("/") + "/" + name).replace("@%s_SHA256@" % key, digest)
+        if plat == "macos-arm64":
+            major = int(FORMULA_PLATFORMS[plat].match(tag).group(1))
+            if major not in MACOS_NAMES:
+                raise SystemExit("capi_wheel formula: macOS %d (the archive's floor, %s) has no Homebrew name here "
+                                 "(MACOS_NAMES)" % (major, tag))
+            text = text.replace("@MACOS_FLOOR@", MACOS_NAMES[major])
+    left = sorted(set(re.findall(r"@[A-Z][A-Z0-9_]*@", text)))
+    if left:
+        raise SystemExit("capi_wheel formula: placeholders left in the formula: %s" % ", ".join(left))
+    return text
+
+
+def formula(args):
+    """`formula --native DIR... --url-base URL --out FILE [--platforms a,b]`: the Homebrew formula of the core archives
+    named in each DIR/NATIVE-SHA256SUMS (formula_text over packaging/homebrew/mojolearn.rb.in), every archive checked
+    against its line first. The release writes it with the candidate's download URL (tools/release_capi.py candidate;
+    docs/release/HOMEBREW.md); the install check with a file:// URL to the archive it installs."""
+    archives, versions = {}, set()
+    for d in args.native:
+        d = Path(d).resolve()
+        sums = d / NATIVE_SUMS
+        if not sums.is_file():
+            raise SystemExit("capi_wheel formula: no %s in %s" % (NATIVE_SUMS, d))
+        for line in sums.read_text().splitlines():
+            if not line.strip():
+                continue
+            h, n = line.split(None, 1)
+            n = n.strip()
+            m = NATIVE_NAME.match(n)
+            if not m or m.group("project") != "mojolearn":
+                continue
+            if not (d / n).is_file() or sha256_file(d / n) != h:
+                raise SystemExit("capi_wheel formula: %s does not match %s" % (d / n, sums))
+            plat = next((p for p, rx in FORMULA_PLATFORMS.items() if rx.match(m.group("tag"))), None)
+            if plat is None:
+                continue
+            if plat in archives:
+                raise SystemExit("capi_wheel formula: two core archives for %s (%s, %s)" % (plat, archives[plat][0], n))
+            archives[plat] = (n, h, m.group("tag"))
+            versions.add(m.group("version"))
+    if len(versions) != 1:
+        raise SystemExit("capi_wheel formula: the core archives carry %s, not one version"
+                         % (", ".join(sorted(versions)) or "no version"))
+    platforms = [p for p in args.platforms.split(",") if p]
+    if not platforms or set(platforms) - set(FORMULA_PLATFORMS):
+        raise SystemExit("capi_wheel formula: --platforms is a comma list of %s" % ", ".join(FORMULA_PLATFORMS))
+    text = formula_text(FORMULA_TEMPLATE.read_text(), versions.pop(), archives, args.url_base, platforms)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text)
+    print("capi_wheel formula: %s (%s)" % (out, ", ".join("%s %s" % (p, archives[p][0]) for p in platforms)))
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
@@ -1235,9 +1510,18 @@ def main(argv=None):
     c = sub.add_parser("columns", help="(re)write DIR/columns.json from the core libraries DIR holds")
     c.add_argument("dir")
     c.add_argument("--version", default="")
+    n = sub.add_parser("archive", help="the native archive of every wheel of DIR that carries libraries")
+    n.add_argument("--wheels", required=True, help="the wheels and their SHA256SUMS (pack's --out)")
+    n.add_argument("--out", required=True)
+    f = sub.add_parser("formula", help="the Homebrew formula of the core archives")
+    f.add_argument("--native", action="append", required=True, help="a directory of archives and NATIVE-SHA256SUMS; "
+                                                                    "repeatable (one per platform)")
+    f.add_argument("--url-base", required=True, help="where the archives are downloaded from (the file name is added)")
+    f.add_argument("--out", required=True)
+    f.add_argument("--platforms", default=",".join(FORMULA_PLATFORMS))
     args = ap.parse_args(argv)
     return {"pack": pack, "audit": audit, "smoke": smoke, "published": published,
-            "columns": write_columns}[args.cmd](args)
+            "columns": write_columns, "archive": archive, "formula": formula}[args.cmd](args)
 
 
 if __name__ == "__main__":

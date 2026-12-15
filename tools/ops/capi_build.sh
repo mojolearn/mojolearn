@@ -123,6 +123,14 @@ if [ "$target" = host ] && [ "$plat" = darwin ]; then
     unset MACOSX_DEPLOYMENT_TARGET
     flags="$flags -Xlinker -platform_version -Xlinker macos -Xlinker 11.0 -Xlinker $(xcrun --sdk macosx --show-sdk-version)"
 fi
+if [ "$plat" = darwin ]; then
+    # ROOM FOR THE INSTALL NAMES (the native archive and its Homebrew formula, 2026-12-15): every macOS library is
+    # linked with the most header space ld64 can leave, so tools/ops/capi_wheel.py pack (LC_RPATH @loader_path, install
+    # name @rpath/<file>) and Homebrew, which renames every library of the formula's keg to its own path when it
+    # installs it, can rewrite the load commands; without it a longer name than the build tree's does not fit and the
+    # rewrite fails. Link layout only: no code, no section and no export changes
+    flags="$flags -Xlinker -headerpad_max_install_names"
+fi
 if [ "$target" != host ] && [ "$mode" = identical ]; then
     flags="$flags -D MOJOLEARN_NUMERIC_IDENTICAL=1"
 fi

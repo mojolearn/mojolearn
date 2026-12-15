@@ -14,8 +14,12 @@
 #                     column is tools/ops/core_verify_column.sh over the shipped bytes, CHANGED ONLY (lane changed-only):
 #                     units unchanged against this box's record or the last recorded release's are taken
 #       CAPI_RECORD_ALL  1: the CPU column takes no unit from a prior record (tools/release_capi.py --record-all)
+#       CAPI_NATIVE   1 (the default with CAPI_VERIFY=full, the release's build) repackages the green wheels' library files
+#                     into the native archives (tools/ops/capi_wheel.py archive; results native/); 0 (a measurement
+#                     build's default) does not
 #       CAPI_INSTALL_CHECKS  1 (the default with CAPI_VERIFY=full, the release's build) runs tools/ops/install_checks.sh
-#                     once over the packed wheels (results install-checks/); 0 (a measurement build's default) does not
+#                     once over the packed wheels and the native archives (results install-checks/); 0 (a measurement
+#                     build's default) does not
 #       CAPI_VERIFY_STRICT  1: the release's strict verify word (MOJOLEARN_VERIFY_STRICT=1: a lane that differs from its
 #                     reference fails); unset (the default) a lenient build, where such a lane is record owed
 #       CAPI_FORM     split (default) or single: the library form built and shipped. THE LINUX RELEASE SHIPS THE SPLIT
@@ -63,6 +67,7 @@
 # Results ($MOJOLEARN_RESULTS_DIR): SUMMARY.md (line 3: libraries: N built: N failed: N not run: N; line 4: result: green
 # | red: ...), libs/ (the libraries), dist/ (the wheels and SHA256SUMS), audit.json, smoke/ (smoke.json, logs),
 # install-checks/ (the release's build: tools/ops/install_checks.sh's results, its own SUMMARY line `install checks:`),
+# native/ (the release's build: the native archives and NATIVE-SHA256SUMS; its SUMMARY line `native archives:`),
 # logs/<unit>.log, time/<unit>.txt, busy_cores.txt. Exit 0 green, 1 red, 2 setup failure.
 set -u
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
@@ -439,6 +444,27 @@ if [ "${CAPI_ADAPTER_TESTS:-1}" = 1 ]; then
     fi
 fi
 printf '%s\n' 'adapters/SUMMARY.md' 'adapters/logs/*' >> "$RES/persist-keep.txt"
+# THE NATIVE ARCHIVES (docs/release/HOMEBREW.md; tools/ops/capi_wheel.py archive): by the release's build (CAPI_VERIFY=full;
+# CAPI_NATIVE=0 or 1 overrides), once the wheels are packed, audited and smoked green, each wheel that carries libraries
+# REPACKAGED, never rebuilt: native/mojolearn-<version>-<tag>.tar.gz (the core wheel's library files byte for byte, the
+# headers of this commit, the licence, VERSION, SHA256SUMS) and one archive per vendor wheel, with
+# native/NATIVE-SHA256SUMS; they leave the box with the results (tools/release_capi.py build-linux takes them to the
+# candidate). Serial by nature at this level (one call); the archives are written side by side inside it. A release
+# build whose archives fail is red: the release ships them.
+NATIVE_RESULT="not made (a measurement build: CAPI_NATIVE=0)"
+if [ "${CAPI_NATIVE:-$([ "${CAPI_VERIFY:-quick}" = full ] && echo 1 || echo 0)}" = 1 ]; then
+    case "$PACK_RESULT" in
+        green:*)
+            rm -rf "$RES/native"
+            if python3 tools/ops/capi_wheel.py archive --wheels "$RES/dist" --out "$RES/native" > "$RES/logs/native.log" 2>&1; then
+                NATIVE_RESULT="green: $(grep -c . "$RES/native/NATIVE-SHA256SUMS") archives (native/NATIVE-SHA256SUMS)"
+            else
+                NATIVE_RESULT="red: $(tail -n 2 "$RES/logs/native.log" | tr '\n' ' ' | cut -c1-200) (logs/native.log)"
+            fi ;;
+        *) NATIVE_RESULT="not made: the wheels are not green ($PACK_RESULT)" ;;
+    esac
+fi
+printf '%s\n' 'native/*' >> "$RES/persist-keep.txt"
 # THE INSTALL CHECKS (AGENTS.md part 2 "One install check per language at the release"; tools/ops/install_checks.sh):
 # once, by the release's build (CAPI_VERIFY=full; CAPI_INSTALL_CHECKS=0 or 1 overrides), after the wheels are packed,
 # audited and smoked green: every language installed from these wheels into a fresh directory and its small program run
@@ -449,8 +475,8 @@ INSTALL_RESULT="not run (a measurement build: CAPI_INSTALL_CHECKS=0)"
 if [ "${CAPI_INSTALL_CHECKS:-$([ "${CAPI_VERIFY:-quick}" = full ] && echo 1 || echo 0)}" = 1 ]; then
     case "$PACK_RESULT" in
         green:*)
-            MOJOLEARN_RESULTS_DIR="$RES/install-checks" INSTALL_DIST="$RES/dist" INSTALL_PYTHON="$ENV_DIR/bin/python3" \
-                bash tools/ops/install_checks.sh > "$RES/logs/install-checks.log" 2>&1
+            MOJOLEARN_RESULTS_DIR="$RES/install-checks" INSTALL_DIST="$RES/dist" INSTALL_NATIVE="$RES/native" \
+                INSTALL_PYTHON="$ENV_DIR/bin/python3" bash tools/ops/install_checks.sh > "$RES/logs/install-checks.log" 2>&1
             irc=$?
             INSTALL_RESULT="$(sed -n 3p "$RES/install-checks/SUMMARY.md" 2> /dev/null); $(sed -n 4p "$RES/install-checks/SUMMARY.md" 2> /dev/null) (rc $irc; install-checks/SUMMARY.md)" ;;
         *) INSTALL_RESULT="not run: the wheels are not green ($PACK_RESULT)" ;;
@@ -464,6 +490,7 @@ BUSY=$(busy_of "$RES/busy_cores.txt")
 RESULT=green
 { [ "$FAILED" -gt 0 ] || [ "$NOTRUN" -gt 0 ]; } && RESULT="red: $FAILED failed, $NOTRUN not run"
 case "$PACK_RESULT" in red:*) RESULT="red: $PACK_RESULT" ;; esac
+case "$NATIVE_RESULT" in red:*) [ "$RESULT" = green ] && RESULT="red: native archives: ${NATIVE_RESULT#red: }" ;; esac
 {
     # the first line in the form tools/cpu_central.sh summary reads (`# CPU box checks <sha> suite <suite>`)
     echo "# CPU box checks $SHA suite capi-release-build"
@@ -474,6 +501,7 @@ case "$PACK_RESULT" in red:*) RESULT="red: $PACK_RESULT" ;; esac
     else echo "verdict compile: red: $FAILED failed, $NOTRUN not run of ${#UNITS[@]}"; fi
     echo "wheels: $PACK_RESULT"
     echo "adapter tests: $ADAPTER_RESULT"
+    echo "native archives: $NATIVE_RESULT"
     echo "install checks: $INSTALL_RESULT"
     echo
     printf '%s\n' "${LINES[@]}"
