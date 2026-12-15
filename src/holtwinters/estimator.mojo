@@ -53,6 +53,7 @@ from holtwinters.impl.runner import (
 from holtwinters.impl.tsa.holtwinters_params import (
     SEASONAL_ADDITIVE,
     SEASONAL_MULTIPLICATIVE,
+    hw_packed_len,
     seasonal_from_name,
 )
 
@@ -104,6 +105,9 @@ struct HWFit(Movable):
     var decisions: List[Int32]
     var iter_trace: List[Float32]
     var trace_iters: Int
+    #: the in-sample head, the one-step predictions at t < 2 * frequency (`2 * frequency x batch_size`, time-major;
+    #: holtwinters_params.mojo `hw_packed_len`)
+    var head: List[Float32]
 
     def __init__(out self, n: Int, batch_size: Int, frequency: Int, seasonal: Int, trace_iters: Int):
         self.n = n
@@ -122,6 +126,7 @@ struct HWFit(Movable):
         self.decisions = List[Int32]()
         self.iter_trace = List[Float32]()
         self.trace_iters = trace_iters
+        self.head = List[Float32]()
 
 
 def upload_f32(ctx: DeviceContext, values: List[Float32]) raises -> DeviceBuffer[DType.float32]:
@@ -182,6 +187,9 @@ def holtwinters_fit_host_traced(
     var decisions_d = ctx.enqueue_create_buffer[DType.int32](batch_size + scratch_pad)
     var n_trace = trace_iters * 3 * batch_size
     var iter_trace_d = ctx.enqueue_create_buffer[DType.float32]((n_trace if n_trace > 0 else 1) + scratch_pad)
+    var n_head = 2 * frequency * batch_size
+    var head_d = ctx.enqueue_create_buffer[DType.float32](n_head + scratch_pad)
+    head_d.enqueue_fill(scratch_poison)
     level_d.enqueue_fill(scratch_poison)
     trend_d.enqueue_fill(scratch_poison)
     season_d.enqueue_fill(scratch_poison)
@@ -200,10 +208,11 @@ def holtwinters_fit_host_traced(
     fit(
         ctx, n, batch_size, frequency, start_periods, st, eps, ddata,
         level_d, trend_d, season_d, error_d, alpha_d, beta_d, gamma_d,
-        criterion_d, niter_d, decisions_d, iter_trace_d, trace, trace_iters,
+        criterion_d, niter_d, decisions_d, iter_trace_d, head_d, trace, trace_iters,
         tpb_decomp, tpb_optim, scratch_pad, scratch_poison, init_method,
     )
     var out = HWFit(n, batch_size, frequency, st, trace_iters)
+    out.head = download_f32(ctx, head_d, n_head)
     out.level = download_f32(ctx, level_d, sizes.components_len)
     out.trend = download_f32(ctx, trend_d, sizes.components_len)
     out.season = download_f32(ctx, season_d, sizes.components_len)
@@ -227,6 +236,7 @@ def holtwinters_fit_host_traced(
     _ = niter_d^
     _ = decisions_d^
     _ = iter_trace_d^
+    _ = head_d^
     return out^
 
 
@@ -383,7 +393,9 @@ def _holtwinters_fit_direct(
     var niter_d = ctx.enqueue_create_buffer[DType.int32](batch_size)
     var decisions_d = ctx.enqueue_create_buffer[DType.int32](batch_size)
     var iter_trace_d = ctx.enqueue_create_buffer[DType.float32](n_trace if n_trace > 0 else 1)
+    var head_d = ctx.enqueue_create_buffer[DType.float32](2 * frequency * batch_size)
     # `holtwinters_fit_host_traced`'s fills (no padding, poison 0.0)
+    head_d.enqueue_fill(Float32(0.0))
     level_d.enqueue_fill(Float32(0.0))
     trend_d.enqueue_fill(Float32(0.0))
     season_d.enqueue_fill(Float32(0.0))
@@ -396,7 +408,7 @@ def _holtwinters_fit_direct(
     fit(
         ctx, n, batch_size, frequency, start_periods, st, eps, ddata,
         level_d, trend_d, season_d, error_d, alpha_d, beta_d, gamma_d,
-        criterion_d, niter_d, decisions_d, iter_trace_d, trace, HW_DEFAULT_TRACE_ITERS,
+        criterion_d, niter_d, decisions_d, iter_trace_d, head_d, trace, HW_DEFAULT_TRACE_ITERS,
         -1, HW_OPTIM_TPB, 0, Float32(0.0), init_method,
     )
     # every output the binding hands out, in `holtwinters_fit_ptr`'s packed
@@ -404,6 +416,7 @@ def _holtwinters_fit_direct(
     ctx.enqueue_copy(dst_ptr=comps_ptr, src_buf=level_d)
     ctx.enqueue_copy(dst_ptr=comps_ptr + cl, src_buf=trend_d)
     ctx.enqueue_copy(dst_ptr=comps_ptr + 2 * cl, src_buf=season_d)
+    ctx.enqueue_copy(dst_ptr=comps_ptr + 3 * cl, src_buf=head_d)
     ctx.enqueue_copy(dst_ptr=stats_ptr, src_buf=error_d)
     ctx.enqueue_copy(dst_ptr=stats_ptr + batch_size, src_buf=alpha_d)
     ctx.enqueue_copy(dst_ptr=stats_ptr + 2 * batch_size, src_buf=beta_d)
@@ -423,6 +436,7 @@ def _holtwinters_fit_direct(
     _ = niter_d^
     _ = decisions_d^
     _ = iter_trace_d^
+    _ = head_d^
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     _ = ctx^
     return cl
@@ -457,6 +471,13 @@ def holtwinters_fit_ptr(
         [0 * components_len, 1 * components_len)   level
         [1 * components_len, 2 * components_len)   trend
         [2 * components_len, 3 * components_len)   season
+        [3 * components_len, 3 * components_len + 2 * frequency * batch_size)
+                                                   the in-sample head (OURS:
+                                                   the predictions at t <
+                                                   2 * frequency;
+                                                   holtwinters_params.mojo
+                                                   `hw_packed_len`, the
+                                                   buffer's whole length)
 
     Each block is TIME-MAJOR: series `s` at step `i` is at `[s + i *
     batch_size]`. That is `holtwinters.pyx:341-344`'s `reshape((ts_num,
@@ -539,6 +560,7 @@ def holtwinters_fit_ptr(
     unsafe_memcpy(dest=comps_ptr, src=fitted.level.unsafe_ptr(), count=components_len)
     unsafe_memcpy(dest=comps_ptr + components_len, src=fitted.trend.unsafe_ptr(), count=components_len)
     unsafe_memcpy(dest=comps_ptr + 2 * components_len, src=fitted.season.unsafe_ptr(), count=components_len)
+    unsafe_memcpy(dest=comps_ptr + 3 * components_len, src=fitted.head.unsafe_ptr(), count=len(fitted.head))
     unsafe_memcpy(dest=stats_ptr, src=fitted.sse.unsafe_ptr(), count=batch_size)
     unsafe_memcpy(dest=stats_ptr + batch_size, src=fitted.alpha.unsafe_ptr(), count=batch_size)
     unsafe_memcpy(dest=stats_ptr + 2 * batch_size, src=fitted.beta.unsafe_ptr(), count=batch_size)
@@ -631,8 +653,8 @@ def holtwinters_forecast_ptr(
 # =============================================================================
 # `holtwinters/host/hw_predict.mojo::hw_predict_in_sample_ptr`'s arithmetic,
 # one GPU thread per output cell (step k, series s): the same three loads,
-# the same two flushed operations, the canonical quiet NaN where
-# `t < 2 * frequency`. Each cell is independent, so the device and the host
+# the same two flushed operations, and the fit's in-sample head where
+# `t < 2 * frequency` (was the canonical quiet NaN there). Each cell is independent, so the device and the host
 # column (the CPU-only install's binding) write the same bits. The GPU
 # binding registers `holtwinters_predict` from here; it used to call the host
 # walk.
@@ -661,7 +683,9 @@ def hw_predict_in_sample_kernel(
     var s = idx - k * bs
     var t = Int(start_in) + k
     if t < 2 * f:
-        dst.unsafe_store(idx, bitcast[DType.float32](UInt32(0x7FC00000)))
+        # the fit's in-sample head after the three blocks (holtwinters_params.mojo `hw_packed_len`); was the quiet
+        # NaN (the fit kept no start state)
+        dst.unsafe_store(idx, comps.unsafe_load(3 * cl + s + t * bs))
         return
     var i = t - f
     var leveltrend = ftz(
@@ -714,7 +738,7 @@ def holtwinters_predict_ptr(
     var ld = end - start
     var total = ld * batch_size
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    var comps_d = ctx.enqueue_create_buffer[DType.float32](3 * components_len)
+    var comps_d = ctx.enqueue_create_buffer[DType.float32](hw_packed_len(n, batch_size, frequency))
     var out_d = ctx.enqueue_create_buffer[DType.float32](total)
     ctx.enqueue_copy(dst_buf=comps_d, src_ptr=comps_ptr)
     ctx.enqueue_function[hw_predict_in_sample_kernel](

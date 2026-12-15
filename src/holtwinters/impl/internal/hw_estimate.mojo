@@ -541,6 +541,78 @@ def hw_est_finish(
         theta_out.unsafe_store(j * batch_size + tid, v)
 
 
+def hw_est_head(
+    tid: Int,
+    ts: MutPointer[Float32, MutAnyOrigin],
+    n: Int,
+    batch_size: Int,
+    frequency: Int,
+    additive: Bool,
+    theta: MutPointer[Float32, MutAnyOrigin],
+    head: MutPointer[Float32, MutAnyOrigin],
+):
+    """THE IN-SAMPLE HEAD of the estimated fit (holtwinters_params.mojo
+    `hw_packed_len`): the one-step predictions at `t = 0 .. 2 f - 1` of
+    series `tid`, time-major at `head[tid + t * batch_size]`, which the
+    components (the states at `t >= f`) cannot give. The fit's own final
+    pass (`_est_eval_plain` at the chosen theta), rerun for `2 f` steps from
+    the chosen theta `theta[j * batch_size + tid]` (`hw_est_finish`'s
+    `theta_out`, unscaled), in the fit's scaled units: the same scale
+    (`_series_scale`, a power of two, so the rescaled theta is the fit's own
+    words), the same `_est_step`, each prediction scaled back. statsmodels'
+    fitted values from `initialization_method="estimated"` are these. The
+    season state of phase `t - f` (updated at `t - f`) waits in `head[t]`
+    until step `t` reads it and writes the prediction there: no scratch. One
+    thread per series (the recurrence is serial in `t`)."""
+    var f = frequency
+    var bs = batch_size
+    var sc = _series_scale(tid, ts, n, bs)
+    var inv_sc = _inv_pow2(sc)
+    var a = theta.unsafe_load(tid)
+    var b = theta.unsafe_load(bs + tid)
+    var g = theta.unsafe_load(2 * bs + tid)
+    var oma = _f(Float32(1.0) - a)
+    var omb = _f(Float32(1.0) - b)
+    var omg = _f(Float32(1.0) - g)
+    var l = _f(theta.unsafe_load(3 * bs + tid) * sc)
+    var tr = _f(theta.unsafe_load(4 * bs + tid) * sc)
+    for t in range(2 * f):  # the recurrence's first 2 f steps, serial in t
+        var sp: Float32
+        if t < f:
+            sp = theta.unsafe_load((5 + t) * bs + tid)
+            if additive:
+                sp = _f(sp * sc)
+        else:
+            sp = head.unsafe_load(tid + t * bs)
+        var y = _f(ts.unsafe_load(tid + t * bs) * sc)
+        var st = _est_step(y, sp, l, tr, a, b, g, oma, omb, omg, additive)
+        var xh: Float32
+        if additive:
+            xh = _f(st.lt + st.sp)
+        else:
+            xh = _f(st.lt * st.sp)
+        head.unsafe_store(tid + t * bs, _f(xh * inv_sc))
+        if t < f:
+            head.unsafe_store(tid + (t + f) * bs, st.sn)
+        l = st.ln
+        tr = st.bn
+
+
+def hw_est_head_kernel(
+    ts: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int64,
+    batch_size_in: Int64,
+    frequency_in: Int64,
+    additive_in: Int32,
+    theta: MutPointer[Float32, MutAnyOrigin],
+    head: MutPointer[Float32, MutAnyOrigin],
+):
+    """`hw_est_head`, one thread per series."""
+    var tid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if tid < Int(batch_size_in):
+        hw_est_head(tid, ts, Int(n_in), Int(batch_size_in), Int(frequency_in), additive_in != 0, theta, head)
+
+
 def hw_est_scratch_len(frequency: Int) -> Int:
     """Float32 scratch per series for the serial arm: three candidate
     thetas, trial, grad, step, dl, db, dn (`9 d`), the season derivatives
