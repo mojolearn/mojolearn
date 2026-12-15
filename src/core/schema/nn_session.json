@@ -459,7 +459,7 @@
       "params": [],
       "methods": [
         {"name": "fit", "op": "PREDICT", "query": 2200, "admit": "autograd/session_member.mojo session_member_v2",
-         "arrays": [{"name": "targets", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true, "doc": "The targets (a built-in loss); none with loss='output'."},
+         "arrays": [{"name": "targets", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true, "doc": "The targets: required with a built-in loss (the default loss='mse' among them: refused 'targets is required' without them, autograd/owned_program_member.mojo `owned_method`); none with loss='output'."},
                     {"name": "arrays", "dtypes": ["F32", "F64", "I32", "I64", "U8"], "rank": [0, 8], "variadic": true, "doc": "The program's inputs, in order."}],
          "params": [
            {"name": "loss", "type": "ignored", "default": "mse", "keyword_only": true, "kind_texts": ["TypeError: captured program loss requires an exact native string", "TypeError: captured program loss requires an exact native string", "TypeError: captured program loss requires an exact native string", "", "TypeError: captured program loss requires an exact native string"], "stage": "call", "value": "str"},
@@ -541,7 +541,7 @@
       "params": [],
       "methods": [
         {"name": "fit", "op": "PREDICT", "query": 2200, "admit": "autograd/session_member.mojo session_member_v2",
-         "arrays": [{"name": "targets", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true},
+         "arrays": [{"name": "targets", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true, "doc": "The targets: required with a built-in loss (the default loss='mse' among them: refused 'targets is required' without them, autograd/owned_program_member.mojo `owned_method`); none with loss='output'."},
                     {"name": "arrays", "dtypes": ["F32", "F64", "I32", "I64", "U8"], "rank": [0, 8], "variadic": true}],
          "params": [
            {"name": "loss", "type": "ignored", "default": "mse", "keyword_only": true, "kind_texts": ["TypeError: captured program loss requires an exact native string", "TypeError: captured program loss requires an exact native string", "TypeError: captured program loss requires an exact native string", "", "TypeError: captured program loss requires an exact native string"], "stage": "call", "value": "str"},
