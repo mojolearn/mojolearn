@@ -2,9 +2,11 @@
 """The paper's cross-language experiment, the Mojo program (experiments/paper/cross_language/README.md), through the
 Mojo adapter (src/mojo_api: the generated estimator structs over the exported C functions, linked against the given
 library as src/mojo_api/LINKING.md says; no core define, no core compile). It only calls: one estimator with the
-experiment's settings, fit on the input files (the int32 labels through the int32 overload of `fit`, which hands the
-core class codes with their count, 2: the labels are 0 and 1), predict or predict_proba in the element type the
-generated method returns, and the fitted-state digest (`Member.digest`).
+experiment's settings, fit on the input files (X the file's float32 words, row-major; the int32 labels through the
+int32 overload of `fit` with the classes word MEMBER_CLASSES_GIVEN, so `Member.fit` hands y AS GIVEN, the route every
+other language's fit takes: the core encodes the labels and classes_ is int64 [0, 1]; a class count there would hand
+class codes instead, a second route, src/mojo_api/member.mojo `_fit_named`), predict or predict_proba in the element
+type the generated method returns, and the fitted-state digest (`Member.digest`).
 
     xlang_paper <kmeans|random_forest|gradient_boosting|mlp> <inputs_dir> <out_dir> <n_train> <n_test> <features>
 
@@ -15,6 +17,7 @@ from std.collections.string import atol
 from std.memory import bitcast
 from std.sys import argv, exit
 
+from mojo_api.capi_extern import MEMBER_CLASSES_GIVEN
 from mojo_api.estimators_generated import GradientBoostingClassifier, KMeans, MLPClassifier, RandomForestClassifier
 from mojo_api.member import Value
 
@@ -167,7 +170,7 @@ def run() raises:
             min_weight_fraction_leaf=0.0, max_features=Value.text("sqrt"), min_impurity_decrease=0.0, bootstrap=True,
             random_state=Int(11), ccp_alpha=0.0, n_bins=128, numeric_mode=String("identical"), device=String("cpu"),
         )
-        model.fit(x, y, n_train, d, 2)
+        model.fit(x, y, n_train, d, MEMBER_CLASSES_GIVEN)
         var pred = model.predict_proba(xt, n_test, d)
         finish(out_dir, algo, words_f64(pred), "F64", n_test, len(pred), model.member.digest())
     elif algo == "gradient_boosting":
@@ -180,7 +183,7 @@ def run() raises:
             feature_fraction=1.0, boost_from_average=Value.boolean(False), numeric_mode=String("identical"),
             device=String("cpu"),
         )
-        model.fit(x, y, n_train, d, 2)
+        model.fit(x, y, n_train, d, MEMBER_CLASSES_GIVEN)
         var pred = model.predict_proba(xt, n_test, d)
         finish(out_dir, algo, words_f32(pred), "F32", n_test, len(pred), model.member.digest())
     elif algo == "mlp":
@@ -190,7 +193,7 @@ def run() raises:
             shuffle=True, random_state=Int(3), tol=0.0001, beta_1=0.9, beta_2=0.999, epsilon=1e-08,
             n_iter_no_change=10, numeric_mode=String("identical"), device=String("cpu"),
         )
-        model.fit(x, y, n_train, d, 2)
+        model.fit(x, y, n_train, d, MEMBER_CLASSES_GIVEN)
         var pred = model.predict_proba(xt, n_test, d)
         finish(out_dir, algo, words_f32(pred), "F32", n_test, len(pred), model.member.digest())
     else:
