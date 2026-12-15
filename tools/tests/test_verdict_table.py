@@ -881,7 +881,11 @@ def _install_run(path: Path, rc=None, artifacts=ARTIFACTS, commit=None) -> Path:
     detail/ of every green language, artifacts.sha256 (ARTIFACTS; None: not written) and commit (COMMIT, the checkout
     the box ran; None: not written)."""
     run = _forms_run(path, rc)
-    for a in CT.FORMS_ADAPTERS:
+    # (the brew row, VT.BREW, beside the languages: tools/ops/install_checks.sh unit_brew)
+    (run / "rc" / VT.BREW).write_text(((rc or {}).get(VT.BREW, "0")) + "\n")
+    (run / "seconds" / VT.BREW).write_text("12\n")
+    (run / "logs" / f"{VT.BREW}.log").write_text("brew: install, test\nAPI_TOKEN=s\n")
+    for a in VT.INSTALL_UNITS:
         (run / "detail").mkdir(parents=True, exist_ok=True)
         if (rc or {}).get(a, "0") == "0":
             (run / "detail" / a).write_text(f"version 0.9.2, schema hash 7, vendor cpu;\tcolumn cpu; 6 rows ({a})\n")
@@ -940,11 +944,11 @@ def test_the_publish_gate_needs_every_languages_install_check_executed_at_the_re
     assert seen == [hashlib.sha256(sums.read_bytes()).hexdigest(), True]
     # executed at the checkout's commit, not at the release's SHA: every language named                      (3)
     problems = VT.release_gate(repo, SHA, ("cpu",), install=ARTIFACTS)[1]
-    assert sorted(p.split(":")[0] for p in problems) == sorted(f"install {a}" for a in CT.FORMS_ADAPTERS)
+    assert sorted(p.split(":")[0] for p in problems) == sorted(f"install {a}" for a in VT.INSTALL_UNITS)
     assert all(f"not the release's {SHA[:10]}" in p for p in problems)
-    # of other wheels than the release's: every language named                                                (4)
+    # of other wheels than the release's: every language and brew named                                       (4)
     problems = VT.install_gate(repo, head, "b" * 64)
-    assert sorted(p.split(":")[0] for p in problems) == sorted(f"install {a}" for a in CT.FORMS_ADAPTERS)
+    assert sorted(p.split(":")[0] for p in problems) == sorted(f"install {a}" for a in VT.INSTALL_UNITS)
     assert all("not the release's bbbbbbbbbbbb" in p for p in problems)
     # kept by the CPU column's write
     assert VT.write_latest(repo, _job(tmp_path, tier="release", name="g2"))[0] == 0
@@ -967,10 +971,30 @@ def test_the_publish_gate_needs_every_languages_install_check_executed_at_the_re
     assert VT.forms_gate(repo, head) == []                                     # no forms key moved
     _tree(repo, {"go/mojolearn/x.go": "package mojolearn // edited\n"})          # (5) the adapter's files changed
     assert VT.install_gate(repo, head, ARTIFACTS) == [f"install go: {stale}"]
-    _tree(repo, {"tools/ops/install_checks.sh": "# another install\n"})        # the install script: every language
-    assert sorted(VT.install_gate(repo, head, ARTIFACTS)) == sorted(f"install {a}: {stale}" for a in CT.FORMS_ADAPTERS)
-    _tree(repo, {"src/capi/mojolearn_core.h": "/* regenerated */\n"})             # the header: every language stale
-    assert sorted(VT.install_gate(repo, head, ARTIFACTS)) == sorted(f"install {a}: {stale}" for a in CT.FORMS_ADAPTERS)
+    _tree(repo, {"tools/ops/install_checks.sh": "# another install\n"})        # the install script: every row
+    assert sorted(VT.install_gate(repo, head, ARTIFACTS)) == sorted(f"install {a}: {stale}" for a in VT.INSTALL_UNITS)
+    _tree(repo, {"src/capi/mojolearn_core.h": "/* regenerated */\n"})             # the header: every row stale
+    assert sorted(VT.install_gate(repo, head, ARTIFACTS)) == sorted(f"install {a}: {stale}" for a in VT.INSTALL_UNITS)
+
+
+def test_the_brew_row_is_keyed_by_the_formula_the_headers_the_archive_tool_and_the_wheels():
+    """THE BREW ROW (2026-12-15): the formula's template, the headers the archive carries, the install script, the
+    archive and formula tool and the wheels move brew's install key; a language's adapter or program does not, and the
+    formula moves no language's key."""
+    assert VT.INSTALL_UNITS[-1] == VT.BREW and VT.BREW not in CT.FORMS_ADAPTERS
+    blobs = {"packaging/homebrew/mojolearn.rb.in": "1" * 40, "src/capi/mojolearn_core.h": "2" * 40,
+             "tools/ops/capi_wheel.py": "3" * 40, "tools/ops/install_checks.sh": "4" * 40,
+             "go/mojolearn/x.go": "5" * 40, "go/install_check/main.go": "6" * 40}
+    base = VT.install_key(blobs, VT.BREW, ARTIFACTS)
+    for path in ("packaging/homebrew/mojolearn.rb.in", "src/capi/mojolearn_core.h", "tools/ops/capi_wheel.py",
+                 "tools/ops/install_checks.sh"):
+        assert VT.install_key(dict(blobs, **{path: "9" * 40}), VT.BREW, ARTIFACTS) != base, path
+    for path in ("go/mojolearn/x.go", "go/install_check/main.go"):
+        assert VT.install_key(dict(blobs, **{path: "9" * 40}), VT.BREW, ARTIFACTS) == base, path
+    assert VT.install_key(blobs, VT.BREW, "b" * 64) != base
+    moved = dict(blobs, **{"packaging/homebrew/mojolearn.rb.in": "9" * 40})
+    for a in CT.FORMS_ADAPTERS:
+        assert VT.install_key(moved, a, ARTIFACTS) == VT.install_key(blobs, a, ARTIFACTS), a
 
 
 def test_an_install_check_program_is_an_input_of_its_install_row_only():
