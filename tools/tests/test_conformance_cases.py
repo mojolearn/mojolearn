@@ -462,6 +462,23 @@ def test_own_member_refs_give_the_bag_its_own_trees():
     assert cc._own_member_refs(world, e, {}, state, {"name": "predict"}, call, calls) == []
 
 
+def test_inout_verify_call_is_stated_and_refusal_lanes_are_no_state():
+    # (a verify call marked inout (the verify digests its INOUT arrays as left) is the same call: stated when no later
+    # call reads it back; with an "as" it is not)
+    world = cc._World(cc._Manifest({"estimators": []}), {}, {}, {})
+    out, _ = cc._verify_calls_m(world, [{"method": "step_accumulated", "inout": True, "arrays": []}], [], [], "$s",
+                                "SGD", {})
+    assert out == [{"values": [], "arrays": [], "method": "step_accumulated", "on": "$s"}]
+    with pytest.raises(cc._NoCase):
+        cc._verify_calls_m(world, [{"method": "step", "inout": True, "as": "$x", "arrays": []}], [], [], "$s", "SGD", {})
+    # (a refusal lane is no state for the method its run is refused at, its last call; its other calls still are)
+    lane = {"expect_refusal": "takes step(grads, max_norm) only",
+            "calls": [{"method": "bind_params"}, {"method": "step_accumulated"}]}
+    assert cc._refused_lane_call(lane, "step_accumulated")
+    assert not cc._refused_lane_call(lane, "bind_params")
+    assert not cc._refused_lane_call(dict(lane, expect_refusal=""), "step_accumulated")
+
+
 @pytest.mark.parametrize("call, words", [
     ({"method": "forward", "arrays": [{"key": "ids", "ref": "$a.*"}]}, "whose arrays the caller names"),
     ({"method": "load_state_dict", "arrays": [{"key": "", "ref": "$zz.*"}]}, "whose arrays the caller names"),

@@ -4047,7 +4047,8 @@ def _fill_call(world, lane, fill, state_name):
     return {"method": m["name"], "on": state_name, "arrays": arrays, "values": []}
 
 
-#: a multi-call's keys a member case states (the rest: a load, a saved file, a JSON remap, an in-out array)
+#: a multi-call's keys a member case states (the rest: a load, a saved file, a JSON remap, an in-out array read back by
+#: a later call; an "inout" call with no "as" is stated, `_verify_calls_m`)
 VERIFY_CALL_STATED = {"on", "method", "values", "arrays", "as", "digest", "note", "make", "keywords", "fit", "function",
                       "tamper"}
 
@@ -4137,7 +4138,12 @@ def _verify_calls_m(world, calls, names, classes, lane_name, lane_cls, fixture):
     for c in calls or []:
         if not isinstance(c, dict):
             raise _NoCase("other", "a verify call is no object")
-        extra = sorted(set(c) - VERIFY_CALL_STATED)
+        # (2026-12-15, job cpc1-0001: "inout" is the verify's own mark that it digests the call's INOUT arrays as the
+        # call left them (core/verify_run.mojo keep_inout); the call itself, its arrays passed as given, is the same,
+        # so a member case states it when no later call reads those arrays back (no "as"). Refused, the plain
+        # identity.optim-step-accumulated.SGD lane was passed over and SGD.step_accumulated's case was taken from the
+        # grouped lane whose own outcome is the refusal)
+        extra = sorted(set(c) - VERIFY_CALL_STATED - (set() if c.get("as") else {"inout"}))
         if extra:
             kind = "file" if "load" in c or "saved" in json.dumps(c) else "other"
             raise _NoCase(kind, "a verify call of a form no member case states (%s)" % ", ".join(extra))
@@ -4674,6 +4680,13 @@ def _made_state_call_at(world, v, method, cls):
     return None
 
 
+def _refused_lane_call(v, method):
+    """Is verify form `v` a refusal lane ("expect_refusal": its run must be refused, core/verify_run.mojo
+    `_refusal_digest`) whose last call, where its run is refused, is a call of `method`?"""
+    calls = v.get("calls") if isinstance(v, dict) and v.get("expect_refusal") else None
+    return bool(calls) and isinstance(calls[-1], dict) and calls[-1].get("method") == method
+
+
 def _verify_lane_state(world, e, m, builder, recipe):
     """The state of class `e` for method `m` from a core verify lane of the class that calls `m` (core/schema/
     verify_lanes.json and verify_lanes.d, `_World.v_lanes`): the lane's calls up to its first call of `m`, which is the
@@ -4701,6 +4714,12 @@ def _verify_lane_state(world, e, m, builder, recipe):
         raise _NoCase("other", "no verify form")
     found = []
     for k, v in enumerate(world.v_lanes.get(e["name"]) or []):
+        if _refused_lane_call(v, name):
+            # (2026-12-15, job cpc1-0001: a lane whose own outcome is the refusal of this method
+            # (identity.training-param-groups.SGD-groups-step-accumulated-refused: two ParamGroups, "an optimizer with
+            # parameter groups takes step(grads, max_norm) only") builds a state the method is refused on by design;
+            # never a default call's state. That refusal stays the verify test's)
+            continue
         at = _lane_call_at(v, name)
         if at is not None:
             found.append((bool(v.get("gpu_only")), at, k, v))
@@ -4712,7 +4731,7 @@ def _verify_lane_state(world, e, m, builder, recipe):
         # that keeps state 0's shape". `_verify_state` takes the made state and the lane's own call of the method on it)
         for lane_cls, lanes in sorted(world.v_lanes.items()):
             for k, v in enumerate(lanes):
-                at = _made_state_call_at(world, v, name, e["name"])
+                at = None if _refused_lane_call(v, name) else _made_state_call_at(world, v, name, e["name"])
                 if at is not None:
                     found.append((bool(v.get("gpu_only")), at, k, v))
     if not found:
