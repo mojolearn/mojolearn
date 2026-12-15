@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE NN STACK UNIT'S SEAM WORDS (sub-lane split-stack-nn, round 3 untangle, 2026-12-08; seam ids 100-199): the
 numbers a family unit's call into the neural stack (autograd / training runtime and the sequence, mamba, transformer
-and x_cnn kernels it dispatches) carries through `core/split_unit.mojo` SPLIT_OP_SEAM to the stack unit
-(capi/split/unit_nnrt.mojo). Constants only, no import: the single forms (autograd/seam_nnrt_*.mojo), their split forms
-(capi/split/front/autograd/seam_nnrt_*.mojo) and the unit root import it; it is never overlaid.
+and x_cnn kernels it dispatches) carries through `core/split_unit.mojo` SPLIT_OP_SEAM to the neural stack units. Since
+2026-12-15 these are four units (capi/split/unit_nnrt.mojo THE FOUR NEURAL STACK UNITS): nnrt (the session entries, the
+SCVI and BatchSource seams), nnseq (the model table, the member device store), nnkern (the x_sequence glue, x_cnn and
+mamba tables) and nntrain (the byte-LM, schedule, primitive, optimizer and nn2b entries, the schedule release seam);
+capi/split/front/autograd/seam_nnrt_entries.mojo names the unit of each entry. Constants only, no import: the single
+forms (autograd/seam_nnrt_*.mojo), their split forms (capi/split/front/autograd/seam_nnrt_*.mojo) and the unit roots
+import it; it is never overlaid.
 
 THE RULE (split-stack.md): a family's COARSE call into the stack (a route's entry, a whole fit, a whole inference, a
 batch source opened or moved once per fit) is one of these seams, resolved once per that coarse operation; a HOT inner

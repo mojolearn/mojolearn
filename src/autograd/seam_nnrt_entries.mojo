@@ -3,8 +3,9 @@
 tables and member entry of the neural stack that a family's route row puts into its plan (core/member_route_rows_*.mojo,
 core/function_rows_*.mojo, tsa/forecast_x_rows.mojo). In the single library each is the direct name, inlined
 (@always_inline: the same function pointer the row named before, no call added). A split build stages
-capi/split/front/autograd/seam_nnrt_entries.mojo over this file: the same names, each asking the stack unit
-(capi/split/unit_nnrt.mojo, SEAM_NNRT_ENTRY) for the entry's address, so a family unit compiles none of these tables.
+capi/split/front/autograd/seam_nnrt_entries.mojo over this file: the same names, each asking the neural stack unit that
+holds the entry (capi/split/unit_nnrt.mojo, unit_nnseq.mojo, unit_nnkern.mojo or unit_nntrain.mojo: the split form
+names which; SEAM_NNRT_ENTRY) for the entry's address, so a family unit compiles none of these tables.
 
 COST: once per route (a state's construction) or per function plan (once per function per process). Every later call
 of the member or function goes through the plan's EntryRef exactly as before: one indirect call, nothing added.
