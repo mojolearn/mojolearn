@@ -2818,6 +2818,14 @@ def _method_expects(m, call, dims, labels=None, nonfinite=False):
             # sites, the entry decides; 84 expectations read "no output x__mean", "no output coef__mean", ...)
             presence = {name: "entry" for name in presence}
         out, undecided = _outputs_expects(m["outputs"], presence, dims, False, nonfinite)
+        pair = m.get("answer_pair")
+        if isinstance(pair, dict):
+            # (the fifth replay: an "answer_pair" method's answer is the pair (first, {name: value}) the core lays out
+            # (core/member_host_door.mojo `member_result_pair_dict`): its first output answered as "0", the others as
+            # "1.<name>"; Generator.dropout read "no output values" / "seed" / "stream" / "p" / "scale" / "offset")
+            names = {n: "1." + n for n in pair.get("dict") or []}
+            names[pair.get("first")] = "0"
+            out = [dict(x, of=names[x["of"]]) if x.get("of") in names else x for x in out]
         if any("range" in x for x in out):
             numeric.append("range")
     elif form == "rows":
