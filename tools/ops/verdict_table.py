@@ -216,6 +216,13 @@ _C_VERIFY_FAIL = re.compile(r"capi_smoke: FAIL \S*smoke_verify\.h:\d+")
 #: the C runner's own word that the lanes differing from a reference are RECORD OWED (a round, not the strict release
 #: verify: bits may change between versions, the reference is recorded at the release); without it a differ is a failure
 _C_RECORD_OWED = re.compile(r"^capi_smoke: verify RECORD OWED: ", re.M)
+#: 2026-12-14: THE ANSWERS of the verify (src/capi/tests/smoke_verify.h): the whole run's and a units run's counts of
+#: lanes whose outputs hold / do not hold the expectations their cases state, judged in the same fit as the digest (a
+#: wrong answer is a failure in every tier, never record owed), and the answer tamper's line per lane it moved
+_C_ANSWERS = re.compile(r"capi_smoke: verify answers: (\d+) correct, (\d+) wrong, (\d+) state no expectation")
+_C_UNITS_ANSWERS = re.compile(r"capi_smoke: verify units (\S+) answers: (\d+) correct, (\d+) wrong")
+_C_TAMPER_ANSWER = re.compile(r"capi_smoke: verify tamper answer (\S+): untampered (\w+), expectation moved (\w+), "
+                              r"digest (\w+)")
 _SECONDS = re.compile(r"\b(\d+)s\b")
 #: a line naming a credential is dropped whole (an environment variable naming a secret, an HTTP credential header, a
 #: presigned URL's signature, an AWS-style key id, a private key block, a JSON credential field). Narrow on purpose: a
@@ -1019,25 +1026,43 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
         known = sorted(n.split("/", 1)[1] for k, n in keys if k == "verify")
         ran = known if units == "all" else [u for u in units.split(",") if u in known]
         record_owed = bool(differ and _C_RECORD_OWED.search(c_text))   # the runner said so: a round, not strict
-        verdict = ("failed" if refused or unstable or lanes == 0 or (differ and not record_owed)
+        # 2026-12-14: THE ANSWERS beside the digests. A wrong answer fails the row in every tier (it is a wrong result,
+        # never a stale reference); a runner that printed no answers line judged none, which is no pass either
+        answers = _C_ANSWERS.search(c_text) if m else _C_UNITS_ANSWERS.search(c_text)
+        if answers is None:
+            correct, wrong = 0, -1
+        elif m:
+            correct, wrong = int(answers.group(1)), int(answers.group(2))
+        else:
+            correct, wrong = int(answers.group(2)), int(answers.group(3))
+        verdict = ("failed" if refused or unstable or lanes == 0 or (differ and not record_owed) or wrong != 0
                    else "owed" if owed or differ else "passed")
+        answer_words = (f"; answers {correct} correct, {wrong} wrong" if wrong >= 0
+                        else "; no answers line (the answers were not judged)")
         log = _copy_log(c_log, table, f"logs/verify/cpu.{job}.log") if ran else ""
         for u in ran:
             row("verify", f"cpu/{u}", verdict, "", log,
-                f"{lanes} lanes of units {units}: {matched} matched, {differ} differ, {owed} owed, {refused} refused")
+                f"{lanes} lanes of units {units}: {matched} matched, {differ} differ, {owed} owed, {refused} refused"
+                + answer_words)
         # THE VERIFY SMOKE (module note VERIFICATION IS RECORDED ONCE, AT THE RELEASE): its row when the C runner ran
         # exactly the smoke's unit. Owed and RECORD OWED lanes do not fail it; a refusal, an unstable lane, no lane, a
         # differ the runner did not call RECORD OWED, no tamper line or a failed check of the verify part do
         if SMOKE in keys and smoke and mu and mu.group(1) == smoke:
             tamper = _C_TAMPER.search(c_text)
             checks = len(_C_VERIFY_FAIL.findall(c_text))
-            ok = not (refused or unstable or lanes == 0 or (differ and not record_owed) or tamper is None or checks)
+            # 2026-12-14: the answer tamper ran and caught its moved expectations (a lane answering wrong with its
+            # digest unchanged), on at least one lane
+            moved = [t for t in _C_TAMPER_ANSWER.findall(c_text) if t[1] == "correct" and t[2] == "wrong"
+                     and t[3] == "unchanged"]
+            ok = not (refused or unstable or lanes == 0 or (differ and not record_owed) or tamper is None or checks
+                      or wrong != 0 or not moved)
             row(*SMOKE, "passed" if ok else "failed", "",
                 _copy_log(c_log, table, f"logs/verify/smoke.{job}.log"),
                 f"unit {smoke}: {lanes} lanes: {matched} matched, {differ} differ"
                 + (" (RECORD OWED)" if differ and record_owed else "")
                 + f", {owed} owed, {refused} refused, {unstable} unstable; tamper "
                 + (f"{tamper.group(1)} (untampered {tamper.group(2)})" if tamper else "not run")
+                + answer_words + f"; answer tamper caught on {len(moved)} lanes"
                 + (f"; {checks} failed checks of the verify part" if checks else ""))
     return out
 

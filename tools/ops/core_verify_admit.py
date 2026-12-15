@@ -15,8 +15,12 @@ one cell per lane with its outcome, digest, reference and wall time ns). Columns
   - every document is the core's evidence format, of an `identical` library, of version V, of one schema, untampered
   - every lane that ran on two or more columns has ONE digest across them (a lane NOT_ON_COLUMN on a column did not
     run there; a lane REFUSED on a column could not run: a failure to fix, named)
+  - (2026-12-14) no lane's ANSWER is WRONG on any column (its outputs against the expectations its conformance case
+    states, judged in the same fit as its digest: one wrong answer that every column shares would agree across them
+    and still be wrong); each column's answers are counted (CORRECT, NONE: digest only, listed in
+    src/core/verify_expectations.tsv; UNJUDGED; ABSENT: a document of a library before the answer)
 
-Exit 0 admitted; 1 a lane disagrees across columns or was refused; 2 usage or an unreadable / wrong document. The
+Exit 0 admitted; 1 a lane disagrees across columns, was refused or answered WRONG; 2 usage or an unreadable / wrong document. The
 lanes whose digest differs from the recorded reference on every column alike are listed (`moved`): this version's
 bits changed on purpose, recorded with `tools/ops/gen_verify_table.py --record <cpu> --new-version`; that is never a
 reason to admit a column that disagrees with another. admit.json holds the columns (path, sha256, provenance, counts,
@@ -78,6 +82,8 @@ def admit(version, reports):
     lanes = {}       # (kind, lane) -> {column: digest}
     refused = []     # [{lane, kind, column, text}]
     moved = {}       # (kind, lane) -> columns whose outcome is DIFFERS
+    wrong = []       # [{lane, kind, column, text}]: a cell whose answer is WRONG
+    answers = {}     # column -> {answer word: cells}
     columns = {}
     for column, (doc, sha) in docs.items():
         cells = doc.get("cells") or []
@@ -97,15 +103,23 @@ def admit(version, reports):
                 lanes.setdefault(key, {})[column] = c["digest"]
                 if outcome == "DIFFERS":
                     moved.setdefault(key, []).append(column)
+            # 2026-12-14: THE ANSWER beside the digest (the lane's outputs against its case's stated expectations,
+            # judged in the same fit): a WRONG answer on any column is never admitted, whatever the digests say
+            answer = str(c.get("answer", "")).upper()
+            answers.setdefault(column, {}).setdefault(answer or "ABSENT", 0)
+            answers[column][answer or "ABSENT"] += 1
+            if answer == "WRONG":
+                wrong.append({"lane": key[1], "kind": key[0], "column": column, "text": c.get("answer_text", "")})
+        columns[column]["answers"] = answers.get(column, {})
     disagree = []
     for key, by_column in sorted(lanes.items()):
         if len(set(by_column.values())) > 1:
             disagree.append({"lane": key[1], "kind": key[0], "digests": by_column})
     moved_alike = [{"lane": k[1], "kind": k[0], "columns": cols} for k, cols in sorted(moved.items())
                    if len(set(lanes.get(k, {}).values())) == 1]
-    code = 1 if (disagree or refused) else 0
+    code = 1 if (disagree or refused or wrong) else 0
     return {"format": ADMIT_FORMAT, "version": version, "schema_hash": schemas.pop(), "columns": columns,
-            "lanes": len(lanes), "disagree": disagree, "refused": refused, "moved": moved_alike,
+            "lanes": len(lanes), "disagree": disagree, "refused": refused, "moved": moved_alike, "wrong": wrong,
             "verdict": "ADMITTED" if code == 0 else "NOT ADMITTED", "exit": code}
 
 
@@ -139,8 +153,11 @@ def main(argv=None):
         print("DISAGREE %s %s" % (d["lane"], " ".join("%s=%s" % (k, v[:16]) for k, v in sorted(d["digests"].items()))))
     for r in doc["refused"][:40]:
         print("REFUSED %s on %s: %s" % (r["lane"], r["column"], str(r["text"])[:160]))
-    print("core_verify_admit: %d lanes, %d disagree, %d refused, %d moved alike on every column; %s" % (
-        doc["lanes"], len(doc["disagree"]), len(doc["refused"]), len(doc["moved"]), doc["verdict"]))
+    for r in doc["wrong"][:40]:
+        print("WRONG ANSWER %s on %s: %s" % (r["lane"], r["column"], str(r["text"])[:160]))
+    print("core_verify_admit: %d lanes, %d disagree, %d refused, %d wrong answers, %d moved alike on every column; %s"
+          % (doc["lanes"], len(doc["disagree"]), len(doc["refused"]), len(doc["wrong"]), len(doc["moved"]),
+             doc["verdict"]))
     return doc["exit"]
 
 
