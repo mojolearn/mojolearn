@@ -700,7 +700,10 @@ def _sweep_b_fixture(which: Int) raises:
         # DART: kind word 0 classifier (codes int32, proba float64), 1 regressor
         _answers(member, [0.0], 3, MEMBER_OP_PREDICT, 1, MEMBER_I32, name)
         _answers(member, [0.0], 3, MEMBER_OP_PREDICT_PROBA, 3, MEMBER_F64, name)
-        _answers(member, [1.0], 0, MEMBER_OP_PREDICT, 1, MEMBER_F32, name)
+        # (2026-12-15: a regressor's predict answers float64, the dtype `_raw` computes and the schema states,
+        # dart.json "F64[n]" as LightGBM's predict; gbdt/dart_member.mojo OUTPUTS since 2026-12-15. This row read
+        # float32 and failed in job 0008: the expectation was stale, the dtype is still checked)
+        _answers(member, [1.0], 0, MEMBER_OP_PREDICT, 1, MEMBER_F64, name)
     elif which == 1:
         _answers(member, List[Float64](length=13, fill=0.0), 0, MEMBER_OP_PREDICT, 1, MEMBER_I32, name)
         # decision_function answers float64: lane parity-main G13 (e151d08a61, origin/main _iforest_impl.py:231-251,
