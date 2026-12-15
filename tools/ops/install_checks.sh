@@ -3,12 +3,13 @@
 # tools/ops/install_checks.sh -- THE INSTALL CHECK OF EVERY LANGUAGE, once at the release (AGENTS.md part 2 "One install
 # check per language at the release"; the publish gate, tools/ops/verdict_table.py install_gate, wants its rows).
 #
-#   INSTALL_DIST=<the release's Linux dist/> MOJOLEARN_RESULTS_DIR=<dir> bash tools/ops/install_checks.sh [lang,lang]
+#   INSTALL_DIST=<the release's Linux dist/> [INSTALL_NATIVE=<its native/>] MOJOLEARN_RESULTS_DIR=<dir> \
+#       bash tools/ops/install_checks.sh [lang,lang]
 #
 # Run from the checkout of the release's commit (its adapters' sources and the programs below are read from it). For
 # each language: what a user does to install the released package for that language, into a FRESH directory of this
 # run, then the language's own small program, kept beside its adapter, from the INSTALLED package, over the REAL core
-# library of the release's core wheel (never the stand-in): KMeans, 2 clusters, seed 0, the same 6 rows in every
+# library of the release (never the stand-in): KMeans, 2 clusters, seed 0, the same 6 rows in every
 # program. A program passes when it exits 0, printed the library's version, vendor and schema hash
 # (runtime_report: the `INSTALL_CHECK report` line) and its column (`INSTALL_CHECK column`), and predicted one label
 # per row (`INSTALL_CHECK rows 6`). The fit is the same everywhere only so it is one thing to maintain: nothing
@@ -30,24 +31,37 @@
 #   lean    a fresh Lake package requiring mojolearn from <checkout>/lean; lean/install_check/Main.lean
 #   mojo    `mojo build -I <checkout>/src` linked as src/mojo_api/LINKING.md says; src/mojo_api/install_check/
 #           install_check.mojo
-# Every language but Python takes the core library, its units and its runtime closure from the core wheel's
-# mojolearn/lib/ (unpacked once: MOJOLEARN_LIB_DIR = MOJOLEARN_RUNTIME_LIB_DIR) and the header from the checkout's
-# src/capi/ (the release ships no header or library archive of its own yet; the per-language packages the release does
-# not build yet are listed in each program's header). So only Python installs what a user installs; every other
-# language installs its adapter's SOURCE from the checkout over the release's library, and its row says so: each unit
-# prints `INSTALL_CHECK from <what it installed>`, which its detail line and its row carry.
+#   brew    the release's Homebrew formula (tools/ops/native_archive.py formula from packaging/homebrew/mojolearn.rb.in,
+#           its URL the core archive's file here) in a LOCAL tap (a git directory of this run), `brew install`, `brew
+#           test` (the formula's own test: a C program compiled against the installed header and library, its library
+#           version and C interface version checked); then uninstalled and untapped. ON macOS arm64 ONLY: its row is
+#           the macOS release leg's (tools/release_capi.py smoke-macos runs `install_checks.sh brew` on the Mac over
+#           dist/macos and native/macos; tools/ops/verdict_table.py brew writes the row, the publish gate requires it).
+#           Anywhere else (the Linux release build, where the box runs as root and has no Homebrew) the unit is not
+#           run: its rc word is `elsewhere` and its SUMMARY line says "not on this machine", never green, never red
+# Every language but Python and brew takes the core library, its units and its runtime closure (MOJOLEARN_LIB_DIR =
+# MOJOLEARN_RUNTIME_LIB_DIR) and the headers (MOJOLEARN_CAPI_DIR) from the release's NATIVE ARCHIVE (INSTALL_NATIVE:
+# the core wheel's library files byte for byte with the commit's headers, tools/ops/native_archive.py archive; unpacked
+# once), what a user of those languages downloads; the per-language packages the release does not build yet are
+# listed in each program's header. So Python, brew and the archive install what a user installs; every other language
+# installs its adapter's SOURCE from the checkout over the archive, and its row says so: each unit prints
+# `INSTALL_CHECK from <what it installed>`, which its detail line and its row carry.
 #
 # NETWORK. The checks download only what installing that language needs, and nothing of ours: python numpy from PyPI
 # (the package's numpy extra); julia the General registry when the depot has none (the adapter's own dependencies are
 # standard libraries); lean the toolchain of lean/lean-toolchain through elan when absent. Go (GOPROXY=off,
 # GOTOOLCHAIN=local) and Rust (cargo --offline) are run offline: the adapters have no third-party dependency, so a
 # download there would be a defect. R, C++, MATLAB/Octave and Mojo need none. The toolchains themselves come from
-# tools/ops/adapter_toolchains.sh (apt, go.dev, rustup, julialang, elan; kept in AT_TOOLCHAINS). A red language whose
+# tools/ops/adapter_toolchains.sh (apt, go.dev, rustup, julialang, elan; kept in AT_TOOLCHAINS); brew is the Mac's own
+# Homebrew and downloads nothing of ours (the archive is a local file). A red language whose
 # log shows a failed download is the network's, not ours: its SUMMARY line names what that unit downloads; run it again
 # alone (`... install_checks.sh <lang>`).
 #
-#   env INSTALL_DIST     (required) the release's Linux wheels and their SHA256SUMS (tools/ops/capi_release_build_job.sh
-#                        dist/); every file is checked against SHA256SUMS before anything is installed
+#   env INSTALL_DIST     (required) the release's wheels of this machine's platform and their SHA256SUMS (Linux:
+#                        tools/ops/capi_release_build_job.sh dist/; the Mac, brew only: the release's dist/macos); every
+#                        file is checked against SHA256SUMS before anything is installed
+#       INSTALL_NATIVE   the release's native archives and their NATIVE-SHA256SUMS (default: native/ beside INSTALL_DIST,
+#                        as tools/ops/capi_release_build_job.sh writes them); checked the same way
 #       INSTALL_PYTHON   the Python of the venv (default python3; 3.10 or later)
 #       INSTALL_TIMEOUT  seconds per language (default 1800); the language's whole process group is stopped after it
 #       INSTALL_WORK     the fresh install directories (default: a new directory under ${TMPDIR:-/tmp}, never inside
@@ -56,29 +70,42 @@
 #       AT_TOOLCHAINS    where the toolchains are installed once and kept (tools/ops/adapter_toolchains.sh)
 #       MOJOLEARN_RESULTS_DIR  results: rc/<lang>, seconds/<lang>, logs/<lang>.log, detail/<lang> (the version, the
 #                        schema hash, the vendor and the column the program printed, and what it installed from),
-#                        artifacts.sha256 (the sha256 of SHA256SUMS: the install rows' key holds it), commit (the
+#                        artifacts.sha256 (the sha256 of SHA256SUMS: the install rows' key holds it; the native
+#                        archives are repackaged from those wheels), native.sha256 (the sha256 of NATIVE-SHA256SUMS), commit (the
 #                        checkout's commit: the rows' writer refuses another), toolchains.log, SUMMARY.md, busy_cores.txt
 # The rows: `python3 tools/ops/verdict_table.py install --run <MOJOLEARN_RESULTS_DIR>` (tools/release_capi.py does it
 # after the release's Linux build). A missing toolchain is RED, naming it, never skipped.
 #
-# PARALLEL PLAN (AGENTS.md hard rules). The units are the nine languages, independent (each its own fresh directory,
-# log and exit word), run side by side, as many at once as the allocation has cores (at most nine); inside a unit the
+# PARALLEL PLAN (AGENTS.md hard rules). The units are the nine languages and brew, independent (each its own fresh
+# directory, log and exit word), run side by side, as many at once as the allocation has cores (at most ten); inside a unit the
 # builds use every core (cargo's and Lake's defaults, `cmake --build -j <cores>`, go's, `mojo build -j <cores>` on
 # Linux; on the laptop `mojo build -j 1`, its one-compiler-worker rule). Busy cores of total are sampled into busy_cores.txt. Exit status: 0 when
-# every language passed, 1 when one did not, 2 when the inputs are not there (SUMMARY.md then says why).
+# every language run here passed (a unit not on this machine, brew off the Mac, is neither), 1 when one did not, 2
+# when the inputs are not there (SUMMARY.md then says why).
 set -u
 TREE=$(pwd)
 say() { echo "[$(date -u +%H:%M:%S) install-checks] $*"; }
+# THE MAC (the brew unit's run, tools/release_capi.py smoke-macos): macOS has no GNU sha256sum or timeout. shasum -a 256
+# reads and writes the same "<sha256>  <file>" lines (-c, --quiet); gtimeout (GNU coreutils) is GNU timeout; without it
+# perl's alarm stops the unit's shell at the deadline (exit 142, read as the deadline below)
+command -v sha256sum > /dev/null 2>&1 || sha256sum() { shasum -a 256 "$@"; }
+deadline() {  # <seconds> <command...>: the command, stopped at the deadline
+    local secs=$1; shift
+    if command -v timeout > /dev/null 2>&1; then timeout -k 30 "$secs" "$@"
+    elif command -v gtimeout > /dev/null 2>&1; then gtimeout -k 30 "$secs" "$@"
+    else perl -e 'alarm shift @ARGV; exec @ARGV or exit 127' "$secs" "$@"
+    fi
+}
 RES=${MOJOLEARN_RESULTS_DIR:?install_checks.sh needs MOJOLEARN_RESULTS_DIR (the results directory)}
 DIST=${INSTALL_DIST:?install_checks.sh needs INSTALL_DIST (the release dist/ with the wheels and SHA256SUMS)}
-ALL=python,go,rust,cpp,julia,r,matlab,lean,mojo
+ALL=python,go,rust,cpp,julia,r,matlab,lean,mojo,brew
 LANGS=${1:-${INSTALL_LANGS:-$ALL}}
 PY=${INSTALL_PYTHON:-python3}
 TIMEOUT=${INSTALL_TIMEOUT:-1800}
 LIB_NAME=mojolearn_core
 mkdir -p "$RES/logs" "$RES/rc" "$RES/seconds" "$RES/detail" && RES=$(cd "$RES" && pwd)
-printf '%s\n' 'SUMMARY.md' 'artifacts.sha256' 'commit' 'toolchains.log' 'busy_cores.txt' 'logs/*' 'rc/*' 'seconds/*' \
-    'detail/*' >> "$RES/persist-keep.txt"
+printf '%s\n' 'SUMMARY.md' 'artifacts.sha256' 'native.sha256' 'commit' 'toolchains.log' 'busy_cores.txt' 'logs/*' \
+    'rc/*' 'seconds/*' 'detail/*' >> "$RES/persist-keep.txt"
 setup_fail() {  # <why>: the inputs are not there; SUMMARY.md says so (the rows' writer and the job summary read it)
     say "$1"
     printf '# install checks %s\n\nlanguages: 0 green: 0 red: 0\nresult: red: setup: %s\n' \
@@ -88,6 +115,10 @@ setup_fail() {  # <why>: the inputs are not there; SUMMARY.md says so (the rows'
 [ -f "$TREE/src/capi/mojolearn_core.h" ] || setup_fail "run from the checkout of the release (no src/capi/mojolearn_core.h in $TREE)"
 [ -f "$DIST/SHA256SUMS" ] || setup_fail "no SHA256SUMS in $DIST (INSTALL_DIST)"
 DIST=$(cd "$DIST" && pwd)
+NATIVE=${INSTALL_NATIVE:-$(dirname "$DIST")/native}
+[ -f "$NATIVE/NATIVE-SHA256SUMS" ] \
+    || setup_fail "no NATIVE-SHA256SUMS in $NATIVE (INSTALL_NATIVE: the release's native archives, tools/ops/native_archive.py archive)"
+NATIVE=$(cd "$NATIVE" && pwd)
 # the commit the programs and the adapters' sources are read from (tools/ops/verdict_table.py write_install refuses a
 # run of another commit than the checkout it writes the rows at)
 git -C "$TREE" rev-parse HEAD > "$RES/commit" 2> /dev/null || setup_fail "$TREE is not a git checkout (its commit is the rows')"
@@ -109,22 +140,34 @@ else
 fi
 START=$(date +%s)
 
-# ---- the release's artifacts: every file of SHA256SUMS as listed, then the core wheel's library unpacked once
+# ---- the release's artifacts: every file of SHA256SUMS and NATIVE-SHA256SUMS as listed, then the core archive of this
+# machine's platform unpacked once (the wheels' tags name it: manylinux_*_x86_64, macosx_*_arm64)
 ( cd "$DIST" && sha256sum -c --quiet SHA256SUMS ) > "$RES/logs/sha256sums.log" 2>&1 \
     || setup_fail "the wheels in $DIST do not match their SHA256SUMS (logs/sha256sums.log)"
+( cd "$NATIVE" && sha256sum -c --quiet NATIVE-SHA256SUMS ) >> "$RES/logs/sha256sums.log" 2>&1 \
+    || setup_fail "the archives in $NATIVE do not match their NATIVE-SHA256SUMS (logs/sha256sums.log)"
 sha256sum "$DIST/SHA256SUMS" | cut -d' ' -f1 > "$RES/artifacts.sha256"
-CORE_WHEEL=$(ls "$DIST"/mojolearn_core-*.whl 2> /dev/null | head -n 1)
-[ -n "$CORE_WHEEL" ] || setup_fail "no mojolearn_core-*.whl in $DIST"
-# (zipfile keeps no file modes: the wheel's libraries need none to load, and it ships no program, capi_wheel.py)
-"$PY" -m zipfile -e "$CORE_WHEEL" "$W/core" > "$RES/logs/unpack.log" 2>&1 \
-    || setup_fail "the core wheel did not unpack (logs/unpack.log)"
-LIB="$W/core/mojolearn/lib"
-[ -f "$LIB/lib$LIB_NAME.so" ] || [ -f "$LIB/lib$LIB_NAME.dylib" ] || setup_fail "no lib$LIB_NAME in the core wheel's mojolearn/lib/"
+sha256sum "$NATIVE/NATIVE-SHA256SUMS" | cut -d' ' -f1 > "$RES/native.sha256"
+case "$(uname -s)-$(uname -m)" in
+    Linux-x86_64) NATIVE_TAG="manylinux_*_x86_64"; BREW_PLATFORM=linux-x86_64 ;;
+    Darwin-arm64) NATIVE_TAG="macosx_*_arm64"; BREW_PLATFORM=macos-arm64 ;;
+    *) setup_fail "no native archive is built for $(uname -s) $(uname -m)" ;;
+esac
+# the core archive is mojolearn-<version>-<tag>.tar.gz (a vendor's is mojolearn-nvidia-..., mojolearn-amd-...)
+NATIVE_CORE=$(ls "$NATIVE"/mojolearn-[0-9]*-$NATIVE_TAG.tar.gz 2> /dev/null | head -n 1)
+[ -n "$NATIVE_CORE" ] || setup_fail "no core archive mojolearn-<version>-$NATIVE_TAG.tar.gz in $NATIVE"
+mkdir -p "$W/native" && tar -C "$W/native" -xzf "$NATIVE_CORE" > "$RES/logs/unpack.log" 2>&1 \
+    || setup_fail "the core archive $(basename "$NATIVE_CORE") did not unpack (logs/unpack.log)"
+LIB=$(ls -d "$W"/native/mojolearn-*/lib 2> /dev/null | head -n 1)
+INC=$(ls -d "$W"/native/mojolearn-*/include 2> /dev/null | head -n 1)
+[ -n "$LIB" ] && { [ -f "$LIB/lib$LIB_NAME.so" ] || [ -f "$LIB/lib$LIB_NAME.dylib" ]; } \
+    || setup_fail "no lib/lib$LIB_NAME in the core archive $(basename "$NATIVE_CORE")"
+[ -n "$INC" ] && [ -f "$INC/mojolearn_core.h" ] || setup_fail "no include/mojolearn_core.h in the core archive $(basename "$NATIVE_CORE")"
 PIXI_LIB="$TREE/.pixi/envs/default/lib"   # the Mojo toolchain's own runtime, for the Mojo program (its compiler's)
-export MOJOLEARN_CAPI_DIR="$TREE/src/capi" MOJOLEARN_LIB_DIR="$LIB" MOJOLEARN_RUNTIME_LIB_DIR="$LIB"
+export MOJOLEARN_CAPI_DIR="$INC" MOJOLEARN_LIB_DIR="$LIB" MOJOLEARN_RUNTIME_LIB_DIR="$LIB"
 export MOJOLEARN_LIB_NAME="$LIB_NAME"
-say "tree $TREE ($(cut -c1-12 "$RES/commit")); wheels $DIST ($(cut -c1-12 "$RES/artifacts.sha256"));" \
-    "library $LIB; work $W; $CORES cores; languages $LANGS"
+say "tree $TREE ($(cut -c1-12 "$RES/commit")); wheels $DIST ($(cut -c1-12 "$RES/artifacts.sha256")); archive" \
+    "$(basename "$NATIVE_CORE"); library $LIB; work $W; $CORES cores; languages $LANGS"
 
 IFS=, read -ra US <<< "$LANGS"
 for u in "${US[@]}"; do
@@ -158,7 +201,7 @@ unit_python() {
         -u PYTHONPATH "$W/python/venv/bin/python" -I "$TREE/python_capi/install_check/install_check.py"
 }
 unit_go() {
-    from "the checkout's go/mojolearn (go.mod replace, no published module), the core wheel's library, the checkout's header"
+    from "the checkout's go/mojolearn (go.mod replace, no published module), the release's native archive (library, header)"
     need go cc || return 1
     mkdir -p "$W/go" && cp "$TREE/go/install_check/main.go" "$W/go/" || return 1
     printf 'module mojolearn.org/install_check\n\ngo 1.21\n\nrequire mojolearn.org/go/mojolearn v0.0.0\n\nreplace mojolearn.org/go/mojolearn => %s\n' \
@@ -169,7 +212,7 @@ unit_go() {
     cd "$W/go" && GOPROXY=off GOTOOLCHAIN=local GOFLAGS=-mod=mod go build -o install_check . && ./install_check
 }
 unit_rust() {
-    from "the checkout's rust/mojolearn by path (no published crate), the core wheel's library"
+    from "the checkout's rust/mojolearn by path (no published crate), the release's native archive (library)"
     need cargo cc || return 1
     mkdir -p "$W/rust/src" && cp "$TREE/rust/install_check/main.rs" "$W/rust/src/main.rs" || return 1
     printf '[package]\nname = "install_check"\nversion = "0.1.0"\nedition = "2021"\npublish = false\n\n[dependencies]\nmojolearn = { path = "%s" }\n\n[workspace]\n' \
@@ -180,7 +223,7 @@ unit_rust() {
         cargo run --offline -q
 }
 unit_cpp() {
-    from "the checkout's cpp/ (add_subdirectory, no installed CMake package), the core wheel's library, the checkout's header"
+    from "the checkout's cpp/ (add_subdirectory, no installed CMake package), the release's native archive (library, header)"
     need cmake c++ || return 1
     mkdir -p "$W/cpp" && cp "$TREE/cpp/install_check/install_check.cpp" "$W/cpp/" || return 1
     printf 'cmake_minimum_required(VERSION 3.20)\nproject(mojolearn_install_check LANGUAGES CXX)\nadd_subdirectory("%s" mojolearn_cpp)\nadd_executable(install_check install_check.cpp)\ntarget_link_libraries(install_check PRIVATE mojolearn::cpp)\n' \
@@ -188,15 +231,15 @@ unit_cpp() {
     cmake -S "$W/cpp" -B "$W/cpp/build" && cmake --build "$W/cpp/build" -j "$CORES" && "$W/cpp/build/install_check"
 }
 unit_julia() {
-    from "the checkout's julia/Mojolearn.jl (Pkg.develop, no registered package), the core wheel's library"
+    from "the checkout's julia/Mojolearn.jl (Pkg.develop, no registered package), the release's native archive (library)"
     need julia || return 1
     mkdir -p "$W/julia/env" || return 1
     ML_JL="$TREE/julia/Mojolearn.jl" julia --project="$W/julia/env" -e 'using Pkg; Pkg.develop(path = ENV["ML_JL"]); Pkg.instantiate()' \
         && julia --project="$W/julia/env" "$TREE/julia/install_check/install_check.jl"
 }
 unit_r() {
-    from "a tarball R CMD build made here of the checkout's r/mojolearn (no released tarball), the core wheel's library," \
-        "the checkout's header"
+    from "a tarball R CMD build made here of the checkout's r/mojolearn (no released tarball), the release's native" \
+        "archive (library, header)"
     need R Rscript cc || return 1
     # the copy keeps the package's own directory name (R CMD build reads DESCRIPTION; configure and cleanup keep their
     # modes, 100755 in git, through cp -R); built and installed outside the checkout
@@ -207,8 +250,8 @@ unit_r() {
     R CMD INSTALL --library="$W/r/lib" "$tarball" && cd "$W/r" && R_LIBS="$W/r/lib" Rscript "$TREE/r/install_check/install_check.R"
 }
 unit_matlab() {
-    from "a copy of the checkout's matlab/mojolearn, its MEX built here (no toolbox file), the core wheel's library," \
-        "the checkout's header"
+    from "a copy of the checkout's matlab/mojolearn, its MEX built here (no toolbox file), the release's native" \
+        "archive (library, header)"
     local prog=octave args=(--no-gui --quiet --eval)
     if command -v matlab > /dev/null 2>&1; then prog=matlab; args=(-batch); else need octave mkoctfile || return 1; fi
     mkdir -p "$W/matlab" && cp -R "$TREE/matlab/mojolearn" "$W/matlab/mojolearn" \
@@ -216,20 +259,20 @@ unit_matlab() {
     cd "$W/matlab" && "$prog" "${args[@]}" "addpath('$W/matlab/mojolearn'); build_mojolearn; install_check"
 }
 unit_lean() {
-    from "a copy of the checkout's lean/ as a path require (no tagged package), the core wheel's library (dlopen)," \
-        "the checkout's header"
+    from "a copy of the checkout's lean/ as a path require (no tagged package), the release's native archive" \
+        "(library by dlopen, header)"
     need lake cc || return 1
     # Lake builds a path dependency inside its own directory (<dep>/.lake): the package is required from a COPY, beside
-    # a src/capi link to the checkout's header (its lakefile reads <package>/../src/capi), never from the checkout
+    # a src/capi link to the archive's headers (its lakefile reads <package>/../src/capi), never from the checkout
     mkdir -p "$W/lean/app" "$W/lean/dep/src" && cp -R "$TREE/lean" "$W/lean/dep/lean" && rm -rf "$W/lean/dep/lean/.lake" \
-        && ln -s "$TREE/src/capi" "$W/lean/dep/src/capi" \
+        && ln -s "$INC" "$W/lean/dep/src/capi" \
         && cp "$TREE/lean/install_check/Main.lean" "$TREE/lean/lean-toolchain" "$W/lean/app/" || return 1
     printf 'import Lake\nopen Lake DSL System\n\npackage install_check where\n  moreLinkArgs := if System.Platform.isOSX then #[] else #["-ldl", "-lpthread"]\n\nrequire mojolearn from "%s"\n\n@[default_target]\nlean_exe install_check where\n  root := `Main\n' \
         "$W/lean/dep/lean" > "$W/lean/app/lakefile.lean"
     cd "$W/lean/app" && lake build install_check && lake exe install_check
 }
 unit_mojo() {
-    from "the checkout's src/mojo_api compiled in (-I src, no Mojo package), the core wheel's library"
+    from "the checkout's src/mojo_api compiled in (-I src, no Mojo package), the release's native archive (library)"
     need pixi || return 1
     mkdir -p "$W/mojo" || return 1
     # src/mojo_api/LINKING.md: the program and the Mojo API compiled, the release's library linked; the program's own
@@ -241,14 +284,47 @@ unit_mojo() {
         "$TREE/src/mojo_api/install_check/install_check.mojo" ) || return 1
     LD_LIBRARY_PATH="$LIB:$PIXI_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$W/mojo/install_check"
 }
+unit_brew() {
+    from "the release's Homebrew formula (packaging/homebrew/mojolearn.rb.in) in a local tap, its URL the release's" \
+        "native archive $(basename "$NATIVE_CORE")"
+    need brew git || return 1
+    # the formula as the release writes it (tools/ops/native_archive.py formula; docs/release/HOMEBREW.md), for this
+    # machine's platform, its URL the archive's own file; the tap a git directory of this run (brew taps it by path)
+    local tap="$W/brew/tap" name=mojolearn-install-check/local rc
+    mkdir -p "$tap/Formula" "$W/brew/cache" || return 1
+    "$PY" "$TREE/tools/ops/native_archive.py" formula --native "$NATIVE" --url-base "file://$NATIVE" \
+        --platforms "$BREW_PLATFORM" --out "$tap/Formula/mojolearn.rb" || return 1
+    git -C "$tap" init -q && git -C "$tap" add Formula/mojolearn.rb \
+        && git -C "$tap" -c user.name=install-check -c user.email=install-check@localhost commit -q -m "the formula" \
+        || return 1
+    export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1 HOMEBREW_NO_ENV_HINTS=1 HOMEBREW_NO_INSTALL_CLEANUP=1 \
+        HOMEBREW_CACHE="$W/brew/cache"
+    # the keg stands alone: no library variable of this run points brew's test at the unpacked archive
+    unset MOJOLEARN_CAPI_DIR MOJOLEARN_LIB_DIR MOJOLEARN_RUNTIME_LIB_DIR MOJOLEARN_LIB_NAME
+    # a keg of the same name from another tap (a user's own mojolearn/tap install) shares Homebrew's Cellar/mojolearn:
+    # this check never replaces or removes it, it stops and says so
+    if ! brew tap 2> /dev/null | grep -qx "$name" && brew list --versions mojolearn > /dev/null 2>&1; then
+        echo "INSTALL_CHECK error: a mojolearn keg not of this check is installed ($(brew list --versions mojolearn));" \
+            "uninstall it, then run this check again"
+        return 1
+    fi
+    # a keg or tap left by an earlier run of this check goes first (the tap's name is this check's own, never a user's)
+    brew uninstall --force "$name/mojolearn" > /dev/null 2>&1; brew untap --force "$name" > /dev/null 2>&1
+    brew tap "$name" "$tap" && brew install "$name/mojolearn" && brew test "$name/mojolearn"
+    rc=$?
+    # the installed keg's VERSION (the archive's): the row's detail
+    [ "$rc" = 0 ] && echo "INSTALL_CHECK brew passed version $(cat "$(brew --prefix "$name/mojolearn")/VERSION")"
+    brew uninstall --force "$name/mojolearn" > /dev/null 2>&1; brew untap --force "$name" > /dev/null 2>&1
+    return "$rc"
+}
 
 SAMPLER=""
 declare -F busy_sampler > /dev/null && SAMPLER=$(busy_sampler "$RES/busy_cores.txt" 30)
 for u in "${US[@]}"; do rm -f "$RES/rc/$u" "$RES/detail/$u"; done
 JOBS=$CORES; [ "$JOBS" -gt ${#US[@]} ] && JOBS=${#US[@]}; [ "$JOBS" -ge 1 ] || JOBS=1
 say "PARALLEL PLAN: ${#US[@]} languages, $JOBS at once (the allocation's $CORES cores), each in its own process group and fresh directory"
-export -f need from unit_python unit_go unit_rust unit_cpp unit_julia unit_r unit_matlab unit_lean unit_mojo
-export TREE W DIST LIB LIB_NAME PIXI_LIB PY CORES
+export -f need from unit_python unit_go unit_rust unit_cpp unit_julia unit_r unit_matlab unit_lean unit_mojo unit_brew
+export TREE W DIST LIB INC LIB_NAME PIXI_LIB PY CORES NATIVE NATIVE_CORE BREW_PLATFORM
 pids=()
 running_units() {  # how many of the started units are still running
     local n=0 p
@@ -256,24 +332,37 @@ running_units() {  # how many of the started units are still running
     echo "$n"
 }
 for u in "${US[@]}"; do
+    if [ "$u" = brew ] && [ "$BREW_PLATFORM" != macos-arm64 ]; then
+        # NOT ON THIS MACHINE: brew's row is the macOS release leg's (the header's `brew`); stated, never run, never red
+        echo elsewhere > "$RES/rc/$u"; echo 0 > "$RES/seconds/$u"
+        echo "INSTALL_CHECK not on this machine: brew's row is the macOS release leg's (tools/release_capi.py" \
+            "smoke-macos runs this unit on the Mac over dist/macos and native/macos)" > "$RES/logs/$u.log"
+        continue
+    fi
     # (never a bare `wait`: the busy-core sampler is a background job of this shell that never ends)
     while [ "$(running_units)" -ge "$JOBS" ]; do sleep 2; done
     (
         s=$(date +%s)
-        # GNU timeout leads a new process group and stops the whole of it at the deadline
-        timeout -k 30 "$TIMEOUT" bash -c "unit_$u" < /dev/null
+        # GNU timeout leads a new process group and stops the whole of it at the deadline (deadline above)
+        deadline "$TIMEOUT" bash -c "unit_$u" < /dev/null
         echo $? > "$RES/rc/$u"
         echo $(( $(date +%s) - s )) > "$RES/seconds/$u"
     ) > "$RES/logs/$u.log" 2>&1 &
     pids+=($!)
 done
-for p in "${pids[@]}"; do wait "$p"; done
+for p in ${pids[@]+"${pids[@]}"}; do wait "$p"; done
 [ -z "$SAMPLER" ] || kill "$SAMPLER" 2> /dev/null
 
 # ---- the verdict of each language: its exit 0 AND the three lines its program prints; the detail its row carries
-GREEN=0; RED=0; LINES=()
+GREEN=0; RED=0; ELSEWHERE=0; LINES=()
 for u in "${US[@]}"; do
     log="$RES/logs/$u.log"; rc=$(cat "$RES/rc/$u" 2> /dev/null || echo none); secs=$(cat "$RES/seconds/$u" 2> /dev/null || echo ?)
+    if [ "$rc" = elsewhere ]; then
+        # not run here, by rule (the launch loop): neither green nor red; its row is written where it is run
+        ELSEWHERE=$(( ELSEWHERE + 1 ))
+        LINES+=("- $u: not on this machine: $(grep -a -m 1 '^INSTALL_CHECK not on this machine: ' "$log" | cut -c36-)")
+        continue
+    fi
     report=$(grep -a -m 1 '^INSTALL_CHECK report ' "$log" | cut -c22-)
     version=$(printf '%s' "$report" | grep -a -o -m 1 '"version": *"[^"]*"' | sed 's/.*: *"//; s/"$//')
     schema=$(printf '%s' "$report" | grep -a -o -m 1 '"schema_hash": *"\{0,1\}-\{0,1\}[0-9]*' | sed 's/.*: *"\{0,1\}//')
@@ -281,18 +370,29 @@ for u in "${US[@]}"; do
     column=$(grep -a -m 1 '^INSTALL_CHECK column ' "$log" | cut -c22- | tr -s ' \t' ' ' | cut -c1-120)
     rows=$(grep -a -m 1 '^INSTALL_CHECK rows ' "$log" | cut -d' ' -f3)
     installed=$(grep -a -m 1 '^INSTALL_CHECK from ' "$log" | cut -c20-)
+    # brew: the formula's own test is its program (a C program against the installed header and library, checked by
+    # `brew test`); green when brew exited 0 and the unit printed the installed keg's version
+    brewed=$(grep -a -m 1 '^INSTALL_CHECK brew passed version ' "$log" | cut -c35-)
     why=""
     if [ "$rc" != 0 ]; then
         case "$rc" in
-            124|137) why="stopped at the ${TIMEOUT}s deadline" ;;
+            124|137|142) why="stopped at the ${TIMEOUT}s deadline" ;;
             none) why="not run" ;;
             *) why="rc $rc: $( { grep -a -m 1 '^INSTALL_CHECK error' "$log" || grep -a -m 1 -i -E 'error|fail' "$log"; } | cut -c1-200)" ;;
         esac
+    elif [ "$u" = brew ]; then
+        [ -n "$brewed" ] || why="brew install and brew test passed but the installed keg named no VERSION"
     elif [ -z "$version" ] || [ -z "$schema" ]; then why="the program printed no library version and schema hash (runtime_report)"
     elif [ -z "$column" ]; then why="the program printed no column"
     elif [ "$rows" != 6 ]; then why="predicted ${rows:-no} labels for 6 rows"
     fi
-    if [ -z "$why" ]; then
+    if [ -z "$why" ] && [ "$u" = brew ]; then
+        GREEN=$(( GREEN + 1 ))
+        echo "version $brewed; brew install and brew test of the formula (its C program against the installed header" \
+            "and library) (${secs}s); native archives $(cut -c1-12 "$RES/native.sha256"); installed from ${installed:-?}" \
+            > "$RES/detail/$u"
+        LINES+=("- $u: green: $(cat "$RES/detail/$u")")
+    elif [ -z "$why" ]; then
         GREEN=$(( GREEN + 1 ))
         echo "version $version, schema hash $schema, vendor $vendor; column $column; 6 rows predicted (${secs}s);" \
             "installed from ${installed:-?}" > "$RES/detail/$u"
@@ -306,6 +406,7 @@ for u in "${US[@]}"; do
             python) net="downloads numpy from PyPI" ;;
             julia) net="downloads the General registry when the depot has none" ;;
             lean) net="downloads the Lean toolchain through elan when absent" ;;
+            brew) net="downloads nothing of ours (the archive is a local file; Homebrew may fetch its own Ruby)" ;;
             *) net="downloads nothing" ;;
         esac
         LINES+=("- $u: red: $why (logs/$u.log; this unit $net)")
@@ -316,13 +417,15 @@ BUSY=$( { declare -F busy_of > /dev/null && busy_of "$RES/busy_cores.txt"; } || 
 {
     echo "# install checks $(cat "$RES/commit") wheels $(cat "$RES/artifacts.sha256")"
     echo
-    echo "languages: ${#US[@]} green: $GREEN red: $RED"
+    echo "languages: ${#US[@]} green: $GREEN red: $RED not on this machine: $ELSEWHERE"
     echo "result: $RESULT"
     echo
     printf '%s\n' "${LINES[@]}"
     echo
-    echo "- every language but python installs its adapter's source from the checkout over the release's core wheel" \
-        "library (the release builds no package for them yet); each line says what it installed from"
+    echo "- python installs the release's wheels and brew its formula over the release's native archive; every other" \
+        "language installs its adapter's source from the checkout over that archive's library and headers (the release" \
+        "builds no package for them yet); each line says what it installed from"
+    echo "- native archives $(cat "$RES/native.sha256") (NATIVE-SHA256SUMS); this machine's: $(basename "$NATIVE_CORE")"
     echo "- $(hostname): busy cores of $CORES: $BUSY; wall $(( $(date +%s) - START ))s"
 } > "$RES/SUMMARY.md"
 cat "$RES/SUMMARY.md"

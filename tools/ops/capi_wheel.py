@@ -20,7 +20,8 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         installs every column, `pip install mojolearn-nvidia` the core and NVIDIA). Every library lands in
         mojolearn/lib/, where the adapter loads it (python_capi/mojolearn_capi/_runtime.py `_load`), with its runtime
         closure (the Mojo runtime libraries and, on Linux, the archive codecs the core opens by name), RUNPATH `$ORIGIN`
-        (Linux, patchelf) or LC_RPATH `@loader_path` (macOS, install_name_tool + an ad-hoc re-sign), and
+        (Linux, patchelf) or LC_RPATH `@loader_path` and install name `@rpath/<file>` (macOS, install_name_tool + an
+        ad-hoc re-sign), and
         mojolearn/lib/columns.json naming each library's column. Writes SHA256SUMS beside the wheels.
         THE OWNED HOST MATH (tools/ops/host_math.py, switch MOJOLEARN_HOST_MATH_OWNED, default on): libMojolearnMath
         (built beside the libraries by capi_build.sh / capi_split.py) ships in the package's wheel, and every bundled
@@ -50,6 +51,9 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
     capi_wheel.py published --version V --manifest SHA256SUMS --out DIR [--index-url URL]
         after a publish: each wheel the manifest names downloaded by its own platform tag (no deps), sha256 equal to
         the manifest; then `pip install mojolearn==V` in a fresh venv, `import mojolearn`, `verify --quick` (CPU).
+The native archives of these wheels and the Homebrew formula are tools/ops/native_archive.py (docs/release/HOMEBREW.md):
+this file is an input of every verify key (tools/ops/capi_split.py KEY_BUILD, for `relocate`), and they change no
+shipped byte.
 
 PARALLEL PLAN (AGENTS.md hard rules): the wheels of `pack` are independent units, written at once (one thread per
 wheel, workers = min(wheels, cores)); `audit` reads every wheel at once the same way; `smoke` runs the CPU columns at
@@ -318,6 +322,30 @@ def macho_dynamic(data):
     return dylibs, rpaths
 
 
+LC_ID_DYLIB = 0xD
+
+
+def macho_id(data):
+    """The install name (LC_ID_DYLIB) of a 64-bit Mach-O image, None when it has none; a fat image at its arm64 slice."""
+    if struct.unpack_from("<I", data, 0)[0] == 0xBEBAFECA:
+        n = struct.unpack_from(">I", data, 4)[0]
+        for i in range(n):
+            cputype, _s, offset, size, _a = struct.unpack_from(">iiIII", data, 8 + 20 * i)
+            if cputype == 0x0100000C:
+                return macho_id(data[offset:offset + size])
+        return None
+    ncmds = struct.unpack_from("<I", data, 16)[0]
+    off = 32
+    for _ in range(ncmds):
+        cmd, size = struct.unpack_from("<II", data, off)
+        if cmd == LC_ID_DYLIB:
+            name_off = struct.unpack_from("<I", data, off + 8)[0]
+            raw = data[off + name_off:off + size]
+            return raw[:raw.index(b"\0")].decode()
+        off += size
+    return None
+
+
 def dependencies(platform, data):
     """(names it needs, its search paths): basenames for every non-system dependency, with the system ones marked."""
     if platform == "linux":
@@ -420,6 +448,13 @@ def relocate(platform, src, dst, tools):
             subprocess.run(["install_name_tool", "-delete_rpath", rp, str(dst)], check=True)
     if "@loader_path" not in rpaths:
         subprocess.run(["install_name_tool", "-add_rpath", "@loader_path", str(dst)], check=True)
+    # THE INSTALL NAME @rpath/<file> (the native archive, 2026-12-15): a program linked against the library records its
+    # install name as the path to load, so a name of the build tree would send every C, C++, Rust, Go or Mojo program
+    # linked against the archive's lib/ to a directory that does not exist; @rpath/<file> is found through the
+    # program's own rpath to wherever lib/ is. The wheel ships the same bytes (Python opens the files by path, so the
+    # name changes nothing for it); libMojolearnMath is already linked so (tools/ops/host_math.py)
+    if macho_id(dst.read_bytes()) not in (None, "@rpath/" + dst.name):
+        subprocess.run(["install_name_tool", "-id", "@rpath/" + dst.name, str(dst)], check=True)
     # THE LOCAL SYMBOLS GO (w34-tools, 2026-12-12: the Apple wheel was 262,291,365 bytes, over PyPI's 262,144,000; the
     # per-unit Metal dylibs are most of its 900 MB unpacked): `strip -x` drops the non-exported local symbols only, so
     # every exported entry (the C interface, the kernels a loader resolves by name) and every section stays. It runs
@@ -507,8 +542,7 @@ def write_wheel(out, project, version, tag, files, meta_text, entry_points):
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for name in order:
             zi = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
-            executable = name.endswith((".so", ".dylib")) or ".so." in name
-            zi.external_attr = ((0o100755 if executable else 0o100644) << 16)
+            zi.external_attr = ((0o100755 if executable(name) else 0o100644) << 16)
             zi.compress_type = zipfile.ZIP_DEFLATED
             # the level is given per entry: writestr with a ZipInfo takes the ZipInfo's level, never the ZipFile's
             # compresslevel=9 above, so every entry was written at zlib's default (6) (w34-tools, 2026-12-12)
@@ -1193,6 +1227,15 @@ def published(args):
         print("capi_wheel published: %s sha256 %s, expected %s" % (r["file"], r["sha256"], r["expected"]))
     print("capi_wheel published: %s" % ("PASS" if ok else "FAIL"))
     return 0 if ok else 1
+
+
+def executable(name):
+    """A shipped library (wheel members, and the native archive's, tools/ops/native_archive.py): written with mode
+    0755, every other file 0644."""
+    return name.endswith((".so", ".dylib")) or ".so." in name
+
+
+# (the native archives and the Homebrew formula: tools/ops/native_archive.py, outside the verify key this file is in)
 
 
 def main(argv=None):
