@@ -9949,8 +9949,9 @@ def check_conformance_verify(estimators, functions=(), classes=None):
 #: `conformance_verify` form (VERIFY_KEYS but "none": a lane of this file runs) whose "estimator" builds it, plus
 #:   "lane"     its name (the verify lane's name, reference key "estimator:<lane>"; no schema class of that name)
 #:   "same_as"  another lane of this file whose digest this lane's must equal in the same run (core VerifyLane.same_as)
-#:   "expect"   {"values": [numbers], "atol": number >= 0}: the analytic oracle of the digested call's first numeric
-#:              field (core VerifyLane's one leading expectation: expect_values / expect_tolerances)
+#:   "expect"   {"values": [numbers], "atol": number >= 0}, or a list of them: the analytic oracle of the digested
+#:              call's first numeric field (core VerifyLane's leading expectations: expect_values / expect_tolerances,
+#:              one entry per oracle); a lane with one states every value of its estimator's conformance_construct
 #:   "profile", "old_case": which old command and case it stands for (core/verify_profiles.mojo runs a profile by the
 #:              lane name's prefix; read by no generator)
 VERIFY_LANES_FILE = "verify_lanes.json"
@@ -9980,7 +9981,7 @@ VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "
 
 def check_verify_lanes(estimators, functions=()):
     """Rule zero of core/schema/verify_lanes.json (VERIFY_LANES_FILE note): [{"name": lane, "verify": the resolved
-    conformance_verify form with "same_as", "expect_values", "expect_atol"}] in the file's order, for
+    conformance_verify form with "same_as", "expect" ([{"values", "atol"}], one per oracle)}] in the file's order, for
     `conformance_text` ("verify_lanes", capi/tests/conformance.cases' V records, which tools/ops/gen_verify_table.py
     emits as estimator lanes after the schema's)."""
     # lane verify-in-core (2026-12-08): the file and every fragment of core/schema/verify_lanes.d/ (one per family of
@@ -9999,6 +10000,7 @@ def check_verify_lanes(estimators, functions=()):
             continue
         listed += [(path, k, x) for k, x in enumerate(doc["lanes"])]
     classes = {e.get("name") for e in estimators}
+    by_class = {e.get("name"): e for e in estimators if isinstance(e, dict)}  # an expect lane's conformance_construct
     names = [x.get("lane") for _p, _k, x in listed if isinstance(x, dict)]
     fpaths = {str(f.get("_path")) for f in functions if isinstance(f, dict)}
     pseudo, extras, function_lanes = [], [], []
@@ -10069,15 +10071,38 @@ def check_verify_lanes(estimators, functions=()):
             extra["same_as"] = x["same_as"]
         if "expect" in x:
             ex = x["expect"]
-            values = ex.get("values") if isinstance(ex, dict) else None
-            atol = ex.get("atol", 0.0) if isinstance(ex, dict) else None
-            if (set(ex) - {"values", "atol"} if isinstance(ex, dict) else True) or not isinstance(values, list) \
-                    or not values or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values) \
-                    or not isinstance(atol, (int, float)) or isinstance(atol, bool) or atol < 0:
-                problem(w, "expect is {\"values\": [one or more numbers], \"atol\": a number >= 0}")
+            # (2026-12-15) one oracle or a list of them, each its own leading expectation with its own tolerance
+            # (identity.fn-statespace-uc.predict: steps 0 and 1 within 1e-5, all 23 values within 1e-4)
+            oracles = ex if isinstance(ex, list) else [ex]
+            well_formed = len(oracles) > 0
+            for o in oracles:
+                values = o.get("values") if isinstance(o, dict) else None
+                atol = o.get("atol", 0.0) if isinstance(o, dict) else None
+                if (set(o) - {"values", "atol"} if isinstance(o, dict) else True) or not isinstance(values, list) \
+                        or not values or not all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                                                 for v in values) \
+                        or not isinstance(atol, (int, float)) or isinstance(atol, bool) or atol < 0:
+                    well_formed = False
+            if not well_formed:
+                problem(w, "expect is {\"values\": [one or more numbers], \"atol\": a number >= 0}, or a nonempty "
+                           "list of them")
                 continue
-            extra["expect_values"] = [float(v) for v in values]
-            extra["expect_atol"] = float(atol)
+            # (2026-12-15) an oracle is a value from outside the library for the call the row states, so the row
+            # states its whole construction: a value of the estimator's conformance_construct the row leaves out is
+            # filled in by `check_conformance_verify` and would build another model than the one the oracle is of
+            # (identity.fn-statespace-uc.predict was UnobservedComponents with seasonal 2 beside its 'local level',
+            # and answered that model's step 1, 0.0, against statsmodels' -0.25). Write the value, or null for the
+            # default
+            cc = (by_class.get(x["estimator"]) or {}).get("conformance_construct") or {}
+            given = x.get("construct") if isinstance(x.get("construct"), dict) else {}
+            by_ref = x.get("refs") if isinstance(x.get("refs"), dict) else {}
+            unstated = sorted(k for k in cc if k not in given and k not in by_ref)
+            if unstated and "construct_of" not in x:
+                problem(w, "an expect lane states its whole construction; %s's conformance_construct would add %s: "
+                           "give each in construct (null for the default)" % (x["estimator"], ", ".join(unstated)))
+                continue
+            extra["expect"] = [{"values": [float(v) for v in o["values"]], "atol": float(o.get("atol", 0.0))}
+                               for o in oracles]
         cv = {key: value for key, value in x.items() if key in VERIFY_KEYS}
         pseudo.append({"name": name, "_file": path.name, "conformance_verify": cv})
         extras.append(extra)
@@ -10086,7 +10111,7 @@ def check_verify_lanes(estimators, functions=()):
     for e, extra in zip(pseudo, extras):
         if "_verify" not in e:
             continue  # its problem is recorded
-        if "expect_values" in extra and not (e["_verify"].get("calls") or e["_verify"].get("call")):
+        if "expect" in extra and not (e["_verify"].get("calls") or e["_verify"].get("call")):
             problem("%s %s" % (path.name, e["name"]), "expect checks a digested call's output: give \"calls\"")
             continue
         v = dict(e["_verify"])
