@@ -184,6 +184,24 @@ check(iscell(b.items) && numel(b.items) == 2 && isequal(double(b.items{1}(:))', 
       'items');
 l = stub_call('stub.labels');
 check(isequal(cellstr(l.fixed(:))', {'cat', 'dog'}) || isequal(l.fixed(:)', {'cat', 'dog'}), 'fixed');
+% THE KEY SEGMENTS, decoded by the core through the gateway's 'keys' (every form of the grammar), and a shared table's
+% key type chosen from every key: a text key "7" beside an int key was read as the number 7 (refused now, in words)
+[t, k] = mojolearn.internal.mojolearn_mex('keys', {'a%2Eb', '%s7', '%i-1', '%r0%2E5', '%T', '%F', '%N', '3', 'x%25y'});
+check(isequal(t, {'a.b', '7', '-1', '0.5', 'True', 'False', 'None', '3', 'x%y'}), 'key texts');
+check(ischar(k{2}) && isa(k{3}, 'int64') && k{3} == -1 && k{4} == 0.5 && islogical(k{5}) && k{5} && ~k{6} && ...
+      isempty(k{7}) && isa(k{8}, 'int64') && k{8} == 3, 'key values');
+check(isequal(mojolearn.Model.path_parts('d.%T.%s7.a%2Eb'), {'d', 'true', '7', 'a.b'}), 'path_parts');
+m = mojolearn.Model.read_result({'3', '%i-1'}, {1.5}, struct('ml_form', [6 0]));
+check(strcmp(m.KeyType, 'int64') && isKey(m, int64(-1)) && m(int64(3)) == 1.5, 'an int key table');
+m = mojolearn.Model.read_result({'%s7', 'a%2Eb'}, {1.5}, struct('ml_form', [6 0]));
+check(strcmp(m.KeyType, 'char') && isKey(m, '7') && isKey(m, 'a.b'), 'a text key table');
+refused = false;
+try
+    mojolearn.Model.read_result({'3', '%s7'}, {1.5}, struct('ml_form', [6 0]));
+catch err
+    refused = strcmp(err.identifier, 'mojolearn:keys');
+end
+check(refused, 'a table of number and text keys is refused in words');
 end
 
 function t_state_warnings_errors()
