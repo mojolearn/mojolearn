@@ -1658,119 +1658,24 @@ typedef struct mojolearn_device_array {
 
 @function mojolearn_estimator_param
 
-/* STAGES: each parameter's checks run where the Python surface raises them (capi/mojolearn_estimators.h
- * lists the stage per parameter): construct here; fit, fit_x (after X's shape; ABI 8), fit_xy (after X and y) and
- * fit_data (after the weights) in mojolearn_member_fit of this state; call (ABI 8) once after a successful fit, its
- * refusal raised by the state's next mojolearn_member_call; unfitted_call (ABI 11, MOJOLEARN_STAGE_UNFITTED_CALL)
- * checked here, its refusal raised by a call of the state before its first fit (a fit replaces it). */
-/* NEW from named parameters: keys[i] is a parameter name, its value (kinds[i], numbers[i], integers[i], texts[i],
- * tuples[i]); an INT value is integers[i], EXACT (an int64: a random_state above 2**53 keeps every bit), when
- * integers is not NULL, else numbers[i] (exact up to 2**53); a FLOAT or BOOL is numbers[i]; a NUMBERS value is the
- * integers[i] doubles at tuples[i] (integers is then required); texts may be NULL when no value is TEXT, tuples
- * when none is NUMBERS; every array is borrowed for the call. A parameter not given takes its default. A whole number a member
- * reads as a float64 word (KMeans n_clusters, ...) is refused at its stage beyond 2**53 in magnitude, never
- * rounded. Refusals HERE: an unknown or repeated name (Python's TypeError words), then each construct-stage
- * check in the door's order; the fit stages refuse at mojolearn_member_fit (ABI 4). *family receives the member family, *state the new state (as mojolearn_member_new). */
-int64_t mojolearn_estimator_new_named(const char *name, int64_t n, const char *const *keys,
-                                      const int64_t *kinds, const double *numbers, const int64_t *integers,
-                                      const char *const *texts, const double *const *tuples, int64_t *family,
-                                      int64_t *state);
+@function mojolearn_estimator_new_named
 
 /* ---- methods and attributes by name (core/member_schema_run.mojo; ABI 5) ----------------------- */
 /* Everything an adapter needs to know about a method or a fitted attribute is the core's: a dynamic language
  * enumerates them at load time; no adapter stores where an attribute lives. */
 
-/* Method `method` of `estimator` (by name; or, with method NULL, method `index` in 0 .. *count-1; index -1 with
- * count != NULL answers the count alone): its name into name_buf, *count the estimator's method count, *op its
- * MOJOLEARN_OP_* (FIT for fit, fit_predict, fit_transform: call mojolearn_member_fit; else mojolearn_member_call),
- * *fit_output the operation a fit also writes for the training rows (0 none), *inputs a MOJOLEARN_INPUT_* mask,
- * *output a MOJOLEARN_OUTPUT_*, *output_dtype its MOJOLEARN_DTYPE_* (-1 for OUTPUT_SELF), *role a MOJOLEARN_ROLE_*,
- * *query (ABI 8) -1, or the query word the call passes as mojolearn_member_call's flags = *query + 1.
- * Every output pointer may be NULL. An unknown method is refused with Python's AttributeError words; a name_buf
- * too short for the whole name (and NUL) is refused and nothing is written. */
-int64_t mojolearn_estimator_method(const char *estimator, const char *method, int64_t index, char *name_buf,
-                                   int64_t name_cap, int64_t *count, int64_t *op, int64_t *fit_output,
-                                   int64_t *inputs, int64_t *output, int64_t *output_dtype, int64_t *role,
-                                   int64_t *query);
+@function mojolearn_estimator_method
 
-/* Fitted attribute `attribute` of `estimator` (by name; or by index as above): its name, *count the estimator's
- * attribute count, *rank (0 a scalar, 1 a vector, 2 a matrix) and *dtype (MOJOLEARN_DTYPE_*; -1: the dtype of the
- * fit's labels, "classes_", which mojolearn_estimator_attribute answers per state); a name_buf too
- * short for the whole name is refused, nothing written. ABI 10: *rank -2 for an attribute whose rank a setting decides
- * (ask the state: mojolearn_estimator_attribute_shape). */
-int64_t mojolearn_estimator_attribute_info(const char *estimator, const char *attribute, int64_t index,
-                                           char *name_buf, int64_t name_cap, int64_t *count, int64_t *rank,
-                                           int64_t *dtype);
+@function mojolearn_estimator_attribute_info
 
-/* READ fitted attribute `attribute` (e.g. "cluster_centers_", "coef_", "n_features_in_", "classes_") of a fitted
- * `state` of `estimator` (its family's state; of that estimator's own kind, else refused): *rows, *cols, *dtype
- * receive its shape and stored dtype (a scalar is 1 x 1; a vector 1 x n); with dst != NULL it is COPIED into dst:
- * dst_dtype -1 as stored, dense row-major, dst_bytes >= rows * cols * element size; else in the dtype dst_dtype
- * names (MOJOLEARN_DTYPE_F32 / _F64 / _I32 / _I64, or-ed with MOJOLEARN_LAYOUT_COLUMN_MAJOR for a column-major
- * matrix; ABI 6), dst_bytes >= rows * cols of that dtype (else refused, nothing written). Call with dst NULL to
- * size, then again to copy (as mojolearn_member_export). An unfitted state is refused in the member's words.
- * SIZING BY DTYPE (lane P3-W1B, core/member_schema_run.mojo): a TEXT attribute (*dtype MOJOLEARN_DTYPE_TEXT) is
- * rows 1 x cols = its BYTE COUNT (every value's UTF-8 bytes and its NUL): dst_bytes >= cols, copied as stored only
- * (dst_dtype -1 or MOJOLEARN_DTYPE_TEXT; another is refused in words). A FLAG attribute (a Python bool or a bool
- * array, stored one byte 0 or 1 per element) answers *dtype MOJOLEARN_DTYPE_BOOL (Wave 2 below) and is copied as stored
- * only (dst_dtype -1, one byte an element; a converted dtype is refused in the converter's words): the adapter reads
- * each byte as its language's boolean (nonzero = true), a change of type, not a computation. *dtype
- * MOJOLEARN_DTYPE_U8 is NUMBERS, never a flag (an item of a list of byte strings: its bytes, read as the language's
- * uint8 / byte vector). A held scalar (n_features_in_, ...) is 1 x 1 of
- * int64. ABI 11 (audit-p3-n-rand N-1): an attribute whose value is Python's None (a copula's always-None theta_, ...)
- * answers *rows 0, *cols 0, *dtype MOJOLEARN_DTYPE_NONE, fitted or not, and copies nothing (dst may be NULL): the
- * adapter answers its language's null (None, NULL, nothing, nil, std::nullopt).
- * ABI 15 (lane core-forms, B6; same bump): MOJOLEARN_LAYOUT_COLUMN_MAJOR at ANY RANK: an attribute of rank above 2
- * (mojolearn_estimator_attribute_shape_n's rank: a GaussianMixture's covariances_, a Conv2d weight_) read with the flag
- * is written in the column-major order of ITS extents (the first axis fastest), once, by the core (no adapter reorders
- * after the copy); a rank-2 read as before.
- * Wave 2 (one rule for flag attributes; signature unchanged): a BYTE attribute answers *dtype MOJOLEARN_DTYPE_BOOL
- * (16), the kind mojolearn_estimator_attribute_form / _present answer for it, here, in mojolearn_estimator_attribute_item
- * / _item_shaped and in mojolearn_estimator_attribute_info; the bytes are the same one byte 0 / 1 an element. A list of
- * byte strings (LMTokenizer tokens) stays MOJOLEARN_DTYPE_U8. */
-int64_t mojolearn_estimator_attribute(const char *estimator, int64_t state, const char *attribute, void *dst,
-                                      int64_t dst_bytes, int64_t dst_dtype, int64_t *rows, int64_t *cols,
-                                      int64_t *dtype);
+@function mojolearn_estimator_attribute
 
 /* ---- ABI 9: nested estimators, method keywords, several outputs, lists, parameters, notices ---- */
 
-/* As mojolearn_estimator_new_named, with `handles` for MOJOLEARN_VALUE_ESTIMATOR / _ESTIMATOR_LIST values (handles[i]
- * points at the n handles of an ESTIMATOR_LIST value, NULL for every other value; `handles` itself may be NULL when
- * no value is a list). A meta-estimator (VotingClassifier, a search, ...) is made here from its nested estimators'
- * handles: their values are checked by the meta-estimator's parameters (role, capabilities, fitted or not) in the
- * Python class's words, then cloned. */
-int64_t mojolearn_estimator_new_with_handles(const char *name, int64_t n, const char *const *keys,
-                                             const int64_t *kinds, const double *numbers, const int64_t *integers,
-                                             const char *const *texts, const double *const *tuples,
-                                             const int64_t *const *handles, int64_t *family, int64_t *state);
-/* ABI 14 (lane core-state, row 28): THE ONE-CALL CONSTRUCTION. As mojolearn_estimator_new_with_handles, then in the SAME
- * call the construction's ARRAY BLOCK (the block of mojolearn_member_call_named: n_arrays, array_keys, arrays, ranks,
- * shapes, array_dtypes) handed to every method the schema delivers it to (core member_construct_steps: CausalLM's
- * weights -> load_state_dict, an optimizer's params -> bind_params, a dict param's method), then, for a class that fits
- * on its data (core member_construct_fit: WaveletPacket(data), BatchFeed(batches)), that fit on x (rows x cols of
- * x_dtype; x NULL with the fit's arrays in the block). Any refusal frees the state and nothing is answered (*state 0). */
-int64_t mojolearn_estimator_new_with_block(const char *name, int64_t n, const char *const *keys, const int64_t *kinds,
-    const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples,
-    const int64_t *const *handles, int64_t n_arrays, const char *const *array_keys, const void *const *arrays,
-    const int64_t *ranks, const int64_t *const *shapes, const int64_t *array_dtypes, const void *x, int64_t rows,
-    int64_t cols, int64_t x_dtype, int64_t *family, int64_t *state);
-/* ABI 14 (lane core-params, row 33): a state made from another framework's model description (core/member_parsnip.mojo):
- * framework "parsnip" (tidymodels: model "logistic_reg", mode "classification", parsnip's main arguments by parsnip's
- * names and set_engine()'s by the estimator's). The estimator chosen and the arguments converted by the core.
- * *family, *state as mojolearn_estimator_new_named's. */
-int64_t mojolearn_estimator_new_framework(const char *framework, const char *model, const char *mode, int64_t n,
-                                          const char *const *keys, const int64_t *kinds, const double *numbers,
-                                          const int64_t *integers, const char *const *texts,
-                                          const double *const *tuples, const int64_t *const *handles,
-                                          int64_t *family, int64_t *state);
-/* ABI 14 (lane core-params, row 26): the method a call of `method` (its index in the estimator's methods) with these
- * keywords runs (core/member_call_forms.mojo member_call_flag_choice): a flag keyword set (GaussianProcessRegressor
- * .predict's return_std, RFE.get_support's indices) selects another method, answered in *chosen; none set: `method`.
- * Two flags set, or a flag whose method this library does not serve, refused in words. */
-int64_t mojolearn_estimator_method_for(int64_t state, int64_t method, int64_t n, const char *const *keys,
-                                       const int64_t *kinds, const double *numbers, const int64_t *integers,
-                                       const char *const *texts, const double *const *tuples,
-                                       const int64_t *const *handles, int64_t *chosen);
+@function mojolearn_estimator_new_with_handles
+@function mojolearn_estimator_new_with_block
+@function mojolearn_estimator_new_framework
+@function mojolearn_estimator_method_for
 
 /* One operation over a fitted state with the method's KEYWORDS and SEVERAL OUTPUTS (the form of kneighbors,
  * predict(return_std=True), sample, a forecaster's predict(h)). op, x, y, weights, flags and value as
