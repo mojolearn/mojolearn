@@ -568,7 +568,7 @@ def _param_words(p, d):
     return out
 
 
-def call_presence(f, values=None):
+def call_presence(f, values=None, bound=None):
     """THE PRESENCE OF EACH OUTPUT FOR ONE CALL: each visible output of function `f` (a schema function, as
     core/schema/functions/*.json states it) for a call that passes the case values `values` ({key, kind, integer |
     number | text}: tools/ops/conformance_cases.py's call form) and leaves every other setting at its default:
@@ -580,7 +580,8 @@ def call_presence(f, values=None):
     (`_param_words`) is present exactly when that int meets the condition (absent when it does not, entry_omits or
     not); one the entry decides (entry_omits, why "entry"), whose `when` reads an int a given value of no plain reading
     writes (why "given"), or an int no value states (a shape symbol's, a param this reading does not know; why
-    "unknown"), is None: not checked."""
+    "unknown"), is None: not checked. `bound` ({shape symbol: extent}, the call's arrays bind them): a `when` on a
+    shape symbol's int reads that extent (the schema's "dims" name the int each symbol is packed in)."""
     given = {}
     for v in values or []:
         if isinstance(v, dict) and isinstance(v.get("key"), str):
@@ -599,7 +600,8 @@ def call_presence(f, values=None):
         for index, value in _param_words(p, d).items():
             if index not in words:
                 words[index], owner[index] = value, p.get("name")
-    dims = {next(iter(d.values())) for d in (f.get("dims") or {}).values() if isinstance(d, dict) and len(d) == 1}
+    dim_of = {next(iter(d.values())): sym for sym, d in (f.get("dims") or {}).items()
+              if isinstance(d, dict) and len(d) == 1}
     out = {}
     for o in f.get("outputs") or []:
         if not isinstance(o, dict) or o.get("hidden"):
@@ -609,7 +611,7 @@ def call_presence(f, values=None):
         param = None
         if isinstance(when, dict):
             index = when.get("int", when.get("word"))
-            value = words.get(index) if index not in dims else None
+            value = words.get(index) if index not in dim_of else (bound or {}).get(dim_of[index])
             param = owner.get(index)
             if value is None:
                 present, why = None, ("given" if index in unread else "unknown")

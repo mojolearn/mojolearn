@@ -1510,7 +1510,8 @@ def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
             return [], [], "no outputs: the function answers none (its digest is the state it changes)"
         values, arrays = _function_call_inputs(lane)
         schema_f = schema_fns.get(path)
-        marks = _tool("gen_function_schema").call_presence(schema_f, values) if schema_f is not None else {}
+        bound = cc._bind({a.get("name"): a for a in f.get("arrays") or [] if isinstance(a, dict)}, arrays)
+        marks = _tool("gen_function_schema").call_presence(schema_f, values, bound) if schema_f is not None else {}
         expects, undecided = cc.function_call_expects(f, cc.function_presence(marks), arrays)
         return expects, undecided, "" if expects else "every output undecided (%s)" % ", ".join(sorted(set(undecided)))
     call = src.get("call")
