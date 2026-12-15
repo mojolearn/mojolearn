@@ -3369,8 +3369,12 @@ def _method_candidates(world, e, m, found):
     for recipe, (build, source) in [(r, s) for r in ((True,) if listed_recipe else (False, True)) for s in sources]:
         try:
             base, calls, state, kept = build(world, e, recipe)
-            if recipe and not kept and not listed_recipe:
-                continue  # (the recipe is the default construction itself: its default candidate is the case)
+            if recipe and not kept and not listed_recipe and out:
+                # (the recipe passes no setting: it is the default construction, whose candidate is made already)
+                continue
+            # (a recipe that passes no setting and whose default candidate could not be made, the Mamba and
+            # Transformer blocks: their required weights are given by the recipe's fill right after NEW, which
+            # `_required_construct` cannot see; nothing optional is passed, so it is a default construction)
             if m.get("op") == "FIT" and calls and calls[-1].get("method") == (state.fit or {}).get("name") \
                     and calls[-1].get("on", "$self") == state.name:
                 calls = calls[:-1]  # (a fit method is the call itself: the state is not fitted first)
