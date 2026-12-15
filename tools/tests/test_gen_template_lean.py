@@ -461,7 +461,13 @@ def test_verify_tables():
     assert 'def verifyOutcomeWords : Array String := #["matched", "differs"]' in text
     assert "structure VerifyRow where\n  lane : String\n  kind : String\n  outcome : String" in text
     assert "structure CoverageRow where\n  name : String\n  lane : Bool" in text
-    assert "def verify (tamper : Bool := false) : IO (Array VerifyRow) := do" in text
+    # one verify test by name (the manifest's verify_test; its lane by Runtime.verifyLane), none: every test
+    # (the manifest's verify_all)
+    test = m["verify_test"]
+    assert ("def verify (tamper : Bool := false) (%s : Option String := none) : IO (Array VerifyRow) := do" % test
+            in text)
+    assert "  let which ← match %s with" % test in text and "    | some name => Runtime.verifyLane name" in text
+    assert "    | none => pure (%d : Int64)" % m["verify_all"] in text
     assert "lane := lane.getD i 0 != 0" in text
 
 

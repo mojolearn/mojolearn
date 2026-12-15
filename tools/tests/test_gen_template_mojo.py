@@ -805,12 +805,23 @@ def test_verify_goes_through_the_c_entries():
     verify = {"tamper": 1, "outcomes": {"matched": 0, "differs": 1}, "kinds": {"estimator": 0, "function": 1},
               "report": [("lane", "text"), ("kind", "int"), ("outcome", "int")],
               "coverage": [("name", "text"), ("lane", "int")]}
+    # the verify test's argument name and the every-test lane word, as the manifest states them (plan.build_plans'
+    # "test" and "all")
+    facts = manifest_facts.facts()
+    verify.update({"test": facts["verify_test"], "all": facts["verify_all"]})
     text = mojo_template.verify_text(verify)
     # the C entries through the adapter's own extern declarations (mojo_api/capi_extern.mojo), the handshake first;
     # nothing imported from the core's sources
     assert "from mojo_api.capi_extern import mojolearn_verify_run, mojolearn_verify_coverage" in text
     assert "    capi_handshake()" in text and "from capi." not in text
-    assert "    capi_check(mojolearn_verify_run(VERIFY_ALL, VERIFY_TAMPER if tamper else 0, " in text
+    # every test (VERIFY_ALL, the manifest's verify_all) unless one is named: its lane by mojolearn_verify_find
+    assert "comptime VERIFY_ALL = %d" % facts["verify_all"] in text
+    assert ("def verify(tamper: Bool = False, %s: String = String(\"\")) raises -> List[VerifyRow]:"
+            % facts["verify_test"]) in text
+    assert ("    var lane = Int(VERIFY_ALL) if %s.byte_length() == 0 else _verify_lane(%s)"
+            % (facts["verify_test"], facts["verify_test"])) in text
+    assert "capi_check(mojolearn_verify_find(Int(name.unsafe_ptr()), Int(lane.unsafe_ptr())))" in text
+    assert "    capi_check(mojolearn_verify_run(lane, VERIFY_TAMPER if tamper else 0, " in text
     assert "    capi_check(mojolearn_verify_coverage(Int(made.unsafe_ptr())))" in text
     assert "result_free(handle)" in text
     assert "from core." not in text and "verify_run_report" not in text and "process_setup" not in text
