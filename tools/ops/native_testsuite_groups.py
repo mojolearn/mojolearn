@@ -934,6 +934,15 @@ _GROUP_RC = re.compile(r"^testsuite build group (\S+) rc=(\d+)", re.M)
 
 GIB_KB = 1048576
 
+#: THE CHECK COMPILES YIELD THE CPU TO THE LIBRARY (2026-12-15). Each check compile runs at this `nice` value. On the
+#: CPU box the library build (unit lib-cpu: one single-threaded compile per library unit) runs beside these compiles,
+#: and the library is the job's longest path: the linked checks, the adapters and every check that opens the built
+#: units wait for it. Box job cpc1c-0004 ran 29 library units beside 32 check compiles on 32 vCPUs (16 cores); its
+#: longest unit, nnrt, took real 1,206 s for 947 s of its own CPU (logs/lib-cpu.log), while every check compile ended
+#: before the library did (build-cpu 27:38, lib-cpu 29:47). A lower priority changes only who runs first when there are
+#: more compiles than cores: the box stays as busy, and no compile is held back while a core is free.
+CHECK_COMPILE_NICE = 10
+
 
 class LibraryClaim:
     """What a library build on this box still wants (module note LIBRARY FIRST), kept in $SCHED_HOME/claim/<its ledger
@@ -1099,8 +1108,9 @@ def cmd_compile(a) -> int:
             kind, ident, _, kb = unit
             text = ""
             try:
-                r = subprocess.run(["bash", "-c", 'compile_unit "$0" "$1"', kind, ident], stdin=subprocess.DEVNULL,
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                # at a lower CPU priority (CHECK_COMPILE_NICE): the library units beside these compiles go first
+                r = subprocess.run(["nice", "-n", str(CHECK_COMPILE_NICE), "bash", "-c", 'compile_unit "$0" "$1"', kind,
+                                    ident], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 text = r.stdout.decode(errors="replace")
             finally:
                 failed = (kind == "group" and not a.no_regroup and bool(groups.get(ident))
