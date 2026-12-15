@@ -1886,8 +1886,15 @@ def _output_expect(o, dims, function=True):
     answered under other names: a function's split parts, list items or container items as its first part "<name>.0"
     (core/function_call.mojo `_nest_outputs` / `_contain_outputs`, the names nested_expect gives); fields named by the
     data's keys, a sparse output's parts, or a method's nested output: the UNDECIDED word."""
-    if o.get("fields_by_key"):
+    if o.get("fields_by_key") or o.get("named"):
+        # (w313: a "named" output, a state_dict's or parameters' arrays, is answered as one field per name, "weight",
+        # "bias", "lin.weight": never a field of its own name (25 cases: "no output parameters / state / params"))
         return "keys"
+    if not function and (o.get("positions") or str(o.get("name", "")).endswith("_ends")):
+        # (w313: a splitter's folds: KFold names them train / test, PredefinedSplit, StratifiedShuffleSplit and
+        # LeavePOut.split_window answer them nested by fold, "0.0", "0.1", ...: the layout is the class's, its schema
+        # declares one; open for its own task)
+        return "form"
     if o.get("sparse"):
         return "sparse"
     if any(o.get(k) for k in NESTED_OUTPUT_KEYS):
@@ -1904,7 +1911,10 @@ def _output_expect(o, dims, function=True):
         x["answered"] = True
         return x
     dtype = o.get("dtype")
-    if kind in ("array", "data", None) and "text" not in o and "dtype_follows" not in o and dtype in DTYPES:
+    # (w313: an "entry" / "as_item" output's dtype is the entry's to decide (mcrisk.value_at_risk answers its
+    # input's float64), as the section note says: no dtype then)
+    if kind in ("array", "data", None) and "text" not in o and "dtype_follows" not in o and dtype in DTYPES \
+            and not o.get("entry") and not o.get("as_item"):
         x["dtype"] = dtype
     rank = o.get("rank")
     if isinstance(rank, list) and len(rank) == 2 and rank[0] == rank[1]:
@@ -2627,7 +2637,14 @@ def _data_param(p):
     """Is construction param `p` data the model is made of, not a setting: required, or the file it reads its
     vocabulary or table from (a path param: a tokenizer's ranks_file)?"""
     name = str(p.get("name", "")) if isinstance(p, dict) else ""
-    return isinstance(p, dict) and bool(p.get("required") or p.get("path") or name.endswith(("_file", "_path")))
+    # (w313: input_shape is the layout of the rows the layer reads, (C, H, W), not a setting: without it the pooling
+    # and batch-norm layers refused the fixture's rows, "row input needs input_shape=(C, H, W)")
+    return isinstance(p, dict) and bool(p.get("required") or p.get("path") or name.endswith(("_file", "_path"))
+                                        or name in DATA_CONSTRUCT_PARAMS)
+
+
+#: construction params that describe the data, not a setting (w313)
+DATA_CONSTRUCT_PARAMS = ("input_shape",)
 
 
 def _non_default(world, cls, construct):
@@ -3494,6 +3511,8 @@ def _method_candidates(world, e, m, found):
         dims = _bind(specs, call.get("arrays"))
         labels = state.fixture["y_codes"] if state.codes and state.fixture else None
         call["expect"], undecided, numeric = _method_expects(m, call, dims, labels)
+        if _is_wrapper(e):
+            call["expect"] = _without_dtype(call["expect"])
         if call.get("on") == "$self":
             call.pop("on")
         raw = dict(base, calls=calls + [call], column="gpu" if (world.e_records.get(e["name"]) or {}).get(
@@ -3521,6 +3540,30 @@ def _method_candidates(world, e, m, found):
         except _NoCase as err:
             reasons.append(err)
     return out, [r for r in reasons if r.words not in ("no generic case", "no verify form")]
+
+
+#: the params that hold a wrapper's inner models (beside a param of estimator kind)
+WRAPPER_PARAMS = ("estimator", "estimators", "base_estimator", "steps", "transformer_list", "regressor",
+                  "classifier", "final_estimator")
+
+
+def _is_wrapper(e):
+    """Does estimator `e` hold other models (a search, a pipeline, a union, a stack, a multi-output or target
+    wrapper)? Its answers' dtype is its inner model's (w313: GridSearchCV.predict, Pipeline.predict, FeatureUnion's
+    transform answered float32 or float64 as the inner model does, against the schema's one dtype, 13 cases)."""
+    return any(isinstance(p, dict) and (_takes_state(p) or p.get("name") in WRAPPER_PARAMS)
+               for p in e.get("params") or [])
+
+
+def _without_dtype(expects):
+    """The expectations with no dtype (an output answered at least by name)."""
+    out = []
+    for x in expects:
+        x = {k: v for k, v in x.items() if k != "dtype"}
+        if len(x) == 1:
+            x["answered"] = True
+        out.append(x)
+    return out
 
 
 def _verify_call_at_defaults(vc, m):
@@ -3580,6 +3623,8 @@ def _method_from_member(world, e, m, found):
             break
     dims = _bind(specs, call.get("arrays"))
     expects, undecided, numeric = _method_expects(m, call, dims)
+    if _is_wrapper(e):
+        expects = _without_dtype(expects)
     call["expect"] = expects + copy.deepcopy(carried)
     raw = {"calls": calls, "column": "any",
            "fixture": "default settings of %s.%s: the inputs of %s up to the call, the state made with its required "

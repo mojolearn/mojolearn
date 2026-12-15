@@ -65,6 +65,9 @@
   "ColumnTransformer.get_feature_names_out": "as ColumnTransformer.fit: its transformers are estimators inside a nested value, which the member case form has no word for"
  },
  "recipe": {
+  "SmallByteLanguageModelTrainer": "its required parameters are a model laid out at the recipe's sizes (its d_model, layers and context, settings): at the default sizes the same parameters are refused ('Byte-LM parameters has an unexpected shape', the first replay); no parameters exist without sizes",
+  "LanguageModelTrainer": "as SmallByteLanguageModelTrainer's: its required parameters are laid out at the recipe's sizes ('Byte-LM parameters has an unexpected shape' at the defaults)",
+  "LanguageModelInference": "as SmallByteLanguageModelTrainer's: its required parameters are laid out at the recipe's sizes ('parameters has an unexpected shape' at the defaults)",
   "HalvingGridSearchCV": "its default min_resources 'smallest' is 2 x n_splits (5) x n_classes (2) = 20 samples, above the fixture's 12, which scikit-learn's halving search refuses in the same words (min_resources_=20 is greater than max_resources_=12); the recipe's cv keeps it within 12",
   "HalvingRandomSearchCV": "as HalvingGridSearchCV's: the default min_resources 20 exceeds the fixture's 12 rows (scikit-learn's refusal); the recipe's cv keeps it within 12",
   "TSNE": "its default perplexity 30 is not below the fixture's 12 rows, which scikit-learn's TSNE refuses (the recipe: perplexity 3)",
