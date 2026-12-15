@@ -928,7 +928,7 @@ MEMBER_CARRIED_KEYS = {"of", "column", "tolerance", "rtol", "abs", "note", "posi
 #: the lane's own setup, which no member case states)
 JOIN_SETUP_KEYS = ("makes", "refs", "refs_call", "grid", "calls", "calls_first", "peer", "files", "fit_block",
                    "partial_fits", "fit_partial", "sample_weight", "set_params", "fit_source", "fit_output", "shards",
-                   "resident", "expect_refusal", "skip_fields", "before_fit", "params", "arrays", "same_as")
+                   "resident", "expect_refusal", "skip_fields", "before_fit", "params", "arrays")
 #: a fixture a join reads: its X (rows x cols float32), y and class codes; any other key (a text fixture's bytes, a
 #: sequence's steps) is a form no member case states here
 JOIN_FIXTURE_KEYS = {"rows", "cols", "x", "y", "y_codes", "classes"}
@@ -1067,12 +1067,14 @@ def _inputs_of(method):
 def _lane_join_form(lane, fixtures, by_class):
     """(form, why): what a lane's run hands its estimator, in the member cases' words, or (None, the reason no case
     can be the lane's call). form: construct (`_keys_of`), fit_keywords, the fit's X / y arrays as the core gives
-    them (core/verify_run.mojo `_fixture_fit`, a generic case's y rule `_case_y`), the call's method, input and
-    keywords."""
+    them (core/verify_run.mojo `_fixture_fit`: y by `_y_as_codes`), the call's method, input and keywords. A lane of
+    the estimator's own name (its conformance case's form, `_case_y`) gives y as codes where the fit's schema says
+    codes; any other (a core/schema/verify_lanes.json lane, `_fixture_y_codes`) also where the estimator is a
+    classifier, and never for a non-classifier ensemble."""
     src = lane.get("src") or {}
     call = src.get("call")
-    if lane["kind"] != 0 or not lane.get("own"):
-        return None, "a lane of core/schema/verify_lanes.json (its own setup and y rule)"
+    if lane["kind"] != 0:
+        return None, "a function lane"
     if not call:
         return None, "its digest is the fitted state: no call output to judge"
     if call.get("then_digest"):
@@ -1081,14 +1083,15 @@ def _lane_join_form(lane, fixtures, by_class):
     if setup:
         return None, "its own setup (%s)" % ", ".join(setup)
     fits = src.get("fit_method", "fit")
-    if src.get("estimator", lane["name"]) != lane["name"] or fits not in ("fit", "") or \
-            src.get("fit_form", "xy") != "xy":
-        return None, "its own fit form (estimator, fit method or fit form)"
+    estimator = src.get("estimator", lane["name"])
+    case_y = estimator == lane["name"]  # (`_case_y`: no lane.estimator, and no makes, refs or grid: excluded above)
+    if fits not in ("fit", "") or src.get("fit_form", "xy") != "xy":
+        return None, "its own fit form (fit method or fit form)"
     name = src.get("fixture", "shared")
     fx = fixtures.get(name) or {}
     if name == "series_times" or set(fx) - JOIN_FIXTURE_KEYS or not isinstance(fx.get("x"), list):
         return None, "its fixture %s is a form no member case states here" % name
-    e = by_class.get(lane["name"]) or {}
+    e = by_class.get(estimator) or {}
     methods = {m.get("name"): m for m in e.get("methods") or []}
     # (fit_method "": a state the lane calls unfitted, a layer's forward: the case's first call is the lane's call)
     fit = _inputs_of(methods.get("fit")) if fits else {}
@@ -1109,6 +1112,10 @@ def _lane_join_form(lane, fixtures, by_class):
             "classes": fx.get("classes"), "fits": bool(fits)}
     if "y" in fit:
         form["codes"] = bool(fit["y"].get("class_codes"))
+        if not case_y:
+            # (`_fixture_y_codes`: a classifier takes the codes; a non-classifier ensemble the float y)
+            classifier = e.get("role") == "classifier"
+            form["codes"] = (form["codes"] or classifier) and (classifier or e.get("family") != "ENSEMBLE")
         form["y"] = fx.get("y_codes") if form["codes"] else fx.get("y")
         if not isinstance(form["y"], list):
             return None, "its fixture has no y for its fit"
@@ -1210,7 +1217,7 @@ def member_join(lane, cases, fixtures, by_class):
         return [], [], 0, left, ("%d member cases are its call, and state only checks the core does not judge (%s)"
                                  % (uncarried, "; ".join(sorted(set(left))) or "none"))
     if not cases:
-        return [], [], 0, [], "no member case of %s" % lane["name"]
+        return [], [], 0, [], "no member case of %s" % ((lane.get("src") or {}).get("estimator") or lane["name"])
     if data_only:
         return [], [], 0, [], ("%d member cases call %s as it does on other data: the expectation must be re-derived "
                                "for its fixture (data only)" % (data_only, form["method"]))
@@ -1233,13 +1240,14 @@ def join_member_cases(lanes, conformance, manifest):
     for lane in lanes:
         if lane["kind"] != 0:
             continue
-        lines, joined, carried, left, why = member_join(lane, by_estimator.get(lane["name"], []), fixtures, by_class)
+        estimator = (lane.get("src") or {}).get("estimator") or lane["name"]
+        cases = by_estimator.get(estimator, [])
+        lines, joined, carried, left, why = member_join(lane, cases, fixtures, by_class)
         lane["joined"], lane["carried"], lane["left"], lane["join_why"] = joined, carried, left, why
         if lines:
             lane["lines"] = lane["lines"] + lines
-            lane["expect_source"] = "; ".join(
-                c.get("fixture", "") for c in by_estimator.get(lane["name"], [])
-                if "%s.%s" % (c.get("lane"), c.get("name")) in joined)
+            lane["expect_source"] = "; ".join(c.get("fixture", "") for c in cases
+                                              if "%s.%s" % (c.get("lane"), c.get("name")) in joined)
 
 
 # ---- function lanes
@@ -2690,8 +2698,7 @@ _VALUE_FORMS = EXPECT_VALUES | EXPECT_LEADING | EXPECT_TEXT | EXPECT_CONTAINS
 _PROPERTY_FORMS = EXPECT_RANGE | EXPECT_ROWS_SUM | EXPECT_IN_SET
 #: the reasons an estimator lane carries no member case's expectation (`member_join`), by their first words, as the
 #: listing counts them
-_JOIN_KINDS = (("a lane of core/schema/verify_lanes.json", "verify_lanes lane"),
-               ("its digest is the fitted state", "fitted-state digest"),
+_JOIN_KINDS = (("its digest is the fitted state", "fitted-state digest"),
                ("its digest is a make", "a make's digest"), ("its own setup", "own setup"),
                ("its own fit form", "own fit form"), ("its fixture", "fixture form"),
                ("its fit takes no plain", "fit form"), ("a construct value or keyword", "value kinds"),
