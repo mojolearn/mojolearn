@@ -18,17 +18,26 @@ CRAN or set up on R-universe: both wait for Andrew's word.
   selector (`libmojolearn_select`, `adapters/select/mojolearn_select.c`: an explicit `MOJOLEARN_LIB_NAME`, else the
   GPU library of a device that is present, else the CPU library), then the chosen library, all with `dyn.load`.
   `getNativeSymbolInfo` finds the address of each core function the C file calls, and `ml_bind` stores them once in
-  the C file's table. The C API version and the schema hash are then checked (`ml_abi_check`); a library of another
-  version is not used and the reason is kept.
+  the C file's table, which checks the library's C API version and schema hash once, there (a library of another
+  version is not bound: the table goes back to its stand-ins and the reason is kept); `ml_abi_check` then compares
+  the schema hash the R wrappers were generated from.
+- The libraries are opened with `dyn.load`'s defaults (`local = TRUE`, `now = TRUE`), the flags every adapter uses,
+  and never unloaded (no `.onUnload`): the Mojo runtime keeps worker threads in its library, and a model's finalizer
+  calls the core at the next garbage collection.
 - `src/mojolearn_glue.c` and `src/mojolearn_core_api.h` are generated (`tools/ops/gen_adapters.py --lang r`,
   `tools/ops/adapter_templates/r_glue.py` and `r_glue.c.in`): the header holds the core header's constants and types,
   with no function declaration; the glue calls every core function through a pointer of the table (a macro per
   function, so the template's calls stay written as calls). Until `ml_bind` sets them, each pointer is a stand-in
   that returns "refused" and gives the sentence `R/library.R` set. The cost is the same as a call into a linked
   library (an indirect call through one pointer; the addresses are looked up once, at load).
-- Threads: under `R CMD check` (`_R_CHECK_LIMIT_CORES_`, which `--as-cran` sets) the package sets
-  `MOJOLEARN_CPU_THREADS=2` before it opens the library, unless the user set it. The core reads it once per process
-  (`src/core/host_predict_threads.mojo`): no split of the host's work runs on more than two threads.
+- Threads: under `R CMD check` (`_R_CHECK_LIMIT_CORES_`, which `--as-cran` sets, or `_R_CHECK_PACKAGE_NAME_`, which
+  every `R CMD check` sets) the package sets `MOJOLEARN_CPU_THREADS=2` before it opens the library, unless the user
+  set it. The core reads it once per process (`src/core/host_predict_threads.mojo`) and every host split goes through
+  `src/core/host_parallel.mojo`, which caps it: no split of the host's work runs on more than two threads. What it
+  does not hold: the Mojo runtime's own worker pool (sized by the runtime, not by this variable) exists once the
+  runtime starts; its threads stay parked unless a split hands them work, so at most two work at once. The first
+  check with the library installed shows it: R CMD check's "examples with CPU (user + system) or elapsed time"
+  report must show CPU time at most about twice the elapsed time.
 - `R/native_archives.R` is the package's record of the release's archives: the file and SHA-256 of each platform's
   core archive (`linux-x86_64`, `macos-arm64`) and of the GPU archives (`nvidia-linux-x86_64`, `amd-linux-x86_64`),
   and where they are downloaded from. It is empty in a development checkout (`install_mojolearn()` then says to use
@@ -59,7 +68,8 @@ CRAN or set up on R-universe: both wait for Andrew's word.
    path before the record is committed.
 2. The install check (`tools/ops/install_checks.sh`, unit `r`, in the Linux release build) builds the tarball
    (`R CMD build`), runs `R CMD check --as-cran` on it with no library and no network
-   (`_R_CHECK_CRAN_INCOMING_REMOTE_=false`, `--no-manual`, Suggests not forced), requires zero ERROR and zero
+   (`_R_CHECK_CRAN_INCOMING_REMOTE_=false`, `_R_CHECK_SYSTEM_CLOCK_=false`, `_R_CHECK_FUTURE_FILE_TIMESTAMPS_=false`,
+   `--no-manual`, Suggests not forced), requires zero ERROR and zero
    WARNING and prints every NOTE (the whole log: `logs/r-00check.log`), then installs the tarball with no
    `MOJOLEARN_*` variable and runs `r/install_check/install_check.R`: `install_mojolearn(from = file://<archives>)`
    into a fresh user data directory (SHA-256 checked), one fit and one predict.
@@ -86,12 +96,12 @@ CRAN or set up on R-universe: both wait for Andrew's word.
 
 | question | answer |
 |---|---|
-| "Only as a last resort and with the agreement of the CRAN team should a package download pre-compiled software." Why does `install_mojolearn()` download a library? | The library is compiled Mojo; R's toolchain cannot build it, and it is far over 10 MB. Nothing is downloaded at installation or at load. The download is one explicit function the user calls; it asks first in an interactive session, takes the fixed version equal to the package's, over https, checks the SHA-256 recorded in the package, and writes only under `tools::R_user_dir("mojolearn", "data")`, keeping one version; `uninstall_mojolearn()` removes it. This is the design of torch (`install_torch()`) and tensorflow. We ask for the team's agreement in the comments. |
+| "Only as a last resort and with the agreement of the CRAN team should a package download pre-compiled software." Why does `install_mojolearn()` download a library? | The library is compiled Mojo; R's toolchain cannot build it, and it is far over 10 MB. Nothing is downloaded at installation or at load. The download is one explicit function the user calls; it asks first (in a non-interactive session it refuses unless called with `ask = FALSE`), takes the fixed version equal to the package's, over https, checks the SHA-256 recorded in the package before unpacking, refuses an archive member with an absolute path or a `..` part, and writes only under `tools::R_user_dir("mojolearn", "data")`, keeping one version; `uninstall_mojolearn()` removes it. This is the design of torch (`install_torch()`) and tensorflow. We ask for the team's agreement in the comments. |
 | Examples are wrapped in `if (mojolearn_available())`. | They need the library, which CRAN's machines do not have; examples that need nothing (the arguments of each function, the module listings) run unconditionally. Where the library is installed they all run. |
 | The package does nothing on CRAN's machines. | It installs, loads, documents and checks; its R code and C file are exercised up to the library boundary (the load-time search, the refusal). The library is checked by the release's own tests on Linux and macOS, NVIDIA and AMD. |
 | Windows. | The package installs and loads on Windows; `mojolearn_available()` is FALSE and every model function says that the library is built for Linux x86-64 and macOS arm64 only. |
-| Writing to the user's home. | Only `install_mojolearn()` writes, only into `tools::R_user_dir("mojolearn", "data")`, after asking in an interactive session; it removes the libraries of other versions; examples and tests write nothing. |
-| Threads. | Under `R CMD check` the library is held to two threads (`MOJOLEARN_CPU_THREADS=2`). |
+| Writing to the user's home. | Only `install_mojolearn()` writes, only into `tools::R_user_dir("mojolearn", "data")`, after asking (or with an explicit `ask = FALSE`); it removes the libraries of other versions; examples and tests write nothing. |
+| Threads. | Under `R CMD check` the library is held to two working threads (`MOJOLEARN_CPU_THREADS=2`; every host split obeys it). |
 | Package size, installed size NOTE. | About 1,276 help pages (one per estimator and function, generated from the library's schema); see `cran-comments.md` for the measured sizes. |
 
 ## R-universe (an additional channel; nothing is set up yet)
