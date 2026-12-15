@@ -50,7 +50,7 @@ package mojolearn
 /*
 #if defined(__has_include)
 #if !__has_include("mojolearn_core.h")
-#error "mojolearn: mojolearn_core.h was not found. Set CGO_CFLAGS to -I$MOJOLEARN_CAPI_DIR and CGO_LDFLAGS as README.md says (or source mojolearn_env.sh)."
+#error "mojolearn: mojolearn_core.h was not found in the MOJOLEARN_* directories (mojolearn_env.sh), in the Homebrew formula (brew install mojolearn/tap/mojolearn) or in /opt/mojolearn (the release's native archive unpacked there). README.md says how (runtime_library.go)."
 #endif
 #endif
 #include <stdlib.h>
