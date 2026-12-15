@@ -12,7 +12,7 @@ STATE (Care: compiled into a second binary): this unit holds none of its own. Th
 contexts, the device-work lock, the TSQR tables' API records and every other process value live in named SharedSlots
 (core/shared_slot.mojo: one value per name in the process), so this unit's code and a family unit's leaf code (for
 example x_decomp/pool_slot.mojo `pool_buffer` in decomposition/impl/pca_owner.mojo) read the same values."""
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_unit_hello, split_unit_fail, split_not_here, split_code_of,

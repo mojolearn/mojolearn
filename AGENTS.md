@@ -1234,6 +1234,11 @@ them for you.
 - A struct field never holds a pointer with AnyOrigin (`List[Pointer[T, MutAnyOrigin]]`, a `MutPointer` field)
   (2026-11-19). The build fails with "struct fields cannot expose AnyOrigin in their type". Hold the owning buffer or
   view, or the address as an `Int`, and build the pointer in a local `var` at the launch site.
+- An `import` sits at module scope or directly in a function body (also directly under that function's
+  `comptime if`), never nested deeper: inside an `if`, `elif`, `else` or a loop the parser refuses it with
+  "'import' statements must be at module or function scope" and stops reading the file (2026-12-15:
+  `src/capi/split/unit_nntrain.mojo` failed to parse on CPU job cpc1-0002). Hoist the import to the function's top
+  or to the module.
 - Code behind an opt-in define is still parsed and type-checked in the default build. An arm's compile error breaks
   every build, so an arm is written to the same standard as default code and merged only with its lane's reading of
   every launch it adds (2026-11-19: five errors in three compile rounds, all in default-off arms).
