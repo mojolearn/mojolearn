@@ -25,18 +25,24 @@
 //
 // cgo cannot run a command or read a variable in a #cgo line, so a Homebrew at another prefix is reached through
 // mojolearn_env.sh. A directory that does not exist costs nothing at run time; on macOS the linker prints a warning
-// for the one of the two -L directories that is absent.
+// for the one of the two -L directories that is absent (GNU ld and lld on Linux print nothing).
+//
+// ONLY THE PLATFORMS THE LIBRARY IS BUILT FOR: the release's native archives and the formula exist for macOS on Apple
+// silicon (darwin/arm64, Homebrew's prefix /opt/homebrew) and Linux on x86-64 (linux/amd64, Homebrew's prefix
+// /home/linuxbrew/.linuxbrew) only (tools/ops/capi_wheel.py PLATFORM_TAG), so every line below names its GOOS,GOARCH
+// and nothing is linked elsewhere. On any other platform the header check in runtime.go stops the build with one
+// sentence saying so, and without cgo cgo_required.go does.
 //
 // Cost (Care): none per call; these are build flags.
 
 package mojolearn
 
 /*
-#cgo darwin CFLAGS: -I/opt/homebrew/opt/mojolearn/include
-#cgo linux CFLAGS: -I/home/linuxbrew/.linuxbrew/opt/mojolearn/include
-#cgo CFLAGS: -I/opt/mojolearn/include
-#cgo darwin LDFLAGS: -L/opt/homebrew/opt/mojolearn/lib -Wl,-rpath,/opt/homebrew/opt/mojolearn/lib
-#cgo linux LDFLAGS: -L/home/linuxbrew/.linuxbrew/opt/mojolearn/lib -Wl,-rpath,/home/linuxbrew/.linuxbrew/opt/mojolearn/lib
-#cgo LDFLAGS: -L/opt/mojolearn/lib -Wl,-rpath,/opt/mojolearn/lib -lmojolearn_core
+#cgo darwin,arm64 CFLAGS: -I/opt/homebrew/opt/mojolearn/include -I/opt/mojolearn/include
+#cgo darwin,arm64 LDFLAGS: -L/opt/homebrew/opt/mojolearn/lib -Wl,-rpath,/opt/homebrew/opt/mojolearn/lib
+#cgo darwin,arm64 LDFLAGS: -L/opt/mojolearn/lib -Wl,-rpath,/opt/mojolearn/lib -lmojolearn_core
+#cgo linux,amd64 CFLAGS: -I/home/linuxbrew/.linuxbrew/opt/mojolearn/include -I/opt/mojolearn/include
+#cgo linux,amd64 LDFLAGS: -L/home/linuxbrew/.linuxbrew/opt/mojolearn/lib -Wl,-rpath,/home/linuxbrew/.linuxbrew/opt/mojolearn/lib
+#cgo linux,amd64 LDFLAGS: -L/opt/mojolearn/lib -Wl,-rpath,/opt/mojolearn/lib -lmojolearn_core
 */
 import "C"
