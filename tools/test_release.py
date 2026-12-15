@@ -465,9 +465,12 @@ def test_the_crates_need_the_flag_the_token_and_the_pypi_publication(tmp_path, m
 
 def test_a_crates_run_resumes_and_takes_a_version_crates_io_already_has(tmp_path, monkeypatch):
     r = _crates_ready(tmp_path, monkeypatch)
+    # the index lists mojolearn-sys only (mojolearn's failed upload never reached crates.io)
+    r.crates_index_lists = lambda crate, v: r.calls.append(("index", crate, v)) or crate == "mojolearn-sys"
     # mojolearn-sys was uploaded by a run that stopped before recording it: cargo says so, and it is recorded
     r.answers["mojolearn-sys"] = (101, "error: crate mojolearn-sys@0.9.2 already exists on crates.io index\n")
-    r.answers["mojolearn"] = (101, "error: failed to publish: network\n")
+    # an "already exists" that is not crates.io's (a file) is a failure like any other
+    r.answers["mojolearn"] = (101, "error: failed to publish: target/package/tmp: File exists (already exists)\n")
     with pytest.raises(RC.Failed, match="cargo publish -p mojolearn failed"):
         r.step_crates()
     assert r.state["crates"]["published"] == ["mojolearn-sys"]
@@ -475,6 +478,15 @@ def test_a_crates_run_resumes_and_takes_a_version_crates_io_already_has(tmp_path
     r.answers.pop("mojolearn")
     r.step_crates()
     assert [c[3] for c in r.calls if c[0] == "cargo"] == ["mojolearn"]
+    assert r.state["crates"]["published"] == list(RC.CRATES)
+
+
+def test_a_crates_upload_whose_answer_was_lost_is_published_when_the_index_lists_it(tmp_path, monkeypatch):
+    r = _crates_ready(tmp_path, monkeypatch)
+    # cargo lost the connection after crates.io took the upload: the index lists the version, so it is recorded
+    r.answers["mojolearn-sys"] = (101, "error: failed to publish to registry at https://crates.io: timed out\n")
+    r.step_crates()
+    assert ("index", "mojolearn-sys", "0.9.2") in r.calls
     assert r.state["crates"]["published"] == list(RC.CRATES)
 
 

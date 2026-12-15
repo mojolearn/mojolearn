@@ -1167,7 +1167,12 @@ class Release:
                 log = self.rel / "logs" / ("crates-%s.log" % crate)
                 rc = run(["cargo", "publish", "-p", crate, "--no-verify"], log, check=False, cwd=tree / "rust")
                 text = log.read_text(errors="replace")
-                if rc != 0 and not ("already exists" in text or "already uploaded" in text):
+                # a failed publish of a version crates.io already has (an earlier upload whose record was lost, or an
+                # upload that went through before the connection failed) is published: cargo's or crates.io's own words
+                # for it ("crate <name>@<v> already exists on crates.io index", "... is already uploaded"), else the
+                # index itself. Any other failure (a refused manifest, a network error before the upload) stops here
+                if rc != 0 and not ("already exists on crates.io" in text or "is already uploaded" in text
+                                    or self.crates_index_lists(crate, version)):
                     raise Failed("cargo publish -p %s failed (rc %d, %s): %s" % (
                         crate, rc, log, " | ".join(text.splitlines()[-5:])))
                 self.state["crates"] = {"version": self.version, "cargo_version": version,
