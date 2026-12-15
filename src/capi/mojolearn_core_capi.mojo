@@ -2410,6 +2410,74 @@ def _state_outputs(entry: MemberStatePtr, handle: Int, operation: Int, query: In
     _ = member_state_outputs(entry, handle, method, call, keys, values, n_dst, dsts, kept)
 
 
+#| /* One operation over a fitted state with the method's KEYWORDS and SEVERAL OUTPUTS (the form of kneighbors,
+#|  * predict(return_std=True), sample, a forecaster's predict(h)). op, x, y, weights, flags and value as
+#|  * mojolearn_member_call (NEW, FREE, OUTPUTS, EXPORT and IMPORT are refused here; PARTIAL_FIT is one step with its
+#|  * keywords, ESTIMATOR / TREE / BYTES values through handles, with no query, no dst and no array block). ABI 10: op
+#|  * MOJOLEARN_OP_FIT runs a FIT METHOD WHOSE OUTPUTS ARE A RESULT (RandomTreesEmbedding's fit_transform: its width is
+#|  * known only after the fit): the flags' query field is the method's *fit_output (mojolearn_estimator_method), no dst,
+#|  * result may NOT be NULL; a plain fit (query 0), with or without KEYWORDS (ESTIMATOR values through handles) or its
+#|  * keyword arrays (n_arrays > 0), is taken here with result NULL (lane behind-c-a, E1: ONE CALL ENTRY: every fit, partial
+#|  * step and call an adapter makes is this call; mojolearn_member_fit and mojolearn_member_call stay for C callers). A
+#|  * fit's TEXT y is its labels (y_rows x 1; n x c TEXT columns only for a y taken as given), a whole fit and a fit output
+#|  * written into its dsts answer MOJOLEARN_NOTICED as mojolearn_member_fit does, and MOJOLEARN_CALL_CHECK_DST is taken as
+#|  * mojolearn_member_call takes it. ANY fit_output (fit_transform, fit_predict) asked here with n_dst 0
+#|  * and result not NULL is sized, allocated and kept by the core as the RESULT field named as the method's output (ABI
+#|  * 11's rule for a fit); mojolearn_member_output_form answers a fit output whose width only its fit decides
+#|  * (OneHotEncoder's categories, a binarizer's classes; a forecaster's forecast(y, h), sized by h and the fitted series)
+#|  * as MOJOLEARN_CALL_FORM_RESULT, rank 0, cols 0, dtype -1; the core fits ONCE (the fit holds its own output, or its
+#|  * operation runs on the fitted state): ask it
+#|  * this way. A TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows x 1) is
+#|  * SCORE's or TRANSFORM's (a label transformer, a splitter). The keywords:
+#|  * n_keywords values (kinds, numbers, integers, texts, tuples, handles as mojolearn_estimator_new_with_handles) named by
+#|  * keywords[i], or, with keywords NULL, the method's parameters in their documented order (the first n_keywords of
+#|  * them, the rest at their defaults). A method without X (sample, log_marginal_likelihood) takes x NULL. The array
+#|  * block (n_arrays, array_keys, arrays, ranks, shapes, array_dtypes) is read by the neural surface's methods: n_arrays
+#|  * must be 0 for every other method. The outputs: n_dst 0, 1 or 2 buffers (dsts[0] the method's first output,
+#|  * dsts[1] its second, as mojolearn_estimator_method_output describes them), each of dst_ranks[k] 0, 1 or 2 with
+#|  * dst_shapes[k] its extents and dst_dtypes[k] its dtype and layout ("DTYPES"). A method whose outputs are known only
+#|  * after the call (radius_neighbors) keeps them in a RESULT: *result receives its handle (0 when the method keeps
+#|  * none; read it with mojolearn_result_get, free it with mojolearn_result_free).
+#|  * ABI 11 (decision (m); audit-a3-rust SHARED NEED 4): with n_dst 0 and result NOT NULL, a method of ROWS outputs (one
+#|  * or several, sized by a keyword such as kneighbors' n_neighbors or sample's n_samples, or without X such as a
+#|  * forecaster's predict(h), PLS transform with y, get_covariance) keeps EVERY output in the RESULT under its
+#|  * mojolearn_estimator_method_output name, sized and allocated by the core during the call (as mojolearn_function_call
+#|  * keeps an output whose dst is NULL): no adapter sizes them. A SCORE whose method answers in a RESULT (a splitter's
+#|  * get_n_splits) may pass value NULL. get_feature_names_out is op MOJOLEARN_OP_NAMES, n_dst 0, result NOT NULL.
+#|  * AN OUTPUT THAT EXISTS FOR SOME CALLS ONLY (the manifest's "when" on a method output: kneighbors' and
+#|  * radius_neighbors' distances under return_distance=False; an empty "absent_when_empty" output) is not in the
+#|  * RESULT, and the RESULT's uint8 form field "@present" (one byte per output in mojolearn_estimator_method_output's
+#|  * order, 1 exists / 0 absent; present only when one is absent) says so, as a function's RESULT says it
+#|  * (mojolearn_function_call): every adapter reads the output as absent there. A dst given for such an output
+#|  * (mojolearn_member_call's dst, or second) is left UNTOUCHED, not written, as mojolearn_function_call leaves a dst
+#|  * for an output absent for its values; a result asked then holds only "@present" with that output's byte 0.
+#|  * ABI 14 (the move lanes): the core shapes the call first, so no adapter does: a method's "settings" param (SCVI
+#|  * .set_state's init_params) is set on the state before the call; a block keyword's flag / count params are derived from
+#|  * the NAMED array block; a TREE of torch's param groups becomes ParamGroup states (freed after the call); keyword "Y"
+#|  * (an input alias) is y when y is not given; a call of a method with a `<name>_tensor` sibling, given no X and a
+#|  * keyword only the sibling takes, runs the sibling; the reserved TEXTS keyword "feature_names_in" (the caller's column
+#|  * names, the old Python package's convention: kept whole, a later call's names must equal them in order, else
+#|  * Python's ValueError; the two UserWarnings through MOJOLEARN_CALL_NOTICES) or "feature_names_by_name" (R's: kept when
+#|  * distinct, a later call's X matched BY NAME and reordered, R's words; lane wire6) is kept by a fit with its
+#|  * convention, saved in the state blob; a FIT's given y is routed as
+#|  * MOJOLEARN_CLASSES_GIVEN; a fit output of class codes on TEXT labels (fit_predict) with n_dst 0 and result answers the
+#|  * labels themselves; x / y / weights may be strided descriptors (MOJOLEARN_LAYOUT_STRIDED).
+#|  * A RAGGED method (its X a list of items: texts / byte strings, id sequences) takes its items as the array block, one
+#|  * entry named "X" per item (the core joins them; y their lengths is the core's). An EMPTY item list is sent as no X
+#|  * and n_arrays 0: the core takes it as the X of zero items (lane thin5-core) and the method answers or refuses zero
+#|  * items in its own words. */
+#| int64_t mojolearn_member_call_named(int64_t family, int64_t state, int64_t op,
+#|                                     const void *x, int64_t rows, int64_t cols, int64_t x_dtype,
+#|                                     const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype,
+#|                                     const void *weights, int64_t weights_len, int64_t weights_dtype,
+#|                                     int64_t n_keywords, const char *const *keywords, const int64_t *kinds,
+#|                                     const double *numbers, const int64_t *integers, const char *const *texts,
+#|                                     const double *const *tuples, const int64_t *const *handles,
+#|                                     int64_t n_arrays, const char *const *array_keys, const void *const *arrays,
+#|                                     const int64_t *ranks, const int64_t *const *shapes, const int64_t *array_dtypes,
+#|                                     int64_t n_dst, void *const *dsts, const int64_t *dst_ranks,
+#|                                     const int64_t *const *dst_shapes, const int64_t *dst_dtypes,
+#|                                     int64_t flags, double *value, int64_t *result);
 @export
 def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
                                 y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int,
@@ -6803,6 +6871,12 @@ def mojolearn_estimator_index_base(state: Int, base: Int) abi("C") -> Int:
 # ---- ABI 9: several outputs, list attributes, parameters after construction, grids and folds, notices
 
 
+#| /* Output `index` of method `method` of `estimator`: its name into name_buf, *dtype (MOJOLEARN_DTYPE_*) and *rank (0 a
+#|  * number, 1 a vector, 2 a matrix, -1 the estimator itself); *n_outputs the method's output count (index -1 with
+#|  * n_outputs != NULL: the count alone). A method of one output answers one output named as the method. Every
+#|  * pointer but method may be NULL. */
+#| int64_t mojolearn_estimator_method_output(const char *estimator, const char *method, int64_t index, char *name_buf,
+#|                                           int64_t cap, int64_t *n_outputs, int64_t *dtype, int64_t *rank);
 @export
 def mojolearn_estimator_method_output(estimator: Int, method: Int, index: Int, name_buf: Int, cap: Int,
                                       n_outputs: Int, dtype: Int, rank: Int) abi("C") -> Int:
@@ -6850,6 +6924,8 @@ def _attribute_index(e: SchemaEstimator, attribute: Int) raises -> Int:
 comptime _ITEMS_REFUSE = CAPI_ITEMS_REFUSE
 
 
+#| int64_t mojolearn_estimator_attribute_items(const char *estimator, int64_t state, const char *attribute,
+#|                                             int64_t *items);
 @export
 def mojolearn_estimator_attribute_items(estimator: Int, state: Int, attribute: Int, items: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
