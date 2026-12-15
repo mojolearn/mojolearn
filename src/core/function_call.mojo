@@ -1461,12 +1461,21 @@ def _text_arrays_valid(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
             continue
         if (v.dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) != _FUNCTION_DTYPE_TEXT:
             continue
-        var count = v.rows * max(v.cols, 1) if v.rank != 0 else 1
+        # THE LAYOUT (capi header: a TEXT array is rank 1 [values] or rank 2 [values, bytes]; a labels array the member
+        # TEXT y form, values x 1): `rows` values, each NUL-ended, back to back; for rank 2 `cols` is the BYTE count
+        # of the buffer, never a second axis of values (was: rows x cols values walked, past the buffer's end, and
+        # valid text refused as "value 13" of four). Each value's own bytes are checked, the NUL that ends it is not;
+        # a rank-2 buffer is never read past its `cols` bytes
+        var count = v.rows if v.rank != 0 else 1
+        # ([values, bytes] holds at least one byte, its NUL, per value: cols < rows is the values x 1 labels form)
+        var limit = v.cols if v.rank == 2 and v.cols >= v.rows else -1
         var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=v.data)
         var off = 0
         for k in range(count):  # small-loop(the array's values: one read of their bytes)
+            if limit >= 0 and off >= limit:
+                break  # (the buffer's bytes end here: the entry refuses a short buffer in its own words)
             var start = off
-            while p[off] != 0:  # small-loop(one value's bytes)
+            while (limit < 0 or off < limit) and p[off] != 0:  # small-loop(one value's bytes)
                 off += 1
             if text_utf8_first_invalid(v.data + start, off - start) >= 0:
                 raise Error("ValueError: " + lay.name + "(): " + lay.arrays[i].name + " value " + String(k)
