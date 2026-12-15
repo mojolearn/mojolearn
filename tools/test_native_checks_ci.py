@@ -877,6 +877,22 @@ def test_the_forms_tier_runs_python_and_mojo_through_pixi_on_a_box():
     assert 'LD_LIBRARY_PATH=\\"\\$CONDA_PREFIX/lib:\\$0\\"' in mojo  # the real runtime before the stub's stand-ins
 
 
+def test_the_julia_forms_run_in_a_fresh_environment_of_their_own():
+    # 2026-12-15: the julia unit went red in a worktree whose julia/Mojolearn.jl held an old ignored Manifest.toml (the
+    # unit ran with --project=julia/Mojolearn.jl and instantiated there). It now develops the package into a project
+    # environment under the run's work directory, made new each run, and runs both forms files in it: nothing is
+    # written into the package directory, so a leftover Manifest there cannot decide the result
+    text = (ROOT / "tools/ops/adapter_forms.sh").read_text()
+    julia = text[text.index("        julia)"):text.index("        r)")]
+    code = "\n".join(line for line in julia.splitlines() if not line.lstrip().startswith("#"))
+    assert "--project=julia/Mojolearn.jl" not in code and "--project=" in code
+    assert "rm -rf '$W/julia_env' && mkdir -p '$W/julia_env'" in code
+    assert "Pkg.develop(path = ARGS[1])" in code and "'$TREE/julia/Mojolearn.jl'" in code
+    for f in ("test/stub_forms.jl", "test/stub_forms_typed.jl"):
+        assert "julia --project='$W/julia_env' -O0 julia/Mojolearn.jl/" + f in code, f
+    assert "JULIA_DEPOT_PATH" not in code  # the user's depot and its caches are kept
+
+
 def test_a_check_reaching_mojo_api_through_the_native_package_is_linked():
     # cpc1-0098: 14 suites of tests/native import mojo_api only through native.parity_b_common; read as core-compiled,
     # grouped, they failed at link ("undefined reference to `mojolearn_estimator_class'"). Both detectors (the build's

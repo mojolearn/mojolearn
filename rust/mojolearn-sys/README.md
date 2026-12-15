@@ -29,8 +29,15 @@ sudo tar -xzf mojolearn-<version>-<platform>.tar.gz -C /opt/mojolearn --strip-co
 anywhere else: its `lib/`), in the Homebrew formula (`brew --prefix mojolearn`), then in `/opt/mojolearn/lib`. When
 none has the library the build stops with one message naming these three ways. Optional variables:
 `MOJOLEARN_RUNTIME_LIB_DIR` (the Mojo runtime libraries the core library loads; default `MOJOLEARN_LIB_DIR`, where the
-archive and the formula keep them) and `MOJOLEARN_LIB_NAME` (`mojolearn_core`, the CPU, by default, or
-`mojolearn_core_<target>_<identical|fast>` for a GPU library).
+archive and the formula keep them) and `MOJOLEARN_LIB_NAME` (`mojolearn_core`, the CPU, or
+`mojolearn_core_<target>_<identical|fast>` for a GPU library). With no name, the library is the one the directory's
+`mojolearn_select` program chooses (the archive and the formula carry it): the `identical` library of the GPU present
+on the building machine when its vendor archive is unpacked into the same directory, else the CPU library. The choice
+is made when the crate is built: a crate built on a machine with no GPU links the CPU library. An AMD library is linked
+only when named (`MOJOLEARN_LIB_NAME=mojolearn_core_gfx942_identical`, and the program started with
+`MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824`); with no name an AMD machine links the CPU library, with a
+cargo warning. When the choice program is absent or fails, the build links the CPU library with a cargo warning; a
+named library that is not installed stops the build.
 
 The crate's version is the library's version; use the library of the same release.
 

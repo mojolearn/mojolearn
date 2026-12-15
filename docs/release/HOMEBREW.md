@@ -13,16 +13,28 @@ and AMD GPUs and on Arm and x86-64 CPUs.
 | `NATIVE-SHA256SUMS`, `mojolearn.rb` | the candidate step (`native_archive.py formula`, its URLs the candidate prerelease's downloads) | the release directory (`homebrew/Formula/mojolearn.rb`) and the candidate prerelease `release-candidate-<v>-<commit12>` beside the wheels |
 
 Each archive is the wheel's `mojolearn/lib/` byte for byte (the library, its family units, the Mojo runtime libraries,
-`libMojolearnMath`, `libmojolearn_select`, `columns.json`, `units.json`) under `mojolearn-<v>/lib/`, with the commit's
-headers under `include/` (core archive only), the licence, `VERSION` and `SHA256SUMS`. A vendor archive (NVIDIA, AMD)
-has its libraries only and unpacks over the core one into the same `lib/`; the library choice
-(`adapters/select/mojolearn_select.c`) reads `lib/columns.json` and takes a listed GPU library only when its file is
-there. The libraries load from wherever `lib/` is moved: Linux RUNPATH `$ORIGIN`; macOS LC_RPATH `@loader_path` and
+`libMojolearnMath`, `libmojolearn_select` and its program `mojolearn_select`, `columns.json`, `units.json`) under
+`mojolearn-<v>/lib/`, the licence, `VERSION` and `SHA256SUMS`. The core archive also carries, from the commit, the C
+headers under `include/`, the C++ adapter (header-only: `include/mojolearn/*.hpp`, and its CMake package under
+`lib/cmake/mojolearn/`, so `find_package(mojolearn)` works with `CMAKE_PREFIX_PATH` at the unpacked archive or the keg:
+`cpp/README.md`) and the Mojo API precompiled (`lib/mojo/mojo_api.mojoc`, `tools/ops/native_archive.py mojo`, imported
+with `-I <prefix>/lib/mojo`: `src/mojo_api/LINKING.md`). A vendor archive (NVIDIA, AMD) has its libraries only and
+unpacks over the core one into the same `lib/`; the library choice (`adapters/select/mojolearn_select.c`) reads
+`lib/columns.json` and takes a listed GPU library only when its file is there. The adapters that open the core at run
+time (Python, Julia, MATLAB, Lean 4, R) call `libmojolearn_select` each time a program starts; the ones that link it
+when they are built (Go's `mojolearn_env.sh`, Rust's build script, the C++ package, a Mojo build) run `lib/mojolearn_select`
+then, on the building machine: so unpacking the NVIDIA archive beside the core one is all a GPU needs, and a
+program built where no GPU is present links the CPU library. AMD is linked only when `MOJOLEARN_LIB_NAME` names it
+(the program form's AMD rule in `mojolearn_select.c`: a linked program misses the selector's AMD process setup, so it
+is started with `MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824`). The libraries load from wherever `lib/` is moved: Linux RUNPATH `$ORIGIN`; macOS LC_RPATH `@loader_path` and
 install name `@rpath/<file>`, set by `tools/ops/capi_wheel.py pack` in the bytes the wheel ships too (then re-signed).
 
 `tools/ops/native_archive.py` is a file of its own because `tools/ops/capi_wheel.py` is an input of every verify key
 (`tools/ops/capi_split.py` KEY_BUILD, for `relocate`): an edit of the formula or of the archive layout changes no
-shipped byte and re-verifies nothing.
+shipped byte and re-verifies nothing. (The selector's program is in the wheel, not added by the archive tool, so that
+the archive's `lib/` stays the wheel's bytes: that one change is `capi_wheel.py`'s.) The Mojo package is the one
+member the archive tool builds itself: `native_archive.py mojo`, run by the Linux release build job and by build-macos
+before `archive --mojo-package`, one `mojo precompile` with the checkout's pinned Mojo.
 
 The formula (`packaging/homebrew/mojolearn.rb.in`) installs the core archive only: on macOS arm64 the CPU and Metal
 libraries, on Linux x86-64 the CPU library. It is keg-only (the library loads its units and runtime from its own

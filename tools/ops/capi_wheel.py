@@ -30,7 +30,8 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         The package's wheel also carries the adapter's subpackages (adapters/), its data (models/: the MNIST ONNX model
         and its notice, as origin/main shipped them), mojolearn_diagnostics.py beside the package with the console
         script `mojolearn = mojolearn_diagnostics:main`, and libmojolearn_select (adapters/select/mojolearn_select.c:
-        which library the adapter loads, from columns.json and a device probe).
+        which library the adapter loads, from columns.json and a device probe) with its program form mojolearn_select
+        (SELECT_PROGRAM: what the adapters that link when they are built run; the native archive carries it from here).
     capi_wheel.py columns DIR [--version V]
         (re)writes DIR/columns.json from the core libraries DIR holds, one column per line (capi_build.sh runs it).
     capi_wheel.py audit WHEEL... [--version V] [--json PATH]
@@ -95,6 +96,12 @@ PACKAGE_DATA = ("models/mnist-12-opset13.onnx", "models/MNIST-NOTICE.txt")
 # libraries with the package, and the columns file it reads (one column per line, the selector reads it line-wise)
 SELECT_SOURCE = ROOT / "adapters" / "select" / "mojolearn_select.c"
 SELECT_LIB = "libmojolearn_select"
+# THE PROGRAM FORM of the same file (2026-12-15), shipped beside the library: the adapters that link the core when they
+# are built (Rust's build.rs, Go's mojolearn_env.sh, C++'s CMake package) run `<lib>/mojolearn_select <lib>` to choose
+# the library to link, so the core archive with a vendor archive unpacked beside it links the present GPU's library
+# with no variable set. It is in the wheel so that the native archive (tools/ops/native_archive.py, which repackages
+# the wheels' lib/ byte for byte) carries the same bytes: one build, by tools/ops/capi_build.sh or the release job
+SELECT_PROGRAM = "mojolearn_select"
 COLUMNS_FILE = "columns.json"
 
 # the platform tags. Linux: the glibc of the build box's image (runpod/base ubuntu 22.04: glibc 2.35, the tag the old
@@ -701,6 +708,16 @@ def pack(args):
                 dst = stage / select.name
                 relocate(platform, select, dst, tools)
                 files[LIBDIR + "/" + select.name] = dst.read_bytes()
+                # its program form (SELECT_PROGRAM), copied as built: it links only the system's C library and loader
+                # (it opens the driver and the HIP / HSA runtimes by name), so it has no search path to point at lib/,
+                # and on macOS the linker's ad-hoc signature is left whole (nothing is edited). Staged so that the macOS
+                # floor below reads its minimum with the libraries'
+                program = libs / SELECT_PROGRAM
+                if not program.is_file():
+                    raise SystemExit("capi_wheel: %s is missing (tools/ops/capi_build.sh builds it beside the core "
+                                     "library: cc -DMOJOLEARN_SELECT_MAIN adapters/select/mojolearn_select.c)" % program)
+                shutil.copyfile(program, stage / SELECT_PROGRAM)
+                files[LIBDIR + "/" + SELECT_PROGRAM] = (stage / SELECT_PROGRAM).read_bytes()
                 files[LIBDIR + "/" + shipped_helper.name] = shipped_helper.read_bytes()
                 files.update(runtime_files(platform, base, stage, tools, hm_py, host_math_rows))
             mine = [p for t in targets for p in roots.get(t, [])]
@@ -766,7 +783,7 @@ def pack(args):
             # wheels: they install together)
             sys.path.insert(0, str(ROOT / "tools" / "ops"))
             import macos_floor  # noqa: E402
-            staged = sorted(p for p in stage.iterdir() if p.suffix == EXT[platform])
+            staged = sorted(p for p in stage.iterdir() if p.suffix == EXT[platform] or p.name == SELECT_PROGRAM)
             report = macos_floor.inspect(staged, getattr(args, "macos_floor", None))
             tag = report["tag"]
             (out / "macos_floor.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
@@ -889,9 +906,10 @@ def audit_one(path, version):
         missing = allowed - set(payload)
         if missing:
             problems.append("%s: the package's %s missing" % (path.name, ", ".join(sorted(missing))))
-        if (SELECT_LIB + EXT[platform]) not in libs:
-            problems.append("%s: no %s (the library choice, adapters/select/mojolearn_select.c)"
-                            % (path.name, SELECT_LIB + EXT[platform]))
+        for select in (SELECT_LIB + EXT[platform], SELECT_PROGRAM):
+            if select not in libs:
+                problems.append("%s: no %s (the library choice, adapters/select/mojolearn_select.c)"
+                                % (path.name, select))
         entry = data.get(info_dir + "entry_points.txt", b"").decode()
         if "mojolearn = mojolearn_diagnostics:main" not in entry:
             problems.append("%s: no console script mojolearn = mojolearn_diagnostics:main" % path.name)
@@ -1230,9 +1248,9 @@ def published(args):
 
 
 def executable(name):
-    """A shipped library (wheel members, and the native archive's, tools/ops/native_archive.py): written with mode
-    0755, every other file 0644."""
-    return name.endswith((".so", ".dylib")) or ".so." in name
+    """A shipped library or the selector's program (wheel members, and the native archive's,
+    tools/ops/native_archive.py): written with mode 0755, every other file 0644."""
+    return name.endswith((".so", ".dylib")) or ".so." in name or name.rsplit("/", 1)[-1] == SELECT_PROGRAM
 
 
 # (the native archives and the Homebrew formula: tools/ops/native_archive.py, outside the verify key this file is in)

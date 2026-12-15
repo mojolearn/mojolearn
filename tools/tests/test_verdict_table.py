@@ -1107,7 +1107,9 @@ def test_the_brew_row_is_keyed_by_the_formula_the_headers_the_archive_tool_and_t
              "go/mojolearn/x.go": "5" * 40, "go/install_check/main.go": "6" * 40, "tools/ops/capi_wheel.py": "7" * 40}
     base = VT.install_key(blobs, VT.BREW, ARTIFACTS)
     for path in ("packaging/homebrew/mojolearn.rb.in", "src/capi/mojolearn_core.h", "tools/ops/native_archive.py",
-                 "tools/ops/install_checks.sh"):
+                 "tools/ops/install_checks.sh",
+                 # (2026-12-15) the C++ package and the Mojo API's package the core archive carries
+                 "cpp/include/mojolearn/mojolearn.hpp", "cpp/cmake/mojolearnConfig.cmake", "src/mojo_api/member.mojo"):
         assert VT.install_key(dict(blobs, **{path: "9" * 40}), VT.BREW, ARTIFACTS) != base, path
     for path in ("go/mojolearn/x.go", "go/install_check/main.go", "tools/ops/capi_wheel.py"):
         assert VT.install_key(dict(blobs, **{path: "9" * 40}), VT.BREW, ARTIFACTS) == base, path

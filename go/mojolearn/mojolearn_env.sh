@@ -24,8 +24,14 @@
 #     3. else /opt/mojolearn (the release's native archive unpacked there)
 #
 #     MOJOLEARN_LIB_NAME   optional: the library to link, e.g. mojolearn_core_sm_89_identical; default: the one
-#                          <lib dir>/mojolearn_select chooses (the present GPU's identical library, else the CPU column
-#                          mojolearn_core), or mojolearn_core where that program is absent (the archive, the formula)
+#                          <lib dir>/mojolearn_select chooses (the identical library of the GPU present on THIS machine,
+#                          when its vendor archive is unpacked into the same directory, else the CPU column
+#                          mojolearn_core), or mojolearn_core where that program is absent (a hand-made directory). The
+#                          release's native archive and the Homebrew formula carry the program, so a GPU needs no
+#                          variable; the choice is made here, when the program is built, and a program built on a
+#                          machine with no GPU links the CPU library. AMD only when named: a linked program must be
+#                          started with MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824 on AMD, so with no name
+#                          the program answers the CPU library there and says so on stderr
 #
 # The result is
 #     CGO_ENABLED=1

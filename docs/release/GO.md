@@ -69,7 +69,10 @@ for) it looks in the Homebrew formula at Homebrew's default prefix (`/opt/homebr
 `/home/linuxbrew/.linuxbrew/opt/mojolearn`), then in `/opt/mojolearn` (the native archive unpacked there with
 `--strip-components=1`; root), links the CPU library and writes both as rpaths. The explicit override is
 `mojolearn_env.sh`: the `MOJOLEARN_*` variables (the archive in a directory of one's own: `MOJOLEARN_LIB_DIR` alone,
-no root), a Homebrew at another prefix, a GPU library (`MOJOLEARN_LIB_NAME`); it sets the flags and the build tag
+no root), a Homebrew at another prefix, a GPU library (chosen with no variable by `lib/mojolearn_select`, which the
+archive and the formula carry: the present GPU's `identical` library when its vendor archive is unpacked beside the
+core one, at build time on the building machine; AMD only when named, since a linked program must start with
+`MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE` set on AMD; `MOJOLEARN_LIB_NAME` wins); it sets the flags and the build tag
 `mojolearn_env` that leaves the defaults out, so one library is linked. None found: the build stops at the header
 check naming the places; on another platform the same check says the library is not built for it; without cgo
 `cgo_required.go` says so. No `mojolearn.pc` is shipped: the package names its default

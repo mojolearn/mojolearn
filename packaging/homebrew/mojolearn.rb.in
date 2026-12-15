@@ -44,8 +44,15 @@ class Mojolearn < Formula
 
   def caveats
     <<~EOS
-      Compile and link a C or C++ program:
+      Compile and link a C program:
         cc program.c -I#{opt_include} -L#{opt_lib} -lmojolearn_core -Wl,-rpath,#{opt_lib}
+      A C++ project (CMake): find_package(mojolearn) and mojolearn::cpp, configured with
+        -DCMAKE_PREFIX_PATH=#{opt_prefix}
+      A Mojo program (the Mojo version Mojolearn is built with):
+        mojo build -I #{opt_lib}/mojo -Xlinker -L#{opt_lib} -Xlinker -lmojolearn_core -Xlinker -rpath -Xlinker #{opt_lib} program.mojo
+      #{opt_lib}/mojolearn_select #{opt_lib} names the library a GPU machine links.
+      An AMD library is linked only when MOJOLEARN_LIB_NAME names it; run such a program with
+        MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824
       The language packages read:
         export MOJOLEARN_CAPI_DIR=#{opt_include}
         export MOJOLEARN_LIB_DIR=#{opt_lib}

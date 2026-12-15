@@ -20,8 +20,9 @@
 //!   MOJOLEARN_RUNTIME_LIB_DIR  the directory holding the Mojo runtime libraries the core library loads by @rpath
 //!                              (libKGENCompilerRTShared, libAsyncRTMojoBindings); default: the library's directory,
 //!                              where the native archive and the Homebrew formula keep them
-//!   MOJOLEARN_LIB_NAME         the core library to link: mojolearn_core (the CPU column, the default) or
-//!                              mojolearn_core_<target>_<identical|fast> (a GPU column, tools/ops/capi_build.sh)
+//!   MOJOLEARN_LIB_NAME         the core library to link: mojolearn_core (the CPU column) or
+//!                              mojolearn_core_<target>_<identical|fast> (a GPU column, tools/ops/capi_build.sh); default:
+//!                              the one <lib>/mojolearn_select chooses (WHICH LIBRARY, below), else the CPU column
 //! MOJOLEARN_CAPI_DIR (the header's directory) is not needed: the declarations were generated from the header.
 //!
 //! RUN TIME. The core library's directory and the runtime's are written as rpaths into this package's own tests and
@@ -121,18 +122,47 @@ fn main() {
     // MOJOLEARN_LIB_NAME wins; else the installed identical GPU library whose device is present; else the CPU library;
     // else an error), run here as the program tools/ops/capi_build.sh builds beside the libraries
     // An explicit name goes to the selector too, which refuses a name that is no installed library (naming the
-    // installed ones): this script has no name pattern of its own. Without the selector (the native archive, the
-    // Homebrew formula, a hand-made directory): the name as given, else the CPU library.
+    // installed ones): this script has no name pattern of its own. The release's native archive and the Homebrew
+    // formula carry the program (lib/mojolearn_select), so the core archive with the NVIDIA or AMD archive unpacked
+    // into the same directory links the present GPU's identical library with nothing set. The choice is made here, when
+    // the crate is built, on the building machine: a program built where no GPU is present links the CPU library.
+    // Without the selector (a hand-made directory): the name as given, else the CPU library, with a cargo warning.
+    // The selector failing or not running: a NAMED library is an error (the selector's text names the installed
+    // ones); the automatic choice falls back to the CPU library with a cargo warning, never an error. On AMD the
+    // program answers the CPU library unless the AMD one is named (a linked program misses the AMD process setup:
+    // adapters/select/mojolearn_select.c, THE PROGRAM FORM'S AMD RULE); what it says on stderr becomes a warning.
     let explicit = var("MOJOLEARN_LIB_NAME");
     let select = lib_dir.join("mojolearn_select");
+    let warn = |text: &str| {
+        for line in text.lines().filter(|l| !l.trim().is_empty()) {
+            println!("cargo:warning={line}");
+        }
+    };
     let lib_name = if select.is_file() {
         match Command::new(&select).arg(&lib_dir).arg(explicit.as_deref().unwrap_or("")).output() {
-            Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout).trim().to_owned(),
-            Ok(out) => fail(String::from_utf8_lossy(&out.stderr).trim()),
-            Err(e) => fail(&format!("cannot run {}: {e}", select.display())),
+            Ok(out) if out.status.success() => {
+                warn(&String::from_utf8_lossy(&out.stderr));
+                String::from_utf8_lossy(&out.stdout).trim().to_owned()
+            }
+            Ok(out) if explicit.is_some() => fail(String::from_utf8_lossy(&out.stderr).trim()),
+            Ok(out) => {
+                warn(&String::from_utf8_lossy(&out.stderr));
+                warn(&format!("mojolearn-sys: the library choice failed (above); linking the CPU library {CPU_LIBRARY}"));
+                CPU_LIBRARY.to_owned()
+            }
+            Err(e) if explicit.is_some() => fail(&format!("cannot run {}: {e}", select.display())),
+            Err(e) => {
+                warn(&format!("mojolearn-sys: cannot run {}: {e}; linking the CPU library {CPU_LIBRARY}",
+                              select.display()));
+                CPU_LIBRARY.to_owned()
+            }
         }
     } else {
-        explicit.unwrap_or_else(|| CPU_LIBRARY.to_owned())
+        explicit.unwrap_or_else(|| {
+            warn(&format!("mojolearn-sys: no library choice program (mojolearn_select) in {}; linking the CPU library \
+                           {CPU_LIBRARY}", lib_dir.display()));
+            CPU_LIBRARY.to_owned()
+        })
     };
     if library_file(&lib_dir, &format!("lib{lib_name}")).is_none() {
         fail(&format!("no lib{lib_name}.so or .dylib in {}", lib_dir.display()));
@@ -147,7 +177,9 @@ fn main() {
     }
     // a library installed or removed in a directory with a selector changes the choice above: its table runs this script
     // again (not the library file itself: a rebuilt library of the same name needs a new link, never a new compile of
-    // both crates)
+    // both crates). A vendor archive unpacked later beside the core one leaves the table as it is (the core archive's
+    // table already lists the vendor libraries; the selector skips a listed file that is absent), so after adding one
+    // the README says `cargo clean -p mojolearn-sys` to have the choice made again
     if lib_dir.join("columns.json").is_file() {
         println!("cargo:rerun-if-changed={}", lib_dir.join("columns.json").display());
     }

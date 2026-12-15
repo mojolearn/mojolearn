@@ -340,6 +340,10 @@ done
 # ran side by side, so the copy the wheels take is this one, made after all of them)
 cc -O2 -shared -fPIC -o "$RES/libs/libmojolearn_select.so" adapters/select/mojolearn_select.c -ldl \
     > "$RES/logs/select.log" 2>&1 || { FAILED=$(( FAILED + 1 )); LINES+=("- libmojolearn_select: $(head -n 3 "$RES/logs/select.log" | tr '\n' ' ')"); }
+# and its program form from the same file (tools/ops/capi_wheel.py SELECT_PROGRAM: the core wheel and the native archive
+# carry it for the adapters that link the core when they are built, which run it to choose the library)
+cc -O2 -DMOJOLEARN_SELECT_MAIN -o "$RES/libs/mojolearn_select" adapters/select/mojolearn_select.c -ldl \
+    >> "$RES/logs/select.log" 2>&1 || { FAILED=$(( FAILED + 1 )); LINES+=("- mojolearn_select: $(tail -n 3 "$RES/logs/select.log" | tr '\n' ' ')"); }
 # the owned host math the identical libraries were staged against (each capi_build.sh built it into build/capi, written
 # by an atomic rename, so the copy made after all units is whole): it ships beside them (tools/ops/capi_wheel.py pack)
 if [ -f build/capi/libMojolearnMath.so ]; then
@@ -455,8 +459,12 @@ NATIVE_RESULT="not made (a measurement build: CAPI_NATIVE=0)"
 if [ "${CAPI_NATIVE:-$([ "${CAPI_VERIFY:-quick}" = full ] && echo 1 || echo 0)}" = 1 ]; then
     case "$PACK_RESULT" in
         green:*)
-            rm -rf "$RES/native"
-            if python3 tools/ops/native_archive.py archive --wheels "$RES/dist" --out "$RES/native" > "$RES/logs/native.log" 2>&1; then
+            rm -rf "$RES/native" "$RES/mojo-package"
+            # the Mojo API's package first (native_archive.py mojo: src/mojo_api precompiled by the pinned toolchain,
+            # one compile), carried by the core archive at lib/mojo/ for Mojo programs built without a checkout
+            if python3 tools/ops/native_archive.py mojo --out "$RES/mojo-package" > "$RES/logs/native.log" 2>&1 \
+                && python3 tools/ops/native_archive.py archive --wheels "$RES/dist" --out "$RES/native" \
+                    --mojo-package "$RES/mojo-package/mojo_api.mojoc" >> "$RES/logs/native.log" 2>&1; then
                 NATIVE_RESULT="green: $(grep -c . "$RES/native/NATIVE-SHA256SUMS") archives (native/NATIVE-SHA256SUMS)"
             else
                 NATIVE_RESULT="red: $(tail -n 2 "$RES/logs/native.log" | tr '\n' ' ' | cut -c1-200) (logs/native.log)"

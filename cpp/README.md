@@ -26,7 +26,53 @@ int main() {
 }
 ```
 
-## Building
+## Installing
+
+The adapter is header-only and comes with the library, as a CMake package: install the library with Homebrew
+(`brew install mojolearn/tap/mojolearn`, macOS on Apple silicon and Linux on x86-64) or unpack the release's native
+archive (`mojolearn-<version>-<platform>.tar.gz`, a file of the GitHub release) into a directory of your own:
+
+```sh
+mkdir -p "$HOME/mojolearn"
+tar -xzf mojolearn-<version>-<platform>.tar.gz -C "$HOME/mojolearn" --strip-components=1
+```
+
+Then, in your project:
+
+```cmake
+cmake_minimum_required(VERSION 3.20)
+project(my_program LANGUAGES CXX)
+find_package(mojolearn REQUIRED)    # or find_package(mojolearn X.Y.Z REQUIRED): that major and minor, not older
+add_executable(my_program main.cpp)
+target_link_libraries(my_program PRIVATE mojolearn::cpp)
+```
+
+```sh
+cmake -S . -B build -DCMAKE_PREFIX_PATH="$HOME/mojolearn"     # or "$(brew --prefix mojolearn)"
+cmake --build build
+```
+
+`mojolearn::cpp` carries the include directories (`include/` with `mojolearn_core.h` and `include/mojolearn/`), the
+core library, the threads library and the library's directory as the program's run-time search path, so the program
+runs with no `DYLD_LIBRARY_PATH` or `LD_LIBRARY_PATH`. No checkout is needed.
+
+**Which library.** A program runs every model on the column of the ONE core library it links (`mojolearn::column()`
+says which device, vendor and numeric mode). It is chosen when the project is configured, on the machine that
+configures it, by the library choice program the package keeps beside the libraries (`lib/mojolearn_select`, the rule
+every adapter uses): the `identical` library of the GPU present there when that library is installed, else the CPU
+library. For a GPU on Linux, unpack the release's NVIDIA archive (`mojolearn-nvidia-<version>-<platform>.tar.gz`) or
+AMD archive into the same directory as the core one, with the same `--strip-components=1`; nothing else is set for
+NVIDIA. AMD is linked only when named: a program that links the core must be started with
+`MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824` on AMD (the languages that open the core at run time set it
+for you), so with no name the configure links the CPU library there and says so in a warning; configure with
+`MOJOLEARN_LIB_NAME=mojolearn_core_gfx942_identical` and run the program with that variable set. On a
+Mac the archive and the formula hold the Metal libraries. A project configured on a machine with no GPU links the CPU
+library; after adding a GPU archive, configure a new build directory. `MOJOLEARN_LIB_NAME` (in the environment)
+names another library and wins: `mojolearn_core` for the CPU, `mojolearn_core_<target>_identical` or `_fast` for a
+GPU. `MOJOLEARN_CAPI_DIR`, `MOJOLEARN_LIB_DIR` and `MOJOLEARN_RUNTIME_LIB_DIR`, when set, take the place of the
+package's own directories.
+
+## Building from a checkout
 
 Point CMake at the core's C API and library (the same variables the R package uses), then add the directory:
 
@@ -43,10 +89,9 @@ add_subdirectory(path/to/cpp)
 target_link_libraries(my_program PRIVATE mojolearn::cpp)
 ```
 
-A program runs every model on the column of the core library it links: `libmojolearn_core` is the CPU column; set
-`MOJOLEARN_LIB_NAME=mojolearn_core_<target>_identical` (or `_fast`) to link a GPU library instead.
-`mojolearn::column()` says which device, vendor and numeric mode the program runs on. Both library directories are
-written into the program as run-time search paths.
+The library is chosen as above (`<repo>/build/capi/mojolearn_select`, which `tools/ops/capi_build.sh` builds beside the
+libraries). `cpp/cmake/` holds the installed package's files; `cpp/CMakeLists.txt` and the package share one target
+body (`cpp/cmake/mojolearn_target.cmake`).
 
 ## Using it
 

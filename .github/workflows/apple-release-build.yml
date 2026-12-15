@@ -147,8 +147,11 @@ jobs:
         with:
           name: apple-lib-${{ matrix.key }}
           retention-days: 3
+          # (mojolearn_select: the selector's program form, which pack ships beside its library: tools/ops/capi_wheel.py
+          # SELECT_PROGRAM; every matrix job builds the same file from adapters/select/mojolearn_select.c)
           path: |
             out/lib/*.dylib
+            out/lib/mojolearn_select
             out/lib/*.unit-keys.json
             out/lib/units-*.json
           if-no-files-found: error

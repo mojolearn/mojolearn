@@ -62,7 +62,8 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     build dispatches none)
   build-macos      the Apple wheel: tools/ops/capi_wheel.py pack --platform macos from the Apple libraries
                     (--macos-libs DIR: libmojolearn_core.dylib and libmojolearn_core_metal_<mode>.dylib of the frozen
-                    commit), then its native archive (tools/ops/native_archive.py archive into native/macos/; build-linux
+                    commit, with the selector's program mojolearn_select), then its native archive
+                    (tools/ops/native_archive.py mojo, the Mojo API's package, and archive into native/macos/; build-linux
                     likewise keeps the Linux build job's native/ in native/linux/: docs/release/HOMEBREW.md). THE
                     LAPTOP CANNOT BUILD THE FULL LIBRARY (73 GB, 2026-12-06), and no Apple machine is rented without
                     Andrew's word (AGENTS.md hard rule): without --macos-libs the step stops "owed" and says so
@@ -677,7 +678,8 @@ class Release:
         if not libs:
             raise Owed("the Apple libraries: the laptop cannot build the full C library (73 GB, 2026-12-06) and no "
                        "Apple machine is rented without Andrew's word; pass --macos-libs DIR with "
-                       "libmojolearn_core.dylib and libmojolearn_core_metal_<mode>.dylib of %s" % (self.commit or "?")[:12])
+                       "libmojolearn_core.dylib, libmojolearn_core_metal_<mode>.dylib and mojolearn_select of %s"
+                       % (self.commit or "?")[:12])
         out = self.dist("macos")
         if out.exists():
             shutil.rmtree(out)
@@ -694,8 +696,14 @@ class Release:
         native = self.native("macos")
         if native.exists():
             shutil.rmtree(native)
-        run([PY, "tools/ops/native_archive.py", "archive", "--wheels", out, "--out", native],
-            self.rel / "logs" / "native-macos.log")
+        # the Mojo API's package (native_archive.py mojo: src/mojo_api precompiled by this checkout's pinned toolchain,
+        # through pixi), carried by the core archive at lib/mojo/, as the Linux build job does
+        mojo = self.rel / "mojo-package" / "macos"
+        if mojo.exists():
+            shutil.rmtree(mojo)
+        run([PY, "tools/ops/native_archive.py", "mojo", "--out", mojo], self.rel / "logs" / "mojo-package-macos.log")
+        run([PY, "tools/ops/native_archive.py", "archive", "--wheels", out, "--out", native,
+             "--mojo-package", mojo / "mojo_api.mojoc"], self.rel / "logs" / "native-macos.log")
         return "%s; macOS native archive in %s" % (", ".join(p.name for p in out.glob("*.whl")), native)
 
     def step_audit(self):

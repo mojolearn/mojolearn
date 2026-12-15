@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# The version of the installed C++ package, written from cpp/cmake/mojolearnConfigVersion.cmake.in by
+# tools/ops/native_archive.py (the release's version in place of the word in at-signs). find_package(mojolearn X.Y.Z)
+# accepts this package when it is the same major and minor version and not older than X.Y.Z (one release's C
+# interface); with no version asked, any.
+set(PACKAGE_VERSION "@VERSION@")
+set(PACKAGE_VERSION_COMPATIBLE FALSE)
+set(PACKAGE_VERSION_EXACT FALSE)
+if("${PACKAGE_FIND_VERSION}" STREQUAL "")
+  set(PACKAGE_VERSION_COMPATIBLE TRUE)
+elseif(PACKAGE_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)")
+  set(_mojolearn_major "${CMAKE_MATCH_1}")
+  set(_mojolearn_minor "${CMAKE_MATCH_2}")
+  set(_mojolearn_release "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3}")
+  if("${PACKAGE_FIND_VERSION_MAJOR}" STREQUAL "${_mojolearn_major}"
+     AND "${PACKAGE_FIND_VERSION_MINOR}" STREQUAL "${_mojolearn_minor}"
+     AND NOT PACKAGE_FIND_VERSION VERSION_GREATER _mojolearn_release)
+    set(PACKAGE_VERSION_COMPATIBLE TRUE)
+    if(PACKAGE_FIND_VERSION VERSION_EQUAL _mojolearn_release AND PACKAGE_VERSION STREQUAL _mojolearn_release)
+      set(PACKAGE_VERSION_EXACT TRUE)
+    endif()
+  endif()
+endif()

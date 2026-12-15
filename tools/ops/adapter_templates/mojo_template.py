@@ -161,12 +161,20 @@ ELEMENTS = {"F32": ("Float32", "MEMBER_F32", "0.0"), "I32": ("Int32", "MEMBER_I3
 
 
 def mojo_literal(value, mojo_type):
+    """The Mojo literal of a default for a parameter of `mojo_type`. A number default of a FLOAT parameter (`Float64`,
+    `Optional[Float64]`) is written as a float literal whatever the schema's spelling (`2`, `-1`, `1000`): an integer
+    literal does not convert to `Optional[Float64]` (Mojo converts it to Float64 or to Optional, not both in one step;
+    `mojo precompile` refused OPTICS's `p: Optional[Float64] = 2`, which a program that never builds OPTICS did not
+    see)."""
     if value is None:
         return "None"
     if value is True:
         return "True"
     if value is False:
         return "False"
+    base = mojo_type[len("Optional["):-1] if mojo_type.startswith("Optional[") else mojo_type
+    if base == "Float64" and isinstance(value, (int, float)):
+        return repr(float(value))
     if isinstance(value, float):
         return repr(value)
     if isinstance(value, int):
@@ -974,7 +982,15 @@ def method_ident(m):
     methods (Conv2d's forward on arrays, forward_tensor on a tape tensor id) is the core name (was: `forward` twice, an
     overload by argument types)."""
     public = m["name"] if m.get("public_taken") else m["public"]
-    return MOJO_PROTOCOL.get(m.get("protocol")) or mojo_name(public, "method")
+    protocol = MOJO_PROTOCOL.get(m.get("protocol"))
+    if protocol:
+        return protocol
+    if public.startswith("__") and public.endswith("__"):
+        # a Python special name with no Mojo protocol form above: Mojo checks a special method's operands when it
+        # parses the struct (`__contains__` takes exactly (self, item)), and the generated method's shape is the
+        # core's, so it takes its plain core name
+        public = m["name"].strip("_") or m["name"]
+    return mojo_name(public, "method")
 
 
 def fn_constant(path, suffix=""):
@@ -1435,7 +1451,12 @@ def _attribute_plain(a):
 MOJO_PROTOCOL = {"len": "__len__", "iter": "items", "getitem": "__getitem__", "call": "__call__",
                  # audit doors-data D: Python's obj[key] = value (WaveletPacket's node edit) as a named method with its
                  # keywords (Mojo's __setitem__ would take them positionally, not as the plain keywords this form takes)
-                 "setitem": "set_item"}
+                 "setitem": "set_item",
+                 # Python's `key in obj` (Checkpoint, SafetensorsFile, HFConfig) as the plain method `contains`, the
+                 # name C++ and Lean give it: Mojo's `__contains__` must take exactly (self, item) and the admit form
+                 # takes the output words and the key by keyword, so `mojo precompile` refused the dunder ("'__contains__'
+                 # requires 2 operands")
+                 "contains": "contains"}
 
 
 def names_input(m, q):

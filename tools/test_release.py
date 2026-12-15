@@ -910,6 +910,36 @@ def test_the_release_build_runs_the_install_checks_once_over_its_packed_wheels()
                     "matlab/install_check/install_check.m", "lean/install_check/Main.lean",
                     "src/mojo_api/install_check/install_check.mojo"):
         assert (RC.ROOT / program).is_file() and program.split("/install_check/")[0] in script, program
+    # (2026-12-15) the selector's program built beside its library and so shipped in the core wheel and archive; the Mojo
+    # package made before the archives and given to them
+    assert 'cc -O2 -DMOJOLEARN_SELECT_MAIN -o "$RES/libs/mojolearn_select" adapters/select/mojolearn_select.c' in job
+    assert job.index('native_archive.py mojo --out "$RES/mojo-package"') < job.index("native_archive.py archive --wheels")
+    assert '--mojo-package "$RES/mojo-package/mojo_api.mojoc"' in job
+
+
+def test_the_cpp_and_mojo_install_checks_use_the_archive_alone():
+    """(2026-12-15) C++ and Mojo without a checkout: the cpp unit builds a project outside the checkout with
+    find_package(mojolearn <version>) and CMAKE_PREFIX_PATH at the unpacked core archive (no add_subdirectory, no
+    MOJOLEARN_* variable) and checks CMake took the archive's package; the mojo unit builds the program copied out of
+    the checkout with -I the archive's lib/mojo (no source of the checkout on the import path), the library the
+    archive's lib/mojolearn_select names; the setup refuses an archive without a runnable lib/mojolearn_select."""
+    script = (RC.ROOT / "tools" / "ops" / "install_checks.sh").read_text()
+
+    def body(name):
+        start = script.index("unit_%s() {" % name)
+        return script[start:script.index("\n}\n", start)]
+
+    cpp = body("cpp")
+    assert "add_subdirectory" not in cpp and "find_package(mojolearn %s REQUIRED)" in cpp
+    assert '-DCMAKE_PREFIX_PATH="$prefix"' in cpp and "mojolearn_DIR:PATH=" in cpp
+    for var in ("MOJOLEARN_CAPI_DIR", "MOJOLEARN_LIB_DIR", "MOJOLEARN_RUNTIME_LIB_DIR", "MOJOLEARN_LIB_NAME",
+                "CMAKE_PREFIX_PATH"):
+        assert "-u %s" % var in cpp, var
+    mojo = body("mojo")
+    assert '-I "$LIB/mojo"' in mojo and '"$TREE/src"' not in mojo and "-I src" not in mojo
+    assert 'cp "$TREE/src/mojo_api/install_check/install_check.mojo" "$W/mojo/"' in mojo
+    assert '"$LIB/mojolearn_select" "$LIB"' in mojo and '-Xlinker -l"$name"' in mojo
+    assert '[ -x "$LIB/mojolearn_select" ] || setup_fail' in script
 
 
 def test_a_deliberate_mistake_check_that_writes_no_rows_fails_the_freeze_by_name(tmp_path, monkeypatch):

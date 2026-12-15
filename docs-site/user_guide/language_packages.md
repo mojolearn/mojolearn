@@ -42,7 +42,18 @@ variables:
 |---|---|
 | `MOJOLEARN_LIB_DIR` | the directory holding `libmojolearn_core.so` (Linux) or `.dylib` (macOS) |
 | `MOJOLEARN_RUNTIME_LIB_DIR` | the directory holding the Mojo runtime libraries the core links (`libKGENCompilerRTShared`, `libAsyncRTMojoBindings`) |
-| `MOJOLEARN_LIB_NAME` | optional: `mojolearn_core` (the CPU, the default) or `mojolearn_core_<target>_<identical or fast>` |
+| `MOJOLEARN_LIB_NAME` | optional: `mojolearn_core` (the CPU) or `mojolearn_core_<target>_<identical or fast>`; it wins over the default below |
+
+With no `MOJOLEARN_LIB_NAME`, every package takes the same default: the `identical` library of the GPU present when
+that library is installed, else the CPU library. For a GPU, unpack the release's NVIDIA or AMD archive
+(`mojolearn-nvidia-<version>-<platform>.tar.gz`, `mojolearn-amd-...`) into the same directory as the core one; the
+macOS archive and the Homebrew formula hold the Metal libraries. The Python, R, Julia, MATLAB and Lean 4 packages
+choose each time a program starts, on the machine it runs on. The C++, Rust, Go and Mojo packages link one library
+when the program is built, so they choose then, on the machine that builds it (`lib/mojolearn_select <lib dir>`
+prints the choice): a program built on a machine with no GPU links the CPU library. These four link an AMD library
+only when `MOJOLEARN_LIB_NAME` names it, and such a program is started with
+`MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824` (the packages that choose at start set it themselves); with no
+name, an AMD machine links the CPU library.
 
 A package refuses, with a message naming both versions, a library built from a different description than the one
 it was generated from.
@@ -86,6 +97,10 @@ mojolearn::KMeans km(params);
 km.fit(mojolearn::MatrixView<const double>(X, rows, 3));
 std::cout << km.fitted_digest() << "\n";
 ```
+
+The C++ package is header-only and comes with the library as a CMake package: `find_package(mojolearn REQUIRED)` and
+`target_link_libraries(my_program PRIVATE mojolearn::cpp)`, configured with `-DCMAKE_PREFIX_PATH` at the unpacked
+native archive or `$(brew --prefix mojolearn)`.
 
 **R**
 
@@ -138,15 +153,20 @@ var labels = model.fit_predict(x, rows, 3)
 var centers = model.cluster_centers_()
 ```
 
-A Mojo program links the library like any other C library, so building it compiles only your program and
-`src/mojo_api/`:
+A Mojo program links the library like any other C library, so building it compiles only your program. The native
+archive and the Homebrew formula carry the Mojo package precompiled (`lib/mojo/mojo_api.mojoc`), for the Mojo version
+the library is built with:
 
 ```sh
-mojo build -I src -o kmeans_example \
-    -Xlinker -L$MOJOLEARN_LIB_DIR -Xlinker -l${MOJOLEARN_LIB_NAME:-mojolearn_core} \
-    -Xlinker -rpath -Xlinker $MOJOLEARN_LIB_DIR -Xlinker -rpath -Xlinker $MOJOLEARN_RUNTIME_LIB_DIR \
+prefix=$HOME/mojolearn     # the native archive unpacked here, or $(brew --prefix mojolearn)
+lib=$(MOJOLEARN_LIB_NAME= $prefix/lib/mojolearn_select $prefix/lib)    # the library to link (above)
+mojo build -I $prefix/lib/mojo -o kmeans_example \
+    -Xlinker -L$prefix/lib -Xlinker -l${MOJOLEARN_LIB_NAME:-$lib} \
+    -Xlinker -rpath -Xlinker $prefix/lib \
     kmeans_example.mojo
 ```
+
+From a checkout of the repository, `-I src` takes the place of `-I $prefix/lib/mojo`.
 
 **MATLAB and Octave**
 
