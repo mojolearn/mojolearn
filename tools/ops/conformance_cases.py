@@ -2866,6 +2866,7 @@ class _State:
         self.sample_x = None  # (the verify form's own input of rank 3 or more, `_verify_state`)
         self.recipe_arrays = {}  # (the verify form's own arrays by key, the first call passing each, `_verify_state`)
         self.gpu_only = False  # (its verify form runs on a GPU column only, `_verify_state`)
+        self.batch = None  # (the batch_size its verify form allocates a decode state with, `_verify_state`)
 
 
 class _World:
@@ -3276,6 +3277,15 @@ def _method_call(world, state, m, calls, given=None):
             arrays.append(dict(examples[name], key=name))  # (a listed example of the input: its form, given once)
         elif name == "X":
             arrays.append(_method_x(world, state, m, spec, fit_x, fixture, calls))
+        elif name == "y" and (m.get("input_names") or {}).get("y") in GRAD_ARRAYS and \
+                _Manifest.method(state.entry, "forward") not in (None, m):
+            # (2026-12-15: a y the method names its output gradient (the blocks' backward(x, grad_output)) is the
+            # forward's answer on the same x, by reference; the fixture's targets were refused "grad_output must be a
+            # float32 (B, L, d_model) buffer of x's shape", four blocks at the fourth replay)
+            fcall = _method_call(world, state, _Manifest.method(state.entry, "forward"), calls)
+            fcall["as"] = world.fresh("f")
+            calls.append(fcall)
+            arrays.append({"key": "y", "ref": fcall["as"]})
         elif name == "y":
             arrays.append(_method_y(state, spec, fixture, rows))
         else:
@@ -3444,8 +3454,15 @@ def _method_x(world, state, m, spec, fit_x, fixture, calls):
         # (w319: a sequence fixture is ONE sequence of `rows` steps of `cols` features, (1, L, d_model), as the core
         # verify reads it for a block; the generic rows x cols x 1 was refused "x must be (B, L, d_model) ... got shape
         # (12, 8, 1)", the Mamba and Transformer blocks and their decode sessions, 17 cases)
-        return {"key": "X", "dtype": "F32", "shape": [1, fixture["rows"], fixture["cols"]],
-                "data": list(fixture["x"])}
+        # (2026-12-15: B the rows of the decode state the recipe allocates (allocate_state's batch_size, the sequence
+        # tiled), else 1; a step takes one token per row, (B, 1, d_model): the fourth replay read "the session holds 2
+        # rows, x has B = 1", "a decode step takes exactly one token per row, got L = 12")
+        batch = state.batch or 1
+        if m.get("name") == "step":
+            return {"key": "X", "dtype": "F32", "shape": [batch, 1, fixture["cols"]],
+                    "data": list(fixture["x"])[:fixture["cols"]] * batch}
+        return {"key": "X", "dtype": "F32", "shape": [batch, fixture["rows"], fixture["cols"]],
+                "data": list(fixture["x"]) * batch}
     if fit_x is None and mine is not None and len(mine) == 2 and mine[1] == "1":
         return {"key": "X", "dtype": "F32", "rows": fixture["rows"], "cols": 1, "data": _query_column(fixture["rows"])}
     if fit_x is None and state.construct_arrays and mine is not None and len(mine) == 2:
@@ -4068,6 +4085,11 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
     found.sample_x = sample_x if found is lane_state else None
     found.recipe_arrays = recipe_arrays if found is lane_state else {}
     found.gpu_only = bool(v.get("gpu_only"))
+    for mk in list(v.get("makes") or []) + list((v.get("refs_call") or {}).values()):
+        # (the batch a decode state is allocated with, allocate_state's batch_size: the rows its x takes)
+        kw = ((mk.get("call_make") or {}).get("keywords") if isinstance(mk, dict) else None) or {}
+        if isinstance(kw, dict) and _is_int(kw.get("batch_size")) and found.batch is None:
+            found.batch = kw["batch_size"]
     return {}, calls, found, kept
 
 
@@ -4206,6 +4228,7 @@ def _method_candidates(world, e, m, found):
                         given[value["key"]] = value
             if state.verify_call is not None:
                 call = _verify_call_at_defaults(state.verify_call, m)
+                _gradient_of_forward(world, state, m, call, calls)
             else:
                 call = _method_call(world, state, m, calls, given)
         except _NoCase as err:
@@ -4260,6 +4283,36 @@ WRAPPER_PARAMS = ("estimator", "estimators", "base_estimator", "steps", "transfo
 # (2026-12-15: `_is_wrapper` / `_without_dtype`, which dropped every dtype of every answer of any class holding another
 # model, are gone: a member's own answer passed on is marked "member_dtype" in the schema and `_method_expects` states
 # no dtype for it, while a vote's, a bagging average's or a boost's own answer keeps its declared dtype judged)
+
+
+def _gradient_of_forward(world, state, m, call, calls):
+    """A backward's output gradient in the verify's own call (an array of GRAD_ARRAYS given as data) is shaped for the
+    recipe's construction; the default construction's forward answers another shape. 2026-12-15, the fourth replay:
+    "grad_out shape differs from the convolution output shape" (Conv1d / Conv2d, the pools), "grad_output must be a
+    float32 (B, L, d_model) buffer of x's shape" (the blocks), "ReLU gradient shape differs" (BasicBlock). The forward
+    is called first on the same state at its defaults (its x the backward's own x when the call gives one) and its
+    first data answer is passed by reference, as `_method_call` does for a synthesized backward (w319)."""
+    forward = _Manifest.method(state.entry, "forward")
+    if forward is None or forward is m or not str(m.get("name", "")).startswith("backward"):
+        return
+    grads = [a for a in call.get("arrays") or [] if isinstance(a, dict) and a.get("key") in GRAD_ARRAYS
+             and "ref" not in a]
+    named = [o.get("name") for o in forward.get("outputs") or [] if o.get("kind") in ("data", None) and o.get("name")]
+    if not grads or not named:
+        return
+    try:
+        fcall = _method_call(world, state, forward, calls)
+    except _NoCase:
+        return
+    x_given = next((a for a in call.get("arrays") or [] if isinstance(a, dict) and a.get("key") in ("x", "X")), None)
+    if x_given is not None:
+        fcall["arrays"] = [copy.deepcopy(x_given) if a.get("key") in ("x", "X") else a for a in fcall["arrays"]]
+    fcall["as"] = world.fresh("f")
+    calls.append(fcall)
+    for a in grads:
+        for k in [k for k in a if k != "key"]:
+            del a[k]
+        a["ref"] = "%s.%s" % (fcall["as"], named[0])
 
 
 def _verify_call_at_defaults(vc, m):
