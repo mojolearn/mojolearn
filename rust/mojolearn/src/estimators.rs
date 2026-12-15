@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 309741267715422099;
+pub const SCHEMA_HASH: i64 = 1143423187368487658;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -3047,7 +3047,7 @@ impl LinearDiscriminantAnalysis {
         #[doc = " Overall mean (`[d]`, F32)."] ro xbar_() -> Matrix<f32> = attribute_matrix(c"xbar_");
         #[doc = " Projection directions (`[d,r]`, F32)."] ro scalings_() -> Matrix<f32> = attribute_matrix(c"scalings_");
         #[doc = " Share of between-class variance explained by each component (absent after an 'lsqr' fit) (`[c]`, F32)."] ro explained_variance_ratio_() -> Matrix<f32> = attribute_matrix(c"explained_variance_ratio_");
-        #[doc = " Pooled within-class covariance; empty when not stored (`[d,d]`, F32)."] ro covariance_() -> Matrix<f32> = attribute_matrix(c"covariance_");
+        #[doc = " Pooled within-class covariance, when stored (`[d,d]`, F32)."] ro covariance_() -> Matrix<f32> = attribute_matrix(c"covariance_");
         #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
         #[doc = " Number of output columns of transform (scikit-learn's private _max_components) (`scalar`, I64)."] ro _max_components() -> i64 = attribute_i64(c"_max_components");

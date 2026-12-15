@@ -252,7 +252,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 309741267715422099LL;
+inline constexpr std::int64_t schema_hash = 1143423187368487658LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -2362,7 +2362,7 @@ public:
     template <class T = float> Matrix<T> xbar_() { return attribute<T>("xbar_"); }  ///< xbar_: Overall mean.
     template <class T = float> Matrix<T> scalings_() { return attribute<T>("scalings_"); }  ///< scalings_: Projection directions.
     template <class T = float> Matrix<T> explained_variance_ratio_() { return attribute<T>("explained_variance_ratio_"); }  ///< explained_variance_ratio_: Share of between-class variance explained by each component (absent after an 'lsqr' fit).
-    template <class T = float> Matrix<T> covariance_() { return attribute<T>("covariance_"); }  ///< covariance_: Pooled within-class covariance; empty when not stored.
+    template <class T = float> Matrix<T> covariance_() { return attribute<T>("covariance_"); }  ///< covariance_: Pooled within-class covariance, when stored.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of columns seen in fit.
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }  ///< numeric_mode_: The numeric mode used by the fit.
     std::int64_t _max_components() { return integer_attribute("_max_components"); }  ///< _max_components: Number of output columns of transform (scikit-learn's private _max_components).

@@ -931,7 +931,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 309741267715422099
+comptime MOJO_API_SCHEMA_HASH = 1143423187368487658
 
 
 trait MojolearnModel:
@@ -6227,7 +6227,7 @@ struct LinearDiscriminantAnalysis(MojolearnModel, Movable):
         return self.member.attribute_f32(String("explained_variance_ratio_"))
 
     def covariance_(self) raises -> List[Float32]:
-        """Pooled within-class covariance; empty when not stored (shape [d,d], F32)."""
+        """Pooled within-class covariance, when stored (shape [d,d], F32)."""
         return self.member.attribute_f32(String("covariance_"))
 
     def n_features_in_(self) raises -> Int:

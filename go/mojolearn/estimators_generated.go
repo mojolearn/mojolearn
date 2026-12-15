@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 309741267715422099
+const schemaHash int64 = 1143423187368487658
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -4621,7 +4621,7 @@ func (e *LinearDiscriminantAnalysis) ExplainedVarianceRatio() ([]float32, error)
 	return attributeVector[float32](modelOf(e), "explained_variance_ratio_")
 }
 
-// Covariance returns the fitted attribute covariance_: Pooled within-class covariance; empty when not stored.
+// Covariance returns the fitted attribute covariance_: Pooled within-class covariance, when stored.
 func (e *LinearDiscriminantAnalysis) Covariance() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "covariance_")
 }

@@ -1535,7 +1535,7 @@ _DOC_LINES = (
     '    scalings_ : array of shape [d,r]',
     '        Projection directions.',
     "        Share of between-class variance explained by each component (absent after an 'lsqr' fit).",
-    '        Pooled within-class covariance; empty when not stored.',
+    '        Pooled within-class covariance, when stored.',
     '        Number of columns seen in fit.',
     '    numeric_mode_ : scalar',
     '        The numeric mode used by the fit.',
@@ -13575,7 +13575,7 @@ class LinearDiscriminantAnalysis(_Estimator):
     xbar_ = _Attribute('xbar_', 1, -1, 'Overall mean.')
     scalings_ = _Attribute('scalings_', 2, -1, 'Projection directions.')
     explained_variance_ratio_ = _Attribute('explained_variance_ratio_', 1, -1, "Share of between-class variance explained by each component (absent after an 'lsqr' fit).")
-    covariance_ = _Attribute('covariance_', 2, -1, 'Pooled within-class covariance; empty when not stored.')
+    covariance_ = _Attribute('covariance_', 2, -1, 'Pooled within-class covariance, when stored.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     _max_components = _Attribute('_max_components', 0, 3, "Number of output columns of transform (scikit-learn's private _max_components).")
