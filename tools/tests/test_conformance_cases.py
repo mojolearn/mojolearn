@@ -392,6 +392,42 @@ def test_version_two_generator_errors(call, words):
     assert words in str(err.value)
 
 
+EVERY_MANIFEST = copy.deepcopy(MANIFEST)
+EVERY_MANIFEST["estimators"].append(
+    {"name": "Net", "params": [],
+     "methods": [{"name": "state_dict", "op": "PREDICT", "outputs": [{"name": "state", "named": True}]},
+                 {"name": "load_state_dict", "op": "PREDICT", "arrays": [], "arrays_named": True,
+                  "outputs": [{"name": "self", "kind": "self"}]},
+                 {"name": "forward", "op": "PREDICT", "arrays": [{"name": "ids"}], "outputs": [{"name": "y"}]}],
+     "attributes": []})
+
+
+def test_every_field_round_trip_names_its_word():
+    case = {"name": "c", "fixture": "f", "estimator": "Net",
+            "calls": [{"method": "state_dict", "as": "$a"},
+                      {"method": "load_state_dict", "arrays": [{"key": "", "ref": "$a.*"}]},
+                      {"method": "state_dict", "as": "$b", "expect": [{"of": "*", "same_as": "$a.*"}]}]}
+    rec = cc.member_records([("lane", {"source": "a test", "cases": [case]})], EVERY_MANIFEST)[0]
+    assert "every_field" in rec["words"]
+    (whole,) = rec["calls"][1]["arrays"]
+    assert whole["ref"] == "$a.*" and whole["to"] == "block"
+    (x,) = rec["calls"][2]["expect"]
+    assert x["of"] == "*" and x["same_as"] == "$a.*"
+
+
+@pytest.mark.parametrize("call, words", [
+    ({"method": "forward", "arrays": [{"key": "ids", "ref": "$a.*"}]}, "whose arrays the caller names"),
+    ({"method": "load_state_dict", "arrays": [{"key": "", "ref": "$zz.*"}]}, "whose arrays the caller names"),
+    ({"method": "state_dict", "expect": [{"of": "*", "same_as": "$a.state"}]}, "same_as: \"$k.*\""),
+    ({"method": "state_dict", "expect": [{"of": "*", "same_as": "$a.*", "finite": True}]}, "same_as: \"$k.*\""),
+])
+def test_every_field_errors(call, words):
+    case = {"name": "c", "fixture": "f", "estimator": "Net", "calls": [{"method": "state_dict", "as": "$a"}, call]}
+    with pytest.raises(cc.MemberCaseError) as err:
+        cc.member_records([("lane", {"source": "a test", "cases": [case]})], EVERY_MANIFEST)
+    assert words in str(err.value)
+
+
 def test_the_repository_case_files_pass_the_manifest():
     docs = cc.member_case_files(cc.TESTS_DIR)
     manifest = json.loads(cc.MANIFEST.read_text(encoding="utf-8"))
