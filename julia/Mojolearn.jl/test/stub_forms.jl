@@ -6,7 +6,10 @@
 # checked in the stub's record of the call (stub_last_call by ccall, and stub.echo's TEXT output), what it READS in the
 # canned answers of the stub's functions. Not part of Pkg.test() (test/runtests.jl does not include it):
 #
-#     julia --project=julia/Mojolearn.jl julia/Mojolearn.jl/test/stub_forms.jl
+#     bash tools/ops/adapter_forms.sh julia
+#
+# which develops the package into a project environment of its own run (nothing is written into julia/Mojolearn.jl)
+# and runs this file there with `julia --project=<that environment>`.
 #
 # What it cannot catch: anything the core computes or decides (that stays with the conformance cases).
 

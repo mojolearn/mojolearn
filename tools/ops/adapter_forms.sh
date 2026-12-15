@@ -206,7 +206,17 @@ unit_cmd() {
                  "&& '$CXX' -std=c++17 -O0 -pthread -I cpp/include -I src/capi cpp/tests/stub_forms_typed.cpp -L'$STUB' -lmojolearn_core $RPATH -o '$W/cpp_stub_forms_typed' && '$W/cpp_stub_forms_typed'" ;;
         julia)
             have julia || { echo "SKIP no julia"; return; }
-            echo "julia --project=julia/Mojolearn.jl -O0 -e 'using Pkg; Pkg.instantiate()' && julia --project=julia/Mojolearn.jl -O0 julia/Mojolearn.jl/test/stub_forms.jl && julia --project=julia/Mojolearn.jl -O0 julia/Mojolearn.jl/test/stub_forms_typed.jl" ;;
+            # A PROJECT ENVIRONMENT OF THIS RUN (2026-12-15: the unit went red in a worktree whose package directory held
+            # an old ignored Manifest.toml from earlier runs, written by `--project=julia/Mojolearn.jl` with the
+            # package's dependencies of then). The package is developed into a fresh environment under this run's work
+            # directory (its Project.toml and Manifest.toml are written there, re-made every run), and the tests run in
+            # that environment: nothing is written into julia/Mojolearn.jl, and a leftover Manifest there decides
+            # nothing. The depot stays the user's (its registries and precompiled caches are kept: AGENTS.md "Keep
+            # caches"); Test comes from the standard library on the default load path, as with --project before
+            echo "rm -rf '$W/julia_env' && mkdir -p '$W/julia_env'" \
+                 "&& julia --project='$W/julia_env' -O0 -e 'using Pkg; Pkg.develop(path = ARGS[1]); Pkg.instantiate()' '$TREE/julia/Mojolearn.jl'" \
+                 "&& julia --project='$W/julia_env' -O0 julia/Mojolearn.jl/test/stub_forms.jl" \
+                 "&& julia --project='$W/julia_env' -O0 julia/Mojolearn.jl/test/stub_forms_typed.jl" ;;
         r)
             { have R && have Rscript; } || { echo "SKIP no R"; return; }
             Rscript -e 'quit(status = !requireNamespace("testthat", quietly = TRUE))' > /dev/null 2>&1 \
