@@ -9397,13 +9397,17 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
     ref base = slot[].base_plans[0]
     # admission before any copy: every handle live, a decision tree of the base's kind in the RF layout (word 1 = 0:
     # a splitter='random' tree holds the ExtraTrees layout, ensemble/forest_member_run.mojo `state.et`), one tree, and
-    # the forest's feature count, output width and class count
+    # the forest's feature count, output width and class count. The layout word is read from the state's construction
+    # words, `record.words` (what its NEW read: core/member_host_door.mojo `_made_record`), as
+    # ensemble/meta_admit.mojo `meta_nested_of_state` reads a leaf's: a leaf state's `plan.params` is empty
+    # (`member_route` leaves the words to the caller), so reading it refused every tree, the bag's own included
     var nodes = 0
     var imp_all = True
     for u in range(trees):  # driver-loop: over the member trees (their given handles, read)
         var given = member_state_find(Int(handles[u]))
         if (given[].plan.family != MEMBER_FAMILY_TREE or given[].plan.family != base.family
-                or given[].plan.kind != base.kind or len(given[].plan.params) < 2 or given[].plan.params[1] != 0.0):
+                or given[].plan.kind != base.kind or len(given[].record.words) < 2
+                or given[].record.words[1] != 0.0):
             raise Error("TypeError: " + name + ".estimators_[" + String(u) + "] is not a decision tree of its "
                 + "member's kind (splitter='best')")
         var ts = _forest_view(given[].plan, given[].state, MEMBER_BLOCK_SCALARS)
