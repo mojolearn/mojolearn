@@ -311,7 +311,7 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     # the state's mask and public class (the schema estimator it was made from, spec C30, else the capability mask's
     # rule), read in its record (lane CAPI-STATE: were a metadata call and a locked scan of every live state)
     var mask = record.mask
-    if record.name != e.name:
+    if not record.is_class(e.name):
         raise Error("ValueError: mojolearn core: this state is a " + record.name + ", not a " + e.name)
     ref a = e.attributes[which]  # read in place (lane LOOP-SPINE: was a copy of the attribute per read)
     if a.source == SCHEMA_ATTR_NONE:
@@ -956,10 +956,10 @@ def schema_attribute_items(plan: MemberPlan, record: MemberSchemaRecord, state: 
             return -1
         return read.rows * read.cols
     if a.source != SCHEMA_ATTR_LIST and not state_list:
-        if a.source == SCHEMA_ATTR_LABELS and record.name == e.name and len(record.labels) > 1:
+        if a.source == SCHEMA_ATTR_LABELS and record.is_class(e.name) and len(record.labels) > 1:
             # lane labels-2d: a multi-output fit's classes_ is scikit-learn's list, one item per output (its classes)
             return len(record.labels)
-        if a.source == SCHEMA_ATTR_LABELS and record.name == e.name and len(record.labels) == 0:
+        if a.source == SCHEMA_ATTR_LABELS and record.is_class(e.name) and len(record.labels) == 0:
             # lane owed-core: a multi-output fit on CLASS CODES is the same list, one item per output (its codes);
             # one output: not a list (-1). One export per items read of a code fit. An UNFITTED state (no labels
             # either) answers -1 here, so its read refuses in the member's words by its shape read, as before
@@ -969,11 +969,11 @@ def schema_attribute_items(plan: MemberPlan, record: MemberSchemaRecord, state: 
             except:
                 outputs = 0
             return outputs if outputs > 1 else -1
-        if (a.source == SCHEMA_ATTR_LABELS and record.name == e.name and len(record.labels) > 0
+        if (a.source == SCHEMA_ATTR_LABELS and record.is_class(e.name) and len(record.labels) > 0
                 and record.labels[0].is_text()):
             return record.labels[0].count()  # TEXT classes_ read item by item (lane P3-W1B)
         return -1
-    if record.name != e.name:
+    if not record.is_class(e.name):
         raise Error("ValueError: mojolearn core: this state is a " + record.name + ", not a " + e.name)
     if a.when_at >= 0:
         # "when_word" on a LIST attribute (lane parity-main G04: QuadraticDiscriminantAnalysis covariance_, set by

@@ -298,6 +298,17 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     var notice_epoch: Int
     var notice_categories: List[Int]
     var notice_texts: List[String]
+    # the public class whose construction made this state when it is ANOTHER class's state ("" none): HostForest(...)
+    # and HostForest.from_file make the saved RandomForest* / ExtraTrees* state (ensemble/host_forest_admit.mojo
+    # decision (k)), and HostForest's own attributes (n_trees, n_features_in_, classes_, model_sha256) are read through
+    # the C functions naming HostForest. Set once at construction (core/member_state_ops.mojo `member_state_new_named`);
+    # read by `is_class`, on an attribute read only. Empty for every other state: no allocation
+    var made_as: String
+
+    def is_class(self, name: String) -> Bool:
+        """The state answers attribute reads as public class `name`: its own class, or the class whose construction
+        made it (`made_as`). One text compare (two for a state made as another class), once per attribute read."""
+        return self.name == name or (self.made_as.byte_length() > 0 and self.made_as == name)
 
     def present_word(self, operation: Int, query: Int) -> Int:
         """The presented-form word of (`operation`, `query`), -1 none (a plain output). A scan of a handful of ints."""
@@ -399,6 +410,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.notice_epoch = -1
         self.notice_categories = List[Int]()
         self.notice_texts = List[String]()
+        self.made_as = String("")
 
     def clear_call_notices(mut self):
         """The last call's warnings forgotten (lane wire6). The caller tests the length first."""
@@ -529,6 +541,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.y_dtype = old.y_dtype
         swap(self.feature_names, old.feature_names)
         self.feature_names_mode = old.feature_names_mode  # lane wire6 (audit-move-a W1): the names' convention
+        swap(self.made_as, old.made_as)  # the class whose construction made the state (HostForest) stays with it
         if len(old.kept_arrays) > 0:
             self.keep_arrays_of(old)  # lane wire-core3: the kept copied arrays the new values still view
 

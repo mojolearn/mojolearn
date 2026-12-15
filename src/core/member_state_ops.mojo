@@ -693,6 +693,12 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         try:
             var minted = member_state_at(own, handle)
             member_host_spec_nested_fit(minted[].record, values)
+            # the public class whose construction made the state, when the state is another class's (HostForest and
+            # HostForest.from_file make the saved forest's state): its attributes are read naming that class
+            # (MemberSchemaRecord.made_as). One text compare per construction
+            ref made_class = schema_estimator_ref(e.constructs if e.constructs >= 0 else index)[].name
+            if minted[].record.name != made_class:
+                minted[].record.made_as = made_class.copy()
         except error:
             try:
                 member_state_free(own, handle)

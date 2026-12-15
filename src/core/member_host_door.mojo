@@ -4539,7 +4539,7 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
     ref a = e.attributes[which]
     if a.source != SCHEMA_ATTR_STATE:
         raise Error("TypeError: mojolearn core C API: " + e.name + "." + a.name + " is not a state-valued attribute")
-    if record.name != e.name:
+    if not record.is_class(e.name):
         raise Error("ValueError: mojolearn core: this state is a " + record.name + ", not a " + e.name)
     var export = MemberCall(plan.route, state)
     # the spec block, kept before the member's EXPORT (which may write call.block) for the fitted blocks after it
