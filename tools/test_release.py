@@ -351,7 +351,8 @@ def _publish_ready(tmp_path, monkeypatch, publish):
     for step in ("audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
         r.state["steps"][step] = dict(status="done", line="fixture")
     r.ledger = lambda: (True, [])
-    monkeypatch.setattr(RC.VT, "release_gate", lambda repo, sha, columns, install=False, brew=None: (True, []))
+    monkeypatch.setattr(RC.VT, "release_gate",
+                        lambda repo, sha, columns, install=False, brew=None, native="": (True, []))
     # (lane w22-tools: the verdict table's upload to the candidate, a gh call, recorded instead of run)
     r.byte_lm_receipt = lambda: tmp_path / "byte-lm.json"
     r.uploads = []
@@ -406,15 +407,20 @@ def test_a_testpypi_run_does_not_mark_the_pypi_steps_done(tmp_path, monkeypatch)
 def test_publish_refuses_on_a_failing_release_gate_over_every_column(tmp_path, monkeypatch):
     r = _publish_ready(tmp_path, monkeypatch, "pypi")
     sums = put(r.dist("linux") / "SHA256SUMS", "%s  mojolearn_core-%s.whl\n" % ("a" * 64, VERSION))
+    mac = put(r.dist("macos") / "SHA256SUMS", "%s  mojolearn_core-%s-macosx.whl\n" % ("c" * 64, VERSION))
+    native = put(r.rel / "NATIVE-SHA256SUMS", "%s  mojolearn-%s-manylinux_2_35_x86_64.tar.gz\n" % ("b" * 64, VERSION))
     seen, calls = [], []
     monkeypatch.setattr(RC.VT, "release_gate",
-                        lambda repo, sha, columns, install=False: seen.append((sha, columns, install))
+                        lambda repo, sha, columns, install=False, brew=None, native="":
+                        seen.append((sha, columns, install, brew, native))
                         or (False, ["install go: no verdict in the install table"]))
     r.gh_run = lambda *a, **kw: calls.append(a)
     with pytest.raises(RC.Failed, match="release gate blocks publication .*install go: no verdict"):
         r.step_publish()
-    # every device column and the install rows OF THESE WHEELS (the digest of dist/linux/SHA256SUMS); nothing dispatched
-    assert seen == [(COMMIT, tuple(RC.COLUMNS), RC.sha256(sums))] and calls == []
+    # every device column, the install rows OF THESE WHEELS (the digest of dist/linux/SHA256SUMS), the brew row OF THE
+    # macOS WHEEL (the digest of dist/macos/SHA256SUMS) and the MATLAB toolbox's row OF THESE NATIVE ARCHIVES (the
+    # digest of the candidate's NATIVE-SHA256SUMS); nothing dispatched
+    assert seen == [(COMMIT, tuple(RC.COLUMNS), RC.sha256(sums), RC.sha256(mac), RC.sha256(native))] and calls == []
 
 
 def _tier_repo(root):

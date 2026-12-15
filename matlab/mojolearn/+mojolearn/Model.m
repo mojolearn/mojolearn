@@ -772,10 +772,34 @@ classdef Model < handle
             % The library loaded and checked against the schema the generated classes were made from, once.
             persistent done;
             if isempty(done)
+                mojolearn.Model.toolbox_library();
                 c = mojolearn.internal.ml_generated();
                 mojolearn.internal.mojolearn_mex('load', c.schema_hash);
                 done = true;
             end
+        end
+
+        function toolbox_library()
+            % THE TOOLBOX'S OWN LIBRARY (matlab/package_toolbox.m): an installed toolbox file carries the CPU core
+            % library of each platform in lib/<computer('arch')>/ beside +mojolearn, and its MEX names no directory
+            % (build_mojolearn('-relocatable')). When MOJOLEARN_LIB_DIR is not set, it is set to that directory here,
+            % once per session (from ready, before the gateway's first load reads it); a MOJOLEARN_LIB_DIR the user
+            % set wins (a GPU archive, a development build), as does MOJOLEARN_RUNTIME_LIB_DIR. A checkout (no lib/
+            % beside +mojolearn) is left as it was: its MEX carries the directories build_mojolearn wrote.
+            if ~isempty(getenv('MOJOLEARN_LIB_DIR'))
+                return;
+            end
+            root = fileparts(fileparts(mfilename('fullpath')));   % <root>/+mojolearn/Model.m
+            if ~exist(fullfile(root, 'lib'), 'dir')
+                return;
+            end
+            libdir = fullfile(root, 'lib', computer('arch'));
+            if ~exist(fullfile(libdir, 'columns.json'), 'file')
+                error('mojolearn:RuntimeError', ['mojolearn: this toolbox carries no core library for %s (%s): it ' ...
+                      'supports Linux x86-64 and macOS on Apple silicon; set MOJOLEARN_LIB_DIR to the lib directory ' ...
+                      'of a Mojolearn native archive for this platform'], computer('arch'), libdir);
+            end
+            setenv('MOJOLEARN_LIB_DIR', libdir);
         end
 
         function c = consts()

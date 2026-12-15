@@ -874,6 +874,7 @@ def test_the_gate_refuses_a_missing_failed_skipped_stale_or_regenerated_forms_ro
 
 
 ARTIFACTS = "a" * 64   # the sha256 of a release's dist/linux/SHA256SUMS (install_checks.sh's artifacts.sha256)
+NATIVE = "d" * 64      # the sha256 of a release's NATIVE-SHA256SUMS (the toolbox workflow's artifacts.sha256)
 
 
 def _install_run(path: Path, rc=None, artifacts=ARTIFACTS, commit=None) -> Path:
@@ -906,13 +907,17 @@ def test_the_publish_gate_needs_every_languages_install_check_executed_at_the_re
     repo = _gate_repo(tmp_path)
     head = _git(repo, "rev-parse", "HEAD")
     assert VT.release_gate(repo, SHA, ("cpu",)) == (True, [])
-    problems = VT.release_gate(repo, SHA, ("cpu",), install=ARTIFACTS)[1]
+    problems = VT.release_gate(repo, SHA, ("cpu",), install=ARTIFACTS, native=NATIVE)[1]
     assert len(problems) == 1 and problems[0].startswith("install: no install table (docs/tests/latest/verdicts-install")
     assert VT.main(["--repo", str(repo), "gate", "--sha", SHA, "--install"]) == 1
+    not_named = (f"install mltbx: the release's native archives are not named (the sha256 of its NATIVE-SHA256SUMS): "
+                 f"the toolbox row cannot be checked for {SHA[:12]}")
     for word in (True, ""):                                                                                 # (6)
         problems = VT.release_gate(repo, SHA, ("cpu",), install=word)[1]
         assert problems == [f"install: the release's artifacts are not named (the sha256 of its dist/linux/SHA256SUMS): "
-                            f"no install row can be checked for {SHA[:12]}"]
+                            f"no install row can be checked for {SHA[:12]}", not_named]
+    # (the publish gate never skips the toolbox's row: a gate that names no native archives is refused by it alone)
+    assert VT.release_gate(repo, SHA, ("cpu",), install=ARTIFACTS)[1] == [not_named]
     rc, line = VT.write_install(repo, _install_run(tmp_path / "inone", artifacts=None, commit=head))
     assert rc == 1 and "names no artifacts" in line
     # a run of another commit than the checkout (the box read other sources), or naming none, writes nothing     (3)
@@ -936,20 +941,31 @@ def test_the_publish_gate_needs_every_languages_install_check_executed_at_the_re
     # --install alone a gate that names no artifacts (refused above, never skipped)
     sums = tmp_path / "SHA256SUMS"
     sums.write_text("b" * 64 + "  mojolearn_core-0.9.2.whl\n")
+    native_sums = tmp_path / "NATIVE-SHA256SUMS"
+    native_sums.write_text("c" * 64 + "  mojolearn-0.9.2-manylinux_2_35_x86_64.tar.gz\n")
+    mac_sums = tmp_path / "MACOS-SHA256SUMS"
+    mac_sums.write_text("e" * 64 + "  mojolearn_core-0.9.2-macosx_15_0_arm64.whl\n")
     seen = []
     with monkeypatch.context() as m:
-        m.setattr(VT, "release_gate",
-                  lambda repo, sha, columns, install=False, brew=None: seen.append(install) or (False, ["x"]))
-        assert VT.main(["--repo", str(repo), "gate", "--sha", SHA, "--install", "--install-artifacts", str(sums)]) == 1
+        m.setattr(VT, "release_gate", lambda repo, sha, columns, install=False, brew=None, native="":
+                  seen.append((install, brew, native)) or (False, ["x"]))
+        assert VT.main(["--repo", str(repo), "gate", "--sha", SHA, "--install", "--install-artifacts", str(sums),
+                        "--brew-artifacts", str(mac_sums), "--install-native", str(native_sums)]) == 1
         assert VT.main(["--repo", str(repo), "gate", "--sha", SHA, "--install"]) == 1
-    assert seen == [hashlib.sha256(sums.read_bytes()).hexdigest(), True]
+    assert seen == [(hashlib.sha256(sums.read_bytes()).hexdigest(), hashlib.sha256(mac_sums.read_bytes()).hexdigest(),
+                     hashlib.sha256(native_sums.read_bytes()).hexdigest()),
+                    (True, "", "")]
     # executed at the checkout's commit, not at the release's SHA: every language named; the publish gate names no
-    # macOS wheels here, so the brew row is refused as not named (THE BREW ROW, its own test)                   (3)
-    problems = VT.release_gate(repo, SHA, ("cpu",), install=ARTIFACTS)[1]
-    assert sorted(p.split(":")[0] for p in problems) == sorted(f"install {a}" for a in VT.INSTALL_UNITS)
-    assert all(f"not the release's {SHA[:10]}" in p for p in problems if not p.startswith("install brew"))
+    # macOS wheels here, so the brew row is refused as not named (THE BREW ROW, its own test); and the toolbox's row,
+    # written by its own workflow, not there yet (THE MLTBX ROW, its own test): every row of GATE_INSTALL_ROWS     (3)
+    problems = VT.release_gate(repo, SHA, ("cpu",), install=ARTIFACTS, native=NATIVE)[1]
+    assert sorted(p.split(":")[0] for p in problems) == sorted(f"install {a}" for a in VT.GATE_INSTALL_ROWS)
+    assert all(f"not the release's {SHA[:10]}" in p for p in problems
+               if not p.startswith(("install brew:", "install mltbx:")))
     assert [p for p in problems if p.startswith("install brew:")][0].startswith(
         "install brew: the macOS release's artifacts are not named")
+    assert [p for p in problems if p.startswith("install mltbx:")][0].startswith(
+        "install mltbx: no verdict in the install table: after the candidate: gh workflow run matlab-toolbox.yml")
     # of other wheels than the release's: every language named                                                 (4)
     problems = VT.install_gate(repo, head, "b" * 64)
     assert sorted(p.split(":")[0] for p in problems) == sorted(f"install {a}" for a in CT.FORMS_ADAPTERS)
@@ -1072,6 +1088,69 @@ def test_the_julia_artifacts_template_generator_and_licence_move_the_julia_insta
         for a in CT.FORMS_ADAPTERS:
             assert VT.forms_key(moved, a) == VT.forms_key(blobs, a), (path, a)
             assert VT.sabotage_key(moved, a) == VT.sabotage_key(blobs, a), (path, a)
+
+
+def _mltbx_run(path: Path, rc="0", native=NATIVE, commit=None) -> Path:
+    """.github/workflows/matlab-toolbox.yml's artifact `mltbx-result`: rc/, seconds/, logs/, detail/ of the one unit
+    mltbx, artifacts.sha256 (the sha256 of the release's NATIVE-SHA256SUMS) and commit (None: not written)."""
+    for d in ("rc", "seconds", "logs", "detail"):
+        (path / d).mkdir(parents=True, exist_ok=True)
+    (path / "rc" / VT.MLTBX).write_text(rc + "\n")
+    (path / "seconds" / VT.MLTBX).write_text("900\n")
+    (path / "logs" / f"{VT.MLTBX}.log").write_text("==== install-glnxa64.log\nINSTALL_CHECK rows 6\nAPI_TOKEN=s\n")
+    (path / "detail" / VT.MLTBX).write_text("mojolearn-0.9.2.mltbx installed into a clean MATLAB R2023b\n")
+    (path / "artifacts.sha256").write_text(native + "\n")
+    if commit is not None:
+        (path / "commit").write_text(commit + "\n")
+    return path
+
+
+def test_the_mltbx_row_is_written_from_the_toolbox_workflow_beside_the_install_checks_and_gated(tmp_path):
+    """THE MLTBX ROW (2026-12-15; docs/release/MATLAB.md): the toolbox workflow's result is written on its own
+    (`install --unit mltbx`), red refused; the install checks' write and the toolbox's keep each other's rows and logs;
+    the gate wants it of the release's native archives (NATIVE), and build-linux's own check (native None) asks only for
+    the install checks' rows; the workflow moves its key alone, a MATLAB adapter file moves it and the matlab row."""
+    repo = _gate_repo(tmp_path)
+    _tree(repo, {"matlab/mojolearn/+mojolearn/Model.m": "% model\n", "matlab/package_toolbox.m": "% package\n",
+                 "matlab/install_check/toolbox_check.m": "% check\n",
+                 ".github/workflows/matlab-toolbox.yml": "name: MATLAB toolbox\n"})
+    head = _git(repo, "rev-parse", "HEAD")
+    assert VT.write_install(repo, _install_run(tmp_path / "i1", commit=head))[0] == 0
+    rc, line = VT.write_install(repo, _mltbx_run(tmp_path / "m0", commit=head), unit=VT.BREW)
+    assert rc == 1 and "only mltbx is written on its own" in line
+    rc, line = VT.write_install(repo, _mltbx_run(tmp_path / "mred", rc="1", commit=head), unit=VT.MLTBX)
+    assert rc == 1 and "install mltbx: rc 1" in line
+    rc, line = VT.write_install(repo, _mltbx_run(tmp_path / "mother", commit="e" * 40), unit=VT.MLTBX)
+    assert rc == 1 and f"not the checkout's {head[:12]}" in line
+    assert VT.install_gate(repo, head, ARTIFACTS, native=NATIVE)[0].startswith(
+        "install mltbx: no verdict in the install table")
+    assert VT.main(["--repo", str(repo), "install", "--unit", "mltbx", "--run", str(_mltbx_run(tmp_path / "m", commit=head)),
+                    "--job", "gh-7"]) == 0
+    rows = VT.read_table(repo / VT.LATEST, VT.INSTALL_TABLE)[1]
+    assert sorted(n for _, n in rows) == sorted(tuple(CT.FORMS_ADAPTERS) + (VT.MLTBX,))
+    assert rows[("install", VT.MLTBX)]["job"] == "gh-7"
+    assert rows[("install", VT.MLTBX)]["detail"] == "mojolearn-0.9.2.mltbx installed into a clean MATLAB R2023b"
+    logs = repo / VT.LATEST / "logs/install"
+    assert (logs / "mltbx.log").is_file() and (logs / "go.log").is_file()
+    assert VT.install_gate(repo, head, ARTIFACTS, native=NATIVE) == []
+    assert VT.install_gate(repo, head, ARTIFACTS) == []          # build-linux's check: the install checks' rows only
+    # the install checks written again keep the toolbox's row and its log
+    assert VT.write_install(repo, _install_run(tmp_path / "i2", commit=head))[0] == 0
+    assert VT.install_gate(repo, head, ARTIFACTS, native=NATIVE) == [] and (logs / "mltbx.log").is_file()
+    # the Mac's brew write keeps it too, and the publish gate's three kinds of row are all there (GATE_INSTALL_ROWS)
+    assert VT.write_brew(repo, _brew_run(tmp_path / "b", commit=head))[0] == 0
+    rows = VT.read_table(repo / VT.LATEST, VT.INSTALL_TABLE)[1]
+    assert sorted(n for _, n in rows) == sorted(VT.GATE_INSTALL_ROWS)
+    assert VT.install_gate(repo, head, ARTIFACTS, brew=MAC_ARTIFACTS, native=NATIVE) == []
+    # of other native archives than the release's
+    assert VT.install_gate(repo, head, ARTIFACTS, native="e" * 64) == [
+        f"install mltbx: stale (its inputs or the wheels it installed are not the release's {'e' * 12})"]
+    stale = f"install mltbx: stale (its inputs or the wheels it installed are not the release's {NATIVE[:12]})"
+    _tree(repo, {".github/workflows/matlab-toolbox.yml": "name: MATLAB toolbox (edited)\n"})   # the workflow: its own
+    assert VT.install_gate(repo, head, ARTIFACTS, native=NATIVE) == [stale]
+    _tree(repo, {"matlab/package_toolbox.m": "% package (edited)\n"})     # the MATLAB adapter: it and the matlab row
+    assert sorted(VT.install_gate(repo, head, ARTIFACTS, native=NATIVE)) == sorted([
+        stale, f"install matlab: stale (its inputs or the wheels it installed are not the release's {ARTIFACTS[:12]})"])
 
 
 def test_an_install_check_program_is_an_input_of_its_install_row_only():
