@@ -2320,32 +2320,17 @@ static lean_object *ml_nest_leaf_items(lean_object *v, int64_t form) {
     return ml_v_obj(form == MOJOLEARN_NESTING_TUPLE ? V_TUPLE : V_LIST, arr);
 }
 
-/* THE KEY SEGMENTS (audit core-forms; header beside MOJOLEARN_NESTING_MAPPING): a path segment the core wrote from a
- * caller's key, decoded into a malloc'ed text (the key a Value.fields entry names): a whole-segment mark "%T" True,
- * "%F" False, "%N" None; then the "%r" (a float key's repr), "%i" (a negative int key) or "%s" (a text that is empty
- * or all digits) prefix taken off; then "%2E" -> '.' and "%25" -> '%'. A plain segment is itself. NULL: out of
- * memory. Once per mapping key. */
+/* THE KEY SEGMENTS: a path segment the core wrote from a caller's key, decoded BY THE CORE (mojolearn_result_key: the
+ * key's text, "True" / "False" / "None" for a mark) into a malloc'ed text, the key a Value.fields entry names. NULL:
+ * out of memory or refused (the caller keeps the segment). Once per mapping key; one malloc, as before. */
 static char *ml_seg_decode(const char *seg, size_t slen, size_t *len) {
-    char *out = (char *)malloc(slen + 6);
-    if (out == NULL) return NULL;
-    const char *mark = slen == 2 && seg[0] == '%' ? (seg[1] == 'T' ? "True" : seg[1] == 'F' ? "False" :
-                                                     seg[1] == 'N' ? "None" : NULL) : NULL;
-    if (mark != NULL) {
-        *len = strlen(mark);
-        memcpy(out, mark, *len + 1);
-        return out;
+    char *out = (char *)malloc(slen + 4);
+    int64_t n = 0;
+    if (out != NULL && ml_result_key(seg, (int64_t)slen, NULL, NULL, out, (int64_t)slen + 4, &n) != 0) {
+        free(out);
+        out = NULL;
     }
-    size_t i = (slen >= 2 && seg[0] == '%' && (seg[1] == 'r' || seg[1] == 'i' || seg[1] == 's')) ? 2 : 0, o = 0;
-    while (i < slen) {  /* small-loop(one key's bytes) */
-        if (i + 2 < slen && seg[i] == '%' && seg[i + 1] == '2' && (seg[i + 2] == 'E' || seg[i + 2] == '5')) {
-            out[o++] = seg[i + 2] == 'E' ? '.' : '%';
-            i += 3;
-        } else {
-            out[o++] = seg[i++];
-        }
-    }
-    out[o] = '\0';
-    *len = o;
+    *len = (size_t)n;
     return out;
 }
 
