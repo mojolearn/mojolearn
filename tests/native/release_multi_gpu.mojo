@@ -34,7 +34,7 @@ and working directory) with MOJOLEARN_MGPU_OUT (the document's path) and either 
 <processes> <parts>") or MOJOLEARN_MGPU_MODE (one role's words: "coordinator case=C port=N workers=P", "worker case=C
 port=N worker=I workers=P device=D", "compare workers=P placement=<word>"); its main() calls `mgpu_child` first, which
 calls the C function once and ends the process (a refusal: the core's words and a non-zero exit). The Coordinator's port
-is chosen from this process' id, once per joined lane; a worker retries its connect for the core's join timeout.
+is a loopback port free at that moment (`_free_port`: bound to port 0 and read back), once per joined lane; a worker retries its connect for the core's join timeout.
 
 PARALLEL PLAN (the tool's): the parts that use one device (devices at N = 1, profiles, optimizer_1) start side by side
 as processes in one `system` call; each part that uses more than one GPU (devices at N > 1, optimizer_k for k > 1) runs
@@ -44,7 +44,8 @@ core runs its lanes on the calling thread (its own rule for lanes that make othe
 """
 from std.os import getenv
 from std.sys import argv
-from std.ffi import external_call
+from std.ffi import external_call, c_int, c_uint
+from std.sys.info import CompilationTarget
 from checks.native_tests.testsuite_base import require
 from native.parity_a_files import scratch_dir, drop_dir
 from native.release_common import read_text, text_lines, column_is_cpu
@@ -109,6 +110,39 @@ def _shell(command: String) raises -> Int:
     var status = Int(external_call["system", Int32](Int(c.unsafe_ptr())))
     _ = len(c)
     return status
+
+
+def _free_port() raises -> Int:
+    """A loopback port free now (the deleted tool's `free_port`): a TCP socket bound to 127.0.0.1 port 0, the port the
+    system gave read back (getsockname), the socket closed. Chosen once per joined lane and passed to its Coordinator,
+    which binds it with SO_REUSEADDR; never a port derived from the process id, which a busy port would make fail. The
+    sockaddr_in is written by hand: on macOS its first byte is the length and the second the family, on Linux the first
+    two bytes are the family; the port is bytes 2 and 3 (network order), the address bytes 4 to 7."""
+    var fd = Int(external_call["socket", c_int](c_int(2), c_int(1), c_int(0)))  # AF_INET, SOCK_STREAM
+    require(fd >= 0, "release multi-gpu: socket() failed for the Coordinator's port")
+    var address = Array[UInt8, 16](fill=UInt8(0))
+    comptime if CompilationTarget.is_macos():
+        address[0] = UInt8(16)
+        address[1] = UInt8(2)
+    else:
+        address[0] = UInt8(2)
+    address[4] = UInt8(127)
+    address[7] = UInt8(1)
+    var bound = Int(external_call["bind", c_int](c_int(fd), Int(address.unsafe_ptr()), c_uint(16)))
+    _ = address^  # read through its address by the call
+    var port = -1
+    if bound == 0:
+        var storage = Array[UInt8, 16](fill=UInt8(0))
+        var length = Array[c_uint, 1](fill=c_uint(16))
+        var named = Int(external_call["getsockname", c_int](c_int(fd), Int(storage.unsafe_ptr()),
+                                                             Int(length.unsafe_ptr())))
+        if named == 0:
+            port = (Int(storage[2]) << 8) | Int(storage[3])
+        _ = storage^
+        _ = length^
+    _ = external_call["close", c_int](c_int(fd))
+    require(port > 0, "release multi-gpu: no free loopback port (bind " + String(bound) + ")")
+    return port
 
 
 def _self() -> String:
@@ -270,9 +304,8 @@ def check_multi_gpu() raises:
                     worker_device[t] = t
             else:
                 placement = String("shared-gpu-0-of-") + String(n)
-        var pid = Int(external_call["getpid", Int32]())
         for which in range(MGPU_JOINED_CASES):  # small-loop(the joined lanes: two, one after another)
-            var port = 20000 + (pid * 7 + which * 4099) % 40000
+            var port = _free_port()
             var group = List[String]()
             var role_log = directory + "/processes_os." + String(which)
             group.append(_child(doc, role_log + ".coordinator.log", String(""), String("coordinator case=") + String(which)
