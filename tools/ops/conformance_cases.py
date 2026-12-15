@@ -4005,12 +4005,6 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
                for op, v in tally.ops["methods"].items() if op.startswith(name + ".")):
             tally.constructions["made by a method case"] += 1
             continue
-        if name in world.recipe:
-            # (w313: a class listed for its recipe: its defaults do not construct or do not fit, by the listed reason;
-            # Upsample with neither size nor scale_factor is refused at construction, as torch's)
-            tally.constructions["not made"] += 1
-            tally.not_made.append("%s: listed under recipe: %s" % (name, world.recipe[name]))
-            continue
         try:
             made = _construction_case(world, e)
         except _NoCase as err:
