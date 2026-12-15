@@ -853,6 +853,17 @@ def fit_forms(estimators):
     return forms
 
 
+# THE FORMALS OF A GENERATED GENERIC AND ITS METHOD: `generic_text` writes the R code and `man_pages` the \usage from
+# these strings, so the two cannot differ (R CMD check codoc, 2026-12-15: 570 pages documented the method as
+# `.model, X = NULL, y = NULL, ...` while its code was `.model, ...`). A method that is no fit keeps `...` alone: one
+# generic serves every estimator's method of that public name, and those take different arguments (X and y; Python's
+# positional names of a rich method, which `.ml_call_rich` receives as `list(...)` in their positions; a session tensor
+# that `.ml_apply_any` reads as `..1`; no data at all), so named X / y formals would take a rich method's first
+# positional argument under the wrong name. Its arguments are described under `...` on its page.
+METHOD_FORMALS = ".model, ..."
+FIT_METHOD_FORMALS = ".model, X = NULL, y = NULL, sample_weight = NULL, ..."
+
+
 def generic_text(name, m, mapped=False, r=None, mixed=False):
     """A generated generic and its mojolearn_model method: the fitted model's method by its public name (the core
     resolves the operation, its query word and its output; R/model.R `.ml_apply`). `mapped`: some estimator's method
@@ -884,14 +895,14 @@ def generic_text(name, m, mapped=False, r=None, mixed=False):
         else:
             body = "{\n  .ml_fit(.model, %s, X, y, sample_weight, ...%s)$output\n}" % (target, partial)
         return ["#' %s: fit a model (the Python method `%s`)%s" % (r, name, note),
-                "%s <- function(.model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
-                "%s.mojolearn_model <- function(.model, X = NULL, y = NULL, sample_weight = NULL, ...) %s" % (r, body),
+                "%s <- function(%s) UseMethod(%s)" % (r, METHOD_FORMALS, json.dumps(r)), "",
+                "%s.mojolearn_model <- function(%s) %s" % (r, FIT_METHOD_FORMALS, body),
                 ""]
     # lane wire-gen (ABI 13): every argument reaches R/model.R `.ml_apply_any`, which gives a rich method (a typed
     # admission, an array block, C55 outputs: `is_rich`) its Python positions and every other one X, y and keywords
     return ["#' %s of a model (the Python method `%s`)%s" % (r, name, note),
-            "%s <- function(.model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
-            "%s.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, %s, ...)" % (r, target), ""]
+            "%s <- function(%s) UseMethod(%s)" % (r, METHOD_FORMALS, json.dumps(r)), "",
+            "%s.mojolearn_model <- function(%s) .ml_apply_any(.model, %s, ...)" % (r, METHOD_FORMALS, target), ""]
 
 
 def r_fit_like(m):
@@ -1105,6 +1116,21 @@ def function_formals(f):
     return ", ".join(positional + ["..."] + keyword)
 
 
+def tree_filled(f):
+    """(the one public argument, the structure param, the items array) of a function R calls with ONE value of any R
+    type packed as a tree (plan "tree_filled": digest(value)); None for any other function."""
+    filled = f.get("tree_filled")
+    return filled if filled and filled[0] and filled[2] else None
+
+
+def function_r_formals(f):
+    """The formals of the R function `function_text` writes, which its man page's \\usage shows (R CMD check codoc,
+    2026-12-15: digest's page showed `value = NULL` and documented its `structure` param, which the code does not
+    take): a tree-filled function takes its one value and `...`; any other its Python signature (`function_formals`)."""
+    filled = tree_filled(f)
+    return "%s, ..." % r_sym(filled[0]) if filled else function_formals(f)
+
+
 def signature_arrays(f):
     """The arrays of the R signature (plan "signature_arrays": a "part_of" array is a C-only part of another
     argument: no R argument)."""
@@ -1129,8 +1155,8 @@ def constant_doc(c):
 
 
 def function_text(f):
-    filled = f["tree_filled"]
-    if filled and filled[0] and filled[2]:
+    filled = tree_filled(f)
+    if filled:
         # lane adapters-thin (K5, plan "tree_filled": digest(value)): ONE public argument of any R value: a numeric
         # array goes as itself, any other value as ONE TREE under the structure param (R/model.R `.ml_digest_tree`: the
         # tree packer with the leaf kinds), its arrays the items list; the core writes the structure text. (Deleted:
@@ -1139,7 +1165,7 @@ def function_text(f):
         target = function_target(f)
         path = json.dumps(f["path"])
         return ["# %s" % function_doc(f),
-                "%s <- function(%s, ...) {" % (target, r_sym(src)),
+                "%s <- function(%s) {" % (target, function_r_formals(f)),
                 "  if ((is.double(%s) || is.integer(%s)) && (length(%s) != 1L || !is.null(dim(%s)))) "
                 "return(.ml_function_call(%s, list(%s = %s), list(), list(...)))" % (
                     r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
@@ -1307,7 +1333,7 @@ def function_pages(plans):
     pages = {}
     for m in module_names(plans, functions):
         env = module_env(m)
-        items = ["%s(%s): %s" % (r_function_name(f["name"], f["module"]), function_formals(f), function_doc(f))
+        items = ["%s(%s): %s" % (r_function_name(f["name"], f["module"]), function_r_formals(f), function_doc(f))
                  for f in functions if f["module"] == m]
         items += ["%s: %s" % (r_constant_name(c["name"], c["module"]), constant_doc(c)) for c in plans["constants"]
                   if c["module"] == m]
@@ -1325,15 +1351,25 @@ def function_pages(plans):
     for f in functions:
         if f["module"]:
             continue
-        args = [(a["name"], "an array (%s)%s." % ("/".join(a.get("dtypes") or []),
-                                                  ", or a list of them" if a.get("list") else ""))
-                for a in signature_arrays(f)]
-        args += [(p["name"], "%s (%s)." % (doc_line(p["doc"]).rstrip("."), default_doc(p))) for p in f["params"]]
-        args.append(("...", "nothing positional: the parameters after it are given by name."))
+        filled = tree_filled(f)
+        if filled:
+            # (the one value the code takes; the structure param and the items array are what the runtime packs it
+            # into, not R arguments: `function_text`)
+            dtypes = next(("/".join(a.get("dtypes") or []) for a in signature_arrays(f) if a["name"] == filled[0]), "")
+            kinds = " (%s)" % dtypes if dtypes else ""
+            args = [(filled[0], "the value: a numeric array%s, or any other R value (a number, a text, a raw "
+                                "vector, NULL, a list of those, arrays inside it)." % kinds),
+                    ("...", "the function's other parameters, by name.")]
+        else:
+            args = [(a["name"], "an array (%s)%s." % ("/".join(a.get("dtypes") or []),
+                                                      ", or a list of them" if a.get("list") else ""))
+                    for a in signature_arrays(f)]
+            args += [(p["name"], "%s (%s)." % (doc_line(p["doc"]).rstrip("."), default_doc(p))) for p in f["params"]]
+            args.append(("...", "nothing positional: the parameters after it are given by name."))
         # (lane adapter-names: the page of a renamed function says its core name)
         rname = r_function_name(f["name"], f["module"])
         pages[rname] = rd_page(rname, f["doc"].rstrip("."), f["doc"] + renamed_note(f["name"], rname),
-                               [(rname, None, function_formals(f))], args, "its outputs, by name.")
+                               [(rname, None, function_r_formals(f))], args, "its outputs, by name.")
     return pages
 
 
@@ -1720,11 +1756,16 @@ RUNTIME_DOCS = [
     ("mojolearn_model", "Methods of a mojolearn model",
      "predict() (a transformer's predict is its transform), transform(), coef() (as stats::coef of lm) and "
      "print() of any model.",
-     [("predict", "mojolearn_model", "object, newdata, ..."),
+     # (R CMD check codoc, 2026-12-15: the usage follows R/model.R's predict.mojolearn_model, which also takes the data
+     # by its Python name X; was `object, newdata, ...`)
+     [("predict", "mojolearn_model", "object, newdata = X, ..., X = NULL"),
       ("transform", "mojolearn_model", "`_data`, X = NULL, y = NULL, ..."),
       ("coef", "mojolearn_model", "object, ..."), ("print", "mojolearn_model", "x, ...")],
-     [("object", "a fitted model."), ("newdata", "the data to predict."), ("_data", "a fitted transformer."),
-      ("X", "the data to transform."), ("y", "a label transformer's labels (with X NULL)."), ("x", "a model."),
+     [("object", "a fitted model."),
+      ("newdata", "the data to predict."),
+      ("_data", "a fitted transformer."),
+      ("X", "transform: the data to transform; predict: the data to predict, by its Python name (the same as "
+            "newdata)."), ("y", "a label transformer's labels (with X NULL)."), ("x", "a model."),
       ("...", "predict and transform: the method's keywords, by name; coef and print: not used.")],
      "predict: a vector (labels as a factor whose levels are the sorted classes when the fit took text or factor "
      "labels, TRUE / FALSE for logical labels, numbers for numeric labels) or a matrix; "
@@ -1963,8 +2004,7 @@ def man_pages(plans):
                                "Fits the model (the Python method %s) and returns the fitted one%s.%s" % (
                                    name, "" if r_fit_returns_model(m) else "'s outputs",
                                    renamed_note(name, r)),
-                               [(r, None, ".model, ..."),
-                                (r, "mojolearn_model", ".model, X = NULL, y = NULL, sample_weight = NULL, ...")],
+                               [(r, None, METHOD_FORMALS), (r, "mojolearn_model", FIT_METHOD_FORMALS)],
                                [(".model", "a model."), ("X", "the data, one row per sample (NULL for a fit without X)."),
                                 ("y", "the targets or labels, where the fit takes them."),
                                 ("sample_weight", "optional weights, one per row."),
@@ -1974,11 +2014,11 @@ def man_pages(plans):
         pages[r] = rd_page(r, "%s of a fitted model" % r,
                            "The fitted model's %s (the Python method %s): the core runs the operation and gives its "
                            "output.%s" % (r, name, renamed_note(name, r)),
-                           [(r, None, ".model, ..."), (r, "mojolearn_model", ".model, X = NULL, y = NULL, ...")],
+                           [(r, None, METHOD_FORMALS), (r, "mojolearn_model", METHOD_FORMALS)],
                            [(".model", "a fitted model (an estimator with no fit: the unfitted one)."),
-                            ("X", "the data, one row per sample (NULL for a method without X)."),
-                            ("y", "the true targets or labels, where the method takes them."),
-                            ("...", "the method's keywords, by name.")],
+                            ("...", "the method's arguments as the Python method takes them, by position or by name: "
+                                    "the data X, one row per sample, and the true targets or labels y where the method "
+                                    "takes them, then its keywords by name.")],
                            "a vector, a matrix or one number, as the method's output; several outputs as a named "
                            "list.")
     protos = [(g, "mojolearn_" + snake(e["name"]), name, first) for e in estimators
