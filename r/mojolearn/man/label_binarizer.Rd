@@ -14,3 +14,9 @@ label_binarizer(..., neg_label = 0, pos_label = 1, sparse_output = FALSE, device
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- label_binarizer()
+  print(model)
+}
+}

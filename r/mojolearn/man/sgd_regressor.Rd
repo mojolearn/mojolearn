@@ -4,7 +4,12 @@
 \title{Linear regressor fitted by stochastic gradient descent}
 \description{Linear regressor fitted by stochastic gradient descent. The estimator SGDRegressor of the mojolearn core.}
 \usage{
-sgd_regressor(loss = "squared_error", ..., penalty = "l2", alpha = 0.0001, l1_ratio = 0.15, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, shuffle = TRUE, epsilon = 0.1, random_state = NULL, learning_rate = "invscaling", eta0 = 0.01, power_t = 0.25, early_stopping = FALSE, n_iter_no_change = 5, average = FALSE, warm_start = FALSE, batch_size = "auto", verbose = 0, numeric_mode = NULL, device = NULL)
+sgd_regressor(loss = "squared_error", ..., penalty = "l2", alpha = 0.0001,
+    l1_ratio = 0.15, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, shuffle = TRUE,
+    epsilon = 0.1, random_state = NULL, learning_rate = "invscaling", eta0 = 0.01,
+    power_t = 0.25, early_stopping = FALSE, n_iter_no_change = 5, average = FALSE,
+    warm_start = FALSE, batch_size = "auto", verbose = 0, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{loss}{The loss (default "squared_error").}
@@ -31,3 +36,9 @@ sgd_regressor(loss = "squared_error", ..., penalty = "l2", alpha = 0.0001, l1_ra
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- sgd_regressor()
+  print(model)
+}
+}

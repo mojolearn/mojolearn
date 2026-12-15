@@ -4,7 +4,9 @@
 \title{Affinity propagation clustering}
 \description{Affinity propagation clustering. The estimator AffinityPropagation of the mojolearn core.}
 \usage{
-affinity_propagation(..., damping = 0.5, max_iter = 200, convergence_iter = 15, copy = TRUE, preference = NULL, affinity = "euclidean", verbose = FALSE, random_state = NULL, numeric_mode = NULL, device = NULL)
+affinity_propagation(..., damping = 0.5, max_iter = 200, convergence_iter = 15,
+    copy = TRUE, preference = NULL, affinity = "euclidean", verbose = FALSE,
+    random_state = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{damping}{Damping factor in [0.5, 1) (default 0.5).}
@@ -20,3 +22,9 @@ affinity_propagation(..., damping = 0.5, max_iter = 200, convergence_iter = 15, 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- affinity_propagation()
+  print(model)
+}
+}

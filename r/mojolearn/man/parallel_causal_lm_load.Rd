@@ -4,7 +4,8 @@
 \title{Load a checkpoint directory with one device index per layer}
 \description{Load a checkpoint directory with one device index per layer. The estimator ParallelCausalLM.load of the mojolearn core.}
 \usage{
-parallel_causal_lm_load(path, ..., layer_devices, weight_format = "float32", max_positions = NULL, numeric_profile = NULL)
+parallel_causal_lm_load(path, ..., layer_devices, weight_format = "float32",
+    max_positions = NULL, numeric_profile = NULL)
 }
 \arguments{
 \item{path}{The checkpoint directory (required).}
@@ -15,3 +16,6 @@ parallel_causal_lm_load(path, ..., layer_devices, weight_format = "float32", max
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(parallel_causal_lm_load))
+}

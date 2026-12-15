@@ -4,7 +4,10 @@
 \title{Linear support vector classification}
 \description{Linear support vector classification. The estimator LinearSVC of the mojolearn core.}
 \usage{
-linear_svc(penalty = "l2", loss = "squared_hinge", ..., C = 1.0, fit_intercept = TRUE, penalized_intercept = FALSE, class_weight = NULL, tol = 0.0001, max_iter = 1000, linesearch_max_iter = 100, lbfgs_memory = 5, multi_class = "ovr", verbose = 0, numeric_mode = NULL)
+linear_svc(penalty = "l2", loss = "squared_hinge", ..., C = 1.0, fit_intercept = TRUE,
+    penalized_intercept = FALSE, class_weight = NULL, tol = 0.0001, max_iter = 1000,
+    linesearch_max_iter = 100, lbfgs_memory = 5, multi_class = "ovr", verbose = 0,
+    numeric_mode = NULL)
 }
 \arguments{
 \item{penalty}{The regularization term; 'l1' uses OWL-QN and gives exact zeros (default "l2").}
@@ -23,3 +26,9 @@ linear_svc(penalty = "l2", loss = "squared_hinge", ..., C = 1.0, fit_intercept =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- linear_svc()
+  print(model)
+}
+}

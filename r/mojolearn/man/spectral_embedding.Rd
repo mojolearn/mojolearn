@@ -4,7 +4,9 @@
 \title{Spectral embedding for non-linear dimensionality reduction}
 \description{Spectral embedding for non-linear dimensionality reduction. The estimator SpectralEmbedding of the mojolearn core.}
 \usage{
-spectral_embedding(n_components = 2, ..., affinity = "nearest_neighbors", random_state = NULL, n_neighbors = NULL, gamma = NULL, eigen_solver = NULL, eigen_tol = NULL, n_jobs = NULL, verbose = FALSE)
+spectral_embedding(n_components = 2, ..., affinity = "nearest_neighbors",
+    random_state = NULL, n_neighbors = NULL, gamma = NULL, eigen_solver = NULL,
+    eigen_tol = NULL, n_jobs = NULL, verbose = FALSE)
 }
 \arguments{
 \item{n_components}{Dimension of the embedding (default 2).}
@@ -19,3 +21,9 @@ spectral_embedding(n_components = 2, ..., affinity = "nearest_neighbors", random
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- spectral_embedding()
+  print(model)
+}
+}

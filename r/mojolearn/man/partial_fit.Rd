@@ -6,7 +6,8 @@
 \description{Python's partial_fit: the first call makes the model's state, every later call updates that state in place (the model returned and the model given share it). classes: a classifier's labels, on the first call.}
 \usage{
 partial_fit(.model, ...)
-\method{partial_fit}{mojolearn_model}(.model, X = NULL, y = NULL, classes = NULL, sample_weight = NULL, ...)
+\method{partial_fit}{mojolearn_model}(.model, X = NULL, y = NULL, classes = NULL,
+    sample_weight = NULL, ...)
 }
 \arguments{
 \item{.model}{a model.}
@@ -17,3 +18,6 @@ partial_fit(.model, ...)
 \item{...}{the method's keywords, by name.}
 }
 \value{the updated model.}
+\examples{
+print(args(partial_fit))
+}

@@ -13,3 +13,9 @@ linear_gauss(sigmaX = 1.0, sigmaY = 0.2, rho = 0.9, sigma0 = NULL)
 \item{sigma0}{Scale of the initial state; None uses the stationary scale sigmaX / sqrt(1 - rho^2) (|rho| must be below 1) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- linear_gauss()
+  print(model)
+}
+}

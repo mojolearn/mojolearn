@@ -4,7 +4,9 @@
 \title{Logistic regression classifier, solved by a quasi-Newton method}
 \description{Logistic regression classifier, solved by a quasi-Newton method. The estimator LogisticRegression of the mojolearn core.}
 \usage{
-logistic_regression(penalty = "l2", ..., tol = 0.0001, C = 1.0, fit_intercept = TRUE, class_weight = NULL, max_iter = 1000, linesearch_max_iter = 50, l1_ratio = NULL, solver = "qn", numeric_mode = NULL, device = NULL)
+logistic_regression(penalty = "l2", ..., tol = 0.0001, C = 1.0, fit_intercept = TRUE,
+    class_weight = NULL, max_iter = 1000, linesearch_max_iter = 50, l1_ratio = NULL,
+    solver = "qn", numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{penalty}{The regularization term; 'l1' and 'elasticnet' use OWL-QN and are available for two classes only (default "l2").}
@@ -21,3 +23,9 @@ logistic_regression(penalty = "l2", ..., tol = 0.0001, C = 1.0, fit_intercept = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- logistic_regression()
+  print(model)
+}
+}

@@ -4,7 +4,8 @@
 \title{Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak / Bonferroni levels, float64}
 \description{Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak / Bonferroni levels, float64.}
 \usage{
-multipletests(pvals, alpha = 0.05, method = "hs", maxiter = 1, is_sorted = FALSE, returnsorted = FALSE, ..., device = NULL)
+multipletests(pvals, alpha = 0.05, method = "hs", maxiter = 1, is_sorted = FALSE,
+    returnsorted = FALSE, ..., device = NULL)
 }
 \arguments{
 \item{pvals}{an array (F64).}
@@ -17,3 +18,6 @@ multipletests(pvals, alpha = 0.05, method = "hs", maxiter = 1, is_sorted = FALSE
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(multipletests))
+}

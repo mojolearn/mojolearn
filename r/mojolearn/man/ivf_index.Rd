@@ -4,7 +4,8 @@
 \title{Approximate nearest-neighbor index with inverted lists (IVF-Flat)}
 \description{Approximate nearest-neighbor index with inverted lists (IVF-Flat). The estimator IVFIndex of the mojolearn core.}
 \usage{
-ivf_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, metric = "sqeuclidean", random_state = 0, ..., numeric_mode = NULL, device = NULL)
+ivf_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, metric = "sqeuclidean",
+    random_state = 0, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_lists}{Number of inverted lists the coarse k-means quantizer splits the rows into (required).}
@@ -18,3 +19,6 @@ ivf_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, metric = "sqe
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(ivf_index))
+}

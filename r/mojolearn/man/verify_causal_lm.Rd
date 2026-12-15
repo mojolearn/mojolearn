@@ -4,7 +4,8 @@
 \title{Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything}
 \description{Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.}
 \usage{
-verify_causal_lm(..., device = NULL, formats = NULL, output = NULL, compare_left = NULL, compare_right = NULL)
+verify_causal_lm(..., device = NULL, formats = NULL, output = NULL, compare_left = NULL,
+    compare_right = NULL)
 }
 \arguments{
 \item{device}{'cpu' or 'gpu': this library's column (None: the column) (default NULL).}
@@ -15,3 +16,6 @@ verify_causal_lm(..., device = NULL, formats = NULL, output = NULL, compare_left
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(verify_causal_lm))
+}

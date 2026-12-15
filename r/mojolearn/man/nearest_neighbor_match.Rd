@@ -4,7 +4,8 @@
 \title{Nearest-neighbour matching of treated rows to control rows on one score, with a caliper in standard deviations of the score (causalml's NearestNeighborMatch)}
 \description{Nearest-neighbour matching of treated rows to control rows on one score, with a caliper in standard deviations of the score (causalml's NearestNeighborMatch). The estimator NearestNeighborMatch of the mojolearn core.}
 \usage{
-nearest_neighbor_match(caliper = 0.2, replace = FALSE, ratio = 1, shuffle = TRUE, random_state = NULL, n_jobs = -1, device = NULL)
+nearest_neighbor_match(caliper = 0.2, replace = FALSE, ratio = 1, shuffle = TRUE,
+    random_state = NULL, n_jobs = -1, device = NULL)
 }
 \arguments{
 \item{caliper}{Maximum distance in standard deviations of the score; None is no caliper (default 0.2).}
@@ -16,3 +17,9 @@ nearest_neighbor_match(caliper = 0.2, replace = FALSE, ratio = 1, shuffle = TRUE
 \item{device}{Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- nearest_neighbor_match()
+  print(model)
+}
+}

@@ -4,7 +4,13 @@
 \title{Random forest classifier with cuML's defaults}
 \description{Random forest classifier with cuML's defaults. The estimator RandomForestClassifier of the mojolearn core.}
 \usage{
-random_forest_classifier(n_estimators = 100, ..., criterion = "gini", max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_features = "sqrt", max_leaf_nodes = NULL, min_impurity_decrease = 0.0, bootstrap = TRUE, oob_score = FALSE, n_jobs = NULL, random_state = NULL, verbose = 0, warm_start = FALSE, class_weight = NULL, ccp_alpha = 0.0, max_samples = NULL, monotonic_cst = NULL, max_leaves = -1, n_bins = 128, n_streams = 4, max_batch_size = 4096, device = NULL, inference_engine = "auto", numeric_mode = NULL)
+random_forest_classifier(n_estimators = 100, ..., criterion = "gini", max_depth = NULL,
+    min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0,
+    max_features = "sqrt", max_leaf_nodes = NULL, min_impurity_decrease = 0.0,
+    bootstrap = TRUE, oob_score = FALSE, n_jobs = NULL, random_state = NULL, verbose = 0,
+    warm_start = FALSE, class_weight = NULL, ccp_alpha = 0.0, max_samples = NULL,
+    monotonic_cst = NULL, max_leaves = -1, n_bins = 128, n_streams = 4,
+    max_batch_size = 4096, device = NULL, inference_engine = "auto", numeric_mode = NULL)
 }
 \arguments{
 \item{n_estimators}{Number of trees (default 100).}
@@ -36,3 +42,9 @@ random_forest_classifier(n_estimators = 100, ..., criterion = "gini", max_depth 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- random_forest_classifier()
+  print(model)
+}
+}

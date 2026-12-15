@@ -4,7 +4,8 @@
 \title{Forward scalar spherical harmonic transform of real fields, as torch-harmonics' RealSHT}
 \description{Forward scalar spherical harmonic transform of real fields, as torch-harmonics' RealSHT. The estimator RealSHT of the mojolearn core.}
 \usage{
-real_sht(nlat, nlon, lmax = NULL, mmax = NULL, grid = "equiangular", norm = "ortho", csphase = TRUE, ..., device = NULL)
+real_sht(nlat, nlon, lmax = NULL, mmax = NULL, grid = "equiangular", norm = "ortho",
+    csphase = TRUE, ..., device = NULL)
 }
 \arguments{
 \item{nlat}{Number of latitudes of the grid (required).}
@@ -18,3 +19,6 @@ real_sht(nlat, nlon, lmax = NULL, mmax = NULL, grid = "equiangular", norm = "ort
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(real_sht))
+}

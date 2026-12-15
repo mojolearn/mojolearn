@@ -12,3 +12,6 @@ set_attribute(model, name, value)
 \item{value}{a numeric vector or matrix of the attribute's shape.}
 }
 \value{the model, invisibly.}
+\examples{
+print(args(set_attribute))
+}

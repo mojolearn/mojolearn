@@ -13,3 +13,6 @@
 \item summary(data, ..., var_names = NULL, device = NULL): ArviZ's summary columns of each parameter: mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail and r_hat.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(bayes)
+}

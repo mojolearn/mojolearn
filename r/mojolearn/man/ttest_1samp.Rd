@@ -4,7 +4,8 @@
 \title{t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp)}
 \description{t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).}
 \usage{
-ttest_1samp(a, popmean, axis = 0, nan_policy = "propagate", alternative = "two-sided", ..., keepdims = FALSE, device = NULL)
+ttest_1samp(a, popmean, axis = 0, nan_policy = "propagate", alternative = "two-sided",
+    ..., keepdims = FALSE, device = NULL)
 }
 \arguments{
 \item{a}{an array (F32).}
@@ -17,3 +18,6 @@ ttest_1samp(a, popmean, axis = 0, nan_policy = "propagate", alternative = "two-s
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(ttest_1samp))
+}

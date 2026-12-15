@@ -10,3 +10,6 @@ safetensors_file(path)
 \item{path}{The .safetensors file (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(safetensors_file))
+}

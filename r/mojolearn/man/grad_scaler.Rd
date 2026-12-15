@@ -4,7 +4,8 @@
 \title{Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale}
 \description{Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale. The estimator GradScaler of the mojolearn core.}
 \usage{
-grad_scaler(device = NULL, init_scale = 65536.0, growth_factor = 2.0, backoff_factor = 0.5, growth_interval = 2000, enabled = TRUE, numeric_mode = NULL)
+grad_scaler(device = NULL, init_scale = 65536.0, growth_factor = 2.0,
+    backoff_factor = 0.5, growth_interval = 2000, enabled = TRUE, numeric_mode = NULL)
 }
 \arguments{
 \item{device}{Where the computation runs: None on this library's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
@@ -16,3 +17,9 @@ grad_scaler(device = NULL, init_scale = 65536.0, growth_factor = 2.0, backoff_fa
 \item{numeric_mode}{Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- grad_scaler()
+  print(model)
+}
+}

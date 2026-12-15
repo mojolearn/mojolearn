@@ -4,7 +4,10 @@
 \title{Self-organizing map (Kohonen map) as trained by FlowSOM}
 \description{Self-organizing map (Kohonen map) as trained by FlowSOM. The estimator SelfOrganizingMap of the mojolearn core.}
 \usage{
-self_organizing_map(xdim = 10, ydim = 10, rlen = 10, mst = 1, alpha = c(0.05, 0.01), ..., radius = NULL, distf = 2, neighborhood = "bubble", training = "batch", init = FALSE, initf = NULL, map = TRUE, codes = NULL, importance = NULL, seed = NULL, random_state = NULL, numeric_mode = NULL, device = NULL)
+self_organizing_map(xdim = 10, ydim = 10, rlen = 10, mst = 1, alpha = c(0.05, 0.01), ...,
+    radius = NULL, distf = 2, neighborhood = "bubble", training = "batch", init = FALSE,
+    initf = NULL, map = TRUE, codes = NULL, importance = NULL, seed = NULL,
+    random_state = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{xdim}{Width of the map grid (default 10).}
@@ -28,3 +31,9 @@ self_organizing_map(xdim = 10, ydim = 10, rlen = 10, mst = 1, alpha = c(0.05, 0.
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- self_organizing_map()
+  print(model)
+}
+}

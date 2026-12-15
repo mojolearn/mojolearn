@@ -4,7 +4,9 @@
 \title{FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer)}
 \description{FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer). The estimator LanguageModelTrainer of the mojolearn core.}
 \usage{
-language_model_trainer(parameters, ..., data_schedule, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01, shape = NULL, resident = NULL, step_result = NULL, device = NULL)
+language_model_trainer(parameters, ..., data_schedule, lr = 0.001, betas = c(0.9, 0.999),
+    eps = 1e-08, weight_decay = 0.01, shape = NULL, resident = NULL, step_result = NULL,
+    device = NULL)
 }
 \arguments{
 \item{parameters}{Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry (required).}
@@ -20,3 +22,6 @@ language_model_trainer(parameters, ..., data_schedule, lr = 0.001, betas = c(0.9
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(language_model_trainer))
+}

@@ -4,7 +4,8 @@
 \title{Scale each row so that its total equals ``target_sum``}
 \description{Scale each row so that its total equals ``target_sum``. The estimator TotalCountNormalizer of the mojolearn core.}
 \usage{
-total_count_normalizer(target_sum = NULL, ..., columns = NULL, exclude_highly_expressed = FALSE, max_fraction = 0.05, device = NULL)
+total_count_normalizer(target_sum = NULL, ..., columns = NULL,
+    exclude_highly_expressed = FALSE, max_fraction = 0.05, device = NULL)
 }
 \arguments{
 \item{target_sum}{The total every row is scaled to (default NULL).}
@@ -15,3 +16,9 @@ total_count_normalizer(target_sum = NULL, ..., columns = NULL, exclude_highly_ex
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- total_count_normalizer()
+  print(model)
+}
+}

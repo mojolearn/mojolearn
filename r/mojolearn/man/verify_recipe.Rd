@@ -4,7 +4,8 @@
 \title{Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code}
 \description{Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.}
 \usage{
-verify_recipe(recipe, ..., against = NULL, record_out = NULL, tamper_test = FALSE, save = NULL, library = NULL, result_only = FALSE)
+verify_recipe(recipe, ..., against = NULL, record_out = NULL, tamper_test = FALSE,
+    save = NULL, library = NULL, result_only = FALSE)
 }
 \arguments{
 \item{recipe}{The recipe: the path of its JSON file (its data file is read relative to it), its JSON text, or example:<name> for a shipped one (example:ridge, example:seq-transformer, ...) (required).}
@@ -17,3 +18,6 @@ verify_recipe(recipe, ..., against = NULL, record_out = NULL, tamper_test = FALS
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(verify_recipe))
+}

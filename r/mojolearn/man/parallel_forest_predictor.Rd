@@ -12,3 +12,6 @@ parallel_forest_predictor(estimator, ..., devices = c(0.0, 1.0))
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(parallel_forest_predictor))
+}

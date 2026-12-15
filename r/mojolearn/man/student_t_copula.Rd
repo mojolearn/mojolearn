@@ -4,7 +4,8 @@
 \title{The Student t copula, after statsmodels.distributions.copula.api.StudentTCopula}
 \description{The Student t copula, after statsmodels.distributions.copula.api.StudentTCopula. The estimator StudentTCopula of the mojolearn core.}
 \usage{
-student_t_copula(corr = NULL, df = NULL, k_dim = 2, ..., numeric_mode = NULL, device = NULL)
+student_t_copula(corr = NULL, df = NULL, k_dim = 2, ..., numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{corr}{The correlation (a scalar for two dimensions). None is the identity (default NULL).}
@@ -15,3 +16,9 @@ student_t_copula(corr = NULL, df = NULL, k_dim = 2, ..., numeric_mode = NULL, de
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- student_t_copula()
+  print(model)
+}
+}

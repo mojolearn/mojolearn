@@ -4,7 +4,8 @@
 \title{Concatenate the outputs of several transformers fitted on the same data}
 \description{Concatenate the outputs of several transformers fitted on the same data. The estimator FeatureUnion of the mojolearn core.}
 \usage{
-feature_union(transformer_list, ..., n_jobs = NULL, transformer_weights = NULL, verbose = FALSE, verbose_feature_names_out = TRUE)
+feature_union(transformer_list, ..., n_jobs = NULL, transformer_weights = NULL,
+    verbose = FALSE, verbose_feature_names_out = TRUE)
 }
 \arguments{
 \item{transformer_list}{The (name, transformer) entries; an entry may be 'drop' (left out) or 'passthrough' (X itself). Cloned at construction (required).}
@@ -15,3 +16,6 @@ feature_union(transformer_list, ..., n_jobs = NULL, transformer_weights = NULL, 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(feature_union))
+}

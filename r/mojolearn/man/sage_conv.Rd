@@ -4,7 +4,9 @@
 \title{GraphSAGE layer, as PyTorch Geometric's SAGEConv: out = lin_l(aggr_j x_j) + lin_r(x_i)}
 \description{GraphSAGE layer, as PyTorch Geometric's SAGEConv: out = lin_l(aggr_j x_j) + lin_r(x_i). The estimator SAGEConv of the mojolearn core.}
 \usage{
-sage_conv(in_channels, out_channels, aggr = "mean", normalize = FALSE, root_weight = TRUE, bias = TRUE, project = FALSE, random_state = 0, numeric_mode = NULL, cached = FALSE, device = NULL)
+sage_conv(in_channels, out_channels, aggr = "mean", normalize = FALSE, root_weight = TRUE,
+    bias = TRUE, project = FALSE, random_state = 0, numeric_mode = NULL, cached = FALSE,
+    device = NULL)
 }
 \arguments{
 \item{in_channels}{Features per input node (required).}
@@ -20,3 +22,6 @@ sage_conv(in_channels, out_channels, aggr = "mean", normalize = FALSE, root_weig
 \item{device}{Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(sage_conv))
+}

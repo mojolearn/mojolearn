@@ -4,7 +4,9 @@
 \title{Bisecting k-means clustering}
 \description{Bisecting k-means clustering. The estimator BisectingKMeans of the mojolearn core.}
 \usage{
-bisecting_k_means(n_clusters = 8, ..., init = "random", n_init = 1, random_state = NULL, max_iter = 300, verbose = 0, tol = 0.0001, copy_x = TRUE, algorithm = "lloyd", bisecting_strategy = "biggest_inertia", numeric_mode = NULL, device = NULL)
+bisecting_k_means(n_clusters = 8, ..., init = "random", n_init = 1, random_state = NULL,
+    max_iter = 300, verbose = 0, tol = 0.0001, copy_x = TRUE, algorithm = "lloyd",
+    bisecting_strategy = "biggest_inertia", numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_clusters}{Number of clusters; between 1 and the number of samples (default 8).}
@@ -22,3 +24,9 @@ bisecting_k_means(n_clusters = 8, ..., init = "random", n_init = 1, random_state
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- bisecting_k_means()
+  print(model)
+}
+}

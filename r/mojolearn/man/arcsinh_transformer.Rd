@@ -12,3 +12,9 @@ arcsinh_transformer(cofactor = 5.0, ..., device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- arcsinh_transformer()
+  print(model)
+}
+}

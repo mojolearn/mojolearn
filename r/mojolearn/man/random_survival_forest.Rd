@@ -4,7 +4,10 @@
 \title{A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest)}
 \description{A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest). The estimator RandomSurvivalForest of the mojolearn core.}
 \usage{
-random_survival_forest(n_estimators = 100, ..., max_depth = NULL, min_samples_split = 6, min_samples_leaf = 3, max_features = "sqrt", bootstrap = TRUE, max_samples = NULL, random_state = NULL, n_bins = 128, max_leaf_nodes = NULL, min_impurity_decrease = 0.0, device = NULL)
+random_survival_forest(n_estimators = 100, ..., max_depth = NULL, min_samples_split = 6,
+    min_samples_leaf = 3, max_features = "sqrt", bootstrap = TRUE, max_samples = NULL,
+    random_state = NULL, n_bins = 128, max_leaf_nodes = NULL, min_impurity_decrease = 0.0,
+    device = NULL)
 }
 \arguments{
 \item{n_estimators}{The number of trees (1 to 100000, checked by the member) (default 100).}
@@ -22,3 +25,9 @@ random_survival_forest(n_estimators = 100, ..., max_depth = NULL, min_samples_sp
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- random_survival_forest()
+  print(model)
+}
+}

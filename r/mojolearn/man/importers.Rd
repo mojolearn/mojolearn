@@ -10,3 +10,6 @@
 \item supported_ops(...): The operations a model import supports: (op, supported_subset) pairs, the ONNX operation name and the attribute values and input shapes it accepts.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(importers)
+}

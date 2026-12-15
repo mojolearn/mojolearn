@@ -4,7 +4,8 @@
 \title{Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats}
 \description{Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.}
 \usage{
-mutual_info_regression(X, y, ..., discrete_features = "auto", n_neighbors = 3, copy = TRUE, random_state = NULL, n_jobs = NULL, device = NULL)
+mutual_info_regression(X, y, ..., discrete_features = "auto", n_neighbors = 3,
+    copy = TRUE, random_state = NULL, n_jobs = NULL, device = NULL)
 }
 \arguments{
 \item{X}{an array (F32).}
@@ -18,3 +19,6 @@ mutual_info_regression(X, y, ..., discrete_features = "auto", n_neighbors = 3, c
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(mutual_info_regression))
+}

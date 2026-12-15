@@ -13,3 +13,9 @@ random_stream(seed = 0, stream = 0, ..., device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- random_stream()
+  print(model)
+}
+}

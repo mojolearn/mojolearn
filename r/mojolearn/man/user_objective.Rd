@@ -10,3 +10,6 @@ user_objective(program)
 \item{program}{The path a captured program was saved to (mojolearn.ops Program.save). Its inputs (one to four) are the variables, in order and flattened (x0 holds their words concatenated); its output is the objective (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(user_objective))
+}

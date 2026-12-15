@@ -23,3 +23,6 @@
 \item vendor_used(numeric_mode = NULL, ...): The accelerator API of the training functions of this library: 'metal', 'cuda', 'hip', or 'cpu' for the CPU column.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(training)
+}

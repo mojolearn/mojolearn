@@ -4,7 +4,8 @@
 \title{Conformalized quantile regression (CQR) over quantile regressors (MAPIE's class)}
 \description{Conformalized quantile regression (CQR) over quantile regressors (MAPIE's class). The estimator ConformalizedQuantileRegressor of the mojolearn core.}
 \usage{
-conformalized_quantile_regressor(estimator = NULL, confidence_level = 0.9, prefit = FALSE, ..., device = NULL)
+conformalized_quantile_regressor(estimator = NULL, confidence_level = 0.9, prefit = FALSE,
+    ..., device = NULL)
 }
 \arguments{
 \item{estimator}{A QuantileRegressor (its quantile is set for each model), a list of three estimators [lower, upper, median], or None (QuantileRegressor(alpha=0.0)) (default NULL).}
@@ -14,3 +15,9 @@ conformalized_quantile_regressor(estimator = NULL, confidence_level = 0.9, prefi
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- conformalized_quantile_regressor()
+  print(model)
+}
+}

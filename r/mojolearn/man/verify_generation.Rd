@@ -13,3 +13,6 @@ verify_generation(..., device = NULL, out, expect = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(verify_generation))
+}

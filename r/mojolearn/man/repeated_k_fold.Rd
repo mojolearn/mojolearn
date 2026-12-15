@@ -14,3 +14,9 @@ repeated_k_fold(..., n_splits = 5, n_repeats = 10, random_state = NULL, device =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- repeated_k_fold()
+  print(model)
+}
+}

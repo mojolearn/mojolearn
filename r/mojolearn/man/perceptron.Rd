@@ -4,7 +4,11 @@
 \title{The perceptron: a linear classifier updated on its mistakes}
 \description{The perceptron: a linear classifier updated on its mistakes. The estimator Perceptron of the mojolearn core.}
 \usage{
-perceptron(..., penalty = NULL, alpha = 0.0001, l1_ratio = 0.15, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, shuffle = TRUE, verbose = 0, eta0 = 1.0, n_jobs = NULL, random_state = 0, early_stopping = FALSE, validation_fraction = 0.1, n_iter_no_change = 5, class_weight = NULL, warm_start = FALSE, batch_size = "auto", numeric_mode = NULL, device = NULL)
+perceptron(..., penalty = NULL, alpha = 0.0001, l1_ratio = 0.15, fit_intercept = TRUE,
+    max_iter = 1000, tol = 0.001, shuffle = TRUE, verbose = 0, eta0 = 1.0, n_jobs = NULL,
+    random_state = 0, early_stopping = FALSE, validation_fraction = 0.1,
+    n_iter_no_change = 5, class_weight = NULL, warm_start = FALSE, batch_size = "auto",
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{penalty}{The regularization term (None: none) (default NULL).}
@@ -29,3 +33,9 @@ perceptron(..., penalty = NULL, alpha = 0.0001, l1_ratio = 0.15, fit_intercept =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- perceptron()
+  print(model)
+}
+}

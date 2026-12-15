@@ -4,7 +4,8 @@
 \title{KV cache of a TransformerBlock, owned by the caller}
 \description{KV cache of a TransformerBlock, owned by the caller. The estimator TransformerState of the mojolearn core.}
 \usage{
-transformer_state(batch_size, n_kv_heads, head_dim, max_tokens, k_cache, v_cache, cached_tokens = 0, window = 0)
+transformer_state(batch_size, n_kv_heads, head_dim, max_tokens, k_cache, v_cache,
+    cached_tokens = 0, window = 0)
 }
 \arguments{
 \item{batch_size}{Number of sequences (required).}
@@ -17,3 +18,6 @@ transformer_state(batch_size, n_kv_heads, head_dim, max_tokens, k_cache, v_cache
 \item{window}{Sliding-window size; 0 is full causal attention (default 0).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(transformer_state))
+}

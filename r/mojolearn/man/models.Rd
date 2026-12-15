@@ -14,3 +14,6 @@
 \item PATTERNS: Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical).
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(models)
+}

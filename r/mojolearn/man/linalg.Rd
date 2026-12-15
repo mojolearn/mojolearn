@@ -35,3 +35,6 @@
 \item INT15_MAX_K: The largest contracted extent the fifteen-bit profile accepts.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(linalg)
+}

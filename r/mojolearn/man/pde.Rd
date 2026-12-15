@@ -16,3 +16,6 @@
 \item spectral_burgers(u0, ..., viscosity, dt, steps, length = 6.283185307179586, device = NULL): The viscous Burgers equation u_t + u u_x = viscosity u_xx on the periodic line, pseudo-spectral and dealiased by the two-thirds rule.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(pde)
+}

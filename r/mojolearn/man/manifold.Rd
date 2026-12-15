@@ -11,3 +11,6 @@
 \item diffusion_pseudotime(diffmap, root, ..., n_dcs = NULL, n_branchings = 0, device = NULL): Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt without branching): 0 at the root, 1 at the farthest node.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(manifold)
+}

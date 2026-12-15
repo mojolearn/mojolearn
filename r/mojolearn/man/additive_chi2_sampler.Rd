@@ -4,7 +4,8 @@
 \title{Approximate feature map for the additive chi2 kernel}
 \description{Approximate feature map for the additive chi2 kernel. The estimator AdditiveChi2Sampler of the mojolearn core.}
 \usage{
-additive_chi2_sampler(..., sample_steps = 2, sample_interval = NULL, numeric_mode = NULL, device = NULL)
+additive_chi2_sampler(..., sample_steps = 2, sample_interval = NULL, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{sample_steps}{Number of sampling points (default 2).}
@@ -14,3 +15,9 @@ additive_chi2_sampler(..., sample_steps = 2, sample_interval = NULL, numeric_mod
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- additive_chi2_sampler()
+  print(model)
+}
+}

@@ -4,7 +4,11 @@
 \title{One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes)}
 \description{One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The estimator Worker of the mojolearn core.}
 \usage{
-worker(state = NULL, ..., shards, batches, address, name = NULL, device = 0, trainer = NULL, connect_timeout = 600.0, timeout = 3600.0, chained = FALSE, lr_for_step = NULL, on_commit = NULL, log_path = NULL, checkpoint_dir = NULL, checkpoint_steps = c(), expected_commits = NULL, retain_gradients = FALSE, hash_scheme = "sha256.v1")
+worker(state = NULL, ..., shards, batches, address, name = NULL, device = 0,
+    trainer = NULL, connect_timeout = 600.0, timeout = 3600.0, chained = FALSE,
+    lr_for_step = NULL, on_commit = NULL, log_path = NULL, checkpoint_dir = NULL,
+    checkpoint_steps = c(), expected_commits = NULL, retain_gradients = FALSE,
+    hash_scheme = "sha256.v1")
 }
 \arguments{
 \item{state}{A LanguageModelTrainer to start from when no trainer is given (default NULL).}
@@ -28,3 +32,6 @@ worker(state = NULL, ..., shards, batches, address, name = NULL, device = 0, tra
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(worker))
+}

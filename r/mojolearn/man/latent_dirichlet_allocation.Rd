@@ -4,7 +4,12 @@
 \title{Latent Dirichlet allocation topic model, fitted by variational EM}
 \description{Latent Dirichlet allocation topic model, fitted by variational EM. The estimator LatentDirichletAllocation of the mojolearn core.}
 \usage{
-latent_dirichlet_allocation(n_components = 10, ..., doc_topic_prior = NULL, topic_word_prior = NULL, learning_method = "batch", learning_decay = 0.7, learning_offset = 10.0, max_iter = 10, batch_size = 128, evaluate_every = -1, total_samples = 1000000.0, perp_tol = 0.1, mean_change_tol = 0.001, max_doc_update_iter = 100, n_jobs = NULL, verbose = 0, random_state = NULL, numeric_mode = NULL, device = NULL)
+latent_dirichlet_allocation(n_components = 10, ..., doc_topic_prior = NULL,
+    topic_word_prior = NULL, learning_method = "batch", learning_decay = 0.7,
+    learning_offset = 10.0, max_iter = 10, batch_size = 128, evaluate_every = -1,
+    total_samples = 1000000.0, perp_tol = 0.1, mean_change_tol = 0.001,
+    max_doc_update_iter = 100, n_jobs = NULL, verbose = 0, random_state = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Number of topics (default 10).}
@@ -28,3 +33,9 @@ latent_dirichlet_allocation(n_components = 10, ..., doc_topic_prior = NULL, topi
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- latent_dirichlet_allocation()
+  print(model)
+}
+}

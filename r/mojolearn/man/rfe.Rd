@@ -4,7 +4,8 @@
 \title{Feature ranking with recursive feature elimination}
 \description{Feature ranking with recursive feature elimination. The estimator RFE of the mojolearn core.}
 \usage{
-rfe(estimator, ..., n_features_to_select = NULL, step = 1, verbose = 0, importance_getter = "auto", device = NULL)
+rfe(estimator, ..., n_features_to_select = NULL, step = 1, verbose = 0,
+    importance_getter = "auto", device = NULL)
 }
 \arguments{
 \item{estimator}{A Mojolearn estimator whose fit exposes ``coef_`` or ``feature_importances_``, such as Ridge, BayesianRidge or SVR with a linear kernel (required).}
@@ -16,3 +17,6 @@ rfe(estimator, ..., n_features_to_select = NULL, step = 1, verbose = 0, importan
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(rfe))
+}

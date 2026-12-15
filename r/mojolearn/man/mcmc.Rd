@@ -4,7 +4,9 @@
 \title{Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC)}
 \description{Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC). The estimator MCMC of the mojolearn core.}
 \usage{
-mcmc(sampler, ..., num_warmup, num_samples, num_chains = 1, thinning = 1, postprocess_fn = NULL, chain_method = "parallel", progress_bar = TRUE, jit_model_args = FALSE, device = NULL)
+mcmc(sampler, ..., num_warmup, num_samples, num_chains = 1, thinning = 1,
+    postprocess_fn = NULL, chain_method = "parallel", progress_bar = TRUE,
+    jit_model_args = FALSE, device = NULL)
 }
 \arguments{
 \item{sampler}{The sampler (NUTS, HMC or RandomWalkMetropolis) and its target (required).}
@@ -20,3 +22,6 @@ mcmc(sampler, ..., num_warmup, num_samples, num_chains = 1, thinning = 1, postpr
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(mcmc))
+}

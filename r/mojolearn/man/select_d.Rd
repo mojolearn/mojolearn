@@ -16,3 +16,6 @@ select_d(y, D = 0, s = 0, d_max = NULL, pval_threshold = 0.05, ..., device = NUL
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(select_d))
+}

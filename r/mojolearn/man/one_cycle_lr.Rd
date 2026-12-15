@@ -4,7 +4,9 @@
 \title{The one-cycle learning rate of one-based step t, as torch.optim.lr_scheduler.OneCycleLR, as the float32 nearest the exact value; a step past total_steps + 1 is refused}
 \description{The one-cycle learning rate of one-based step t, as torch.optim.lr_scheduler.OneCycleLR, as the float32 nearest the exact value; a step past total_steps + 1 is refused. The estimator OneCycleLR of the mojolearn core.}
 \usage{
-one_cycle_lr(max_lr, total_steps, pct_start = 0.3, anneal_strategy = "cos", div_factor = 25.0, final_div_factor = 10000.0, three_phase = FALSE, ..., device = NULL)
+one_cycle_lr(max_lr, total_steps, pct_start = 0.3, anneal_strategy = "cos",
+    div_factor = 25.0, final_div_factor = 10000.0, three_phase = FALSE, ...,
+    device = NULL)
 }
 \arguments{
 \item{max_lr}{Peak rate (required).}
@@ -18,3 +20,6 @@ one_cycle_lr(max_lr, total_steps, pct_start = 0.3, anneal_strategy = "cos", div_
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(one_cycle_lr))
+}

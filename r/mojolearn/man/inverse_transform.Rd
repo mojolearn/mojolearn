@@ -15,3 +15,10 @@ inverse_transform(.model, ...)
 \item{...}{the method's keywords, by name.}
 }
 \value{a matrix in the original units.}
+\examples{
+if (mojolearn_available()) {
+  X <- matrix(c(0, 0, 0, 1, 1, 0, 10, 10, 10, 11, 11, 10), ncol = 2, byrow = TRUE)
+  scaler <- fit(standard_scaler(), X)
+  inverse_transform(scaler, transform(scaler, X))
+}
+}

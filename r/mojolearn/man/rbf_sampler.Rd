@@ -4,7 +4,8 @@
 \title{Approximate the RBF kernel with random Fourier features}
 \description{Approximate the RBF kernel with random Fourier features. The estimator RBFSampler of the mojolearn core.}
 \usage{
-rbf_sampler(gamma = 1.0, n_components = 100, random_state = 0, ..., numeric_mode = NULL, device = NULL)
+rbf_sampler(gamma = 1.0, n_components = 100, random_state = 0, ..., numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{gamma}{RBF kernel coefficient, positive; 'scale' is 1 / (n_features * X.var()) (1.0 when the variance is zero) (default 1.0).}
@@ -15,3 +16,9 @@ rbf_sampler(gamma = 1.0, n_components = 100, random_state = 0, ..., numeric_mode
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- rbf_sampler()
+  print(model)
+}
+}

@@ -4,7 +4,8 @@
 \title{Fit a regressor on a transformed target and predict on the original target's scale}
 \description{Fit a regressor on a transformed target and predict on the original target's scale. The estimator TransformedTargetRegressor of the mojolearn core.}
 \usage{
-transformed_target_regressor(regressor = NULL, ..., transformer = NULL, func = NULL, inverse_func = NULL, check_inverse = TRUE)
+transformed_target_regressor(regressor = NULL, ..., transformer = NULL, func = NULL,
+    inverse_func = NULL, check_inverse = TRUE)
 }
 \arguments{
 \item{regressor}{The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression() (default NULL).}
@@ -15,3 +16,9 @@ transformed_target_regressor(regressor = NULL, ..., transformer = NULL, func = N
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- transformed_target_regressor()
+  print(model)
+}
+}

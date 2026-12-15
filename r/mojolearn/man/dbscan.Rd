@@ -4,7 +4,9 @@
 \title{Density-based clustering (DBSCAN)}
 \description{Density-based clustering (DBSCAN). The estimator DBSCAN of the mojolearn core.}
 \usage{
-dbscan(eps = 0.5, min_samples = 5, ..., metric = "euclidean", algorithm = "rbc", max_mbytes_per_batch = NULL, max_iterations = NULL, prediction_data = FALSE, numeric_mode = NULL, device = NULL)
+dbscan(eps = 0.5, min_samples = 5, ..., metric = "euclidean", algorithm = "rbc",
+    max_mbytes_per_batch = NULL, max_iterations = NULL, prediction_data = FALSE,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{eps}{Neighborhood radius (default 0.5).}
@@ -19,3 +21,9 @@ dbscan(eps = 0.5, min_samples = 5, ..., metric = "euclidean", algorithm = "rbc",
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- dbscan()
+  print(model)
+}
+}

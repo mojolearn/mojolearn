@@ -4,7 +4,10 @@
 \title{Hierarchical density-based clustering (HDBSCAN)}
 \description{Hierarchical density-based clustering (HDBSCAN). The estimator HDBSCAN of the mojolearn core.}
 \usage{
-hdbscan(min_cluster_size = 5, min_samples = NULL, cluster_selection_epsilon = 0.0, max_cluster_size = 0, metric = "euclidean", alpha = 1.0, cluster_selection_method = "eom", allow_single_cluster = FALSE, prediction_data = FALSE, ..., numeric_mode = NULL, device = NULL)
+hdbscan(min_cluster_size = 5, min_samples = NULL, cluster_selection_epsilon = 0.0,
+    max_cluster_size = 0, metric = "euclidean", alpha = 1.0,
+    cluster_selection_method = "eom", allow_single_cluster = FALSE,
+    prediction_data = FALSE, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{min_cluster_size}{Smallest group of points that counts as a cluster (default 5).}
@@ -21,3 +24,9 @@ hdbscan(min_cluster_size = 5, min_samples = NULL, cluster_selection_epsilon = 0.
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- hdbscan()
+  print(model)
+}
+}

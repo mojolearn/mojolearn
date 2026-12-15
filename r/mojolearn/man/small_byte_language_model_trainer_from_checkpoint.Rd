@@ -4,7 +4,8 @@
 \title{Restore a trainer from a JSON checkpoint written by export_checkpoint}
 \description{Restore a trainer from a JSON checkpoint written by export_checkpoint. The estimator SmallByteLanguageModelTrainer.from_checkpoint of the mojolearn core.}
 \usage{
-small_byte_language_model_trainer_from_checkpoint(path, ..., resident = NULL, device = NULL)
+small_byte_language_model_trainer_from_checkpoint(path, ..., resident = NULL,
+    device = NULL)
 }
 \arguments{
 \item{path}{The checkpoint file (required).}
@@ -13,3 +14,6 @@ small_byte_language_model_trainer_from_checkpoint(path, ..., resident = NULL, de
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(small_byte_language_model_trainer_from_checkpoint))
+}

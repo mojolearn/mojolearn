@@ -4,7 +4,8 @@
 \title{A 3-D convolution layer for Sequential.add, as PyTorch's nn.Conv3d}
 \description{A 3-D convolution layer for Sequential.add, as PyTorch's nn.Conv3d. The estimator Conv3d of the mojolearn core.}
 \usage{
-conv3d(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation = 1, groups = 1, bias = TRUE, padding_mode = "zeros")
+conv3d(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation = 1,
+    groups = 1, bias = TRUE, padding_mode = "zeros")
 }
 \arguments{
 \item{in_channels}{Channels of the input, checked against the layer's input when added (required).}
@@ -18,3 +19,6 @@ conv3d(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation
 \item{padding_mode}{'zeros' (the other padding modes are refused) (default "zeros").}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(conv3d))
+}

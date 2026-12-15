@@ -80,3 +80,6 @@
 \item pair_confusion_matrix(labels_true, labels_pred, ..., numeric_mode = NULL, device = NULL): Pair confusion matrix of two clusterings (scikit-learn's pair_confusion_matrix).
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(metrics)
+}

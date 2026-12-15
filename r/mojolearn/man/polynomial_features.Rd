@@ -4,7 +4,8 @@
 \title{Generate polynomial and interaction features}
 \description{Generate polynomial and interaction features. The estimator PolynomialFeatures of the mojolearn core.}
 \usage{
-polynomial_features(degree = 2, ..., interaction_only = FALSE, include_bias = TRUE, order = "C", device = NULL)
+polynomial_features(degree = 2, ..., interaction_only = FALSE, include_bias = TRUE,
+    order = "C", device = NULL)
 }
 \arguments{
 \item{degree}{Largest degree, or ``(min_degree, max_degree)`` (default 2).}
@@ -15,3 +16,9 @@ polynomial_features(degree = 2, ..., interaction_only = FALSE, include_bias = TR
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- polynomial_features()
+  print(model)
+}
+}

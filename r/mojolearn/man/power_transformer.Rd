@@ -4,7 +4,8 @@
 \title{Apply a power transform per feature to make the data more Gaussian}
 \description{Apply a power transform per feature to make the data more Gaussian. The estimator PowerTransformer of the mojolearn core.}
 \usage{
-power_transformer(method = "yeo-johnson", ..., standardize = TRUE, copy = TRUE, device = NULL)
+power_transformer(method = "yeo-johnson", ..., standardize = TRUE, copy = TRUE,
+    device = NULL)
 }
 \arguments{
 \item{method}{``'box-cox'`` requires strictly positive data (``ValueError`` otherwise) (default "yeo-johnson").}
@@ -14,3 +15,9 @@ power_transformer(method = "yeo-johnson", ..., standardize = TRUE, copy = TRUE, 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- power_transformer()
+  print(model)
+}
+}

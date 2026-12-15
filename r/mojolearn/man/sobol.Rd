@@ -4,7 +4,8 @@
 \title{Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol}
 \description{Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. The estimator Sobol of the mojolearn core.}
 \usage{
-sobol(d, ..., scramble = TRUE, bits = NULL, optimization = NULL, seed = NULL, device = NULL)
+sobol(d, ..., scramble = TRUE, bits = NULL, optimization = NULL, seed = NULL,
+    device = NULL)
 }
 \arguments{
 \item{d}{Dimension, 1 to 37 (required).}
@@ -16,3 +17,6 @@ sobol(d, ..., scramble = TRUE, bits = NULL, optimization = NULL, seed = NULL, de
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(sobol))
+}

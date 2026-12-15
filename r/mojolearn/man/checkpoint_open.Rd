@@ -10,3 +10,6 @@ checkpoint_open(path)
 \item{path}{The checkpoint file or directory (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(checkpoint_open))
+}

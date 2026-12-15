@@ -4,7 +4,9 @@
 \title{Imputation of missing values from the nearest neighbors}
 \description{Imputation of missing values from the nearest neighbors. The estimator KNNImputer of the mojolearn core.}
 \usage{
-knn_imputer(..., missing_values = NaN, n_neighbors = 5, weights = "uniform", metric = "nan_euclidean", copy = TRUE, add_indicator = FALSE, keep_empty_features = FALSE, device = NULL)
+knn_imputer(..., missing_values = NaN, n_neighbors = 5, weights = "uniform",
+    metric = "nan_euclidean", copy = TRUE, add_indicator = FALSE,
+    keep_empty_features = FALSE, device = NULL)
 }
 \arguments{
 \item{missing_values}{The placeholder of a missing value: a number, or NaN (default NaN).}
@@ -18,3 +20,9 @@ knn_imputer(..., missing_values = NaN, n_neighbors = 5, weights = "uniform", met
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- knn_imputer()
+  print(model)
+}
+}

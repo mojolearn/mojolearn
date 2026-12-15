@@ -4,7 +4,9 @@
 \title{Embedding table with a reproducible gather and dense gradient, as torch.nn.Embedding}
 \description{Embedding table with a reproducible gather and dense gradient, as torch.nn.Embedding. The estimator Embedding of the mojolearn core.}
 \usage{
-embedding(num_embeddings, embedding_dim, padding_idx = NULL, max_norm = NULL, norm_type = 2.0, scale_grad_by_freq = FALSE, sparse = FALSE, weight = NULL, plan = "auto", ..., numeric_mode = NULL, device = NULL)
+embedding(num_embeddings, embedding_dim, padding_idx = NULL, max_norm = NULL,
+    norm_type = 2.0, scale_grad_by_freq = FALSE, sparse = FALSE, weight = NULL,
+    plan = "auto", ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{num_embeddings}{Number of rows V; at least 1 (required).}
@@ -21,3 +23,6 @@ embedding(num_embeddings, embedding_dim, padding_idx = NULL, max_norm = NULL, no
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(embedding))
+}

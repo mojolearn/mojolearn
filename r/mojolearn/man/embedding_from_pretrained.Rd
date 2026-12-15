@@ -4,7 +4,9 @@
 \title{Build an Embedding from an existing (V, d) table, as torch's Embedding.from_pretrained}
 \description{Build an Embedding from an existing (V, d) table, as torch's Embedding.from_pretrained. The estimator Embedding.from_pretrained of the mojolearn core.}
 \usage{
-embedding_from_pretrained(embeddings, padding_idx = NULL, max_norm = NULL, norm_type = 2.0, scale_grad_by_freq = FALSE, sparse = FALSE, numeric_mode = NULL, plan = "auto", device = NULL)
+embedding_from_pretrained(embeddings, padding_idx = NULL, max_norm = NULL,
+    norm_type = 2.0, scale_grad_by_freq = FALSE, sparse = FALSE, numeric_mode = NULL,
+    plan = "auto", device = NULL)
 }
 \arguments{
 \item{embeddings}{The (V, d) table; copied to float32 (required).}
@@ -18,3 +20,6 @@ embedding_from_pretrained(embeddings, padding_idx = NULL, max_norm = NULL, norm_
 \item{device}{Where the computation runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(embedding_from_pretrained))
+}

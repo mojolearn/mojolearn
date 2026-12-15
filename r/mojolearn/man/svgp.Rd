@@ -4,7 +4,9 @@
 \title{Sparse variational Gaussian process regression with inducing points}
 \description{Sparse variational Gaussian process regression with inducing points. The estimator SVGP of the mojolearn core.}
 \usage{
-svgp(n_inducing = 32, ..., inducing_points = NULL, kernel_variance = 1.0, lengthscale = 1.0, noise_variance = 1.0, jitter = 1e-06, numeric_mode = NULL, device = NULL)
+svgp(n_inducing = 32, ..., inducing_points = NULL, kernel_variance = 1.0,
+    lengthscale = 1.0, noise_variance = 1.0, jitter = 1e-06, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{n_inducing}{Number of inducing points when `inducing_points` is None (default 32).}
@@ -18,3 +20,9 @@ svgp(n_inducing = 32, ..., inducing_points = NULL, kernel_variance = 1.0, length
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- svgp()
+  print(model)
+}
+}

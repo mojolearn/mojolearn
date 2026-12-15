@@ -4,7 +4,8 @@
 \title{Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit}
 \description{Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit. The estimator BatchSource of the mojolearn core.}
 \usage{
-batch_source(path, batch_size, ..., inputs = NULL, target = NULL, shuffle = TRUE, seed = 0, bucket_batches = 1)
+batch_source(path, batch_size, ..., inputs = NULL, target = NULL, shuffle = TRUE,
+    seed = 0, bucket_batches = 1)
 }
 \arguments{
 \item{path}{The directory of batch shards (required).}
@@ -17,3 +18,6 @@ batch_source(path, batch_size, ..., inputs = NULL, target = NULL, shuffle = TRUE
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(batch_source))
+}

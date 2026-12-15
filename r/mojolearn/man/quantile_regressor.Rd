@@ -4,7 +4,9 @@
 \title{Linear regression that predicts a conditional quantile}
 \description{Linear regression that predicts a conditional quantile. The estimator QuantileRegressor of the mojolearn core.}
 \usage{
-quantile_regressor(..., quantile = 0.5, alpha = 1.0, fit_intercept = TRUE, solver = "highs", solver_options = NULL, max_iter = 5000, tol = 0.0001, numeric_mode = NULL, device = NULL)
+quantile_regressor(..., quantile = 0.5, alpha = 1.0, fit_intercept = TRUE,
+    solver = "highs", solver_options = NULL, max_iter = 5000, tol = 0.0001,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{quantile}{The quantile to predict, strictly between 0 and 1 (default 0.5).}
@@ -19,3 +21,9 @@ quantile_regressor(..., quantile = 0.5, alpha = 1.0, fit_intercept = TRUE, solve
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- quantile_regressor()
+  print(model)
+}
+}

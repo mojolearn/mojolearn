@@ -41,3 +41,6 @@
 \item OMEGA_EARTH: The Earth's rotation rate (rad / s, WGS-84).
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(astro)
+}

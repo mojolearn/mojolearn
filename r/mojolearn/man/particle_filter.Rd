@@ -4,7 +4,9 @@
 \title{Bootstrap or auxiliary particle filter on a built-in state-space model}
 \description{Bootstrap or auxiliary particle filter on a built-in state-space model. The estimator ParticleFilter of the mojolearn core.}
 \usage{
-particle_filter(model = NULL, ..., N = 100, resampling = "systematic", ESSrmin = 0.5, auxiliary = FALSE, store_history = FALSE, verbose = FALSE, qmc = FALSE, collect = NULL, random_state = NULL, device = NULL)
+particle_filter(model = NULL, ..., N = 100, resampling = "systematic", ESSrmin = 0.5,
+    auxiliary = FALSE, store_history = FALSE, verbose = FALSE, qmc = FALSE,
+    collect = NULL, random_state = NULL, device = NULL)
 }
 \arguments{
 \item{model}{The state-space model: a LinearGauss, MVLinearGauss, StochVol, BearingsOnly or UserStateSpace specification (default NULL).}
@@ -21,3 +23,9 @@ particle_filter(model = NULL, ..., N = 100, resampling = "systematic", ESSrmin =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- particle_filter()
+  print(model)
+}
+}

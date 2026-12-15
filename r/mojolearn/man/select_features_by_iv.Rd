@@ -4,7 +4,8 @@
 \title{The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv)}
 \description{The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv).}
 \usage{
-select_features_by_iv(binning, ..., min_iv = 0.02, max_iv = NULL, top = NULL, device = NULL)
+select_features_by_iv(binning, ..., min_iv = 0.02, max_iv = NULL, top = NULL,
+    device = NULL)
 }
 \arguments{
 \item{binning}{an array (F64).}
@@ -15,3 +16,6 @@ select_features_by_iv(binning, ..., min_iv = 0.02, max_iv = NULL, top = NULL, de
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(select_features_by_iv))
+}

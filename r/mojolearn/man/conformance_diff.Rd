@@ -14,3 +14,6 @@ conformance_diff(bundle, ..., report = NULL, self_check = FALSE, all_lanes = FAL
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(conformance_diff))
+}

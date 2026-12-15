@@ -4,7 +4,9 @@
 \title{Dimensionality reduction by truncated singular value decomposition}
 \description{Dimensionality reduction by truncated singular value decomposition. The estimator TruncatedSVD of the mojolearn core.}
 \usage{
-truncated_svd(n_components = 2, ..., algorithm = "covariance_eigh", n_iter = 5, n_oversamples = 10, power_iteration_normalizer = "auto", random_state = NULL, tol = 0.0, numeric_mode = NULL, device = NULL)
+truncated_svd(n_components = 2, ..., algorithm = "covariance_eigh", n_iter = 5,
+    n_oversamples = 10, power_iteration_normalizer = "auto", random_state = NULL,
+    tol = 0.0, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Number of components, in [1, n_features] (default 2).}
@@ -19,3 +21,9 @@ truncated_svd(n_components = 2, ..., algorithm = "covariance_eigh", n_iter = 5, 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- truncated_svd()
+  print(model)
+}
+}

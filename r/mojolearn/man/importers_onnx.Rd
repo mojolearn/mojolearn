@@ -10,3 +10,6 @@
 \item read(path, binding = NULL, ...): Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(importers_onnx)
+}

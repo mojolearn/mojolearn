@@ -4,7 +4,9 @@
 \title{Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR whatever power_iteration_normalizer says; the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt}
 \description{Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR whatever power_iteration_normalizer says; the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.}
 \usage{
-randomized_svd(M, n_components, ..., n_oversamples = 10, n_iter = "auto", power_iteration_normalizer = "auto", transpose = "auto", flip_sign = TRUE, random_state = NULL, numeric_mode = NULL, device = NULL)
+randomized_svd(M, n_components, ..., n_oversamples = 10, n_iter = "auto",
+    power_iteration_normalizer = "auto", transpose = "auto", flip_sign = TRUE,
+    random_state = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{M}{an array (F32).}
@@ -20,3 +22,6 @@ randomized_svd(M, n_components, ..., n_oversamples = 10, n_iter = "auto", power_
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(randomized_svd))
+}

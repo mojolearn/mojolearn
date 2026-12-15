@@ -4,7 +4,8 @@
 \title{Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id}
 \description{Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.}
 \usage{
-refine(dataset, queries, candidates, k, numeric_mode = NULL, metric = "sqeuclidean", ..., device = NULL)
+refine(dataset, queries, candidates, k, numeric_mode = NULL, metric = "sqeuclidean", ...,
+    device = NULL)
 }
 \arguments{
 \item{dataset}{an array (F32).}
@@ -17,3 +18,6 @@ refine(dataset, queries, candidates, k, numeric_mode = NULL, metric = "sqeuclide
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(refine))
+}

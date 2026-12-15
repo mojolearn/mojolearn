@@ -4,7 +4,8 @@
 \title{Combine classifiers by a weighted majority vote or averaged probabilities}
 \description{Combine classifiers by a weighted majority vote or averaged probabilities. The estimator VotingClassifier of the mojolearn core.}
 \usage{
-voting_classifier(estimators, ..., voting = "hard", weights = NULL, n_jobs = NULL, flatten_transform = TRUE, verbose = FALSE, numeric_mode = NULL, device = NULL)
+voting_classifier(estimators, ..., voting = "hard", weights = NULL, n_jobs = NULL,
+    flatten_transform = TRUE, verbose = FALSE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{estimators}{Named classifiers, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped (required).}
@@ -18,3 +19,6 @@ voting_classifier(estimators, ..., voting = "hard", weights = NULL, n_jobs = NUL
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(voting_classifier))
+}

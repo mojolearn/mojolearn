@@ -13,3 +13,6 @@ exponential_lr(base_lr, gamma, ..., device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(exponential_lr))
+}

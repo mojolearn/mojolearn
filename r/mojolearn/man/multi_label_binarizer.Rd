@@ -13,3 +13,9 @@ multi_label_binarizer(..., classes = NULL, sparse_output = FALSE, device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- multi_label_binarizer()
+  print(model)
+}
+}

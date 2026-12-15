@@ -4,7 +4,9 @@
 \title{The standard theta model (STM)}
 \description{The standard theta model (STM). The estimator Theta of the mojolearn core.}
 \usage{
-theta(season_length = 1, decomposition_type = "multiplicative", model = NULL, initial_smoothed = NULL, alpha = NULL, theta = NULL, numeric_mode = NULL, device = NULL)
+theta(season_length = 1, decomposition_type = "multiplicative", model = NULL,
+    initial_smoothed = NULL, alpha = NULL, theta = NULL, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{season_length}{Number of observations per season (default 1).}
@@ -17,3 +19,9 @@ theta(season_length = 1, decomposition_type = "multiplicative", model = NULL, in
 \item{device}{Where the model is fitted and forecasts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- theta()
+  print(model)
+}
+}

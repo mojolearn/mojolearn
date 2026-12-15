@@ -11,3 +11,6 @@
 \item transform_scaler(estimator, X, ..., devices = c(0.0), columns_per_shard = 16, inverse = FALSE): Transform (or inverse-transform) with a fitted StandardScaler or MinMaxScaler, the work spread over the devices: the same values as estimator.transform(X).
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(parallel_preprocessing)
+}

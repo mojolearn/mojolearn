@@ -4,7 +4,9 @@
 \title{LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once}
 \description{LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once. The estimator LAMB of the mojolearn core.}
 \usage{
-lamb(params, lr = 0.001, bias_correction = TRUE, betas = c(0.9, 0.999), eps = 1e-06, weight_decay = 0.01, grad_averaging = TRUE, max_grad_norm = 1.0, trust_clip = FALSE, always_adapt = FALSE, numeric_mode = NULL, ..., device = NULL)
+lamb(params, lr = 0.001, bias_correction = TRUE, betas = c(0.9, 0.999), eps = 1e-06,
+    weight_decay = 0.01, grad_averaging = TRUE, max_grad_norm = 1.0, trust_clip = FALSE,
+    always_adapt = FALSE, numeric_mode = NULL, ..., device = NULL)
 }
 \arguments{
 \item{params}{float32 parameter arrays, updated in place (required).}
@@ -22,3 +24,6 @@ lamb(params, lr = 0.001, bias_correction = TRUE, betas = c(0.9, 0.999), eps = 1e
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(lamb))
+}

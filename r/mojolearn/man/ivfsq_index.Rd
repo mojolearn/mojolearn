@@ -4,7 +4,8 @@
 \title{Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ)}
 \description{Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ). The estimator IVFSQIndex of the mojolearn core.}
 \usage{
-ivfsq_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, random_state = 0, max_train_points_per_cluster = NULL, ..., numeric_mode = NULL, device = NULL)
+ivfsq_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, random_state = 0,
+    max_train_points_per_cluster = NULL, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_lists}{Number of inverted lists; in [1, n_samples], checked at `fit` (required).}
@@ -18,3 +19,6 @@ ivfsq_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, random_stat
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(ivfsq_index))
+}

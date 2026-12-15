@@ -4,7 +4,8 @@
 \title{Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics)}
 \description{Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics).}
 \usage{
-fingerprint_radius_neighbors_graph(X, Y = NULL, radius = 0.3, ..., metric = "tanimoto", numeric_mode = NULL, device = NULL)
+fingerprint_radius_neighbors_graph(X, Y = NULL, radius = 0.3, ..., metric = "tanimoto",
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{X}{an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).}
@@ -16,3 +17,6 @@ fingerprint_radius_neighbors_graph(X, Y = NULL, radius = 0.3, ..., metric = "tan
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(fingerprint_radius_neighbors_graph))
+}

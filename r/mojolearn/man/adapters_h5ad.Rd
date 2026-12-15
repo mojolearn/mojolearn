@@ -10,3 +10,6 @@
 \item read_h5ad(path, ..., keys = NULL): Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(adapters_h5ad)
+}

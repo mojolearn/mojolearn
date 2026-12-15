@@ -14,3 +14,6 @@ step_lr(base_lr, step_size, gamma = 0.1, ..., device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(step_lr))
+}

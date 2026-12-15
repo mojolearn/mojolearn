@@ -4,7 +4,9 @@
 \title{Quadratic discriminant analysis classifier}
 \description{Quadratic discriminant analysis classifier. The estimator QuadraticDiscriminantAnalysis of the mojolearn core.}
 \usage{
-quadratic_discriminant_analysis(..., solver = "svd", shrinkage = NULL, priors = NULL, reg_param = 0.0, store_covariance = FALSE, tol = 0.0001, covariance_estimator = NULL, device = NULL)
+quadratic_discriminant_analysis(..., solver = "svd", shrinkage = NULL, priors = NULL,
+    reg_param = 0.0, store_covariance = FALSE, tol = 0.0001, covariance_estimator = NULL,
+    device = NULL)
 }
 \arguments{
 \item{solver}{'svd' regularizes with reg_param; 'eigen' uses the empirical (optionally shrunk) class covariances and ignores reg_param (default "svd").}
@@ -18,3 +20,9 @@ quadratic_discriminant_analysis(..., solver = "svd", shrinkage = NULL, priors = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- quadratic_discriminant_analysis()
+  print(model)
+}
+}

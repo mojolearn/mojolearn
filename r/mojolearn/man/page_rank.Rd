@@ -4,7 +4,8 @@
 \title{PageRank scores of a directed graph by power iteration}
 \description{PageRank scores of a directed graph by power iteration. The estimator PageRank of the mojolearn core.}
 \usage{
-page_rank(alpha = 0.85, ..., personalization = NULL, max_iter = 100, tol = 1e-06, nstart = NULL, weight = TRUE, dangling = NULL, numeric_mode = NULL, device = NULL)
+page_rank(alpha = 0.85, ..., personalization = NULL, max_iter = 100, tol = 1e-06,
+    nstart = NULL, weight = TRUE, dangling = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{alpha}{Damping factor (default 0.85).}
@@ -19,3 +20,9 @@ page_rank(alpha = 0.85, ..., personalization = NULL, max_iter = 100, tol = 1e-06
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- page_rank()
+  print(model)
+}
+}

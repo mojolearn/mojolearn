@@ -4,7 +4,8 @@
 \title{KPSS stationarity test for a batch of series, one per column (a 1-D y is one series), after d simple and D seasonal differences (cuml.tsa.stationarity.kpss_test). Computation is float32. Returns the stationarity flags (1 stationary, 0 not) and, with return_statistic=True, the KPSS statistics}
 \description{KPSS stationarity test for a batch of series, one per column (a 1-D y is one series), after d simple and D seasonal differences (cuml.tsa.stationarity.kpss_test). Computation is float32. Returns the stationarity flags (1 stationary, 0 not) and, with return_statistic=True, the KPSS statistics.}
 \usage{
-kpss_test(y, d = 0, D = 0, s = 0, pval_threshold = 0.05, return_statistic = FALSE, ..., device = NULL)
+kpss_test(y, d = 0, D = 0, s = 0, pval_threshold = 0.05, return_statistic = FALSE, ...,
+    device = NULL)
 }
 \arguments{
 \item{y}{an array (F32).}
@@ -17,3 +18,6 @@ kpss_test(y, d = 0, D = 0, s = 0, pval_threshold = 0.05, return_statistic = FALS
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(kpss_test))
+}

@@ -14,3 +14,6 @@ causal_lm_state(batch_size, max_tokens, layers, ..., owner = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(causal_lm_state))
+}

@@ -13,3 +13,6 @@ conformance_export(out, ..., from_card = NULL, force = FALSE)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(conformance_export))
+}

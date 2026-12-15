@@ -4,7 +4,8 @@
 \title{Adaptive average pooling layer, as PyTorch's nn.AdaptiveAvgPool2d}
 \description{Adaptive average pooling layer, as PyTorch's nn.AdaptiveAvgPool2d. The estimator AdaptiveAvgPool2d of the mojolearn core.}
 \usage{
-adaptive_avg_pool2d(output_size = 1, input_shape = NULL, numeric_mode = NULL, device = NULL)
+adaptive_avg_pool2d(output_size = 1, input_shape = NULL, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{output_size}{Height and width of the output (default 1).}
@@ -13,3 +14,9 @@ adaptive_avg_pool2d(output_size = 1, input_shape = NULL, numeric_mode = NULL, de
 \item{device}{Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- adaptive_avg_pool2d()
+  print(model)
+}
+}

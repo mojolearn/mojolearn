@@ -13,3 +13,9 @@ clipped_standard_scaler(..., zero_center = TRUE, max_value = NULL, device = NULL
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- clipped_standard_scaler()
+  print(model)
+}
+}

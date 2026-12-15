@@ -4,7 +4,9 @@
 \title{Hamiltonian Monte Carlo with a fixed number of leapfrog steps per iteration (a specification)}
 \description{Hamiltonian Monte Carlo with a fixed number of leapfrog steps per iteration (a specification). The estimator HMC of the mojolearn core.}
 \usage{
-hmc(model, step_size = 1.0, adapt_step_size = TRUE, adapt_mass_matrix = TRUE, dense_mass = FALSE, target_accept_prob = 0.8, trajectory_length = 6.283185307179586, num_steps = NULL)
+hmc(model, step_size = 1.0, adapt_step_size = TRUE, adapt_mass_matrix = TRUE,
+    dense_mass = FALSE, target_accept_prob = 0.8, trajectory_length = 6.283185307179586,
+    num_steps = NULL)
 }
 \arguments{
 \item{model}{The target (required).}
@@ -17,3 +19,6 @@ hmc(model, step_size = 1.0, adapt_step_size = TRUE, adapt_mass_matrix = TRUE, de
 \item{num_steps}{The number of leapfrog steps per iteration (at most 1024) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(hmc))
+}

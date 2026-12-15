@@ -4,7 +4,9 @@
 \title{Sparse mixture-of-experts feed-forward block, as Mixtral's MixtralSparseMoeBlock}
 \description{Sparse mixture-of-experts feed-forward block, as Mixtral's MixtralSparseMoeBlock. The estimator MoEBlock of the mojolearn core.}
 \usage{
-mo_e_block(hidden_size, intermediate_size, num_experts = 8, top_k = 2, norm_topk_prob = TRUE, hidden_act = "silu", random_state = 0, numeric_mode = NULL, ..., device = NULL)
+mo_e_block(hidden_size, intermediate_size, num_experts = 8, top_k = 2,
+    norm_topk_prob = TRUE, hidden_act = "silu", random_state = 0, numeric_mode = NULL,
+    ..., device = NULL)
 }
 \arguments{
 \item{hidden_size}{Model dimension D (required).}
@@ -19,3 +21,6 @@ mo_e_block(hidden_size, intermediate_size, num_experts = 8, top_k = 2, norm_topk
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(mo_e_block))
+}

@@ -12,3 +12,6 @@ batch_feed(batches, ..., start_step = 0)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(batch_feed))
+}

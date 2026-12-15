@@ -4,7 +4,8 @@
 \title{Partial least squares in canonical form}
 \description{Partial least squares in canonical form. The estimator PLSCanonical of the mojolearn core.}
 \usage{
-pls_canonical(n_components = 2, ..., scale = TRUE, algorithm = "nipals", max_iter = 500, tol = 1e-06, copy = TRUE, numeric_mode = NULL, device = NULL)
+pls_canonical(n_components = 2, ..., scale = TRUE, algorithm = "nipals", max_iter = 500,
+    tol = 1e-06, copy = TRUE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)` (default 2).}
@@ -18,3 +19,9 @@ pls_canonical(n_components = 2, ..., scale = TRUE, algorithm = "nipals", max_ite
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- pls_canonical()
+  print(model)
+}
+}

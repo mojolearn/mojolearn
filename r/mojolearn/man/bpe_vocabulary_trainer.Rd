@@ -4,7 +4,8 @@
 \title{Train a byte-level BPE vocabulary deterministically: the same corpus and settings give the same vocabulary bytes on any machine}
 \description{Train a byte-level BPE vocabulary deterministically: the same corpus and settings give the same vocabulary bytes on any machine. The estimator BpeVocabularyTrainer of the mojolearn core.}
 \usage{
-bpe_vocabulary_trainer(vocab_size = 32000, min_frequency = 2, backend = "auto", ..., device = NULL)
+bpe_vocabulary_trainer(vocab_size = 32000, min_frequency = 2, backend = "auto", ...,
+    device = NULL)
 }
 \arguments{
 \item{vocab_size}{Number of ranks to train, including the 256 single bytes; at least 256 (default 32000).}
@@ -14,3 +15,9 @@ bpe_vocabulary_trainer(vocab_size = 32000, min_frequency = 2, backend = "auto", 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- bpe_vocabulary_trainer()
+  print(model)
+}
+}

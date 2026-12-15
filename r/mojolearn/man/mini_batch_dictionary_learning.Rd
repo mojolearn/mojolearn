@@ -4,7 +4,13 @@
 \title{Learn a sparse-coding dictionary from mini-batches}
 \description{Learn a sparse-coding dictionary from mini-batches. The estimator MiniBatchDictionaryLearning of the mojolearn core.}
 \usage{
-mini_batch_dictionary_learning(n_components = NULL, ..., alpha = 1, max_iter = 1000, fit_algorithm = "lars", n_jobs = NULL, batch_size = 256, shuffle = TRUE, dict_init = NULL, transform_algorithm = "omp", transform_n_nonzero_coefs = NULL, transform_alpha = NULL, verbose = FALSE, split_sign = FALSE, random_state = NULL, positive_code = FALSE, positive_dict = FALSE, transform_max_iter = 1000, callback = NULL, tol = 0.001, max_no_improvement = 10, numeric_mode = NULL, device = NULL)
+mini_batch_dictionary_learning(n_components = NULL, ..., alpha = 1, max_iter = 1000,
+    fit_algorithm = "lars", n_jobs = NULL, batch_size = 256, shuffle = TRUE,
+    dict_init = NULL, transform_algorithm = "omp", transform_n_nonzero_coefs = NULL,
+    transform_alpha = NULL, verbose = FALSE, split_sign = FALSE, random_state = NULL,
+    positive_code = FALSE, positive_dict = FALSE, transform_max_iter = 1000,
+    callback = NULL, tol = 0.001, max_no_improvement = 10, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{n_components}{Number of dictionary atoms; None uses `n_features` (default NULL).}
@@ -32,3 +38,9 @@ mini_batch_dictionary_learning(n_components = NULL, ..., alpha = 1, max_iter = 1
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- mini_batch_dictionary_learning()
+  print(model)
+}
+}

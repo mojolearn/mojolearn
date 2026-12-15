@@ -4,7 +4,10 @@
 \title{Bayesian ridge regression}
 \description{Bayesian ridge regression. The estimator BayesianRidge of the mojolearn core.}
 \usage{
-bayesian_ridge(..., max_iter = 300, tol = 0.001, alpha_1 = 1e-06, alpha_2 = 1e-06, lambda_1 = 1e-06, lambda_2 = 1e-06, alpha_init = NULL, lambda_init = NULL, compute_score = FALSE, fit_intercept = TRUE, copy_X = TRUE, verbose = FALSE, numeric_mode = NULL, device = NULL)
+bayesian_ridge(..., max_iter = 300, tol = 0.001, alpha_1 = 1e-06, alpha_2 = 1e-06,
+    lambda_1 = 1e-06, lambda_2 = 1e-06, alpha_init = NULL, lambda_init = NULL,
+    compute_score = FALSE, fit_intercept = TRUE, copy_X = TRUE, verbose = FALSE,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{max_iter}{Maximum number of iterations (default 300).}
@@ -24,3 +27,9 @@ bayesian_ridge(..., max_iter = 300, tol = 0.001, alpha_1 = 1e-06, alpha_2 = 1e-0
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- bayesian_ridge()
+  print(model)
+}
+}

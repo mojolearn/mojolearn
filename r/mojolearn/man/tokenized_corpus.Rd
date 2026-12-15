@@ -11,3 +11,6 @@ tokenized_corpus(tokens_dir, vocabulary_path)
 \item{vocabulary_path}{The vocabulary's canonical rank file (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(tokenized_corpus))
+}

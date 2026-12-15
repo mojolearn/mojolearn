@@ -4,7 +4,8 @@
 \title{Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated)}
 \description{Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated). The estimator SmallByteLanguageModelTrainer.from_checkpoint_binary of the mojolearn core.}
 \usage{
-small_byte_language_model_trainer_from_checkpoint_binary(path, ..., resident = NULL, device = NULL)
+small_byte_language_model_trainer_from_checkpoint_binary(path, ..., resident = NULL,
+    device = NULL)
 }
 \arguments{
 \item{path}{The checkpoint file (required).}
@@ -13,3 +14,6 @@ small_byte_language_model_trainer_from_checkpoint_binary(path, ..., resident = N
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(small_byte_language_model_trainer_from_checkpoint_binary))
+}

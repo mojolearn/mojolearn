@@ -4,7 +4,8 @@
 \title{Naive Bayes classifier for categorical features}
 \description{Naive Bayes classifier for categorical features. The estimator CategoricalNB of the mojolearn core.}
 \usage{
-categorical_nb(..., alpha = 1.0, force_alpha = TRUE, fit_prior = TRUE, class_prior = NULL, min_categories = NULL, device = NULL)
+categorical_nb(..., alpha = 1.0, force_alpha = TRUE, fit_prior = TRUE, class_prior = NULL,
+    min_categories = NULL, device = NULL)
 }
 \arguments{
 \item{alpha}{Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused (default 1.0).}
@@ -16,3 +17,9 @@ categorical_nb(..., alpha = 1.0, force_alpha = TRUE, fit_prior = TRUE, class_pri
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- categorical_nb()
+  print(model)
+}
+}

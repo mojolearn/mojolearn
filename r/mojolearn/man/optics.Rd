@@ -4,7 +4,10 @@
 \title{Ordering points to identify the clustering structure}
 \description{Ordering points to identify the clustering structure. The estimator OPTICS of the mojolearn core.}
 \usage{
-optics(..., min_samples = 5, max_eps = Inf, metric = "minkowski", p = 2, metric_params = NULL, cluster_method = "xi", eps = NULL, xi = 0.05, predecessor_correction = TRUE, min_cluster_size = NULL, algorithm = "auto", leaf_size = 30, memory = NULL, n_jobs = NULL, numeric_mode = NULL, device = NULL)
+optics(..., min_samples = 5, max_eps = Inf, metric = "minkowski", p = 2,
+    metric_params = NULL, cluster_method = "xi", eps = NULL, xi = 0.05,
+    predecessor_correction = TRUE, min_cluster_size = NULL, algorithm = "auto",
+    leaf_size = 30, memory = NULL, n_jobs = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{min_samples}{Rows in a neighborhood for a point to be a core point (a count, or a fraction of the rows) (default 5).}
@@ -26,3 +29,9 @@ optics(..., min_samples = 5, max_eps = Inf, metric = "minkowski", p = 2, metric_
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- optics()
+  print(model)
+}
+}

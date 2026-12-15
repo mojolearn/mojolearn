@@ -4,7 +4,10 @@
 \title{Isolation Forest anomaly detector with scikit-learn's interface}
 \description{Isolation Forest anomaly detector with scikit-learn's interface. The estimator IsolationForest of the mojolearn core.}
 \usage{
-isolation_forest(..., n_estimators = 100, max_samples = "auto", max_depth = NULL, max_features = 1.0, bootstrap = FALSE, contamination = "auto", random_state = NULL, warm_start = FALSE, n_jobs = NULL, verbose = FALSE, output_type = NULL, numeric_mode = NULL, device = NULL)
+isolation_forest(..., n_estimators = 100, max_samples = "auto", max_depth = NULL,
+    max_features = 1.0, bootstrap = FALSE, contamination = "auto", random_state = NULL,
+    warm_start = FALSE, n_jobs = NULL, verbose = FALSE, output_type = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_estimators}{Number of trees; at least 1 (default 100).}
@@ -23,3 +26,9 @@ isolation_forest(..., n_estimators = 100, max_samples = "auto", max_depth = NULL
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- isolation_forest()
+  print(model)
+}
+}

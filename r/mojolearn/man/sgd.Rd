@@ -4,7 +4,9 @@
 \title{Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients}
 \description{Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients. The estimator SGD of the mojolearn core.}
 \usage{
-sgd(params, lr = 0.001, momentum = 0.0, dampening = 0.0, weight_decay = 0.0, nesterov = FALSE, lr_schedule = NULL, accumulation_steps = 1, maximize = FALSE, resident = NULL, ..., numeric_mode = NULL, device = NULL)
+sgd(params, lr = 0.001, momentum = 0.0, dampening = 0.0, weight_decay = 0.0,
+    nesterov = FALSE, lr_schedule = NULL, accumulation_steps = 1, maximize = FALSE,
+    resident = NULL, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{params}{float32 parameter arrays, updated in place; or parameter groups (dicts with 'params' and per-group options), stepped with one clip over every group (required).}
@@ -22,3 +24,6 @@ sgd(params, lr = 0.001, momentum = 0.0, dampening = 0.0, weight_decay = 0.0, nes
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(sgd))
+}

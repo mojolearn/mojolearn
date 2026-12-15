@@ -4,7 +4,8 @@
 \title{Bayesian linear regression with a normal likelihood (a specification)}
 \description{Bayesian linear regression with a normal likelihood (a specification). The estimator LinearRegressionModel of the mojolearn core.}
 \usage{
-linear_regression_model(X, y, ..., fit_intercept = TRUE, prior_scale = 10.0, intercept_scale = 10.0, sigma_scale = 10.0)
+linear_regression_model(X, y, ..., fit_intercept = TRUE, prior_scale = 10.0,
+    intercept_scale = 10.0, sigma_scale = 10.0)
 }
 \arguments{
 \item{X}{The covariates, shape (n_samples, n_features) (required).}
@@ -16,3 +17,6 @@ linear_regression_model(X, y, ..., fit_intercept = TRUE, prior_scale = 10.0, int
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(linear_regression_model))
+}

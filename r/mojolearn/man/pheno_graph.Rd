@@ -4,7 +4,11 @@
 \title{PhenoGraph clustering of single-cell or cytometry data}
 \description{PhenoGraph clustering of single-cell or cytometry data. The estimator PhenoGraph of the mojolearn core.}
 \usage{
-pheno_graph(clustering_algo = "louvain", k = 30, directed = FALSE, prune = FALSE, min_cluster_size = 10, jaccard = TRUE, primary_metric = "euclidean", n_jobs = -1, q_tol = 0.001, louvain_time_limit = 2000, nn_method = "kdtree", partition_type = NULL, resolution_parameter = 1, n_iterations = -1, use_weights = TRUE, seed = NULL, ..., numeric_mode = NULL, device = NULL)
+pheno_graph(clustering_algo = "louvain", k = 30, directed = FALSE, prune = FALSE,
+    min_cluster_size = 10, jaccard = TRUE, primary_metric = "euclidean", n_jobs = -1,
+    q_tol = 0.001, louvain_time_limit = 2000, nn_method = "kdtree", partition_type = NULL,
+    resolution_parameter = 1, n_iterations = -1, use_weights = TRUE, seed = NULL, ...,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{clustering_algo}{Community detection on the graph: 'louvain' or 'leiden' (default "louvain").}
@@ -28,3 +32,9 @@ pheno_graph(clustering_algo = "louvain", k = 30, directed = FALSE, prune = FALSE
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- pheno_graph()
+  print(model)
+}
+}

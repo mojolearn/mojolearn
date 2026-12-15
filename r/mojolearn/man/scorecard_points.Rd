@@ -4,7 +4,9 @@
 \title{The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard)}
 \description{The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard).}
 \usage{
-scorecard_points(binning, coef, intercept, ..., scaling_method = NULL, scaling_method_params = NULL, intercept_based = FALSE, reverse_scorecard = FALSE, rounding = FALSE, device = NULL)
+scorecard_points(binning, coef, intercept, ..., scaling_method = NULL,
+    scaling_method_params = NULL, intercept_based = FALSE, reverse_scorecard = FALSE,
+    rounding = FALSE, device = NULL)
 }
 \arguments{
 \item{binning}{an array (F64).}
@@ -19,3 +21,6 @@ scorecard_points(binning, coef, intercept, ..., scaling_method = NULL, scaling_m
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(scorecard_points))
+}

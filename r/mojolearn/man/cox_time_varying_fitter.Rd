@@ -4,7 +4,8 @@
 \title{Cox proportional hazards regression with time-varying covariates on (start, stop] intervals (lifelines' CoxTimeVaryingFitter)}
 \description{Cox proportional hazards regression with time-varying covariates on (start, stop] intervals (lifelines' CoxTimeVaryingFitter). The estimator CoxTimeVaryingFitter of the mojolearn core.}
 \usage{
-cox_time_varying_fitter(alpha = 0.05, penalizer = 0.0, l1_ratio = 0.0, strata = NULL, ..., ties = "efron", numeric_mode = NULL, device = NULL)
+cox_time_varying_fitter(alpha = 0.05, penalizer = 0.0, l1_ratio = 0.0, strata = NULL, ...,
+    ties = "efron", numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{alpha}{Confidence intervals cover each coefficient with level 1 - alpha (default 0.05).}
@@ -17,3 +18,9 @@ cox_time_varying_fitter(alpha = 0.05, penalizer = 0.0, l1_ratio = 0.0, strata = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- cox_time_varying_fitter()
+  print(model)
+}
+}

@@ -4,7 +4,10 @@
 \title{Linear one-class SVM fitted by stochastic gradient descent}
 \description{Linear one-class SVM fitted by stochastic gradient descent. The estimator SGDOneClassSVM of the mojolearn core.}
 \usage{
-sgd_one_class_svm(nu = 0.5, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, shuffle = TRUE, verbose = 0, random_state = NULL, learning_rate = "optimal", eta0 = 0.01, power_t = 0.5, warm_start = FALSE, average = FALSE, batch_size = NULL, ..., numeric_mode = NULL)
+sgd_one_class_svm(nu = 0.5, fit_intercept = TRUE, max_iter = 1000, tol = 0.001,
+    shuffle = TRUE, verbose = 0, random_state = NULL, learning_rate = "optimal",
+    eta0 = 0.01, power_t = 0.5, warm_start = FALSE, average = FALSE, batch_size = NULL,
+    ..., numeric_mode = NULL)
 }
 \arguments{
 \item{nu}{An upper bound on the fraction of training errors and a lower bound on the fraction of support vectors, in (0, 1] (default 0.5).}
@@ -24,3 +27,9 @@ sgd_one_class_svm(nu = 0.5, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- sgd_one_class_svm()
+  print(model)
+}
+}

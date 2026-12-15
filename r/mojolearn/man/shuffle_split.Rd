@@ -4,7 +4,8 @@
 \title{Random permutation cross-validator}
 \description{Random permutation cross-validator. The estimator ShuffleSplit of the mojolearn core.}
 \usage{
-shuffle_split(n_splits = 10, ..., test_size = NULL, train_size = NULL, random_state = NULL, device = NULL)
+shuffle_split(n_splits = 10, ..., test_size = NULL, train_size = NULL,
+    random_state = NULL, device = NULL)
 }
 \arguments{
 \item{n_splits}{Number of splits (default 10).}
@@ -15,3 +16,9 @@ shuffle_split(n_splits = 10, ..., test_size = NULL, train_size = NULL, random_st
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- shuffle_split()
+  print(model)
+}
+}

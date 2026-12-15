@@ -4,7 +4,8 @@
 \title{Inverse scalar spherical harmonic transform to real fields, as torch-harmonics' InverseRealSHT}
 \description{Inverse scalar spherical harmonic transform to real fields, as torch-harmonics' InverseRealSHT. The estimator InverseRealSHT of the mojolearn core.}
 \usage{
-inverse_real_sht(nlat, nlon, lmax = NULL, mmax = NULL, grid = "equiangular", norm = "ortho", csphase = TRUE, ..., device = NULL)
+inverse_real_sht(nlat, nlon, lmax = NULL, mmax = NULL, grid = "equiangular",
+    norm = "ortho", csphase = TRUE, ..., device = NULL)
 }
 \arguments{
 \item{nlat}{Number of latitudes of the grid (required).}
@@ -18,3 +19,6 @@ inverse_real_sht(nlat, nlon, lmax = NULL, mmax = NULL, grid = "equiangular", nor
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(inverse_real_sht))
+}

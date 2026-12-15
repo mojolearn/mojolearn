@@ -4,7 +4,8 @@
 \title{peak_lr after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value (total_steps and min_lr are accepted and not used)}
 \description{peak_lr after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value (total_steps and min_lr are accepted and not used). The estimator ConstantLR of the mojolearn core.}
 \usage{
-constant_lr(peak_lr, warmup_steps = 0, total_steps = NULL, min_lr = 0.0, ..., device = NULL)
+constant_lr(peak_lr, warmup_steps = 0, total_steps = NULL, min_lr = 0.0, ...,
+    device = NULL)
 }
 \arguments{
 \item{peak_lr}{The rate after warmup; finite and >= 0 (required).}
@@ -15,3 +16,6 @@ constant_lr(peak_lr, warmup_steps = 0, total_steps = NULL, min_lr = 0.0, ..., de
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(constant_lr))
+}

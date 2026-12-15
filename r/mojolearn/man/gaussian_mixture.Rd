@@ -4,7 +4,10 @@
 \title{Gaussian mixture model fitted by expectation-maximization}
 \description{Gaussian mixture model fitted by expectation-maximization. The estimator GaussianMixture of the mojolearn core.}
 \usage{
-gaussian_mixture(n_components = 1, covariance_type = "full", tol = 0.001, reg_covar = 1e-06, max_iter = 100, init_params = "kmeans", random_state = 0, n_init = 1, warm_start = FALSE, means_init = NULL, weights_init = NULL, precisions_init = NULL, ..., numeric_mode = NULL, device = NULL)
+gaussian_mixture(n_components = 1, covariance_type = "full", tol = 0.001,
+    reg_covar = 1e-06, max_iter = 100, init_params = "kmeans", random_state = 0,
+    n_init = 1, warm_start = FALSE, means_init = NULL, weights_init = NULL,
+    precisions_init = NULL, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Number of mixture components (default 1).}
@@ -24,3 +27,9 @@ gaussian_mixture(n_components = 1, covariance_type = "full", tol = 0.001, reg_co
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- gaussian_mixture()
+  print(model)
+}
+}

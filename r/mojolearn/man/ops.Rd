@@ -11,3 +11,6 @@
 \item BatchSource.seal(path, ...): Write the content digests of a shard directory's index once, so a training position can be bound to these shards (Program.save_training(source=), Session.load_training(source=), BatchSource.load_state_dict).
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(ops)
+}

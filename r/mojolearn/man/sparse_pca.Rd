@@ -4,7 +4,9 @@
 \title{Sparse principal component analysis}
 \description{Sparse principal component analysis. The estimator SparsePCA of the mojolearn core.}
 \usage{
-sparse_pca(n_components = NULL, ..., alpha = 1, ridge_alpha = 0.01, max_iter = 1000, tol = 1e-08, method = "lars", n_jobs = NULL, U_init = NULL, V_init = NULL, verbose = FALSE, random_state = NULL, numeric_mode = NULL, device = NULL)
+sparse_pca(n_components = NULL, ..., alpha = 1, ridge_alpha = 0.01, max_iter = 1000,
+    tol = 1e-08, method = "lars", n_jobs = NULL, U_init = NULL, V_init = NULL,
+    verbose = FALSE, random_state = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Number of sparse components; None uses `n_features` (default NULL).}
@@ -23,3 +25,9 @@ sparse_pca(n_components = NULL, ..., alpha = 1, ridge_alpha = 0.01, max_iter = 1
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- sparse_pca()
+  print(model)
+}
+}

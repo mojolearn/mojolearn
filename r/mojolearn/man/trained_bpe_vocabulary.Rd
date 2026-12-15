@@ -12,3 +12,6 @@ trained_bpe_vocabulary(tokens, merges, stats)
 \item{stats}{Training statistics (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(trained_bpe_vocabulary))
+}

@@ -18,3 +18,6 @@
 \item INTEGRANDS: Integrands accepted by monte_carlo_integrate, with their codes.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(resample)
+}

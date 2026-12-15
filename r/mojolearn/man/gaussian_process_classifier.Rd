@@ -4,7 +4,10 @@
 \title{Gaussian process classification by the Laplace approximation}
 \description{Gaussian process classification by the Laplace approximation. The estimator GaussianProcessClassifier of the mojolearn core.}
 \usage{
-gaussian_process_classifier(kernel = NULL, ..., optimizer = NULL, n_restarts_optimizer = 0, max_iter_predict = 100, warm_start = FALSE, copy_X_train = TRUE, random_state = NULL, multi_class = "one_vs_rest", n_jobs = NULL, numeric_mode = NULL, device = NULL)
+gaussian_process_classifier(kernel = NULL, ..., optimizer = NULL,
+    n_restarts_optimizer = 0, max_iter_predict = 100, warm_start = FALSE,
+    copy_X_train = TRUE, random_state = NULL, multi_class = "one_vs_rest", n_jobs = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{kernel}{A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0) * RBF(1.0) (default NULL).}
@@ -21,3 +24,9 @@ gaussian_process_classifier(kernel = NULL, ..., optimizer = NULL, n_restarts_opt
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- gaussian_process_classifier()
+  print(model)
+}
+}

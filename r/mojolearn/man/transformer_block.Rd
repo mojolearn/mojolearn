@@ -4,7 +4,11 @@
 \title{One Llama-shaped transformer decoder block, float32, with an explicit KV cache}
 \description{One Llama-shaped transformer decoder block, float32, with an explicit KV cache. The estimator TransformerBlock of the mojolearn core.}
 \usage{
-transformer_block(weights, ..., n_heads, n_kv_heads = NULL, head_dim = NULL, window = 0, rope_theta = 10000.0, rope_scaling = NULL, rope_dim = NULL, max_positions = 8192, qkv_bias = FALSE, o_bias = FALSE, norm = "rmsnorm", norm_eps = 1e-06, norm_bias = FALSE, mlp = "swiglu", mlp_bias = FALSE, qk_norm = FALSE, attn_softcap = NULL, numeric_profile = NULL, numeric_mode = NULL, device = NULL)
+transformer_block(weights, ..., n_heads, n_kv_heads = NULL, head_dim = NULL, window = 0,
+    rope_theta = 10000.0, rope_scaling = NULL, rope_dim = NULL, max_positions = 8192,
+    qkv_bias = FALSE, o_bias = FALSE, norm = "rmsnorm", norm_eps = 1e-06,
+    norm_bias = FALSE, mlp = "swiglu", mlp_bias = FALSE, qk_norm = FALSE,
+    attn_softcap = NULL, numeric_profile = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{weights}{float32 weights keyed by the Hugging Face names (input_layernorm.weight, post_attention_layernorm.weight, q_proj.weight, k_proj.weight, v_proj.weight, o_proj.weight, gate_proj.weight, up_proj.weight, down_proj.weight, and the optional tensors their options turn on) (required).}
@@ -31,3 +35,6 @@ transformer_block(weights, ..., n_heads, n_kv_heads = NULL, head_dim = NULL, win
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(transformer_block))
+}

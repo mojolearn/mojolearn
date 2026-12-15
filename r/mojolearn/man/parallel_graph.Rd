@@ -11,3 +11,6 @@
 \item transform_umap(estimator, X, ..., devices = c(0.0)): Embed new rows with a fitted UMAP, its neighbor search across the GPUs in devices: the same embedding as umap.transform(X).
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(parallel_graph)
+}

@@ -15,3 +15,6 @@
 \item log_likelihood(emp_cov, precision, ...): The Gaussian log-likelihood of an empirical covariance under a precision matrix.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(covariance)
+}

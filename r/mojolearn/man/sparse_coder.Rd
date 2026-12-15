@@ -4,7 +4,10 @@
 \title{Sparse coding against a fixed, precomputed dictionary}
 \description{Sparse coding against a fixed, precomputed dictionary. The estimator SparseCoder of the mojolearn core.}
 \usage{
-sparse_coder(dictionary, ..., transform_algorithm = "omp", transform_n_nonzero_coefs = NULL, transform_alpha = NULL, split_sign = FALSE, n_jobs = NULL, positive_code = FALSE, transform_max_iter = 1000, numeric_mode = NULL, device = NULL)
+sparse_coder(dictionary, ..., transform_algorithm = "omp",
+    transform_n_nonzero_coefs = NULL, transform_alpha = NULL, split_sign = FALSE,
+    n_jobs = NULL, positive_code = FALSE, transform_max_iter = 1000, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{dictionary}{The dictionary atoms, of shape (n_components, n_features) (required).}
@@ -20,3 +23,6 @@ sparse_coder(dictionary, ..., transform_algorithm = "omp", transform_n_nonzero_c
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(sparse_coder))
+}

@@ -4,7 +4,9 @@
 \title{Regressor that averages the targets of the k nearest training points}
 \description{Regressor that averages the targets of the k nearest training points. The estimator KNeighborsRegressor of the mojolearn core.}
 \usage{
-k_neighbors_regressor(n_neighbors = 5, query_tile = 0, ..., weights = "uniform", metric = "euclidean", algorithm = "brute", p = 2, leaf_size = 30, n_jobs = NULL, device = NULL)
+k_neighbors_regressor(n_neighbors = 5, query_tile = 0, ..., weights = "uniform",
+    metric = "euclidean", algorithm = "brute", p = 2, leaf_size = 30, n_jobs = NULL,
+    device = NULL)
 }
 \arguments{
 \item{n_neighbors}{Number of neighbors averaged (default 5).}
@@ -19,3 +21,9 @@ k_neighbors_regressor(n_neighbors = 5, query_tile = 0, ..., weights = "uniform",
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- k_neighbors_regressor()
+  print(model)
+}
+}

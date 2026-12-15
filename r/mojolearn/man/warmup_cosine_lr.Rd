@@ -4,7 +4,8 @@
 \title{A linear warmup to peak_lr over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t}
 \description{A linear warmup to peak_lr over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t. The estimator WarmupCosineLR of the mojolearn core.}
 \usage{
-warmup_cosine_lr(peak_lr, warmup_steps = 0, total_steps = NULL, min_lr = 0.0, ..., device = NULL)
+warmup_cosine_lr(peak_lr, warmup_steps = 0, total_steps = NULL, min_lr = 0.0, ...,
+    device = NULL)
 }
 \arguments{
 \item{peak_lr}{The peak rate; finite and >= 0 (required).}
@@ -15,3 +16,6 @@ warmup_cosine_lr(peak_lr, warmup_steps = 0, total_steps = NULL, min_lr = 0.0, ..
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(warmup_cosine_lr))
+}

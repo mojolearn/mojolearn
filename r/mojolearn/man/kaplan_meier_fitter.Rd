@@ -4,7 +4,8 @@
 \title{Kaplan-Meier estimate of a survival function, with Greenwood's variance and a pointwise band (lifelines' KaplanMeierFitter)}
 \description{Kaplan-Meier estimate of a survival function, with Greenwood's variance and a pointwise band (lifelines' KaplanMeierFitter). The estimator KaplanMeierFitter of the mojolearn core.}
 \usage{
-kaplan_meier_fitter(alpha = 0.05, label = NULL, ..., ci_transform = "log-log", device = NULL)
+kaplan_meier_fitter(alpha = 0.05, label = NULL, ..., ci_transform = "log-log",
+    device = NULL)
 }
 \arguments{
 \item{alpha}{The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the data) (default 0.05).}
@@ -14,3 +15,9 @@ kaplan_meier_fitter(alpha = 0.05, label = NULL, ..., ci_transform = "log-log", d
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- kaplan_meier_fitter()
+  print(model)
+}
+}

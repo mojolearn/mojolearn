@@ -4,7 +4,9 @@
 \title{Generate B-spline basis features for each feature}
 \description{Generate B-spline basis features for each feature. The estimator SplineTransformer of the mojolearn core.}
 \usage{
-spline_transformer(n_knots = 5, degree = 3, ..., knots = "uniform", extrapolation = "constant", include_bias = TRUE, order = "C", handle_missing = "error", sparse_output = FALSE, device = NULL)
+spline_transformer(n_knots = 5, degree = 3, ..., knots = "uniform",
+    extrapolation = "constant", include_bias = TRUE, order = "C",
+    handle_missing = "error", sparse_output = FALSE, device = NULL)
 }
 \arguments{
 \item{n_knots}{Number of base knots, at least 2 (``ValueError`` otherwise) (default 5).}
@@ -19,3 +21,9 @@ spline_transformer(n_knots = 5, degree = 3, ..., knots = "uniform", extrapolatio
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- spline_transformer()
+  print(model)
+}
+}

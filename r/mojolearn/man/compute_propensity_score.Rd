@@ -4,7 +4,9 @@
 \title{Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score)}
 \description{Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).}
 \usage{
-compute_propensity_score(X, treatment, p_model = NULL, X_pred = NULL, treatment_pred = NULL, calibrate_p = FALSE, clip_bounds = c(0.001, 0.999), device = NULL, ...)
+compute_propensity_score(X, treatment, p_model = NULL, X_pred = NULL,
+    treatment_pred = NULL, calibrate_p = FALSE, clip_bounds = c(0.001, 0.999),
+    device = NULL, ...)
 }
 \arguments{
 \item{X}{an array (F32).}
@@ -18,3 +20,6 @@ compute_propensity_score(X, treatment, p_model = NULL, X_pred = NULL, treatment_
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(compute_propensity_score))
+}

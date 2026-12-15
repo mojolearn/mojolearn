@@ -4,7 +4,8 @@
 \title{xDAWN spatial filters (Rivet et al. 2009), as pyriemann.spatialfilters.Xdawn: for each class, the filters that maximize the signal-to-signal-plus-noise ratio of the class's average evoked response (the generalized eigenvectors of the evoked response's covariance against the data's covariance, largest first, each of unit norm). transform projects every epoch on every class's nfilter filters: (epochs, classes x nfilter, times), returned flattened through C. Example: Xdawn(nfilter=2).fit(epochs, y).transform(epochs)}
 \description{xDAWN spatial filters (Rivet et al. 2009), as pyriemann.spatialfilters.Xdawn: for each class, the filters that maximize the signal-to-signal-plus-noise ratio of the class's average evoked response (the generalized eigenvectors of the evoked response's covariance against the data's covariance, largest first, each of unit norm). transform projects every epoch on every class's nfilter filters: (epochs, classes x nfilter, times), returned flattened through C. Example: Xdawn(nfilter=2).fit(epochs, y).transform(epochs). The estimator Xdawn of the mojolearn core.}
 \usage{
-xdawn(nfilter = 4, classes = NULL, estimator = "scm", baseline_cov = NULL, numeric_mode = NULL, device = NULL)
+xdawn(nfilter = 4, classes = NULL, estimator = "scm", baseline_cov = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{nfilter}{The number of filters per class (at most the channel count) (default 4).}
@@ -15,3 +16,9 @@ xdawn(nfilter = 4, classes = NULL, estimator = "scm", baseline_cov = NULL, numer
 \item{device}{Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- xdawn()
+  print(model)
+}
+}

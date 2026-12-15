@@ -13,3 +13,6 @@
 \item pbpk_simulate(time, amt = NULL, ..., id = NULL, evid = NULL, cmt = NULL, rate = NULL, ii = NULL, ss = NULL, addl = NULL, volumes = NULL, flows = NULL, partition_coefficients = NULL, blood_to_plasma = NULL, fraction_unbound = NULL, hepatic_clint = NULL, renal_clearance = NULL, ka = NULL, vmax = NULL, km = NULL, bioavailability = NULL, lag = NULL, initial = NULL, method = "BDF", rtol = 0.001, atol = 1e-06, max_step = Inf, first_step = NULL, dense_output = TRUE, max_steps = 100000, ss_rtol = 1e-06, ss_atol = 1e-09, max_ss_iter = 1000, numeric_mode = NULL, device = NULL): Simulate a flow-limited whole-body PBPK model from NONMEM-style dosing and observation records.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(pharmadev)
+}

@@ -12,3 +12,9 @@ matern(length_scale = 1.0, length_scale_bounds = c(1e-05, 100000.0), nu = 1.5)
 \item{nu}{Smoothness: 0.5, 1.5 or 2.5 (default 1.5).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- matern()
+  print(model)
+}
+}

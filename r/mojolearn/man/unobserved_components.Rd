@@ -4,7 +4,12 @@
 \title{Structural time-series model: level, trend and seasonal components, fitted by maximum likelihood}
 \description{Structural time-series model: level, trend and seasonal components, fitted by maximum likelihood. The estimator UnobservedComponents of the mojolearn core.}
 \usage{
-unobserved_components(endog, level = FALSE, trend = FALSE, seasonal = NULL, freq_seasonal = NULL, cycle = FALSE, autoregressive = NULL, exog = NULL, irregular = FALSE, stochastic_level = FALSE, stochastic_trend = FALSE, stochastic_seasonal = TRUE, stochastic_freq_seasonal = NULL, stochastic_cycle = FALSE, damped_cycle = FALSE, cycle_period_bounds = NULL, mle_regression = TRUE, use_exact_diffuse = FALSE, ..., device = NULL)
+unobserved_components(endog, level = FALSE, trend = FALSE, seasonal = NULL,
+    freq_seasonal = NULL, cycle = FALSE, autoregressive = NULL, exog = NULL,
+    irregular = FALSE, stochastic_level = FALSE, stochastic_trend = FALSE,
+    stochastic_seasonal = TRUE, stochastic_freq_seasonal = NULL, stochastic_cycle = FALSE,
+    damped_cycle = FALSE, cycle_period_bounds = NULL, mle_regression = TRUE,
+    use_exact_diffuse = FALSE, ..., device = NULL)
 }
 \arguments{
 \item{endog}{The series: (nobs,), (nobs, 1) or (n_series, nobs); NaN marks a missing observation (required).}
@@ -29,3 +34,6 @@ unobserved_components(endog, level = FALSE, trend = FALSE, seasonal = NULL, freq
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(unobserved_components))
+}

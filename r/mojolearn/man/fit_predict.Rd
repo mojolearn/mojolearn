@@ -6,7 +6,8 @@
 \description{As fit, returning the training rows' output.}
 \usage{
 fit_predict(.model, ...)
-\method{fit_predict}{mojolearn_model}(.model, X = NULL, y = NULL, sample_weight = NULL, ...)
+\method{fit_predict}{mojolearn_model}(.model, X = NULL, y = NULL, sample_weight = NULL,
+    ...)
 }
 \arguments{
 \item{.model}{an unfitted model.}
@@ -16,3 +17,9 @@ fit_predict(.model, ...)
 \item{...}{the fit method's keywords, by name.}
 }
 \value{the training rows' output (cluster numbers from 1 for a clusterer).}
+\examples{
+if (mojolearn_available()) {
+  X <- matrix(c(0, 0, 0, 1, 1, 0, 10, 10, 10, 11, 11, 10), ncol = 2, byrow = TRUE)
+  fit_predict(k_means(n_clusters = 2, random_state = 0), X)
+}
+}

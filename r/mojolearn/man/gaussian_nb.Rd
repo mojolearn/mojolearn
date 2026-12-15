@@ -14,3 +14,9 @@ gaussian_nb(..., priors = NULL, var_smoothing = 1e-09, numeric_mode = NULL, devi
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- gaussian_nb()
+  print(model)
+}
+}

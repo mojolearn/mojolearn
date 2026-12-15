@@ -4,7 +4,10 @@
 \title{Sparse principal component analysis fitted on mini-batches}
 \description{Sparse principal component analysis fitted on mini-batches. The estimator MiniBatchSparsePCA of the mojolearn core.}
 \usage{
-mini_batch_sparse_pca(n_components = NULL, ..., alpha = 1, ridge_alpha = 0.01, max_iter = 1000, callback = NULL, batch_size = 3, verbose = FALSE, shuffle = TRUE, n_jobs = NULL, method = "lars", random_state = NULL, tol = 0.001, max_no_improvement = 10, numeric_mode = NULL, device = NULL)
+mini_batch_sparse_pca(n_components = NULL, ..., alpha = 1, ridge_alpha = 0.01,
+    max_iter = 1000, callback = NULL, batch_size = 3, verbose = FALSE, shuffle = TRUE,
+    n_jobs = NULL, method = "lars", random_state = NULL, tol = 0.001,
+    max_no_improvement = 10, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Number of sparse components; None uses `n_features` (default NULL).}
@@ -25,3 +28,9 @@ mini_batch_sparse_pca(n_components = NULL, ..., alpha = 1, ridge_alpha = 0.01, m
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- mini_batch_sparse_pca()
+  print(model)
+}
+}

@@ -4,7 +4,9 @@
 \title{Unsupervised outlier detection with a one-class support vector machine}
 \description{Unsupervised outlier detection with a one-class support vector machine. The estimator OneClassSVM of the mojolearn core.}
 \usage{
-one_class_svm(..., kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0, tol = 0.001, nu = 0.5, shrinking = TRUE, cache_size = 200, verbose = FALSE, max_iter = -1, numeric_mode = NULL, device = NULL)
+one_class_svm(..., kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0, tol = 0.001,
+    nu = 0.5, shrinking = TRUE, cache_size = 200, verbose = FALSE, max_iter = -1,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{kernel}{Kernel: 'linear', 'poly', 'rbf', 'sigmoid' or 'precomputed' (default "rbf").}
@@ -22,3 +24,9 @@ one_class_svm(..., kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0, tol
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- one_class_svm()
+  print(model)
+}
+}

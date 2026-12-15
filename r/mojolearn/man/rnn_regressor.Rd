@@ -4,7 +4,13 @@
 \title{Elman RNN sequence regressor: recurrent layers under a linear head}
 \description{Elman RNN sequence regressor: recurrent layers under a linear head. The estimator RNNRegressor of the mojolearn core.}
 \usage{
-rnn_regressor(hidden_size = 16, num_layers = 1, optimizer = "adam", learning_rate = 0.001, batch_size = 32, max_epochs = 10, shuffle = TRUE, random_state = 0, optimizer_options = NULL, nonlinearity = "tanh", numeric_mode = NULL, predict_chunk = 4096, lr_schedule = NULL, output = "final", bidirectional = FALSE, dropout = 0.0, bias = TRUE, clip_grad_norm = NULL, class_weight = NULL, early_stopping = FALSE, validation_fraction = 0.1, n_iter_no_change = 10, tol = 0.0001, warm_start = FALSE, device = NULL)
+rnn_regressor(hidden_size = 16, num_layers = 1, optimizer = "adam", learning_rate = 0.001,
+    batch_size = 32, max_epochs = 10, shuffle = TRUE, random_state = 0,
+    optimizer_options = NULL, nonlinearity = "tanh", numeric_mode = NULL,
+    predict_chunk = 4096, lr_schedule = NULL, output = "final", bidirectional = FALSE,
+    dropout = 0.0, bias = TRUE, clip_grad_norm = NULL, class_weight = NULL,
+    early_stopping = FALSE, validation_fraction = 0.1, n_iter_no_change = 10,
+    tol = 0.0001, warm_start = FALSE, device = NULL)
 }
 \arguments{
 \item{hidden_size}{Size of the hidden state of each recurrent layer (default 16).}
@@ -34,3 +40,9 @@ rnn_regressor(hidden_size = 16, num_layers = 1, optimizer = "adam", learning_rat
 \item{device}{Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- rnn_regressor()
+  print(model)
+}
+}

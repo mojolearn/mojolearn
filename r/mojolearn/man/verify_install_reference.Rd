@@ -13,3 +13,6 @@ verify_install_reference(produced, confirmed, out, ...)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(verify_install_reference))
+}

@@ -4,7 +4,8 @@
 \title{Average the predictions of several regressors}
 \description{Average the predictions of several regressors. The estimator VotingRegressor of the mojolearn core.}
 \usage{
-voting_regressor(estimators, ..., weights = NULL, n_jobs = NULL, verbose = FALSE, numeric_mode = NULL, device = NULL)
+voting_regressor(estimators, ..., weights = NULL, n_jobs = NULL, verbose = FALSE,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{estimators}{Named regressors, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped (required).}
@@ -16,3 +17,6 @@ voting_regressor(estimators, ..., weights = NULL, n_jobs = NULL, verbose = FALSE
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(voting_regressor))
+}

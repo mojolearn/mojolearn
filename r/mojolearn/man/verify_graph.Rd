@@ -14,3 +14,6 @@ verify_graph(..., vendor = NULL, expect = NULL, out = NULL, as_json = FALSE)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(verify_graph))
+}

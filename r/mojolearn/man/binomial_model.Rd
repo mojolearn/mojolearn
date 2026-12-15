@@ -10,3 +10,9 @@ binomial_model(link = NULL)
 \item{link}{The link function; only the canonical logit link is available (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- binomial_model()
+  print(model)
+}
+}

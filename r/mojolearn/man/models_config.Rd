@@ -12,3 +12,6 @@
 \item FIXED_TODAY: The value the transformer block fixes for an option it does not accept; an absent option is admitted only at this value.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(models_config)
+}

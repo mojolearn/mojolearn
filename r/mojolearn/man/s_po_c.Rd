@@ -4,7 +4,8 @@
 \title{Source power comodulation: spatial filters whose signals' power co-varies most with a continuous target}
 \description{Source power comodulation: spatial filters whose signals' power co-varies most with a continuous target. The estimator SPoC of the mojolearn core.}
 \usage{
-s_po_c(n_components = 4, reg = NULL, log = NULL, transform_into = "average_power", cov_method_params = NULL, rank = NULL, numeric_mode = NULL, device = NULL)
+s_po_c(n_components = 4, reg = NULL, log = NULL, transform_into = "average_power",
+    cov_method_params = NULL, rank = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{The number of filters used by `transform` and in `mean_` / `std_` (default 4).}
@@ -17,3 +18,9 @@ s_po_c(n_components = 4, reg = NULL, log = NULL, transform_into = "average_power
 \item{device}{Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- s_po_c()
+  print(model)
+}
+}

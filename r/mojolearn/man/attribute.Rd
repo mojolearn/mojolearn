@@ -11,3 +11,10 @@ attribute(model, name)
 \item{name}{the attribute's name, one string.}
 }
 \value{a number, a vector, a matrix, an array, a list or a model.}
+\examples{
+if (mojolearn_available()) {
+  X <- matrix(c(0, 0, 0, 1, 1, 0, 10, 10, 10, 11, 11, 10), ncol = 2, byrow = TRUE)
+  model <- fit(k_means(n_clusters = 2, random_state = 0), X)
+  attribute(model, "cluster_centers_")
+}
+}

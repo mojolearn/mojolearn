@@ -11,3 +11,9 @@ tanimoto_kernel(variance = 1.0, variance_bounds = c(1e-05, 100000.0))
 \item{variance_bounds}{Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high (default c(1e-05, 100000.0)).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- tanimoto_kernel()
+  print(model)
+}
+}

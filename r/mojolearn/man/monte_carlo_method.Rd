@@ -13,3 +13,9 @@ monte_carlo_method(n_resamples = 9999, batch = NULL, rvs = NULL, rng = NULL)
 \item{rng}{Seed of the draws. None uses seed 0 (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- monte_carlo_method()
+  print(model)
+}
+}

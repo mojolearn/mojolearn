@@ -4,7 +4,12 @@
 \title{Gradient boosting with DART dropout, squared-error loss}
 \description{Gradient boosting with DART dropout, squared-error loss. The estimator DARTRegressor of the mojolearn core.}
 \usage{
-dart_regressor(..., n_estimators = 100, learning_rate = 0.1, num_leaves = 31, max_depth = -1, min_child_samples = 20, reg_lambda = 0.0, max_bin = 255, drop_rate = 0.1, max_drop = 50, skip_drop = 0.5, xgboost_dart_mode = FALSE, uniform_drop = FALSE, drop_seed = 4, random_state = NULL, reg_alpha = 0.0, max_delta_step = 0.0, colsample_bytree = 1.0, subsample = 1.0, subsample_freq = 0, feature_fraction_seed = 2, bagging_seed = 3, numeric_mode = NULL, device = NULL)
+dart_regressor(..., n_estimators = 100, learning_rate = 0.1, num_leaves = 31,
+    max_depth = -1, min_child_samples = 20, reg_lambda = 0.0, max_bin = 255,
+    drop_rate = 0.1, max_drop = 50, skip_drop = 0.5, xgboost_dart_mode = FALSE,
+    uniform_drop = FALSE, drop_seed = 4, random_state = NULL, reg_alpha = 0.0,
+    max_delta_step = 0.0, colsample_bytree = 1.0, subsample = 1.0, subsample_freq = 0,
+    feature_fraction_seed = 2, bagging_seed = 3, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_estimators}{Number of boosting iterations; must be at least 1 (default 100).}
@@ -33,3 +38,9 @@ dart_regressor(..., n_estimators = 100, learning_rate = 0.1, num_leaves = 31, ma
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- dart_regressor()
+  print(model)
+}
+}

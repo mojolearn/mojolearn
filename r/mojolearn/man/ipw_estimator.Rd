@@ -4,7 +4,8 @@
 \title{Inverse probability weighting estimate of an average treatment effect (ATE or ATT), with its influence-function standard error}
 \description{Inverse probability weighting estimate of an average treatment effect (ATE or ATT), with its influence-function standard error. The estimator IPWEstimator of the mojolearn core.}
 \usage{
-ipw_estimator(estimand = "ate", weighting = "hajek", propensity_model = NULL, clip_bounds = c(0.001, 0.999), trim = NULL, alpha = 0.05, device = NULL)
+ipw_estimator(estimand = "ate", weighting = "hajek", propensity_model = NULL,
+    clip_bounds = c(0.001, 0.999), trim = NULL, alpha = 0.05, device = NULL)
 }
 \arguments{
 \item{estimand}{'ate' or 'att' (default "ate").}
@@ -16,3 +17,9 @@ ipw_estimator(estimand = "ate", weighting = "hajek", propensity_model = NULL, cl
 \item{device}{Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- ipw_estimator()
+  print(model)
+}
+}

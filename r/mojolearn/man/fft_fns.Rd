@@ -27,3 +27,6 @@
 \item ifftshift(x, axes = NULL, ..., device = NULL): Inverse of fftshift (numpy.fft.ifftshift): each of axes rolled by len - len // 2.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(fft_fns)
+}

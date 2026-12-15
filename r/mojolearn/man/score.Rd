@@ -16,3 +16,6 @@ score(.model, ...)
 \item{...}{the method's keywords, by name.}
 }
 \value{one number.}
+\examples{
+print(args(score))
+}

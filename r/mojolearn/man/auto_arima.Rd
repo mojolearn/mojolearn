@@ -11,3 +11,6 @@ auto_arima(endog, device = NULL)
 \item{device}{Where the search, fits and forecasts run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(auto_arima))
+}

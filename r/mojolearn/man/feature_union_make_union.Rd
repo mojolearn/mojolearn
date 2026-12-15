@@ -13,3 +13,6 @@ feature_union_make_union(transformers, ..., n_jobs = NULL, verbose = FALSE)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(feature_union_make_union))
+}

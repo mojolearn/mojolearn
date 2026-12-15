@@ -4,7 +4,8 @@
 \title{Weibull accelerated failure time regression}
 \description{Weibull accelerated failure time regression. The estimator WeibullAFTFitter of the mojolearn core.}
 \usage{
-weibull_aft_fitter(alpha = 0.05, penalizer = 0.0, l1_ratio = 0.0, fit_intercept = TRUE, model_ancillary = FALSE, ..., device = NULL)
+weibull_aft_fitter(alpha = 0.05, penalizer = 0.0, l1_ratio = 0.0, fit_intercept = TRUE,
+    model_ancillary = FALSE, ..., device = NULL)
 }
 \arguments{
 \item{alpha}{Confidence level of the intervals is 1 - alpha (default 0.05).}
@@ -16,3 +17,9 @@ weibull_aft_fitter(alpha = 0.05, penalizer = 0.0, l1_ratio = 0.0, fit_intercept 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- weibull_aft_fitter()
+  print(model)
+}
+}

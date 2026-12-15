@@ -4,7 +4,8 @@
 \title{Canonical correlation analysis}
 \description{Canonical correlation analysis. The estimator CCA of the mojolearn core.}
 \usage{
-cca(n_components = 2, ..., scale = TRUE, max_iter = 500, tol = 1e-06, copy = TRUE, numeric_mode = NULL, device = NULL)
+cca(n_components = 2, ..., scale = TRUE, max_iter = 500, tol = 1e-06, copy = TRUE,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)` (default 2).}
@@ -17,3 +18,9 @@ cca(n_components = 2, ..., scale = TRUE, max_iter = 500, tol = 1e-06, copy = TRU
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- cca()
+  print(model)
+}
+}

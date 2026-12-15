@@ -4,7 +4,9 @@
 \title{Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix}
 \description{Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.}
 \usage{
-rank_genes_groups(X, groupby, ..., method = "t-test", reference = "rest", tie_correct = FALSE, corr_method = "benjamini-hochberg", device = NULL, n_genes = NULL, rankby_abs = FALSE, pts = FALSE, groups = "all", estimator = NULL)
+rank_genes_groups(X, groupby, ..., method = "t-test", reference = "rest",
+    tie_correct = FALSE, corr_method = "benjamini-hochberg", device = NULL,
+    n_genes = NULL, rankby_abs = FALSE, pts = FALSE, groups = "all", estimator = NULL)
 }
 \arguments{
 \item{X}{an array (F32).}
@@ -22,3 +24,6 @@ rank_genes_groups(X, groupby, ..., method = "t-test", reference = "rest", tie_co
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(rank_genes_groups))
+}

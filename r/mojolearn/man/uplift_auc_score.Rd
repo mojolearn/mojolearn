@@ -14,3 +14,6 @@ uplift_auc_score(y_true, uplift, treatment, ..., device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(uplift_auc_score))
+}

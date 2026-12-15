@@ -4,7 +4,9 @@
 \title{Least angle regression}
 \description{Least angle regression. The estimator Lars of the mojolearn core.}
 \usage{
-lars(..., fit_intercept = TRUE, verbose = FALSE, precompute = "auto", n_nonzero_coefs = 500, eps = 2.220446049250313e-16, copy_X = TRUE, fit_path = TRUE, jitter = NULL, random_state = NULL, numeric_mode = NULL, device = NULL)
+lars(..., fit_intercept = TRUE, verbose = FALSE, precompute = "auto",
+    n_nonzero_coefs = 500, eps = 2.220446049250313e-16, copy_X = TRUE, fit_path = TRUE,
+    jitter = NULL, random_state = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
@@ -21,3 +23,9 @@ lars(..., fit_intercept = TRUE, verbose = FALSE, precompute = "auto", n_nonzero_
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- lars()
+  print(model)
+}
+}

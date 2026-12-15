@@ -11,3 +11,9 @@ croston_optimized(alias = NULL, numeric_mode = NULL)
 \item{numeric_mode}{Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- croston_optimized()
+  print(model)
+}
+}

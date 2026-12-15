@@ -4,7 +4,9 @@
 \title{Keep the most variable genes of a single-cell count matrix}
 \description{Keep the most variable genes of a single-cell count matrix. The estimator HighlyVariableGenes of the mojolearn core.}
 \usage{
-highly_variable_genes(..., flavor = "seurat", n_top_genes = NULL, min_mean = 0.0125, max_mean = 3.0, min_disp = 0.5, max_disp = 1.7976931348623157e+308, span = 0.3, n_bins = 20, device = NULL)
+highly_variable_genes(..., flavor = "seurat", n_top_genes = NULL, min_mean = 0.0125,
+    max_mean = 3.0, min_disp = 0.5, max_disp = 1.7976931348623157e+308, span = 0.3,
+    n_bins = 20, device = NULL)
 }
 \arguments{
 \item{flavor}{``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and ranks genes by their variance after a loess fit of variance on mean (default "seurat").}
@@ -19,3 +21,9 @@ highly_variable_genes(..., flavor = "seurat", n_top_genes = NULL, min_mean = 0.0
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- highly_variable_genes()
+  print(model)
+}
+}

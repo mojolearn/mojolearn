@@ -4,7 +4,8 @@
 \title{Stack regressors and train a final regressor on their cross-validated outputs}
 \description{Stack regressors and train a final regressor on their cross-validated outputs. The estimator StackingRegressor of the mojolearn core.}
 \usage{
-stacking_regressor(estimators, final_estimator = NULL, ..., cv = NULL, n_jobs = NULL, passthrough = FALSE, verbose = 0, numeric_mode = NULL, device = NULL)
+stacking_regressor(estimators, final_estimator = NULL, ..., cv = NULL, n_jobs = NULL,
+    passthrough = FALSE, verbose = 0, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{estimators}{Named regressors, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped (required).}
@@ -18,3 +19,6 @@ stacking_regressor(estimators, final_estimator = NULL, ..., cv = NULL, n_jobs = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(stacking_regressor))
+}

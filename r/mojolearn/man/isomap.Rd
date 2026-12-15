@@ -4,7 +4,10 @@
 \title{Isomap embedding: kernel PCA on geodesic distances}
 \description{Isomap embedding: kernel PCA on geodesic distances. The estimator Isomap of the mojolearn core.}
 \usage{
-isomap(..., n_neighbors = 5, radius = NULL, n_components = 2, eigen_solver = "auto", tol = 0, max_iter = NULL, path_method = "auto", neighbors_algorithm = "auto", n_jobs = NULL, metric = "minkowski", p = 2, metric_params = NULL, numeric_mode = NULL, device = NULL)
+isomap(..., n_neighbors = 5, radius = NULL, n_components = 2, eigen_solver = "auto",
+    tol = 0, max_iter = NULL, path_method = "auto", neighbors_algorithm = "auto",
+    n_jobs = NULL, metric = "minkowski", p = 2, metric_params = NULL, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{n_neighbors}{Neighbors of each point; None with a `radius` (default 5).}
@@ -24,3 +27,9 @@ isomap(..., n_neighbors = 5, radius = NULL, n_components = 2, eigen_solver = "au
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- isomap()
+  print(model)
+}
+}

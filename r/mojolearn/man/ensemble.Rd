@@ -31,3 +31,6 @@
 \item OD_TYPES: The overfitting detector types.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(ensemble)
+}

@@ -4,7 +4,8 @@
 \title{Model-agnostic Permutation SHAP values}
 \description{Model-agnostic Permutation SHAP values. The estimator PermutationExplainer of the mojolearn core.}
 \usage{
-permutation_explainer(model, data, ..., random_state = NULL, numeric_mode = NULL, device = NULL)
+permutation_explainer(model, data, ..., random_state = NULL, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{model}{A fitted Mojolearn estimator: a classifier's predict_proba is explained, else its predict (required).}
@@ -15,3 +16,6 @@ permutation_explainer(model, data, ..., random_state = NULL, numeric_mode = NULL
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(permutation_explainer))
+}

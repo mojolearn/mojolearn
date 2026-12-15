@@ -11,3 +11,6 @@ resident_stats(scope = -1, ...)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(resident_stats))
+}

@@ -4,7 +4,8 @@
 \title{Encode numeric categorical features by the target mean of each category}
 \description{Encode numeric categorical features by the target mean of each category. The estimator TargetEncoder of the mojolearn core.}
 \usage{
-target_encoder(categories = "auto", target_type = "auto", smooth = "auto", cv = 5, shuffle = TRUE, random_state = NULL, device = NULL)
+target_encoder(categories = "auto", target_type = "auto", smooth = "auto", cv = 5,
+    shuffle = TRUE, random_state = NULL, device = NULL)
 }
 \arguments{
 \item{categories}{``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric) (default "auto").}
@@ -16,3 +17,9 @@ target_encoder(categories = "auto", target_type = "auto", smooth = "auto", cv = 
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- target_encoder()
+  print(model)
+}
+}

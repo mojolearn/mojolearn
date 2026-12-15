@@ -13,3 +13,9 @@ user_state_space(transition = NULL, observation = NULL, mu0 = NULL, cov0 = NULL)
 \item{cov0}{The initial covariance, (dx, dx); None is the identity (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- user_state_space()
+  print(model)
+}
+}

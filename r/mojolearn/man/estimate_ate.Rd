@@ -6,7 +6,8 @@
 \description{Fits the model (the Python method estimate_ate) and returns the fitted one's outputs.}
 \usage{
 estimate_ate(.model, ...)
-\method{estimate_ate}{mojolearn_model}(.model, X = NULL, y = NULL, sample_weight = NULL, ...)
+\method{estimate_ate}{mojolearn_model}(.model, X = NULL, y = NULL, sample_weight = NULL,
+    ...)
 }
 \arguments{
 \item{.model}{a model.}
@@ -16,3 +17,6 @@ estimate_ate(.model, ...)
 \item{...}{the method's keywords, by name.}
 }
 \value{the fit's outputs.}
+\examples{
+print(args(estimate_ate))
+}

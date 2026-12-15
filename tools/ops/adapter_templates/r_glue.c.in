@@ -90,7 +90,7 @@
 /* THE LIBRARY IS OPENED AT RUN TIME (CRAN preparation, 2026-12-15): the package compiles against its own copy of the
  * core header's constants and types (src/mojolearn_core_api.h, generated) and links no Mojolearn library, so it
  * installs and loads where there is none (CRAN's machines, Windows). R/library.R finds the library at load, opens it
- * with dyn.load and hands the addresses of the functions below to ml_bind once (the table, @ML_CORE_TABLE@). */
+ * with dyn.load and hands the addresses of the functions below to ml_bind once (the table that follows). */
 #include "mojolearn_core_api.h"
 
 @ML_ABI_CHECK@

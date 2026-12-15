@@ -4,7 +4,12 @@
 \title{A single regression tree (CART)}
 \description{A single regression tree (CART). The estimator DecisionTreeRegressor of the mojolearn core.}
 \usage{
-decision_tree_regressor(..., criterion = "squared_error", splitter = "best", max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_features = NULL, random_state = NULL, max_leaf_nodes = NULL, min_impurity_decrease = 0.0, ccp_alpha = 0.0, monotonic_cst = NULL, n_bins = NULL, device = NULL, inference_engine = "auto", numeric_mode = NULL)
+decision_tree_regressor(..., criterion = "squared_error", splitter = "best",
+    max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1,
+    min_weight_fraction_leaf = 0.0, max_features = NULL, random_state = NULL,
+    max_leaf_nodes = NULL, min_impurity_decrease = 0.0, ccp_alpha = 0.0,
+    monotonic_cst = NULL, n_bins = NULL, device = NULL, inference_engine = "auto",
+    numeric_mode = NULL)
 }
 \arguments{
 \item{criterion}{Split quality measure; 'mse' is the same as 'squared_error' (default "squared_error").}
@@ -26,3 +31,9 @@ decision_tree_regressor(..., criterion = "squared_error", splitter = "best", max
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- decision_tree_regressor()
+  print(model)
+}
+}

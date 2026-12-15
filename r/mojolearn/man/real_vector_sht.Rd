@@ -4,7 +4,8 @@
 \title{Forward vector spherical harmonic transform of real tangent fields, as torch-harmonics' RealVectorSHT}
 \description{Forward vector spherical harmonic transform of real tangent fields, as torch-harmonics' RealVectorSHT. The estimator RealVectorSHT of the mojolearn core.}
 \usage{
-real_vector_sht(nlat, nlon, lmax = NULL, mmax = NULL, grid = "equiangular", norm = "ortho", csphase = TRUE, ..., device = NULL)
+real_vector_sht(nlat, nlon, lmax = NULL, mmax = NULL, grid = "equiangular",
+    norm = "ortho", csphase = TRUE, ..., device = NULL)
 }
 \arguments{
 \item{nlat}{Number of latitudes of the grid (required).}
@@ -18,3 +19,6 @@ real_vector_sht(nlat, nlon, lmax = NULL, mmax = NULL, grid = "equiangular", norm
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(real_vector_sht))
+}

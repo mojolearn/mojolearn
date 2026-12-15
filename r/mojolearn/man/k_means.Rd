@@ -4,7 +4,10 @@
 \title{K-means clustering}
 \description{K-means clustering. The estimator KMeans of the mojolearn core.}
 \usage{
-k_means(n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 300, tol = 0.0001, random_state = 0, init_centroids = NULL, metric = "euclidean", oversampling_factor = 2.0, ..., verbose = 0, copy_x = TRUE, numeric_mode = NULL, device = NULL)
+k_means(n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 300, tol = 0.0001,
+    random_state = 0, init_centroids = NULL, metric = "euclidean",
+    oversampling_factor = 2.0, ..., verbose = 0, copy_x = TRUE, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{n_clusters}{Number of clusters (default 8).}
@@ -23,3 +26,9 @@ k_means(n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 300, tol = 0.
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- k_means()
+  print(model)
+}
+}

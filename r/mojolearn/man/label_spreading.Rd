@@ -4,7 +4,8 @@
 \title{Semi-supervised label spreading over a normalized similarity graph}
 \description{Semi-supervised label spreading over a normalized similarity graph. The estimator LabelSpreading of the mojolearn core.}
 \usage{
-label_spreading(kernel = "rbf", ..., gamma = 20, n_neighbors = 7, alpha = 0.2, max_iter = 30, tol = 0.001, n_jobs = NULL, numeric_mode = NULL, device = NULL)
+label_spreading(kernel = "rbf", ..., gamma = 20, n_neighbors = 7, alpha = 0.2,
+    max_iter = 30, tol = 0.001, n_jobs = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{kernel}{Graph kernel: 'rbf' or 'knn' (default "rbf").}
@@ -19,3 +20,9 @@ label_spreading(kernel = "rbf", ..., gamma = 20, n_neighbors = 7, alpha = 0.2, m
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- label_spreading()
+  print(model)
+}
+}

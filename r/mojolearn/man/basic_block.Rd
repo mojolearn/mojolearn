@@ -4,7 +4,8 @@
 \title{ResNet basic block, as torchvision's models.resnet.BasicBlock}
 \description{ResNet basic block, as torchvision's models.resnet.BasicBlock. The estimator BasicBlock of the mojolearn core.}
 \usage{
-basic_block(inplanes, planes, stride = 1, downsample = NULL, random_state = 0, input_shape = NULL, numeric_mode = NULL, device = NULL)
+basic_block(inplanes, planes, stride = 1, downsample = NULL, random_state = 0,
+    input_shape = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{inplanes}{Channels of the input (required).}
@@ -17,3 +18,6 @@ basic_block(inplanes, planes, stride = 1, downsample = NULL, random_state = 0, i
 \item{device}{Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(basic_block))
+}

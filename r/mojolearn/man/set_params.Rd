@@ -11,3 +11,8 @@ set_params(.model, ...)
 \item{...}{the parameters, by name.}
 }
 \value{the new model.}
+\examples{
+if (mojolearn_available()) {
+  set_params(k_means(), n_clusters = 4)
+}
+}

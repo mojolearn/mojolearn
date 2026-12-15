@@ -4,7 +4,9 @@
 \title{Classifier that votes among the training points within a radius}
 \description{Classifier that votes among the training points within a radius. The estimator RadiusNeighborsClassifier of the mojolearn core.}
 \usage{
-radius_neighbors_classifier(radius = 1.0, ..., weights = "uniform", algorithm = "auto", leaf_size = 30, p = 2, metric = "minkowski", outlier_label = NULL, metric_params = NULL, n_jobs = NULL, device = NULL)
+radius_neighbors_classifier(radius = 1.0, ..., weights = "uniform", algorithm = "auto",
+    leaf_size = 30, p = 2, metric = "minkowski", outlier_label = NULL,
+    metric_params = NULL, n_jobs = NULL, device = NULL)
 }
 \arguments{
 \item{radius}{Range of the neighbor search; must be positive and finite (default 1.0).}
@@ -20,3 +22,9 @@ radius_neighbors_classifier(radius = 1.0, ..., weights = "uniform", algorithm = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- radius_neighbors_classifier()
+  print(model)
+}
+}

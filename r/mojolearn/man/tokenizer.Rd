@@ -4,7 +4,8 @@
 \title{A Hugging Face byte-level BPE tokenizer (GPT-2, Llama 3 and Qwen 2 pre-tokenization, added special tokens, optional NFC normalization, BOS/EOS templates): encode, decode, pretokenize}
 \description{A Hugging Face byte-level BPE tokenizer (GPT-2, Llama 3 and Qwen 2 pre-tokenization, added special tokens, optional NFC normalization, BOS/EOS templates): encode, decode, pretokenize. The estimator Tokenizer of the mojolearn core.}
 \usage{
-tokenizer(tokens, merges, ..., pattern, added = NULL, normalizer = NULL, bos_ids = NULL, eos_ids = NULL, ignore_merges = FALSE, source = "<tokens>", device = NULL)
+tokenizer(tokens, merges, ..., pattern, added = NULL, normalizer = NULL, bos_ids = NULL,
+    eos_ids = NULL, ignore_merges = FALSE, source = "<tokens>", device = NULL)
 }
 \arguments{
 \item{tokens}{Rank-ordered token bytes (required).}
@@ -20,3 +21,6 @@ tokenizer(tokens, merges, ..., pattern, added = NULL, normalizer = NULL, bos_ids
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(tokenizer))
+}

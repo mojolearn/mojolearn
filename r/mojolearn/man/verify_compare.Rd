@@ -4,7 +4,8 @@
 \title{Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker)}
 \description{Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).}
 \usage{
-verify_compare(a, b, ..., commitment_a = NULL, commitment_b = NULL, challenge_commitment_a = NULL, challenge_commitment_b = NULL, as_json = FALSE)
+verify_compare(a, b, ..., commitment_a = NULL, commitment_b = NULL,
+    challenge_commitment_a = NULL, challenge_commitment_b = NULL, as_json = FALSE)
 }
 \arguments{
 \item{a}{The first evidence document (required).}
@@ -17,3 +18,6 @@ verify_compare(a, b, ..., commitment_a = NULL, commitment_b = NULL, challenge_co
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(verify_compare))
+}

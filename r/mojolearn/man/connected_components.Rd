@@ -4,7 +4,8 @@
 \title{Connected components of a graph (scipy.sparse.csgraph.connected_components); weak connectivity}
 \description{Connected components of a graph (scipy.sparse.csgraph.connected_components); weak connectivity.}
 \usage{
-connected_components(A, directed = TRUE, connection = "weak", return_labels = TRUE, numeric_mode = NULL, ..., device = NULL)
+connected_components(A, directed = TRUE, connection = "weak", return_labels = TRUE,
+    numeric_mode = NULL, ..., device = NULL)
 }
 \arguments{
 \item{A}{an array (F32).}
@@ -16,3 +17,6 @@ connected_components(A, directed = TRUE, connection = "weak", return_labels = TR
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(connected_components))
+}

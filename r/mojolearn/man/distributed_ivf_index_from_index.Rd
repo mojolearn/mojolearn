@@ -12,3 +12,6 @@ distributed_ivf_index_from_index(index, ..., devices = c(0.0, 1.0))
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(distributed_ivf_index_from_index))
+}

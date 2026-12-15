@@ -4,7 +4,10 @@
 \title{Elastic net with the penalty chosen by cross-validation along a regularization path}
 \description{Elastic net with the penalty chosen by cross-validation along a regularization path. The estimator ElasticNetCV of the mojolearn core.}
 \usage{
-elastic_net_cv(..., l1_ratio = 0.5, eps = 0.001, n_alphas = "deprecated", alphas = 100, fit_intercept = TRUE, precompute = "auto", max_iter = 1000, tol = 0.0001, cv = NULL, copy_X = TRUE, verbose = 0, n_jobs = NULL, positive = FALSE, random_state = NULL, selection = "cyclic", numeric_mode = NULL, device = NULL)
+elastic_net_cv(..., l1_ratio = 0.5, eps = 0.001, n_alphas = "deprecated", alphas = 100,
+    fit_intercept = TRUE, precompute = "auto", max_iter = 1000, tol = 0.0001, cv = NULL,
+    copy_X = TRUE, verbose = 0, n_jobs = NULL, positive = FALSE, random_state = NULL,
+    selection = "cyclic", numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{l1_ratio}{The l1 share of the penalty, in (0, 1], or a list of them to search (default 0.5).}
@@ -27,3 +30,9 @@ elastic_net_cv(..., l1_ratio = 0.5, eps = 0.001, n_alphas = "deprecated", alphas
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- elastic_net_cv()
+  print(model)
+}
+}

@@ -4,7 +4,9 @@
 \title{Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits}
 \description{Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.}
 \usage{
-cross_entropy(logits, targets, ignore_index = -100, reduction = "mean", label_smoothing = 0.0, num_items = NULL, return_grad = FALSE, numeric_mode = NULL, ..., device = NULL, weight = NULL, size_average = NULL, reduce = NULL)
+cross_entropy(logits, targets, ignore_index = -100, reduction = "mean",
+    label_smoothing = 0.0, num_items = NULL, return_grad = FALSE, numeric_mode = NULL,
+    ..., device = NULL, weight = NULL, size_average = NULL, reduce = NULL)
 }
 \arguments{
 \item{logits}{an array (F32).}
@@ -22,3 +24,6 @@ cross_entropy(logits, targets, ignore_index = -100, reduction = "mean", label_sm
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(cross_entropy))
+}

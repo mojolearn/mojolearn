@@ -40,3 +40,6 @@
 \item{...}{not used.}
 }
 \value{length: an integer; as.list: the core's outputs by name; [[: the item's outputs by name; $call: a function of the call's arguments.}
+\examples{
+print(args(`$`))
+}

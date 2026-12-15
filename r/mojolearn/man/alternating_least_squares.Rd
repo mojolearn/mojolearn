@@ -4,7 +4,9 @@
 \title{Implicit-feedback matrix factorization by alternating least squares}
 \description{Implicit-feedback matrix factorization by alternating least squares. The estimator AlternatingLeastSquares of the mojolearn core.}
 \usage{
-alternating_least_squares(factors = 100, regularization = 0.01, alpha = 1.0, iterations = 15, use_cg = FALSE, calculate_training_loss = FALSE, random_state = NULL, numeric_mode = NULL, cg_steps = 3, device = NULL)
+alternating_least_squares(factors = 100, regularization = 0.01, alpha = 1.0,
+    iterations = 15, use_cg = FALSE, calculate_training_loss = FALSE, random_state = NULL,
+    numeric_mode = NULL, cg_steps = 3, device = NULL)
 }
 \arguments{
 \item{factors}{Number of latent factors (default 100).}
@@ -19,3 +21,9 @@ alternating_least_squares(factors = 100, regularization = 0.01, alpha = 1.0, ite
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- alternating_least_squares()
+  print(model)
+}
+}

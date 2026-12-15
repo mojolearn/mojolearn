@@ -4,7 +4,11 @@
 \title{Ordinary kriging in two dimensions, as PyKrige's OrdinaryKriging}
 \description{Ordinary kriging in two dimensions, as PyKrige's OrdinaryKriging. The estimator OrdinaryKriging of the mojolearn core.}
 \usage{
-ordinary_kriging(x, y, z, variogram_model = "spherical", variogram_parameters = NULL, variogram_function = NULL, nlags = 6, weight = FALSE, anisotropy_scaling = 1.0, anisotropy_angle = 0.0, verbose = FALSE, enable_plotting = FALSE, enable_statistics = FALSE, coordinates_type = "euclidean", exact_values = TRUE, pseudo_inv = FALSE, pseudo_inv_type = "pinv", ..., device = NULL)
+ordinary_kriging(x, y, z, variogram_model = "spherical", variogram_parameters = NULL,
+    variogram_function = NULL, nlags = 6, weight = FALSE, anisotropy_scaling = 1.0,
+    anisotropy_angle = 0.0, verbose = FALSE, enable_plotting = FALSE,
+    enable_statistics = FALSE, coordinates_type = "euclidean", exact_values = TRUE,
+    pseudo_inv = FALSE, pseudo_inv_type = "pinv", ..., device = NULL)
 }
 \arguments{
 \item{x}{x coordinates of the data (required).}
@@ -28,3 +32,6 @@ ordinary_kriging(x, y, z, variogram_model = "spherical", variogram_parameters = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(ordinary_kriging))
+}

@@ -24,3 +24,6 @@ as_float16(x)
 \item{drop}{as for an array.}
 }
 \value{as_float32 and as_float16: a value of class mojolearn_float32 or mojolearn_float16 with the extents of x; as.double: a double vector; [: a value of the same class; print: x, invisibly.}
+\examples{
+print(args(as_float32))
+}

@@ -4,7 +4,10 @@
 \title{Mini-batch k-means clustering}
 \description{Mini-batch k-means clustering. The estimator MiniBatchKMeans of the mojolearn core.}
 \usage{
-mini_batch_k_means(n_clusters = 8, ..., init = "k-means++", max_iter = 100, batch_size = 1024, verbose = 0, compute_labels = TRUE, random_state = NULL, tol = 0.0, max_no_improvement = 10, init_size = NULL, n_init = "auto", reassignment_ratio = 0.01, numeric_mode = NULL, device = NULL)
+mini_batch_k_means(n_clusters = 8, ..., init = "k-means++", max_iter = 100,
+    batch_size = 1024, verbose = 0, compute_labels = TRUE, random_state = NULL, tol = 0.0,
+    max_no_improvement = 10, init_size = NULL, n_init = "auto", reassignment_ratio = 0.01,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_clusters}{Number of clusters; between 1 and the number of samples (default 8).}
@@ -24,3 +27,9 @@ mini_batch_k_means(n_clusters = 8, ..., init = "k-means++", max_iter = 100, batc
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- mini_batch_k_means()
+  print(model)
+}
+}

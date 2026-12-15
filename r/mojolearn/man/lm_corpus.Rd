@@ -12,3 +12,6 @@
 \item tokenizer_for(model, vocabulary, ...): A tokenizer for vocabulary, checked against the vocabulary model was trained on.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(lm_corpus)
+}

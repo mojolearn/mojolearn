@@ -16,3 +16,6 @@
 \item DESCRIPTOR_NAMES: The columns of molecular_descriptors, in order (RDKit's descriptor names).
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(chem)
+}

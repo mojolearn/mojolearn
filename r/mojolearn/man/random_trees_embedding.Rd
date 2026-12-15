@@ -4,7 +4,11 @@
 \title{An unsupervised embedding by totally random trees}
 \description{An unsupervised embedding by totally random trees. The estimator RandomTreesEmbedding of the mojolearn core.}
 \usage{
-random_trees_embedding(n_estimators = 100, ..., max_depth = 5, min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_leaf_nodes = NULL, min_impurity_decrease = 0.0, sparse_output = FALSE, n_jobs = NULL, random_state = NULL, verbose = 0, warm_start = FALSE, numeric_mode = NULL, device = NULL)
+random_trees_embedding(n_estimators = 100, ..., max_depth = 5, min_samples_split = 2,
+    min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_leaf_nodes = NULL,
+    min_impurity_decrease = 0.0, sparse_output = FALSE, n_jobs = NULL,
+    random_state = NULL, verbose = 0, warm_start = FALSE, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{n_estimators}{Number of trees (default 100).}
@@ -24,3 +28,9 @@ random_trees_embedding(n_estimators = 100, ..., max_depth = 5, min_samples_split
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- random_trees_embedding()
+  print(model)
+}
+}

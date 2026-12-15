@@ -4,7 +4,8 @@
 \title{Kernel ridge regression}
 \description{Kernel ridge regression. The estimator KernelRidge of the mojolearn core.}
 \usage{
-kernel_ridge(alpha = 1.0, kernel = "linear", gamma = NULL, degree = 3, coef0 = 1.0, ..., numeric_mode = NULL, device = NULL)
+kernel_ridge(alpha = 1.0, kernel = "linear", gamma = NULL, degree = 3, coef0 = 1.0, ...,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{alpha}{Regularization strength, added to the kernel matrix diagonal; must be >= 0 (default 1.0).}
@@ -17,3 +18,9 @@ kernel_ridge(alpha = 1.0, kernel = "linear", gamma = NULL, degree = 3, coef0 = 1
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- kernel_ridge()
+  print(model)
+}
+}

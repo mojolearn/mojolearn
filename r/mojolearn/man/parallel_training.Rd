@@ -10,3 +10,6 @@
 \item ordered_sum_gradients(parts = NULL, ..., device = NULL, shard_tensors = NULL): Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(parallel_training)
+}

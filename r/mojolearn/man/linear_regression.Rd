@@ -13,3 +13,9 @@ linear_regression(..., fit_intercept = TRUE, numeric_mode = NULL, device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- linear_regression()
+  print(model)
+}
+}

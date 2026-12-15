@@ -4,7 +4,8 @@
 \title{Multiclass classification with one binary classifier per class}
 \description{Multiclass classification with one binary classifier per class. The estimator OneVsRestClassifier of the mojolearn core.}
 \usage{
-one_vs_rest_classifier(estimator, ..., n_jobs = NULL, verbose = 0, numeric_mode = NULL, device = NULL)
+one_vs_rest_classifier(estimator, ..., n_jobs = NULL, verbose = 0, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{estimator}{A binary classifier, cloned at construction (the handle may be freed at once) (required).}
@@ -15,3 +16,6 @@ one_vs_rest_classifier(estimator, ..., n_jobs = NULL, verbose = 0, numeric_mode 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(one_vs_rest_classifier))
+}

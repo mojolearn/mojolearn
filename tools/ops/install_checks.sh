@@ -458,7 +458,7 @@ unit_r() {
     local rc=$? log="$W/r/check/mojolearn.Rcheck/00check.log" status ok=0
     [ -f "$log" ] && cp "$log" "$RES/logs/r-00check.log"
     status=$(grep -m 1 '^Status:' "$log" 2> /dev/null)
-    echo "INSTALL_CHECK r check rc $rc: ${status:-no Status line (the end of R CMD check's output below)}"
+    echo "INSTALL_CHECK r check rc $rc: ${status:-no Status line (the end of the output of R CMD check is below)}"
     grep -n -A 12 '\.\.\. NOTE$' "$log" 2> /dev/null | head -n 300
     # green: R CMD check exited 0 and its Status line ("OK", or NOTEs only) names no ERROR and no WARNING
     if [ "$rc" = 0 ] && [ -n "$status" ]; then

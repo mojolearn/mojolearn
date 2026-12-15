@@ -15,3 +15,6 @@ rankdata(a, method = "average", ..., axis = NULL, nan_policy = "propagate", devi
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(rankdata))
+}

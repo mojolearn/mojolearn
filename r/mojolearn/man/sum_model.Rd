@@ -11,3 +11,6 @@ sum_model(k1, k2)
 \item{k2}{The second kernel (a kernel specification's handle) (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(sum_model))
+}

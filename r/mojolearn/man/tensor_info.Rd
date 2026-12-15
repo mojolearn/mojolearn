@@ -15,3 +15,6 @@ tensor_info(name, dtype, shape, begin, end, file)
 \item{file}{The file the tensor is in, or None (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(tensor_info))
+}

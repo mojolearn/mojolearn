@@ -4,7 +4,8 @@
 \title{Model-agnostic Kernel SHAP values}
 \description{Model-agnostic Kernel SHAP values. The estimator KernelExplainer of the mojolearn core.}
 \usage{
-kernel_explainer(model, data, ..., link = "identity", random_state = NULL, numeric_mode = NULL, device = NULL)
+kernel_explainer(model, data, ..., link = "identity", random_state = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{model}{A fitted Mojolearn estimator: a classifier's predict_proba is explained, else its predict (required).}
@@ -16,3 +17,6 @@ kernel_explainer(model, data, ..., link = "identity", random_state = NULL, numer
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(kernel_explainer))
+}

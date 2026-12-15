@@ -4,7 +4,9 @@
 \title{AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients}
 \description{AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once, and a step with max_norm, which clips the gradients in place, takes float32 gradients. The estimator AdamW of the mojolearn core.}
 \usage{
-adam_w(params, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01, lr_schedule = NULL, accumulation_steps = 1, maximize = FALSE, resident = NULL, ..., numeric_mode = NULL, device = NULL)
+adam_w(params, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01,
+    lr_schedule = NULL, accumulation_steps = 1, maximize = FALSE, resident = NULL, ...,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{params}{float32 parameter arrays, updated in place; or parameter groups (required).}
@@ -21,3 +23,6 @@ adam_w(params, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(adam_w))
+}

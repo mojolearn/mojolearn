@@ -4,7 +4,8 @@
 \title{Exponential accelerated failure time regression (the Weibull model with its shape fixed at 1)}
 \description{Exponential accelerated failure time regression (the Weibull model with its shape fixed at 1). The estimator ExponentialAFTFitter of the mojolearn core.}
 \usage{
-exponential_aft_fitter(alpha = 0.05, penalizer = 0.0, l1_ratio = 0.0, fit_intercept = TRUE, model_ancillary = FALSE, ..., device = NULL)
+exponential_aft_fitter(alpha = 0.05, penalizer = 0.0, l1_ratio = 0.0,
+    fit_intercept = TRUE, model_ancillary = FALSE, ..., device = NULL)
 }
 \arguments{
 \item{alpha}{Confidence level of the intervals is 1 - alpha (default 0.05).}
@@ -16,3 +17,9 @@ exponential_aft_fitter(alpha = 0.05, penalizer = 0.0, l1_ratio = 0.0, fit_interc
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- exponential_aft_fitter()
+  print(model)
+}
+}

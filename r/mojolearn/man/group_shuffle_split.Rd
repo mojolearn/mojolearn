@@ -4,7 +4,8 @@
 \title{Shuffle-split cross-validator over groups}
 \description{Shuffle-split cross-validator over groups. The estimator GroupShuffleSplit of the mojolearn core.}
 \usage{
-group_shuffle_split(n_splits = 10, ..., test_size = NULL, train_size = NULL, random_state = NULL, device = NULL)
+group_shuffle_split(n_splits = 10, ..., test_size = NULL, train_size = NULL,
+    random_state = NULL, device = NULL)
 }
 \arguments{
 \item{n_splits}{Number of splits (default 10).}
@@ -15,3 +16,9 @@ group_shuffle_split(n_splits = 10, ..., test_size = NULL, train_size = NULL, ran
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- group_shuffle_split()
+  print(model)
+}
+}

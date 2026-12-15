@@ -13,3 +13,9 @@ select_k_best(score_func = "f_classif", ..., k = 10, device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- select_k_best()
+  print(model)
+}
+}

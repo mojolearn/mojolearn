@@ -4,7 +4,9 @@
 \title{Cox proportional hazards regression (lifelines' CoxPHFitter): Newton-Raphson on the standardized covariates, Breslow's baseline}
 \description{Cox proportional hazards regression (lifelines' CoxPHFitter): Newton-Raphson on the standardized covariates, Breslow's baseline. The estimator CoxPHFitter of the mojolearn core.}
 \usage{
-cox_ph_fitter(baseline_estimation_method = "breslow", penalizer = 0.0, strata = NULL, l1_ratio = 0.0, n_baseline_knots = NULL, knots = NULL, breakpoints = NULL, ..., alpha = 0.05, ties = "efron", device = NULL)
+cox_ph_fitter(baseline_estimation_method = "breslow", penalizer = 0.0, strata = NULL,
+    l1_ratio = 0.0, n_baseline_knots = NULL, knots = NULL, breakpoints = NULL, ...,
+    alpha = 0.05, ties = "efron", device = NULL)
 }
 \arguments{
 \item{baseline_estimation_method}{The baseline hazard estimator; only 'breslow' (default "breslow").}
@@ -20,3 +22,9 @@ cox_ph_fitter(baseline_estimation_method = "breslow", penalizer = 0.0, strata = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- cox_ph_fitter()
+  print(model)
+}
+}

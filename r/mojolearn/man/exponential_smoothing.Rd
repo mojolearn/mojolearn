@@ -4,7 +4,9 @@
 \title{Holt-Winters exponential smoothing for a batch of seasonal series}
 \description{Holt-Winters exponential smoothing for a batch of seasonal series. The estimator ExponentialSmoothing of the mojolearn core.}
 \usage{
-exponential_smoothing(endog, ..., seasonal = "additive", seasonal_periods = 2, start_periods = 2, ts_num = 1, eps = 0.00224, initialization_method = "estimated", device = NULL)
+exponential_smoothing(endog, ..., seasonal = "additive", seasonal_periods = 2,
+    start_periods = 2, ts_num = 1, eps = 0.00224, initialization_method = "estimated",
+    device = NULL)
 }
 \arguments{
 \item{endog}{The series, one per row; 1-D is one series. Its length must be at least ``start_periods * seasonal_periods`` (required).}
@@ -18,3 +20,6 @@ exponential_smoothing(endog, ..., seasonal = "additive", seasonal_periods = 2, s
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(exponential_smoothing))
+}

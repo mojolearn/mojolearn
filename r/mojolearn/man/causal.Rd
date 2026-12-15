@@ -18,3 +18,6 @@
 \item qini_auc_score(y_true, uplift, treatment, negative_effect = TRUE, ..., device = NULL): The area under the Qini curve, normalized by the perfect Qini curve's.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(causal)
+}

@@ -10,3 +10,6 @@ held_params(model)
 \item{model}{a model made with held arrays.}
 }
 \value{a list of numeric vectors (or matrices), one per array given at construction, each value the float32 the optimizer keeps (the given doubles are rounded to float32 when the model is made); NULL for any other model.}
+\examples{
+print(args(held_params))
+}

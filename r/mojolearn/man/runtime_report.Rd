@@ -10,3 +10,6 @@ runtime_report(...)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(runtime_report))
+}

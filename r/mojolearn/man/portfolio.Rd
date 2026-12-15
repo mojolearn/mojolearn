@@ -17,3 +17,6 @@
 \item cvar_efficient_frontier(returns, mu, target_returns, ..., beta = 0.95, weight_bounds = c(0.0, 1.0), budget = 1.0, market_neutral = FALSE, A_ub = NULL, b_ub = NULL, eps_abs = 0.0001, eps_rel = 0.0001, max_iter = 20000): The minimum-CVaR portfolio at each of several target returns (an efficient frontier), solved as one batch.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(portfolio)
+}

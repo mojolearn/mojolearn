@@ -4,7 +4,8 @@
 \title{Standard bin edges for vario_estimate, as GSTools' standard_bins}
 \description{Standard bin edges for vario_estimate, as GSTools' standard_bins.}
 \usage{
-standard_bins(pos = NULL, dim = 2, latlon = FALSE, mesh_type = "unstructured", field_shape = NULL, max_dist = NULL, bin_no = NULL, ..., device = NULL)
+standard_bins(pos = NULL, dim = 2, latlon = FALSE, mesh_type = "unstructured",
+    field_shape = NULL, max_dist = NULL, bin_no = NULL, ..., device = NULL)
 }
 \arguments{
 \item{pos}{an array (F32).}
@@ -18,3 +19,6 @@ standard_bins(pos = NULL, dim = 2, latlon = FALSE, mesh_type = "unstructured", f
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(standard_bins))
+}

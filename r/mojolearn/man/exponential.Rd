@@ -15,3 +15,6 @@ exponential(.model, ...)
 \item{...}{the method's keywords, by name.}
 }
 \value{a vector, a matrix or one number, as the method's output; several outputs as a named list.}
+\examples{
+print(args(exponential))
+}

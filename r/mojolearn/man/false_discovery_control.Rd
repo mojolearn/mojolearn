@@ -14,3 +14,6 @@ false_discovery_control(ps, ..., axis = 0, method = "bh", device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(false_discovery_control))
+}

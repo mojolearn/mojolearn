@@ -10,3 +10,6 @@
 \item cross_val_score(estimator, X, y, ..., devices, cv = NULL, scoring = NULL, groups = NULL, error_score = "raise"): Cross-validated scores with the folds' fits spread over explicit devices: float64 scores in fold order, the same as cross_val_score on one device.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(parallel_model_selection)
+}

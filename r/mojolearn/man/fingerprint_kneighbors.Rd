@@ -4,7 +4,8 @@
 \title{Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics)}
 \description{Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics).}
 \usage{
-fingerprint_kneighbors(X, Y = NULL, n_neighbors = 5, ..., metric = "tanimoto", return_distance = TRUE, numeric_mode = NULL, device = NULL)
+fingerprint_kneighbors(X, Y = NULL, n_neighbors = 5, ..., metric = "tanimoto",
+    return_distance = TRUE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{X}{an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).}
@@ -17,3 +18,6 @@ fingerprint_kneighbors(X, Y = NULL, n_neighbors = 5, ..., metric = "tanimoto", r
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(fingerprint_kneighbors))
+}

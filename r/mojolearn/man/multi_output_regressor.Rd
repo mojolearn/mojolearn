@@ -14,3 +14,6 @@ multi_output_regressor(estimator, ..., n_jobs = NULL, numeric_mode = NULL, devic
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(multi_output_regressor))
+}

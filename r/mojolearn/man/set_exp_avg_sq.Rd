@@ -15,3 +15,6 @@ set_exp_avg_sq(.model, ...)
 \item{...}{the method's keywords, by name.}
 }
 \value{a vector, a matrix or one number, as the method's output; several outputs as a named list.}
+\examples{
+print(args(set_exp_avg_sq))
+}

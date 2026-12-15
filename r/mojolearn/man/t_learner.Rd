@@ -14,3 +14,9 @@ t_learner(..., models = NULL, categories = "auto", allow_missing = FALSE, device
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- t_learner()
+  print(model)
+}
+}

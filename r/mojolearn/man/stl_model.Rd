@@ -4,7 +4,9 @@
 \title{Season-Trend decomposition using Loess}
 \description{Season-Trend decomposition using Loess. The estimator STL of the mojolearn core.}
 \usage{
-stl_model(endog, period = NULL, seasonal = 7, trend = NULL, low_pass = NULL, seasonal_deg = 1, trend_deg = 1, low_pass_deg = 1, robust = FALSE, seasonal_jump = 1, trend_jump = 1, low_pass_jump = 1, numeric_mode = NULL, device = NULL)
+stl_model(endog, period = NULL, seasonal = 7, trend = NULL, low_pass = NULL,
+    seasonal_deg = 1, trend_deg = 1, low_pass_deg = 1, robust = FALSE, seasonal_jump = 1,
+    trend_jump = 1, low_pass_jump = 1, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{endog}{The series, (n_obs,) or (batch_size, n_obs), converted to float32 once (required).}
@@ -23,3 +25,6 @@ stl_model(endog, period = NULL, seasonal = 7, trend = NULL, low_pass = NULL, sea
 \item{device}{Where the decomposition runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(stl_model))
+}

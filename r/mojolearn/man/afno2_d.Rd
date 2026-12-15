@@ -4,7 +4,8 @@
 \title{FourCastNet's adaptive Fourier neural operator block for Sequential.add}
 \description{FourCastNet's adaptive Fourier neural operator block for Sequential.add. The estimator AFNO2D of the mojolearn core.}
 \usage{
-afno2_d(hidden_size, num_blocks = 8, sparsity_threshold = 0.01, hard_thresholding_fraction = 1, hidden_size_factor = 1)
+afno2_d(hidden_size, num_blocks = 8, sparsity_threshold = 0.01,
+    hard_thresholding_fraction = 1, hidden_size_factor = 1)
 }
 \arguments{
 \item{hidden_size}{Channels of the input (its last axis) (required).}
@@ -14,3 +15,6 @@ afno2_d(hidden_size, num_blocks = 8, sparsity_threshold = 0.01, hard_thresholdin
 \item{hidden_size_factor}{The MLP's hidden width per block, as a multiple of the block size (default 1).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(afno2_d))
+}

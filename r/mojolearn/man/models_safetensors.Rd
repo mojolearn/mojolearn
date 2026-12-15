@@ -13,3 +13,6 @@
 \item SINGLE_NAME: The file name of a single-file checkpoint.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(models_safetensors)
+}

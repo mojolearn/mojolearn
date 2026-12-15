@@ -4,7 +4,8 @@
 \title{Layer normalization layer, as torch.nn.LayerNorm}
 \description{Layer normalization layer, as torch.nn.LayerNorm. The estimator LayerNorm of the mojolearn core.}
 \usage{
-layer_norm(normalized_shape, eps = 1e-05, elementwise_affine = TRUE, bias = TRUE, numeric_mode = NULL, ..., device = NULL)
+layer_norm(normalized_shape, eps = 1e-05, elementwise_affine = TRUE, bias = TRUE,
+    numeric_mode = NULL, ..., device = NULL)
 }
 \arguments{
 \item{normalized_shape}{Trailing shape to normalize over; every dimension positive (required).}
@@ -16,3 +17,6 @@ layer_norm(normalized_shape, eps = 1e-05, elementwise_affine = TRUE, bias = TRUE
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(layer_norm))
+}

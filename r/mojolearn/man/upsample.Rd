@@ -4,7 +4,8 @@
 \title{An upsampling layer for Sequential.add, as PyTorch's nn.Upsample}
 \description{An upsampling layer for Sequential.add, as PyTorch's nn.Upsample. The estimator Upsample of the mojolearn core.}
 \usage{
-upsample(size = NULL, scale_factor = NULL, mode = "nearest", align_corners = NULL, recompute_scale_factor = NULL)
+upsample(size = NULL, scale_factor = NULL, mode = "nearest", align_corners = NULL,
+    recompute_scale_factor = NULL)
 }
 \arguments{
 \item{size}{The output size of each spatial axis (default NULL).}
@@ -14,3 +15,9 @@ upsample(size = NULL, scale_factor = NULL, mode = "nearest", align_corners = NUL
 \item{recompute_scale_factor}{None or False: the scale of each axis is 1 / scale_factor (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- upsample()
+  print(model)
+}
+}

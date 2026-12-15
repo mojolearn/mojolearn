@@ -4,7 +4,21 @@
 \title{Binary gradient-boosted tree classifier with a scikit-learn interface}
 \description{Binary gradient-boosted tree classifier with a scikit-learn interface. The estimator GradientBoostingClassifier of the mojolearn core. X may be a data frame with character and factor columns: those named by cat_features are read as categories (a factor by its codes and levels, NA the missing category); the fitted model keeps its categories.}
 \usage{
-gradient_boosting_classifier(..., n_estimators = NULL, max_depth = 6, learning_rate = NULL, l2_leaf_reg = NULL, border_count = 128, random_state = 0, leaf_estimation_method = NULL, leaf_estimation_iterations = NULL, bootstrap_type = NULL, bagging_temperature = 1.0, subsample = NULL, od_type = NULL, od_pvalue = NULL, od_wait = NULL, use_best_model = NULL, best_model_min_trees = 1, score_function = NULL, nan_mode = "Min", random_strength = NULL, use_pointwise_searcher = FALSE, boost_from_average = NULL, border_build_max_samples = 200000, class_weights = NULL, grow_policy = NULL, max_leaves = NULL, min_data_in_leaf = 1, min_split_gain = NULL, min_child_hessian = NULL, feature_fraction = 1.0, feature_border_type = "GreedyLogSum", boosting_type = NULL, fold_len_multiplier = 2.0, fold_permutation_block = NULL, monotone_constraints = NULL, interaction_constraints = NULL, reg_alpha = NULL, max_delta_step = NULL, scale_pos_weight = NULL, monotone_constraints_method = "basic", monotone_penalty = 0.0, numeric_mode = NULL, device = NULL)
+gradient_boosting_classifier(..., n_estimators = NULL, max_depth = 6,
+    learning_rate = NULL, l2_leaf_reg = NULL, border_count = 128, random_state = 0,
+    leaf_estimation_method = NULL, leaf_estimation_iterations = NULL,
+    bootstrap_type = NULL, bagging_temperature = 1.0, subsample = NULL, od_type = NULL,
+    od_pvalue = NULL, od_wait = NULL, use_best_model = NULL, best_model_min_trees = 1,
+    score_function = NULL, nan_mode = "Min", random_strength = NULL,
+    use_pointwise_searcher = FALSE, boost_from_average = NULL,
+    border_build_max_samples = 200000, class_weights = NULL, grow_policy = NULL,
+    max_leaves = NULL, min_data_in_leaf = 1, min_split_gain = NULL,
+    min_child_hessian = NULL, feature_fraction = 1.0,
+    feature_border_type = "GreedyLogSum", boosting_type = NULL, fold_len_multiplier = 2.0,
+    fold_permutation_block = NULL, monotone_constraints = NULL,
+    interaction_constraints = NULL, reg_alpha = NULL, max_delta_step = NULL,
+    scale_pos_weight = NULL, monotone_constraints_method = "basic",
+    monotone_penalty = 0.0, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_estimators}{As in GradientBoosting (default NULL).}
@@ -52,3 +66,9 @@ gradient_boosting_classifier(..., n_estimators = NULL, max_depth = 6, learning_r
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- gradient_boosting_classifier()
+  print(model)
+}
+}

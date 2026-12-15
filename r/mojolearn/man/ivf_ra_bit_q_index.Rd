@@ -4,7 +4,8 @@
 \title{Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ)}
 \description{Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ). The estimator IVFRaBitQIndex of the mojolearn core.}
 \usage{
-ivf_ra_bit_q_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, random_state = 0, ..., numeric_mode = NULL, device = NULL)
+ivf_ra_bit_q_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20,
+    random_state = 0, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_lists}{Number of inverted lists; in [1, n_samples], checked at `fit` (required).}
@@ -17,3 +18,6 @@ ivf_ra_bit_q_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, rand
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(ivf_ra_bit_q_index))
+}

@@ -4,7 +4,8 @@
 \title{Bayesian logistic regression (a specification)}
 \description{Bayesian logistic regression (a specification). The estimator LogisticRegressionModel of the mojolearn core.}
 \usage{
-logistic_regression_model(X, y, ..., fit_intercept = TRUE, prior_scale = 2.5, intercept_scale = 10.0)
+logistic_regression_model(X, y, ..., fit_intercept = TRUE, prior_scale = 2.5,
+    intercept_scale = 10.0)
 }
 \arguments{
 \item{X}{The covariates, shape (n_samples, n_features) (required).}
@@ -15,3 +16,6 @@ logistic_regression_model(X, y, ..., fit_intercept = TRUE, prior_scale = 2.5, in
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(logistic_regression_model))
+}

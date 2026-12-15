@@ -10,3 +10,6 @@ parameter_grid(param_grid)
 \item{param_grid}{Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid (dict index, key, values) (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(parameter_grid))
+}

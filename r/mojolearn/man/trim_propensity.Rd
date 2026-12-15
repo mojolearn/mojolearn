@@ -14,3 +14,6 @@ trim_propensity(propensity, ..., method = "crump", bounds = c(0.1, 0.9), device 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(trim_propensity))
+}

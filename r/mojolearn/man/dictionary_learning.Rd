@@ -4,7 +4,12 @@
 \title{Learn a dictionary in which the data has a sparse representation}
 \description{Learn a dictionary in which the data has a sparse representation. The estimator DictionaryLearning of the mojolearn core.}
 \usage{
-dictionary_learning(n_components = NULL, ..., alpha = 1, max_iter = 1000, tol = 1e-08, fit_algorithm = "lars", transform_algorithm = "omp", transform_n_nonzero_coefs = NULL, transform_alpha = NULL, n_jobs = NULL, code_init = NULL, dict_init = NULL, callback = NULL, verbose = FALSE, split_sign = FALSE, random_state = NULL, positive_code = FALSE, positive_dict = FALSE, transform_max_iter = 1000, numeric_mode = NULL, device = NULL)
+dictionary_learning(n_components = NULL, ..., alpha = 1, max_iter = 1000, tol = 1e-08,
+    fit_algorithm = "lars", transform_algorithm = "omp", transform_n_nonzero_coefs = NULL,
+    transform_alpha = NULL, n_jobs = NULL, code_init = NULL, dict_init = NULL,
+    callback = NULL, verbose = FALSE, split_sign = FALSE, random_state = NULL,
+    positive_code = FALSE, positive_dict = FALSE, transform_max_iter = 1000,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Number of dictionary atoms; None uses `n_features` (default NULL).}
@@ -30,3 +35,9 @@ dictionary_learning(n_components = NULL, ..., alpha = 1, max_iter = 1000, tol = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- dictionary_learning()
+  print(model)
+}
+}

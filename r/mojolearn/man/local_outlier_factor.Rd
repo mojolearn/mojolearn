@@ -4,7 +4,9 @@
 \title{Unsupervised outlier detection by local density (LOF)}
 \description{Unsupervised outlier detection by local density (LOF). The estimator LocalOutlierFactor of the mojolearn core.}
 \usage{
-local_outlier_factor(n_neighbors = 20, ..., algorithm = "auto", leaf_size = 30, metric = "minkowski", p = 2, metric_params = NULL, contamination = "auto", novelty = FALSE, n_jobs = NULL, device = NULL)
+local_outlier_factor(n_neighbors = 20, ..., algorithm = "auto", leaf_size = 30,
+    metric = "minkowski", p = 2, metric_params = NULL, contamination = "auto",
+    novelty = FALSE, n_jobs = NULL, device = NULL)
 }
 \arguments{
 \item{n_neighbors}{Number of neighbors (default 20).}
@@ -20,3 +22,9 @@ local_outlier_factor(n_neighbors = 20, ..., algorithm = "auto", leaf_size = 30, 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- local_outlier_factor()
+  print(model)
+}
+}

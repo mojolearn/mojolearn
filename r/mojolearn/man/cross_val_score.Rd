@@ -4,7 +4,8 @@
 \title{Evaluate an estimator by cross-validation and return one score per fold}
 \description{Evaluate an estimator by cross-validation and return one score per fold.}
 \usage{
-cross_val_score(estimator, X, y, ..., cv = NULL, scoring = NULL, groups = NULL, n_jobs = NULL, error_score = "raise", device = NULL)
+cross_val_score(estimator, X, y, ..., cv = NULL, scoring = NULL, groups = NULL,
+    n_jobs = NULL, error_score = "raise", device = NULL)
 }
 \arguments{
 \item{X}{an array (F32).}
@@ -19,3 +20,6 @@ cross_val_score(estimator, X, y, ..., cv = NULL, scoring = NULL, groups = NULL, 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(cross_val_score))
+}

@@ -10,3 +10,9 @@ autoregressive(grid = TRUE)
 \item{grid}{Must be True: the moment estimator of the autoregressive parameter (default TRUE).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- autoregressive()
+  print(model)
+}
+}

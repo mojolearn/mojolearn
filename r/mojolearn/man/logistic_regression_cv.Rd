@@ -4,7 +4,11 @@
 \title{Logistic regression with the regularization chosen by cross-validation}
 \description{Logistic regression with the regularization chosen by cross-validation. The estimator LogisticRegressionCV of the mojolearn core.}
 \usage{
-logistic_regression_cv(..., Cs = 10, fit_intercept = TRUE, cv = NULL, dual = FALSE, penalty = "l2", scoring = NULL, solver = "lbfgs", tol = 0.0001, max_iter = 100, class_weight = NULL, n_jobs = NULL, verbose = 0, refit = TRUE, intercept_scaling = 1.0, random_state = NULL, l1_ratios = NULL, numeric_mode = NULL, device = NULL)
+logistic_regression_cv(..., Cs = 10, fit_intercept = TRUE, cv = NULL, dual = FALSE,
+    penalty = "l2", scoring = NULL, solver = "lbfgs", tol = 0.0001, max_iter = 100,
+    class_weight = NULL, n_jobs = NULL, verbose = 0, refit = TRUE,
+    intercept_scaling = 1.0, random_state = NULL, l1_ratios = NULL, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{Cs}{An int m: m values of C log-spaced in [1e-4, 1e4]; or the values themselves (default 10).}
@@ -28,3 +32,9 @@ logistic_regression_cv(..., Cs = 10, fit_intercept = TRUE, cv = NULL, dual = FAL
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- logistic_regression_cv()
+  print(model)
+}
+}
