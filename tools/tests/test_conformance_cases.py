@@ -500,7 +500,7 @@ DEFAULT_MANIFEST = {
          "methods": [{"name": "fit", "op": "FIT", "output": {"form": "self"},
                       "inputs": [_X, {"name": "y", "dtype": "I32", "shape": "[n]", "optional": False,
                                       "class_codes": True}]},
-                     {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": [_X],
+                     {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities", "inputs": [_X],
                       "output": {"form": "rows", "dtype": "F32", "shape": "[n,c]"}},
                      {"name": "predict", "op": "PREDICT", "inputs": [_X],
                       "output": {"form": "rows", "dtype": "I32", "shape": "[n]", "role": "class_codes"}}],
@@ -550,7 +550,7 @@ def test_default_function_case_from_a_case_omits_settings_and_states_the_outputs
     assert call["op"] == "function" and call["name"] == "m.f"
     assert [v["key"] for v in call["values"]] == ["k"]  # flag (False, its default) omitted
     expect = [_checks(x) for x in call["expect"]]
-    assert {"of": "y", "dtype": "F32", "shape": [2]} in expect  # n bound by x's rows
+    assert {"of": "y", "dtype": "F32", "shape": [2], "finite": True} in expect  # n bound by x's rows; F32: finite
     assert {"of": "extra", "absent": True} in expect
     assert {"of": "count", "shape": []} in expect
     assert {"of": "y", "values": [1, 2]} in expect  # every dropped setting was its default: the oracle's values carry
@@ -561,7 +561,7 @@ def test_default_function_case_synthesized_from_the_schema():
     (call,) = records["fn__m__g"]["calls"]
     (a,) = call["arrays"]
     assert a["key"] == "a" and a["dtype"] == "F64" and a["shape"] == [6, 6] and len(a["data"]) == 36  # "[n,n]" square
-    assert {"of": "z", "dtype": "F64", "shape": [6]} in [_checks(x) for x in call["expect"]]
+    assert {"of": "z", "dtype": "F64", "shape": [6], "finite": True} in [_checks(x) for x in call["expect"]]
 
 
 def test_default_method_cases_from_the_estimator_record():
@@ -570,10 +570,12 @@ def test_default_method_cases_from_the_estimator_record():
     assert fit["estimator"] == "Reg" and [c["name"] for c in fit["calls"]] == ["fit"]
     predict = records["m__reg__predict"]
     assert [c["name"] for c in predict["calls"]] == ["fit", "predict"]
-    assert _checks(predict["calls"][-1]["expect"][0]) == {"of": "", "dtype": "F32", "shape": [2]}
+    assert _checks(predict["calls"][-1]["expect"][0]) == {"of": "", "dtype": "F32", "shape": [2], "finite": True}
     proba = records["m__clf__predict_proba"]["calls"]
     assert proba[0]["classes"] == cc.CLASSES_LABELS  # the class codes given as labels
-    assert _checks(proba[-1]["expect"][0]) == {"of": "", "dtype": "F32", "rows_sum": 1.0}
+    # (its schema's answer_kind "probabilities": rows summing to one, every element in [0, 1])
+    assert _checks(proba[-1]["expect"][0]) == {"of": "", "dtype": "F32", "finite": True, "rows_sum": 1.0}
+    assert {"of": "", "range": [0.0, 1.0]} in [_checks(x) for x in proba[-1]["expect"]]
     predict = [_checks(x) for x in records["m__clf__predict"]["calls"][-1]["expect"]]
     assert {"of": "", "shape": [2]} in predict and {"of": "", "in_set": [0.0, 1.0]} in predict
     assert report["ops"]["methods"]["Layer.forward"][0] == "listed"
