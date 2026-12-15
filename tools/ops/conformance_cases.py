@@ -331,7 +331,17 @@ V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "
             "sparse", "tree", "dsts",
             # an expectation that the call answers the output at all (no dtype or rank to state: an output whose dtype
             # or rank the call decides); member_cases_run.h's read of the field is the whole check
-            "answered")
+            "answered",
+            # EVERY FIELD OF AN EARLIER ANSWER (Andrew, 2026-12-15; the verify form's field "*", core/verify_run.mojo
+            # `_resolved_arrays`): an array {"key": K, "ref": "$k.*"} is every numeric field of $k's RESULT (TEXT fields
+            # and the "@" form words left out), in order, each one block array under its own name ("<K><name>" when K
+            # ends with "."), in its own dtype and shape; an expectation {"of": "*", "same_as": "$k.*"} holds when the
+            # call's answer and $k's hold the same field names and each field the same bits (a round trip: what was got
+            # is what is set and got again)
+            "every_field")
+#: the field word of EVERY_FIELD ("$k.*")
+EVERY_FIELD = "*"
+EVERY_FIELD_RE = re.compile(r"^(\$[A-Za-z0-9_]+)\.\*$")
 #: a sparse array's layout words (capi/mojolearn_core.h MOJOLEARN_SPARSE_CSR / _CSC / _COO)
 SPARSE_LAYOUTS = {"csr": 1, "csc": 2, "coo": 3}
 SPARSE_KEYS = {"layout", "rows", "cols", "nnz", "indptr", "indices", "data", "counts", "canonical"}
@@ -930,6 +940,18 @@ def _arrays(case, items, method, call, lenient=False, function=None):
         key = a.get("key")
         if not isinstance(key, str):
             case.fail("an array has a key", call)
+        every = EVERY_FIELD_RE.match(a["ref"]) if isinstance(a.get("ref"), str) else None
+        if every is not None:
+            # (EVERY_FIELD: every field of an earlier answer, each under its own name, into the block of a method whose
+            # arrays the caller names (a state_dict-like load); never X / y / sample_weight, never reshaped; a function's
+            # arrays are named by the function, so never there)
+            if set(a) - {"key", "ref"} or every.group(1) not in case.outputs or function is not None or (
+                    method is not None and not lenient and not (method.get("arrays_named") or method.get("named"))):
+                case.fail("array %s's ref \"$k.*\" (every field of $k, $k an earlier call's as) is {key, ref}, given to "
+                          "a method whose arrays the caller names" % key, call)
+            case.words.add("every_field")
+            out.append({"key": key, "to": "block", "dtype": "", "shape": [], "data": [], "ref": a["ref"]})
+            continue
         if function is not None:
             to = "block"
             # (an item of an ARRAY LIST is keyed "<list>.<name or i>": function_smoke.c passes it so)
@@ -1103,6 +1125,17 @@ def _expect(case, items, outputs, call, positions=frozenset()):
                 case.fail("an expectation's absent is true, alone, with the output's name (of)", call)
             n["absent"] = True
             case.words.add("absent")
+            out.append(n)
+            continue
+        if n["of"] == EVERY_FIELD:
+            # (EVERY_FIELD: every field of the call's answer the same bits as the field of the same name of an earlier
+            # answer, the two holding the same names; alone: nothing else to check)
+            every = EVERY_FIELD_RE.match(x.get("same_as")) if isinstance(x.get("same_as"), str) else None
+            if every is None or every.group(1) not in case.outputs or set(x) - {"of", "column", "same_as", "note"} \
+                    or x.get("column", "any") not in COLUMNS:
+                case.fail("an expectation of \"*\" is {of: \"*\", same_as: \"$k.*\"}, $k an earlier call's as", call)
+            n["same_as"] = x["same_as"]
+            case.words.add("every_field")
             out.append(n)
             continue
         if not isinstance(n["of"], str) or (n["of"] and outputs is not None and not _has_output(outputs, n["of"])):
