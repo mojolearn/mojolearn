@@ -813,8 +813,12 @@ def ss_structural_job(slot: _SlotPtr, endog: MemberMatrix, options: _F64P, optio
     else:
         nf = endog.rows
         nt = endog.cols
-    if nt < n + 1:
-        raise Error("ValueError: " + who + ": " + String(nt) + " observations for " + String(n) + " diffuse states")
+    # (the irregular-only model's one state is known, not diffuse (statsmodels' `_unused_state`,
+    # structural.mojo `_uc_irregular_one`): one observation fits it, as statsmodels takes one; 2026-12-15 audit)
+    var diffuse = n if (flags & SS_UC_LEVEL) != 0 else 0
+    if nt < diffuse + 1:
+        raise Error("ValueError: " + who + ": " + String(nt) + " observations for " + String(diffuse)
+                    + " diffuse states")
     if host_any_inf_f32(_F32P(unsafe_from_address=endog.data), nf * nt):
         raise Error("ValueError: " + who + ": endog holds an infinity (NaN marks a missing observation)")
     var maxiter = SS_UC_MAXITER_DEFAULT

@@ -15,6 +15,13 @@ were. Comptime words and one function: no state, no cost on any path.
 #: `is_zero_width`).
 comptime MEMBER_COLS_ZERO_WIDTH = -2
 
+#: 2026-12-15: an OUTPUTS answer of ZERO ROWS for a family query that says its own rows (`call.dst.rows`): the output
+#: is 0 x out_cols, an empty field (KernelDensity.sample(n_samples=0): scikit-learn answers (0, n_features)). 0 stays
+#: "this member does not say its rows" (MemberMatrix.rows' default), so a member that sizes nothing is still refused in
+#: words. The door (core/member_host_door.mojo `member_host_call_result`) runs the call on a 0-row dst, which the member
+#: writes nothing into, and keeps a 0-row RESULT field.
+comptime MEMBER_ROWS_EMPTY = -2
+
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
 comptime MEMBER_F64 = 1

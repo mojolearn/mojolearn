@@ -143,6 +143,7 @@ from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTP
 from core.member_schema_types import method_x_field_axes, PRESENT_WORD_FIELD_SHIFT  # lane fix-round2b: field form
 from core.result_store import ResultArray, result_zero_width
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) output
+from core.member_dtypes import MEMBER_ROWS_EMPTY  # a family query's (0, n) answer
 # lane adapters-thin (row 1, THE LIST FORM): the counts attribute read by the core (was every adapter's read after the call)
 from core.member_abi import MEMBER_OP_PREDICT_PROBA
 from core.member_schema_run import schema_attribute_read, schema_attribute_copy
@@ -3545,7 +3546,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                     why.find(MEMBER_NOT_SIZED_BEFORE_CALL) >= 0):
                 raise Error(_unsized(e.name, method.name))
             raise error^
-        if ask.dst.rows <= 0 or ask.out_cols <= 0:
+        # (MEMBER_ROWS_EMPTY: the member says ZERO rows, an empty answer, not "not sized": one compare on the refusal
+        # branch only)
+        if (ask.dst.rows <= 0 and ask.dst.rows != MEMBER_ROWS_EMPTY) or ask.out_cols <= 0:
             _keywords_first(record, m, call, keys, values)  # lane fix-csmoke: a bad keyword's words first
             raise Error(_unsized(e.name, method.name))
         # lane fix-trees-meta (smoke 2afcec3334: the trees' predict_with_leaves): a query whose SECOND output is a
@@ -3598,7 +3601,13 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     # refused "its member does not size this call's output" before the member's own words "Found array with 0
     # sample(s)"): an EMPTY X (0 rows, its columns given) is sized 0 x the member's width and reaches the call, whose
     # admission refuses it in its words; a member that serves it answers an empty field. One compare for every other call
-    var empty_x = rows <= 0 and ask.out_cols > 0 and call.x.rows == 0 and call.x.cols > 0 and (
+    # 2026-12-15: a family query whose member says ZERO rows (MEMBER_ROWS_EMPTY, core/member_dtypes.mojo:
+    # KernelDensity.sample(n_samples=0)) takes the same empty answer; `rows` is then 0 (the X-rows fallback above
+    # reads no X for an X-less query)
+    if ask.dst.rows == MEMBER_ROWS_EMPTY:
+        rows = 0
+    var empty_x = rows <= 0 and ask.out_cols > 0 and (
+        (call.x.rows == 0 and call.x.cols > 0) or ask.dst.rows == MEMBER_ROWS_EMPTY) and (
         method.size_rule != SCHEMA_SIZE_SQUARE)
     if (rows <= 0 or ask.out_cols <= 0) and not zero_width and not empty_x:
         # audit fix-hand: an UNFITTED state's OUTPUTS answers no columns (a k-NN classifier sizes predict_proba by its

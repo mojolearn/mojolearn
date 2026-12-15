@@ -11,6 +11,7 @@ from core.native_string import unsafe_string_from_utf8_cstr
 from std.memory import bitcast
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_error
+from kde.kde_native_api import KDESampleRequest
 from kde.kde_native_api import KDENativeKernels, KDENativeDriver, KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, kde_native_v1, KDE_NATIVE_COUNT, KDE_MODE, KDE_VENDOR, KDE_CAPABILITIES, KDE_PREPARE, KDE_RELEASE, KDE_QUERY, KDE_RESIDENT_QUERY
 
 comptime KDE_CONTRACT_FIXTURES = 32
@@ -74,6 +75,11 @@ struct KDEWireOracle(KDENativeKernels):
     def resident_store(r: KDEResidentQuery) raises -> Float64:
         raise Error("KDE wire oracle: no resident store")
 
+    @staticmethod
+    def sample(r: KDESampleRequest) raises:
+        # KernelDensity.sample's form (KDE_SAMPLE) draws through a provider; this oracle has none.
+        raise Error("KDE wire oracle: no sample")
+
 
 def prepare(variant: Int) -> KDEPrepareRequest:
     return KDEPrepareRequest(11, 13, 17, 19, 0.10000000000000002, (variant & 1) != 0,
@@ -90,7 +96,7 @@ def missing_result(mut output: NativeCallOutput) raises:
 
 
 def fixture(unit: Int) raises:
-    comptime assert KDE_NATIVE_COUNT == 9 and KDE_MODE == 0 and KDE_VENDOR == 1 and KDE_CAPABILITIES == 2
+    comptime assert KDE_NATIVE_COUNT == 10 and KDE_MODE == 0 and KDE_VENDOR == 1 and KDE_CAPABILITIES == 2
     comptime assert KDE_PREPARE == 3 and KDE_RELEASE == 4 and KDE_QUERY == 5 and KDE_RESIDENT_QUERY == 6
     var driver = KDENativeDriver(kde_native_v1[KDEWireOracle])
     if unit == 0:

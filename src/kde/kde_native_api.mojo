@@ -5,7 +5,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
 comptime KDE_NATIVE_ABI = "mojolearn.kde.native.v1"
-comptime KDE_NATIVE_COUNT = 9
+comptime KDE_NATIVE_COUNT = 10
 comptime KDE_MODE = 0
 comptime KDE_VENDOR = 1
 comptime KDE_CAPABILITIES = 2
@@ -24,6 +24,26 @@ comptime KDE_CAP_IMMUTABLE = 4
 comptime KDE_PREPARE_STORE = 7
 comptime KDE_RESIDENT_QUERY_STORE = 8
 comptime KDE_CAP_DEV_STORE = 8
+# KernelDensity.sample (2026-12-15): n draws into the host rows `dst`, every draw kde/kde_sample.mojo's one body. The
+# host provider draws over the host training rows (`train`, `weights`); the GPU image draws ON THE DEVICE over the
+# resident fit `handle` (its training rows already there; `weights` the host weights its cumulative sums are made
+# from, once per resident fit), so no host step runs inside a GPU sample.
+comptime KDE_SAMPLE = 9
+
+
+@fieldwise_init
+struct KDESampleRequest(Copyable, Movable):
+    var handle: Int
+    var train: Int
+    var weights: Int
+    var dst: Int
+    var rows: Int
+    var features: Int
+    var n: Int
+    var seed_lo: Int
+    var seed_hi: Int
+    var gaussian: Bool
+    var bandwidth: Float64
 
 
 @fieldwise_init
@@ -88,6 +108,8 @@ trait KDENativeKernels:
     def prepare_store(request: KDEPrepareRequest) raises -> Int: ...
     @staticmethod
     def resident_store(request: KDEResidentQuery) raises -> Float64: ...
+    @staticmethod
+    def sample(request: KDESampleRequest) raises: ...
 
 
 def _kde_name(address: Int, count: Int) raises -> String:
@@ -152,6 +174,13 @@ def kde_native_dispatch[K: KDENativeKernels](operation: Int, aa: Int, na: Int,
                 _kde_name(a[3], p[4]), _kde_name(a[4], p[5]))
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[5])[] = (
                 K.resident(request) if operation == KDE_RESIDENT_QUERY else K.resident_store(request))
+        elif operation == KDE_SAMPLE:
+            if na != 3 or np != 7 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("KDE native ABI: sample requires 3 addresses, 7 integers and one scalar")
+            var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+            var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
+            var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
+            K.sample(KDESampleRequest(p[0], a[0], a[1], a[2], p[1], p[2], p[3], p[4], p[5], p[6] != 0, f[0]))
         else:
             raise Error("KDE native ABI: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
@@ -268,3 +297,10 @@ struct KDENativeDriver(Copyable, Movable):
             _ = kb
             _ = mb
             _ = r
+
+    def sample(self, r: KDESampleRequest) raises:
+        """KernelDensity.sample's draws (KDE_SAMPLE): once per call."""
+        var a: Array[Int, 3] = [r.train, r.weights, r.dst]
+        var p: Array[Int, 7] = [r.handle, r.rows, r.features, r.n, r.seed_lo, r.seed_hi, Int(r.gaussian)]
+        var f: Array[Float64, 1] = [r.bandwidth]
+        _ = native_descriptor_call_fixed(self.entry, KDE_SAMPLE, a, p, f)

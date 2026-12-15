@@ -1008,7 +1008,7 @@ def _arrays(case, items, method, call, lenient=False, function=None):
             count = DTYPE_PARTS.get(dtype, 1)
             for e in shape:
                 count *= e
-            n = {"key": key, "to": to, "dtype": dtype, "shape": _descriptor_shape(to, shape), "data": [], "ref": ""}
+            n = {"key": key, "to": to, "dtype": dtype, "shape": shape, "data": [], "ref": ""}
             if "bits" in a:
                 n["bits"] = _bits_words(case, a["bits"], DTYPE_BYTES[dtype], "array " + key, call)
                 if len(n["bits"]) != count:
@@ -1042,25 +1042,8 @@ def _arrays(case, items, method, call, lenient=False, function=None):
             if dtype in INT_DTYPES and not all(_is_int(x) for x in data):
                 case.fail("array %s's data are integers (dtype %s)" % (key, dtype), call)
         case.elements += len(data)
-        out.append({"key": key, "to": to, "dtype": dtype, "shape": _descriptor_shape(to, shape), "data": data,
-                    "ref": ""})
+        out.append({"key": key, "to": to, "dtype": dtype, "shape": shape, "data": data, "ref": ""})
     return out
-
-
-def _descriptor_shape(to, shape):
-    """The shape a literal array is given in: its own, except an X or y DESCRIPTOR of the C call
-    (mojolearn_member_fit / _call_named: rows, cols, and for an X of rank 3 the steps word): rows x cols there, so a y
-    of rank 3 or more and an X of rank 4 or more are given as (shape[0], the product of the rest), the same words in
-    the same order. 2026-12-15, job 0008: the blocks' backward y (2, 6, 8) went as 2 x 6 ("grad_output must be a
-    float32 (B, L, d_model) buffer of x's shape", Mamba1Block / Mamba2Block / Mamba3Block / TransformerBlock), and
-    Sequential.predict's X (2, 1, 2, 2) as 2 x 1 ("X has a different feature count from the fitted model": its fit
-    took the 2 x 4 features)."""
-    if (to == "y" and len(shape) >= 3) or (to == "x" and len(shape) >= 4):
-        rest = 1
-        for e in shape[1:]:
-            rest *= e
-        return [shape[0], rest]
-    return shape
 
 
 def _out_ref(case, ref, what, call):
@@ -1146,13 +1129,19 @@ def _expect(case, items, outputs, call, positions=frozenset()):
             out.append(n)
             continue
         if n["of"] == EVERY_FIELD:
-            # (EVERY_FIELD: every field of the call's answer the same bits as the field of the same name of an earlier
-            # answer, the two holding the same names; alone: nothing else to check)
-            every = EVERY_FIELD_RE.match(x.get("same_as")) if isinstance(x.get("same_as"), str) else None
-            if every is None or every.group(1) not in case.outputs or set(x) - {"of", "column", "same_as", "note"} \
+            # (EVERY_FIELD: same_as, every field of the call's answer the same bits as the field of the same name of an
+            # earlier answer, the two holding the same names; differs_from, the two answers NOT so (a name or a field's
+            # bits differ: a round trip's set is observable, the state does not already hold what is set); one of the
+            # two, alone: nothing else to check)
+            relation = [k for k in ("same_as", "differs_from") if k in x]
+            other = x.get(relation[0]) if len(relation) == 1 else None
+            every = EVERY_FIELD_RE.match(other) if isinstance(other, str) else None
+            if every is None or every.group(1) not in case.outputs \
+                    or set(x) - {"of", "column", "same_as", "differs_from", "note"} \
                     or x.get("column", "any") not in COLUMNS:
-                case.fail("an expectation of \"*\" is {of: \"*\", same_as: \"$k.*\"}, $k an earlier call's as", call)
-            n["same_as"] = x["same_as"]
+                case.fail("an expectation of \"*\" is {of: \"*\", same_as or differs_from: \"$k.*\"}, $k an earlier "
+                          "call's as", call)
+            n[relation[0]] = other
             case.words.add("every_field")
             out.append(n)
             continue
@@ -3566,11 +3555,66 @@ def _round_trip_call(world, state, m, calls, op):
                       % (op, state.cls))
     gcall = _method_call(world, state, getter, calls)
     again = {k: copy.deepcopy(v) for k, v in gcall.items()}
+    before = {k: copy.deepcopy(v) for k, v in gcall.items()}
+    # (2026-12-15 audit: a set of what the state already holds proves nothing: a setter that ignored its arrays passed
+    # the round trip. The state is changed between the first answer and the set (`_round_trip_change`), and the getter
+    # called on the changed state must answer something else (differs_from) before the set is made)
+    change = _round_trip_change(world, state, m, calls)
     first = world.fresh("r")
     gcall["as"] = first
     calls.append(gcall)
+    calls.extend(change)
+    before["as"] = world.fresh("r")
+    before["expect"] = [{"of": EVERY_FIELD, "differs_from": first + "." + EVERY_FIELD}]
+    calls.append(before)
     return {"method": m["name"], "on": state.name, "values": [], "arrays": [{"key": "", "ref": first + ".*"}],
             "_round_trip": (again, first)}
+
+
+#: the constructor parameters a re-fit draws its initial state from (a round trip's state change, `_round_trip_change`)
+SEED_PARAMS = ("random_state", "seed")
+#: methods that move a state from where it is without a re-initialization (an optimizer's step, a partial fit)
+STATE_STEPS = ("step", "partial_fit")
+
+
+def _round_trip_change(world, state, m, calls):
+    """The calls that change `state` between a round trip's first answer and its set (`_round_trip_call`): the last
+    call on the state that moves it (a FIT / PARTIAL_FIT method, or step / partial_fit; never the tested method `m`)
+    made again, as it was made; before a fit (op FIT: it starts again from the state's seed) a set_params moving the
+    class's seed (SEED_PARAMS) to another value, so the fit lands elsewhere; a step or a partial fit moves on from where
+    the state is and needs none. Without such a call the class's generic fit (`state.fit`, its fixture's arrays) is
+    the change. _NoCase "case word" when nothing changes the state: the round trip would set what it holds.
+    The getter after the change must answer something else (`_round_trip_call`'s differs_from), so a change that
+    lands on the same state fails the case in words, never passes it."""
+    moved = None
+    for c in reversed(calls):
+        if not isinstance(c, dict) or not isinstance(c.get("method"), str) or c.get("on", "$self") != state.name \
+                or c["method"] == m.get("name"):
+            continue
+        cm = _Manifest.method(state.entry, c["method"])
+        if cm is not None and (cm.get("op") in ("FIT", "PARTIAL_FIT") or c["method"] in STATE_STEPS):
+            moved = {k: copy.deepcopy(v) for k, v in c.items() if k not in ("as", "expect", "refusal")}
+            break
+    if moved is None and state.fit is not None and state.fit_arrays is not None:
+        moved = {"method": state.fit["name"], "on": state.name, "arrays": copy.deepcopy(state.fit_arrays),
+                 "values": copy.deepcopy(state.fit_values)}
+    if moved is None:
+        raise _NoCase("case word", "%s.%s: no call of %s changes its state between the round trip's first answer and "
+                                   "the set (no fit, partial fit or step): the set would be of what it already holds"
+                      % (state.cls, m.get("name"), state.cls))
+    out = []
+    cm = _Manifest.method(state.entry, moved["method"])
+    if (cm or {}).get("op") == "FIT" and moved["method"] not in STATE_STEPS:
+        params = {p.get("name"): p for p in (state.entry or {}).get("params") or [] if isinstance(p, dict)}
+        seed = next((p for p in SEED_PARAMS if p in params), None)
+        if seed is not None:
+            default = params[seed].get("default")
+            # (another seed than the default; a construction that gave this one explicitly is caught by the
+            # differs_from after the change)
+            value = default + 1 if _is_int(default) else 1
+            out.append({"set_params": [{"key": seed, "kind": "int", "integer": value}], "on": state.name})
+    out.append(moved)
+    return out
 
 
 def _setter_getters(state, m):
@@ -4520,21 +4564,71 @@ def _own_case_dir(raw, name):
             f["name"] = name + "__" + f["name"]
 
 
-def _made_state_call_at(v, method):
-    """The index of the first call of `method` on a state an earlier call of verify form `v` made ({"on": "$x"}, "$x"
-    an earlier call's "as"), or None."""
+def _per_member_refs(e, base, m, call):
+    """`estimators_ = value` of a bag (python_property_setter "estimators_"): one fitted estimator per member, as
+    scikit-learn's estimators_ holds n_estimators of them (ensemble/ensemble_member.mojo `_set_bag_estimators`
+    refuses another count: three of ten would answer probabilities summing to 0.3). A verify lane's list, made for its
+    own n_estimators (identity.api.BaggingClassifier.set_estimators: three trees for a bag of three), is given
+    cyclically up to the case's n_estimators (its construction's value, else the class default: 10), so the default
+    construction's case sets ten fitted trees, not three. 2026-12-15 audit (replaces the recipe that moved the default
+    case onto the lane's three-member bag). In place; nothing else is touched."""
+    if m.get("python_property_setter") != "estimators_":
+        return
+    params = {p.get("name"): p for p in e.get("params") or [] if isinstance(p, dict)}
+    if "n_estimators" not in params:
+        return
+    count = params["n_estimators"].get("default")
+    for c in base.get("construct") or []:
+        if isinstance(c, dict) and c.get("param") == "n_estimators" and _is_int(c.get("value")):
+            count = c["value"]
+    if not _is_int(count) or count < 1:
+        return
+    for v in call.get("values") or []:
+        refs = v.get("refs") if isinstance(v, dict) else None
+        if isinstance(refs, list) and refs and len(refs) < count and not v.get("names"):
+            v["refs"] = [refs[i % len(refs)] for i in range(count)]
+
+
+def _answered_classes(world, c, made, lane_cls):
+    """The classes a verify call's answer is a state of ({"as": "$x"}): a make's class; a method's or a function's
+    outputs of kind "state" ("kind_name" / "kinds": Session.capture answers a Program); else none."""
+    if isinstance(c.get("make"), str):
+        return {world.man.made_class(c["make"])}
+    target = None
+    if isinstance(c.get("function"), str):
+        target = world.man.function(c["function"])
+    elif isinstance(c.get("method"), str):
+        on = c.get("on")
+        owners = made.get(on, set()) if isinstance(on, str) else {lane_cls}
+        if len(owners) == 1:
+            target = _Manifest.method(world.man.estimator(next(iter(owners))), c["method"])
+    out = set()
+    for o in (target or {}).get("outputs") or []:
+        if isinstance(o, dict) and o.get("kind") == "state":
+            if isinstance(o.get("kind_name"), str):
+                out.add(o["kind_name"])
+            out.update(k for k in o.get("kinds") or [] if isinstance(k, str))
+    return out
+
+
+def _made_state_call_at(world, v, method, cls):
+    """The index of the first call of `method` on a state of class `cls` an earlier call of verify form `v` made
+    ({"on": "$x"}, "$x" an earlier call's "as" whose answer is a `cls` state, `_answered_classes`), or None. 2026-12-15
+    audit: the made state's class is checked (a lane's other made states, a tensor or another class's state, never
+    stand for `cls`)."""
     if not isinstance(v, dict):
         return None
-    made = set()
+    made = {}
+    lane_cls = world.man.made_class(v.get("estimator")) if isinstance(v.get("estimator"), str) else None
     for k, c in enumerate(v.get("calls") or []):
         if not isinstance(c, dict):
             continue
         on = c.get("on")
-        if c.get("method") == method and isinstance(on, str) and on in made and "make" not in c \
+        if c.get("method") == method and isinstance(on, str) and cls in made.get(on, set()) and "make" not in c \
                 and "function" not in c:
             return k
         if isinstance(c.get("as"), str):
-            made.add(c["as"])
+            made[c["as"]] = _answered_classes(world, c, made, lane_cls)
     return None
 
 
@@ -4576,7 +4670,7 @@ def _verify_lane_state(world, e, m, builder, recipe):
         # that keeps state 0's shape". `_verify_state` takes the made state and the lane's own call of the method on it)
         for lane_cls, lanes in sorted(world.v_lanes.items()):
             for k, v in enumerate(lanes):
-                at = _made_state_call_at(v, name)
+                at = _made_state_call_at(world, v, name, e["name"])
                 if at is not None:
                     found.append((bool(v.get("gpu_only")), at, k, v))
     if not found:
@@ -4676,6 +4770,7 @@ def _method_candidates(world, e, m, found):
                 _gradient_of_forward(world, state, m, call, calls)
             else:
                 call = _method_call(world, state, m, calls, given)
+            _per_member_refs(e, base, m, call)
             if VERIFY_DIR_WORD in json.dumps(calls + [call]):
                 # (the fifth replay: a verify call's path under the verify's own scratch directory, "{verify_dir}"
                 # (core/verify_scratch.mojo VERIFY_DIR_MARK), which only the verify fills: the byte models'

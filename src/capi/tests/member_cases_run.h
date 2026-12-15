@@ -961,6 +961,12 @@ static int mc_every_field_arrays(mc_case *c, int64_t e, const char *ref, mc_arra
             mc_field_free(&f);
             continue;
         }
+        if (mc_element_bytes(f.dtype) == 0) {
+            /* (never a zero-element array passed in its place: a field dtype this runner does not know fails) */
+            mc_fail(c, "%s: field %s is a dtype (%lld) this runner does not know", ref, name, (long long)f.dtype);
+            mc_field_free(&f);
+            return -1;
+        }
         mc_array *a = &(*out)[(*n)++];
         memset(a, 0, sizeof *a);
         if (prefix) {
@@ -1301,20 +1307,22 @@ static int64_t mc_method(mc_case *c, const mc_slot *on, const char *method, int6
     for (int64_t k = 0; k < n_arrays; k++) {
         mc_array *a = &arrays[k];
         int text = a->dtype == MOJOLEARN_DTYPE_TEXT;
+        /* the X / y descriptor is rows x cols (an X of rank 3 also its steps): cols is the product of every extent
+           after the first, so an X of rank 4 or a y of rank 3 or more is passed whole, in its own word order (2026-12-15
+           audit: the extents after the second were dropped, a (2, 6, 8) y went as 2 x 6, a (2, 1, 2, 2) X as 2 x 1) */
+        int64_t rest = 1;
+        for (int64_t q = 1; q < a->rank && q < 8; q++) rest *= a->shape[q];
         if (a->to && !strcmp(a->to, "x")) {
             x = a->data;
             xt = a->dtype;
             xr = a->rank > 0 ? a->shape[0] : 1;
-            xc = text || a->rank < 2 ? 1 : a->shape[1];
-            if (a->rank == 3) {
-                xc = a->shape[1] * a->shape[2];
-                steps = MOJOLEARN_X_STEPS(a->shape[1]);
-            }
+            xc = text || a->rank < 2 ? 1 : rest;
+            if (a->rank == 3) steps = MOJOLEARN_X_STEPS(a->shape[1]);
         } else if (a->to && !strcmp(a->to, "y")) {
             y = a->data;
             yt = a->dtype;
             yr = a->rank > 0 ? a->shape[0] : 1;
-            yc = text || a->rank < 2 ? 1 : a->shape[1];
+            yc = text || a->rank < 2 ? 1 : rest;
         } else if (a->to && !strcmp(a->to, "weights")) {
             w = a->data;
             wt = a->dtype;
@@ -1796,9 +1804,11 @@ static void mc_marked_absent(mc_case *c, const mc_slot *s, const char *of, const
 
 /* the case word every_field in an expectation ({"of": "*", "same_as": "$k.*"}: a round trip): the call's answer and
    $k's hold the same public field names, and each field of the call's answer the same dtype, rank, extents and
-   stored bytes as $k's field of that name. A comparison of what the library returned, field by field; nothing
-   computed */
-static void mc_expect_every_field(mc_case *c, const mc_slot *s, const char *ref) {
+   stored bytes as $k's field of that name. `same` 0 ({"of": "*", "differs_from": "$k.*"}: a round trip's guard,
+   the state changed before the set): the two answers are NOT so, some name or some field's bits differ; every field
+   alike fails the case (the set would be of what the state already holds, which proves nothing). A comparison of
+   what the library returned, field by field; nothing computed */
+static void mc_expect_every_field(mc_case *c, const mc_slot *s, const char *ref, int same) {
     const mc_slot *o = mc_every_field_slot(c, ref);
     if (o == NULL) return;
     if (s->kind != MC_RESULT || s->result == 0) {
@@ -1810,26 +1820,34 @@ static void mc_expect_every_field(mc_case *c, const mc_slot *s, const char *ref)
         mc_fail(c, "every field: the fields could not be counted: %s", last_error());
         return;
     }
-    if (mine != theirs) mc_fail(c, "every field: the answer holds %lld fields, %s holds %lld", (long long)mine, ref,
-                                (long long)theirs);
+    int64_t differing = mine != theirs ? 1 : 0; /* names or fields that differ (differs_from: at least one) */
+    if (same && mine != theirs)
+        mc_fail(c, "every field: the answer holds %lld fields, %s holds %lld", (long long)mine, ref, (long long)theirs);
     for (int64_t i = 0; i < mine; i++) {  /* the answer's fields: a state_dict's tensors */
         const char *name = NULL;
         mc_field f, g;
         if (mc_result_field_at(c, s->result, i, &name, &f) != 0) return;
         memset(&g, 0, sizeof g);
         if (mc_result_field(o->result, name, &g) != 0) {
-            mc_fail(c, "every field: %s holds no field %s", ref, name);
+            differing++;
+            if (same) mc_fail(c, "every field: %s holds no field %s", ref, name);
         } else if (f.dtype != g.dtype || f.rank != g.rank || memcmp(f.shape, g.shape, sizeof f.shape) != 0) {
-            mc_fail(c, "every field: %s is dtype %lld rank %lld, %s's dtype %lld rank %lld (or other extents)", name,
-                    (long long)f.dtype, (long long)f.rank, ref, (long long)g.dtype, (long long)g.rank);
+            differing++;
+            if (same)
+                mc_fail(c, "every field: %s is dtype %lld rank %lld, %s's dtype %lld rank %lld (or other extents)",
+                        name, (long long)f.dtype, (long long)f.rank, ref, (long long)g.dtype, (long long)g.rank);
         } else if (f.raw_bytes != g.raw_bytes || f.text_bytes != g.text_bytes ||
                    (f.raw_bytes > 0 && memcmp(f.raw, g.raw, (size_t)f.raw_bytes) != 0) ||
                    (f.text_bytes > 0 && memcmp(f.text, g.text, (size_t)f.text_bytes) != 0)) {
-            mc_fail(c, "every field: %s differs from %s's (not the same bits)", name, ref);
+            differing++;
+            if (same) mc_fail(c, "every field: %s differs from %s's (not the same bits)", name, ref);
         }
         mc_field_free(&f);
         mc_field_free(&g);
     }
+    if (!same && differing == 0)
+        mc_fail(c, "every field: the answer is %s's, field for field (the state already holds what the round trip "
+                   "sets: its set would prove nothing)", ref);
 }
 
 /* one expectation `x` of the call's output (slot s) */
@@ -1838,11 +1856,13 @@ static void mc_expect(mc_case *c, const mc_slot *s, int64_t x) {
     if (mc_column_matches(cr_str(r, cr_get(r, x, "column"))) != 1) return;
     const char *of = cr_str(r, cr_get(r, x, "of"));
     if (of != NULL && !strcmp(of, "*")) {
-        const char *ref = cr_str(r, cr_get(r, x, "same_as"));
+        const char *as_same = cr_str(r, cr_get(r, x, "same_as"));
+        int same = as_same != NULL && *as_same != 0;
+        const char *ref = same ? as_same : cr_str(r, cr_get(r, x, "differs_from"));
         if (!mc_every_field_ref(ref))
-            mc_fail(c, "an expectation of \"*\" names its other side as \"$k.*\" (same_as)");
+            mc_fail(c, "an expectation of \"*\" names its other side as \"$k.*\" (same_as or differs_from)");
         else
-            mc_expect_every_field(c, s, ref);
+            mc_expect_every_field(c, s, ref, same);
         return;
     }
     double tol = cr_number(r, cr_get(r, x, "tolerance")), rtol = cr_number(r, cr_get(r, x, "rtol"));

@@ -5,7 +5,8 @@ from checks.vendor import COMPILED_VENDOR
 from x_decomp.pca_native_api import pca_vendor_code
 from core.hostptr import f32_ptr, read_f32
 from kde.kde_native_api import KDENativeKernels, KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, KDE_CAP_QUERY, KDE_CAP_RESIDENT
-from kde.kde_native_api import KDE_CAP_DEV_STORE
+from kde.kde_native_api import KDE_CAP_DEV_STORE, KDESampleRequest
+from kde.resident_fit import kde_sample_resident
 from glm.estimators_store import estimators_store_buffer
 from kde.estimator import kde_score_samples_host_ptr
 from kde.resident_fit import kde_fit_prepare, kde_fit_release, kde_score_samples_resident
@@ -93,6 +94,14 @@ struct KDEDeviceKernels(KDENativeKernels):
         var total = kde_score_samples_resident(r.handle, query, r.rows, r.features,
             bandwidth, r.kernel, r.metric, dst, want_total=r.want_total, status_addr=r.status)
         return Float64(total)
+
+    @staticmethod
+    def sample(r: KDESampleRequest) raises:
+        """KernelDensity.sample on the device, over the resident fit `r.handle` (the GPU path: no host draw)."""
+        if r.handle < 0:
+            raise Error("KDE device provider: sample draws over a resident fit; none was prepared")
+        kde_sample_resident(r.handle, r.weights, r.n, r.features, r.gaussian, Float32(r.bandwidth),
+            UInt32(r.seed_lo), UInt32(r.seed_hi), f32_ptr(r.dst))
 
 
 from core.shared_slot import SharedSlot
