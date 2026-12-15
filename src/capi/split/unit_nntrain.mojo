@@ -100,19 +100,24 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
     raise split_not_here("nntrain", "entry " + String(which))
 
 
+def _schedule_release_address() raises -> Int:
+    # A GPU column only (the schedule entries in `_entry` above say why). The import sits directly under the
+    # function's `comptime if`: Mojo refuses an import nested any deeper ("'import' statements must be at module
+    # or function scope").
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise split_not_here("nntrain", "seam " + String(SEAM_NNRT_BYTE_SCHEDULE_RELEASE))
+    else:
+        from training.byte_lm_door_run import byte_lm_schedule_session_release_v1
+        return _release_address_of(byte_lm_schedule_session_release_v1)
+
+
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
     if seam == SEAM_NNRT_ENTRY:
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = split_code_of(
             _entry(split_int(pp, np, 1)))
     elif seam == SEAM_NNRT_BYTE_SCHEDULE_RELEASE:
-        # a GPU column only (the schedule entries in `_entry` above say why)
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            raise split_not_here("nntrain", "seam " + String(seam))
-        else:
-            from training.byte_lm_door_run import byte_lm_schedule_session_release_v1
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _release_address_of(
-                byte_lm_schedule_session_release_v1)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _schedule_release_address()
     else:
         raise split_not_here("nntrain", "seam " + String(seam))
 
