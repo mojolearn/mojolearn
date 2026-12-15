@@ -1730,8 +1730,8 @@ def read_listed(path=None):
     "default_estimator": the class an estimator value with no declared kinds is made of. "refused": an operation its
     defaults refuse by design (scikit-learn's rule: SVC's predict_proba without probability=True): its case expects
     that refusal. "recipe": {class: why its default construction does not fit the conformance fixture}: its method
-    cases keep the recipe's construction (a default call on a recipe-made model). Raises MemberCaseError on another
-    form."""
+    cases keep the recipe's construction (a default call on a recipe-made model); a "Class.method" key: that method's
+    case only. Raises MemberCaseError on another form."""
     path = Path(path or DEFAULT_LISTED)
     out = {"functions": {}, "methods": {}, "refused": {}, "recipe": {}, "examples": {}, "default_estimator": None}
     if not path.exists():
@@ -3682,7 +3682,10 @@ def _method_candidates(world, e, m, found):
     # (every source with the state made by its class's default construction first; then, only where that cannot be
     # made or default_cases_listed.json "recipe" says the class's defaults do not fit the fixture, with the recipe's
     # own construction: a default call on a recipe-made model, named and counted as such)
-    listed_recipe = world.recipe.get(e["name"])
+    # (2026-12-15: a recipe entry is a class, every method of which needs the recipe, or one "Class.method" whose case
+    # alone does: Session's methods among its recipe's own calls after its requires_grad tensor, where every other
+    # method of Session runs on Session() as made by default)
+    listed_recipe = world.recipe.get("%s.%s" % (e["name"], m.get("name"))) or world.recipe.get(e["name"])
     why_recipe = [listed_recipe] if listed_recipe else []
     if m.get("name") == "leave" and _Manifest.method(e, "join") is not None:
         # (w313: leave() ends a peer group join() entered, and join needs a peer group's address: no default call of
@@ -4115,11 +4118,12 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
     for op in sorted(set(listed.get("examples", {})) - functions - methods - classes):
         tally.problems.append("DEFAULT-CASE listed example %s is no public operation or class: delete its entry" % op)
     for cls in sorted(listed.get("recipe", {})):
-        # (a class listed for its recipe must have a method case on the recipe's model: else the entry is stale)
-        if cls not in classes:
-            tally.problems.append("DEFAULT-CASE listed recipe %s is no public class: delete its entry" % cls)
+        # (a class listed for its recipe must have a method case on the recipe's model: else the entry is stale; a
+        # "Class.method" entry, that method's case)
+        if cls not in classes and cls not in methods:
+            tally.problems.append("DEFAULT-CASE listed recipe %s is no public class or method: delete its entry" % cls)
         elif not any(v[0] == "case" and RECIPE_SOURCE in v[1] for op, v in tally.ops["methods"].items()
-                     if op.startswith(cls + ".")):
+                     if op == cls or op.startswith(cls + ".")):
             tally.problems.append("DEFAULT-CASE listed recipe %s: no method case keeps a recipe setting (its recipe "
                                   "is its default construction, or no case is made): delete its entry" % cls)
     lines = []

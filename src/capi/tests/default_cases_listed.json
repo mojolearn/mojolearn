@@ -66,7 +66,11 @@
   "ColumnTransformer.get_feature_names_out": "as ColumnTransformer.fit: its transformers are estimators inside a nested value, which the member case form has no word for"
  },
  "recipe": {
-  "Session": "its default session records nothing (record=False), and the recipe's calls that make its tensors pass requires_grad=True, which a session refuses outside a recording ('ops: requires_grad needs a recording session (Session(record=True))', the second replay, 230 cases): the recipe's record=True is kept",
+  "Session.matmul": "its case is the recipe's own matmul of $x and $w, and $w is made with requires_grad=True, which a session refuses outside a recording ('ops: requires_grad needs a recording session (Session(record=True))', the second replay): the recipe's record=True is kept; every Session method its recipe does not call runs on Session() as made by default",
+  "Session.relu": "as Session.matmul's: its case reads the recipe's matmul of the requires_grad tensor $w, made only in a recording session",
+  "Session.mean": "as Session.matmul's: its case reads the recipe's relu of the requires_grad tensor $w's product, made only in a recording session",
+  "Session.backward": "as Session.matmul's; and backward differentiates what a recording session recorded (torch: no graph without grad mode), so its default is the recipe's recording session by design",
+  "Session.grad": "as Session.backward's: the gradient of the requires_grad tensor $w exists only after a recorded backward",
   "DiffusionMap": "its default n_comps is not below the fixture's node count (the first replay: 'n_comps=N must be below the number of nodes')",
   "SelfOrganizingMap": "its default 10 x 10 grid exceeds the fixture's 12 rows ('xdim * ydim must not exceed n_samples' when the codes start from samples)",
   "FlowSOM": "its default 10 x 10 grid exceeds the fixture's 12 rows ('xdim * ydim must not exceed n_samples')",
