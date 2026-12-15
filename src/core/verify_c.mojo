@@ -636,7 +636,7 @@ def verify_c_call(family: Int, state: Int, op: Int, x: Int, rows: Int, cols: Int
                   y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int, weights_dtype: Int, keys: List[String],
                   values: List[SchemaValue], array_keys: List[String], datas: List[Int], ranks: List[Int64],
                   shapes: List[Int], dtypes: List[Int64], dst: Int, dst_rank: Int, dst_shape: Int, dst_dtype: Int,
-                  flags: Int) raises -> Int:
+                  flags: Int, value_at: Int = 0) raises -> Int:
     """mojolearn_member_call_named of C state `state` as a caller calls it: operation `op` (a method's operation; FIT
     or PARTIAL_FIT for a fit that needs this entry: keywords naming states, an array block, a fit output), X, y and
     the weights as `verify_c_fit` takes them, the keywords as named values (handles allowed), the ARRAY BLOCK as
@@ -645,8 +645,9 @@ def verify_c_call(family: Int, state: Int, op: Int, x: Int, rows: Int, cols: Int
     in the method's declared order, `flags` the method's query + 1 (a FIT: its fit output) with X's step count.
     `dst` 0: no output buffer and a RESULT asked (every output kept by the core under its name): its handle (free it
     with `verify_c_result_free`; 0 when the call kept none). `dst` not 0: ONE output buffer (output 0) of `dst_rank`
-    with its extents at `dst_shape` and dtype word `dst_dtype`, written by the call, a RESULT asked beside it. Refused
-    in the caller's words. Once per call."""
+    with its extents at `dst_shape` and dtype word `dst_dtype`, written by the call, a RESULT asked beside it.
+    `value_at` not 0: the 8 bytes of the call's value word (a float64, `value`) written there. Refused in the caller's
+    words. Once per call."""
     var n_arrays = len(datas)
     if (len(ranks) != n_arrays or len(shapes) != n_arrays or len(dtypes) != n_arrays
             or (len(array_keys) != 0 and len(array_keys) != n_arrays)):
@@ -678,6 +679,10 @@ def verify_c_call(family: Int, state: Int, op: Int, x: Int, rows: Int, cols: Int
     _ = len(shapes)
     _ = len(dtypes)
     var handle = Int(out[0])
+    if value_at != 0:
+        # the call's value word as the caller reads it (mojolearn_member_call_named's `value`: an admit method's scalar
+        # output, Sequential.train_step's loss), copied for the caller's judging; one copy per call that asks for it
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=value_at)[] = out[1]
     _ = len(out)  # written through its address above
     if rc != VERIFY_C_OK and rc != VERIFY_C_NOTICED:
         verify_c_result_free(handle)  # (a refused call answers no RESULT: 0, nothing freed)
