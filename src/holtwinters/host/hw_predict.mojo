@@ -20,10 +20,13 @@ The fitted components are indexed `i = t - frequency` (the evaluation's shift
 is the frequency). At step `i >= frequency` every input is a stored component:
 `plevel = level[i - 1]`, `ptrend = trend[i - 1]` and `stmp = season[i -
 frequency]` (the scratch season of phase `i % frequency` was last written at
-step `i - frequency`). Steps `i < frequency` read the start level, trend and
-season of the decomposition, which the fit does not return, so times
-`t < 2 * frequency` are the canonical quiet NaN, by name, as ARIMA's in-sample
-prediction is NaN before `d + s*D`.
+step `i - frequency`). Steps `i < frequency` read the fit's start state,
+which the components do not hold: times `t < 2 * frequency` are THE
+IN-SAMPLE HEAD the fit writes after the three blocks (holtwinters_params.mojo
+`hw_packed_len`; `hw_eval.mojo` `hw_head_heuristic` for cuML's fit,
+`hw_estimate.mojo` `hw_est_head` for the estimated one), read as they are.
+(The fit had dropped its start state and these times were the quiet NaN;
+statsmodels answers fitted values there.)
 """
 
 from std.memory import bitcast
@@ -151,6 +154,7 @@ def hw_predict_in_sample(
     level: List[Float32],
     trend: List[Float32],
     season: List[Float32],
+    head: List[Float32],
     n: Int,
     batch_size: Int,
     frequency: Int,
@@ -159,19 +163,18 @@ def hw_predict_in_sample(
     end: Int,
 ) -> List[Float32]:
     """The one-step predictions at times `[start, end)`, `0 <= start < end <=
-    n`, `(end - start) x batch_size`, time-major. NaN where `t < 2 *
-    frequency` (see the module docstring)."""
+    n`, `(end - start) x batch_size`, time-major. Where `t < 2 * frequency`
+    the fit's in-sample head (`2 * frequency x batch_size`, time-major; see
+    the module docstring)."""
     var bs = batch_size
     var f = frequency
     var ld = end - start
-    var qnan = bitcast[DType.float32](UInt32(0x7FC00000))
-    var out = List[Float32]()
-    out.reserve(ld * bs)
-    for _ in range(ld * bs):
-        out.append(qnan)
+    var out = List[Float32](length=ld * bs, fill=Float32(0.0))
     for k in range(ld):
         var t = start + k
         if t < 2 * f:
+            for s in range(bs):
+                out[s + k * bs] = head[s + t * bs]
             continue
         var i = t - f
         for s in range(bs):
@@ -196,12 +199,13 @@ def hw_predict_in_sample_ptr(
     start: Int,
     end: Int,
 ) -> List[Float32]:
-    """The float32 in-sample prediction above over packed host pointers."""
+    """The float32 in-sample prediction above over the packed host state
+    (`hw_packed_len` words: the three blocks, then the head at `3 *
+    components_len`)."""
     var bs = batch_size
     var f = frequency
     var ld = end - start
-    var qnan = bitcast[DType.float32](UInt32(0x7FC00000))
-    var out = List[Float32](length=ld * bs, fill=qnan)
+    var out = List[Float32](length=ld * bs, fill=Float32(0.0))
     var op = host_list_ptr(out)
     var tasks = host_predict_task_count(ld)
     if ld * bs < 32768:
@@ -214,6 +218,8 @@ def hw_predict_in_sample_ptr(
         for k in range(lo, hi):
             var t = start + k
             if t < 2 * f:
+                for s in range(bs):
+                    op.unsafe_store(s + k * bs, components.unsafe_load(3 * components_len + s + t * bs))
                 continue
             var i = t - f
             for s in range(bs):

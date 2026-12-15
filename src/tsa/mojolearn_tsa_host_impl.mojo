@@ -61,6 +61,7 @@ def holtwinters_fit_host_into(
         or len(fitted.gamma) != batch_size
         or len(fitted.niter) != batch_size
         or len(fitted.criterion) != batch_size
+        or len(fitted.head) != 2 * frequency * batch_size
     ):
         raise Error(
             "holtwinters_fit: the host oracle returned components of an"
@@ -70,6 +71,8 @@ def holtwinters_fit_host_into(
         cp[i] = fitted.level[i]
         cp[components_len + i] = fitted.trend[i]
         cp[2 * components_len + i] = fitted.season[i]
+    for i in range(len(fitted.head)):  # the in-sample head after the three blocks (holtwinters_params `hw_packed_len`)
+        cp[3 * components_len + i] = fitted.head[i]
     for b in range(batch_size):
         sp[b] = fitted.sse[b]
         sp[batch_size + b] = fitted.alpha[b]
