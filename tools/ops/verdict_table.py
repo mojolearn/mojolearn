@@ -1835,17 +1835,19 @@ MLTBX_HOW = ("after the candidate: gh workflow run matlab-toolbox.yml --ref <can
              "--unit mltbx --run <dir> --job gh-<run id> (docs/release/MATLAB.md)")
 
 
-def install_gate(repo: Path, sha: str, artifacts: str, native: str = "") -> list[str]:
+def install_gate(repo: Path, sha: str, artifacts: str, native=None) -> list[str]:
     """What is missing, red, stale, of another commit or of other artifacts among the install rows (THE INSTALL ROWS)
     for the release of SHA whose wheels' SHA256SUMS has the sha256 ARTIFACTS and whose NATIVE-SHA256SUMS has the sha256
     NATIVE: every language of check_tiers.FORMS_ADAPTERS and brew (INSTALL_UNITS) needs its row passed, executed at SHA
     (never carried) and at the key its files have at the checkout's HEAD with ARTIFACTS, and THE MLTBX ROW the same with
-    NATIVE. An unnamed ARTIFACTS or NATIVE ("") checks nothing and says so."""
+    NATIVE. An unnamed ARTIFACTS or NATIVE ("") checks nothing and says so. NATIVE None: the install checks' rows only
+    (tools/release_capi.py build-linux, right after writing them: the toolbox is made later, from the candidate); the
+    publish gate (release_gate) always names it."""
     unnamed = []
     if not re.fullmatch(r"[0-9a-f]{64}", artifacts or ""):
         unnamed.append("install: the release's artifacts are not named (the sha256 of its dist/linux/SHA256SUMS): no "
                        f"install row can be checked for {sha[:12]}")
-    if not re.fullmatch(r"[0-9a-f]{64}", native or ""):
+    if native is not None and not re.fullmatch(r"[0-9a-f]{64}", native):
         unnamed.append(f"install {MLTBX}: the release's native archives are not named (the sha256 of its "
                        f"NATIVE-SHA256SUMS): the toolbox row cannot be checked for {sha[:12]}")
     if unnamed:
@@ -1858,7 +1860,7 @@ def install_gate(repo: Path, sha: str, artifacts: str, native: str = "") -> list
     except (subprocess.CalledProcessError, OSError) as e:
         return [f"install: the checkout's files could not be read ({e}): no install row can be checked for {sha[:12]}"]
     problems = []
-    for x, made_of in [(u, artifacts) for u in INSTALL_UNITS] + [(MLTBX, native)]:
+    for x, made_of in [(u, artifacts) for u in INSTALL_UNITS] + ([(MLTBX, native)] if native is not None else []):
         row = rows.get(("install", x))
         if row is None:
             problems.append(f"install {x}: no verdict in the install table" + (f": {MLTBX_HOW}" if x == MLTBX else ""))
