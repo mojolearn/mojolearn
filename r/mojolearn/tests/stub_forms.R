@@ -75,7 +75,9 @@ test_that("arrays sent: a matrix as R holds it, every R type, ranks 0 to 3, text
   expect_true(has(l, "dtype=F64", "layout=strided", "rank=2 shape=2x3", "strides=8,16", "sum=21", "row0=1,2,3"),
               info = l)
   expect_true(has(record_line(echo(list(a = c(1L, 0L, 1L))), "array a"), "dtype=I32 ", "sum=2"))
-  expect_true(has(record_line(echo(list(a = c(TRUE, FALSE, TRUE))), "array a"), "dtype=BOOL ", "sum=2"))
+  # (a logical goes as R holds it, its 4-byte storage with the NA flag, and the core decides: was copied to one-byte
+  # BOOL by the glue, deleted with the value rules; agent task w281)
+  expect_true(has(record_line(echo(list(a = c(TRUE, FALSE, TRUE))), "array a"), "dtype=BOOL32 ", "flags=4", "sum=2"))
   expect_true(has(record_line(echo(list(a = as.raw(c(1, 0, 1)))), "array a"), "dtype=U8 ", "sum=2"))
   expect_true(has(record_line(echo(list(a = complex(real = c(1, 0, 1), imaginary = 0))), "array a"), "dtype=C128",
                   "sum=2"))
