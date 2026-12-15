@@ -2015,8 +2015,7 @@ def _method_order(record: MemberSchemaRecord, operation: Int, query: Int) raises
             for j in range(len(e.methods[i].params)):  # small-loop(the method's parameters)
                 names.append(e.methods[i].params[j].name.copy())
             return names^
-    raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
-        + " and query " + String(query))
+    raise Error(member_host_no_method(record, operation, query))  # the one refusal of a method the class lacks
 
 
 # ---- interface version 13 (lane wire-core; docs/plans/WIRE_WAVE1_CONTRACT.md A3): the array block of a method, the
@@ -2090,7 +2089,7 @@ def _method_index(record: MemberSchemaRecord, operation: Int, query: Int) raises
         if m.op == operation and (m.fit_output if operation == MEMBER_OP_FIT else m.query) == query:
             return i
     # rt-cnn: another class's method of the family in Python's AttributeError words (core/member_host_door.mojo)
-    raise Error(member_host_no_method(record.index, operation, query))
+    raise Error(member_host_no_method(record, operation, query))
 
 
 def _array_word(at: Int, i: Int) -> Int64:

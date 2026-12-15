@@ -310,6 +310,16 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         made it (`made_as`). One text compare (two for a state made as another class), once per attribute read."""
         return self.name == name or (self.made_as.byte_length() > 0 and self.made_as == name)
 
+    def user_class(self) -> String:
+        """The public class the caller made: `made_as` when another class's construction made the state (HostForest),
+        else the state's own class. THE ONE ANSWER of the class a state names to its caller: read by
+        core/member_host_params.mojo `member_host_class` (mojolearn_estimator_class, the state blob) and by the refusal
+        of a method the state does not have (core/member_host_door.mojo `member_host_no_method`). One length test and
+        one copy, once per read; never on a call the state serves."""
+        if self.made_as.byte_length() > 0:
+            return self.made_as.copy()
+        return self.name.copy()
+
     def present_word(self, operation: Int, query: Int) -> Int:
         """The presented-form word of (`operation`, `query`), -1 none (a plain output). A scan of a handful of ints."""
         for k in range(len(self.present_ops)):  # small-loop(the methods with a presented form: a handful)

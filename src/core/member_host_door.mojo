@@ -269,6 +269,9 @@ from core.member_sequence_steps import (
 from core.device_route import DEVICE_INSTALL
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
 from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr
+# `member_host_no_method`: the caller's class (made_as) found by name, and the one query-less operation it names
+from core.member_schema_cache import schema_find_cached
+from core.member_abi import MEMBER_OP_PREDICT_STD
 from core.member_schema_text import schema_repr_text
 from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
@@ -2752,34 +2755,70 @@ def _call_method(e: SchemaEstimator, operation: Int, query: Int) -> Int:
     return -1
 
 
-def member_host_no_method(index: Int, operation: Int, query: Int) raises -> String:
-    """THE REFUSAL OF A METHOD THIS CLASS DOES NOT HAVE (rt-cnn, C smoke cfcc7709c5 p3nncnn :728, :797): a family whose
-    classes share one query numbering (the CNN layers: set_weights / pin_weights are Conv2d's and Conv1d's, query 4 / 9)
-    answers a call of another class's method in Python's attribute-lookup words ("AttributeError: 'MaxPool2d' object has
-    no attribute 'pin_weights'"); the method's name is read from the neighbouring classes of the same family (the table
-    keeps a family's classes together). No class of the family has it: the core's own words, as before. Refusal path
-    only: nothing is read for a call of a method the class has."""
-    ref e = schema_estimator_ref(index)[]
+def _standard_method_name(operation: Int) -> String:
+    """The public name of the query-less method (query -1) of `operation` where every class of the schema names it
+    alike, "" otherwise. Census of core/schema/*.json (2026-12-15): PREDICT_PROBA is predict_proba (52 methods),
+    INVERSE_TRANSFORM inverse_transform (30), PREDICT_STD predict_std (2). The other operations carry several public
+    names at query -1, so the operation alone does not name the method: DECISION (decision_function, cdf),
+    SCORE_SAMPLES (score_samples, logpdf, mahalanobis), PARTIAL_FIT (partial_fit, extend, search), and PREDICT,
+    TRANSFORM and SCORE (many). tools/ops/gen_member_schema.py `STANDARD_METHOD_NAMES` refuses a schema whose
+    query-less method of these three operations has another name, so the two cannot drift. Refusal path only."""
+    if operation == MEMBER_OP_PREDICT_PROBA:
+        return String("predict_proba")
+    if operation == MEMBER_OP_INVERSE_TRANSFORM:
+        return String("inverse_transform")
+    if operation == MEMBER_OP_PREDICT_STD:
+        return String("predict_std")
+    return String("")
+
+
+def _method_name_of(e: SchemaEstimator, operation: Int, query: Int) -> String:
+    """The name of `e`'s non-fit method of `operation` and `query`, "" when it has none. Refusal path only."""
+    for k in range(len(e.methods)):  # small-loop(that class's methods)
+        if e.methods[k].op == operation and e.methods[k].query == query and operation != MEMBER_OP_FIT:
+            return e.methods[k].name.copy()
+    return String("")
+
+
+def member_host_no_method(record: MemberSchemaRecord, operation: Int, query: Int) raises -> String:
+    """THE REFUSAL OF A METHOD THE STATE'S CLASS DOES NOT HAVE, the one sentence of every site that finds no schema
+    method of (`operation`, `query`) for a state made by name: Python's attribute-lookup words ("AttributeError:
+    'MaxPool2d' object has no attribute 'pin_weights'", "AttributeError: 'HostForest' object has no attribute
+    'predict_proba'"), naming the class the caller made (`MemberSchemaRecord.user_class`: HostForest for the saved
+    RandomForest* / ExtraTrees* state its construction made). The method's name, first found first:
+    1. the caller's class's own method of (`operation`, `query`) when another class's construction made the state:
+       the adapter found the call in THAT class's table (HostForest lists predict_proba; a regressor forest has none),
+       so its name is the method the user called;
+    2. a family whose classes share one query numbering (rt-cnn, C smoke cfcc7709c5 p3nncnn :728, :797: the CNN
+       layers' set_weights / pin_weights are Conv2d's and Conv1d's, query 4 / 9): the neighbouring classes of the
+       same family (the table keeps a family's classes together), for a query method (`query` >= 0) only;
+    3. a query-less method (`query` -1) of an operation whose public name the operation fixes
+       (`_standard_method_name`: predict_proba, inverse_transform, predict_std).
+    No name: the core's own words, still naming the caller's class. Refusal path only: nothing is read for a call of
+    a method the class has."""
+    ref e = schema_estimator_ref(record.index)[]
+    var shown = record.user_class()
     var name = String("")
+    if record.made_as.byte_length() > 0:
+        var made = schema_find_cached(record.made_as)
+        if made >= 0:
+            name = _method_name_of(schema_estimator_ref(made)[], operation, query)
     var step = -1
-    while step <= 1 and name.byte_length() == 0:  # small-loop(the two directions)
-        var i = index + step
+    while query >= 0 and step <= 1 and name.byte_length() == 0:  # small-loop(the two directions)
+        var i = record.index + step
         while i >= 0 and i < SCHEMA_ESTIMATOR_COUNT:  # small-loop(the family's classes beside this one: a dozen)
             if schema_family_at(i) != e.family:  # the index's word: the neighbour of another family is not decoded
                 break
-            ref o = schema_estimator_ref(i)[]
-            for k in range(len(o.methods)):  # small-loop(that class's methods)
-                if (o.methods[k].op == operation and operation != MEMBER_OP_FIT and o.methods[k].query == query
-                        and query >= 0):
-                    name = o.methods[k].name.copy()
-                    break
+            name = _method_name_of(schema_estimator_ref(i)[], operation, query)
             if name.byte_length() > 0:
                 break
             i += step
         step += 2
+    if name.byte_length() == 0 and query < 0:
+        name = _standard_method_name(operation)
     if name.byte_length() > 0:
-        return "AttributeError: '" + e.name + "' object has no attribute '" + name + "'"
-    return ("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
+        return "AttributeError: '" + shown + "' object has no attribute '" + name + "'"
+    return ("ValueError: mojolearn core: " + shown + " has no method of operation " + String(operation)
         + " and query " + String(query))
 
 
@@ -2859,7 +2898,7 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
     ref e = schema_estimator_ref(record.index)[]  # read in place (lane LOOP-SPINE: was built per call given keywords)
     var m = _call_method(e, operation, query)
     if m < 0:
-        raise Error(member_host_no_method(record.index, operation, query))
+        raise Error(member_host_no_method(record, operation, query))
     var options =split_grid_words(record.grid_dicts, record.grid_keys, record.grid_counts) if grid else (
         record.call_words.copy())
     # a method's outputs that do not exist in this call (the schema's "when": kneighbors' and radius_neighbors'
@@ -2995,7 +3034,7 @@ def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operati
             m = i
             break
     if m < 0:
-        raise Error(member_host_no_method(record.index, operation, query))
+        raise Error(member_host_no_method(record, operation, query))
     ref view = schema_method_view_ref(record.index, m)[]
     var read = schema_given(view, keys, values)
     schema_check_missing(view, read)
@@ -3433,7 +3472,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     ref e = schema_estimator_ref(record.index)[]
     var m = _call_method(e, operation, query)
     if m < 0:
-        raise Error(member_host_no_method(record.index, operation, query))
+        raise Error(member_host_no_method(record, operation, query))
     ref method = e.methods[m]
     if (method.sparse_output == SCHEMA_SPARSE_OUTPUT_CSR or method.sparse_output == SCHEMA_SPARSE_OUTPUT_SAME) and (
             sparse_given(call.x)):
@@ -4407,8 +4446,7 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
                     sized_as = e.methods[i].size_op
                 name = e.methods[i].name.copy()
         if name.byte_length() == 0:
-            raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
-                + " and query " + String(query))
+            raise Error(member_host_no_method(record, operation, query))  # the one refusal of a method the class lacks
         if rule == SCHEMA_SIZE_SCALAR:
             var scalar: List[Int] = [1, 1, MEMBER_F64]
             return scalar^

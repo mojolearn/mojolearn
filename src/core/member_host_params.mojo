@@ -1862,9 +1862,7 @@ def member_host_class(record: MemberSchemaRecord) raises -> String:
     if not record.named():
         raise Error("ValueError: mojolearn core C API: the state was made by mojolearn_member_new, not by name: it has no "
             + "class name (make it with mojolearn_estimator_new_named)")
-    if record.made_as.byte_length() > 0:
-        return record.made_as.copy()
-    return record.name.copy()
+    return record.user_class()
 
 
 # ---- lane core-asks (AC-3, adapters4 / genfix4 G4-2): an IN-PROCESS state as an ESTIMATOR value

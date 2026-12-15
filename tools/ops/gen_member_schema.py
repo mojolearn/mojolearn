@@ -203,6 +203,11 @@ FORM_WORDS = {"value": 0, "code": 1, "count": 2, "fraction": 3,  # a number: 4 (
               "handle": 6}
 OPS = {"FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM", "PARTIAL_FIT",
        "PREDICT_STD", "SCORE_SAMPLES"}
+#: the operations whose query-less method has ONE public name in every class: the core names a call of such a method
+#: on a class without it in Python's words ("'HostForest' object has no attribute 'predict_proba'") from this name
+#: alone (core/member_host_door.mojo `_standard_method_name`, the same three); `check_method` refuses another name
+STANDARD_METHOD_NAMES = {"PREDICT_PROBA": "predict_proba", "INVERSE_TRANSFORM": "inverse_transform",
+                         "PREDICT_STD": "predict_std"}
 #: decision (a) (W1C-CORE's SCHEMA_OP_NAMES): get_feature_names_out, no member call; the core builds the names from
 #: an attribute's count ("names": {"attribute", "axis", "prefix"}) into ONE TEXT field "names" of a RESULT
 OP_NAMES = 64
@@ -2787,6 +2792,10 @@ def check_method(e, m, where):
         problem(w, "score %r is %s, on an op SCORE method (C25)" % (m["score"], " / ".join(SCORES)))
     if "query" in m and (not _is_int(m["query"]) or m["query"] < 0):
         problem(w, "query is the member's query code (C24)")
+    if "query" not in m and m.get("op") in STANDARD_METHOD_NAMES and m.get("name") != STANDARD_METHOD_NAMES[m["op"]]:
+        problem(w, "a query-less op %s method is named %s (core/member_host_door.mojo `_standard_method_name` names a "
+                "call of it on a class without it so); give another name a query" % (
+                    m["op"], STANDARD_METHOD_NAMES[m["op"]]))
     if "c_pending" in m:
         check_text(m["c_pending"], w + " c_pending", e)
     if "output_key" in m and not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", str(m["output_key"])):
