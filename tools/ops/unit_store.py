@@ -24,11 +24,11 @@ cpc1-0012: 1,028 s). Pods are deleted after 60 idle minutes, so nothing built on
 THE KEY. A library's store key is bincache.key_of of its fields: schema, target, mode, library name and file, platform,
 the column's flags, and its LIBRARY BUILD KEY (tools/ops/core_reach.py keys_from_tree: its own staged closure, a unit's
 seam with the front, the flags, the build environment, the toolchain pin and the byte-changing build steps, which hold
-capi_build.sh and capi_split.py: an edit of either moves every key), computed with ONE input read the way the build
-reads it, so the same bytes key the same on every box:
-  - MOJOLEARN_COMPILE_JOBS unset is "1": the build's default (capi_split.py build `os.environ.get(..., "1")`,
-    capi_build.sh `${MOJOLEARN_COMPILE_JOBS:-1}`). The release job and check_tiers build with it set to 1 and the GPU job
-    builds with it unset (native_testsuite.sh link_build, GPU job nvc1-0002): keyed as written, no pod would ever hit.
+capi_build.sh and capi_split.py read without their comments: a code edit of either moves every key, a comment edit
+none, capi_split.py THE BUILD STEPS ARE KEYED WITHOUT THEIR COMMENTS), whose inputs are read the way the build reads
+them, so the same bytes key the same on every box (MOJOLEARN_COMPILE_JOBS unset is "1", the build's default:
+core_reach.BUILD_ENV_DEFAULTS, which every library build key reads since 2026-12-15; the rule was this module's, for
+the store key only, and the release job and check_tiers build with it set to 1, the GPU job with it unset),
 and, beside the build key, THE BOX THE LIBRARY WAS LINKED ON (`system_fields`; audit w101a-unit-store, 2026-12-14): the
 OS (os-release ID and VERSION_ID, glibc, machine), the first lines of `ld --version` and `cc --version`, the Mac's own
 compilers (bincache.darwin_toolchain, empty off macOS) and the MOJO_ / MODULAR_ build environment the compiler reads
@@ -63,11 +63,20 @@ THE STORES (`stores_from_env`), tried in this order; a hit from a later one also
      AFTER its results were fetched.
   A build or environment naming a fault (bincache.SABOTAGE_RE) uses no store.
 
-WHAT IS STORED AND WHEN. After a build that passed whole (capi_build.sh rc 0: every library compiled and passed its own
-audits, the PTX .rn pin, the native cubin, the architecture read-back, the x86-64-v3 baseline, the hip / air audits and
-the owned host math, which capi_split.py runs per library before units.json hashes it), each library BUILT by it: its file
-as built and record.json (the library name and, for a unit, its units.json row: sha256 of those bytes, its seam, families,
-tables). Never a library of a failed build. A unit whose file is not the bytes its row recorded is not stored. Same key
+WHAT IS STORED AND WHEN. Each library BUILT by a build whose own compile and own checks passed (its audits, the PTX .rn
+pin, the native cubin, the architecture read-back, the x86-64-v3 baseline, the hip / air audits and the owned host math,
+which capi_split.py runs per library before units.json hashes it, then its exports and no Python link): its file as
+built and record.json (the library name and, for a unit, its units.json row: sha256 of those bytes, its seam, families,
+tables). capi_split.py build writes a unit's row, and the front's sha256 beside its seams, only for a library that
+passed all of that, and `assemble` removes every library it is about to build from the directory first, so a library
+in the directory with its recorded bytes after the build is one this build wrote and passed. A RED BUILD KEEPS WHAT
+BUILT (2026-12-15; check cpc1-0027 failed on one unit and stored none of the 25 that built, so cpc1-0028 rebuilt all
+26): after a failed build those libraries are put too, the failed and missing ones never. A stored library is valid by
+its own key whatever another library of the build did: its key holds its whole staged closure, the flags, the toolchain
+and the build steps, and a unit's key holds its SEAM with the front; a set is consistent when every unit's seam is the
+front's, which is checked wherever units meet a front (`record_problem` at a fetch: the row's seam must be this tree's;
+capi_split.py judge_kept_rows and its per-unit seam refusal at every build), never assumed from the store. A unit whose
+file is not the bytes its row recorded is not stored. Same key
 with other bytes: the directory store refuses and keeps what it has (CONFLICT line, exit 3 from `put`); in R2 a key the
 map lists is not uploaded again (as the program cache), and two jobs that built one key at the same time meet at the Mac's
 promote, which refuses the second. (A unit names the runtime directory of the worktree that built it, DT_RUNPATH, so
@@ -118,8 +127,6 @@ RECORD_SCHEMA = "mojolearn.unit-store-record.v1"
 RECORD = "record.json"
 NAMESPACE = "lib"  # tools/bincache.py NAMESPACES
 UNITS_SCHEMA = "mojolearn.capi-units-built.v1"  # tools/ops/capi_split.py build's units.json
-#: build environment values the build reads the same as unset (module note THE KEY)
-ENV_DEFAULTS = {"MOJOLEARN_COMPILE_JOBS": "1"}
 #: build-stage variables that change a library's bytes and are NOT in capi_split.KEY_ENV (audit w101a-unit-store):
 #: tools/ops/cubin_contract.py FATBIN_FLAGS (`--compress-all` unless set) decides every sm_89 identical unit's fatbins.
 #: Keyed here; the library build key and the verify key miss it too (capi_split.py is a KEY_BUILD file: owed there)
@@ -153,21 +160,6 @@ def workers_default() -> int:
 
 # ---------------------------------------------------------------- THE KEY
 
-def store_common(target: str, mode: str, flags) -> bytes:
-    """core_reach.build_common read as module note THE KEY says: MOJOLEARN_COMPILE_JOBS unset as "1" (the C compiler's
-    identity stays in it, as in the library build key: audit w101a-unit-store). Called once, before any thread (it sets
-    and restores a process variable)."""
-    import core_reach
-    added = [k for k in ENV_DEFAULTS if k not in os.environ]
-    for k in added:
-        os.environ[k] = ENV_DEFAULTS[k]
-    try:
-        return core_reach.build_common(target, mode, flags)
-    finally:
-        for k in added:
-            os.environ.pop(k, None)
-
-
 def system_fields(environ=None) -> dict:
     """The box a library is linked on (module note THE KEY, audit w101a-unit-store): bincache.os_fields (os-release,
     glibc, machine, `ld --version`, `cc --version`; the host CPU only where no --target-cpu is pinned), the Mac's own
@@ -188,11 +180,15 @@ def fields_of(target: str, mode: str, name: str, build_key: str, flags, system: 
 
 class Keys:
     """The store keys of one checkout's column: {library: fields} and {library: key}, and this tree's seam of every unit
-    with the front (a fetched unit's row must carry it). `system`: system_fields() of this box when not given."""
+    with the front (a fetched unit's row must carry it). `system`: system_fields() of this box when not given.
+    `closures`: {library: the files its staged closure reads} of the same walk when the caller asked for them
+    (checkout_keys; tools/ops/check_tiers.py THE SEAM REACH), else None."""
 
-    def __init__(self, target: str, mode: str, build: dict, seams: dict, flags, system: dict | None = None):
+    def __init__(self, target: str, mode: str, build: dict, seams: dict, flags, system: dict | None = None,
+                 closures: dict | None = None):
         self.target, self.mode, self.flags = target, mode, list(flags)
         self.build, self.seams = dict(build), dict(seams)
+        self.closures = closures
         self.system = dict(system) if system is not None else system_fields()
         self.fields = {n: fields_of(target, mode, n, k, self.flags, self.system) for n, k in self.build.items()}
         self.key = {n: bincache.key_of(f) for n, f in self.fields.items()}
@@ -204,21 +200,22 @@ class Keys:
 
 
 def checkout_keys(target: str, mode: str, workers: int | None = None, m=None) -> Keys:
-    """The store keys of this checkout (module note THE KEY), from ONE staging (as the build stages): the library build
-    keys over the staged closures and the seams, the closure walks across `workers` threads. Seconds to a minute."""
+    """The store keys of this checkout (module note THE KEY), from ONE staging and ONE walk (as the build stages;
+    core_reach.tree_facts): the library build keys over the staged closures, the seams and the closures themselves
+    (Keys.closures), the walks across `workers` threads. Seconds to a minute. The sources a build writes must exist
+    (tools/ops/write_build_sources.sh): the key stages them."""
     import core_reach
     m = m if m is not None else capi_split.load_map()
     workers = workers or workers_default()
     flags = capi_split.target_flags(target, mode)
-    common = store_common(target, mode, flags)
+    common = core_reach.build_common(target, mode, flags)
     tree = Path(tempfile.mkdtemp(prefix="unit_store_keys_")).resolve()
     try:
         roots = capi_split.stage(m, tree)
-        keys = core_reach.keys_from_tree(tree, roots, common, workers)
-        seams = capi_split.seam_digests(tree, roots, workers)
+        keys, closures, seams = core_reach.tree_facts(tree, roots, common, workers)
     finally:
         shutil.rmtree(tree, ignore_errors=True)
-    return Keys(target, mode, {n: v["key"] for n, v in keys.items()}, seams, flags)
+    return Keys(target, mode, {n: v["key"] for n, v in keys.items()}, seams, flags, closures=closures)
 
 
 # ---------------------------------------------------------------- the stores
@@ -558,15 +555,20 @@ def place_rows(out_dir: Path, keys: Keys, hits: dict[str, dict]) -> None:
     got = {n: h["row"] for n, h in hits.items() if n != "front"}
     rows = [r for r in rows if not (r.get("front") == front_name and r.get("unit") in got)] + list(got.values())
     if "front" in hits:
-        fronts[front_name] = {"seams": dict(keys.seams)}
+        # the front's placed bytes beside its seams, as capi_split.py build records a front that passed its checks
+        fronts[front_name] = {"seams": dict(keys.seams), "sha256": bincache.sha256_file(Path(out_dir) / front_name)}
     write_units(out_dir, rows, fronts)
 
 
-def present_libraries(out_dir: Path, keys: Keys, names: list[str]) -> tuple[dict[str, dict | None], list[str]]:
+def present_libraries(out_dir: Path, keys: Keys, names: list[str],
+                      front_recorded: bool = False) -> tuple[dict[str, dict | None], list[str]]:
     """({name: its row (None for the front)} of the libraries of `names` in `out_dir` that hold the bytes their row
-    recorded, [why not, per library left out])."""
+    recorded, [why not, per library left out]). The front has no row: it counts when its file is there, and, with
+    `front_recorded` (after a failed build: module note WHAT IS STORED), only when units.json records its sha256 and
+    the file holds those bytes (capi_split.py build records it for a front that passed its checks, `place_rows` for a
+    fetched one)."""
     front_name = front_file(keys.target, keys.mode)
-    rows, _fronts = read_units(out_dir)
+    rows, fronts = read_units(out_dir)
     mine = {r.get("unit"): r for r in rows if r.get("front") == front_name}
     ok, why = {}, []
     for name in names:
@@ -574,7 +576,11 @@ def present_libraries(out_dir: Path, keys: Keys, names: list[str]) -> tuple[dict
         if not path.is_file():
             why.append("%s: no %s" % (name, path.name))
         elif name == "front":
-            ok[name] = None
+            sha = (fronts.get(front_name) or {}).get("sha256")
+            if front_recorded and sha != bincache.sha256_file(path):
+                why.append("front: %s is not bytes a passing build recorded" % path.name)
+            else:
+                ok[name] = None
         elif name not in mine:
             why.append("%s: no units.json row beside %s" % (name, front_name))
         elif mine[name].get("sha256") != bincache.sha256_file(path):
@@ -585,12 +591,13 @@ def present_libraries(out_dir: Path, keys: Keys, names: list[str]) -> tuple[dict
 
 
 def put(stores: list, keys: Keys, out_dir: Path, names: list[str], workers: int | None = None,
-        extra: dict | None = None) -> dict[str, list[str]]:
+        extra: dict | None = None, front_recorded: bool = False) -> dict[str, list[str]]:
     """Put the libraries of `names` that `out_dir` holds with their rows' bytes into every store, side by side;
-    returns {name: [verdict per store]}. The caller has a GREEN build of them (module note WHAT IS STORED)."""
+    returns {name: [verdict per store]}. The caller built them and they passed (module note WHAT IS STORED: after a
+    failed build `front_recorded`, present_libraries)."""
     if not stores:
         return {}
-    ok, why = present_libraries(out_dir, keys, names)
+    ok, why = present_libraries(out_dir, keys, names, front_recorded)
     for w in why:
         say("not put: " + w)
     out = {}
@@ -707,6 +714,20 @@ def write_unit_keys(out_dir: Path, keys: Keys, repo: Path, env: dict) -> int:
     return 0
 
 
+def column_names(m=None) -> list[str]:
+    """"front" and every unit of the map (tools/ops/capi_units.json): the libraries of a whole build."""
+    m = m if m is not None else capi_split.load_map()
+    return ["front"] + sorted(u["unit"] for u in m["units"])
+
+
+def drop_libraries(out_dir: Path, target: str, mode: str, names) -> None:
+    """Remove the files of the libraries `names` of the column from `out_dir` before they are built (module note WHAT
+    IS STORED: after the build, a library there with its recorded bytes is one this build wrote; a build that stops
+    early, or a library whose compile or checks fail, leaves none of the old bytes to be taken for new ones)."""
+    for name in names:
+        (Path(out_dir) / library_file(name, target, mode)).unlink(missing_ok=True)
+
+
 def run_build(cmd: list[str], env: dict, plan: str, repo: Path = REPO) -> int:
     """The library build, its output passed through (the caller's log)."""
     say("building %s: %s" % (plan, " ".join(cmd)))
@@ -717,14 +738,18 @@ def run_build(cmd: list[str], env: dict, plan: str, repo: Path = REPO) -> int:
 
 def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | None = None, wanted=None,
              split_args: str = "", stores: list | None = None, keys: Keys | None = None, run=None, finish=None,
-             record=None, repoint=None, prefix=(), put_all: bool = False, workers: int | None = None) -> int:
+             record=None, repoint=None, prefix=(), put_all: bool = False, workers: int | None = None,
+             generated: bool = False) -> int:
     """The column's split library in `out_dir`: the libraries of `wanted` (None: every library) fetched where a store
     holds their key, the rest built (module note ASSEMBLING); what was built put (`put_all`: every library of the column
-    the directory holds, tools/ops/check_tiers.py lib, whose directory is the box's own store). `run(cmd, env, plan)`
-    runs a build (plan "all" or the comma list), `finish` / `record` / `repoint` are finish_directory /
-    write_unit_keys / check_tiers.repoint_runtime (the tests give their own). With no store: exactly
-    `[prefix] bash tools/ops/capi_build.sh --target T --mode M --split --out-dir DIR [--split-args "--units <wanted>"]`.
-    Returns the build's exit code (0 when every library is there)."""
+    the directory holds, tools/ops/check_tiers.py lib, whose directory is the box's own store; after a failed build
+    only what this build wrote and passed: module note WHAT IS STORED). `run(cmd, env, plan)` runs a build (plan "all"
+    or the comma list), `finish` / `record` / `repoint` are finish_directory / write_unit_keys /
+    check_tiers.repoint_runtime (the tests give their own). `generated`: the caller ran tools/ops/write_build_sources.sh
+    for this checkout (tools/ops/check_tiers.py lib, before its one key computation), so no generator runs again (the
+    build gets --no-generate). With no store: `[prefix] bash tools/ops/capi_build.sh --target T --mode M --split
+    --out-dir DIR [--no-generate] [--split-args "--units <wanted>"]`, the libraries it builds removed first
+    (`drop_libraries`). Returns the build's exit code (0 when every library is there)."""
     repo = Path(repo)
     env = dict(os.environ if env is None else env)
     out_dir = Path(out_dir).resolve()
@@ -739,16 +764,19 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
            "--out-dir", str(out_dir)]
     if not stores:
         args = " ".join(x for x in (("--units " + ",".join(wanted)) if wanted else "", split_args) if x)
-        return run(cmd + (["--split-args", args] if args else []), env, ",".join(wanted) if wanted else "all")
+        # (a caller's own --units in split_args names what it builds: nothing else is removed)
+        drop_libraries(out_dir, target, mode, wanted or ([] if "--units" in split_args else column_names()))
+        return run(cmd + (["--no-generate"] if generated else []) + (["--split-args", args] if args else []), env,
+                   ",".join(wanted) if wanted else "all")
     began = time.time()
     out_dir.mkdir(parents=True, exist_ok=True)
     if keys is None:
         # the generated sources first (capi_build.sh writes them before it stages; the keys stage the same tree), then
         # the build runs with --no-generate. Under the caller's `prefix`, as capi_build.sh ran them (audit
         # w101a-unit-store: check_tiers.py lib builds under `pixi run`, so its generators ran with pixi's python3; the
-        # lane ran them with the box's, whose unicodedata can write other tables)
-        if subprocess.run([*prefix, "bash", "tools/ops/write_build_sources.sh", "unit_store"], cwd=repo,
-                          env=env).returncode:
+        # lane ran them with the box's, whose unicodedata can write other tables). Not again when the caller ran them
+        if not generated and subprocess.run([*prefix, "bash", "tools/ops/write_build_sources.sh", "unit_store"],
+                                            cwd=repo, env=env).returncode:
             return 1
         try:
             keys = checkout_keys(target, mode, workers)
@@ -756,6 +784,7 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
             # never a wrong reuse: without keys nothing is fetched or put, and the build is the one of before
             say("WARNING: no store keys (%s): building as before, nothing fetched or put" % exc)
             args = " ".join(x for x in (("--units " + ",".join(wanted)) if wanted else "", split_args) if x)
+            drop_libraries(out_dir, target, mode, wanted or column_names())
             return run(cmd + ["--no-generate"] + (["--split-args", args] if args else []), env,
                        ",".join(wanted) if wanted else "all")
     t_keys = time.time() - began
@@ -770,11 +799,15 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
     if misses:
         units = "" if whole else "--units " + ",".join(misses)
         args = " ".join(x for x in (units, split_args) if x)
+        drop_libraries(out_dir, target, mode, misses)  # module note WHAT IS STORED: no old bytes taken for new ones
         rc = run(cmd + ["--no-generate"] + (["--split-args", args] if args else []), env,
                  "all" if whole else ",".join(misses))
         if rc != 0:
-            say("%s %s: fetched %d, the build of %s failed (rc %d); nothing put"
-                % (target, mode, len(hits), "every library" if whole else ",".join(misses), rc))
+            # A RED BUILD KEEPS WHAT BUILT (module note WHAT IS STORED): the misses this build wrote and passed are
+            # put, each valid by its own key; a failed or missing one is never put
+            said = put(stores, keys, out_dir, misses, workers, front_recorded=True)
+            say("%s %s: fetched %d, the build of %s failed (rc %d); put what built and passed: %s"
+                % (target, mode, len(hits), "every library" if whole else ",".join(misses), rc, put_summary(said)))
             return rc
     else:
         rc = (finish or finish_directory)(out_dir, target, mode, repo, env)
