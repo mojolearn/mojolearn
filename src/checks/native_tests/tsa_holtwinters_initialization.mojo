@@ -105,7 +105,8 @@ def fit_unit(unit: Int, record: MutPointer[Float32, MutUntrackedOrigin]) raises 
     var y = refit_series() if refit else clean_series(additive)
     var name = String("additive") if additive else String("multiplicative")
     var plane = (n - HW_PERIOD) * batch
-    var components = List[Float32](length=3 * plane, fill=Float32(0))
+    # the three blocks and the in-sample head the fit writes after them (holtwinters_params.mojo `hw_packed_len`)
+    var components = List[Float32](length=3 * plane + 2 * HW_PERIOD * batch, fill=Float32(0))
     var scalars = List[Float32](length=4 * batch, fill=Float32(0))
     var flags = List[Int32](length=2 * batch, fill=Int32(0))
     var cp = f32_ptr(Int(components.unsafe_ptr()))

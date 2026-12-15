@@ -58,21 +58,37 @@ def season_value(time: Int, series: Int, frequency: Int) -> Float64:
     return 1.0 + Float64(time % frequency) * 0.0625 + Float64(series) * 0.03125
 
 
+def head_value(time: Int, series: Int) -> Float64:
+    """The packed state's in-sample head at time < 2 * frequency (an exact binary value of its own, so a read from
+    the wrong place shows)."""
+    return 7.0 + Float64(time) * 0.0625 + Float64(series) * 0.5
+
+
 def hw_components(owner_id: Int) -> List[Float32]:
     var shape = hw_shape(owner_id)
     var n = shape[0]
     var batch = shape[1]
     var frequency = shape[2]
     var plane = (n - frequency) * batch
-    var result = List[Float32](length=3 * plane, fill=0)
+    # the three blocks, then the in-sample head (2 * frequency x batch; holtwinters_params.mojo `hw_packed_len`)
+    var total = 3 * plane + 2 * frequency * batch
+    var result = List[Float32](length=total, fill=0)
     var rp = result.unsafe_ptr()
     def cell(index: Int) {imm rp, imm plane, imm batch, imm frequency}:
         var kind = index // plane
         var time = (index % plane) // batch
         var series = index % batch
-        var value = level_value(time, series) if kind == 0 else (trend_value(time, series) if kind == 1 else season_value(time, series, frequency))
+        var value: Float64
+        if kind >= 3:
+            value = head_value((index - 3 * plane) // batch, series)
+        elif kind == 0:
+            value = level_value(time, series)
+        elif kind == 1:
+            value = trend_value(time, series)
+        else:
+            value = season_value(time, series, frequency)
         rp.unsafe_store(index, Float32(value))
-    host_parallelize(cell, 3 * plane)
+    host_parallelize(cell, total)
     return result^
 
 
@@ -91,7 +107,8 @@ def hw_expected(owner_id: Int, query_id: Int) -> List[Float32]:
         var time = start + index // batch
         var series = index % batch
         if time < 2 * frequency:
-            rp.unsafe_store(index, bitcast[DType.float32](UInt32(0x7fc00000)))
+            # the fit's in-sample head, read as packed (was the quiet NaN: no start state kept)
+            rp.unsafe_store(index, Float32(head_value(time, series)))
             return
         var state_time = time - frequency - 1
         var seasonal_time = time - 2 * frequency

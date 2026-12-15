@@ -108,6 +108,7 @@ from holtwinters.tsa_hw_run import (
     tsa_hw_fit_run, tsa_hw_forecast_run, tsa_hw_predict_run, tsa_hw_resident_prepare_run,
     tsa_hw_resident_release_run, tsa_hw_query_resident_run, tsa_hw_route_fits, tsa_hw_route_resident,
 )
+from holtwinters.impl.tsa.holtwinters_params import hw_packed_len  # the components and the in-sample head
 # lane seams (2026-12-10): this member moved unchanged from sequence/ to tsa/ (the series unit routes it: rule-b edges
 # tsa/forecast_x_rows -> sequence/*); its Croston and GARCH runs moved with it (tsa/xseq_forecast_x_run.mojo)
 from tsa.xseq_forecast_x_run import (
@@ -773,7 +774,9 @@ def _hw_fit(slot: _SlotP, call: _CallP) raises:
     # the previous one: the door commits only at the end)
     var kept = List[Float32](length=rows * n, fill=0.0)
     _copy(call[].y.data, Int(kept.unsafe_ptr()), rows * n)
-    var comps = List[Float32](length=3 * cl, fill=0.0)
+    # the three component blocks and the in-sample head (the predictions at t < 2 * period, from the fit's start
+    # state: holtwinters_params.mojo `hw_packed_len`), which predict(start=0) reads (was NaN: the fit kept no start)
+    var comps = List[Float32](length=hw_packed_len(n, ts_num, period), fill=0.0)
     var stats = List[Float32](length=4 * ts_num, fill=0.0)
     var flags = List[Int32](length=2 * ts_num, fill=Int32(0))
     _ = tsa_hw_fit_run(call[].route, Int(kept.unsafe_ptr()), Int(comps.unsafe_ptr()),
@@ -1193,7 +1196,8 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif kind == FX_KIND_HW and block >= FX_BLOCK_HW_COMPS and block <= FX_BLOCK_HW_FLAGS:
         # THE SERIES IMPORT's raw blocks (lane p1b2): views of the fit's own lists
         if block == FX_BLOCK_HW_COMPS:
-            call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), 3 * (n - slot[].width), b)
+            # the three blocks' rows, then the head's 2 * period rows (`hw_packed_len`), b columns each
+            call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), 3 * (n - slot[].width) + 2 * slot[].width, b)
         elif block == FX_BLOCK_HW_STATS:
             call[].dst = MemberMatrix(Int(slot[].b2.unsafe_ptr()), 4, b)
         else:
@@ -1290,7 +1294,7 @@ def _hw_raw_import(slot: _SlotP, call: _CallP) raises:
     var b = Int(slot[].scalars[1])
     var n = Int(slot[].scalars[2])
     var period = Int(slot[].scalars[3])
-    if (b < 1 or n <= period or len(slot[].series) != b * n or len(slot[].b1) != 3 * (n - period) * b
+    if (b < 1 or n <= period or len(slot[].series) != b * n or len(slot[].b1) != hw_packed_len(n, b, period)
             or len(slot[].b2) != 4 * b or len(slot[].i32) != 2 * b):
         raise Error("member ABI: an imported ExponentialSmoothing state needs its scalars, series, components, "
             + "statistics and flags, of the sizes its scalars give")
@@ -1534,8 +1538,9 @@ def _hw_restore(slot: _SlotP, call: _CallP, batch: Int, n: Int) raises:
     if n <= period or n - period > _INT_MAX // 12 // batch:
         raise Error("ValueError: Holt-Winters fitted extent is invalid")
     var cl = (n - period) * batch
-    if len(slot[].b1) != 3 * cl or len(slot[].b2) != 4 * batch or len(slot[].i32) != 2 * batch:
-        raise Error("member ABI: a loaded ExponentialSmoothing state needs its components (" + String(3 * cl)
+    var packed = hw_packed_len(n, batch, period)  # the three blocks and the in-sample head
+    if len(slot[].b1) != packed or len(slot[].b2) != 4 * batch or len(slot[].i32) != 2 * batch:
+        raise Error("member ABI: a loaded ExponentialSmoothing state needs its components (" + String(packed)
             + " values), four statistics and two flags a series")
     _release_resident(slot, call)  # a resident copy of an earlier fit goes (none on a state just made)
     slot[].b3 = List[Float32]()

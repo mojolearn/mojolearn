@@ -2195,8 +2195,11 @@ def check_hw_pack_round_trip() raises:
     var hdata = ctx.enqueue_create_host_buffer[DType.float32](PACK_N * PACK_BATCH)
     for i in range(PACK_N * PACK_BATCH):
         hdata.unsafe_ptr().unsafe_store(i, data[i])
-    var hcomps = ctx.enqueue_create_host_buffer[DType.float32](n_comps + PACK_GUARD)
-    for i in range(n_comps + PACK_GUARD):
+    # the packed state is the three blocks and then the in-sample head (holtwinters_params.mojo `hw_packed_len`): the
+    # guard cells start after the head
+    var n_head = 2 * PACK_FREQ * PACK_BATCH
+    var hcomps = ctx.enqueue_create_host_buffer[DType.float32](n_comps + n_head + PACK_GUARD)
+    for i in range(n_comps + n_head + PACK_GUARD):
         hcomps.unsafe_ptr().unsafe_store(i, PACK_POISON)
     var hstats = ctx.enqueue_create_host_buffer[DType.float32](n_stats + PACK_GUARD)
     for i in range(n_stats + PACK_GUARD):
@@ -2307,8 +2310,10 @@ def check_hw_pack_round_trip() raises:
             " (n - frequency) * batch_size = " + String(cl)
         )
     for i in range(PACK_GUARD):
-        if bad_ext == "" and bitcast[DType.uint32](hcomps.unsafe_ptr().unsafe_load(n_comps + i)) != bitcast[DType.uint32](PACK_POISON):
-            bad_ext = "comps guard cell " + String(i) + " past " + String(n_comps) + " was written"
+        if bad_ext == "" and bitcast[DType.uint32](hcomps.unsafe_ptr().unsafe_load(n_comps + n_head + i)) != bitcast[DType.uint32](PACK_POISON):
+            bad_ext = "comps guard cell " + String(i) + " past " + String(n_comps + n_head) + " was written"
+        if bad_ext == "" and i < n_head and bitcast[DType.uint32](hcomps.unsafe_ptr().unsafe_load(n_comps + i)) == bitcast[DType.uint32](PACK_POISON):
+            bad_ext = "head cell " + String(i) + " after the blocks was not written"
         if bad_ext == "" and bitcast[DType.uint32](hstats.unsafe_ptr().unsafe_load(n_stats + i)) != bitcast[DType.uint32](PACK_POISON):
             bad_ext = "stats guard cell " + String(i) + " past " + String(n_stats) + " was written"
         if bad_ext == "" and hflags.unsafe_ptr().unsafe_load(n_flags + i) != PACK_POISON_I:
