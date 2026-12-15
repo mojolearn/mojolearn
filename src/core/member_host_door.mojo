@@ -141,7 +141,7 @@ from core.member_present import member_present_keeps_label_dtype  # lane doors-d
 from core.member_present import member_present_text_form  # lane w14-core item 1: the labels' TEXT form
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.member_schema_types import method_x_field_axes, PRESENT_WORD_FIELD_SHIFT  # lane fix-round2b: field form
-from core.result_store import ResultArray, result_zero_width, result_shaped
+from core.result_store import ResultArray, result_zero_width
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) output
 # lane adapters-thin (row 1, THE LIST FORM): the counts attribute read by the core (was every adapter's read after the call)
 from core.member_abi import MEMBER_OP_PREDICT_PROBA
@@ -3710,9 +3710,12 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         # (rows, X's steps, cols / steps), the presented form a dst caller gets (core/member_present.mojo
         # `member_present_rank_words`); it was kept rows x cols, rank 2, so a RESULT caller got (2, 48) for (2, 6, 8).
         # X's steps as the sizing ask read them before the call (`ask.x.steps`: the call may replace call.x by a
-        # cast view). The bytes are the same row-major words. One compare for every other call
+        # cast view). The bytes are the same row-major words (rows x cols, cols = steps * f, its flat view). One compare
+        # for every other call; the rank-3 field's one shape list moved in, never built and copied again
         var shape3: List[Int] = [rows, ask.x.steps, cols // ask.x.steps]
-        kept.append(result_shaped(name0^, dtype, shape3, first^))
+        var field3 = ResultArray(name0^, dtype, 3, rows, cols, first^)
+        field3.shape = shape3^
+        kept.append(field3^)
     elif cols == 1 and (rank0 == 1 or ask.dst.steps == -1):
         kept.append(ResultArray(name0^, dtype, 1, rows, 0, first^))
     else:
