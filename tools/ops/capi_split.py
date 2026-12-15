@@ -1151,14 +1151,21 @@ def build(m, args):
                          {name: dict(account.get(name, {}), rc=rc, seconds=secs, peak_gib=peak)
                           for name, (_out, rc, secs, peak) in results.items()})
     # (a build of chosen units, --units, may hold only kernel-free units: the whole-build checks are for a whole build)
+    # `whole_ok`: a whole build refused here records no library as passed (no unit row, no front sha256), so
+    # tools/ops/unit_store.py stores none of it after the red build and the next build is whole again and runs these
+    # checks again (audit 2026-12-15: a library is valid by its own key only when its build's checks of it passed; these
+    # two judge every library of the build together, and a build of chosen units never runs them)
+    whole_ok = True
     if args.target == "metal" and not args.units and not ARCHS_READ:
         print("capi_split: REFUSING: no library of this metal build embeds AIR (no Metal kernel compiled)")
         status = 1
+        whole_ok = False
     if args.target.startswith(("sm_", "gfx")) and not args.units and not any(
             args.target in a for a in ARCHS_READ.values()):
         # the architecture read-back of the whole split build (lane lost-mechanisms): some library carries the kernels
         print("capi_split: REFUSING: no library of this %s build carries device code for %s" % (args.target, args.target))
         status = 1
+        whole_ok = False
     manifest = out_dir / "units.json"
     old_rows, old_fronts = [], {}
     if manifest.is_file():
@@ -1177,7 +1184,7 @@ def build(m, args):
             print("capi_split: %s links Python" % out.name)
             status = 1
             python_linked.add(_name)
-    front_ok = front_built and "front" not in python_linked
+    front_ok = front_built and whole_ok and "front" not in python_linked
     # the seams the front in this directory was built with (THE SEAMS): this build's when it built the front, else the
     # record of the build that did
     front_seams = dict(seams_now) if front_built else dict(old_fronts.get(front_name, {}).get("seams", {}))
@@ -1214,7 +1221,7 @@ def build(m, args):
     built_rows = []
     for u in m["units"]:
         got = results.get(u["unit"])
-        if not got or got[1] != 0 or u["unit"] in python_linked:
+        if not got or got[1] != 0 or u["unit"] in python_linked or not whole_ok:
             continue
         syms = unit_exports_ok(got[0], u["unit"])
         if syms is None:
@@ -1253,9 +1260,13 @@ def build(m, args):
     for p in problems:
         print("capi_split: REFUSING: " + p)
         status = 1
-    for r in kept:
-        if r.get("front") == front_name and unit_exports_ok(out_dir / r["file"], r["unit"]) is None:
-            status = 1
+    exports_failed = [r for r in kept if r.get("front") == front_name
+                      and unit_exports_ok(out_dir / r["file"], r["unit"]) is None]
+    if exports_failed:
+        # a kept unit failing its export check loses its row as a built one does (tools/ops/unit_store.py WHAT IS
+        # STORED: a row is a library that passed every check of its own)
+        status = 1
+        kept = [r for r in kept if not any(r is f for f in exports_failed)]
     if args.units:
         # the whole library: every staged unit has its row beside this front (built now, or kept and checked)
         present = {r["unit"] for r in built_rows} | {r.get("unit") for r in kept if r.get("front") == front_name}
