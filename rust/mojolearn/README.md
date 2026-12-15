@@ -40,15 +40,20 @@ directory of `libmojolearn_core`: an archive unpacked anywhere else, its `lib/`)
 `/opt/mojolearn/lib`, and stops with one message naming these three ways when none has the library. Optional:
 `MOJOLEARN_RUNTIME_LIB_DIR` (the Mojo runtime libraries the core library loads, `libKGENCompilerRTShared` and
 `libAsyncRTMojoBindings`; default: the library's directory, where the archive and the formula keep them) and
-`MOJOLEARN_LIB_NAME`: `mojolearn_core` (the CPU, the default) or `mojolearn_core_<target>_<mode>` for a GPU
-(`<target>` is `metal`, `sm_80`, `sm_89` or `gfx942`; `<mode>` is `identical` or `fast`).
+`MOJOLEARN_LIB_NAME`: `mojolearn_core` (the CPU) or `mojolearn_core_<target>_<mode>` for a GPU (`<target>` is
+`metal`, `sm_80`, `sm_89` or `gfx942`; `<mode>` is `identical` or `fast`), which wins over the choice below.
 
-For a GPU on Linux, unpack the release's NVIDIA archive (`mojolearn-nvidia-<version>-<platform>.tar.gz`:
-`mojolearn_core_sm_89_<mode>` for compute capability 8.9, `mojolearn_core_sm_80_<mode>` for 8.0 and newer) or AMD
-archive (`mojolearn_core_gfx942_<mode>`) into the same directory as the core one, with the same
-`--strip-components=1`, and build with both variables set, for example
-`MOJOLEARN_LIB_DIR=/opt/mojolearn/lib MOJOLEARN_LIB_NAME=mojolearn_core_sm_89_identical cargo build`. The program then
-runs every model on that GPU in that numeric mode (`mojolearn::column()` says which).
+The program links ONE core library, chosen when the crate is built, on the machine that builds it, and runs every
+model on that library's column wherever it is copied (`mojolearn::column()` says which). With no `MOJOLEARN_LIB_NAME`
+the build runs the library choice program the archive and the formula keep beside the libraries
+(`lib/mojolearn_select`, the rule every adapter uses): the `identical` library of the GPU present on the building
+machine when that library is installed, else the CPU library. So for a GPU on Linux, unpack the release's NVIDIA
+archive (`mojolearn-nvidia-<version>-<platform>.tar.gz`: `mojolearn_core_sm_89_<mode>` for compute capability 8.9,
+`mojolearn_core_sm_80_<mode>` for 8.0 and newer) or AMD archive (`mojolearn_core_gfx942_<mode>`) into the same
+directory as the core one, with the same `--strip-components=1`, and build: nothing else is set. On a Mac the archive
+and the formula hold the Metal libraries, so the build links `mojolearn_core_metal_identical`. A crate built on a
+machine with no GPU links the CPU library. After unpacking a GPU archive into a directory an earlier build used, run
+`cargo clean -p mojolearn-sys` so that the choice is made again.
 
 At run time your program finds the library through rpaths. Cargo lets a crate's build script set them for its own
 package only, so add this `build.rs` beside your program's `Cargo.toml`; it writes the directories the build found:
