@@ -69,7 +69,8 @@ verify that cannot see a one-ULP change of its input reports MATCHED where DIFFE
 THE OLD VERIFY COMMANDS (lane core-verify-commands, 2026-12-07): a run of a SELECTION (`verify_outcomes_selected`,
 `verify_select`: lanes by name, by a name prefix, one per family) repeated (a lane whose later run gives another
 digest is UNSTABLE), a lane's same-run EQUALITY (VerifyLane.same_as: its digest must be the named lane's), its ORACLE
-(VerifyLane.expect_values: the digested call's first numeric field against stated values), THE TAMPER'S CALL
+(2026-12-14: one expectation of the lane's ANSWER, core/verify_run.mojo THE ANSWER: the same fit's outputs against its
+case's stated expectations, reported beside the digest outcome; a WRONG answer fails the lane), THE TAMPER'S CALL
 (VerifyCall.tamper) and the tamper's BUMP (VerifyLane.bump, a challenge run's units: 1 .. 255). The old commands' flows
 over these runs (evidence documents, compare, commitment, challenge, the profiles of the single-family commands,
 conformance bundles) are core/verify_documents.mojo, core/verify_profiles.mojo and core/verify_conformance.mojo, served

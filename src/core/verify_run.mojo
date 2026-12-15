@@ -42,10 +42,20 @@ and compares the digest with the reference (or, while the reference is OWED, wit
 verify that cannot see a one-ULP change of its input reports MATCHED where DIFFERS is expected
 (capi/tests/smoke_verify.h runs it).
 
+THE ANSWER (2026-12-14; Andrew: "imagine every vendor returning exactly the same incorrect answer. Your identity
+verification could pass"): the same fit that gives a lane's digest also judges its outputs against the expectations its
+conformance case states (VerifyLane expect_*: values within a tolerance, a dtype, a text, extents; a refusal's words),
+by the rule the C runner replays the same case with (section THE ANSWER, `_answer_check`). The outcome says whether the
+bits are the reference's; the answer (VerifyOutcome.answer: NONE, CORRECT, WRONG, UNJUDGED) whether they are right. A
+WRONG answer fails the lane whatever its digest. The check reads the fields the digest reads (no second call, no second
+download): the digests are the ones they were. VERIFY_FLAG_TAMPER_ANSWER moves a lane's first expectation instead of
+an input, so the answer check is shown able to fail too.
+
 THE OLD VERIFY COMMANDS (lane core-verify-commands, 2026-12-07): a run of a SELECTION (`verify_outcomes_selected`,
 `verify_select`: lanes by name, by a name prefix, one per family) repeated (a lane whose later run gives another
 digest is UNSTABLE), a lane's same-run EQUALITY (VerifyLane.same_as: its digest must be the named lane's), its ORACLE
-(VerifyLane.expect_values: the digested call's first numeric field against stated values), THE TAMPER'S CALL
+(2026-12-14: one expectation of THE ANSWER below, VERIFY_EXPECT_LEADING: the digested call's first numeric field
+against stated values), THE TAMPER'S CALL
 (VerifyCall.tamper) and the tamper's BUMP (VerifyLane.bump, a challenge run's units: 1 .. 255). The old commands' flows
 over these runs (evidence documents, compare, commitment, challenge, the profiles of the single-family commands,
 conformance bundles) are core/verify_documents.mojo, core/verify_profiles.mojo and core/verify_conformance.mojo, served
