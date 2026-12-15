@@ -2275,6 +2275,16 @@ def estimators_text(plans):
             "    }",
             "}",
             "",
+            "/// A notice category's Python warning class (the manifest's `notice_categories`, read from the core's own",
+            "/// lines); `\"Warning\"` for a code it does not name.",
+            "pub(crate) fn category_word(code: i64) -> &'static str {",
+            "    match code {"]
+    out += ["        %d => %s," % (int(code), rust_str(word))
+            for word, code in sorted(words["stated"]["notice_categories"].items(), key=lambda kv: kv[1])]
+    out += ["        _ => \"Warning\",",
+            "    }",
+            "}",
+            "",
             "/// The operations that change no state of the model they are called on (the manifest's `ops_keep_state`).",
             "pub(crate) fn op_keeps_state(op: i64) -> bool {",
             "    matches!(op, %s)" % " | ".join(

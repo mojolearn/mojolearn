@@ -3241,19 +3241,25 @@ impl WarningCategory {
         }
     }
 
-    /// Python's class name.
-    pub fn as_str(self) -> &'static str {
+    /// The header's category word of this class (the inverse of `from_word`).
+    fn word(self) -> i64 {
         match self {
-            WarningCategory::User => "UserWarning",
-            WarningCategory::Runtime => "RuntimeWarning",
-            WarningCategory::UndefinedMetric => "UndefinedMetricWarning",
-            WarningCategory::DataConversion => "DataConversionWarning",
-            WarningCategory::Deprecation => "DeprecationWarning",
-            WarningCategory::Complex => "ComplexWarning",
-            WarningCategory::NumericProfileSpeed => "NumericProfileSpeedWarning",
-            WarningCategory::FitFailed => "FitFailedWarning",
-            WarningCategory::Other(_) => "Warning",
+            WarningCategory::User => sys::MOJOLEARN_NOTICE_CATEGORY_USER,
+            WarningCategory::Runtime => sys::MOJOLEARN_NOTICE_CATEGORY_RUNTIME,
+            WarningCategory::UndefinedMetric => sys::MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC,
+            WarningCategory::DataConversion => sys::MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION,
+            WarningCategory::Deprecation => sys::MOJOLEARN_NOTICE_CATEGORY_DEPRECATION,
+            WarningCategory::Complex => sys::MOJOLEARN_NOTICE_CATEGORY_COMPLEX,
+            WarningCategory::NumericProfileSpeed => sys::MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED,
+            WarningCategory::FitFailed => sys::MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED,
+            WarningCategory::Other(other) => other,
         }
+    }
+
+    /// Python's class name: the manifest's `notice_categories` (generated: crate::estimators::category_word, the
+    /// core's own words; was a table of class names here).
+    pub fn as_str(self) -> &'static str {
+        crate::estimators::category_word(self.word())
     }
 }
 
