@@ -1491,7 +1491,7 @@
      ]},
 
     {"name": "p3mix_kde_sample",
-     "fixture": "scikit-learn's KernelDensity.sample (2026-12-15; was refused 'not implemented'): KernelDensity(bandwidth=0.5).sample(n_samples=3, random_state=4) is refused before a fit (the fitted check), then on the shared fixture draws 3 x 3 finite float32 rows; the same seed again gives the same bits, another seed other draws",
+     "fixture": "scikit-learn's KernelDensity.sample (2026-12-15; was refused 'not implemented'): KernelDensity(bandwidth=0.5).sample(n_samples=3, random_state=4) is refused before a fit (the fitted check), then on the shared fixture draws 3 x 3 finite float32 rows; the same seed again gives the same bits, another seed other draws; two unseeded calls (random_state None: a sampler draws a new seed each call, as scikit-learn's global generator) other draws; n_samples 0 scikit-learn's (0, n_features) empty array",
      "estimator": "KernelDensity",
      "construct": [{"param": "bandwidth", "kind": "float", "value": 0.5}],
      "calls": [
@@ -1503,7 +1503,24 @@
        {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 4}],
         "expect": [{"same_as": "$a"}]},
        {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 5}],
-        "expect": [{"differs_from": "$a"}]}
+        "expect": [{"differs_from": "$a"}]},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 3}],
+        "as": "$none1", "expect": [{"dtype": "F32", "shape": [3, 3], "finite": true}]},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 3}],
+        "expect": [{"differs_from": "$none1"}]},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 0}, {"key": "random_state", "kind": "int", "integer": 4}],
+        "expect": [{"dtype": "F32", "shape": [0, 3]}]}
+     ]},
+
+    {"name": "p3mix_kde_sample_weighted",
+     "fixture": "a weighted fit's sample picks rows by their weights: one row at the origin of weight 1e-6 and one at (10, 10, 10) of weight 1, tophat bandwidth 0.5: a draw picks the origin only when its uniform is below 1e-6 (24-bit words: k < 17 of 2^24), so the 5 seeded draws lie in [9.5, 10.5]",
+     "estimator": "KernelDensity",
+     "construct": [{"param": "bandwidth", "kind": "float", "value": 0.5}, {"param": "kernel", "kind": "str", "value": "tophat"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, 0.0, 0.0, 10.0, 10.0, 10.0]},
+                                    {"key": "sample_weight", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.000001, 1.0]}]},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 5}, {"key": "random_state", "kind": "int", "integer": 7}],
+        "expect": [{"dtype": "F32", "shape": [5, 3], "range": [9.5, 10.5]}]}
      ]},
 
     {"name": "p3mix_kde_sample_tophat",

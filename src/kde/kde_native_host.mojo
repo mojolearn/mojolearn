@@ -4,6 +4,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.hostptr import f32_ptr, read_f32
 from dbscan.density_host_impl import kde_score_samples_host_run  # lane binding-split-2: out of glm/estimators_host_impl.mojo
 from kde.kde_native_api import KDENativeKernels, KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, KDE_CAP_QUERY
+from kde.kde_native_api import KDESampleRequest
+from kde.kde_sample import kde_sample_host
 
 
 struct KDEHostKernels(KDENativeKernels):
@@ -50,6 +52,12 @@ struct KDEHostKernels(KDENativeKernels):
     @staticmethod
     def resident_store(request: KDEResidentQuery) raises -> Float64:
         raise Error("KDE host provider has no resident store")
+
+    @staticmethod
+    def sample(r: KDESampleRequest) raises:
+        """The host column's draws over the host training rows (kde/kde_sample.mojo, the one body)."""
+        kde_sample_host(r.train, r.weights, r.dst, r.rows, r.features, r.n, r.gaussian, Float32(r.bandwidth),
+                        UInt32(r.seed_lo), UInt32(r.seed_hi))
 
 
 from core.shared_slot import SharedSlot

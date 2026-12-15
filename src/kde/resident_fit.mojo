@@ -67,6 +67,7 @@ from std.math import sqrt, isinf, isnan
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from kde.kde_sample import kde_sample_draw, kde_sample_cumulative, KDE_SAMPLE_ROWS
 
 
 def kde_host_rules_needed(metric: Int, finite_tested: Bool) -> Bool:
@@ -223,6 +224,10 @@ struct ResidentKdeFit(Movable):
     var metric: Int
     var bandwidth: Float32
     var partial_pool: Optional[KdeChunkWorkspace]
+    # KernelDensity.sample's cumulative weights on the device and their total (`kde_sample_resident`): made at the
+    # first weighted sample of this fit and kept (None until then: a fit that is never sampled pays nothing)
+    var sample_cum: Optional[DeviceBuffer[DType.float32]]
+    var sample_total: Float32
 
     def __init__(
         out self,
@@ -276,6 +281,8 @@ struct ResidentKdeFit(Movable):
         self.metric = metric
         self.bandwidth = bandwidth
         self.partial_pool=Optional[KdeChunkWorkspace]()
+        self.sample_cum = Optional[DeviceBuffer[DType.float32]]()
+        self.sample_total = Float32(0)
         self.has_weights = has_weights
         self.sum_w = sum_w
         self.train = train^
@@ -329,6 +336,8 @@ struct ResidentKdeFit(Movable):
         self.metric = metric
         self.bandwidth = bandwidth
         self.partial_pool = Optional[KdeChunkWorkspace]()
+        self.sample_cum = Optional[DeviceBuffer[DType.float32]]()
+        self.sample_total = Float32(0)
         self.has_weights = has_weights
         self.sum_w = sum_w
         self.train = train^
@@ -340,6 +349,7 @@ struct ResidentKdeFit(Movable):
         # and context, including an incomplete/failed score consumer.
         _ = self.partial_pool^
         # The buffers before the context they were created on (DEVIATION 1946).
+        _ = self.sample_cum^
         _ = self.weights^
         _ = self.train^
         # DEVIATION 3010 (DEVIATION 2520's drain): the frees enqueued by the
@@ -705,4 +715,114 @@ def kde_score_samples_resident_device(
                 _kde_fit_return(handle, entry, False)
             except:
                 pass
+        _ = entry
+
+
+def kde_sample_kernel(
+    train: MutPointer[Float32, MutAnyOrigin],
+    cum: MutPointer[Float32, MutAnyOrigin],
+    dst: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+    d_in: Int32,
+    rows_in: Int32,
+    weighted_in: Int32,
+    total: Float32,
+    gaussian_in: Int32,
+    bw: Float32,
+    seed_lo_in: Int32,
+    seed_hi_in: Int32,
+):
+    """KernelDensity.sample on the device: one thread per draw, each draw kde/kde_sample.mojo's one body (the host
+    column's tasks call the same body), so the device writes the host column's words."""
+    var j = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if j >= Int(n_in):
+        return
+    kde_sample_draw(j, Int(d_in), Int(rows_in), weighted_in != Int32(0), total, gaussian_in != Int32(0), bw,
+                    seed_lo_in.cast[DType.uint32](), seed_hi_in.cast[DType.uint32](), train, cum, dst)
+
+
+def _kde_sample_cum_kept(handle: Int, mut total: Float32) raises -> Optional[DeviceBuffer[DType.float32]]:
+    """The fit's kept cumulative weights (a handle copy, `total` their total), or None (none made yet)."""
+    var state = KDE_FIT_REGISTRY.get_or_create_ptr()
+    var lock = state[].metadata_lock.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    shared_slot_lock(lock)
+    try:
+        if handle in state[].entries:
+            ref entry = state[].entries[handle]
+            if entry.sample_cum:
+                total = entry.sample_total
+                return entry.sample_cum.value().copy()
+        return None
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _kde_sample_cum_keep(handle: Int, buffer: DeviceBuffer[DType.float32], total: Float32) raises:
+    """Keep the cumulative weights a first sample made on the fit (two first samples at once: the first kept wins;
+    the other's copy is freed with its call)."""
+    var state = KDE_FIT_REGISTRY.get_or_create_ptr()
+    var lock = state[].metadata_lock.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    shared_slot_lock(lock)
+    try:
+        if handle in state[].entries:
+            ref entry = state[].entries[handle]
+            if not entry.sample_cum:
+                entry.sample_cum = buffer.copy()
+                entry.sample_total = total
+    finally:
+        shared_slot_unlock(lock)
+
+
+def kde_sample_resident(handle: Int, weights: Int, n: Int, n_features: Int, gaussian: Bool, bandwidth: Float32,
+                        seed_lo: UInt32, seed_hi: UInt32, dst: MutPointer[Float32, MutUntrackedOrigin]) raises:
+    """KernelDensity.sample ON THE DEVICE over the resident fit `handle` (its training rows already there): one
+    launch of `kde_sample_kernel` (one thread per draw), one download into the host rows `dst` (n x n_features).
+    A weighted fit's cumulative weights are made once per fit from its host weights (`weights`, the state's own;
+    kde/kde_sample.mojo `kde_sample_cumulative`, as the fit's prepare sums them on the host, `host_sum_weights`),
+    uploaded and kept on the fit: no later sample of it runs a host step. Once per call."""
+    var entry = _kde_fit_lease(handle)
+    try:
+        if entry.n_features != n_features or entry.bandwidth != bandwidth:
+            raise Error("kde_sample_resident: the handle was prepared with another feature count or bandwidth")
+        var count = n * n_features
+        if n <= 0 or n_features <= 0 or count >= 2147483647 or entry.n_train >= 2147483647:
+            raise Error("kde_sample_resident: " + String(n) + " draws of " + String(n_features)
+                + " features: the device draws index them in int32")
+        var total = Float32(0)
+        var dcum: DeviceBuffer[DType.float32]
+        if entry.has_weights:
+            var kept = _kde_sample_cum_kept(handle, total)
+            if kept:
+                dcum = kept.take()
+            else:
+                if weights == 0:
+                    raise Error("kde_sample_resident: a weighted fit's sample needs its host weights")
+                var host = kde_sample_cumulative(weights, entry.n_train)
+                total = host[entry.n_train - 1]
+                dcum = entry.ctx.enqueue_create_buffer[DType.float32](entry.n_train)
+                entry.ctx.enqueue_copy(dst_buf=dcum, src_ptr=host.unsafe_ptr())
+                entry.ctx.synchronize()
+                _ = len(host)  # read by the copy above
+                _kde_sample_cum_keep(handle, dcum, total)
+        else:
+            dcum = entry.ctx.enqueue_create_buffer[DType.float32](1)  # (an unweighted pick reads no word of it)
+        var dout = entry.ctx.enqueue_create_buffer[DType.float32](count)
+        var dtrain = entry.train.copy()
+        entry.ctx.enqueue_function[kde_sample_kernel](
+            dtrain.unsafe_ptr(), dcum.unsafe_ptr(), dout.unsafe_ptr(), Int32(n), Int32(n_features),
+            Int32(entry.n_train), Int32(1 if entry.has_weights else 0), total, Int32(1 if gaussian else 0), bandwidth,
+            seed_lo.cast[DType.int32](), seed_hi.cast[DType.int32](),
+            grid_dim=((n + KDE_SAMPLE_ROWS - 1) // KDE_SAMPLE_ROWS, 1, 1),
+            block_dim=(KDE_SAMPLE_ROWS, 1, 1),
+        )
+        var hout = entry.ctx.enqueue_create_host_buffer[DType.float32](count)
+        entry.ctx.enqueue_copy(dst_ptr=hout.unsafe_ptr(), src_buf=dout)
+        entry.ctx.synchronize()
+        copy_f32(hout.unsafe_ptr(), dst, count)
+        _ = hout^
+        _ = dout^
+        _ = dtrain^
+        _ = dcum^
+    finally:
+        _kde_fit_return(handle, entry, True)
         _ = entry
