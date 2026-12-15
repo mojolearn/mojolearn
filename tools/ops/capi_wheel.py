@@ -20,7 +20,8 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         installs every column, `pip install mojolearn-nvidia` the core and NVIDIA). Every library lands in
         mojolearn/lib/, where the adapter loads it (python_capi/mojolearn_capi/_runtime.py `_load`), with its runtime
         closure (the Mojo runtime libraries and, on Linux, the archive codecs the core opens by name), RUNPATH `$ORIGIN`
-        (Linux, patchelf) or LC_RPATH `@loader_path` (macOS, install_name_tool + an ad-hoc re-sign), and
+        (Linux, patchelf) or LC_RPATH `@loader_path` and install name `@rpath/<file>` (macOS, install_name_tool + an
+        ad-hoc re-sign), and
         mojolearn/lib/columns.json naming each library's column. Writes SHA256SUMS beside the wheels.
         THE OWNED HOST MATH (tools/ops/host_math.py, switch MOJOLEARN_HOST_MATH_OWNED, default on): libMojolearnMath
         (built beside the libraries by capi_build.sh / capi_split.py) ships in the package's wheel, and every bundled
@@ -50,11 +51,21 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
     capi_wheel.py published --version V --manifest SHA256SUMS --out DIR [--index-url URL]
         after a publish: each wheel the manifest names downloaded by its own platform tag (no deps), sha256 equal to
         the manifest; then `pip install mojolearn==V` in a fresh venv, `import mojolearn`, `verify --quick` (CPU).
+    capi_wheel.py archive --wheels DIR --out DIR
+        THE NATIVE ARCHIVES (docs/release/HOMEBREW.md): every wheel of DIR that carries libraries, checked against
+        DIR/SHA256SUMS and repackaged (never rebuilt) as <project>-<version>-<wheel tag>.tar.gz: the wheel's
+        mojolearn/lib/ byte for byte under mojolearn-<version>/lib/, the commit's headers under include/ (the core
+        archive), the licence, VERSION and SHA256SUMS; NATIVE-SHA256SUMS beside them. For C, C++, Rust, Go, Julia, R,
+        Lean and Mojo users without Python, and the Homebrew formula's download.
+    capi_wheel.py formula --native DIR... --url-base URL --out FILE [--platforms macos-arm64,linux-x86_64]
+        the Homebrew formula (packaging/homebrew/mojolearn.rb.in filled with the version and each platform's core
+        archive URL and sha256).
 
 PARALLEL PLAN (AGENTS.md hard rules): the wheels of `pack` are independent units, written at once (one thread per
 wheel, workers = min(wheels, cores)); `audit` reads every wheel at once the same way; `smoke` runs the CPU columns at
 once (one process each, workers = min(columns, cores)) and the columns of one GPU one after another (they share the
-device: running them together measures nothing and can exhaust its memory); `published` downloads every file at once.
+device: running them together measures nothing and can exhaust its memory); `published` downloads every file at once;
+`archive` writes the archive of every wheel at once (one thread per wheel); `formula` is one small file, serial by nature.
 """
 
 import argparse
