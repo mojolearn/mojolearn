@@ -3029,7 +3029,11 @@ def _data_param(p):
 
 
 #: construction params that describe the data, not a setting (w313)
-DATA_CONSTRUCT_PARAMS = ("input_shape",)
+DATA_CONSTRUCT_PARAMS = ("input_shape",
+                         # (the fifth replay: an imported model's text, ImportedTreeModel's model_str (exactly one of
+                         # model_file or model_str, its doc): the model it is made of, as a file param is; without it
+                         # the make was refused "the model is neither an XGBoost JSON model nor a LightGBM text model")
+                         "model_str")
 
 
 def _non_default(world, cls, construct):
