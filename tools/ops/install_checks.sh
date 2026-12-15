@@ -52,8 +52,8 @@
 # standard libraries); lean the toolchain of lean/lean-toolchain through elan when absent. Go (GOPROXY=file:// of
 # a directory, GOTOOLCHAIN=local) and Rust (cargo --offline) are run offline: the adapters have no third-party
 # dependency, so a download there would be a defect. The go unit writes /opt/mojolearn (the box runs as root; it
-# refuses a /opt/mojolearn it did not make, and removes its own after). R, C++, MATLAB/Octave and Mojo need none. The toolchains themselves come from
-# tools/ops/adapter_toolchains.sh (apt, go.dev, rustup, julialang, elan, Homebrew's git repository on Linux; kept in
+# refuses a /opt/mojolearn it did not make, and removes its own after). R, C++, MATLAB/Octave and Mojo need none.
+# The toolchains themselves come from tools/ops/adapter_toolchains.sh (apt, go.dev, rustup, julialang, elan, Homebrew's git repository on Linux; kept in
 # AT_TOOLCHAINS); brew's first command downloads Homebrew's own Ruby when it has none. A red language whose
 # log shows a failed download is the network's, not ours: its SUMMARY line names what that unit downloads; run it again
 # alone (`... install_checks.sh <lang>`).
@@ -192,8 +192,8 @@ unit_python() {
         -u PYTHONPATH "$W/python/venv/bin/python" -I "$TREE/python_capi/install_check/install_check.py"
 }
 unit_go() {
-    from "mojolearn.org/go/mojolearn as go get fetches it (GOPROXY=file:// made of the commit's go/mojolearn, no" \
-        "replace, offline), the release's native archive unpacked into $GO_DEFAULT_DIR, no MOJOLEARN_* or CGO_* variable"
+    from "mojolearn.org/go/mojolearn fetched by version from a GOPROXY=file:// zip of the commit (no replace), the" \
+        "native archive in $GO_DEFAULT_DIR, no variable set"
     need go cc git tar || return 1
     local mod=mojolearn.org/go/mojolearn proxy="$W/go/proxy" app="$W/go/app" ver gv brewed rc
     local mark="$GO_DEFAULT_DIR/.mojolearn-install-check"
