@@ -41,7 +41,7 @@
          "note": "Each step fitted in order on the previous step's transform (ensemble/meta_pipeline_run.mojo `pipe_fit`); y as labels for a classifier final step (encoded once by the core), targets otherwise, absent when no step reads it. Pipeline.fit takes no sample_weight (scikit-learn routes it as stepname__sample_weight)."},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]",
          "note": "The final step's predict on X through the other steps; a classifier pipeline fitted on labels answers labels (the record's classes). Unavailable for a passthrough final (the member's AttributeError)."},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
         {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 1, "size_as": "predict_proba", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]",
          "note": "Query 1 is THE PIPELINE KIND's PIPE_QUERY_LOG_PROBA (ensemble/meta_pipeline_run.mojo): the final step's probabilities, then their natural log in their own dtype."},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},

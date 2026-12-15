@@ -1021,7 +1021,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"}
       ],

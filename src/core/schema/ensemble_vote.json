@@ -55,7 +55,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]",
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]",
          "available_when": {"param": "voting", "not_in": ["hard"]},
          "available_text": "AttributeError: predict_proba is not available when voting='hard'",
          "note": "old door trees_public_meta_door `_voting_predict_proba` (the class's predict_proba is plain, refused at the call under voting='hard')."},
@@ -187,7 +187,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]", "role": "class_codes",
          "note": "The final estimator's codes in its own dtype (int32 or int64); I64 is the wide request, written by the core's one conversion (core/member_host_door.mojo THE CALLER'S OUTPUT DTYPE)."},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,m]",
          "note": "lane p3-e0b: ensemble/ensemble_member.mojo `_transform_meta`: the meta features the final estimator reads (`_stack_meta`, float64, before its float32 rounding), passthrough's X after them."},
@@ -307,7 +307,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
@@ -368,7 +368,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
@@ -454,7 +454,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n,t]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n,t]"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "split_by_attribute": "n_classes_per_output_", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts", "split_by_attribute": "n_classes_per_output_", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
         {"name": "score", "op": "SCORE", "score": "member", "inputs": ["X:F32[n,d]", "y:labels[n,t]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [

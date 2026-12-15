@@ -486,7 +486,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
       ],
       "attributes": [

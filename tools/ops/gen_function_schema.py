@@ -2312,6 +2312,10 @@ def manifest_output(gen, f, o):
     if o.get("entry_omits") is True:
         # lane owed-py: an adapter reads "@present" for it (the entry decides it; the sizing cannot)
         out["entry_omits"] = True
+    if conformance_cases().states_nonfinite(o.get("doc")):
+        # (2026-12-15) the output's doc states it may hold NaN or an infinity: no generated expectation judges it
+        # finite (tools/ops/conformance_cases.py `_output_expect`); manifest only
+        out["nonfinite"] = True
     if "text" in o:
         out["text"] = o["text"]  # lane P3-F9 SN 5: how an adapter decodes a U8 output's bytes ("json")
     for key in ("entry", "list", "sparse", "positions"):

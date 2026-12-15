@@ -37,7 +37,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "x_rank4": true, "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "x_rank4": true, "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "x_rank4": true, "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","x_rank4": true, "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted class labels."},

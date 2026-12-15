@@ -2574,8 +2574,8 @@ def _method_expects(m, call, dims, labels=None, nonfinite=False):
     undecided, numerical kinds). `labels`: the labels its state was fitted on (class codes answer among them).
     `nonfinite`: its estimator's docs state NaN or an infinity (no output judged finite). The properties are the ones
     the schema declares for the kind of output (never read from an estimator's or a method's name): a method
-    "answer_kind" "probabilities" (each row sums to one, every element in [0, 1]); an output role "class_codes"
-    (among the fitted labels) or "cluster_labels" (integers from -1)."""
+    "answer_kind" "probabilities" (each row sums to one, every element in [0, 1]) or "probability_parts" (every
+    element in [0, 1]); an output role "class_codes" (among the fitted labels) or "cluster_labels" (from -1)."""
     output = m.get("output") or {}
     form = output.get("form")
     out, undecided, numeric = [], [], []
@@ -2600,15 +2600,16 @@ def _method_expects(m, call, dims, labels=None, nonfinite=False):
             x["shape"] = shape
         if output.get("dtype") in FINITE_DTYPES and role == "values" and not nonfinite:
             x["finite"] = True
-        probabilities = m.get("answer_kind") == "probabilities"
-        if probabilities:
+        if m.get("answer_kind") == "probabilities":
             x["rows_sum"] = 1.0
             x["tolerance"] = PROBABILITY_ROW_TOLERANCE
             numeric.append("rows_sum")
         if len(x) == 1:
             x["answered"] = True
         out.append(x)
-        if probabilities:
+        if m.get("answer_kind") in ("probabilities", "probability_parts"):
+            # (parts: one per output or label, each summing to one, which the call's answer does not delimit: the
+            # range only)
             out.append({"of": "", "range": [0.0, 1.0]})
             numeric.append("range")
         if role == "class_codes" and labels:

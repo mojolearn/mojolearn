@@ -68,7 +68,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 104, "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "size_as": "predict_proba", "note": "lane lack-b: the member's log-softmax of the decision (cluster/xneighbors_member.mojo NC_PROBA_LOG = MEMBER_BLOCK_FAMILY + 40 = 104: `_nc_proba` reads call.block == NC_PROBA_LOG; the door's family_xn_loc_nc_predict_log_proba, old mojolearn._neighbors_nearest_centroid); euclidean only, refused by the member's request in the door's words otherwise"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: cluster/xneighbors_member.mojo publishes no MEMBER_OP_SCORE (:43, :200): the member computes accuracy over its predict (scikit-learn's ClassifierMixin.score, sample_weight optional) before the C path serves it"}
       ],
@@ -648,7 +648,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self", "note": "the label -1 is an unlabeled row (the estimator's \"unlabeled\": core/member_labels.mojo `member_labels_encode_unlabeled` gives it the code -1 and counts the other classes; the member's schema form LP_UNLABELED_CODES reads it, lane M-XNB). An all-unlabeled y is refused after the run in the door's words: IndexError: list index out of range."},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: cluster/xneighbors_member.mojo publishes no MEMBER_OP_SCORE (:43, :200): the member computes accuracy over its predict (scikit-learn's ClassifierMixin.score, sample_weight optional) before the C path serves it"}
       ],
       "attributes": [
@@ -728,7 +728,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self", "note": "the label -1 is an unlabeled row (the estimator's \"unlabeled\": core/member_labels.mojo `member_labels_encode_unlabeled` gives it the code -1 and counts the other classes; the member's schema form LP_UNLABELED_CODES reads it, lane M-XNB). An all-unlabeled y is refused after the run in the door's words: IndexError: list index out of range."},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities","inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: cluster/xneighbors_member.mojo publishes no MEMBER_OP_SCORE (:43, :200): the member computes accuracy over its predict (scikit-learn's ClassifierMixin.score, sample_weight optional) before the C path serves it"}
       ],
       "attributes": [
