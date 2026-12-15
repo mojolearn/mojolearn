@@ -2747,13 +2747,18 @@ class _State:
         self.construct_arrays = [c for c in construct if c.get("kind") == "array" and c.get("cols")]
         self.verify_call = None  # (the verify form's own call of the tested method, `_verify_state`)
         self.sample_x = None  # (the verify form's own input of rank 3 or more, `_verify_state`)
+        self.recipe_arrays = {}  # (the verify form's own arrays by key, the first call passing each, `_verify_state`)
+        self.gpu_only = False  # (its verify form runs on a GPU column only, `_verify_state`)
 
 
 class _World:
     """What every case of one generation reads: the manifest, the E records and fixtures, the listed examples."""
 
-    def __init__(self, man, e_records, fixtures, listed):
+    def __init__(self, man, e_records, fixtures, listed, v_lanes=None):
         self.man, self.e_records, self.fixtures = man, e_records, fixtures
+        # (the core verify's own estimator lanes, core/schema/verify_lanes.json and verify_lanes.d: {class: [resolved
+        # verify forms]}, `_verify_lane_state`)
+        self.v_lanes = v_lanes or {}
         self.examples = listed.get("examples", {})
         self.recipe = listed.get("recipe", {})
         self.refused = listed.get("refused", {})
@@ -2998,7 +3003,7 @@ def _method_call(world, state, m, calls, given=None):
         elif _takes_state(p):
             values.append(_made_state(world, p, calls, op))
         elif p.get("reading") == "tensor" or p.get("type") == "tensor":
-            values.append(_session_tensor(world, state, name, calls, op))
+            values.append(_session_tensor(world, state, name, calls, op, p))
         else:
             v = _synth_value(p)
             if v is None and _first_kind(p.get("value")) in ("array", "list"):
@@ -3118,11 +3123,19 @@ INDEX_TENSORS = ("ids", "index", "indices", "lengths", "input_lengths", "target_
 CLASS_ID_OPS = ("nll_loss", "cross_entropy", "ctc_loss")
 
 
-def _session_tensor(world, state, name, calls, op):
+def _takes_tensor_list(p):
+    """Does session op param `p` take a LIST of tensor ids that a single id does not stand for (a list param without
+    "scalar_as_list": stack's tensors, einsum's operands)? Its `from` value is then of kind "tensors"
+    (MOJOLEARN_VALUE_TENSORS); 2026-12-15: an int was refused "object of type 'int' has no len()"."""
+    return _first_kind(p.get("value")) == "tensors" or bool(p.get("list") and not p.get("scalar_as_list"))
+
+
+def _session_tensor(world, state, name, calls, op, p=None):
     """A required tensor param of a session op (reading "tensor"): a tensor the case makes first on the same session
     (`Session.tensor` of a 2 x 3 array: floats in (0, 1), or 0 / 1 integers for an index tensor), passed as its
-    handle (`from` its answer). w313: the int 2 synthesized before named no live tensor ("handle 2 is not a live
-    tensor of this session", ~200 Session cases). _NoCase "state" when the state is no session."""
+    handle (`from` its answer; a list of one for a param taking a list, `_takes_tensor_list`). w313: the int 2
+    synthesized before named no live tensor ("handle 2 is not a live tensor of this session", ~200 Session cases).
+    _NoCase "state" when the state is no session."""
     if _Manifest.method(state.entry, "tensor") is None:
         raise _NoCase("state", "%s's required %s is a tensor of a session another call makes" % (op, name))
     t = world.fresh("t")
@@ -3132,7 +3145,7 @@ def _session_tensor(world, state, name, calls, op):
     calls.append({"method": "ids" if ints else "tensor", "on": state.name, "values": [], "as": t,
                   "arrays": [{"key": "x", "dtype": "I64" if ints else "F32", "shape": [2, 3],
                               "data": [i % 2 for i in range(6)] if ints else _query_column(6)}]})
-    return {"key": name, "from": "%s.result" % t, "kind": "int"}
+    return {"key": name, "from": "%s.result" % t, "kind": "tensors" if _takes_tensor_list(p or {}) else "int"}
 
 
 def _method_y(state, spec, fixture, rows):
@@ -3444,7 +3457,7 @@ def _verify_calls_m(world, calls, names, classes, lane_name, lane_cls, fixture):
             if set(v) & {"saved", "json_dict"}:
                 raise _NoCase("file", "a verify call's value is a saved model file or an earlier answer's JSON")
             if "ref" in v and v["ref"] in outputs:
-                taking = _first_kind((params.get(v["key"]) or {}).get("value")) == "tensors"
+                taking = _takes_tensor_list(params.get(v["key"]) or {})
                 values.append({"key": v["key"], "from": "%s.%s" % outputs[v["ref"]],
                                "kind": "tensors" if taking else "int"})
             elif "ref" in v:
@@ -3647,8 +3660,15 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
             calls += before
     name = world.fresh("s")
     calls.append({"make": {"estimator": lane, "construct": construct}, "as": name})
+    fill_call = None
     if v.get("arrays"):
-        calls.append(_fill_call(world, lane, v["arrays"], name))  # (its weights, right after NEW)
+        fill_call = _fill_call(world, lane, v["arrays"], name)  # (its weights, right after NEW)
+        if not (method is not None and strip_lane and fill_call.get("method") == method):
+            calls.append(fill_call)
+            fill_call = None
+        # (else, 2026-12-15: the tested method IS the fill method, the blocks' load_state_dict: the fill is the case's
+        # own call, the verify form's own weights; the call synthesized after it was refused "in_proj.weight has the
+        # wrong shape", "Mamba2 d_model must be a multiple of 32", "weight dict mismatch")
     fixture_name = v.get("fixture", "shared")
     fixture = world.fixtures.get(fixture_name) or world.fixtures.get("shared") or {}
     lane_state = _State(name, world.man.made_class(lane), world.man.estimator(lane), fixture, fixture_name,
@@ -3658,6 +3678,19 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
         # (the build calls are needed; the other calls only where a state the method needs is made by them: the
         # candidate without them is tried too, `_method_candidates`)
         lane_calls, made = _verify_calls_m(world, v.get("calls"), names, classes, name, lane_state.cls, fixture)
+    # (2026-12-15: the recipe's own arrays on the lane's state, by key, from the first call that passes each (all of
+    # that call's arrays of the key: a variadic block's several): an optimizer's bound params and its step's grads,
+    # which a method that reads the registry takes again (`_method_call`, `_recipe_arrays_of`))
+    recipe_arrays = {}
+    for c in lane_calls:
+        if c.get("on") != name:
+            continue
+        given = {}
+        for a in c.get("arrays") or []:
+            if isinstance(a, dict) and "ref" not in a and isinstance(a.get("key"), str):
+                given.setdefault(a["key"], []).append(a)
+        for key, items in given.items():
+            recipe_arrays.setdefault(key, copy.deepcopy(items))
     verify_call = None
     # (w316: the recipe's own input of rank 3 or more, a layer's (N, C, H, W) or a block's (B, L, d_model): the input
     # every method of the state that reads an x takes, where the fixture's rows or a synthesized block were refused
@@ -3683,6 +3716,19 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
             # (a state another call of the lane makes, a Program Session.capture answers: every call but a closing one)
             while lane_calls and lane_calls[-1].get("method") in CLOSING_METHODS:
                 lane_calls.pop()
+    if verify_call is None and fill_call is not None:
+        verify_call = fill_call  # (the tested method is the fill method: the fill is its call)
+    if not recipe and strip_lane and _records(v.get("construct")) and any(
+            isinstance(x, dict) and x.get("key") in RECORDING_VALUES and _value_truth(x)
+            for c in calls + lane_calls + ([verify_call] if verify_call is not None else [])
+            for x in c.get("values") or []):
+        # (2026-12-15: the calls the case keeps make a tensor with requires_grad=True, which a session refuses outside
+        # a recording, "ops: requires_grad needs a recording session (Session(record=True))": the recipe's record=True
+        # is the calls' own need, not a setting; the case is made on the recipe's model, `_method_candidates`)
+        err = _NoCase("other", "%s's verify calls make a tensor with requires_grad=True, which a session refuses "
+                               "outside a recording (Session(record=True))" % e["name"])
+        err.recipe = True
+        raise err
     if v.get("calls_first"):
         # (the calls build the state before its fit: Sequential's layer methods and compile; a builder method's
         # case is the build up to its own first call, else the build less its last call, no fit)
@@ -3720,11 +3766,59 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
         found.fixture = world.fixtures.get("shared")
     found.verify_call = verify_call if found is lane_state else None
     found.sample_x = sample_x if found is lane_state else None
+    found.recipe_arrays = recipe_arrays if found is lane_state else {}
+    found.gpu_only = bool(v.get("gpu_only"))
     return {}, calls, found, kept
 
 
 #: the calls that end a state (a verify form's last calls, dropped before a method that is not among them)
 CLOSING_METHODS = ("close", "free", "leave", "shutdown", "reset_state")
+#: a call value that needs a recording session (Session(record=True)): `_verify_state`
+RECORDING_VALUES = ("requires_grad",)
+
+
+def _records(construct):
+    """Does a verify form's construction (construct values) make a recording session (record=True)?"""
+    return any(isinstance(c, dict) and c.get("param") == "record" and c.get("value") is True for c in construct or [])
+
+
+def _lane_call_at(v, method):
+    """The index of the first call of `method` on the lane's own state among verify form `v`'s calls (no "on", -1 or
+    "lane"; never a make, a function call or a call on another state), or None."""
+    if not isinstance(v, dict):
+        return None
+    for k, c in enumerate(v.get("calls") or []):
+        if isinstance(c, dict) and c.get("method") == method and "make" not in c and "function" not in c \
+                and c.get("on", -1) in (-1, "lane"):
+            return k
+    return None
+
+
+def _verify_lane_state(world, e, m, builder, recipe):
+    """The state of class `e` for method `m` from a core verify lane of the class that calls `m` (core/schema/
+    verify_lanes.json and verify_lanes.d, `_World.v_lanes`): the lane's calls up to its first call of `m`, which is the
+    case's call (`_verify_state` method=): the verify's own operands of the op, never invented ones. Only for a method
+    the class's own verify form does not call (that form states it); the lanes in order: a lane on every column
+    first, then the fewest calls before the method. _NoCase "no verify form" when no lane calls it."""
+    name = m.get("name")
+    if _lane_call_at((world.e_records.get(e["name"]) or {}).get("verify"), name) is not None:
+        raise _NoCase("other", "no verify form")
+    found = []
+    for k, v in enumerate(world.v_lanes.get(e["name"]) or []):
+        at = _lane_call_at(v, name)
+        if at is not None:
+            found.append((bool(v.get("gpu_only")), at, k, v))
+    if not found:
+        raise _NoCase("other", "no verify form")
+    errors = []
+    for _gpu, at, _k, v in sorted(found, key=lambda x: x[:3]):
+        cut = dict(v, calls=copy.deepcopy(v["calls"][:at + 1]))
+        try:
+            return _verify_state(world, e, {"verify": cut}, builder, True, recipe, name)
+        except _NoCase as err:
+            errors.append(err)
+    # (a lane whose calls need the recipe's recording first, so that the recipe's pass makes the case)
+    raise next((x for x in errors if getattr(x, "recipe", False)), errors[0])
 
 
 def _verify_refs_construct(refs, names):
@@ -3762,12 +3856,22 @@ def _method_candidates(world, e, m, found):
         return [], [_NoCase("processes", "%s.leave leaves the peer group join() entered, which needs a peer group's "
                                          "address (another process)" % e["name"])]
     sources = ((_e_state, "estimator record"),
+               # (2026-12-15: a core verify lane's own calls of the method, for a method the class's verify form does
+               # not call: Session's ops (conv2d's (N, C, H, W) x and weight, pad's counts, an optimizer id made by
+               # Session.optimizer), SGD.step_all_reduce's replica lists, where the operands synthesized from the
+               # schema alone were refused (~110 cases of the third replay))
+               (lambda w, x, r: _verify_lane_state(w, x, m, builder, r), "verify lane"),
                # (w313: the verify form's state with the lane's calls up to the method's own first verify call first,
                # `_verify_state` method=; then without them)
                (lambda w, x, r: _verify_state(w, x, w.e_records.get(x["name"]), builder, True, r, m.get("name")),
                 "verify form"),
                (lambda w, x, r: _verify_state(w, x, w.e_records.get(x["name"]), builder, False, r), "verify form"))
+    lane_recipe = False  # (a verify lane's calls need the recipe's recording: `_verify_state`)
     for recipe, (build, source) in [(r, s) for r in ((True,) if listed_recipe else (False, True)) for s in sources]:
+        if lane_recipe and not recipe and source == "verify form":
+            # (the verify lane's own operands need the recipe's recording session: its case is made in the recipe's
+            # pass, never one of operands synthesized on the default session beside it)
+            continue
         if source == "estimator record" and m.get("name") != "fit" and "%s.fit" % e["name"] in world.refused:
             # (w319: the generic fit is refused by design at the defaults (SplitConformal*'s prefit=True: "call
             # conformalize directly"): the other methods take the verify form's state, not a state behind that fit)
@@ -3802,6 +3906,8 @@ def _method_candidates(world, e, m, found):
             reasons.append(err)
             if not recipe and err.words not in ("no generic case", "no verify form"):
                 why_recipe.append(err.words)
+            if not recipe and source == "verify lane" and getattr(err, "recipe", False):
+                lane_recipe = True
             continue
         except (KeyError, TypeError, ValueError, IndexError, AttributeError) as err:
             # (a recipe of a form this reading does not expect: that candidate is not made, in words; never a raise)
@@ -3813,9 +3919,11 @@ def _method_candidates(world, e, m, found):
         if call.get("on") == "$self":
             call.pop("on")
         raw = dict(base, calls=calls + [call], column="gpu" if (world.e_records.get(e["name"]) or {}).get(
-            "gpu_only") or ((world.e_records.get(e["name"]) or {}).get("verify") or {}).get("gpu_only") else "any")
-        recipe_words = "the schema's conformance construction and generic fit" if source == "estimator record" else \
-            "the schema's conformance_verify makes, construction and fit"
+            "gpu_only") or ((world.e_records.get(e["name"]) or {}).get("verify") or {}).get("gpu_only")
+            or state.gpu_only else "any")
+        recipe_words = {"estimator record": "the schema's conformance construction and generic fit",
+                        "verify lane": "a core verify lane's own calls up to its call of the method"}.get(
+            source, "the schema's conformance_verify makes, construction and fit")
         if kept:
             made = ("made with the recipe's own settings %s kept (%s) and fitted from %s: a default call on a "
                     "recipe-made model" % (", ".join(sorted({str(k) for k in kept})), (why_recipe or ["no default "
@@ -4030,7 +4138,14 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
     found = _member_sources(member_case_docs, man)
     records, names = [], set()
 
-    world = _World(man, e_records, fixtures, listed)
+    v_lanes = {}
+    for lane in member_doc.get("verify_lanes") or []:
+        # (an estimator lane of the core verify's own lanes: its resolved verify form, by the class that builds it; a
+        # FUNCTION lane, "function", is no state's)
+        v = lane.get("verify") if isinstance(lane, dict) and "function" not in lane else None
+        if isinstance(v, dict) and isinstance(v.get("estimator"), str) and isinstance(v.get("calls"), list):
+            v_lanes.setdefault(v["estimator"], []).append(v)
+    world = _World(man, e_records, fixtures, listed, v_lanes)
     # (the operations an existing case already calls at their defaults: the summary's first line, and a listed one of
     # them is a problem)
     before_fns, before_methods = _existing_default_calls(manifest, member_doc, function_doc, member_case_docs, man)
