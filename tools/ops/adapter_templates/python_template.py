@@ -3405,6 +3405,7 @@ def verify_lines(verify, top_level):
         raise ValueError("a function def named %s collides with the generated verify()" % clash)
     outcomes = {code: word for word, code in verify["outcomes"].items()}
     kinds = {code: word for word, code in verify["kinds"].items()}
+    answers = {code: word for word, code in (verify.get("answers") or {}).items()}
     report = tuple((name, kind) for name, kind in verify["report"])
     coverage = tuple((name, kind) for name, kind in verify["coverage"])
     return ["", "# ---- THE CORE VERIFY (ABI 12; the manifest's \"verify\" tables)", "",
@@ -3414,6 +3415,7 @@ def verify_lines(verify, top_level):
             "_VERIFY_COVERAGE = %r" % (coverage,),
             "_VERIFY_OUTCOMES = %r" % (outcomes,),
             "_VERIFY_KINDS = %r" % (kinds,),
+            "_VERIFY_ANSWERS = %r" % (answers,),
             "_VERIFY_TAMPER = %d" % verify["tamper"], "", "",
             "def _verify_rows(columns, fields, flags):",
             "    n = len(columns[fields[0][0]]) if fields else 0",
@@ -3426,6 +3428,8 @@ def verify_lines(verify, top_level):
             "                value = _VERIFY_OUTCOMES.get(int(value), int(value))",
             "            elif name == \"kind\":",
             "                value = _VERIFY_KINDS.get(int(value), int(value))",
+            "            elif name == \"answer\" and not flags:",
+            "                value = _VERIFY_ANSWERS.get(int(value), int(value))",
             "            elif kind == \"int64\":",
             "                value = bool(int(value)) if flags else int(value)",
             "            else:",
@@ -3451,13 +3455,17 @@ def verify_lines(verify, top_level):
             "    list of dict",
             "        One row per lane: 'lane' (the estimator's class name or the function's path), 'kind' ('estimator' or",
             "        'function'), 'outcome' ('matched', 'differs', 'owed', 'refused', 'not_on_column' or 'unstable'), 'digest' (the",
-            "        digest got), 'expected' (the recorded reference) and 'text' (a refusal's words). Only 'matched' is",
-            "        a pass: an 'owed' lane has no recorded reference yet, so it is not verified.",
+            "        digest got), 'expected' (the recorded reference), 'text' (a refusal's words), 'answer' (the lane's",
+            "        outputs against the expected answer its test states, in the same fit: 'correct', 'wrong', 'none' when",
+            "        it states none, 'unjudged') and 'answer_text' (the first expectation that does not hold). A lane",
+            "        passes when its outcome is 'matched' and its answer is 'correct' or 'none': an 'owed' lane has no",
+            "        recorded reference yet, so it is not verified, and a 'wrong' answer fails whatever the digest says.",
             "",
             "    Examples",
             "    --------",
             "    >>> import mojolearn",
-            "    >>> not_verified = [r for r in mojolearn.verify() if r['outcome'] != 'matched']",
+            "    >>> not_verified = [r for r in mojolearn.verify()",
+            "    ...                 if r['outcome'] != 'matched' or r['answer'] not in ('correct', 'none')]",
             '    """',
             "    lane = _VERIFY_ALL if %s is None else _verify_lane(%s)" % (verify["test"], verify["test"]),
             "    return _verify_rows(_verify_columns(False, _VERIFY_TAMPER if tamper else 0, [n for n, _ in _VERIFY_REPORT],",
