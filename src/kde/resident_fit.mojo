@@ -374,7 +374,7 @@ struct KdeFitRegistry(Defaultable, Movable):
         self.metadata_lock = List[Int64](length=1, fill=0)
 
 
-comptime KDE_FIT_REGISTRY = SharedSlot[KdeFitRegistry, ( "MojolearnKdeResidentFitIdenticalV2" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnKdeResidentFitFastV2" ), 2]
+comptime KDE_FIT_REGISTRY = SharedSlot[KdeFitRegistry, ( "MojolearnKdeResidentFitIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnKdeResidentFitFastV3" ), 3]
 
 
 def kde_fit_prepare(
