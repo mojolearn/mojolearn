@@ -187,7 +187,7 @@ from core.member_abi import (
     MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_IMPORTANCES, MEMBER_CAN_NOTICES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_NOTICES, member_unsupported, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
-    MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM, MEMBER_NONE, member_score_lengths_refusal,
+    MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM, MEMBER_NONE, member_score_lengths_refusal, MEMBER_PROBA_F32_EXACT,
 )
 from xtrees.ops import tree_shape
 from xtrees.glue_calls import xt_forest_auxiliary, xt_apply
@@ -2526,7 +2526,7 @@ def _capabilities(classifier: Bool, importances: Bool, weights: Bool, notices: B
         # A saved model (kinds 2 / 3): predict (and a classifier's predict_proba) over its imported arrays.
         var held = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
         if classifier:
-            held |= MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_CLASSIFIER
+            held |= MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_CLASSIFIER | MEMBER_PROBA_F32_EXACT
         return held
     if notices:
         mask |= MEMBER_CAN_NOTICES
@@ -2535,7 +2535,9 @@ def _capabilities(classifier: Bool, importances: Bool, weights: Bool, notices: B
     if importances:
         mask |= MEMBER_CAN_IMPORTANCES
     if classifier:
-        mask |= MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_SCORE | MEMBER_CAN_CLASSIFIER
+        # MEMBER_PROBA_F32_EXACT: `_predict` / `_multi_predict` vote in float32 and write a float32 dst as those
+        # words (a float64 dst gets them widened), so a composition asks this member for float32
+        mask |= MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_SCORE | MEMBER_CAN_CLASSIFIER | MEMBER_PROBA_F32_EXACT
     return mask
 
 

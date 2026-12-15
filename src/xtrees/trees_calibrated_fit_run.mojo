@@ -107,7 +107,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import (
     member_call_of, member_outputs_of, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_F32, MEMBER_F64,
-    MEMBER_I64, MEMBER_SCOPE_NONE,
+    MEMBER_I64, MEMBER_SCOPE_NONE, MEMBER_PROBA_F32_EXACT,
 )
 from core.member_class_weight import member_cw_subset
 from core.member_notices import member_lacking_warning, MEMBER_LACKING_STRATIFY
@@ -736,6 +736,12 @@ def _cal_member_place(mut run: MemberSetRun, plan: CalFitPlan, f: Int) raises ->
     if dtype != MEMBER_F32 and dtype != MEMBER_F64:
         raise Error("RuntimeError: mojolearn: CalibratedClassifierCV: fold " + String(f) + "'s member answered "
                     + String(cols) + " columns of element type " + String(dtype) + " (member ABI)")
+    if (dtype == MEMBER_F64 and plan.operation == MEMBER_OP_PREDICT_PROBA
+            and run.plans[f].member.can(MEMBER_PROBA_F32_EXACT)):
+        # a member that computes its probabilities in float32 (the forests and trees) is asked for those words:
+        # `member_f32_block` then skips its float64 buffer and narrowing pass, the member its widening pass; the
+        # same values. Two compares per fold, once per fit
+        dtype = MEMBER_F32
     var place = cal_fold_place(plan.k, cal_held_classes(plan, f), plan.operation, cols, plan.ensemble,
                                plan.test_counts[f])
     place.cols = cols
