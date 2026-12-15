@@ -8194,6 +8194,12 @@ def manifest_estimators(estimators):
                     attr[key] = True
             if "ragged_lengths" in a:
                 attr["ragged_lengths"] = True
+            if "when_word" in a:
+                # (2026-12-15) the attribute exists only for some settings (lane AUDIT-RSCE's flavors): manifest only,
+                # so a verify test judges no fitted attribute whose presence a setting decides
+                attr["when_word"] = True
+            if "refuse_unless_zero" in a:
+                attr["refuse_unless_zero"] = True  # (2026-12-15) refused unless a word is 0: its presence is the state's
             # (lane thin7-core: "item_shapes_from" is the core's now, SchemaAttribute.item_shapes_at: no manifest word)
             if "text" in a:
                 attr["text"] = a["text"]  # lm1 G2: a U8 attribute a template decodes ("json")

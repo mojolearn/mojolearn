@@ -1388,7 +1388,7 @@ def _fit_dims(e, src, fx):
 #: RESULT, a state, a container, a text, an adapter's own object)
 _ATTRIBUTE_UNJUDGED = ("when_word", "none", "none_sentinel", "none_negative", "result", "state", "list", "list_of",
                        "c_pending", "self", "python_method", "compose", "container", "shape_by_state", "ragged_lengths",
-                       "text", "class_value", "param")
+                       "text", "class_value", "param", "refuse_unless_zero")
 
 
 def _attribute_expects(lane, src, e, fixtures):
