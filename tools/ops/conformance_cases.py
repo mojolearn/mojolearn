@@ -4608,7 +4608,8 @@ def _own_member_refs(world, e, base, state, m, call, calls):
     """`estimators_ = value` of a bag (python_property_setter "estimators_"): one fitted estimator per member, of the
     member's own kind, as scikit-learn's estimators_ holds n_estimators of them (ensemble/ensemble_member.mojo
     `_set_bag_estimators` refuses another count; `_set_bag_batched` refuses a tree that is not of the bag's base kind
-    in the RF layout, "is not a decision tree of its member's kind (splitter='best')"). The value is the bag's OWN
+    in the RF layout, "is not a decision tree of its member's kind (splitter='best')", or fitted on another feature,
+    class or output count). The value is the bag's OWN
     estimators_ read back (the RESULT's new tree states, taken as states of the case), then the bag is changed by a
     second fit with another seed (`_round_trip_change`: a set_params of random_state, the fit again), and the set gives
     the first fit's trees back: the bag's prediction after the set must be the first fit's, bit for bit, which a set
@@ -4622,8 +4623,10 @@ def _own_member_refs(world, e, base, state, m, call, calls):
     took its trees.
     2026-12-15, job cpc1-0001: the verify lane's three fitted trees (identity.api.BaggingClassifier.set_estimators, its
     estimator a DecisionTreeClassifier(max_depth=2) the default construction drops) given cyclically to the default bag
-    of ten were refused "estimators_[0] is not a decision tree of its member's kind (splitter='best')": the trees of
-    another construction than the default bag's members. The lane's trees no longer referenced are not made. Appends
+    of ten were refused "estimators_[0] is not a decision tree of its member's kind (splitter='best')". Job cpc1-0003
+    refused the bag's own trees the same way: the setter read the layout word from the tree's plan words, which are
+    empty for a state made by name (fixed: it reads the state's construction words). The lane's trees no longer
+    referenced are not made. Appends
     the calls before the set to `calls`, rewrites the call's refs in place, and answers the calls after it ([] for any
     other method)."""
     if m.get("python_property_setter") != "estimators_":
