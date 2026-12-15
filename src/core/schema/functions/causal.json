@@ -200,7 +200,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 8}, "elements": 1, "doc": "The normalized area."}
+        {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 8}, "elements": 1, "doc": "The normalized area; an infinity or NaN when the perfect curve's area equals the baseline's (treated and control response rates equal), as scikit-uplift divides there."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -221,7 +221,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 8}, "elements": 1, "doc": "The normalized area."}
+        {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 8}, "elements": 1, "doc": "The normalized area; an infinity or NaN when the perfect curve's area equals the baseline's (treated and control response rates equal), as scikit-uplift divides there."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     }

@@ -60,8 +60,8 @@
         {"name": "force_finite", "type": "truthy", "default": true, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Replace non-finite results as scikit-learn: a constant feature gives F 0 and p 1, a perfect correlation the largest float32 F and p 0."}
       ],
       "outputs": [
-        {"name": "f_statistic", "kind": "array", "dtype": "F32", "shape": "[d]", "pack": {"address": 2}, "doc": "F-statistic of each feature."},
-        {"name": "p_values", "kind": "array", "dtype": "F32", "shape": "[d]", "pack": {"address": 3}, "doc": "p-value of each F-statistic."}
+        {"name": "f_statistic", "kind": "array", "dtype": "F32", "shape": "[d]", "pack": {"address": 2}, "doc": "F-statistic of each feature; with force_finite=False a constant feature gives NaN and a perfectly correlated one inf, as scikit-learn's."},
+        {"name": "p_values", "kind": "array", "dtype": "F32", "shape": "[d]", "pack": {"address": 3}, "doc": "p-value of each F-statistic; with force_finite=False NaN for a constant feature, as scikit-learn's."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
