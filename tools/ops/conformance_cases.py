@@ -4961,6 +4961,11 @@ def _method_candidates(world, e, m, found):
             out.append(_method_from_member(world, e, m, one))
         except _NoCase as err:
             reasons.append(err)
+    # (2026-12-15 audit: a candidate every column replays comes before a GPU-only one, whatever its source; the source
+    # order holds otherwise. Once inout verify calls were stated, AdamW.params_to_host took the GPU-only lane
+    # identity.optim-io-capability.gpu-round-trip ahead of its every-column verify form, and the CPU column lost the
+    # case it had passed (SGD's params_to_device / params_to_host had the same form already; Adam's run everywhere))
+    out.sort(key=lambda c: (c[0] or {}).get("column") == "gpu")
     return out, [r for r in reasons if r.words not in ("no generic case", "no verify form")]
 
 
