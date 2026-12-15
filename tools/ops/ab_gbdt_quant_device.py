@@ -4,6 +4,17 @@
 """tools/ops/ab_gbdt_quant_device.py -- THE NVIDIA L40S A/B OF `-D MOJOLEARN_GBDT_QUANT_DEVICE` (lane w100-gbdt-ab,
 2026-12-14), the driver of tools/ops/ab_gbdt_quant_device_job.sh. Test tooling only, never product execution.
 
+DECIDED 2026-12-15: PROMOTED. Jobs nvc1-0001..0003 on one NVIDIA L40S host (32cf01adaae2, source bfe054a002 with this
+tooling; tags nvc-w100-gbdt-ab-20261215T022804Z-e5c607, nvc-w100-gbdt-ab-20261215T034117Z-7ad301,
+nvc-w100-gbdt-ab-20261215T035116Z-b0d57f): 14 cases, geometric mean ratio 0.8751, mean noise floor 0.1529 (a noisy
+host), slower covtype2 gbc_plain 1.098 and taxicat gb_cat 1.010, same bits, quality equal; the GPU-path rule decided
+the tie. The device quantizer is the default on every GPU image; `-D MOJOLEARN_GBDT_QUANT_DEVICE_OFF` keeps the staged
+path; the record is docs/apple-fast/EXPERIMENTS.md row `MOJOLEARN_GBDT_QUANT_DEVICE` (and its `_OFF` row) and the
+comment beside the switch in src/gbdt/gpu_data/sym_feat_switches.mojo. This file is kept as the record of how the
+measurement was made. On a tree after the promotion, `-D MOJOLEARN_GBDT_QUANT_DEVICE` is refused
+(src/core/experiment_guards_trees.mojo): a new run of the owed covtype2 follow-up (that EXPERIMENTS row) builds arm A
+as the default library and arm B with `-D MOJOLEARN_GBDT_QUANT_DEVICE_OFF`, which this file and the job do not do yet.
+
     <gbmbench python> tools/ops/ab_gbdt_quant_device.py plan [--grid lean|full]
     <gbmbench python> tools/ops/ab_gbdt_quant_device.py run --run B1|A|B2 --dataset DS --out DIR [--grid lean|full]
                                                              [--cases a,b]

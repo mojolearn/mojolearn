@@ -4,6 +4,11 @@
 # 2026-12-14; Andrew: "run the A/B NOW on NVIDIA and do what is best"). docs/apple-fast/EXPERIMENTS.md row
 # MOJOLEARN_GBDT_QUANT_DEVICE (pending since df186b87a8 made the device quantizer opt-in again). The driver and every
 # case, dataset, parameter and verdict rule: tools/ops/ab_gbdt_quant_device.py (its docstring).
+# DECIDED 2026-12-15: PROMOTED (jobs nvc1-0001..0003, one L40S host 32cf01adaae2, source bfe054a002; geometric mean
+# ratio 0.8751 over 14 cases, mean noise floor 0.1529 on a noisy host; slower covtype2 gbc_plain 1.098 and taxicat
+# gb_cat 1.010; same bits). The record: docs/apple-fast/EXPERIMENTS.md row MOJOLEARN_GBDT_QUANT_DEVICE. Kept as the
+# record of how the measurement was made; on a tree after the promotion -D MOJOLEARN_GBDT_QUANT_DEVICE is refused, so
+# this job's arm A build fails there until its arms are swapped (A = default, B = -D MOJOLEARN_GBDT_QUANT_DEVICE_OFF).
 # job-preflight: the GPU is an L40S, pixi is on the box, the datasets are staged, the disk holds the arms
 #
 #   tools/nvidia_central.sh sync   w100-gbdt-ab ~/mojolearn-wt/w100-gbdt-ab
