@@ -14,9 +14,16 @@ same output digests on fixed inputs on every column. For each, on the linked col
   THE RUN: import_model(file) (with the table's `shapes` where it gives them: ResNet-50's data 1 x 3 x 224 x 224),
     numeric_mode identical, run on the fixed input of the table (tests/custom_models/inputs/: image_mnist,
     image_imagenet, token_ids_32, raw little-endian words); the first output's SHA-256
-  THE SAME BITS ON EVERY COLUMN: each output digest equals the CPU column's recorded reference
+  THE SAVE (the old tool's case "save": cases.json `pretrained_resnet18`, `"save": true`): the imported program saved with
+    its sidecar (Program.save(path, verify=True)), the core's verify_model run on the saved file against that sidecar:
+    the comparison must be MATCH, and its output digest is the `<id>.sidecar_output` digest. With the reference below
+    (the same output digest on every column) this stands for the old peer case "saved on one column, reloaded on
+    another" (cases.json claim saved_nvidia_reloads_apple), which needed two machines in one run
+  THE SAME BITS ON EVERY COLUMN: each digest equals the CPU column's recorded reference
     (tests/native/fixtures/release_references/pretrained.tsv; tests/native/release_common.mojo THE RECORDED REFERENCE),
-    the old compare's rule (two digests among the columns' cells was a failure)
+    the old compare's rule (two digests among the columns' cells was a failure). A same-bits reference, not
+    correctness evidence. The old tool kept no outside answer for these networks (it compared the columns with each
+    other, never with the original framework's output), so none is compared here either
 
 The models run one after another, each freed before the next: the largest (SmolLM2-135M) took 2.5 GB of device memory
 in the 0.8.54 record and the old table's estimate is 4,000 MB of host memory (cases.json mem_mb); the check's estimate is
@@ -25,9 +32,10 @@ that one model's, about 4 GB. Running them side by side would add their memory f
 from std.os import getenv
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import Kw, Failures
-from native.parity_c_common import Block
-from native.parity_c_common2 import fn_state, prog_run, prog_out, free_all
-from native.parity_a_files import read_bytes
+from native.parity_b_common import texts_of
+from native.parity_c_common import Block, kw_text
+from native.parity_c_common2 import fn_state, fn_fields, prog_run, prog_out, prog_save, free_all
+from native.parity_a_files import read_bytes, scratch_dir, drop_dir
 from native.release_common import read_text, require_file, digest_bytes, Digests, compare_with_reference
 from mojo_api.capi_extern import MEMBER_F32, MEMBER_I64
 
@@ -130,9 +138,51 @@ def _input_block(c: PretrainedCase) raises -> Block:
     return block^
 
 
+def _saves(text: String, id: String) -> Bool:
+    """True when the case `pretrained_<id>` of cases.json carries `"save": true` (on its one line)."""
+    var at = text.find("\"id\": \"pretrained_" + id + "\"")
+    if at < 0:
+        return False
+    var end = text.find("\n", at)
+    if end < 0:
+        end = text.byte_length()
+    return String(text[byte=at:end]).find("\"save\": true") >= 0
+
+
+def _saved_and_verified(program: Int, id: String, mut got: Digests) raises:
+    """THE SAVE (module note): the imported program saved with its sidecar, verify_model run on the file; the
+    comparison must be MATCH and its first output digest goes into `got` as `<id>.sidecar_output`."""
+    var directory = scratch_dir(String("release-pretrained-") + id)
+    try:
+        var path = directory + "/" + id + ".program"
+        prog_save(program, path, True)
+        require_file(path + ".verify.json")  # the sidecar the save writes beside the file
+        var fields = fn_fields(String("verify_model"), kw_text(String("path"), path))
+        require(len(fields) > 0, id + ": verify_model answered nothing")
+        var texts = texts_of(fields[0])
+        require(len(texts) > 0, id + ": verify_model answered no text")
+        var report = texts[0].copy()
+        var at = report.find("\"comparison\":")
+        require(at >= 0, id + ": verify_model compared nothing (no sidecar read beside " + path + ")")
+        var v = report.find("\"verdict\":", at)
+        require(v >= 0, id + ": verify_model's comparison holds no verdict")
+        var verdict = String(report[byte=v + 10:min(v + 20, report.byte_length())])
+        require(verdict.startswith("\"MATCH\""), id + ": the saved program's replay against its own sidecar is "
+                + verdict + " (verify_model)")
+        var d = report.find("\"digest\":\"", at)
+        require(d >= 0, id + ": verify_model's comparison holds no output digest")
+        var end = report.find("\"", d + 10)
+        require(end > d + 10, id + ": verify_model's output digest is not closed")
+        got.put(id + ".sidecar_output", String(report[byte=d + 10:end]))
+        print("release pretrained " + id + ": saved, verify_model MATCH against its sidecar")
+    finally:
+        drop_dir(directory)
+
+
 def check_pretrained_model(id: String, mut got: Digests) raises:
-    """One network (module note THE FILE, THE RUN): its output digest into `got` as `<id>.output0`."""
-    var c = PretrainedCase(read_text(String(PRETRAINED_CASES)), id)
+    """One network (module note THE FILE, THE RUN, THE SAVE): its output digest into `got` as `<id>.output0`."""
+    var text = read_text(String(PRETRAINED_CASES))
+    var c = PretrainedCase(text, id)
     require(c.sha256.byte_length() == 64, id + ": the prepared file's SHA-256 is not pinned in " + String(PRETRAINED_CASES)
             + " (null): prepare it with tests/custom_models/export_pretrained.py from the pinned sources, pin it, and put "
             + "it in the dataset store")
@@ -159,6 +209,8 @@ def check_pretrained_model(id: String, mut got: Digests) raises:
         require(len(output) > 0, id + ": the imported network answered an empty output")
         got.put(id + ".output0", digest_bytes(output))
         print("release pretrained " + id + ": " + String(len(output)) + " output bytes, prepared file " + c.sha256)
+        if _saves(text, id):
+            _saved_and_verified(program, id, got)
     finally:
         free_all(held)
 

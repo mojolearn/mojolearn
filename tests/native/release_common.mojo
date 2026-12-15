@@ -15,6 +15,12 @@ reference file, recorded once from the CPU column and kept in the repository bes
   `REFERENCE\t<case>\t<sha256>` so the lines also reach the job's log. The orchestrator commits the file; the next run
   compares against it. Bits may change between versions: a reference is recorded again at a release whose code changed
   the bits, on the CPU column first, never from a GPU column to make it pass.
+- WHAT IT IS (`reference_kind`, said in every recorded file and every comparison's log line): a same-bits reference,
+  recorded from Mojolearn's own run on the CPU column, so it shows that every column gives the CPU column's bits; it is
+  not correctness evidence (AGENTS.md part 2: fresh reference hashes are not independent correctness evidence). The
+  correctness of these runs rests elsewhere: the byte LM's continuation and comparator control
+  (release_byte_lm.mojo), the saved network's own replay against its sidecar (release_pretrained.mojo), the tree models
+  against their libraries' own margins (release_tree_import.mojo, an outside source).
 """
 from std.os import getenv
 from std.os.path import exists
@@ -25,6 +31,10 @@ from mojo_api.capi_pack import core_column
 
 comptime RELEASE_REFERENCES = "tests/native/fixtures/release_references"
 comptime RELEASE_RECORD_ENV = "MOJOLEARN_RELEASE_RECORD"
+#: what a recorded reference is, in the words every comparison and every recorded file carries (module note)
+def reference_kind() -> String:
+    return (String("a same-bits reference recorded from Mojolearn's own CPU column: it shows the same bits on every ")
+            + "column, it is not evidence that the answer is correct")
 
 
 def require_file(path: String) raises:
@@ -94,7 +104,7 @@ def compare_with_reference(name: String, got: Digests, about: String) raises:
     if String(getenv(RELEASE_RECORD_ENV)) == "1":
         require(column_is_cpu(), "the reference of " + name + " is recorded on the CPU column only, not on the "
                 + column_name() + " column (" + String(RELEASE_RECORD_ENV) + "=1)")
-        var text = String("# ") + about + "\n"
+        var text = String("# ") + about + "\n# " + reference_kind() + "\n"
         text += "# recorded on the CPU column by " + String(RELEASE_RECORD_ENV) + "=1 (tests/native/release_common.mojo)\n"
         for i in range(len(got.names)):  # small-loop(a check's digests: a few hundred at most)
             text += got.names[i] + "\t" + got.values[i] + "\n"
@@ -135,4 +145,4 @@ def compare_with_reference(name: String, got: Digests, about: String) raises:
         problem += String(RELEASE_RECORD_ENV) + "=1, then commit the file)"
     require(problem.byte_length() == 0, name + ": " + problem)
     print("release reference " + path + ": " + String(len(got.names)) + " digests equal on the " + column_name()
-          + " column")
+          + " column (" + reference_kind() + ")")
