@@ -379,7 +379,8 @@ function _load_error(why::AbstractString)
 end
 
 # RTLD_NOW | RTLD_LOCAL: the flags the known-good loaders use for the same libraries (R's dyn.load of the package's
-# shared object, local = TRUE, now = TRUE, r/mojolearn/src/Makevars.in; CPython's extension import). Not GLOBAL: the
+# shared object and of the core library, local = TRUE, now = TRUE, r/mojolearn/R/library.R; CPython's extension
+# import). Not GLOBAL: the
 # core's symbols are reached only through dlsym on its own handle, and a global Mojo runtime could interpose symbols
 # into libraries Julia loads later. Not Julia's default RTLD_DEEPBIND either (R and the C smoke bind normally).
 function _dlopen(path::AbstractString)

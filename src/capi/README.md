@@ -50,8 +50,9 @@ mechanism:
 
 A library serves its own column only: every member it makes runs there (a state is used with the library that made
 it). How an adapter finds the right one: it loads the library of the column and mode it wants and checks it with
-`mojolearn_core_column` (device, vendor, mode). C links or `dlopen`s the file; R picks it at install
-(`MOJOLEARN_LIB_NAME`, r/mojolearn/configure; `mojolearn_column()` answers); the Mojo API is compiled into the program
+`mojolearn_core_column` (device, vendor, mode). C links or `dlopen`s the file; R opens it at load
+(`MOJOLEARN_LIB_NAME`, else the selector's choice: r/mojolearn/R/library.R; `mojolearn_column()` answers); the Mojo
+API is compiled into the program
 with the column's defines. For `device='cpu'` beside a GPU, or both modes, an adapter loads both libraries (they share
 the core's named process slots, so one process holds them). `device=None` (`MOJOLEARN_DEVICE_DEFAULT`) is the
 library's column; `numeric_mode=None` its mode; `fast` asked of an identical library runs its identical kernels on
