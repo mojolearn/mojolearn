@@ -2112,7 +2112,18 @@ def method_call_expects(e, m, call, labels=None):
         # read WRONG "has dtype N" at the first strict verify. Its shape, finiteness and properties stay judged)
         expects = [x if set(x) - {"of", "dtype"} else dict(x, answered=True)
                    for x in ({k: v for k, v in x.items() if k != "dtype"} for x in expects)]
+    if (m.get("output") or {}).get("form") == "rows" and any(m.get(k) for k in X_TERMS):
+        # (w315: an answer laid out in X's terms, its leading axes then one field's extents (x_field_axes: the
+        # spherical transforms answer (n, nlat, nlon), rank 3 or 4, where "F32[n,c]" says rank 2), X's shape
+        # (x_lead_rows, x_any_rank) or X's rank (x_vector_*): the declared rows x cols is no statement of its shape)
+        expects = [x if set(x) - {"of", "shape"} else dict(x, answered=True)
+                   for x in ({k: v for k, v in x.items() if not (k == "shape" and x.get("of") == "")} for x in expects)]
     return expects, undecided, numeric
+
+
+#: the method marks of an answer laid out in X's terms (core/member_schema_types.mojo METHOD_X_FIELD*, capi
+#: `_x_answer_result`)
+X_TERMS = ("x_field_axes", "x_lead_rows", "x_any_rank", "x_vector_row", "x_vector_column")
 
 
 def answers_members(e):
