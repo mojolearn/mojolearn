@@ -141,7 +141,7 @@ from core.member_present import member_present_keeps_label_dtype  # lane doors-d
 from core.member_present import member_present_text_form  # lane w14-core item 1: the labels' TEXT form
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.member_schema_types import method_x_field_axes, PRESENT_WORD_FIELD_SHIFT  # lane fix-round2b: field form
-from core.result_store import ResultArray, result_zero_width
+from core.result_store import ResultArray, result_zero_width, result_shaped
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) output
 # lane adapters-thin (row 1, THE LIST FORM): the counts attribute read by the core (was every adapter's read after the call)
 from core.member_abi import MEMBER_OP_PREDICT_PROBA
@@ -250,7 +250,7 @@ from core.member_schema_types import (
     SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_SPEC, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
     SCHEMA_DTYPE_TEXT, SchemaAttribute, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_SPLITTER,
     SCHEMA_INPUT_Y_RAW, SchemaMethod, SCHEMA_STAGE_UNFITTED_CALL, SCHEMA_SIZE_SQUARE, SCHEMA_SPARSE_OUTPUT_CSR,
-    SCHEMA_SHAPE_FORM_VECTOR, SCHEMA_SIZE_UNKNOWN,
+    SCHEMA_SHAPE_FORM_VECTOR, SCHEMA_SIZE_UNKNOWN, SCHEMA_SHAPE_FORM_X3,
     SCHEMA_INPUT_X,  # lane doors-meta P5: a plain method's optional X (`_x_optional`)
 )
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words, class_weight_text_key
@@ -3648,6 +3648,14 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         kept.append(member_result_text_labels(name0^, record.labels, Int(first.unsafe_ptr()), MEMBER_I32, rows, cols,
                                               member_present_text_form(record)))
         _ = len(first)  # read through its address above
+    elif method.shape_form == SCHEMA_SHAPE_FORM_X3 and call.x.steps > 0 and cols % call.x.steps == 0 and (
+            method.field_block < 0):
+        # an "[n,t,f]" output of a rank-3 X (the neural blocks' forward / step / decode) keeps its three extents
+        # (rows, X's steps, cols / steps), the presented form a dst caller gets (core/member_present.mojo
+        # `member_present_rank_words`); it was kept rows x cols, rank 2, so a RESULT caller got (2, 48) for (2, 6, 8).
+        # The bytes are the same row-major words. One compare for every other call
+        var shape3: List[Int] = [rows, call.x.steps, cols // call.x.steps]
+        kept.append(result_shaped(name0^, dtype, shape3, first^))
     elif cols == 1 and (rank0 == 1 or ask.dst.steps == -1):
         kept.append(ResultArray(name0^, dtype, 1, rows, 0, first^))
     else:
