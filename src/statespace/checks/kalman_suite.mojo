@@ -20,6 +20,11 @@ derived here, run on the host column (statespace/host.mojo); no external oracle.
 8. The structural model: the exact diffuse log-likelihood of a local level model equals the covariance filter's
    started from the first observation (x = y_0, P = s2_irregular + s2_level for the next step) over the rest; a
    fit improves on its start; each series of a batch fit writes the words of the same series fitted alone.
+9. The structural fit's one-step-ahead predictions (request word out_pred), on the local level series of the
+   verify test identity.fn-statespace-uc.predict: step 0 is the approximate diffuse prior's mean through the
+   observation (0 exactly); step 1 is the first observation filtered under the prior variance 1e6 x the scale,
+   y_0 P0 / (P0 + s2_irregular), y_0 within 1e-5 for any fitted variance; every later step is a convex combination
+   of 0 and the observations before it (the local level's gain lies in [0, 1]), so it lies within their range.
 Serial by nature: each case is a few small filters; the host column splits a batch across the cores itself.
 """
 from std.math import sqrt, log
@@ -361,6 +366,35 @@ def check_uc_fit() raises:
     require(batch.ll[k] >= short.ll[k], "200 iterations must not end below 1 iteration")
 
 
+def check_uc_predictions() raises:
+    """Module docstring 9: the predictions the fit body writes beside the smoothed states, at the body itself (the
+    host column), so a wrong in-sample predict is placed on either side of the member's request words."""
+    var y: List[Float32] = [-0.25, -0.40625, -0.46875, -0.4375, -0.3125, -0.09375, -0.3125, -0.4375, -0.46875,
+                            -0.40625, -0.25, 0.0, -0.1875, -0.28125, -0.28125, -0.1875, 0.0, -0.25, -0.40625,
+                            -0.46875]
+    var nt = len(y)
+    var flags = SS_UC_LEVEL | SS_UC_STOCH_LEVEL | SS_UC_IRREGULAR
+    var c = Case(1, nt, uc_states(flags, 0), 1)
+    for t in range(nt):
+        c.x[t] = y[t]
+    var k = uc_params(flags, 0)
+    c.ll = zeros(k + UC_EXTRA)
+    var pred = List[Float32](length=nt, fill=Float32(-7.0))  # a word no prediction of this series takes
+    var r = uc_request(c, flags, 0, 40)
+    r.out_pred = Int(pred.unsafe_ptr())
+    ss_run_host(r)
+    require(c.ll[0] > Float32(0.0) and c.ll[1] > Float32(0.0), "the local level fit's two variances are positive")
+    require(pred[0] == Float32(0.0), "prediction 0 is the prior mean 0: got " + String(pred[0]))
+    _close(Float64(pred[1]), Float64(y[0]), 1.0e-5, "prediction 1 (the first observation through the diffuse prior)")
+    var lo = Float32(0.0)
+    var hi = Float32(0.0)
+    for t in range(1, nt):
+        lo = min(lo, y[t - 1])
+        hi = max(hi, y[t - 1])
+        require(pred[t] >= lo - Float32(1.0e-5) and pred[t] <= hi + Float32(1.0e-5),
+                "prediction " + String(t) + " = " + String(pred[t]) + " lies outside the observations before it")
+
+
 def run_checks() raises:
     check_static_posterior()
     check_missing_step()
@@ -373,3 +407,4 @@ def run_checks() raises:
     check_pinned_order_and_atan()
     check_uc_local_level_likelihood()
     check_uc_fit()
+    check_uc_predictions()
