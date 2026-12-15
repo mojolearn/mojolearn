@@ -11,9 +11,10 @@
 //  2. /opt/mojolearn: the release's native archive (mojolearn-<version>-<platform>.tar.gz) unpacked there with its top
 //     directory stripped (include/ and lib/ directly under /opt/mojolearn);
 //
-// and links the CPU library, mojolearn_core. Each directory is also written into the program as an rpath, so the
-// program finds the library at run time with no DYLD_LIBRARY_PATH or LD_LIBRARY_PATH; the library finds the runtime
-// libraries beside it by itself (RUNPATH $ORIGIN on Linux, LC_RPATH @loader_path on macOS: tools/ops/capi_wheel.py
+// and links the CPU library, mojolearn_core (cgo runs no program, so the GPU library choice, lib/mojolearn_select,
+// is made by mojolearn_env.sh, below, with no variable needed). Each directory is also written into the program as
+// an rpath, so the program finds the library at run time with no DYLD_LIBRARY_PATH or LD_LIBRARY_PATH; the library
+// finds the runtime libraries beside it by itself (RUNPATH $ORIGIN on Linux, LC_RPATH @loader_path on macOS: tools/ops/capi_wheel.py
 // relocate).
 //
 // THE EXPLICIT OVERRIDE comes first, for development builds, a Homebrew at another prefix, an archive unpacked

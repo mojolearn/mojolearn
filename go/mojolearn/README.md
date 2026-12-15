@@ -137,23 +137,29 @@ they are written as `DT_RPATH` (`--disable-new-dtags`), which also serves a buil
 the default `DT_RUNPATH` serves only the program's (the archive's and the formula's libraries find theirs beside
 them). No header is copied into the package: `#include "mojolearn_core.h"` is found through the flags.
 
-A GPU library. The program links ONE core library, chosen when it is built; with nothing set that is the CPU
-library. For a GPU, name its library in `MOJOLEARN_LIB_NAME` before sourcing `mojolearn_env.sh`; the program then
-runs every model on that GPU in that numeric mode (`mojolearn.Column()` says which). On Linux, unpack the release's
-NVIDIA archive (`mojolearn-nvidia-<version>-<platform>.tar.gz`: `mojolearn_core_sm_89_<mode>` for compute
-capability 8.9, `mojolearn_core_sm_80_<mode>` for 8.0 and newer) or AMD archive (`mojolearn_core_gfx942_<mode>`) into
-the same directory as the core one, with the same `--strip-components=1`; `lib/columns.json` lists the libraries
-there. For example, with both in `$HOME/mojolearn`:
+A GPU library. The program links ONE core library, chosen when it is built, on the machine that builds it, and runs
+every model on that library's column wherever it is copied (`mojolearn.Column()` says which). `mojolearn_env.sh`
+chooses it by running the library choice program the archive and the formula keep beside the libraries
+(`lib/mojolearn_select`, the rule every adapter uses): the `identical` library of the GPU present on the building
+machine when that library is installed, else the CPU library. On Linux, unpack the release's NVIDIA archive
+(`mojolearn-nvidia-<version>-<platform>.tar.gz`: `mojolearn_core_sm_89_<mode>` for compute capability 8.9,
+`mojolearn_core_sm_80_<mode>` for 8.0 and newer) or AMD archive (`mojolearn_core_gfx942_<mode>`) into the same
+directory as the core one, with the same `--strip-components=1`; nothing else is set. For example, with both in
+`$HOME/mojolearn`:
 
 ```
-export MOJOLEARN_LIB_DIR="$HOME/mojolearn/lib" MOJOLEARN_LIB_NAME=mojolearn_core_sm_89_identical
-. "$(go env GOMODCACHE)/mojolearn.org/go/mojolearn@<version>/mojolearn_env.sh"
+export MOJOLEARN_LIB_DIR="$HOME/mojolearn/lib"
+. "$(go env GOMODCACHE)/mojolearn.org/go/mojolearn@<version>/mojolearn_env.sh"   # picks the GPU's library
 go build ./...
 ```
 
-The macOS archive and the Homebrew formula hold the Metal libraries beside the CPU one
-(`MOJOLEARN_LIB_NAME=mojolearn_core_metal_identical`). From a checkout, build the library first
-(`pixi run capi-build --target sm_89 --mode identical`, or `--target metal` on macOS).
+A program built on a machine with no GPU links the CPU library. `MOJOLEARN_LIB_NAME` names another library and wins
+(`mojolearn_core_sm_89_fast`, `mojolearn_core` for the CPU), and `MOJOLEARN_NUMERIC_MODE=fast` asks for the present
+GPU's `fast` library. The macOS archive and the Homebrew formula hold the Metal libraries beside the CPU one, so on a
+Mac the environment script picks `mojolearn_core_metal_identical`. A plain `go build` with nothing sourced (the
+Homebrew formula or `/opt/mojolearn` found by the package itself) always links the CPU library: cgo cannot run a
+program at build time. From a checkout, build the library first (`pixi run capi-build --target sm_89 --mode
+identical`, or `--target metal` on macOS).
 
 The estimator types, options, methods, accessors, functions and constants are generated
 (`estimators_generated.go`, `functions_generated.go`, `constants_generated.go`) from the core's description of
