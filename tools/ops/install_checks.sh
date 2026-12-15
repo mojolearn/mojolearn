@@ -80,7 +80,8 @@
 # directory, log and exit word), run side by side, as many at once as the allocation has cores (at most ten); inside a unit the
 # builds use every core (cargo's and Lake's defaults, `cmake --build -j <cores>`, go's, `mojo build -j <cores>` on
 # Linux; on the laptop `mojo build -j 1`, its one-compiler-worker rule). Busy cores of total are sampled into busy_cores.txt. Exit status: 0 when
-# every language run here passed (a unit not on this machine, brew off the Mac, is neither), 1 when one did not, 2 when the inputs are not there (SUMMARY.md then says why).
+# every language run here passed (a unit not on this machine, brew off the Mac, is neither), 1 when one did not, 2
+# when the inputs are not there (SUMMARY.md then says why).
 set -u
 TREE=$(pwd)
 say() { echo "[$(date -u +%H:%M:%S) install-checks] $*"; }
