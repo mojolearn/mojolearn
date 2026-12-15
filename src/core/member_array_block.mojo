@@ -32,6 +32,7 @@ from core.arrow_table_plan import table_numeric_array
 from core.member_families import MEMBER_FAMILY_NN_SESSION
 # lane core11 (py-thin R3): a described entry admitted by the one admission
 from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_DTYPE_BOOL
+from core.admission_array import admission_dtype_name  # a refusal names the dtype as numpy does
 
 
 struct MemberArrayBlock(Movable):
@@ -126,8 +127,13 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
     # let float64 / int32 / int64 reach the cast below; reverted to the refusal, by the array's name. Only the layout
     # cast stays (a column-major float32: the same values in C order). One compare per given array, once per call; the
     # text is built on a refusal only
+    if (spec.dtypes & bit) == 0 and spec.role == SCHEMA_ARRAY_INOUT and spec.f32_only() and not sparse:
+        # an array the core WRITES IN PLACE given in another dtype: the in-place words (a converted copy would lose
+        # the update), the dtype by its name (was "has dtype 1, not one this method takes ... a weight or a state")
+        raise Error("TypeError: " + _what(est, method) + ": " + name + " is written in place, so it must be float32 in "
+            + "C order (the core writes it without a cast); it has dtype " + admission_dtype_name(code))
     if (spec.dtypes & bit) == 0:
-        raise Error("TypeError: " + _what(est, method) + ": " + name + " has dtype " + String(code)
+        raise Error("TypeError: " + _what(est, method) + ": " + name + " has dtype " + admission_dtype_name(code)
             + (" (sparse)" if sparse else "") + ", not one this method takes"
             + ("; it takes float32 only (the core does not round a weight or a state to float32)"
                if spec.f32_only() and not sparse else ""))
@@ -293,7 +299,8 @@ def _admit_entry(spec: SchemaArray, desc: Int, word: Int, mut block: MemberArray
         # once per call. (An in-place one keeps its refusal after the admission: "written in place", below.)
         var source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[1])
         if source != MEMBER_F32:
-            raise Error("TypeError: " + spec.name + " has dtype " + String(source) + ", not one this method takes; it "
+            raise Error("TypeError: " + spec.name + " has dtype " + admission_dtype_name(source)
+                + ", not one this method takes; it "
                 + "takes float32 only (the core does not round a weight or a state to float32)")
     var accept = spec.dtypes & ((1 << 16) - 1) & ~(1 << 5)
     if (spec.dtypes & (1 << 4)) != 0:
