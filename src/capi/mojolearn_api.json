@@ -99,6 +99,16 @@
 "cuda":2,
 "hip":3
 },
+"notice_categories":{
+"UserWarning":1,
+"RuntimeWarning":2,
+"UndefinedMetricWarning":3,
+"DataConversionWarning":4,
+"DeprecationWarning":5,
+"ComplexWarning":6,
+"NumericProfileSpeedWarning":7,
+"FitFailedWarning":8
+},
 "op_codes":{
 "capabilities":0,
 "new":1,
