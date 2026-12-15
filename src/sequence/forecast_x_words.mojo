@@ -7,7 +7,8 @@ from core.member_abi import MEMBER_BLOCK_FAMILY
 
 #: THE SERIES IMPORT (lane p1b2, 2026-12-07; parallel_forecasting's series split, core/parallel_fn_entry.mojo
 #: `_series_twin`): ExponentialSmoothing's RAW fitted blocks, by name, EXPORT and IMPORT: the packed time-major
-#: components (3 * (n - seasonal_periods) x ts_num float32, the fit's `comps`), the statistics (4 x ts_num float32:
+#: components and in-sample head ((3 * (n - seasonal_periods) + 2 * seasonal_periods) x ts_num float32, the fit's
+#: `comps`, holtwinters_params.mojo `hw_packed_len`), the statistics (4 x ts_num float32:
 #: sse, alpha, beta, gamma) and the flags (2 x ts_num int32: n_iter, criterion). An IMPORT of SCALARS, FAMILY (the
 #: series, ts_num x n) and these three, the last with MEMBER_IMPORT_DONE, makes a FITTED state of those series (a
 #: driver's device copy of a range of the batch: the old door's stored generation shard); every predict / forecast /
