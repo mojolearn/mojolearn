@@ -219,6 +219,28 @@ def test_a_failed_build_puts_what_it_built_and_passed_and_nothing_else(tmp_path)
     assert "alpha" not in said and sorted(said) == ["beta", "front"]
 
 
+def test_a_library_to_build_loses_its_record_with_its_file_so_old_bytes_written_again_are_never_taken(tmp_path):
+    # drop_libraries (module note WHAT IS STORED): a compile that writes the very bytes of before and a build that then
+    # stops before capi_split.py records anything must not leave the old row or the old front sha256 to vouch for them
+    keys = _keys()
+    out = tmp_path / "a"
+    rc, _b, _h = _assemble(out, [us.DirStore(tmp_path / "store")], keys)
+    assert rc == 0
+    old = {n: (out / keys.fields[n]["file"]).read_bytes() for n in keys.names}
+    moved = _keys(build={"front": "e" * 64, "alpha": "d" * 64, "beta": "c" * 64})
+
+    def again(cmd, env, plan):
+        for n in ("front", "alpha"):
+            (out / moved.fields[n]["file"]).write_bytes(old[n])
+        return 1
+    store2 = us.DirStore(tmp_path / "store2")
+    rc, _b, _h = _assemble(out, [store2], moved, build=again)
+    assert rc == 1 and _stored(tmp_path / "store2") == []
+    rows, fronts = us.read_units(out)
+    assert rows == [] and "sha256" not in fronts[us.front_file(TARGET, MODE)]
+    assert fronts[us.front_file(TARGET, MODE)]["seams"] == keys.seams  # the seams stay (capi_split.py THE SEAMS)
+
+
 def test_the_same_key_with_other_bytes_is_refused_loudly_and_the_stored_library_kept(tmp_path, capsys):
     store = us.DirStore(tmp_path / "store")
     keys = _keys()

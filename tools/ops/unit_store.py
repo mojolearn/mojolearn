@@ -721,11 +721,25 @@ def column_names(m=None) -> list[str]:
 
 
 def drop_libraries(out_dir: Path, target: str, mode: str, names) -> None:
-    """Remove the files of the libraries `names` of the column from `out_dir` before they are built (module note WHAT
-    IS STORED: after the build, a library there with its recorded bytes is one this build wrote; a build that stops
-    early, or a library whose compile or checks fail, leaves none of the old bytes to be taken for new ones)."""
+    """Remove the files of the libraries `names` of the column from `out_dir` before they are built, and their records
+    in units.json (a unit's row; the front's sha256, its seams kept: capi_split.py build judges units built beside a
+    front it did not rebuild by them) (module note WHAT IS STORED: after the build, a library there with its recorded
+    bytes is one this build wrote and passed; a build that stops early, or a library whose compile or checks fail,
+    leaves neither old bytes nor an old record to be taken for new ones, also when a new compile wrote the old bytes
+    again before the build stopped)."""
+    names = list(names)
     for name in names:
         (Path(out_dir) / library_file(name, target, mode)).unlink(missing_ok=True)
+    if not names or not (Path(out_dir) / capi_split.UNITS_MANIFEST).is_file():
+        return
+    front_name = front_file(target, mode)
+    rows, fronts = read_units(out_dir)
+    kept = [r for r in rows if not (r.get("front") == front_name and r.get("unit") in names)]
+    if "front" in names and "sha256" in (fronts.get(front_name) or {}):
+        fronts[front_name] = {k: v for k, v in fronts[front_name].items() if k != "sha256"}
+    elif len(kept) == len(rows):
+        return
+    write_units(out_dir, kept, fronts)
 
 
 def run_build(cmd: list[str], env: dict, plan: str, repo: Path = REPO) -> int:
