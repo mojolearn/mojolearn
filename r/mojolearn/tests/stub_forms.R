@@ -2,7 +2,8 @@
 #
 # THE LIGHT FORMS TEST of the R adapter (lane w18-stub, 2026-12-12): the package installed against the STUB core library
 # (src/capi/tests/stand_in/, the Mojo stand-in, built by tools/ops/adapter_forms.sh into a directory of its own and named by
-# MOJOLEARN_LIB_DIR at R CMD INSTALL, as configure reads it for the real library). No estimator math, no fixture: what
+# MOJOLEARN_LIB_DIR, which the package reads when it loads, R/library.R; this file and stub_forms_typed.R are left out
+# of the source tarball by .Rbuildignore, so R CMD check never runs them). No estimator math, no fixture: what
 # the adapter SENDS is checked in the stub's record of the call (stub.echo's TEXT output: R reaches no symbol outside
 # the glue), what it READS in the canned answers of the stub's functions. Not a testthat file of tests/testthat (the
 # suite's own run is unchanged):
