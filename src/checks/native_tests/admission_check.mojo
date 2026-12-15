@@ -169,14 +169,30 @@ def test_int_na_to_float() raises:
     _require(f64.dtype == MEMBER_F64, "float64 where the argument is not cast next")
     var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=f64.address)
     _require(p[0] == 1.0 and p[2] != p[2] and p[3] == 7.0, "the same values")
-    var bad = _desc(Int(m.unsafe_ptr()), MEMBER_I64, shape, strides)
+    # an int64 array with the flag is bit64::integer64's (its NA INT64_MIN): read the same way, NA as NaN (the
+    # core's promise since the value rules moved R's NA into the core; this check refused int64 before, when only
+    # int32 carried NA)
+    var na64 = Int64(-9223372036854775807) - Int64(1)
+    var m64: List[Int64] = [1, na64, 0, 7]  # [[1, 0], [NA, 7]] in Fortran order
+    var strides64: List[Int] = [8, 16]
+    var d64 = _desc(Int(m64.unsafe_ptr()), MEMBER_I64, shape, strides64)
+    d64[4] = Int64(ADMIT_STRIDED_INT_NA)
+    var w64 = admission_array(Int(d64.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, String("X"), False, True,
+                              held)
+    var q64 = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=w64.address)
+    _require(w64.copied and w64.dtype == MEMBER_F32 and q64[0] == 1.0 and q64[1] == 0.0 and q64[2] != q64[2]
+             and q64[3] == 7.0, "an int64 NA (bit64) as NaN, C order")
+    # any other dtype with the flag is refused in words (a float has no integer NA)
+    var bad = _desc(Int(m.unsafe_ptr()), MEMBER_F64, shape, strides64)
     bad[4] = Int64(ADMIT_STRIDED_INT_NA)
     var got = _refusal(bad, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, String("X"))
     _require(got.startswith("TypeError: X: MOJOLEARN_STRIDED_INT_NA describes int32"), "another dtype refused: " + got)
     _ = d
+    _ = d64
     _ = bad
     _ = held
     _ = m
+    _ = m64
 
 
 def test_int_na_as_integers() raises:
