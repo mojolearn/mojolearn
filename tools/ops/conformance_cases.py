@@ -4503,15 +4503,21 @@ def _gradient_of_forward(world, state, m, call, calls):
     named = [o.get("name") for o in forward.get("outputs") or [] if o.get("kind") in ("data", None) and o.get("name")]
     if not grads or not named:
         return
-    x_given = next((a for a in call.get("arrays") or [] if isinstance(a, dict) and a.get("key") in ("x", "X")), None)
-    fcall = _earlier_call(calls, state, forward.get("name")) if x_given is None else None
+    # (the backward's own forward inputs, x or another the forward reads (Embedding's ids): the forward takes them; the
+    # fifth replay's Embedding.backward took a forward of the fixture's 12 ids beside its own 5, "dy has an
+    # unexpected shape")
+    fwd_keys = {"x", "X"} | {a.get("name") for a in forward.get("arrays") or [] if isinstance(a, dict)} | \
+        {i.get("name") for i in forward.get("inputs") or [] if isinstance(i, dict)}
+    own = {a["key"]: a for a in call.get("arrays") or [] if isinstance(a, dict) and a.get("key") in fwd_keys
+           and a.get("key") not in GRAD_ARRAYS}
+    fcall = _earlier_call(calls, state, forward.get("name")) if not own else None
     if fcall is None:
         try:
             fcall = _method_call(world, state, forward, calls)
         except _NoCase:
             return
-    if x_given is not None:
-        fcall["arrays"] = [copy.deepcopy(x_given) if a.get("key") in ("x", "X") else a for a in fcall["arrays"]]
+    if own:
+        fcall["arrays"] = [copy.deepcopy(own[a.get("key")]) if a.get("key") in own else a for a in fcall["arrays"]]
     fcall["as"] = world.fresh("f")
     calls.append(fcall)
     for a in grads:
