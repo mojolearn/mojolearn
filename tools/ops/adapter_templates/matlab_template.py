@@ -1301,6 +1301,8 @@ def identifiers(plans):
     yield (internal, "file", "local:ml_function_spec", "ml_function_spec")
     # (wave 27: the hand-written warning raiser, a package function the MEX's mexCallMATLAB reaches under Octave)
     yield (internal, "file", "local:ml_warn", "ml_warn")
+    # (the hand-written key memory: each dotted path or shared table decoded by the core once per session)
+    yield (internal, "file", "local:ml_keys", "ml_keys")
     for e in estimators:
         yield (pkg, "estimator", e["name"], e["name"])
         yield ("file:" + INTERNAL + "ml_schema_data.m", "file", e["name"], schema_name(e["name"]))
