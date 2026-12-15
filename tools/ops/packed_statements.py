@@ -8,7 +8,7 @@ JSON escapes, a list one `.append(` per element). tools/ops/gen_verify_table.py 
 write a wider one, because their statements were compiled as they stood:
 
     lane.fit_dst_shape = _shape([Int64(2), Int64(3)])           a list assigned whole, typed elements
-    lane.expect_atol = Float64(_bits64(UInt64(9218868437227405312)))
+    lane.expect_values.append(Float64(_bits64(UInt64(9218868437227405312))))
     _ki(lane.keys, lane.values, String("n_clusters"), 3)        a pair helper: two appends
     lane.values.append(_integers_value(_i64([Int64(1)])))       a value built by a helper function
     a0.cast_from = FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64      named words or-ed

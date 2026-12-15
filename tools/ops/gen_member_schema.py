@@ -9867,7 +9867,7 @@ def check_conformance_verify(estimators, functions=(), classes=None):
 #:   "lane"     its name (the verify lane's name, reference key "estimator:<lane>"; no schema class of that name)
 #:   "same_as"  another lane of this file whose digest this lane's must equal in the same run (core VerifyLane.same_as)
 #:   "expect"   {"values": [numbers], "atol": number >= 0}: the analytic oracle of the digested call's first numeric
-#:              field (core VerifyLane.expect_values / expect_atol)
+#:              field (core VerifyLane's one leading expectation: expect_values / expect_tolerances)
 #:   "profile", "old_case": which old command and case it stands for (core/verify_profiles.mojo runs a profile by the
 #:              lane name's prefix; read by no generator)
 VERIFY_LANES_FILE = "verify_lanes.json"
