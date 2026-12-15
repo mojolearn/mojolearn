@@ -1856,8 +1856,9 @@ static void mc_expect(mc_case *c, const mc_slot *s, int64_t x) {
     if (mc_column_matches(cr_str(r, cr_get(r, x, "column"))) != 1) return;
     const char *of = cr_str(r, cr_get(r, x, "of"));
     if (of != NULL && !strcmp(of, "*")) {
-        int same = cr_get(r, x, "same_as") >= 0;
-        const char *ref = cr_str(r, cr_get(r, x, same ? "same_as" : "differs_from"));
+        const char *as_same = cr_str(r, cr_get(r, x, "same_as"));
+        int same = as_same != NULL && *as_same != 0;
+        const char *ref = same ? as_same : cr_str(r, cr_get(r, x, "differs_from"));
         if (!mc_every_field_ref(ref))
             mc_fail(c, "an expectation of \"*\" names its other side as \"$k.*\" (same_as or differs_from)");
         else
