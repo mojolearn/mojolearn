@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 444
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 217696114070037257LL
+#define MOJOLEARN_SCHEMA_HASH 197498581829699003LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -1073,7 +1073,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d]) -> F64
  *   mahalanobis        MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n]
- *   error_norm         MOJOLEARN_OP_SCORE query 1 (X:F32[n,d], *, norm="frobenius", *, scaling=true, *, squared=true) -> F64
+ *   error_norm         MOJOLEARN_OP_SCORE query 1 (X:F32[d,d], *, norm="frobenius", *, scaling=true, *, squared=true) -> F64
  *   get_precision      MOJOLEARN_OP_PREDICT query 2 () -> F32[d,d]
  * EmpiricalCovariance attributes:
  *   location_              MOJOLEARN_BLOCK_FAMILY [d] F32
@@ -1100,7 +1100,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d]) -> F64
  *   mahalanobis        MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n]
- *   error_norm         MOJOLEARN_OP_SCORE query 1 (X:F32[n,d], *, norm="frobenius", *, scaling=true, *, squared=true) -> F64
+ *   error_norm         MOJOLEARN_OP_SCORE query 1 (X:F32[d,d], *, norm="frobenius", *, scaling=true, *, squared=true) -> F64
  *   get_precision      MOJOLEARN_OP_PREDICT query 2 () -> F32[d,d]
  * ShrunkCovariance attributes:
  *   location_              MOJOLEARN_BLOCK_FAMILY [d] F32
@@ -1127,7 +1127,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d]) -> F64
  *   mahalanobis        MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n]
- *   error_norm         MOJOLEARN_OP_SCORE query 1 (X:F32[n,d], *, norm="frobenius", *, scaling=true, *, squared=true) -> F64
+ *   error_norm         MOJOLEARN_OP_SCORE query 1 (X:F32[d,d], *, norm="frobenius", *, scaling=true, *, squared=true) -> F64
  *   get_precision      MOJOLEARN_OP_PREDICT query 2 () -> F32[d,d]
  * LedoitWolf attributes:
  *   location_              MOJOLEARN_BLOCK_FAMILY [d] F32
@@ -1154,7 +1154,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d]) -> F64
  *   mahalanobis        MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n]
- *   error_norm         MOJOLEARN_OP_SCORE query 1 (X:F32[n,d], *, norm="frobenius", *, scaling=true, *, squared=true) -> F64
+ *   error_norm         MOJOLEARN_OP_SCORE query 1 (X:F32[d,d], *, norm="frobenius", *, scaling=true, *, squared=true) -> F64
  *   get_precision      MOJOLEARN_OP_PREDICT query 2 () -> F32[d,d]
  * OAS attributes:
  *   location_              MOJOLEARN_BLOCK_FAMILY [d] F32
