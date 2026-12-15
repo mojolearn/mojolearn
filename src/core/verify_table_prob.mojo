@@ -34,18 +34,19 @@ from core.verify_ask import verify_ask_at, verify_put_packed, verify_no_row, ver
 # reach: String("identity.api.QuadraticDiscriminantAnalysis.predict_log_proba")
 # reach: String("identity.api.QuadraticDiscriminantAnalysis.reg_param") String("identity.gp") String("k1")
 # reach: String("k2") String("kernel") String("latent_mean_and_variance") String("length_scale")
-# reach: String("log_marginal_likelihood") String("lsqr") String("mean") String("min_categories")
-# reach: String("noise_level") String("norm") String("normalize_y") String("nu") String("optimizer")
-# reach: String("partial_fit") String("predict") String("predict_cov") String("predict_joint_log_proba")
-# reach: String("predict_log_proba") String("predict_proba") String("predict_std") String("priors")
-# reach: String("reg_param") String("sample_weight") String("score") String("shrinkage") String("solver")
-# reach: String("store_covariance") String("theta") String("transform") String("var") String("variance") String("y")
+# reach: String("log_likelihood") String("log_marginal_likelihood") String("lsqr") String("mean")
+# reach: String("min_categories") String("noise_level") String("norm") String("normalize_y") String("nu")
+# reach: String("optimizer") String("partial_fit") String("predict") String("predict_cov")
+# reach: String("predict_joint_log_proba") String("predict_log_proba") String("predict_proba") String("predict_std")
+# reach: String("priors") String("reg_param") String("sample_weight") String("score") String("shrinkage")
+# reach: String("solver") String("store_covariance") String("theta") String("transform") String("var")
+# reach: String("variance") String("y")
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
 comptime VERIFY_PROB_LANE_COUNT = 71
 #: the rows' layout (core/verify_lane_decode.mojo VERIFY_LANE_LAYOUT: first in every row)
 comptime VERIFY_PROB_LANE_LAYOUT = 1116952977
-comptime _P0: StaticString = "s14:constant_values11:noise_levels24:GaussianProcessRegressors12:length_scales8:variances11:predict_stds25:GaussianProcessClassifierh144:000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041h96:000000000000000000000000000000000000000000000000000000000000000001000000000000000100000000000000010000000000000001000000000000000200000000000000020000000000000002000000000000000200000000000000s11:normalize_ys24:latent_mean_and_variances23:log_marginal_likelihoods26:LinearDiscriminantAnalysiss23:predict_joint_log_probas17:predict_log_probas29:QuadraticDiscriminantAnalysiss9:reg_params10:GaussianNBs11:BernoulliNBs8:binarizes13:MultinomialNBs12:ComplementNBs13:CategoricalNBs9:transforms13:eval_gradients13:predict_probas9:shrinkages16:store_covarianceh48:000000000000000000000000000000000000000000000000010000000100000001000000010000000100000001000000s13:sample_weighth48:0000803e0000803f000000400000003f0000c03f000000000000803f000020400000403f0000803f0000003f00000040s14:min_categoriess7:classess11:predict_covs9:optimizerh12:030709030709030709030709h12:0b4000030b410721ff010c42h24:0000003f0000c03f0000803e000000400000803f0000403f"
+comptime _P0: StaticString = "s14:constant_values11:noise_levels24:GaussianProcessRegressors12:length_scales8:variances11:predict_stds25:GaussianProcessClassifierh144:000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041h96:000000000000000000000000000000000000000000000000000000000000000001000000000000000100000000000000010000000000000001000000000000000200000000000000020000000000000002000000000000000200000000000000s11:normalize_ys24:latent_mean_and_variances23:log_marginal_likelihoods26:LinearDiscriminantAnalysiss23:predict_joint_log_probas17:predict_log_probas29:QuadraticDiscriminantAnalysiss9:reg_params10:GaussianNBs11:BernoulliNBs8:binarizes13:MultinomialNBs12:ComplementNBs13:CategoricalNBs9:transforms13:eval_gradients13:predict_probas9:shrinkages16:store_covarianceh48:000000000000000000000000000000000000000000000000010000000100000001000000010000000100000001000000s13:sample_weighth48:0000803e0000803f000000400000003f0000c03f000000000000803f000020400000403f0000803f0000003f00000040s14:min_categoriess7:classess11:predict_covs9:optimizers14:log_likelihoodh12:030709030709030709030709h12:0b4000030b410721ff010c42h24:0000003f0000c03f0000803e000000400000803f0000403f"
 comptime _R0: StaticString = "i1116952977;s26:LinearDiscriminantAnalysisi0;s0:i0;i0;i0;i59;i1;."
 comptime _R1: StaticString = "i1116952977;s29:QuadraticDiscriminantAnalysisi0;s0:i0;i1;i0;i59;i1;."
 comptime _R2: StaticString = "i1116952977;s24:GaussianProcessRegressori0;s0:i0;i0;i0;i59;i1;."
@@ -71,13 +72,13 @@ comptime _R21: StaticString = "i1116952977;s20:identity.gpc-methodsi0;s0:i0;i0;i
 comptime _R22: StaticString = "i1116952977;s27:identity.gpc-methods.latenti0;s0:i0;i0;i0;i14;s14:ConstantKerneli1;t0;i2;i1;d1;.i14;s3:RBFi1;t61;i2;i1;d1;.i14;s7:Producti3;s2:k1i0;i1;i0;i0;i3;s2:k2i0;i1;i1;i0;.i12;t103;i15;s6:kerneli0;i1;i2;i0;i17;t636;i18;i1;i60;i1;."
 comptime _R23: StaticString = "i1116952977;s24:identity.gpc-methods.lmli0;s0:i0;i0;i0;i14;s14:ConstantKerneli1;t0;i2;i1;d1;.i14;s3:RBFi1;t61;i2;i1;d1;.i14;s7:Producti3;s2:k1i0;i1;i0;i0;i3;s2:k2i0;i1;i1;i0;.i12;t103;i15;s6:kerneli0;i1;i2;i0;i17;t664;i18;i0;."
 comptime _R24: StaticString = "i1116952977;s27:identity.x-prep-lda-methodsi0;s0:i0;i0;i0;i12;t691;i17;s5:scorei18;i2;i59;i1;."
-comptime _R25: StaticString = "i1116952977;s33:identity.x-prep-lda-methods.jointi0;s0:i0;i0;i0;i12;t691;i17;t721;i18;i1;i60;i1;i59;i1;."
-comptime _R26: StaticString = "i1116952977;s37:identity.x-prep-lda-methods.log_probai0;s0:i0;i0;i0;i12;t691;i17;t748;i18;i1;i60;i1;i59;i1;."
+comptime _R25: StaticString = "i1116952977;s33:identity.x-prep-lda-methods.jointi0;s0:i0;i0;i0;i12;t691;i17;t721;i18;i1;i60;i1;i59;i1;i44;s0:i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;."
+comptime _R26: StaticString = "i1116952977;s37:identity.x-prep-lda-methods.log_probai0;s0:i0;i0;i0;i12;t691;i17;t748;i18;i1;i60;i1;i59;i1;i44;s0:i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;."
 comptime _R27: StaticString = "i1116952977;s27:identity.x-prep-qda-methodsi0;s0:i0;i1;i0;i12;t769;i7;t802;i8;i1;x3f847ae147ae147bi17;s5:scorei18;i2;i59;i1;."
 comptime _R28: StaticString = "i1116952977;s33:identity.x-prep-qda-methods.jointi0;s0:i0;i1;i0;i12;t769;i7;t802;i8;i1;x3f847ae147ae147bi17;t721;i18;i1;i60;i1;i59;i1;."
 comptime _R29: StaticString = "i1116952977;s37:identity.x-prep-qda-methods.log_probai0;s0:i0;i1;i0;i12;t769;i7;t802;i8;i1;x3f847ae147ae147bi17;t748;i18;i1;i60;i1;i59;i1;."
 comptime _R30: StaticString = "i1116952977;s35:identity.x-prep-gaussian-nb-methodsi0;s0:i0;i0;i0;i12;t814;i17;s5:scorei18;i2;i59;i1;."
-comptime _R31: StaticString = "i1116952977;s41:identity.x-prep-gaussian-nb-methods.jointi0;s0:i0;i0;i0;i12;t814;i17;t721;i18;i1;i60;i1;i59;i1;."
+comptime _R31: StaticString = "i1116952977;s41:identity.x-prep-gaussian-nb-methods.jointi0;s0:i0;i0;i0;i12;t814;i17;t721;i18;i1;i60;i1;i59;i1;i44;s0:i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;."
 comptime _R32: StaticString = "i1116952977;s36:identity.x-prep-bernoulli-nb-methodsi0;s0:i0;i0;i0;i12;t828;i7;t843;i8;i1;x3fd0000000000000i17;s5:scorei18;i2;i59;i1;."
 comptime _R33: StaticString = "i1116952977;s42:identity.x-prep-bernoulli-nb-methods.jointi0;s0:i0;i0;i0;i12;t828;i7;t843;i8;i1;x3fd0000000000000i17;t721;i18;i1;i60;i1;i59;i1;."
 comptime _R34: StaticString = "i1116952977;s38:identity.x-prep-multinomial-nb-methodsi0;s0:i0;i1;i0;i12;t854;i7;s5:alphai8;i1;x3fe0000000000000i17;s5:scorei18;i2;i59;i1;."
@@ -86,7 +87,7 @@ comptime _R36: StaticString = "i1116952977;s37:identity.x-prep-complement-nb-met
 comptime _R37: StaticString = "i1116952977;s43:identity.x-prep-complement-nb-methods.jointi0;s0:i0;i1;i0;i12;t871;i7;s5:alphai8;i1;x3fe6666666666666i17;t721;i18;i1;i60;i1;i59;i1;."
 comptime _R38: StaticString = "i1116952977;s38:identity.x-prep-categorical-nb-methodsi0;s0:i0;i1;i0;i12;t887;i7;s5:alphai8;i1;x3fe0000000000000i17;s5:scorei18;i2;i59;i1;."
 comptime _R39: StaticString = "i1116952977;s44:identity.x-prep-categorical-nb-methods.jointi0;s0:i0;i1;i0;i12;t887;i7;s5:alphai8;i1;x3fe0000000000000i17;t721;i18;i1;i60;i1;i59;i1;."
-comptime _R40: StaticString = "i1116952977;s33:identity.lda-transform-zero-widthi0;s0:i0;i0;i0;i12;t691;i17;t904;i18;i1;i60;i1;i59;i1;."
+comptime _R40: StaticString = "i1116952977;s33:identity.lda-transform-zero-widthi0;s0:i0;i0;i0;i12;t691;i17;t904;i18;i1;i60;i1;i59;i1;i44;s0:i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;."
 comptime _R41: StaticString = "i1116952977;s21:identity.gp-lml-thetai0;s0:i0;i0;i0;i14;s14:ConstantKerneli1;t0;i2;i1;d1;.i14;s3:RBFi1;t61;i2;i1;d1;.i14;s7:Producti3;s2:k1i0;i1;i0;i0;i3;s2:k2i0;i1;i1;i0;.i14;s11:WhiteKerneli1;t18;i2;i1;x3fb999999999999a.i14;s3:Sumi3;s2:k1i0;i1;i2;i0;i3;s2:k2i0;i1;i3;i0;.i12;t33;i15;s6:kerneli0;i1;i4;i0;i17;t664;i18;i0;i19;s5:thetai20;i5;i3;x3fd0000000000000x3fd0000000000000d-2;i19;t916;i20;i2;i1;."
 comptime _R42: StaticString = "i1116952977;s23:identity.gp-fingerprinti0;s0:i0;i1;i0;i14;s14:TanimotoKerneli1;t77;i2;i1;d2;.i12;t103;i15;s6:kerneli0;i1;i0;i0;i17;t933;i18;i1;i60;i1;."
 comptime _R43: StaticString = "i1116952977;s30:identity.x-prep-multinomial-nbi0;s0:i0;i1;i0;i12;t854;i7;s5:alphai8;i1;x3fe0000000000000i59;i1;."
@@ -104,19 +105,19 @@ comptime _R54: StaticString = "i1116952977;s26:identity.x-prep-nb-partiali0;s0:i
 comptime _R55: StaticString = "i1116952977;s27:identity.x-neighbors-gp-covi0;s0:i0;i0;i0;i14;s14:ConstantKerneli1;t0;i2;i1;d1;.i14;s3:RBFi1;t61;i2;i1;d1;.i14;s7:Producti3;s2:k1i0;i1;i0;i0;i3;s2:k2i0;i1;i1;i0;.i14;s11:WhiteKerneli1;t18;i2;i1;x3fb999999999999a.i14;s3:Sumi3;s2:k1i0;i1;i2;i0;i3;s2:k2i0;i1;i3;i0;.i12;t33;i15;s6:kerneli0;i1;i4;i0;i17;t1227;i18;i1;."
 comptime _R56: StaticString = "i1116952977;s33:identity.x-neighbors-gp-cov.fixedi0;s0:i0;i2;i0;i14;s14:ConstantKerneli1;t0;i2;i1;d4;.i14;s3:RBFi1;t61;i2;i1;x3fe0000000000000.i14;s7:Producti3;s2:k1i0;i1;i0;i0;i3;s2:k2i0;i1;i1;i0;.i14;s11:WhiteKerneli1;t18;i2;i1;x3fa999999999999a.i14;s3:Sumi3;s2:k1i0;i1;i2;i0;i3;s2:k2i0;i1;i3;i0;.i12;t33;i7;t1242;i8;i4;i15;s6:kerneli0;i1;i4;i0;i17;t1227;i18;i1;."
 comptime _R57: StaticString = "i1116952977;s52:identity.api.QuadraticDiscriminantAnalysis.reg_parami0;s0:i0;i1;i0;i12;t769;i7;t802;i8;i1;x3fe0000000000000i59;i1;."
-comptime _R58: StaticString = "i1116952977;s63:identity.api.GaussianProcessClassifier.latent_mean_and_variancei0;s0:i0;i0;i0;i12;t103;i17;t636;i18;i1;i60;i1;i59;i1;i44;s4:meani45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s3:vari45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s3:vari45;i128;i46;i2;i43;d0;i43;x7ff0000000000000i47;d0;i48;s0:i49;i-1;i50;i-1;."
-comptime _R59: StaticString = "i1116952977;s62:identity.api.GaussianProcessClassifier.log_marginal_likelihoodi0;s0:i0;i0;i0;i12;t103;i17;t664;i18;i0;i59;i1;."
-comptime _R60: StaticString = "i1116952977;s47:identity.api.GaussianNB.predict_joint_log_probai0;s0:i0;i0;i0;i12;t814;i17;t721;i18;i1;i60;i1;i59;i1;."
-comptime _R61: StaticString = "i1116952977;s50:identity.api.MultinomialNB.predict_joint_log_probai0;s0:i0;i1;i0;i12;t854;i17;t721;i18;i1;i60;i1;i59;i1;."
-comptime _R62: StaticString = "i1116952977;s48:identity.api.BernoulliNB.predict_joint_log_probai0;s0:i0;i0;i0;i12;t828;i17;t721;i18;i1;i60;i1;i59;i1;."
-comptime _R63: StaticString = "i1116952977;s49:identity.api.ComplementNB.predict_joint_log_probai0;s0:i0;i1;i0;i12;t871;i17;t721;i18;i1;i60;i1;i59;i1;."
-comptime _R64: StaticString = "i1116952977;s50:identity.api.CategoricalNB.predict_joint_log_probai0;s0:i0;i1;i0;i12;t887;i17;t721;i18;i1;i60;i1;i59;i1;."
-comptime _R65: StaticString = "i1116952977;s57:identity.api.LinearDiscriminantAnalysis.predict_log_probai0;s0:i0;i0;i0;i12;t691;i17;t748;i18;i1;i60;i1;i59;i1;."
-comptime _R66: StaticString = "i1116952977;s63:identity.api.LinearDiscriminantAnalysis.predict_joint_log_probai0;s0:i0;i0;i0;i12;t691;i17;t721;i18;i1;i60;i1;i59;i1;."
+comptime _R58: StaticString = "i1116952977;s63:identity.api.GaussianProcessClassifier.latent_mean_and_variancei0;s0:i0;i0;i0;i12;t103;i17;t636;i18;i1;i60;i1;i59;i1;i44;s4:meani45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s3:vari45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s3:vari45;i128;i46;i2;i43;d0;i43;x7ff0000000000000i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s4:meani45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i1;i51;i12;i44;s3:vari45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i1;i51;i12;."
+comptime _R59: StaticString = "i1116952977;s62:identity.api.GaussianProcessClassifier.log_marginal_likelihoodi0;s0:i0;i0;i0;i12;t103;i17;t664;i18;i0;i59;i1;i44;t1254;i45;i48;i46;i0;i47;d0;i48;s0:i49;i1;i50;i1;i51;i1;."
+comptime _R60: StaticString = "i1116952977;s47:identity.api.GaussianNB.predict_joint_log_probai0;s0:i0;i0;i0;i12;t814;i17;t721;i18;i1;i60;i1;i59;i1;i44;s0:i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;."
+comptime _R61: StaticString = "i1116952977;s50:identity.api.MultinomialNB.predict_joint_log_probai0;s0:i0;i1;i0;i12;t854;i17;t721;i18;i1;i60;i1;i59;i1;i44;s0:i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;."
+comptime _R62: StaticString = "i1116952977;s48:identity.api.BernoulliNB.predict_joint_log_probai0;s0:i0;i0;i0;i12;t828;i17;t721;i18;i1;i60;i1;i59;i1;i44;s0:i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;."
+comptime _R63: StaticString = "i1116952977;s49:identity.api.ComplementNB.predict_joint_log_probai0;s0:i0;i1;i0;i12;t871;i17;t721;i18;i1;i60;i1;i59;i1;i44;s0:i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;."
+comptime _R64: StaticString = "i1116952977;s50:identity.api.CategoricalNB.predict_joint_log_probai0;s0:i0;i1;i0;i12;t887;i17;t721;i18;i1;i60;i1;i59;i1;i44;s0:i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;."
+comptime _R65: StaticString = "i1116952977;s57:identity.api.LinearDiscriminantAnalysis.predict_log_probai0;s0:i0;i0;i0;i12;t691;i17;t748;i18;i1;i60;i1;i59;i1;i44;s0:i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;."
+comptime _R66: StaticString = "i1116952977;s63:identity.api.LinearDiscriminantAnalysis.predict_joint_log_probai0;s0:i0;i0;i0;i12;t691;i17;t721;i18;i1;i60;i1;i59;i1;i44;s0:i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;."
 comptime _R67: StaticString = "i1116952977;s60:identity.api.QuadraticDiscriminantAnalysis.predict_log_probai0;s0:i0;i1;i0;i12;t769;i7;t802;i8;i1;x3fe0000000000000i17;t748;i18;i1;i60;i1;i59;i1;."
 comptime _R68: StaticString = "i1116952977;s66:identity.api.QuadraticDiscriminantAnalysis.predict_joint_log_probai0;s0:i0;i1;i0;i12;t769;i7;t802;i8;i1;x3fe0000000000000i17;t721;i18;i1;i60;i1;i59;i1;."
-comptime _R69: StaticString = "i1116952977;s18:doors.labels-uint8i0;s0:i0;i0;i0;i12;t814;i13;s0:i22;s3:fiti7;s1:Xi0;i2;i12;i3;i1;i1;t132;i7;s1:yi4;i1;i12;i1;i1;t1254;i10;i1;.i22;s7:predicti7;s1:Xi0;i2;i12;i3;i1;i1;t132;i8;i1;.i23;i1;."
-comptime _R70: StaticString = "i1116952977;s29:doors.gp-tanimoto-uint8-wordsi0;s0:i0;i0;i0;i14;s14:TanimotoKerneli1;t77;i2;i1;d1;.i14;s24:GaussianProcessRegressori3;s6:kerneli0;i1;i0;i0;i4;i1;i5;s1:Xi4;i2;i6;i2;i1;i1;t1282;i5;s1:yi0;i1;i6;i1;i1;t1310;.i12;t33;i13;s0:i22;s7:predicti1;i1;i7;s1:Xi4;i2;i3;i2;i1;i0;h6:0b410001c803i8;i1;.i23;i0;."
+comptime _R69: StaticString = "i1116952977;s18:doors.labels-uint8i0;s0:i0;i0;i0;i12;t814;i13;s0:i22;s3:fiti7;s1:Xi0;i2;i12;i3;i1;i1;t132;i7;s1:yi4;i1;i12;i1;i1;t1272;i10;i1;.i22;s7:predicti7;s1:Xi0;i2;i12;i3;i1;i1;t132;i8;i1;.i23;i1;."
+comptime _R70: StaticString = "i1116952977;s29:doors.gp-tanimoto-uint8-wordsi0;s0:i0;i0;i0;i14;s14:TanimotoKerneli1;t77;i2;i1;d1;.i14;s24:GaussianProcessRegressori3;s6:kerneli0;i1;i0;i0;i4;i1;i5;s1:Xi4;i2;i6;i2;i1;i1;t1300;i5;s1:yi0;i1;i6;i1;i1;t1328;.i12;t33;i13;s0:i22;s7:predicti1;i1;i7;s1:Xi4;i2;i3;i2;i1;i0;h6:0b410001c803i8;i1;.i23;i0;."
 
 
 def _rows_0(at: Int) raises -> PackedText:
