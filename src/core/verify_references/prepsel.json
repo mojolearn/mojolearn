@@ -2,16 +2,16 @@
   "unit": "prepsel",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT prepsel (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
   "recorded": {
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "reports": [
       "run.log"
     ],
-    "commit": "a8637e0268a66770fa8d637d05e07b1d2f6d51ea",
+    "commit": "50426ad1a58adf9c7497586fe77c7d56f1b2f292",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 553111754922663214,
+    "schema_hash": 637986835774770147,
     "new_version": true,
-    "explained": "explained2.txt",
+    "explained": "explained.txt",
     "unit": "prepsel",
     "lanes": 89
   },
@@ -34,7 +34,7 @@
     "estimator:OrdinalEncoder": "e5935a55ba68eca3032d4340647e0e14673afdaf680fd3899d345e3ca46560d8",
     "estimator:PolynomialFeatures": "e12697655ebad3f0935174342c942783df7cd7a403a2a80213003109633219d7",
     "estimator:PowerTransformer": "a8112ae497342856367aa5d2d621ceaed8cd5d6a4b373a767ee9ec309ba1ea0c",
-    "estimator:QuantileTransformer": "d3c0fe6fceb59fbabf50ba8713df5079a4533f385e582d92be21eff9f66b3fb0",
+    "estimator:QuantileTransformer": "e47b8fa3f55965a71e378f8c956f0cf2510bc045c0c29b93cfaed0466dbf06d9",
     "estimator:RegressOut": "810f5c8c0daa5b7b466601f893175b58d8b63baf10f347bb00d6e8950ee1e1bb",
     "estimator:RobustScaler": "55aca0ab5959de192d535cf2812532a4fc904b1107c655ff854129e3b3712fcc",
     "estimator:Scrublet": "6b70da99952854f4d8257a431441ba35bc07de819508b4328c0bc0d17e70cafd",
@@ -88,7 +88,7 @@
     "estimator:identity.x-prep-polynomial-features": "8ad202012b94b1e68c9b2d25065cbdf23327f566d0d9dbe82eaea94664de1dad",
     "estimator:identity.x-prep-polynomial-features.interaction": "8aedb9d26ea969f170c790ea4f3f346c543247cc9179ae81ae91f52f3ae05569",
     "estimator:identity.x-prep-power-transformer": "6a8c2770d121b65a3e5f55f7d5307f6f8e7dd68faa2dc5d629d10ec555d6a83e",
-    "estimator:identity.x-prep-quantile-transformer": "0f9753484d9b48f00d6d752355894c644045e330e9f91fcdaf98e0126c497b7a",
+    "estimator:identity.x-prep-quantile-transformer": "e2b8e037cb68952cb0c10400cc7e39249eafc3d7bc63ae59c83fe068456cd4be",
     "estimator:identity.x-prep-robust-scaler-fit-transform": "abf41477aae124c66babcbf7ae79f503b089975a2876f6fb68cddb6ec083c26f",
     "estimator:identity.x-prep-robust-scaler-unit-variance": "c5cee8883aeea3467c6a95c72f5eb8003f21aa3b2228b7c9307ba9a4a88d267e",
     "estimator:identity.x-prep-simple-imputer": "a91d5eebb1c0477429a2ad8a802c7af8e2d2b032c6171a0b40450732cbac261c",

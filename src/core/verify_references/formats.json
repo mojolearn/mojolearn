@@ -2,16 +2,16 @@
   "unit": "formats",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT formats (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
   "recorded": {
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "reports": [
       "run.log"
     ],
-    "commit": "a8637e0268a66770fa8d637d05e07b1d2f6d51ea",
+    "commit": "50426ad1a58adf9c7497586fe77c7d56f1b2f292",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 553111754922663214,
+    "schema_hash": 637986835774770147,
     "new_version": true,
-    "explained": "explained2.txt",
+    "explained": "explained.txt",
     "unit": "formats",
     "lanes": 11
   },

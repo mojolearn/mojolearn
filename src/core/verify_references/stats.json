@@ -2,16 +2,16 @@
   "unit": "stats",
   "note": "THE CORE VERIFY'S REFERENCES OF UNIT stats (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
   "recorded": {
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "reports": [
       "run.log"
     ],
-    "commit": "a8637e0268a66770fa8d637d05e07b1d2f6d51ea",
+    "commit": "50426ad1a58adf9c7497586fe77c7d56f1b2f292",
     "library_version": "0.9.1",
     "column": "cpu identical",
-    "schema_hash": 553111754922663214,
+    "schema_hash": 637986835774770147,
     "new_version": true,
-    "explained": "explained2.txt",
+    "explained": "explained.txt",
     "unit": "stats",
     "lanes": 472
   },
@@ -87,7 +87,7 @@
     "estimator:identity.fn-geostat-fit.gaussian-weighted": "243c8bf9dcd96c74fad1ec75acddb31039ab5e275604705932ac1dd5f5d914cd",
     "estimator:identity.fn-geostat-fit.matern": "2d0b048d8a194be9b5c0c51a22d471d4837a7eb271d79132ef4567fc79ca7502",
     "estimator:identity.fn-geostat-fit.nugget": "f4c2422645a059c80a1edc589cdd89e574782edc525e5865a9be1886ac9ea719",
-    "estimator:identity.fn-geostat-fit.unfitted": "028e4cfd0d091eb654e50d9851271c6247dd33280dca59ff86aac00d95f2f744",
+    "estimator:identity.fn-geostat-fit.unfitted": "1f3e5a112d5b0a95d41fdc5c42d634337ded71eb9053db6b7336058f4f1ab13a",
     "estimator:identity.fn-geostat-kriging.ok-aniso": "f1c10c4191db172bef0aa61f34deb3d28a82b671d698fae1bc48d9a99b27487f",
     "estimator:identity.fn-geostat-kriging.ok-grid": "cfe85ffa6d920bf31e70caac482304db664bb4b1ab1b4384f555e7c9cb7b6d6d",
     "estimator:identity.fn-geostat-kriging.ok3d": "ee038e24806a8a45c1fefbf9d0e4452daa797445c20063335e73e60028174061",
@@ -346,7 +346,7 @@
     "function:identity.fn-optimize-qp.max-iter": "3f7863c4e3ecda8646a4cc74fcd5503994311d438ddc3229029a8970b83561eb",
     "function:identity.fn-optimize-qp.non-convex": "03ac0ba79563d36050c6e80860504a54ec7448b8ba3d4e355e49d9a86ca7d66d",
     "function:identity.fn-optimize-qp.plain": "4cf473e87b59b6ca0bb20dc23124166f90aedc2b6387b979a2fdda7893c294f5",
-    "function:identity.fn-optimize-qp.primal-infeasible": "252a27df3ae81d7fc835c4f8d70552e392e4340866e1cb744ccd196a596adf00",
+    "function:identity.fn-optimize-qp.primal-infeasible": "0ebf77dd04bbf2bf6c31716fe5034eef2c09f157d1fb5610f8985f3ebed113c8",
     "function:identity.fn-optimize-qp.unconstrained": "b5dc51f7098884a26abeed7753e92f02d34310ef1a71893be6964a7fca4091eb",
     "function:identity.fn-pde-heat.cg-dirichlet": "860e9e90e51eea0041bf8f678b27d7976150f8d9d6480361ba6e34d897d62340",
     "function:identity.fn-pde-heat.cg-neumann-3d": "86bc894b3d3baa56e4efc63e14392af10c9988acb99f13cf3384caca2feacd7b",
