@@ -1664,6 +1664,26 @@ def test_the_nested_reader_decodes_the_key_segments_and_an_empty_mapping():
     assert got["e"] == {} and got["f"] == {"g": {}}
 
 
+def test_a_key_segment_crosses_into_the_core_once_not_once_per_read(monkeypatch):
+    # (AGENTS.md "No refactor adds cost on a hot path": the old decoder was pure Python; a read repeated in a user's loop
+    # makes no core call for a segment already decoded, and a prefix shared by fields is decoded once)
+    rt._segment.cache_clear()
+    calls = []
+    real = rt._result_key
+
+    def counted(*args):
+        calls.append(args[1])
+        return real(*args)
+
+    monkeypatch.setattr(rt, "_result_key", counted)
+    fields = {"d.a%2Eb": 1.0, "d.c": 2.0}
+    for _ in range(3):
+        assert rt._nest_flat(fields) == {"d": {"a.b": 1.0, "c": 2.0}}
+    # "d" once, "a%2Eb" twice (its length, then its changed text), "c" once; nothing on the second and third reads
+    assert len(calls) == 4, calls
+    rt._segment.cache_clear()
+
+
 # ---- G. the package's load, signatures, public names, module layout and docstrings (old test_rocm_runtime.py,
 # test_runtime.py loading / ABI / module layout, test_boundary_signatures.py, test_parallel_docstrings.py,
 # test_boundary_lifetime.py the import of no framework): the package's own Python, generated from the schema

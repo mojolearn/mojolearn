@@ -55,6 +55,7 @@ import collections
 import collections.abc
 import ctypes
 import datetime as _datetime
+import functools
 import json as _json
 import math
 import os
@@ -3305,11 +3306,25 @@ _KEY_INT, _KEY_FLOAT, _KEY_BOOL, _KEY_NONE = (_K.VALUE_KINDS["int"], _K.VALUE_KI
                                               _K.VALUE_KINDS["None"])
 
 
+#: how many distinct segments `_segment` keeps decoded (a RESULT's field names, parameter names, labels: the same few
+#: hundred come back read after read; a few hundred kilobytes at most)
+_SEGMENT_CACHE = 4096
+
+
+@functools.lru_cache(maxsize=_SEGMENT_CACHE)
 def _segment(p):
     """One path segment of a RESULT field name as the Python key it encodes, decoded by the core (capi/mojolearn_core.h
     mojolearn_result_key, THE KEY SEGMENTS): an int or a bool from the key's integer, None, and a text or a float's
     repr from the key's text, which is read only when the decoding changed the segment (a second call). Layout only:
-    the grammar is the core's."""
+    the grammar is the core's.
+
+    Kept per segment text (the decoding is a function of the segment's bytes alone, and every answer is immutable): a
+    segment crosses into the core once per process, then each read is one dictionary lookup, as the old pure-Python
+    decoder's membership test was. The reads it serves run once per public call but over every key of the answer
+    (_nest_flat: every segment of every field name, the shared prefixes once per field; a shared table's keys; a keyed
+    attribute's keys): a get_params of tens of keys, a cv_results_ or a named-outputs answer of hundreds, read again in
+    a user's loop over folds or estimators, would otherwise pay one ctypes call per segment per read (AGENTS.md "No
+    refactor adds cost on a hot path"). A refusal raises and is not kept."""
     raw = p.encode("utf-8")
     kind, integer, length = c_int64(0), c_int64(0), c_int64(0)
     rc = _result_key(raw, len(raw), byref(kind), byref(integer), None, 0, byref(length))
