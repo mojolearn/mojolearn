@@ -269,6 +269,7 @@ from core.member_families import (
 )
 from core.member_families import MEMBER_FAMILY_GBDT  # old-python-core r2 F13: RFE's y words per base
 from core.member_abi import MEMBER_IGNORES_Y
+from core.member_abi import MEMBER_PROBA_F32_EXACT  # a member asked for its float32 probabilities (`_nested_outputs`)
 from core.member_notices import member_notices_take
 from core.host_finite_scan import host_all_finite_f32
 from ensemble.member_unit_classes import member_unit_recode_rows
@@ -2727,6 +2728,12 @@ def _nested_outputs(slot: _SlotPtr) raises:
         if plan.member.can(MEMBER_CAN_PREDICT_PROBA) and (slot[].masks[u] & MEMBER_CAN_PREDICT_PROBA) != 0:
             slot[].proba_cols[u] = member_outputs_of(plan, call, MEMBER_OP_PREDICT_PROBA)
             slot[].proba_dtype[u] = call.out_dtype if call.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+            if slot[].proba_dtype[u] == MEMBER_F64 and (slot[].masks[u] & MEMBER_PROBA_F32_EXACT) != 0:
+                # a member that computes its probabilities in float32 (the forests and trees: MEMBER_PROBA_F32_EXACT)
+                # is asked for those float32 words: no widening pass in the member and no narrowing pass in the
+                # vote run (xtrees/trees_meta_vote_run.mojo `member_f32_block`) on every predict_proba; the same
+                # values. Two compares per member, once per fit or import
+                slot[].proba_dtype[u] = MEMBER_F32
         if plan.member.can(MEMBER_CAN_DECISION) and (slot[].masks[u] & MEMBER_CAN_DECISION) != 0:
             slot[].dec_cols[u] = member_outputs_of(plan, call, MEMBER_OP_DECISION)
             slot[].dec_dtype[u] = call.out_dtype if call.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
@@ -9590,7 +9597,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
 # (MojolearnEnsembleMemberStoreV18) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV9) here, the member state
-# table (MojolearnMemberStateTableV21), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
+# table (MojolearnMemberStateTableV22), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
 # image's `ensemble_member_v2` address (a nested META is told apart by its library word, MEMBER_STATE_LIBRARY, the same

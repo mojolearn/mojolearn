@@ -23,7 +23,7 @@ the labels were three process-wide stores (`MojolearnMemberSchemaStatesV2`, `Moj
 `member_state_at` read below reaches it: no lock, no scan, no copy. A fit writes what it changed into the entry
 (`MemberSchemaRecord.keep_fit`), an import forgets the fit (`forget_fit`), release drops the record.
 
-THE STORE: one process-wide named slot (`MojolearnMemberStateTableV21`, core/shared_slot.mojo) of fixed chunks of 256
+THE STORE: one process-wide named slot (`MojolearnMemberStateTableV22`, core/shared_slot.mojo) of fixed chunks of 256
 entries that never move (the member stores' form: hdbscan/hdbscan_member.mojo "a process-wide store of fixed chunks"),
 found through `addresses`, a list of _CHUNKS chunk addresses sized once at creation and never grown, so a reader takes
 no lock: the slot index picks the chunk word, the entry is compared by generation and family. One lock word, taken

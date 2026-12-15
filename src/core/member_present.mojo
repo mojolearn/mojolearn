@@ -387,7 +387,7 @@ def member_present_label_outputs(plan: MemberPlan, record: MemberSchemaRecord, s
     n_classes_per_output_). One compare for an attribute that is not the labels; one export at most for a code fit,
     once per read."""
     ref a = e.attributes[which]
-    if a.source != SCHEMA_ATTR_LABELS or record.name != e.name:
+    if a.source != SCHEMA_ATTR_LABELS or not record.is_class(e.name):
         return -1
     if len(record.labels) > 1:
         return len(record.labels)

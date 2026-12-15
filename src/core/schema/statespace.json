@@ -367,7 +367,38 @@
             "refuse_text": "TypeError: UnobservedComponents.fit: callback (a Python callable) is not supported; leave it None",
             "kind_texts": ["", "", "", "", "", "", "", ""],
             "stage": "fit", "value": "None", "doc": "A Python callable is not supported; anything but None raises TypeError."}
-         ]}
+         ]},
+        {"name": "predict", "op": "PREDICT", "squeeze_series": true, "python_positional": ["start", "end", "dynamic", "information_set", "signal_only"], "inputs": [],
+         "note": "statsmodels' UnobservedComponentsResults.predict (2026-12-15): the one-step-ahead predictions of indices start .. end INCLUSIVE; the in-sample part is the block the fit body wrote (statespace/structural.mojo `uc_fit_one`), the part past nobs runs the forecast body on the state's route (`uc_forecast_one`). Keywords: start option 0 (None 0), end option 1 with its given flag in option 2 (None: nobs - 1). dst series x (end - start + 1), sized by the member's OUTPUTS from the keywords (statespace/statespace_member.mojo `_uc_outputs`).",
+         "params": [
+           {"name": "start", "type": "number", "default": null, "none": 0.0, "pack": {"option": 0},
+            "kind_texts": ["", "TypeError: UnobservedComponents.predict: start must be an int or None", "TypeError: UnobservedComponents.predict: start must be an int or None", "TypeError: UnobservedComponents.predict: start must be an int or None", "", "TypeError: UnobservedComponents.predict: start must be an int or None", "TypeError: UnobservedComponents.predict: start must be an int or None", "TypeError: UnobservedComponents.predict: start must be an int or None"],
+            "stage": "call", "value": "int|None", "doc": "The first index to predict, from 0 to nobs; None is 0."},
+           {"name": "end", "type": "number", "default": null, "none": 0.0, "pack": {"option": 1}, "none_flag_word": 2,
+            "kind_texts": ["", "TypeError: UnobservedComponents.predict: end must be an int or None", "TypeError: UnobservedComponents.predict: end must be an int or None", "TypeError: UnobservedComponents.predict: end must be an int or None", "", "TypeError: UnobservedComponents.predict: end must be an int or None", "TypeError: UnobservedComponents.predict: end must be an int or None", "TypeError: UnobservedComponents.predict: end must be an int or None"],
+            "stage": "call", "value": "int|None", "doc": "The last index to predict (included); past nobs - 1 the predictions are forecasts. None is nobs - 1."},
+           {"name": "dynamic", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
+            "refuse_text": "NotImplementedError: UnobservedComponents.predict: dynamic prediction is not available; the predictions are one step ahead (dynamic=False)",
+            "kind_texts": ["", "", "", "", "", "", "", ""],
+            "stage": "call", "value": "bool", "doc": "Must be False: the predictions are one step ahead."},
+           {"name": "information_set", "type": "enum", "default": "predicted", "spellings": {"predicted": 0},
+            "enum_text": "NotImplementedError: UnobservedComponents.predict: information_set={repr} is not available; the predictions use the predicted state (information_set='predicted')",
+            "kind_texts": ["TypeError: UnobservedComponents.predict: information_set must be a string", "TypeError: UnobservedComponents.predict: information_set must be a string", "TypeError: UnobservedComponents.predict: information_set must be a string", "", "TypeError: UnobservedComponents.predict: information_set must be a string", "TypeError: UnobservedComponents.predict: information_set must be a string", "TypeError: UnobservedComponents.predict: information_set must be a string", "TypeError: UnobservedComponents.predict: information_set must be a string"],
+            "stage": "call", "value": "str", "doc": "'predicted': each prediction is made from the state predicted before its observation."},
+           {"name": "signal_only", "type": "union", "default": false, "forms": [{"accept": "bool"}],
+            "kind_texts": ["TypeError: UnobservedComponents.predict: signal_only must be True or False", "TypeError: UnobservedComponents.predict: signal_only must be True or False", "", "TypeError: UnobservedComponents.predict: signal_only must be True or False", "TypeError: UnobservedComponents.predict: signal_only must be True or False", "TypeError: UnobservedComponents.predict: signal_only must be True or False", "TypeError: UnobservedComponents.predict: signal_only must be True or False", "TypeError: UnobservedComponents.predict: signal_only must be True or False"],
+            "stage": "call", "value": "bool", "doc": "Accepted for statsmodels compatibility: the model has no observation intercept, so the values are the same."}
+         ], "output": "F32[s,h]"},
+        {"name": "forecast", "op": "PREDICT", "query": 1, "squeeze_series": true, "python_positional": ["steps", "signal_only"], "inputs": [],
+         "note": "statsmodels' UnobservedComponentsResults.forecast (2026-12-15): predict(start=nobs, end=nobs + steps - 1), the forecast body on the state's route from each series' last filtered state (statespace/structural.mojo `uc_forecast_one`). Query 1 (statespace_member.mojo SS_QUERY_UC_FORECAST); steps option 0. dst series x steps, sized by the member's OUTPUTS.",
+         "params": [
+           {"name": "steps", "type": "number", "default": 1, "pack": {"option": 0},
+            "kind_texts": ["", "TypeError: UnobservedComponents.forecast: steps must be an int", "TypeError: UnobservedComponents.forecast: steps must be an int", "TypeError: UnobservedComponents.forecast: steps must be an int", "TypeError: UnobservedComponents.forecast: steps must be an int", "TypeError: UnobservedComponents.forecast: steps must be an int", "TypeError: UnobservedComponents.forecast: steps must be an int", "TypeError: UnobservedComponents.forecast: steps must be an int"],
+            "stage": "call", "value": "int", "doc": "The number of steps past the sample to forecast, at least 1."},
+           {"name": "signal_only", "type": "union", "default": false, "forms": [{"accept": "bool"}],
+            "kind_texts": ["TypeError: UnobservedComponents.forecast: signal_only must be True or False", "TypeError: UnobservedComponents.forecast: signal_only must be True or False", "", "TypeError: UnobservedComponents.forecast: signal_only must be True or False", "TypeError: UnobservedComponents.forecast: signal_only must be True or False", "TypeError: UnobservedComponents.forecast: signal_only must be True or False", "TypeError: UnobservedComponents.forecast: signal_only must be True or False", "TypeError: UnobservedComponents.forecast: signal_only must be True or False"],
+            "stage": "call", "value": "bool", "doc": "Accepted for statsmodels compatibility: the model has no observation intercept, so the values are the same."}
+         ], "output": "F32[s,h]"}
       ],
       "attributes": [
         {"name": "params", "block": "FAMILY", "shape": "[s,k]", "dtype": "F32", "doc": "The fitted variances per series, in the order of param_names ((n_params,) in Python for one series)."},

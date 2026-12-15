@@ -17,12 +17,12 @@ from core.host_parallel import host_parallelize
 from core.hostptr import i32_ptr
 from statespace.arith import SP, IP
 from statespace.request import (
-    KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_KIND_LINEAR, ss_ws_words,
-    ss_status_raise,
+    KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_OP_UC_FORECAST,
+    SS_KIND_LINEAR, ss_ws_words, ss_status_raise,
 )
 from statespace.kalman import kf_filter_one, kf_smooth_one, kf_info_one, kf_ll_one
 from statespace.nonlinear import nl_filter_one
-from statespace.structural import uc_fit_one
+from statespace.structural import uc_fit_one, uc_forecast_one
 
 comptime SS_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
@@ -86,6 +86,10 @@ def _host_run[W: Int](r: KalmanRequest) raises:
     var uc_flags = r.uc_flags
     var uc_period = r.uc_period
     var uc_maxiter = r.uc_maxiter
+    # the structural fit's one-step-ahead predictions (out_pred 0: not asked, never written)
+    var pred = ss_ptr(r.out_pred)
+    var keep_pred_uc = 1 if r.out_pred != 0 else 0
+    var forecast = op == SS_OP_UC_FORECAST
     var x = ss_ptr(r.x)
     var f = ss_ptr(r.f)
     var h = ss_ptr(r.h)
@@ -133,7 +137,7 @@ def _host_run[W: Int](r: KalmanRequest) raises:
                       imm dof_per, imm x0_per, imm p0_per, imm info0, imm iv0_per, imm im0_per, imm tmodel,
                       imm omodel, imm sqrt_form, imm p_dt, imm p_sx, imm p_sy, imm p_alpha, imm p_beta, imm p_kappa,
                       imm keep, imm keep_pred, imm per_task, imm wsw, imm uc, imm smp, imm scp, imm extra,
-                      imm uc_flags, imm uc_period, imm uc_maxiter}:
+                      imm uc_flags, imm uc_period, imm uc_maxiter, imm pred, imm keep_pred_uc, imm forecast}:
         var ws = List[Float32](length=wsw, fill=Float32(0.0))
         var wp = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var hi = min(nf, (c + 1) * per_task)
@@ -144,7 +148,10 @@ def _host_run[W: Int](r: KalmanRequest) raises:
                                    dof_per, x0, x0_per, p0, p0_per, info0, iv0, iv0_per, im0, im0_per, mean, cov, wp)
             elif uc:
                 s = uc_fit_one[W](b, nt, n, W, uc_flags, uc_period, uc_maxiter, x, iv0, info0, smp, scp, pmp, pcp,
-                                  ltp, mean, cov, extra, wp)
+                                  ltp, mean, cov, extra, pred, keep_pred_uc, wp)
+            elif forecast:
+                # the structural forecasts: x the series' last filtered states (nf x n), nt the steps ahead
+                s = uc_forecast_one[W](b, nt, n, W, uc_flags, uc_period, x, mean, wp)
             elif kind == SS_KIND_LINEAR:
                 s = kf_filter_one[W](b, nt, n, m, W, x, f, f_per, h, h_per, q, q_per, rr, r_per, bo, bo_per, dof,
                                      dof_per, x0, x0_per, p0, p0_per, mean, keep, cov, keep, pmp, pcp, keep_pred,

@@ -1367,6 +1367,54 @@
      "estimator": "HostForest",
      "refusal": {"contains": "missing 1 required positional argument: 'estimator'"}},
 
+    {"name": "host_forest_attributes_random_forest",
+     "fixture": "HostForest's attributes read through the C functions naming HostForest: its C state is the saved RandomForestRegressor state (another family, ensemble/host_forest_admit.mojo decision (k)); one stump in the flat layout (x0 <= 0.5 predicts 1.0, else 2.0), as HostForest's verify test (trees_extra.json conformance_verify)",
+     "estimator": "HostForest",
+     "construct": [{"param": "estimator", "kind": "str", "value": "RandomForestRegressor"},
+                   {"param": "offsets", "kind": "array", "value": [0, 3]}, {"param": "colid", "kind": "array", "value": [0, 0, 0]},
+                   {"param": "quesval", "kind": "array", "value": [0.5, 0.0, 0.0]}, {"param": "left_child", "kind": "array", "value": [1, -1, -1]},
+                   {"param": "leaves", "kind": "array", "value": [1.5, 1.0, 2.0]}, {"param": "n_features", "kind": "int", "value": 3},
+                   {"param": "n_trees", "kind": "int", "value": 1}, {"param": "num_outputs", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, 0.0, 0.0, 1.0, 0.0, 0.0]}],
+        "expect": [{"values": [1.0, 2.0]}]},
+       {"attribute": "n_trees", "expect": [{"values": [1]}]},
+       {"attribute": "n_features_in_", "expect": [{"values": [3]}]}
+     ]},
+
+    {"name": "host_forest_state_blob_and_clone",
+     "fixture": "the stump of host_forest_attributes_random_forest: its state blob names HostForest (the class whose construction made the saved RandomForestRegressor state, MemberSchemaRecord.made_as) and loads back as a HostForest; its clone is the same forest (scikit-learn's clone of HostForest remakes it from its parameters, the trees): both read n_trees naming HostForest and predict the stump's words",
+     "estimator": "HostForest",
+     "construct": [{"param": "estimator", "kind": "str", "value": "RandomForestRegressor"},
+                   {"param": "offsets", "kind": "array", "value": [0, 3]}, {"param": "colid", "kind": "array", "value": [0, 0, 0]},
+                   {"param": "quesval", "kind": "array", "value": [0.5, 0.0, 0.0]}, {"param": "left_child", "kind": "array", "value": [1, -1, -1]},
+                   {"param": "leaves", "kind": "array", "value": [1.5, 1.0, 2.0]}, {"param": "n_features", "kind": "int", "value": 3},
+                   {"param": "n_trees", "kind": "int", "value": 1}, {"param": "num_outputs", "kind": "int", "value": 1}],
+     "calls": [
+       {"state_save": true, "as": "$blob", "expect": [{"of": "class", "text": "HostForest"}]},
+       {"state_load": "$blob", "as": "$back"},
+       {"attribute": "n_trees", "on": "$back", "expect": [{"values": [1]}]},
+       {"method": "predict", "on": "$back", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, 0.0, 0.0, 1.0, 0.0, 0.0]}],
+        "expect": [{"values": [1.0, 2.0]}]},
+       {"clone": true, "as": "$twin"},
+       {"attribute": "n_trees", "on": "$twin", "expect": [{"values": [1]}]},
+       {"method": "predict", "on": "$twin", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, 0.0, 0.0, 1.0, 0.0, 0.0]}],
+        "expect": [{"values": [1.0, 2.0]}]}
+     ]},
+
+    {"name": "host_forest_attributes_extra_trees",
+     "fixture": "HostForest's attributes read through the C functions naming HostForest over a saved ExtraTreesRegressor state (the class's own family, another class); the stump of host_forest_attributes_random_forest",
+     "estimator": "HostForest",
+     "construct": [{"param": "estimator", "kind": "str", "value": "ExtraTreesRegressor"},
+                   {"param": "offsets", "kind": "array", "value": [0, 3]}, {"param": "colid", "kind": "array", "value": [0, 0, 0]},
+                   {"param": "quesval", "kind": "array", "value": [0.5, 0.0, 0.0]}, {"param": "left_child", "kind": "array", "value": [1, -1, -1]},
+                   {"param": "leaves", "kind": "array", "value": [1.5, 1.0, 2.0]}, {"param": "n_features", "kind": "int", "value": 3},
+                   {"param": "n_trees", "kind": "int", "value": 1}, {"param": "num_outputs", "kind": "int", "value": 1}],
+     "calls": [
+       {"attribute": "n_trees", "expect": [{"values": [1]}]},
+       {"attribute": "n_features_in_", "expect": [{"values": [3]}]}
+     ]},
+
     {"name": "p3trees_pending_case_imported_tree_model",
      "fixture": "capi/tests/smoke_p3trees.h:402-405 p3trees_pending_case: ImportedTreeModel by name with no model text refused",
      "estimator": "ImportedTreeModel",

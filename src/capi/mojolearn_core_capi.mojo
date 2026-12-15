@@ -461,6 +461,21 @@ def _entry(family: Int, handle: Int) raises -> MemberStatePtr:
     return member_state_at(family, handle)
 
 
+def _entry_read(e: SchemaEstimator, handle: Int) raises -> MemberStatePtr:
+    """The live state `handle` for an ATTRIBUTE READ naming class `e`: a state of `e`'s family, or a state another
+    class's construction made as `e` (HostForest's saved RandomForest* / ExtraTrees* state, whose record keeps
+    `made_as`; core/member_schema_state.mojo). The same table read as `_entry`, one family compare; a text compare only
+    when the families differ; any other state, and a stale or made-up handle, refused in `_entry`'s words (the find's
+    own words name no family: a dead handle's refusal stays the one `_entry` gave)."""
+    try:
+        var entry = member_state_find(handle)
+        if entry[].family == e.family or entry[].record.is_class(e.name):
+            return entry
+    except:
+        pass  # refused just below, in `_entry`'s words
+    return member_state_at(e.family, handle)  # refuses, in its words
+
+
 # ---- lane dev-cpu: THE CPU COLUMN BESIDE A GPU LIBRARY (core/column_forward.mojo). Every forwarded entry has a number
 # (its address is resolved once per process, in that slot) and is called with the caller's own words, unchanged: the
 # CPU library runs the whole call, its refusal stays in the one process-wide last-error slot (capi/capi_error.mojo),
@@ -6148,7 +6163,7 @@ def _estimator_attribute_locked(estimator: Int, state: Int, attribute: Int, dst:
         var which = schema_attribute_find(e, wanted)
         if which < 0 and wanted != SCHEMA_FEATURE_NAMES_ATTRIBUTE and wanted != MODEL_SHA256_ATTRIBUTE:
             _ = schema_attribute_index(e, wanted)  # raises: the core's one refusal (thin6-g3 T11)
-        var entry = _entry(e.family, state)
+        var entry = _entry_read(e, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's attribute (one compare)
             return column_call9(_fwd(_FW_ATTRIBUTE, "mojolearn_estimator_attribute", entry[].library), estimator, state, attribute, dst,
                                 dst_bytes, dst_dtype, rows, cols, dtype)
@@ -6470,7 +6485,7 @@ def _estimator_attribute_items_locked(estimator: Int, state: Int, attribute: Int
     try:
         ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var which = _attribute_index(e, attribute)
-        var entry = _entry(e.family, state)
+        var entry = _entry_read(e, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call4(_fwd(_FW_ATTRIBUTE_ITEMS, "mojolearn_estimator_attribute_items", entry[].library), estimator, state,
                                 attribute, items)
@@ -6511,7 +6526,7 @@ def _estimator_attribute_form_locked(estimator: Int, state: Int, attribute: Int,
         ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var wanted = _c_text(attribute)
         var which = schema_attribute_find(e, wanted)
-        var entry = _entry(e.family, state)
+        var entry = _entry_read(e, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call4(_fwd(_FW_ATTRIBUTE_FORM, "mojolearn_estimator_attribute_form", entry[].library), estimator, state,
                                 attribute, form)
@@ -6574,7 +6589,7 @@ def _estimator_attribute_item_locked(estimator: Int, state: Int, attribute: Int,
     try:
         ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var which = _attribute_index(e, attribute)
-        var entry = _entry(e.family, state)
+        var entry = _entry_read(e, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call10(_fwd(_FW_ATTRIBUTE_ITEM, "mojolearn_estimator_attribute_item", entry[].library), estimator, state,
                                  attribute, item, dst, dst_bytes, dst_dtype, rows, cols, dtype)
@@ -6616,7 +6631,7 @@ def _estimator_attribute_shape_locked(estimator: Int, state: Int, attribute: Int
     try:
         ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var which = _attribute_index(e, attribute)
-        var entry = _entry(e.family, state)
+        var entry = _entry_read(e, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call5(_fwd(_FW_ATTRIBUTE_SHAPE, "mojolearn_estimator_attribute_shape", entry[].library), estimator, state,
                                 attribute, rank, extents)
@@ -6654,7 +6669,7 @@ def _estimator_attribute_shape_n_locked(estimator: Int, state: Int, attribute: I
     try:
         ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var which = _attribute_index(e, attribute)
-        var entry = _entry(e.family, state)
+        var entry = _entry_read(e, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call6(_fwd(_FW_ATTRIBUTE_SHAPE_N, "mojolearn_estimator_attribute_shape_n", entry[].library), estimator, state,
                                 attribute, rank, extents, capacity)
@@ -9295,7 +9310,7 @@ def mojolearn_estimator_attribute_item_shaped(estimator: Int, state: Int, attrib
     try:
         ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var which = _attribute_index(e, attribute)
-        var entry = _entry(e.family, state)
+        var entry = _entry_read(e, state)
         if column_forward_owned(entry[].library):  # a CPU state's (one compare), as attribute_item
             return _thin7_column_call12(_fwd(_FW_ATTRIBUTE_ITEM_SHAPED, "mojolearn_estimator_attribute_item_shaped",
                                              entry[].library),  # (lane core-audit2: the state's own library)

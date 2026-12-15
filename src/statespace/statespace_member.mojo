@@ -38,15 +38,17 @@ queries 0 filter and 2 loglikelihood. X (dense host float32): one filter of x.ro
 kept in the state and read by the core's RESULT (core/member_host_door.mojo `member_host_call`). UnobservedComponents:
 MEMBER_OP_FIT with no X; the series is the core's aux lending of endog (MEMBER_SEEDS_LENT, `call.y`: rows x cols;
 1 x nobs or nobs x 1 one series, else n_series x nobs); option words (MEMBER_FIT_OPTIONS) [0] maxiter, [1..3]
-start_params' header, its data after word 3.
+start_params' header, its data after word 3. Its MEMBER_OP_PREDICT, no X: predict(start, end) (plain) and forecast(steps)
+(MEMBER_FAMILY_QUERY block 1), dst series x steps float32 (the section "UnobservedComponents' predict and forecast").
 
 Blocks (MEMBER_OP_EXPORT, by name; float32 unless said): the filters: FAMILY (n_filters * T) x n means / information
 vectors, FAMILY+1 (n_filters * T) x n^2 covariances / information matrices, FAMILY+2 n_filters x 1 log-likelihoods;
 the structural fit: FAMILY n_series x k variances, FAMILY+1 1 x k float64 name codes (0 irregular, 1 level, 2 trend,
 3 seasonal), FAMILY+2 n_series x 4 (llf, aic, bic, nobs_effective), FAMILY+3 n_series x 2 (iterations, converged),
 FAMILY+4 (n_series * states) x nobs smoothed states, FAMILY+5 (n_series * states^2) x nobs their covariances,
+FAMILY+6 n_series x nobs one-step-ahead predictions,
 SCALARS float64 [n_series, nobs, k, states, one series (1 / 0), period]. A call's blocks hold its last results.
-A fitted UnobservedComponents walks BY INDEX (SCALARS, then FAMILY .. FAMILY+5) and IMPORTs it back (lane w19-core:
+A fitted UnobservedComponents walks BY INDEX (SCALARS, then FAMILY .. FAMILY+6) and IMPORTs it back (lane w19-core:
 the core's state blob, pickling and fitted clones); the filters have no fit and no import.
 
 PARALLEL PLAN: the filters (series) are the independent units; RUN deals them over the host's cores (statespace/host.mojo
@@ -81,7 +83,8 @@ from core.host_finite_scan import host_any_inf_f32, host_all_finite_f32
 from core.tensor_view import shape_text
 from statespace.native_abi import STATESPACE_OP_RUN_WORDS
 from statespace.request import (
-    KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_KIND_LINEAR, SS_KIND_EKF,
+    KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_OP_UC_FORECAST,
+    SS_KIND_LINEAR, SS_KIND_EKF,
     SS_KIND_UKF, SS_KIND_UC, SS_TM_CV, SS_OM_POS, SS_MAX_DIM, ss_bucket, ss_request_words, f32_bits,
     SS_UC_LEVEL, SS_UC_TREND, SS_UC_STOCH_LEVEL, SS_UC_STOCH_TREND, SS_UC_STOCH_SEASONAL, SS_UC_IRREGULAR,
 )
@@ -110,7 +113,12 @@ comptime SS_BLOCK_LL = MEMBER_BLOCK_FAMILY + 2     # log-likelihoods / UC llf, a
 comptime SS_BLOCK_RET = MEMBER_BLOCK_FAMILY + 3    # UC iterations, converged
 comptime SS_BLOCK_STATE = MEMBER_BLOCK_FAMILY + 4  # UC smoothed states
 comptime SS_BLOCK_SCOV = MEMBER_BLOCK_FAMILY + 5   # UC smoothed state covariances
+comptime SS_BLOCK_PRED = MEMBER_BLOCK_FAMILY + 6   # UC one-step-ahead predictions (n_series x nobs)
 comptime SS_SCALAR_COUNT = 6
+
+#: UnobservedComponents' PREDICT queries (core/schema/statespace.json): predict(start, end) and forecast(steps)
+comptime SS_QUERY_UC_PREDICT = 0
+comptime SS_QUERY_UC_FORECAST = 1
 
 #: the UC maxiter of a fit given no keyword (statespace.py:578 `maxiter=500`)
 comptime SS_UC_MAXITER_DEFAULT = 500
@@ -125,7 +133,8 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 # MEMBER_CAN_IMPORT (lane w19-core): a fitted UnobservedComponents' state walk read back (`_uc_import`)
 comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
 comptime _FILTER_CAPABILITIES = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_FREE
-comptime _UC_CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
+# MEMBER_CAN_PREDICT (2026-12-15): UnobservedComponents' predict(start, end) and forecast(steps) (`_uc_predict`)
+comptime _UC_CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
 comptime _FAMILY = "StateSpace"
 
 
@@ -159,6 +168,7 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
     var b_nt: Int
     var names: List[Float64]          # UC name codes
     var scalars: List[Float64]
+    var b6: List[Float32]             # SS_BLOCK_PRED (UC): the one-step-ahead predictions, n_series x nobs
 
     def __init__(out self):
         self.kind = 0
@@ -187,6 +197,7 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
         self.b_nt = 0
         self.names = List[Float64]()
         self.scalars = List[Float64]()
+        self.b6 = List[Float32]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -194,7 +205,8 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
 # refusals; FREE's state is freed after the unlock). V4: the store became MemberStoreTable[StatespaceMemberSlot]
 # (generation / live moved from the slot to the store's cell); name and version moved together.
 # V3 (lane doors-data D2, audit doors-data: the bump the lane owed): StatespaceMemberSlot gained b_single / b_nt
-comptime _STORE = MemberStore[StatespaceMemberSlot, "MojolearnStatespaceMemberStoreV4", 4, "state-space", _CHUNK, _INDEX_SPAN]
+# V5 (2026-12-15): StatespaceMemberSlot gained b6, UnobservedComponents' one-step-ahead predictions
+comptime _STORE = MemberStore[StatespaceMemberSlot, "MojolearnStatespaceMemberStoreV5", 5, "state-space", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[StatespaceMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -283,6 +295,7 @@ struct SsMemberJob(Movable):
     var ll: List[Float32]
     var extra: List[Float32]
     var start: List[Float32]
+    var pred: List[Float32]           # the structural fit's one-step-ahead predictions (n_series x nobs)
     var codes: List[Float64]          # the structural fit's name codes of its k variances
     var period: Int                   # the structural fit's seasonal period (0 none)
     var nf: Int
@@ -298,6 +311,7 @@ struct SsMemberJob(Movable):
         self.ll = List[Float32]()
         self.extra = List[Float32]()
         self.start = List[Float32]()
+        self.pred = List[Float32]()
         self.codes = List[Float64]()
         self.period = 0
         self.nf = 1
@@ -860,6 +874,9 @@ def ss_structural_job(slot: _SlotPtr, endog: MemberMatrix, options: _F64P, optio
     job.cov = List[Float32](length=max(nf * n * n * nt, 1), fill=Float32(0.0))
     job.req.out_mean = Int(job.mean.unsafe_ptr())
     job.req.out_cov = Int(job.cov.unsafe_ptr())
+    # the one-step-ahead predictions (predict's in-sample part), written by the fit body beside the smoothed states
+    job.pred = List[Float32](length=max(nf * nt, 1), fill=Float32(0.0))
+    job.req.out_pred = Int(job.pred.unsafe_ptr())
     # the linear slots the structural body never reads: one-word zeros (valid addresses for the upload)
     job.req.f = job.zero_word()
     job.req.h = job.zero_word()
@@ -943,6 +960,7 @@ def _uc_keep(slot: _SlotPtr, var job: SsMemberJob):
     slot[].b3 = ret^
     swap(slot[].b4, job.mean)
     swap(slot[].b5, job.cov)
+    swap(slot[].b6, job.pred)
     slot[].b4_rows = nf * job.n
     slot[].b5_rows = nf * job.n * job.n
     slot[].b_cols_uc = job.nt
@@ -964,12 +982,156 @@ def _options(call: _CallPtr) -> Tuple[Int, Int]:
     return (0, 0)
 
 
+# ---------------------------------------------------------------- UnobservedComponents' predict and forecast
+#
+# statsmodels' UnobservedComponentsResults.predict(start=None, end=None, dynamic=False, information_set='predicted',
+# signal_only=False) and forecast(steps=1) (= predict(start=nobs, end=nobs + steps - 1)): the one-step-ahead
+# predictions of the observations, `end` INCLUSIVE. The in-sample part (indices below nobs) is the block the fit body
+# wrote beside the smoothed states (statespace/structural.mojo `uc_fit_one`, SS_BLOCK_PRED: the predicted observation
+# of the filter's predicted state at each step); the part past the sample runs RUN once, on the state's route
+# (SS_OP_UC_FORECAST, `uc_forecast_one`: the transition from the last filtered state), so every column computes with
+# the fit's own bodies. dst is series x steps float32 (one series: Python's (steps,), the schema's squeeze). The
+# member copies the kept words and the forecast's words into dst: no arithmetic on the host. Option words
+# (MEMBER_FIT_OPTIONS): predict [0] start, [1] end, [2] end given; forecast (query 1) [0] steps.
+
+
+def _uc_option(call: _CallPtr, at: Int, default: Float64) -> Float64:
+    """Option word `at` of the call, else `default` (a call with fewer option words gave none)."""
+    var opts = _options(call)
+    if opts[1] > at:
+        return _F64P(unsafe_from_address=opts[0])[at]
+    return default
+
+
+def _uc_span(slot: _SlotPtr, call: _CallPtr) raises -> Tuple[Int, Int]:
+    """(the first index, the count) of the predictions a call asks: predict(start=0, end=nobs - 1), forecast(steps=1)
+    as predict(nobs, nobs + steps - 1); statsmodels' refusals of a span in its words. A few word reads per call."""
+    var nt = Int(slot[].scalars[1])
+    var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else SS_QUERY_UC_PREDICT
+    if query == SS_QUERY_UC_FORECAST:
+        var steps = Int(_uc_option(call, 0, 1.0))
+        if steps < 1:
+            raise Error("ValueError: Prediction must have `end` after `start`.")
+        return (nt, steps)
+    if query != SS_QUERY_UC_PREDICT:
+        raise Error("member ABI: UnobservedComponents has no query " + String(query) + " (predict 0, forecast 1)")
+    var start = Int(_uc_option(call, 0, 0.0))
+    var end = nt - 1
+    if _uc_option(call, 2, 0.0) != 0.0:
+        end = Int(_uc_option(call, 1, 0.0))
+    if start < 0 or start > nt:
+        raise Error("ValueError: UnobservedComponents.predict: start must be in 0 .. nobs (" + String(nt)
+            + "), got " + String(start))
+    if end < start:
+        raise Error("ValueError: Prediction must have `end` after `start`.")
+    return (start, end - start + 1)
+
+
+def _uc_outputs(slot: _SlotPtr, call: _CallPtr):
+    """OUTPUTS of UnobservedComponents' predict / forecast (asked by the core with the call's option words and query,
+    core/member_host_door.mojo `member_host_call_result`): float32 series x the span's count. An unfitted state or a
+    span the call refuses is answered 1 x 1: the call then refuses in its own words before it writes. Any other
+    operation: no dst is sized (the structural fit keeps its outputs by name)."""
+    call[].classes = 0
+    call[].out_dtype = MEMBER_F32
+    if (call[].flags & ~(MEMBER_FIT_OPTIONS | MEMBER_FAMILY_QUERY)) != MEMBER_OP_PREDICT:
+        call[].out_cols = 0
+        return
+    call[].dst.rows = 1
+    call[].out_cols = 1
+    if not slot[].has_result or len(slot[].scalars) != SS_SCALAR_COUNT:
+        return
+    try:
+        var span = _uc_span(slot, call)
+        call[].dst.rows = Int(slot[].scalars[0])
+        call[].out_cols = span[1]
+    except:
+        pass  # refused by the call, in its words
+
+
+def _uc_forecast_job(slot: _SlotPtr, steps: Int) raises -> SsMemberJob:
+    """The forecast request of `steps` steps past the sample (SS_OP_UC_FORECAST): the transition and observation of
+    the FIT (its period, scalars[5], and its state count, scalars[3], which say whether it has a trend: never the
+    constructor's words, which set_params may have changed since the fit), the last filtered state of each series
+    (the smoothed state's last column, which the smoother leaves as the filter wrote it), nf x steps outputs. F and h
+    depend on the trend and the period only, never on which variances are stochastic. The irregular-only model is
+    forecast with the level's F = 1: its kept state is 0 at every step (`_uc_irregular_one`), so every forecast is
+    0, the same words `uc_forecast_one`'s irregular branch writes."""
+    var who = String("UnobservedComponents.forecast")
+    var nf = Int(slot[].scalars[0])
+    var nt = Int(slot[].scalars[1])
+    var n = Int(slot[].scalars[3])
+    var period = Int(slot[].scalars[5])
+    var flags = SS_UC_LEVEL
+    var seasonal_states = period - 1 if period >= 2 else 0
+    if n - seasonal_states == 2:
+        flags |= SS_UC_TREND
+    if uc_states(flags, period) != n or len(slot[].b4) != nf * n * nt:
+        raise Error("ValueError: " + who + ": this state's fitted blocks do not match its shape; fit it again")
+    var job = SsMemberJob()
+    job.req.op = SS_OP_UC_FORECAST
+    job.req.kind = SS_KIND_UC
+    job.req.nb = ss_bucket(n, 1)
+    job.req.nf = nf
+    job.req.nt = steps
+    job.req.n = n
+    job.req.m = 1
+    job.req.uc_flags = flags
+    job.req.uc_period = period
+    var last = List[Float32](length=max(nf * n, 1), fill=Float32(0.0))
+    for r in range(nf * n):  # small-loop(the series' states: one word each, the last step's column)
+        last[r] = slot[].b4[r * nt + nt - 1]
+    job.req.x = job.keep(last^)
+    job.mean = List[Float32](length=max(nf * steps, 1), fill=Float32(0.0))
+    job.req.out_mean = Int(job.mean.unsafe_ptr())
+    job.status = List[Int32](length=nf, fill=Int32(0))
+    job.req.out_status = Int(job.status.unsafe_ptr())
+    job.nf = nf
+    job.nt = steps
+    job.n = n
+    return job^
+
+
+def _uc_predict(slot: _SlotPtr, call: _CallPtr) raises:
+    """predict(start, end) / forecast(steps) of a fitted UnobservedComponents (the section note): the kept in-sample
+    predictions, then RUN's forecasts for the steps past the sample, into dst (series x steps float32)."""
+    if not slot[].has_result or len(slot[].scalars) != SS_SCALAR_COUNT:
+        raise Error("NotFittedError: This UnobservedComponents instance is not fitted yet. Call 'fit' with "
+            + "appropriate arguments before using this estimator.")
+    var span = _uc_span(slot, call)
+    var first = span[0]
+    var count = span[1]
+    var nf = Int(slot[].scalars[0])
+    var nt = Int(slot[].scalars[1])
+    if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != nf or call[].dst.cols != count:
+        raise Error("ValueError: the prediction buffer holds " + String(nf) + " x " + String(count)
+            + " float32 values (series x steps)")
+    if len(slot[].b6) != nf * nt:
+        raise Error("ValueError: UnobservedComponents.predict: this fit holds no predictions; fit it again")
+    var dst = _F32P(unsafe_from_address=call[].dst.data)
+    var inside = max(0, min(first + count, nt) - first)  # the columns of the kept in-sample block
+    for b in range(nf):  # small-loop(the series: one copy of the kept words each)
+        for j in range(inside):
+            dst[b * count + j] = slot[].b6[b * nt + first + j]
+    if inside == count:
+        return
+    # the steps past the sample: forecast steps 1 .. ahead from the last filtered state, the first `skip` not asked
+    var ahead = first + count - nt
+    var skip = max(0, first - nt)
+    var job = _uc_forecast_job(slot, ahead)
+    _run(call, job)
+    for b in range(nf):  # small-loop(the series: one copy of the forecast's words each)
+        for j in range(count - inside):
+            dst[b * count + inside + j] = job.mean[b * ahead + skip + j]
+
+
 def _predict(slot: _SlotPtr, call: _CallPtr) raises:
     """A filter's query: MEMBER_FAMILY_QUERY with `call.block` the method (module note); the results stay in the
     state for the core's RESULT."""
     var kind = slot[].kind
     if kind == SS_MEMBER_UC:
-        member_unsupported(_class_name(kind), MEMBER_OP_PREDICT)
+        _uc_predict(slot, call)  # predict(start, end) / forecast(steps) of the fitted structural model
+        return
     if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
         raise Error("member ABI: a " + _class_name(kind) + " member's methods are queries (filter 0, smooth 1, "
             + "loglikelihood 2, filter_information 3)")
@@ -1015,7 +1177,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var uc = slot[].kind == SS_MEMBER_UC
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0 and uc:
         # lane w19-core: THE STATE WALK of a fitted UnobservedComponents (core/member_walk.mojo; was refused "has no
-        # block 0", so the C smoke's restore check skipped it): SCALARS, then its six fitted blocks, which `_uc_import`
+        # block 0", so the C smoke's restore check skipped it): SCALARS, then its seven fitted blocks, which `_uc_import`
         # reads back by name. The filters have no fit (their blocks are a call's last results): no walk
         block = walk_name(_uc_walk(), block, "UnobservedComponents")
         call[].block = block
@@ -1051,19 +1213,21 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].b4.unsafe_ptr()), slot[].b4_rows, slot[].b_cols_uc, MEMBER_F32)
     elif block == SS_BLOCK_SCOV and uc:
         call[].dst = MemberMatrix(Int(slot[].b5.unsafe_ptr()), slot[].b5_rows, slot[].b_cols_uc, MEMBER_F32)
+    elif block == SS_BLOCK_PRED and uc:
+        call[].dst = MemberMatrix(Int(slot[].b6.unsafe_ptr()), slot[].b0_rows, slot[].b_cols_uc, MEMBER_F32)
     elif block == MEMBER_BLOCK_SCALARS and uc:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, SS_SCALAR_COUNT, MEMBER_F64)
     else:
         raise Error("member ABI: a " + _class_name(slot[].kind) + " member has no block " + String(block))
-    call[].out_cols = 7 if uc else 3
+    call[].out_cols = 8 if uc else 3
 
 
 def _uc_walk() -> List[Int]:
     """THE STATE WALK of a fitted UnobservedComponents (lane w19-core): SCALARS first (the fit's shape words), then the
     variances, the name codes, llf / aic / bic / nobs_effective, iterations / converged, the smoothed states and their
-    covariances."""
+    covariances, the one-step-ahead predictions (2026-12-15: predict's in-sample part)."""
     var names: List[Int] = [MEMBER_BLOCK_SCALARS, SS_BLOCK_MEAN, SS_BLOCK_COV, SS_BLOCK_LL, SS_BLOCK_RET,
-                            SS_BLOCK_STATE, SS_BLOCK_SCOV]
+                            SS_BLOCK_STATE, SS_BLOCK_SCOV, SS_BLOCK_PRED]
     return names^
 
 
@@ -1081,6 +1245,7 @@ def _uc_import(slot: _SlotPtr, call: _CallPtr) raises:
         var words = walk_take_scalars(x, _UC, SS_SCALAR_COUNT)
         slot[].has_result = False
         slot[].scalars = words^
+        slot[].b6 = List[Float32]()  # (2026-12-15) a walk without its predictions block is refused at DONE
     elif len(slot[].scalars) != SS_SCALAR_COUNT:
         raise Error("member ABI: the " + _UC + " state imports its scalars block first")
     elif block == SS_BLOCK_MEAN:
@@ -1102,6 +1267,8 @@ def _uc_import(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == SS_BLOCK_SCOV:
         slot[].b5 = walk_take_f32(x, _UC, "smoothed state covariances")
         slot[].b5_rows = rows
+    elif block == SS_BLOCK_PRED:
+        slot[].b6 = walk_take_f32(x, _UC, "one-step-ahead predictions")
     else:
         raise Error("member ABI: an " + _UC + " member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -1113,9 +1280,10 @@ def _uc_import(slot: _SlotPtr, call: _CallPtr) raises:
     if (nf < 1 or slot[].b0_rows != nf or slot[].b0_cols != k or len(slot[].names) != k or slot[].b2_rows != nf
             or slot[].b2_cols != 4 or len(slot[].b2) != nf * 4 or len(slot[].b3) != nf * 2
             or slot[].b4_rows != nf * n or slot[].b5_rows != nf * n * n or slot[].b_cols_uc != nt
-            or len(slot[].b4) != nf * n * nt or len(slot[].b5) != nf * n * n * nt):
-        raise Error("member ABI: a loaded " + _UC + " state needs its scalars and its six fitted blocks in the fit's "
-            + "sizes (series, steps, k, states)")
+            or len(slot[].b4) != nf * n * nt or len(slot[].b5) != nf * n * n * nt or len(slot[].b6) != nf * nt):
+        raise Error("member ABI: a loaded " + _UC + " state needs its scalars and its seven fitted blocks in the fit's "
+            + "sizes (series, steps, k, states); a state saved before its one-step-ahead predictions were kept has "
+            + "six: fit it again")
     slot[].has_result = True
 
 
@@ -1142,8 +1310,14 @@ def _statespace_member(operation: Int, address: Int) raises -> Int:
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
-        # every output of the family is kept in the state and read through a RESULT (the filters) or by name (the
-        # structural fit): no dst is sized
+        # a fitted UnobservedComponents' predict / forecast is sized from its keywords (`_uc_outputs`); every other
+        # output of the family is kept in the state and read through a RESULT (the filters) or by name (the
+        # structural fit): no dst is sized. One store lookup for a sizing of a state
+        if call[].state != 0:
+            var sized = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+            if sized[].kind == SS_MEMBER_UC:
+                _uc_outputs(sized, call)
+                return 0
         call[].out_cols = 0
         call[].out_dtype = MEMBER_F32
         return 0

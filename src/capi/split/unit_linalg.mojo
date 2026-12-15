@@ -12,10 +12,10 @@ STATE (Care: compiled into a second binary): this unit holds none of its own. Th
 contexts, the device-work lock, the TSQR tables' API records and every other process value live in named SharedSlots
 (core/shared_slot.mojo: one value per name in the process), so this unit's code and a family unit's leaf code (for
 example x_decomp/pool_slot.mojo `pool_buffer` in decomposition/impl/pca_owner.mojo) read the same values."""
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.split_unit import (
-    SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_unit_hello, split_unit_fail, split_not_here,
+    SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_unit_hello, split_unit_fail, split_not_here, split_code_of,
 )
 from core.split_unit_names import SPLIT_UNIT_LINALG
 from core.seam_ids_linalg import (
@@ -47,20 +47,11 @@ from gemm.host.linalg_dispatch import linalg_native_v1 as linalg_native_host_v1
 from gemm.linalg_dispatch import linalg_native_v1 as linalg_native_device_v1
 
 
-@always_inline
-def _address_of(call: NativeDescriptorCall) -> Int:
-    """A thin C function's address (core/split_unit.mojo `_split_locate`'s form)."""
-    var held = call
-    var address = UnsafePointer(to=held).bitcast[Int]()[]
-    _ = held
-    return address
-
-
 def _entry(which: Int) raises -> Int:
     """The address of entry table `which` on this column (the single form's references, in its order)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         if which == LINALG_ENTRY_XD_TABLE:
-            return _address_of(x_decomp_host_v1)
+            return split_code_of(x_decomp_host_v1)
         # LINALG_ENTRY_XD_STORE is not answered on the CPU column (audit untangle-classical H, 2026-12-09): the
         # store is the x_decomp DEVICE pool as a scope transport (x_decomp/member_store.mojo enqueues
         # `_store_take_kernel`); the single library names it only on a GPU column
@@ -68,34 +59,34 @@ def _entry(which: Int) raises -> Int:
         # MEMBER_ROUTE_COLUMN_HOST`). Referencing it here made the host build of this unit compile a device kernel
         # with no accelerator target ("target 'unknown' is not supported by this build").
         if which == LINALG_ENTRY_TSVD_DECOMP:
-            return _address_of(tsvd_decomp_native_v1[HostExec, NoRDev, False])
+            return split_code_of(tsvd_decomp_native_v1[HostExec, NoRDev, False])
         elif which == LINALG_ENTRY_IPCA:
-            return _address_of(ipca_native_v1[HostExec, NoRDev, False, NoIpcaDev])
+            return split_code_of(ipca_native_v1[HostExec, NoRDev, False, NoIpcaDev])
         elif which == LINALG_ENTRY_NMF:
-            return _address_of(nmf_native_v1[HostExec, NoRDev, False, HostDecomp])
+            return split_code_of(nmf_native_v1[HostExec, NoRDev, False, HostDecomp])
         elif which == LINALG_ENTRY_KPCA_EIGEN:
-            return _address_of(kpca_native_v1[KPCAEigenKernels[HostExec, NoRDev, False, HostDecomp]])
+            return split_code_of(kpca_native_v1[KPCAEigenKernels[HostExec, NoRDev, False, HostDecomp]])
         elif which == LINALG_ENTRY_LINALG_NATIVE:
-            return _address_of(linalg_native_host_v1)
+            return split_code_of(linalg_native_host_v1)
         elif which == LINALG_ENTRY_LINEAR_TSQR:
-            return _address_of(x_linear_tsqr_host_v1)
+            return split_code_of(x_linear_tsqr_host_v1)
     else:
         if which == LINALG_ENTRY_XD_TABLE:
-            return _address_of(x_decomp_device_v1)
+            return split_code_of(x_decomp_device_v1)
         elif which == LINALG_ENTRY_XD_STORE:
-            return _address_of(x_decomp_store_v1)
+            return split_code_of(x_decomp_store_v1)
         elif which == LINALG_ENTRY_TSVD_DECOMP:
-            return _address_of(tsvd_decomp_native_v1[DevExec, DevRDev, True])
+            return split_code_of(tsvd_decomp_native_v1[DevExec, DevRDev, True])
         elif which == LINALG_ENTRY_IPCA:
-            return _address_of(ipca_native_v1[DevExec, DevRDev, True, DevIpcaDev])
+            return split_code_of(ipca_native_v1[DevExec, DevRDev, True, DevIpcaDev])
         elif which == LINALG_ENTRY_NMF:
-            return _address_of(nmf_native_v1[DevExec, DevRDev, True, DevDecomp])
+            return split_code_of(nmf_native_v1[DevExec, DevRDev, True, DevDecomp])
         elif which == LINALG_ENTRY_KPCA_EIGEN:
-            return _address_of(kpca_native_v1[KPCAEigenKernels[DevExec, DevRDev, True, DevDecomp]])
+            return split_code_of(kpca_native_v1[KPCAEigenKernels[DevExec, DevRDev, True, DevDecomp]])
         elif which == LINALG_ENTRY_LINALG_NATIVE:
-            return _address_of(linalg_native_device_v1)
+            return split_code_of(linalg_native_device_v1)
         elif which == LINALG_ENTRY_LINEAR_TSQR:
-            return _address_of(x_linear_tsqr_device_v1)
+            return split_code_of(x_linear_tsqr_device_v1)
     raise split_not_here("linalg", "entry table " + String(which))
 
 

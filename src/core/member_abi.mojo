@@ -346,6 +346,15 @@ comptime MEMBER_DEVICE_X_PREDICT = 1099511627776       # 2^40: PREDICT / PREDICT
 comptime MEMBER_DEVICE_X_TRANSFORM = 2199023255552     # 2^41: TRANSFORM reads a hand-off X
 comptime MEMBER_DEVICE_DST_TRANSFORM = 4398046511104   # 2^42: TRANSFORM (and a FIT's fit_output TRANSFORM) writes a hand-off dst
 comptime MEMBER_DEVICE_DST_PREDICT = 8796093022208     # 2^43: PREDICT / PREDICT_PROBA / DECISION write a hand-off dst
+#: THE MEMBER'S OWN PROBABILITY TYPE (2026-12-15; a capability bit of the CAPABILITIES answer, never a call flag: the
+#: call word's 2^44 is family-local, GBDT's text-fit request). A kind whose PREDICT_PROBA answers float64 in OUTPUTS
+#: (scikit-learn's public dtype) while it COMPUTES the probabilities in float32 (the forests and trees: a float32 vote,
+#: then one widening pass) writes a float32 dst as exactly those float32 words, with no widening and no narrowing. A
+#: composition (Voting, Stacking, Bagging, Calibrated, MultiOutput: ensemble/ensemble_member.mojo `_nested_outputs`)
+#: then sizes the member's probability buffer float32, read once per fit where it records the member's OUTPUTS dtype,
+#: so a nested member's call skips the member's widening pass and the vote's narrowing pass (same values: widening a
+#: float32 and narrowing it back is exact). A kind without the bit is asked in its OUTPUTS dtype, as before.
+comptime MEMBER_PROBA_F32_EXACT = 17592186044416       # 2^44
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1
