@@ -3444,9 +3444,8 @@ def library_units():
     """Every unit of tools/ops/capi_units.json, in its order (lane w60-verify-units, 2026-12-13): the names a verify
     `units` selection may give. The stack units (nnrt, linalg, prep, nbr, nnseq, nnkern, nntrain) hold no family and
     no function table, so no verify table and no lane: the core answers them with no lane, never "no unit named" (box
-    job cpc1-0003: the C smoke
-    and the Lean adapter pass the job's rebuilt library units, stack units included, and were refused). A name that is
-    no unit of the library is still refused in words."""
+    job cpc1-0003: the C smoke and the Lean adapter pass the job's rebuilt library units, stack units included, and
+    were refused). A name that is no unit of the library is still refused in words."""
     doc = json.loads(UNITS.read_text())
     return [unit_word(u["unit"]) for u in doc["units"]]
 

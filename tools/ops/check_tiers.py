@@ -659,8 +659,7 @@ def unit_keys(repo: Path, target: str, mode: str) -> dict[str, str]:
 # its own closure, the front's, and the units its verify table's CLASSES reach; a STACK UNIT (linalg, nnrt, nnseq,
 # nnkern, nntrain, prep, nbr: no member family, no rows, so no class and no lane of its own) is reached by no class. So
 # an edit inside a stack unit (a GEMM of x_decomp, the neural runtime) moved only that unit's key: every caller's verify
-# row was carried at
-# its old key (main), and the affected tier's verify scope was the stack unit alone, which holds no lane (zero lanes,
+# row was carried at its old key (main), and the affected tier's verify scope was the stack unit alone, which holds no lane (zero lanes,
 # recorded failed). The planning tools now take each unit's REACH: the units whose code its lanes can run, read from
 # the staged closures, and a verify row's key holds the keys of its reach (verdict_table.compute_keys) and the
 # affected scope adds every unit that reaches a rebuilt one (changed_scope). capi_split's keys are not changed (their
