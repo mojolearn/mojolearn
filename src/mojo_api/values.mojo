@@ -8,7 +8,7 @@ as a struct (capi_pack passes the header's flat arguments).
                  step count (MOJOLEARN_X_STEPS); rows 0 is "not given"
   SchemaValue    one named value of a construction, fit, call or function as the Mojo API builds it (named_* in
                  mojo_api/member.mojo); `CNamed.add` writes its C form
-  word tables    `dtype_bytes`, `member_used_mode_name` / `member_used_vendor_name`, `member_notice_category_name`:
+  word tables    `dtype_bytes`, `member_used_mode_name` / `member_used_vendor_name` (warning classes: member.mojo):
                  the words every adapter's runtime gives the header's codes (the Rust runtime's Vendor and
                  WarningCategory, the Python adapter's warning classes)
   process slots  `slot_lock` / `slot_unlock`: the lock word of a process-wide value of this adapter (a std `_Global`,
@@ -27,8 +27,6 @@ from mojo_api.capi_extern import (
     MEMBER_U64, MEMBER_DATETIME, MEMBER_DATETIME_F64, MEMBER_BOOL32,
     SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,
     MODE_IDENTICAL,
-    NOTICE_CATEGORY_USER, NOTICE_CATEGORY_RUNTIME, NOTICE_CATEGORY_UNDEFINED_METRIC, NOTICE_CATEGORY_DATA_CONVERSION,
-    NOTICE_CATEGORY_DEPRECATION, NOTICE_CATEGORY_COMPLEX, NOTICE_CATEGORY_NUMERIC_SPEED, NOTICE_CATEGORY_FIT_FAILED,
 )
 from mojo_api.words_generated import vendor_word
 
@@ -225,25 +223,8 @@ def member_used_vendor_name(vendor: Int) raises -> String:
     return vendor_word(vendor)
 
 
-def member_notice_category_name(category: Int) -> String:
-    """The Python class name of a warning's category (MOJOLEARN_NOTICE_CATEGORY_*; "" for an unknown one)."""
-    if category == NOTICE_CATEGORY_USER:
-        return String("UserWarning")
-    if category == NOTICE_CATEGORY_RUNTIME:
-        return String("RuntimeWarning")
-    if category == NOTICE_CATEGORY_UNDEFINED_METRIC:
-        return String("UndefinedMetricWarning")
-    if category == NOTICE_CATEGORY_DATA_CONVERSION:
-        return String("DataConversionWarning")
-    if category == NOTICE_CATEGORY_DEPRECATION:
-        return String("DeprecationWarning")
-    if category == NOTICE_CATEGORY_COMPLEX:
-        return String("ComplexWarning")
-    if category == NOTICE_CATEGORY_NUMERIC_SPEED:
-        return String("NumericProfileSpeedWarning")
-    if category == NOTICE_CATEGORY_FIT_FAILED:
-        return String("FitFailedWarning")
-    return String("")
+# (Deleted: member_notice_category_name, a copy of the core's warning classes: mojo_api/member.mojo
+# notice_category_name reads the manifest's notice_categories, mojo_api/words_generated.mojo `category_word`.)
 
 
 # ---- process slots

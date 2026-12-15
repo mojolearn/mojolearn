@@ -53,7 +53,7 @@ from std.sys.info import size_of  # fix-csmoke audit: `fit_output_list`'s byte c
 # lane mojo-link-c: the adapter's own values and word tables (mojo_api/values.mojo; were core/member_abi.mojo,
 # core/member_schema_types.mojo, core/member_lent.mojo, core/member_notice_text.mojo, core/shared_slot.mojo)
 from mojo_api.values import (
-    MemberMatrix, SchemaValue, SCHEMA_INTEGERS_BOOLS, lent_view_f32, member_notice_category_name, dtype_bytes,
+    MemberMatrix, SchemaValue, SCHEMA_INTEGERS_BOOLS, lent_view_f32, dtype_bytes,
     slot_lock, slot_unlock, slot_word,
 )
 # lane mojo-link-c: the header's words and the library's entries (mojo_api/capi_extern.mojo, generated from the
@@ -101,7 +101,7 @@ from mojo_api.capi_pack import (
 # lane fields-form: a RESULT's one read (`ResultDir`), its element count rule and first capacity
 from mojo_api.capi_pack import ResultDir, RESULT_FIELD_WORDS, RESULT_READ_FIELDS, RESULT_READ_NAMES
 # the manifest's operations that change no state (generated)
-from mojo_api.words_generated import op_keeps_state
+from mojo_api.words_generated import op_keeps_state, category_word
 from mojo_api.capi_pack import dir_has, dir_size, dir_f64, dir_i64, dir_bytes, dir_text_bytes
 
 comptime _ARGS = "ValueError: mojolearn Mojo API: "
@@ -673,11 +673,10 @@ struct Table(Movable):
 def notice_category_name(category: Int) -> String:
     """The Python warning class of a notice category (MOJOLEARN_NOTICE_CATEGORY_*): 1 UserWarning, 2 RuntimeWarning, 3
     UndefinedMetricWarning, 4 DataConversionWarning, 5 DeprecationWarning, 6 ComplexWarning, 7
-    NumericProfileSpeedWarning, 8 FitFailedWarning; any other "Warning" (core/member_notice_text.mojo's one table)."""
-    var name = member_notice_category_name(category)
-    if name.byte_length() == 0:
-        return String("Warning")
-    return name^
+    NumericProfileSpeedWarning, 8 FitFailedWarning; any other "Warning". The manifest's notice_categories
+    (mojo_api/words_generated.mojo `category_word`, read from core/member_notice_text.mojo's one table): was a copy of
+    that table in mojo_api/values.mojo."""
+    return category_word(category)
 
 
 struct Notices(Movable):
