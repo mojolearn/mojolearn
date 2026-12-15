@@ -34351,6 +34351,10 @@ pub struct VerifyRow {
     pub expected: String,
     /// A refusal's or a note's words (empty: none).
     pub text: String,
+    /// The `answer` column.
+    pub answer: i64,
+    /// The `answer_text` column.
+    pub answer_text: String,
 }
 
 /// Verify this library's bits: every estimator and function lane of the core's verify runs on its small
@@ -34369,13 +34373,15 @@ pub fn verify_test(tamper: bool, test: &str) -> crate::Result<Vec<VerifyRow>> {
 }
 
 fn verify_rows(tamper: bool, lane: i64) -> crate::Result<Vec<VerifyRow>> {
-    let columns = crate::runtime::verify_columns(false, if tamper { VERIFY_TAMPER } else { 0 }, lane, &[c"lane", c"kind", c"outcome", c"digest", c"expected", c"text"])?;
+    let columns = crate::runtime::verify_columns(false, if tamper { VERIFY_TAMPER } else { 0 }, lane, &[c"lane", c"kind", c"outcome", c"digest", c"expected", c"text", c"answer", c"answer_text"])?;
     let c0 = verify_texts(columns.first());
     let c1 = verify_ints(columns.get(1));
     let c2 = verify_ints(columns.get(2));
     let c3 = verify_texts(columns.get(3));
     let c4 = verify_texts(columns.get(4));
     let c5 = verify_texts(columns.get(5));
+    let c6 = verify_ints(columns.get(6));
+    let c7 = verify_texts(columns.get(7));
     Ok((0..c0.len())
         .map(|i| VerifyRow {
             lane: c0.get(i).cloned().unwrap_or_default(),
@@ -34384,6 +34390,8 @@ fn verify_rows(tamper: bool, lane: i64) -> crate::Result<Vec<VerifyRow>> {
             digest: c3.get(i).cloned().unwrap_or_default(),
             expected: c4.get(i).cloned().unwrap_or_default(),
             text: c5.get(i).cloned().unwrap_or_default(),
+            answer: c6.get(i).copied().unwrap_or(0),
+            answer_text: c7.get(i).cloned().unwrap_or_default(),
         })
         .collect())
 }

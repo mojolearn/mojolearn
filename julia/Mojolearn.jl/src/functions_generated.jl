@@ -10181,8 +10181,8 @@ end # @eval AdaptersSingleCell
 
 # ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; src/runtime.jl _verify_columns)
 
-const _VERIFY_REPORT = String["lane", "kind", "outcome", "digest", "expected", "text"]
-const _VERIFY_REPORT_KINDS = String["text", "int64", "int64", "text", "text", "text"]
+const _VERIFY_REPORT = String["lane", "kind", "outcome", "digest", "expected", "text", "answer", "answer_text"]
+const _VERIFY_REPORT_KINDS = String["text", "int64", "int64", "text", "text", "text", "int64", "text"]
 const _VERIFY_COVERAGE = String["name", "kind", "lane", "fixture", "digest", "reference", "why", "covered", "covered_by"]
 const _VERIFY_COVERAGE_KINDS = String["text", "int64", "int64", "int64", "int64", "int64", "text", "int64", "text"]
 const _VERIFY_OUTCOMES = String["matched", "differs", "owed", "refused", "not_on_column", "unstable"]

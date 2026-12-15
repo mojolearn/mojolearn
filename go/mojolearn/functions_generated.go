@@ -15699,12 +15699,14 @@ func verifyWord(words []string, code int64) string {
 
 // VerifyRow is one row of Verify.
 type VerifyRow struct {
-	Lane     string
-	Kind     string
-	Outcome  string
-	Digest   string
-	Expected string
-	Text     string
+	Lane       string
+	Kind       string
+	Outcome    string
+	Digest     string
+	Expected   string
+	Text       string
+	Answer     int64
+	AnswerText string
 }
 
 // Verify verifies this library's bits: every estimator and function lane of the core's verify runs on its
@@ -15732,7 +15734,7 @@ func verifyRows(tamper bool, lane int64) ([]VerifyRow, error) {
 	if tamper {
 		flags = verifyTamper
 	}
-	cols, err := verifyColumns(false, flags, lane, []string{"lane", "kind", "outcome", "digest", "expected", "text"})
+	cols, err := verifyColumns(false, flags, lane, []string{"lane", "kind", "outcome", "digest", "expected", "text", "answer", "answer_text"})
 	if err != nil {
 		return nil, err
 	}
@@ -15760,6 +15762,14 @@ func verifyRows(tamper bool, lane int64) ([]VerifyRow, error) {
 	if !ok5 {
 		return nil, newError("TypeError", "mojolearn: the verify field text is not a text field")
 	}
+	c6, ok6 := cols["answer"].(*Matrix[int64])
+	if !ok6 {
+		return nil, newError("TypeError", "mojolearn: the verify field answer is not a int64 field")
+	}
+	c7, ok7 := cols["answer_text"].(Labels)
+	if !ok7 {
+		return nil, newError("TypeError", "mojolearn: the verify field answer_text is not a text field")
+	}
 	rows := make([]VerifyRow, len(c0))
 	for i := range rows {
 		rows[i].Lane = c0[i]
@@ -15768,6 +15778,8 @@ func verifyRows(tamper bool, lane int64) ([]VerifyRow, error) {
 		rows[i].Digest = c3[i]
 		rows[i].Expected = c4[i]
 		rows[i].Text = c5[i]
+		rows[i].Answer = c6.Data[i]
+		rows[i].AnswerText = c7[i]
 	}
 	return rows, nil
 }
