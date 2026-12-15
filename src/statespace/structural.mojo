@@ -411,19 +411,6 @@ def uc_fit_one[W: Int](
     var big = smul(UC_DIFFUSE, scale)
     for i in range(n):
         p0[i * n + i] = big
-    return _uc_smooth_out[W](b, nt, n, nb, x, f, v, smean, scov, pm, pc, llt, out_mean, out_cov, ws)
-
-
-@always_inline
-def _uc_smooth_out[W: Int](
-    b: Int, nt: Int, n: Int, nb: Int, x: SP, f: SP, v: SP, smean: SP, scov: SP, pm: SP, pc: SP, llt: SP,
-    out_mean: SP, out_cov: SP, ws: SP,
-) -> Int32:
-    """The smoother at the fitted variances (Q in W_UQ, r in v[n], the prior covariance in W_UP0): the linear filter and
-    the RTS smoother over series b, the smoothed states (n, nt) and covariances (n, n, nt) written transposed to
-    statsmodels' layout. Returns 0 or the filter's / smoother's status word. (Moved out of `uc_fit_one`, the same
-    operations in the same order, so the irregular-only model (`_uc_irregular_one`) runs the same smoother.)"""
-    var p0 = wmat(ws, nb, W_UP0)
     var q = wmat(ws, nb, W_UQ)
     var st = kf_filter_one[W](
         b, nt, n, 1, nb, x, f, 0, v, 0, q, 0, v + n, 0, v + n + 1, 0, v + 2 * n + 1, 0, v + 2 * n + 2, 0, p0, 0,
@@ -457,9 +444,8 @@ def _uc_irregular_one[W: Int](
     the irregular component, just need to have one state that does nothing"). Its likelihood needs no filter and its
     maximum is closed: s2 = the mean of y_t^2 over the observed steps (the point statsmodels' optimizer converges to);
     llf the sum of the observed steps' Gaussian terms, as a fixed tree; no burn (the state is never observed). The
-    smoother runs as for every model (`_uc_smooth_out`), from statsmodels' approximate diffuse variance 1e6 (the scale of
-    the other models is their first differences' variance, which this model does not read). Returns 0, or SS_ST_UC_FAILED
-    when no step is observed or every observation is 0 (no positive variance)."""
+    smoothed state is closed too (below). smean, scov, pm, pc are not used. Returns 0, or SS_ST_UC_FAILED when no step
+    is observed or every observation is 0 (no positive variance)."""
     var y = x + b * nt
     var lt = llt + b * nt
     var m = 0
@@ -489,18 +475,13 @@ def _uc_irregular_one[W: Int](
     ex[4] = used
     ex[5] = Float32(0.0)
     ex[6] = Float32(1.0)
-    # the state that does nothing: F, Q, h all 0, r = s2, its prior covariance statsmodels' 1e6
-    var f = wmat(ws, nb, W_UF)
-    var q = wmat(ws, nb, W_UQ)
-    var v = wmat(ws, nb, W_UV)
-    var p0 = wmat(ws, nb, W_UP0)
-    for i in range(n * n):
-        f[i] = Float32(0.0)
-        q[i] = Float32(0.0)
-        p0[i] = Float32(0.0)
-    for i in range(3 * n + 2):
-        v[i] = Float32(0.0)
-    v[n] = s2
-    for i in range(n):
-        p0[i * n + i] = UC_DIFFUSE
-    return _uc_smooth_out[W](b, nt, n, nb, x, f, v, smean, scov, pm, pc, llt, out_mean, out_cov, ws)
+    # the smoothed state that does nothing (n = 1): never observed and not carried forward (transition 0, no noise),
+    # so its smoothed mean is its prior mean 0 at every step, its covariance the approximate diffuse prior's 1e6 at the
+    # first step (statsmodels' initial_variance) and 0 after it (0 * P * 0 + 0). Written as such: the RTS smoother
+    # would divide by that zero predicted covariance
+    var om = out_mean + b * n * nt
+    var oc = out_cov + b * n * n * nt
+    for t in range(nt):  # the smoothed state's steps (one state)
+        om[t] = Float32(0.0)
+        oc[t] = UC_DIFFUSE if t == 0 else Float32(0.0)
+    return Int32(0)
