@@ -250,7 +250,7 @@ from core.member_schema_types import (
     SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_SPEC, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
     SCHEMA_DTYPE_TEXT, SchemaAttribute, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_SPLITTER,
     SCHEMA_INPUT_Y_RAW, SchemaMethod, SCHEMA_STAGE_UNFITTED_CALL, SCHEMA_SIZE_SQUARE, SCHEMA_SPARSE_OUTPUT_CSR,
-    SCHEMA_SHAPE_FORM_VECTOR, SCHEMA_SIZE_UNKNOWN, SCHEMA_SHAPE_FORM_X3,
+    SCHEMA_SHAPE_FORM_VECTOR, SCHEMA_SIZE_UNKNOWN, SCHEMA_SHAPE_FORM_X3, SCHEMA_SHAPE_FORM_MATRIX,
     SCHEMA_INPUT_X,  # lane doors-meta P5: a plain method's optional X (`_x_optional`)
 )
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words, class_weight_text_key
@@ -3366,6 +3366,48 @@ def _keywords_first(record: MemberSchemaRecord, m: Int, call: MemberCall, keys: 
     schema_check_given(view, read, -1, True, at)
 
 
+def _scalar_then_rows(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, query: Int, mut call: MemberCall,
+                      keys: List[String], values: List[SchemaValue], method: SchemaMethod,
+                      mut kept: List[ResultArray]) raises:
+    """A RESULT call of a method whose first output is a scalar and whose second is rows of X (`method.out_dtypes[1]`,
+    written by the member into `call.y`): the scalar into a one-element float64 dst, the second into X's rows x its
+    width (one column at rank 1; else the width the member's OUTPUTS answers as `dst.cols`, as for a query's second
+    output), both kept under the method's output names. Once per call: one OUTPUTS ask for a rank-2 second output."""
+    var rows = call.x.rows
+    var second_dtype = method.out_dtypes[1] if method.out_dtypes[1] >= 0 else MEMBER_F64
+    var second_vector = len(method.out_ranks) > 1 and method.out_ranks[1] == 1
+    var second_cols = 1
+    if not second_vector:
+        var ask = MemberCall(plan.route, call.state)
+        ask.flags = operation
+        if query >= 0:
+            ask.flags |= MEMBER_FAMILY_QUERY
+            ask.block = query
+        ask.x.rows = call.x.rows
+        ask.x.cols = call.x.cols
+        ask.x.steps = call.x.steps
+        _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
+        second_cols = ask.dst.cols
+        if second_cols <= 0:
+            raise Error("NotImplementedError: mojolearn core C API: " + method.name + "'s member does not size its "
+                + "second output: pass its dsts")
+    var scalar = List[UInt8](length=8, fill=UInt8(0))
+    call.dst = MemberMatrix(Int(scalar.unsafe_ptr()), 1, 1, MEMBER_F64)
+    var second_bytes = List[UInt8](length=max(rows * second_cols * member_dtype_bytes(second_dtype), 8),
+                                   fill=UInt8(0))
+    var second = MemberMatrix(Int(second_bytes.unsafe_ptr()), rows, second_cols, second_dtype)
+    var unused = List[ResultArray]()
+    member_host_call(plan, record, operation, call, keys, values, second, unused)
+    _ = len(scalar)  # lent as call.dst above
+    var name0 = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
+    kept.append(ResultArray(name0^, MEMBER_F64, 0, 1, 0, scalar^))
+    var name1 = method.out_names[1].copy() if len(method.out_names) > 1 else method.name + "_1"
+    if second_vector:
+        kept.append(ResultArray(name1^, second_dtype, 1, rows, 0, second_bytes^))
+    else:
+        kept.append(ResultArray(name1^, second_dtype, 2, rows, second_cols, second_bytes^))
+
+
 def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
                             keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray],
                             list_cut: Bool = True) raises:
@@ -3405,6 +3447,13 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         # nothing to size or keep; the call runs as `member_host_call` with no dst (lane sfix-ts: it was refused as
         # an output the core cannot size)
         member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), kept)
+        return
+    if operation != MEMBER_OP_SCORE and method.output == SCHEMA_OUTPUT_SCALAR and len(method.out_dtypes) > 1 and (
+            len(method.out_when) == 0 and call.x.given()):
+        # a scalar FIRST output and a rows SECOND one (an HMM's decode: log_prob and state_sequence; score_samples:
+        # log_prob and posteriors): both kept, as the dst form writes them. It kept the scalar only (and read it from
+        # the value word, which these members leave unset), so a RESULT caller lost the second output
+        _scalar_then_rows(plan, record, operation, query, call, keys, values, method, kept)
         return
     if operation == MEMBER_OP_SCORE or method.output == SCHEMA_OUTPUT_SCALAR:
         member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), kept)
@@ -3632,8 +3681,12 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     # lane w22-core (C2 of wave23-core-causes-w23-python): a keyword-sized method's one column is a vector only when the
     # member asked for it (ask.dst.steps -1: ImportedTreeModel.predict without strict_shape), else (strict_shape=True)
     # XGBoost's (n, 1); was decided from the column count alone, so the member's ask never decided. One compare per call
+    # an "[n,k]" output (shape_form MATRIX: predict_proba of a one-component mixture or HMM) stays rank 2 at one column,
+    # as the dst form presents it (core/member_present.mojo `member_present_rank_words`) and scikit-learn / hmmlearn
+    # answer (n, 1); it was kept a vector of n. One compare per call
     var rank0 = method.out_ranks[0] if len(method.out_ranks) > 0 else (
-        (1 if ask.dst.steps == -1 else 2) if method.keyword_sized else (1 if cols == 1 else 2))
+        (1 if ask.dst.steps == -1 else 2) if method.keyword_sized else (
+            2 if method.shape_form == SCHEMA_SHAPE_FORM_MATRIX else (1 if cols == 1 else 2)))
     var first_at = len(kept)  # lane adapters-thin: output 0's field, cut below for a list-form fit
     if not first_on:
         _ = len(first)  # output 0 does not exist in this call: no field (its "when"), the C call marks it absent
