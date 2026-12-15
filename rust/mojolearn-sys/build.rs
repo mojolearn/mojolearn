@@ -15,7 +15,7 @@
 //!      (the place the Go module looks too, go/mojolearn/runtime_library.go).
 //! None holds it: the build stops with one message naming the three ways to get the library.
 //!
-//! The same variables as the R package (r/mojolearn/configure), each optional:
+//! The same variables as the other adapters (go/mojolearn/mojolearn_env.sh, cpp/CMakeLists.txt), each optional:
 //!   MOJOLEARN_LIB_DIR          above
 //!   MOJOLEARN_RUNTIME_LIB_DIR  the directory holding the Mojo runtime libraries the core library loads by @rpath
 //!                              (libKGENCompilerRTShared, libAsyncRTMojoBindings); default: the library's directory,

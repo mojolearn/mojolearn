@@ -14,8 +14,8 @@
 #        rust    rust/mojolearn/tests/stub_forms.rs, stub_forms_typed.rs and src/runtime.rs stub_forms_handles
 #        cpp     cpp/tests/stub_forms.cpp, stub_forms_typed.cpp (c++ against the header-only adapter, two programs)
 #        julia   julia/Mojolearn.jl/test/stub_forms.jl, stub_forms_typed.jl
-#        r       r/mojolearn/tests/stub_forms.R, stub_forms_typed.R (the package installed against the stub into a
-#                library of this run)
+#        r       r/mojolearn/tests/stub_forms.R, stub_forms_typed.R (the package installed into a library of this run;
+#                it opens the stub when it loads, from MOJOLEARN_LIB_DIR, r/mojolearn/R/library.R)
 #        matlab  matlab/mojolearn/tests/run_stub_forms.m with run_stub_forms_typed.m (GNU Octave; MATLAB where
 #                `matlab` is on the PATH)
 #        lean    lean/StubForms.lean, StubFormsTyped.lean (lake build Mojolearn:shared, then lean --run with that

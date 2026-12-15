@@ -211,6 +211,36 @@ def test_the_formula_names_each_platforms_core_archive_and_refuses_what_is_missi
         raise AssertionError("a placeholder left was not refused")
 
 
+def test_the_r_record_names_each_archive_with_its_sha256_and_refuses_another_version(tmp_path):
+    """The R package's record of the release's archives (native_archive.py r -> r/mojolearn/R/native_archives.R, which
+    install_mojolearn() checks a download against): the core archive by its platform, a vendor archive as
+    <vendor>-<platform>, each with the sha256 of NATIVE-SHA256SUMS; archives of another version than the package's
+    DESCRIPTION are refused; the record on disk is of the package's version (empty in a development checkout)."""
+    import re
+    dist = _release_dist(tmp_path / "dist")
+    assert NA.main(["archive", "--wheels", str(dist), "--out", str(tmp_path / "n")]) == 0
+    listed = NA.listed_archives([tmp_path / "n"], "r")
+    core = "mojolearn-9.9.9-%s.tar.gz" % TAG
+    assert listed[("mojolearn", "linux-x86_64")][0] == core
+    assert listed[("mojolearn-nvidia", "linux-x86_64")][0] == "mojolearn-nvidia-9.9.9-%s.tar.gz" % TAG
+    assert listed[("mojolearn", "linux-x86_64")][1] == W.sha256_file(tmp_path / "n" / core)
+    text = NA.r_record_text("9.9.9", "https://example.invalid/d/",
+                            {"linux-x86_64": (core, "a" * 64), "nvidia-linux-x86_64": ("n.tar.gz", "b" * 64)})
+    assert text.startswith(NA.R_HEAD) and ".ml_native_archives <- list(" in text
+    assert 'version = "9.9.9"' in text and 'url = "https://example.invalid/d/"' in text
+    assert '"linux-x86_64" = "%s"' % core in text and '"nvidia-linux-x86_64" = "%s"' % ("b" * 64) in text
+    try:
+        NA.main(["r", "--native", str(tmp_path / "n"), "--url-base", "https://example.invalid/d/",
+                 "--out", str(tmp_path / "record.R")])
+    except SystemExit as e:
+        assert "r/mojolearn/DESCRIPTION" in str(e)
+    else:
+        raise AssertionError("archives of version 9.9.9 were recorded for another package version")
+    version = re.search(r"^Version:\s*(\S+)", (ROOT / "r/mojolearn/DESCRIPTION").read_text(), re.M).group(1)
+    on_disk = NA.R_RECORD.read_text()
+    assert on_disk.startswith(NA.R_HEAD) and 'version = "%s"' % version in on_disk
+
+
 def test_every_front_of_a_split_set_holds_every_unit():
     # lane reuse-probe (2026-12-11): Linux ships the split library; a front opens a unit only at its first use, so a
     # unit missing beside one front is refused by the set audit (a `fast` AMD front: no device-code audit applies)

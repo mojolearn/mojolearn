@@ -1,0 +1,15 @@
+mojolearn (the R package)
+Copyright 2026 Andrew Hendel
+
+Licensed under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0).
+
+This source package holds R code, documentation and C source only. It
+contains no compiled code of Mojolearn or of Modular, Inc. The Mojolearn
+library that install_mojolearn() downloads is a separate release archive,
+which carries its own LICENSE and NOTICE (including the notices of the
+Modular runtime components it redistributes).
+
+MAX (R) and Mojo (R) are trademarks of Modular, Inc. Mojolearn is an
+independent project. It is not a product of Modular, Inc., and it is not
+endorsed, approved or validated by Modular, Inc.

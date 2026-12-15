@@ -1,33 +1,36 @@
 Package: mojolearn
 Type: Package
-Title: R Adapter for the 'Mojolearn' Core (Beta)
+Title: Machine Learning Estimators Running on CPUs and GPUs
 Version: 0.9.1
 Authors@R: person("Andrew", "Hendel", email = "ajhendel@mojolearn.org",
     role = c("aut", "cre", "cph"))
-Description: Beta. Fits, predicts and calls the estimators and functions of
-    the 'Mojolearn' core through its flat C API ('libmojolearn_core', header
-    'mojolearn_core.h'): a small generic .Call() runtime and estimator and
-    function wrappers generated from the core's manifest. No Python, no
-    'reticulate', no 'Rcpp': the package uses nothing of the Python adapter.
-    It runs on the column of the core library it is installed against (the
-    CPU, or a GPU build). Optional helpers take and return a Bioconductor
-    'SingleCellExperiment' or 'SummarizedExperiment' (installed separately;
-    nothing is downloaded by default).
+Description: Fits, predicts and transforms with the estimators and functions
+    of the 'Mojolearn' library (clustering, linear and tree models, gradient
+    boosting, decompositions, preprocessing, statistics and more), with the
+    parameter names and defaults of 'scikit-learn'. In its "identical" mode
+    the library returns the same bits on Apple M-series, NVIDIA and AMD GPUs
+    and on Arm and x86-64 CPUs. The library is compiled 'Mojo' code and is
+    installed apart from this package: install_mojolearn() downloads the
+    release archive of the matching version over a secure connection and
+    verifies its checksum, or an existing installation is used. Without it
+    the package loads and every model function says how to install it.
+    Optional helpers take and return a Bioconductor 'SingleCellExperiment'
+    or 'SummarizedExperiment', and a 'parsnip' engine is registered when
+    'parsnip' is loaded.
 License: Apache License (== 2.0)
 URL: https://mojolearn.org, https://github.com/mojolearn/mojolearn
 BugReports: https://github.com/mojolearn/mojolearn/issues
-Copyright: Andrew Hendel. The repository's NOTICE file (top level of the
-    source repository) applies; see inst/NOTICE in a built tarball and
-    r/README.md.
 Depends: R (>= 4.0.0)
-Imports: stats
-Suggests: testthat (>= 3.1.7), bit64, tibble, dplyr, generics, parsnip (>= 1.0.0),
-    workflows, recipes, data.table, SingleCellExperiment, SummarizedExperiment,
-    Matrix, S4Vectors, jsonlite
+Imports: stats, tools, utils
+Suggests: testthat (>= 3.1.7), bit64, digest, tibble, dplyr, generics,
+    parsnip (>= 1.0.0), workflows, recipes, data.table,
+    SingleCellExperiment, SummarizedExperiment, Matrix, S4Vectors, jsonlite
 Config/testthat/edition: 3
-SystemRequirements: libmojolearn_core and its header mojolearn_core.h (built
-    from the mojolearn repository's src/capi/ directory); set MOJOLEARN_CAPI_DIR,
-    MOJOLEARN_LIB_DIR and MOJOLEARN_RUNTIME_LIB_DIR before R CMD INSTALL
-    (see r/README.md).
+SystemRequirements: the 'Mojolearn' native library of the same version
+    (libmojolearn_core, compiled 'Mojo' code for Linux x86-64 and macOS
+    arm64), installed after the package by install_mojolearn() from the
+    release archives at https://github.com/mojolearn/mojolearn/releases,
+    by Homebrew, or found through MOJOLEARN_LIB_DIR; the package installs
+    and loads without it (see the help page of install_mojolearn).
 Encoding: UTF-8
 NeedsCompilation: yes

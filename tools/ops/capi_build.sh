@@ -390,8 +390,8 @@ if [ $status = 0 ]; then
     # the selector ships beside every column: the OWNED HOST MATH audit (no C99 math import; pure Python, no LIEF)
     python3 tools/ops/host_math.py audit "build/capi/libmojolearn_select.$ext" > "build/capi/libmojolearn_select.hostmath.json" \
         || { echo "capi_build: build/capi/libmojolearn_select.$ext imports the platform's math (tools/ops/host_math.py)"; status=1; }
-    # and the program form, run by the adapters that link the core when they are built (R configure, Rust build.rs,
-    # Go's environment script, C++'s CMake): `mojolearn_select <libdir>` prints the library to link
+    # and the program form, run by the adapters that link the core when they are built (Rust build.rs, Go's
+    # environment script, C++'s CMake): `mojolearn_select <libdir>` prints the library to link
     ${CC:-cc} -O2 -DMOJOLEARN_SELECT_MAIN -o build/capi/mojolearn_select adapters/select/mojolearn_select.c -ldl \
         || { echo "capi_build: the mojolearn_select program did not build"; status=1; }
     # the columns file needs tomllib only for pack; `columns` reads nothing but the directory

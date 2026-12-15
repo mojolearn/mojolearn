@@ -2747,15 +2747,13 @@ check_result_object <- function(result, ...) {
 # ---- load-time check -----------------------------------------------------------------------------------------
 
 .onLoad <- function(libname, pkgname) {
-  # Refuses a libmojolearn_core of another C API version or another estimator schema (its message names both)
-  # before any model is made. The glue compares the schema hash and answers the library's interface version; the
-  # wrappers were generated for `.ml_abi_version` (the manifest's: 11 from ABI 11 on), so any other is refused here.
-  abi <- .Call(C_ml_abi_check, .ml_schema_hash)
-  if (!identical(as.integer(abi), as.integer(.ml_abi_version))) {
-    stop(sprintf(paste0("mojolearn: libmojolearn_core has C API version %d but the package's R wrappers were generated ",
-                        "for version %d: regenerate (python3 tools/ops/gen_adapters.py --lang r) and reinstall from ",
-                        "one checkout"), as.integer(abi), as.integer(.ml_abi_version)), call. = FALSE)
-  }
+  # The Mojolearn library is found and opened here (R/library.R .ml_open_library): a library of another C API version
+  # or another estimator schema is not used (the glue's check, ml_abi_check, against `.ml_abi_version` and
+  # `.ml_schema_hash`, the manifest's). The package loads with no library at all: every call then refuses in one
+  # sentence saying how to get it, and mojolearn_available() is FALSE. Under R CMD check the library's host threads
+  # are held to two first (.ml_limit_check_threads).
+  .ml_limit_check_threads()
+  .ml_open_library()
   # the tidymodels engine and the generics::fit method (R/tidymodels.R): registered when parsnip / generics load
   .ml_tidymodels_onload(pkgname)
   invisible(NULL)
@@ -2771,8 +2769,8 @@ fitted_digest <- function(model) .Call(C_ml_digest, .state(model))
 
 #' The column this package runs on
 #'
-#' The device, vendor and numeric mode of the core library the package was installed against (MOJOLEARN_LIB_NAME,
-#' r/mojolearn/configure): every model is made, fitted and called there.
+#' The device, vendor and numeric mode of the core library the package loaded (R/library.R: MOJOLEARN_LIB_NAME, else
+#' the selector's choice): every model is made, fitted and called there.
 mojolearn_column <- function() .Call(C_ml_column)
 
 #' The Mojolearn version this package was made for

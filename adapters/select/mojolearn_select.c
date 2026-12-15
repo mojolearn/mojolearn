@@ -33,8 +33,8 @@
  *       2: `out` holds the ROCm two-runtime refusal (an AMD library chosen while another HIP / HSA copy is loaded)
  *   Before it answers an AMD library it also loads the HIP / HSA runtimes by the bare names the Mojo runtime uses
  *   (the single-runtime step, below), so every adapter that opens the core at run time gets both steps from here.
- *   a program (built with -DMOJOLEARN_SELECT_MAIN) for the adapters that link the core when they are built (R
- *   configure, Rust build.rs, Go's environment script, C++'s CMake):
+ *   a program (built with -DMOJOLEARN_SELECT_MAIN) for the adapters that link the core when they are built (Rust
+ *   build.rs, Go's environment script, C++'s CMake):
  *     mojolearn_select <libdir> [explicit name]   prints the name and exits 0, or prints the error and exits 1
  *   The explicit name may also come from MOJOLEARN_LIB_NAME in both forms (an empty argument reads it).
  *

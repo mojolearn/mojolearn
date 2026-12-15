@@ -21,7 +21,7 @@ few declarations, constants and cases) to compare with the first generator run; 
 ```sh
 python3 tools/ops/gen_member_schema.py          # the manifest and headers, when src/core/schema changed
 python3 tools/ops/gen_adapters.py --lang rust   # writes the four generated files above
-export MOJOLEARN_LIB_DIR=<dir of libmojolearn_core>            # the R package's variables (r/mojolearn/configure)
+export MOJOLEARN_LIB_DIR=<dir of libmojolearn_core>            # the variables every adapter reads
 export MOJOLEARN_RUNTIME_LIB_DIR=<repo>/.pixi/envs/default/lib # (default: MOJOLEARN_LIB_DIR, as in the archive)
 export MOJOLEARN_LIB_NAME=mojolearn_core                       # optional; a GPU column: mojolearn_core_<target>_<mode>
 cd rust && cargo build && cargo clippy --all-targets -- -D warnings

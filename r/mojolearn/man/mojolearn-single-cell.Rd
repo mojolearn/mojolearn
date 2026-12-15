@@ -28,7 +28,8 @@ the experiment, for example \code{fit_predict(k_means(n_clusters = 3L), SingleCe
 }
 \seealso{\code{\link{sce_run}}}
 \examples{
-if (requireNamespace("SingleCellExperiment", quietly = TRUE) && requireNamespace("jsonlite", quietly = TRUE)) {
+if (mojolearn_available() && requireNamespace("SingleCellExperiment", quietly = TRUE) &&
+    requireNamespace("jsonlite", quietly = TRUE)) {
   set.seed(1)
   counts <- matrix(rpois(200 * 300, 2), nrow = 200,
                    dimnames = list(paste0("gene", 1:200), paste0("cell", 1:300)))
