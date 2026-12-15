@@ -174,7 +174,7 @@
            {"name": "n_labels", "kind": "data", "dtype": "I64", "rank": [0, 0]},
            {"name": "n_epochs", "kind": "data", "dtype": "I64", "rank": [0, 0]},
            {"name": "loss_curve", "kind": "data", "dtype": "F32", "rank": [1, 1]},
-           {"name": "validation_curve", "kind": "data", "dtype": "F32", "rank": [1, 1], "doc": "Absent when the model has none (Python's None)."}
+           {"name": "validation_curve", "kind": "data", "dtype": "F32", "rank": [1, 1], "absent_is_none": true, "doc": "Absent when the model has none (Python's None)."}
          ],
          "note": "Python's init_params are the state's own parameters (mojolearn_estimator_get_params) in C."},
         {"name": "set_state", "op": "TRANSFORM", "query": 9, "inputs": [], "dict_keywords": true, "python_dict_keyword": "state", "python_dict_settings": "init_params", "python_positional": ["state"], "outputs": [{"name": "self", "kind": "self"}], "admit": "scvi/scvi_member.mojo scvi_member_v2",
