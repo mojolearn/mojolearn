@@ -825,3 +825,32 @@ def test_verify_goes_through_the_c_entries():
     assert "    capi_check(mojolearn_verify_coverage(Int(made.unsafe_ptr())))" in text
     assert "result_free(handle)" in text
     assert "from core." not in text and "verify_run_report" not in text and "process_setup" not in text
+
+
+def test_a_float_default_spelled_as_an_integer_is_a_float_literal():
+    # `mojo precompile` of src/mojo_api refused OPTICS's `p: Optional[Float64] = 2` (an integer literal does not
+    # convert to Optional[Float64]): a float parameter's number default is a float literal whatever its spelling
+    assert mojo_template.mojo_literal(2, "Optional[Float64]") == "2.0"
+    assert mojo_template.mojo_literal(-1, "Float64") == "-1.0"
+    assert mojo_template.mojo_literal(0.5, "Optional[Float64]") == "0.5"
+    assert mojo_template.mojo_literal(2, "Optional[Int]") == "2" and mojo_template.mojo_literal(3, "Int") == "3"
+    assert mojo_template.mojo_literal(True, "Bool") == "True"
+    est = estimator(params=[{"name": "p", "doc": "A power.", "value": "float|None", "default": 2,
+                             "keyword_only": False},
+                            {"name": "tol", "doc": "A tolerance.", "value": "float", "default": 1000,
+                             "keyword_only": False}])
+    text = render(manifest([est]))[OUT]
+    assert "p: Optional[Float64] = 2.0" in text and "tol: Float64 = 1000.0" in text
+    assert "p: Optional[Float64] = 2," not in text
+
+
+def test_contains_is_the_plain_method_contains():
+    # Mojo's `__contains__` takes exactly (self, item); the admit form (Checkpoint, SafetensorsFile, HFConfig) takes the
+    # output words and the key by keyword, so the precompile refused "'__contains__' requires 2 operands"
+    contains = {"name": "contains", "public": "__contains__", "protocol": "contains"}
+    assert mojo_template.method_ident(contains) == "contains"
+    # a Python special name with no Mojo protocol form takes its core name, never the dunder
+    assert mojo_template.method_ident(dict(contains, protocol=None)) == "contains"
+    # the protocol forms Mojo writes with their own shape keep theirs
+    assert mojo_template.method_ident({"name": "__call__", "public": "__call__", "protocol": "call"}) == "__call__"
+    assert mojo_template.method_ident({"name": "len", "public": "__len__", "protocol": "len"}) == "__len__"
