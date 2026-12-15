@@ -3396,7 +3396,7 @@ def _method_candidates(world, e, m, found):
             "the schema's conformance_verify makes, construction and fit"
         if kept:
             made = ("made with the recipe's own settings %s kept (%s) and fitted from %s: a default call on a "
-                    "recipe-made model" % (", ".join(sorted(set(kept))), (why_recipe or ["no default "
+                    "recipe-made model" % (", ".join(sorted({str(k) for k in kept})), (why_recipe or ["no default "
                                            "construction could be made"])[0], recipe_words))
         else:
             made = ("made with its required values only (every other setting at its default) and fitted at the fit's "
