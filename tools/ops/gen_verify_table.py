@@ -922,6 +922,8 @@ MEMBER_DTYPE_CODES = {w: DTYPE_CODES[w] for w in ("F32", "F64", "I32", "I64", "U
                                                    "TEXT", "BOOL")}
 #: an output the call answers under no name (core/verify_types.mojo VERIFY_EXPECT_ABSENT: the same number)
 EXPECT_ABSENT = 1024
+#: VerifyLane.expect_calls' word of a fitted attribute's entry (core/verify_types.mojo VERIFY_CALL_ATTRIBUTES)
+VERIFY_CALL_ATTRIBUTES = -2
 #: a member expectation's keys the core judges; an expectation with any other check (a selection, an apply, a
 #: relation, bits, nan, count, distinct, partition, not_in, not_contains, monotone) stays the C runner's alone
 #: ("positions" is a 1-based runner's word: the C runner ignores it)
@@ -1285,7 +1287,7 @@ SCHEMA_SOURCE = ("the schema's declared outputs for the test's own call (tools/o
 #: why a lane carries no schema expectation, by its reason's first words (the listing counts them)
 _SCHEMA_KINDS = (("fit only", "fit only"), ("a refusal", "refusal"), ("multi-call", "multi-call"),
                  ("its digest is a make", "a make's digest"), ("its call answers a state", "state output"),
-                 ("its fit output", "fit output"), ("a loopback peer", "peer"),
+                 ("a loopback peer", "peer"),
                  ("no schema", "no schema entry"), ("no outputs", "no outputs"),
                  ("every output", "outputs undecided"))
 
@@ -1330,25 +1332,166 @@ def _estimator_call_case(lane, e, m, fixtures):
     for c in call.get("keywords") or []:
         v = cc._construct_as_value(c) if not (c.get("ref") or c.get("refs")) else None
         values.append(v if v is not None else {"key": c.get("param"), "ref": True})
-    fx = fixtures.get(src.get("fixture", "shared")) or {}
-    plain = not (set(fx) - JOIN_FIXTURE_KEYS) and isinstance(fx.get("x"), list)
+    fx = _plain_fixture(src, fixtures)
     arrays = []
-    if plain and call.get("input") in ("x", "xy"):
+    if fx is not None and call.get("input") in ("x", "xy"):
         arrays.append({"key": "X", "dtype": "F32", "shape": [fx["rows"], fx["cols"]]})
         if call["input"] == "xy":
             arrays.append({"key": "y", "dtype": "F32", "shape": [fx["rows"]]})
-    labels = None
-    fit = {i.get("name"): i for i in ((next((x for x in e.get("methods") or [] if x.get("name") == "fit"), None)
-                                       or {}).get("inputs") or [])}
-    if (plain and src.get("fit_method", "fit") == "fit" and src.get("fit_form", "xy") == "xy" and "y" in fit
-            and isinstance(fx.get("y_codes"), list)):
-        codes = bool(fit["y"].get("class_codes"))
-        if (src.get("estimator") or lane["name"]) != lane["name"]:
-            classifier = e.get("role") == "classifier"
-            codes = (codes or classifier) and (classifier or e.get("family") != "ENSEMBLE")
-        if codes:
-            labels = list(fx["y_codes"])
-    return {"values": values, "arrays": arrays}, labels
+    return {"values": values, "arrays": arrays}, _fitted_labels(lane, src, e, fx)
+
+
+def _plain_fixture(src, fixtures):
+    """The lane's fixture when it is a plain one (X float32 rows x cols, its y and codes: JOIN_FIXTURE_KEYS), else
+    None (a text's bytes, a sequence's steps: no extent is bound from it)."""
+    fx = fixtures.get(src.get("fixture", "shared")) or {}
+    return fx if not (set(fx) - JOIN_FIXTURE_KEYS) and isinstance(fx.get("x"), list) else None
+
+
+def _method_of(e, name):
+    return next((x for x in (e or {}).get("methods") or [] if x.get("name") == name), None)
+
+
+def _fitted_labels(lane, src, e, fx):
+    """The labels the lane's state was fitted on when its fit took the fixture's class codes (`_fixture_fit`:
+    `_case_y` for a lane of the estimator's own name, `_fixture_y_codes`' classifier rule for a verify_lanes.json
+    lane), else None."""
+    fit = {i.get("name"): i for i in ((_method_of(e, "fit") or {}).get("inputs") or [])}
+    if (fx is None or src.get("fit_method", "fit") != "fit" or src.get("fit_form", "xy") != "xy" or "y" not in fit
+            or not isinstance(fx.get("y_codes"), list)):
+        return None
+    codes = bool(fit["y"].get("class_codes"))
+    if (src.get("estimator") or lane["name"]) != lane["name"]:
+        classifier = e.get("role") == "classifier"
+        codes = (codes or classifier) and (classifier or e.get("family") != "ENSEMBLE")
+    return list(fx["y_codes"]) if codes else None
+
+
+def _fit_dims(e, src, fx):
+    """The shape symbols the lane's fit binds: its fit method's X ("[n,d]") and y ("[n]") from the plain fixture's rows
+    and columns (`_fixture_fit`, fit form xy or a y-only fit's y), {} for any other fit."""
+    if fx is None or src.get("fit_method", "fit") != "fit" or src.get("fit_form", "xy") not in ("xy", "y_only"):
+        return {}
+    fit = _method_of(e, "fit")
+    if fit is None:
+        return {}
+    cc = _tool("conformance_cases")
+    _params, _required, specs = cc._method_specs(fit)
+    arrays = [{"key": "y", "dtype": "F32", "shape": [fx["rows"]]}]
+    if src.get("fit_form", "xy") == "xy":
+        arrays.insert(0, {"key": "X", "dtype": "F32", "shape": [fx["rows"], fx["cols"]]})
+    return cc._bind(specs, arrays)
+
+
+#: a manifest attribute of one of these marks is not judged by its shape: its presence or its form the state or a
+#: setting decides (a when_word, a None, a sentinel, a state-decided rank), or it is read in another form (a list, a
+#: RESULT, a state, a container, a text, an adapter's own object)
+_ATTRIBUTE_UNJUDGED = ("when_word", "none", "none_sentinel", "none_negative", "result", "state", "list", "list_of",
+                       "c_pending", "self", "python_method", "compose", "container", "shape_by_state", "ragged_lengths",
+                       "text", "class_value", "param")
+
+
+def _attribute_expects(lane, src, e, fixtures):
+    """A FIT-ONLY lane (its digest is the fitted state): the shape of each fitted attribute the schema declares
+    plainly (a "scalar" rank 0, or "[a,b,...]" of its declared rank), its extents from the fit's input sizes
+    (`_fit_dims`; any other symbol any extent), judged in the run through the attribute's descriptor
+    (core/verify_run.mojo `_attributes_judge`: mojolearn_estimator_attribute_shape_n, no element read). Each tagged
+    VERIFY_CALL_ATTRIBUTES (-2). dtype and finite are not stated: only the digest's own walk reads the elements."""
+    if not src.get("fit_method", "fit"):
+        return [], [], "fit only, unfitted: its digest is the state as made (no fitted attribute)"
+    cc = _tool("conformance_cases")
+    dims = _fit_dims(e, src, _plain_fixture(src, fixtures))
+    out, undecided = [], []
+    for a in e.get("attributes") or []:
+        if any(a.get(k) for k in _ATTRIBUTE_UNJUDGED):
+            undecided.append("attribute form")
+            continue
+        shape = a.get("shape")
+        rank = a.get("rank")
+        if shape == "scalar":
+            extents = []
+        else:
+            extents = cc._expected_shape(shape, dims)
+        if extents is None or not isinstance(rank, int) or isinstance(rank, bool) or rank != len(extents):
+            undecided.append("attribute shape")
+            continue
+        out.append({"of": a["name"], "shape": extents, "_call": VERIFY_CALL_ATTRIBUTES})
+    return out, undecided, "" if out else "fit only: no attribute the schema declares plainly"
+
+
+def _fit_output_expects(lane, src, e):
+    """A FIT-OUTPUT lane (`_own_fit_digest`): its fit through `fit_method` on its own arrays. A method with a fit
+    output: that output judged as any call's (the RESULT, or the dst the call wrote, field "output"); a fit with
+    none: its fitted attributes' shapes (no extent bound: its own arrays are no fixture)."""
+    m = _method_of(e, src.get("fit_method"))
+    if m is None:
+        return [], [], "no schema entry for %s.%s in the manifest" % (e.get("name"), src.get("fit_method"))
+    if not m.get("fit_output"):
+        return _attribute_expects(lane, dict(src, fixture=None, fit_method=src.get("fit_method") or "fit"), e, {})
+    cc = _tool("conformance_cases")
+    values = []
+    for c in src.get("fit_keywords") or []:
+        v = cc._construct_as_value(c) if not (c.get("ref") or c.get("refs")) else None
+        values.append(v if v is not None else {"key": c.get("param"), "ref": True})
+    arrays = [a for a in (src["fit_output"].get("arrays") or []) if isinstance(a, dict)]
+    expects, undecided, _numeric = cc.method_call_expects(e, m, {"values": values, "arrays": arrays})
+    if src["fit_output"].get("dst"):
+        # (the call writes the lane's own dst, of the dtype and shape the lane gives it, `_own_fit_digest`: those are
+        # the caller's, so only what the dst's elements show is judged: finite and the declared properties)
+        expects = [x for x in ({k: v for k, v in x.items() if k not in ("dtype", "shape")} for x in expects)
+                   if set(x) - {"of", "tolerance"}]
+    return expects, undecided, "" if expects else "every output undecided (%s)" % (
+        ", ".join(sorted(set(undecided))) or "its answer is the state itself")
+
+
+def _calls_expects(lane, src, e, by_class, fixtures):
+    """A MULTI-CALL lane (`_calls_digest`): each method call on the lane's state or a make (not a function, make or
+    load call, not a call on a state an earlier call made, not one that makes a state) gets what the schema implies
+    for that call and its inputs, tagged with its index (VerifyLane.expect_calls: judged on that call's kept fields in
+    the same run)."""
+    cc = _tool("conformance_cases")
+    fixture = src.get("fixture", "shared")
+    fx = _plain_fixture(src, fixtures)
+    makes = src.get("makes") or []
+    out, undecided, skipped = [], [], 0
+    for k, call in enumerate(src.get("calls") or []):
+        on = call.get("on", -1)
+        if (call.get("function") or call.get("make") or call.get("load") or not call.get("method")
+                or isinstance(on, str)
+                or any(str(p).startswith("made:") for p in (call.get("also") or {}).values())):
+            skipped += 1
+            continue
+        cls = e if on == -1 else by_class.get((makes[on] if 0 <= on < len(makes) else {}).get("estimator") or "")
+        m = _method_of(cls, call["method"])
+        if m is None or any(o.get("kind") == "state" for o in m.get("outputs") or []):
+            skipped += 1
+            continue
+        values = []
+        for v in call.get("values") or []:
+            values.append(v if isinstance(v, dict) and "key" in v else {"key": "", "ref": True})
+        for c in keyword_values(call.get("keywords"), lane["name"]):
+            v = cc._construct_as_value(c)
+            values.append(v if v is not None else {"key": c.get("param"), "ref": True})
+        arrays = []
+        for a in call.get("arrays") or []:
+            if not isinstance(a, dict) or "ref" in a or a.get("absent"):
+                continue
+            if "from" in a:
+                try:
+                    arrays.append(fixture_array(a, fixture, lane["name"]))
+                except TableError:
+                    continue
+            elif "name" in a and "key" not in a:
+                arrays.append({"key": a["name"], "dtype": a.get("dtype"), "shape": list(a.get("shape") or [])})
+            else:
+                arrays.append(a)
+        labels = _fitted_labels(lane, src, e, fx) if on == -1 else None
+        expects, und, _numeric = cc.method_call_expects(cls, m, {"values": values, "arrays": arrays}, labels)
+        undecided += und
+        for x in expects:
+            out.append(dict(x, _call=k))
+    return out, undecided, "" if out else "multi-call: no call answers an output the schema states (%d calls not " \
+                                         "judged: a function, make or load call, a call making a state)" % skipped
 
 
 def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
@@ -1371,22 +1514,22 @@ def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
         expects, undecided = cc.function_call_expects(f, cc.function_presence(marks), arrays)
         return expects, undecided, "" if expects else "every output undecided (%s)" % ", ".join(sorted(set(undecided)))
     call = src.get("call")
-    if src.get("fit_output"):
-        return [], [], "its fit output is its digest (the fit's own arrays): no call"
-    if src.get("calls") and not src.get("calls_first"):
-        return [], [], "multi-call: every digested call is judged against the lane's one list of expectations"
-    if not call:
-        return [], [], ("fit only: its digest is the fitted state, read through mojolearn_member_digest "
-                        "(core/verify_c.mojo `verify_c_digest`), which answers the digest alone; its fitted "
-                        "attributes are read by no call of the test")
-    if call.get("then_digest"):
-        return [], [], "its digest is a make's state after the call"
-    if src.get("peer"):
-        return [], [], "a loopback peer runs the call: its outputs are the peer's"
     estimator = src.get("estimator") or lane["name"]
     e = by_class.get(estimator)
-    m = next((x for x in (e or {}).get("methods") or [] if x.get("name") == call.get("method")), None)
-    if e is None or m is None:
+    if e is None:
+        return [], [], "no schema entry for %s in the manifest" % estimator
+    if src.get("peer"):
+        return [], [], "a loopback peer runs the call: its outputs are the peer's"
+    if src.get("fit_output"):
+        return _fit_output_expects(lane, src, e)
+    if src.get("calls") and not src.get("calls_first"):
+        return _calls_expects(lane, src, e, by_class, fixtures)
+    if not call:
+        return _attribute_expects(lane, src, e, fixtures)
+    if call.get("then_digest"):
+        return [], [], "its digest is a make's state after the call"
+    m = _method_of(e, call.get("method"))
+    if m is None:
         return [], [], "no schema entry for %s.%s in the manifest" % (estimator, call.get("method"))
     if any(o.get("kind") == "state" for o in m.get("outputs") or []):
         return [], [], "its call answers a state: its digest is that state's"
@@ -1407,14 +1550,22 @@ def schema_expectations(lanes, conformance, manifest):
     fixtures = conformance.get("fixtures") or {}
     for lane in lanes:
         expects, undecided, why = _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures)
-        lines, left = [], []
+        lines, left, calls = [], [], []
         for x in expects:
+            x = dict(x)
+            call = x.pop("_call", -1)
             entries, reason = member_entries(x)
             if reason:
                 left.append(reason)
             for entry in entries:
                 lines += entry_lines(*entry)
+                calls.append(call)
         n = sum(1 for line in lines if line.startswith("    lane.expect_forms.append("))
+        if any(c != -1 for c in calls):
+            # VerifyLane.expect_calls: one word per entry, the lane's own entries the one judged call's (-1)
+            before = sum(1 for line in lane["lines"] if line.startswith("    lane.expect_forms.append("))
+            lines += ["    lane.expect_calls.append(%d)" % c for c in [-1] * before + calls]
+        lane["schema_attributes"] = sum(1 for c in calls if c == VERIFY_CALL_ATTRIBUTES)
         lane["lines"] = lane["lines"] + lines
         lane["schema_entries"], lane["schema_left"], lane["schema_undecided"] = n, left, undecided
         lane["schema_why"] = why if not n else ""
@@ -3040,11 +3191,18 @@ def expectations_tsv_text(lanes):
             "# lanes %d: with an expectation %d (function lanes %d, estimator lanes %d; values %d, structure %d, "
             "property %d, refusal %d), none %d. expectations: %s. none, by why: %s. estimator lanes not joined to a "
             "member case, by why: %s.\n"
-            "# schema expectations: lanes %d; entries by check: %s; outputs not checked, by why: %s; member checks "
-            "not judged: %s.\n" % (
+            "# schema expectations: lanes %d; entries by check: %s; fitted-attribute shapes %d on %d fit-only lanes "
+            "(one descriptor read each); multi-call lanes judging their calls %d; outputs not checked, by why: %s; "
+            "member checks not judged: %s.\n" % (
                 len(lanes), stated, judged["function"], judged["estimator"], counts["values"], counts["structure"],
                 counts["property"], counts["refusal"], counts["none"], listed(entries), listed(none_why),
-                listed(not_joined), schema_lanes, listed(schema_forms), listed(undecided), listed(left)))
+                listed(not_joined), schema_lanes, listed(schema_forms),
+                sum(int(l.get("schema_attributes") or 0) for l in lanes),
+                sum(1 for l in lanes if l.get("schema_attributes")),
+                sum(1 for l in lanes if any(line.startswith("    lane.expect_calls.append(") and
+                                            not line.endswith("(-1)") and not line.endswith("(-2)")
+                                            for line in l["lines"])),
+                listed(undecided), listed(left)))
     return head + ("lane\tkind\tanswer\texpectations\tindependent\tstructure\tunknown\torigin\tjoin\tschema\tsource\n"
                    + "".join(rows))
 
