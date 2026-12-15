@@ -1,14 +1,14 @@
 
 Running 9 tests for bin/tsgen/ts_runtime_decisions_check.mojo 
-    PASS [ 4.356 ] test_staged_answer_is_rank3
-    PASS [ 0.564 ] test_single_tree_stage_count_is_one
-    PASS [ 0.012 ] test_shape_block_lays_out_the_field
+    PASS [ 2.892 ] test_staged_answer_is_rank3
+    PASS [ 0.743 ] test_single_tree_stage_count_is_one
+    PASS [ 0.009 ] test_shape_block_lays_out_the_field
     PASS [ 0.001 ] test_exog_layout_from_any_rank
-    PASS [ 0.279 ] test_exog_by_name_is_the_regressors
-    PASS [ 0.554 ] test_columns_are_stacked_by_the_core
-    PASS [ 0.009 ] test_list_of_arrays_form
+    PASS [ 0.507 ] test_exog_by_name_is_the_regressors
+    PASS [ 0.973 ] test_columns_are_stacked_by_the_core
+    PASS [ 0.007 ] test_list_of_arrays_form
     PASS [ 0.001 ] test_absent_answer_is_none
     PASS [ 0.001 ] test_negative_word_is_none
 --------
-Summary [ 5.779 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 5.136 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

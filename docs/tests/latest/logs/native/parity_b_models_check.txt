@@ -5,17 +5,17 @@ seconds: 0
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 29184
 --- first error ---
 
 Running 7 tests for bin/tslink-inc/native/parity_b_models_check.mojo 
-    PASS [ 1.606 ] test_pca_refusals
-    PASS [ 0.445 ] test_truncated_svd_refusals
-    PASS [ 0.378 ] test_spectral_embedding_size
-    PASS [ 0.252 ] test_nmf_refusals
-    PASS [ 1.437 ] test_svc_refusals
-    PASS [ 0.498 ] test_svc_precomputed_is_linear
-    PASS [ 3.241 ] test_tree_nonfinite_refusals
+    PASS [ 1.576 ] test_pca_refusals
+    PASS [ 0.178 ] test_truncated_svd_refusals
+    PASS [ 0.396 ] test_spectral_embedding_size
+    PASS [ 0.242 ] test_nmf_refusals
+    PASS [ 5.386 ] test_svc_refusals
+    PASS [ 0.453 ] test_svc_precomputed_is_linear
+    PASS [ 4.367 ] test_tree_nonfinite_refusals
 --------
-Summary [ 7.860 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 12.601 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

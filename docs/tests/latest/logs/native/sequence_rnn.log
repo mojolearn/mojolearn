@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_sequence_rnn.mojo 
-    PASS [ 49.197 ] test_rnn
+    PASS [ 31.114 ] test_rnn
 --------
-Summary [ 49.197 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 31.114 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

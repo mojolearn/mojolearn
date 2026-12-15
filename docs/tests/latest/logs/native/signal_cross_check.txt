@@ -5,18 +5,18 @@ seconds: 1
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 30720
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_signal_cross_check.mojo 
-    PASS [ 6.243 ] test_coherence_of_a_signal_with_itself
-    PASS [ 4.409 ] test_csd_hermitian
-    PASS [ 11.649 ] test_tfr_tone_peaks_at_its_frequency
-    PASS [ 3.565 ] test_jackknife_interval
-    PASS [ 0.022 ] test_covariances
-    PASS [ 12.162 ] test_tfr_complex_output_and_decimation
-    PASS [ 7.901 ] test_tfr_wavelet_length
-    PASS [ 6.909 ] test_csd_adaptive_nfft
+    PASS [ 7.024 ] test_coherence_of_a_signal_with_itself
+    PASS [ 5.131 ] test_csd_hermitian
+    PASS [ 23.877 ] test_tfr_tone_peaks_at_its_frequency
+    PASS [ 5.033 ] test_jackknife_interval
+    PASS [ 0.023 ] test_covariances
+    PASS [ 68.678 ] test_tfr_complex_output_and_decimation
+    PASS [ 31.527 ] test_tfr_wavelet_length
+    PASS [ 35.745 ] test_csd_adaptive_nfft
 --------
-Summary [ 52.862 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 177.042 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

@@ -1,19 +1,19 @@
 check: parity_a_stats_check
 own_sha256: b7df88636fc09f1894e9dfc5c25cc3ca8f743d1ad6a8d0f0da90e51307c32f54
 rc: 0
-seconds: 1
+seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 30336
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_parity_a_stats_check.mojo 
-    PASS [ 9.419 ] test_mwu_sizes
-    PASS [ 0.462 ] test_wilcoxon_sizes
-    PASS [ 0.445 ] test_multitest_words
-    PASS [ 0.003 ] test_trim_sizes
-    PASS [ 0.272 ] test_t_interval
+    PASS [ 4.890 ] test_mwu_sizes
+    PASS [ 1.212 ] test_wilcoxon_sizes
+    PASS [ 0.689 ] test_multitest_words
+    PASS [ 0.008 ] test_trim_sizes
+    PASS [ 2.732 ] test_t_interval
 --------
-Summary [ 10.603 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 9.532 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

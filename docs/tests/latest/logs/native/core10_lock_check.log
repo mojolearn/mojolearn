@@ -1,11 +1,11 @@
 
 Running 6 tests for bin/tsgen/ts_core10_lock_check.mojo 
     PASS [ 0.001 ] test_the_bits_mirror
-    PASS [ 0.486 ] test_minted_state_has_its_own_lock
-    PASS [ 3.776 ] test_one_state_holds_run_at_once
-    PASS [ 0.007 ] test_two_state_hold_takes_the_process_lock_first
-    PASS [ 0.436 ] test_two_threads_on_one_state_lock
-    PASS [ 0.006 ] test_three_state_call_in_both_orders
+    PASS [ 0.482 ] test_minted_state_has_its_own_lock
+    PASS [ 2.079 ] test_one_state_holds_run_at_once
+    PASS [ 0.005 ] test_two_state_hold_takes_the_process_lock_first
+    PASS [ 0.386 ] test_two_threads_on_one_state_lock
+    PASS [ 0.007 ] test_three_state_call_in_both_orders
 --------
-Summary [ 4.714 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 2.963 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

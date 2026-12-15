@@ -5,16 +5,16 @@ seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 29952
 --- first error ---
 
 Running 6 tests for bin/tslink-inc/native/parity_c_nnblock_check.mojo 
-    PASS [ 3.141 ] test_transformer_options
-    PASS [ 0.084 ] test_transformer_backward
-    PASS [ 3.410 ] test_transformer_cpu
-    PASS [ 7.779 ] test_mamba1
-    PASS [ 0.658 ] test_dtypes_and_repeats
-    PASS [ 7.442 ] test_sequential_device
+    PASS [ 3.511 ] test_transformer_options
+    PASS [ 0.066 ] test_transformer_backward
+    PASS [ 3.745 ] test_transformer_cpu
+    PASS [ 11.112 ] test_mamba1
+    PASS [ 1.043 ] test_dtypes_and_repeats
+    PASS [ 7.618 ] test_sequential_device
 --------
-Summary [ 22.516 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 27.098 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

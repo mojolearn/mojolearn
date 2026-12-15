@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 28800
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_rows8b_multi_output.mojo 
-    PASS [ 2.439 ] test_mf_rows8b_multi_output
+    PASS [ 3.226 ] test_mf_rows8b_multi_output
 --------
-Summary [ 2.439 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.226 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

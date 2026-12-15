@@ -1,21 +1,21 @@
-NN_SEG hand dice 0.4999975 dice_ce 1.1931447 digest 16973916978933079498
-NN_SEG c3_dice_ce_mean loss 2.1437802 digest 7810926979984211905
-NN_SEG unit 0 seconds 0.00031207900000000005
 NN_SEG c3_dice_mean loss 0.67650795 digest 8396544367047501745
-NN_SEG unit 2 seconds 0.000298938
-NN_SEG unit 1 seconds 0.000273581
-NN_SEG c1_dice_mean loss 0.8338456 digest 10733488278714341888
-NN_SEG unit 5 seconds 5.824700000000001e-05
+NN_SEG c3_dice_ce_mean loss 2.1437802 digest 7810926979984211905
+NN_SEG unit 1 seconds 0.000299469
+NN_SEG unit 2 seconds 0.00020811200000000002
 NN_SEG c3_dice_sum loss 4.4177666 digest 1949685119189306772
-NN_SEG unit 3 seconds 0.000105808
 NN_SEG c3_dice_ce_sum loss 17.882216 digest 10642289205490410208
-NN_SEG unit 4 seconds 0.00011895900000000001
+NN_SEG unit 3 seconds 0.00012672
+NN_SEG unit 4 seconds 0.00012960400000000001
+NN_SEG c1_dice_mean loss 0.8338456 digest 10733488278714341888
+NN_SEG unit 5 seconds 4.5959000000000005e-05
 NN_SEG c1_dice_ce_mean loss 1.2926692 digest 16912235409057020598
-NN_SEG unit 6 seconds 8.0541e-05
+NN_SEG unit 6 seconds 7.651500000000001e-05
+NN_SEG hand dice 0.4999975 dice_ce 1.1931447 digest 16973916978933079498
+NN_SEG unit 0 seconds 0.000815443
 PASS NN_SEG units 7
 
 Running 1 tests for bin/tsgen/ts_nn_seg_losses.mojo 
-    PASS [ 1.351 ] test_nn_seg_losses
+    PASS [ 1.713 ] test_nn_seg_losses
 --------
-Summary [ 1.351 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.713 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

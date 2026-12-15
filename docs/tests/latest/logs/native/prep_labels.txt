@@ -1,18 +1,18 @@
 check: prep_labels
 own_sha256: 76b10bfa7368581931a0f7b0b32fb211c1e83de3294187168019fbef00b2b856
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 28800
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_prep_labels.mojo 
-    PASS [ 6.976 ] test_label_encoder
-    PASS [ 7.202 ] test_label_binarizer
-    PASS [ 16.492 ] test_multilabel_binarizer
-    PASS [ 2.228 ] test_multilabel_indicator
+    PASS [ 4.901 ] test_label_encoder
+    PASS [ 3.632 ] test_label_binarizer
+    PASS [ 28.133 ] test_multilabel_binarizer
+    PASS [ 1.570 ] test_multilabel_indicator
 --------
-Summary [ 32.900 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 38.238 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

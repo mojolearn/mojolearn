@@ -1,20 +1,20 @@
 check: mf_nbr6_decomp_manifold
 own_sha256: 93baa61ee20f473f96cdbfdd199bc66e930c7596c213b11749d9734f0b38d1e5
 rc: 0
-seconds: 1
+seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 29952
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_mf_nbr6_decomp_manifold.mojo 
-    PASS [ 0.109 ] test_ica_w_init_shape_refused
-    PASS [ 0.015 ] test_isomap_radius_text_words
-    PASS [ 0.023 ] test_lle_helper_needs_second_entry
-    PASS [ 0.287 ] test_umap_array_init_shape_refused
+    PASS [ 0.119 ] test_ica_w_init_shape_refused
+    PASS [ 0.016 ] test_isomap_radius_text_words
+    PASS [ 0.025 ] test_lle_helper_needs_second_entry
+    PASS [ 0.076 ] test_umap_array_init_shape_refused
     PASS [ 0.003 ] test_umap_random_needs_images
-    PASS [ 0.004 ] test_umap_takes_thirty_three_words
+    PASS [ 0.003 ] test_umap_takes_thirty_three_words
 --------
-Summary [ 0.444 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 0.244 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

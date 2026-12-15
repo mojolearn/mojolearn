@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mf_door7_serving_search.mojo 
-    PASS [ 21.347 ] test_mf_door7_serving_search
+    PASS [ 20.062 ] test_mf_door7_serving_search
 --------
-Summary [ 21.347 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 20.062 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

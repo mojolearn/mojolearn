@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_spectral_native.mojo 
-    PASS [ 23.771 ] test_graphs
+    PASS [ 75.974 ] test_graphs
 --------
-Summary [ 23.771 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 75.974 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

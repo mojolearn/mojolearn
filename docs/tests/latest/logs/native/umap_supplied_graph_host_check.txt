@@ -5,7 +5,7 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 31872
 --- first error ---
    OK   supplied.row.column_past_n
    OK   supplied.row.negative_distance
@@ -18,7 +18,7 @@ maxrss_kb: 28800
 supplied_graph_check (host): ALL OK
 
 Running 1 tests for bin/tsgen/ts_umap_supplied_graph_host_check.mojo 
-    PASS [ 51.779 ] test_supplied_graph_host
+    PASS [ 43.803 ] test_supplied_graph_host
 --------
-Summary [ 51.779 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 43.803 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

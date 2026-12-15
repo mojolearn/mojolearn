@@ -1,8 +1,8 @@
 
 Running 3 tests for bin/tsgen/ts_session_ops_rest.mojo 
-    PASS [ 96.213 ] test_session_ops_rest_layers
-    PASS [ 0.844 ] test_session_ops_rest_reference
-    PASS [ 0.028 ] test_session_ops_rest_ctc_admission
+    PASS [ 65.702 ] test_session_ops_rest_layers
+    PASS [ 0.826 ] test_session_ops_rest_reference
+    PASS [ 0.027 ] test_session_ops_rest_ctc_admission
 --------
-Summary [ 97.086 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 66.556 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

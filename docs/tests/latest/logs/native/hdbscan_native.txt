@@ -1,7 +1,7 @@
 check: hdbscan_native
 own_sha256: da54519868bd689bfbafac47e74d403314af79fa9e22aeb6a421961f939b1d28
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_hdbscan_native.mojo 
-    PASS [ 2.304 ] test_fixtures
+    PASS [ 4.427 ] test_fixtures
 --------
-Summary [ 2.304 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.427 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

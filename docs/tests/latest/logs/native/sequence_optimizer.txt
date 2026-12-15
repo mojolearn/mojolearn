@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_sequence_optimizer.mojo 
-    PASS [ 2.101 ] test_cases
+    PASS [ 5.474 ] test_cases
 --------
-Summary [ 2.101 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.474 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

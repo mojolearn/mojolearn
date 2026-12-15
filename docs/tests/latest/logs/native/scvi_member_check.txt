@@ -1,15 +1,15 @@
 check: scvi_member_check
 own_sha256: 3f418dbe9e864a7aacce508004b99eb9d1d04fee0dbfc37eb83d7ad60f34163e
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_scvi_member_check.mojo 
-    PASS [ 0.062 ] test_scvi_member_settings
+    PASS [ 0.066 ] test_scvi_member_settings
 --------
-Summary [ 0.062 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.066 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

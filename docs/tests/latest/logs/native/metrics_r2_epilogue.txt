@@ -1,15 +1,15 @@
 check: metrics_r2_epilogue
 own_sha256: 0fdd9233d250d8ac4b1deb9e1af12007a1f5310cb38a8b33223404caf6037ab6
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_metrics_r2_epilogue.mojo 
-    PASS [ 1.548 ] test_r2_epilogue
+    PASS [ 2.054 ] test_r2_epilogue
 --------
-Summary [ 1.548 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.054 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 30336
 --- first error ---
 
 Running 2 tests for bin/tslink-inc/native/parity_a_tail4_check_suite.mojo 
-    PASS [ 614.525 ] test_long_tail_four
-    PASS [ 0.019 ] test_check_codec_known_vectors
+    PASS [ 695.724 ] test_long_tail_four
+    PASS [ 0.247 ] test_check_codec_known_vectors
 --------
-Summary [ 614.544 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 695.972 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_optim_member_check.mojo 
-    PASS [ 0.234 ] test_sgd_step_in_place
-    PASS [ 0.246 ] test_lion_step_in_place
-    PASS [ 0.006 ] test_import_shapes
-    PASS [ 0.012 ] test_from_config_words
+    PASS [ 0.254 ] test_sgd_step_in_place
+    PASS [ 0.249 ] test_lion_step_in_place
+    PASS [ 0.007 ] test_import_shapes
+    PASS [ 0.011 ] test_from_config_words
     PASS [ 0.003 ] test_compile_groups_decode
 --------
-Summary [ 0.504 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.526 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

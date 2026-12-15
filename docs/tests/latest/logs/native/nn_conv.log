@@ -1,44 +1,44 @@
-NN_CONV conv_transpose2d groups2 dil2 digest 9853814801978997939
 NN_CONV conv_transpose1d s2 p1 op1 bias digest 2193911088976888555
-NN_CONV conv_transpose1d k4 s2 p1 groups3 digest 1193402494208995515
-NN_CONV adaptive_avg_pool2d 4x4 to 1x1 digest 16181188216855845547
-NN_CONV global_max_pool 2d digest 1678130286735861963
-NN_CONV adaptive_max_pool1d 7 to 3 digest 12910969823793523667
-NN_CONV global_max_pool 1d digest 12325179190180588499
 NN_CONV zero_pad1d digest 16123844426303537011
-NN_CONV constant_pad2d value 0.5 digest 3615781236906855171
 NN_CONV constant_pad2d crop digest 4102005366909766403
 NN_CONV adaptive_avg_pool2d 5x7 to 3x4 digest 10232711326430218235
 NN_CONV reflection_pad1d digest 5294459051710622675
 NN_CONV replication_pad1d digest 9004453192040197075
-NN_CONV adaptive_max_pool2d 5x7 to 2x3 digest 17440666683700929387
-NN_CONV upsample nearest size 5x7 digest 18005595374539461075
-NN_CONV replication_pad2d digest 6111397051405753827
 NN_CONV reflection_pad2d digest 7007686067899579203
-NN_CONV upsample nearest x2 digest 4216106056015615683
+NN_CONV replication_pad2d digest 6111397051405753827
 NN_CONV upsample nearest down 4x6 to 3x4 digest 6655331621445644867
-NN_CONV upsample linear 1d x2 digest 4696744738101406675
+NN_CONV upsample nearest size 5x7 digest 18005595374539461075
+NN_CONV upsample nearest x2 digest 4216106056015615683
 NN_CONV upsample bilinear x1.5 digest 1835305193839228797
+NN_CONV upsample linear 1d x2 digest 4696744738101406675
 NN_CONV upsample bilinear x2 digest 7043870010615731907
 NN_CONV upsample bilinear align size 5x7 digest 11457192868736356819
-NN_CONV pixel_unshuffle r2 digest 3727756148965854339
-NN_CONV pixel_shuffle r2 digest 16526281905178627203
 NN_CONV upsample bilinear size 4x9 digest 18181172633134914198
+NN_CONV pixel_unshuffle r2 digest 3727756148965854339
+NN_CONV adaptive_max_pool1d 7 to 3 digest 12910969823793523667
+NN_CONV adaptive_avg_pool2d 4x4 to 1x1 digest 16181188216855845547
+NN_CONV constant_pad2d value 0.5 digest 3615781236906855171
+NN_CONV global_max_pool 1d digest 12325179190180588499
+NN_CONV global_max_pool 2d digest 1678130286735861963
+NN_CONV conv_transpose2d groups2 dil2 digest 9853814801978997939
+NN_CONV conv_transpose1d k4 s2 p1 groups3 digest 1193402494208995515
+NN_CONV pixel_shuffle r2 digest 16526281905178627203
+NN_CONV adaptive_max_pool2d 5x7 to 2x3 digest 17440666683700929387
 NN_CONV model all-codes-1d loss 0.87726134 -> 0.71175325 params 45
 NN_CONV model all-codes-1d digest 16187965060969458614
 NN_CONV conv_transpose2d s2 p1 op1 bias digest 2967149838330088651
-NN_CONV model all-codes-2d loss 1.324464 -> 1.1058329 params 153
-NN_CONV model all-codes-2d digest 166064140317302937
 NN_CONV autoencoder reconstruction mse 0.1378704309463501 -> 0.003991552162915468
 NN_CONV autoencoder gate first met at epoch 2 of 10
 NN_CONV autoencoder digest 15298337081220664827
+NN_CONV model all-codes-2d loss 1.324464 -> 1.1058329 params 153
+NN_CONV model all-codes-2d digest 166064140317302937
 NN_CONV decoder reconstruction mse 0.04354582354426384 -> 0.006410868838429451
 NN_CONV decoder gate first met at epoch 6 of 10
 NN_CONV decoder digest 15320939220376713660
 PASS NN_CONV units 31
 
 Running 1 tests for bin/tsgen/ts_nn_conv.mojo 
-    PASS [ 1109.428 ] test_nn_conv
+    PASS [ 1617.615 ] test_nn_conv
 --------
-Summary [ 1109.428 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1617.615 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

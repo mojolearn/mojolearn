@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_prep_spline.mojo 
-    PASS [ 9.202 ] test_spline
-    PASS [ 7.209 ] test_spline_options
+    PASS [ 10.828 ] test_spline
+    PASS [ 11.279 ] test_spline_options
 --------
-Summary [ 16.412 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 22.107 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

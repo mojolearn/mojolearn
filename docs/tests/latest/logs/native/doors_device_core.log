@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_doors_device_core.mojo 
-    PASS [ 1.046 ] test_reduce_extremes
-    PASS [ 0.593 ] test_reduce_sums
-    PASS [ 9.060 ] test_stamp
-    PASS [ 0.405 ] test_sample_stamp
-    PASS [ 0.037 ] test_scope_thread
+    PASS [ 0.951 ] test_reduce_extremes
+    PASS [ 0.577 ] test_reduce_sums
+    PASS [ 7.576 ] test_stamp
+    PASS [ 0.613 ] test_sample_stamp
+    PASS [ 0.027 ] test_scope_thread
 --------
-Summary [ 11.144 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 9.745 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

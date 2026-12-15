@@ -1,22 +1,22 @@
 check: adapters_dedup_check
 own_sha256: 0d97fa2612b7a2a7ee934a0d5ee98a1f543e7be2ea6baef721d8f6e51c5c6d72
 rc: 0
-seconds: 1
+seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 30720
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_adapters_dedup_check.mojo 
-    PASS [ 0.038 ] test_result_form_hides_reserved_fields
-    PASS [ 0.035 ] test_digest_tree_writes_the_structure_text
-    PASS [ 0.019 ] test_digest_tree_text_with_nul
-    PASS [ 0.006 ] test_function_tree_is_not_folds_shaped_data
-    PASS [ 0.469 ] test_folds_as_a_tree
-    PASS [ 0.026 ] test_untyped_whole_float_resolves_by_param
-    PASS [ 0.013 ] test_container_rows_width_and_items
-    PASS [ 0.254 ] test_array_contiguous_copies_any_layout
+    PASS [ 0.040 ] test_result_form_hides_reserved_fields
+    PASS [ 0.033 ] test_digest_tree_writes_the_structure_text
+    PASS [ 0.004 ] test_digest_tree_text_with_nul
+    PASS [ 0.008 ] test_function_tree_is_not_folds_shaped_data
+    PASS [ 0.035 ] test_folds_as_a_tree
+    PASS [ 0.027 ] test_untyped_whole_float_resolves_by_param
+    PASS [ 0.003 ] test_container_rows_width_and_items
+    PASS [ 0.193 ] test_array_contiguous_copies_any_layout
 --------
-Summary [ 0.863 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.346 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

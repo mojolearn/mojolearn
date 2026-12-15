@@ -5,14 +5,14 @@ seconds: 0
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29952
 --- first error ---
 
 Running 4 tests for bin/tsgen/ts_xtrees_shap_gbdt_check.mojo 
-    PASS [ 15.377 ] test_known_values
-    PASS [ 0.090 ] test_margin_is_predicts
-    PASS [ 0.240 ] test_additivity
-    PASS [ 0.133 ] test_refusals
+    PASS [ 4.378 ] test_known_values
+    PASS [ 0.091 ] test_margin_is_predicts
+    PASS [ 0.223 ] test_additivity
+    PASS [ 0.125 ] test_refusals
 --------
-Summary [ 15.841 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 4.818 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

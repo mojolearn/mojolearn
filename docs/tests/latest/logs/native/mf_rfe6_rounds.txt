@@ -5,7 +5,7 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27932
+maxrss_kb: 30336
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_rfe6_rounds.mojo 

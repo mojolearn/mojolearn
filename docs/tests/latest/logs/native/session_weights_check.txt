@@ -5,13 +5,13 @@ seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31104
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_session_weights_check.mojo 
-    PASS [ 0.657 ] test_weights_checkpoint
-    PASS [ 0.013 ] test_weights_named_arrays
-    PASS [ 0.013 ] test_weights_refusals
+    PASS [ 0.697 ] test_weights_checkpoint
+    PASS [ 0.017 ] test_weights_named_arrays
+    PASS [ 0.014 ] test_weights_refusals
 --------
-Summary [ 0.684 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 0.729 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

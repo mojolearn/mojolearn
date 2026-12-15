@@ -1,7 +1,7 @@
 $ cd rust && RUSTFLAGS='--cfg mojolearn_stub_forms' CARGO_TARGET_DIR='/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/rust' cargo test -p mojolearn --test stub_forms --test stub_forms_typed -- --test-threads=1 && RUSTFLAGS='--cfg mojolearn_stub_forms' CARGO_TARGET_DIR='/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/rust' cargo test -p mojolearn --lib stub_forms_ -- --test-threads=1
    Compiling mojolearn-sys v0.9.1 (/Users/andrewhendel/mojolearn-wt/src-move/rust/mojolearn-sys)
    Compiling mojolearn v0.9.1 (/Users/andrewhendel/mojolearn-wt/src-move/rust/mojolearn)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.78s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.86s
      Running tests/stub_forms.rs (/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/rust/debug/deps/stub_forms-0b2f3a941d2a75a4)
 
 running 17 tests
@@ -34,7 +34,7 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
    Compiling mojolearn-sys v0.9.1 (/Users/andrewhendel/mojolearn-wt/src-move/rust/mojolearn-sys)
    Compiling mojolearn v0.9.1 (/Users/andrewhendel/mojolearn-wt/src-move/rust/mojolearn)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.33s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.78s
      Running unittests src/lib.rs (/Users/andrewhendel/mojolearn-wt/src-move/build/adapter_forms/work/rust/debug/deps/mojolearn-98001046a40239e7)
 
 running 2 tests

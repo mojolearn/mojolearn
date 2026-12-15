@@ -1,15 +1,15 @@
 check: prep_entry_table
 own_sha256: 2fca37dc5f5e27b371bb1afdb63428786b1c0d2c90022fde6e610f07f28362d3
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31104
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_prep_entry_table.mojo 
-    PASS [ 3.864 ] test_unpublished_then_published_cases
+    PASS [ 4.935 ] test_unpublished_then_published_cases
 --------
-Summary [ 3.864 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.935 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

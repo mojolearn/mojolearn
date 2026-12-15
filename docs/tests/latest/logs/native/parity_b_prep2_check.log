@@ -1,19 +1,19 @@
 
 Running 14 tests for bin/tslink-inc/native/parity_b_prep2_check.mojo 
-    PASS [ 1.623 ] test_label_binarizer
-    PASS [ 0.365 ] test_label_encoder
-    PASS [ 70.422 ] test_lda_refusals
-    PASS [ 0.068 ] test_multilabel_binarizer
-    PASS [ 2.027 ] test_one_hot_refusals
-    PASS [ 2.808 ] test_ordinal_refusals
-    PASS [ 3.806 ] test_target_encoder_refusals
-    PASS [ 108.233 ] test_rfe_fit_transform
-    PASS [ 11.923 ] test_nb_partial_fit_refusals
-    PASS [ 162.327 ] test_iterative_imputer_refusals
-    PASS [ 6.652 ] test_kbins_refusals
-    PASS [ 21.712 ] test_scaler_save_load
-    PASS [ 1.451 ] test_infinity_and_parameters
-    PASS [ 0.175 ] test_support_unfitted
+    PASS [ 1.476 ] test_label_binarizer
+    PASS [ 0.320 ] test_label_encoder
+    PASS [ 72.313 ] test_lda_refusals
+    PASS [ 0.087 ] test_multilabel_binarizer
+    PASS [ 0.524 ] test_one_hot_refusals
+    PASS [ 3.371 ] test_ordinal_refusals
+    PASS [ 7.915 ] test_target_encoder_refusals
+    PASS [ 165.722 ] test_rfe_fit_transform
+    PASS [ 23.012 ] test_nb_partial_fit_refusals
+    PASS [ 210.707 ] test_iterative_imputer_refusals
+    PASS [ 8.475 ] test_kbins_refusals
+    PASS [ 15.274 ] test_scaler_save_load
+    PASS [ 19.957 ] test_infinity_and_parameters
+    PASS [ 0.194 ] test_support_unfitted
 --------
-Summary [ 393.599 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
+Summary [ 529.353 ] 14 tests run: 14 passed , 0 failed , 0 skipped 
 

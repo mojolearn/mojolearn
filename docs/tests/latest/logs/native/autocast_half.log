@@ -5,11 +5,11 @@ AUTOCAST_HALF kept digest 17308643076781985719
 AUTOCAST_HALF kept float32 0x3dcccccd
 
 Running 5 tests for bin/tsgen/ts_autocast_half.mojo 
-    PASS [ 0.035 ] test_half_round_bits_table
-    PASS [ 0.246 ] test_round_op_columns
-    PASS [ 0.146 ] test_model_predict_half
-    PASS [ 0.022 ] test_kept_block_and_binary_probabilities
-    PASS [ 0.025 ] test_kept_float32_block_and_host_store
+    PASS [ 0.037 ] test_half_round_bits_table
+    PASS [ 0.269 ] test_round_op_columns
+    PASS [ 0.164 ] test_model_predict_half
+    PASS [ 0.027 ] test_kept_block_and_binary_probabilities
+    PASS [ 0.030 ] test_kept_float32_block_and_host_store
 --------
-Summary [ 0.477 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.530 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

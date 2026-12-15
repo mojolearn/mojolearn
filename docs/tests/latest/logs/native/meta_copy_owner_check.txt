@@ -1,15 +1,15 @@
 check: meta_copy_owner_check
 own_sha256: ddf1ab1d028690f10b7c3552a0dd68128757999d998f65d334eb53257c58fa89
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 29184
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_meta_copy_owner_check.mojo 
-    PASS [ 9.326 ] test_meta_copy_owner
+    PASS [ 5.732 ] test_meta_copy_owner
 --------
-Summary [ 9.326 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.732 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

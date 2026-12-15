@@ -1,7 +1,7 @@
 check: xtrees_shap_interactions_check
 own_sha256: 67698a345f7c7f62681e017b2ac7276ea2e6e84c2f92535e8cc5e4dd5845c121
 rc: 0
-seconds: 0
+seconds: 1
 cases: 6
 failed_cases: 0
 skipped: 0
@@ -9,12 +9,12 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 6 tests for bin/tsgen/ts_xtrees_shap_interactions_check.mojo 
-    PASS [ 9.584 ] test_known_values
-    PASS [ 0.124 ] test_additivity
-    PASS [ 0.061 ] test_xgboost_float32_sequence
+    PASS [ 0.811 ] test_known_values
+    PASS [ 0.121 ] test_additivity
+    PASS [ 0.065 ] test_xgboost_float32_sequence
     PASS [ 0.015 ] test_lightgbm_double_sum
     PASS [ 0.053 ] test_decimal_parser
-    PASS [ 0.041 ] test_own_layout
+    PASS [ 0.042 ] test_own_layout
 --------
-Summary [ 9.880 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 1.108 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 

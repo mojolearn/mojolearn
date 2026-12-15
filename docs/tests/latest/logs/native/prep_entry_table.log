@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_prep_entry_table.mojo 
-    PASS [ 3.864 ] test_unpublished_then_published_cases
+    PASS [ 4.935 ] test_unpublished_then_published_cases
 --------
-Summary [ 3.864 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.935 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

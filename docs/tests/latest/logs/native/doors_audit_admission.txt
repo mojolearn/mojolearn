@@ -1,16 +1,16 @@
 check: doors_audit_admission
 own_sha256: 777dbc01ef325b5457d0e9bd297fde6b3944a9c3b48ecd88c2ec74e4608b83f3
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 29568
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_doors_audit_admission.mojo 
-    PASS [ 0.285 ] test_ocsvm_x_finite
-    PASS [ 0.020 ] test_names_kept
+    PASS [ 0.231 ] test_ocsvm_x_finite
+    PASS [ 0.015 ] test_names_kept
 --------
-Summary [ 0.305 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.246 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

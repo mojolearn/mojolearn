@@ -1,15 +1,15 @@
 
 Running 10 tests for bin/tslink-inc/native/parity_c_blocks2_check.mojo 
-    PASS [ 98.586 ] test_mamba23
-    PASS [ 8.539 ] test_mamba2_step
-    PASS [ 9.636 ] test_dropout_backward
-    PASS [ 2.814 ] test_recurrent_options
-    PASS [ 0.662 ] test_moe
-    PASS [ 0.146 ] test_ring_keys
-    PASS [ 2.352 ] test_reference
-    PASS [ 1.870 ] test_window
-    PASS [ 1483.900 ] test_backward
-    PASS [ 14.068 ] test_autoarima
+    PASS [ 103.839 ] test_mamba23
+    PASS [ 8.979 ] test_mamba2_step
+    PASS [ 6.097 ] test_dropout_backward
+    PASS [ 3.234 ] test_recurrent_options
+    PASS [ 0.705 ] test_moe
+    PASS [ 0.151 ] test_ring_keys
+    PASS [ 2.245 ] test_reference
+    PASS [ 2.430 ] test_window
+    PASS [ 1522.784 ] test_backward
+    PASS [ 14.325 ] test_autoarima
 --------
-Summary [ 1622.575 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 1664.794 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

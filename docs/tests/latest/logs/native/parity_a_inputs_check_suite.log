@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_inputs_check_suite.mojo 
-    PASS [ 6.235 ] test_input_safety
+    PASS [ 6.323 ] test_input_safety
 --------
-Summary [ 6.235 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.323 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

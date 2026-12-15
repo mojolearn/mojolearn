@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33024
+maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_vdf_scope_gp_fold.mojo 
-    PASS [ 0.078 ] test_host_fixtures
+    PASS [ 0.074 ] test_host_fixtures
 --------
-Summary [ 0.078 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.074 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

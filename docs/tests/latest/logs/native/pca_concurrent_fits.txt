@@ -1,16 +1,16 @@
 check: pca_concurrent_fits
 own_sha256: 4f8f799a75397f38d2ff9cec7a4cbe0548643a4152075be5de79b6eb952702e9
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 36864
+maxrss_kb: 33792
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_pca_concurrent_fits.mojo 
-    PASS [ 42.405 ] test_randomized_concurrent
-    PASS [ 99.047 ] test_exact_concurrent
+    PASS [ 43.772 ] test_randomized_concurrent
+    PASS [ 117.219 ] test_exact_concurrent
 --------
-Summary [ 141.453 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 160.991 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

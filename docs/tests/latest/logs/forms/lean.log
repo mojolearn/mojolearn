@@ -1,15 +1,11 @@
 $ cd lean && lake build Mojolearn:shared && lib=$(ls .lake/build/lib/*Mojolearn*.dylib 2> /dev/null | head -n 1) && [ -n "$lib" ] && lake env lean --load-dynlib="$lib" --run StubForms.lean && lake env lean --load-dynlib="$lib" --run StubFormsTyped.lean
-✔ [46/53] Built Mojolearn.Generated.Constants (689ms)
-✔ [47/53] Built Mojolearn.Generated (582ms)
-✔ [49/53] Built Mojolearn.Generated.Constants:c.o (896ms)
-✔ [50/53] Built Mojolearn (345ms)
-ℹ [52/53] Built mojolearn/mojolearn_lean_o (2.2s)
+ℹ [52/53] Built mojolearn/mojolearn_lean_o (1.4s)
 info: stderr:
-/Users/andrewhendel/mojolearn-wt/src-move/lean/c/mojolearn_lean.c:2879:15: warning: '/*' within block comment [-Wcomment]
- 2879 |  * core/schema/*.json), so a plain call never changes its own form. Two compares. */
+/Users/andrewhendel/mojolearn-wt/src-move/lean/c/mojolearn_lean.c:2894:15: warning: '/*' within block comment [-Wcomment]
+ 2894 |  * core/schema/*.json), so a plain call never changes its own form. Two compares. */
       |               ^
 1 warning generated.
-✔ [53/53] Built Mojolearn:shared (239ms)
+✔ [53/53] Built Mojolearn:shared (288ms)
 Build completed successfully (53 jobs).
 PASS library is the stub
 PASS matrix sent
@@ -24,6 +20,7 @@ PASS int value
 PASS text value
 PASS bool value
 PASS none value
+PASS a record value goes as a TREE
 PASS text field
 PASS f64 field
 PASS none field
@@ -56,6 +53,8 @@ PASS the sizing call carries a float64 array's dtype
 PASS an empty array against an absent one
 PASS an empty list against None
 PASS 2 against 2.0
+PASS an integer outside int64 as its digits
+PASS a count read exactly
 PASS nan keeps its bits
   value payload kind=FLOAT number=nan bits=7ff8000000000000
 OMITTED payload: Lean's Float holds 9221120237041090560 for the bits 9221120237041090561
@@ -69,6 +68,7 @@ PASS a handle above 2^53 from a function, freed once
 PASS an unknown handle refused
 PASS the verify call with flags 0 and its rows
 PASS the verify call with flags 1 and its rows
+PASS a named verify test
 PASS the verify coverage and its rows
 PASS the table X's words
 lean stub forms: 0 failure(s)
@@ -100,6 +100,7 @@ PASS survival.schoenfeld_residuals
 PASS survival.survival_along_path
 PASS survival.concordance_index_time_varying
 PASS survival.cox_elastic_net_path
+PASS causal.trim_propensity
 PASS causal.perfect_uplift_curve
 PASS causal.perfect_qini_curve
 PASS causal.uplift_auc_score
@@ -115,8 +116,8 @@ PASS covariance.ledoit_wolf
 PASS covariance.ledoit_wolf_shrinkage
 PASS covariance.oas
 PASS covariance.log_likelihood
+PASS cross_vendor.ordered_fold
 PASS cross_vendor.trainer_state_hash
-PASS lu_solve
 PASS lstsq
 PASS randomized_svd
 PASS sparse_encode
@@ -135,7 +136,6 @@ PASS co_occurrence
 PASS host_model
 PASS host_predict
 PASS image.map_coordinates
-PASS image.spline_filter
 PASS IVFPQIndex
 PASS CagraIndex
 PASS CoxTimeVaryingFitter

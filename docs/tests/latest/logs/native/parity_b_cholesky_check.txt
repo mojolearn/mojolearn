@@ -5,14 +5,14 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31104
+maxrss_kb: 28800
 --- first error ---
 
 Running 4 tests for bin/tslink-inc/native/parity_b_cholesky_check.mojo 
-    PASS [ 8.274 ] test_failed_factor
-    PASS [ 4.688 ] test_loaded_solves
-    PASS [ 1.690 ] test_load_refusals
-    PASS [ 10.509 ] test_round_trip
+    PASS [ 10.449 ] test_failed_factor
+    PASS [ 5.970 ] test_loaded_solves
+    PASS [ 0.757 ] test_load_refusals
+    PASS [ 4.670 ] test_round_trip
 --------
-Summary [ 25.163 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 21.848 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

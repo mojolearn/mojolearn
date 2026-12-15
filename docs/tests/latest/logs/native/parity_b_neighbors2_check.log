@@ -1,16 +1,16 @@
 
 Running 11 tests for bin/tslink-inc/native/parity_b_neighbors2_check.mojo 
-    PASS [ 1.992 ] test_leiden_fit_predict
-    PASS [ 0.504 ] test_leiden_csr_twin
-    PASS [ 0.192 ] test_centroid_empty_query
-    PASS [ 16.610 ] test_saved_cluster_model
-    PASS [ 22.656 ] test_sparse_twins
-    PASS [ 0.209 ] test_radius_returned
-    PASS [ 5.000 ] test_radius_x_none
-    PASS [ 2.725 ] test_radius_multi_output
-    PASS [ 0.094 ] test_radius_text_labels
-    PASS [ 0.097 ] test_radius_fingerprint
-    PASS [ 15.670 ] test_text_form_after_load
+    PASS [ 2.051 ] test_leiden_fit_predict
+    PASS [ 0.550 ] test_leiden_csr_twin
+    PASS [ 0.397 ] test_centroid_empty_query
+    PASS [ 20.453 ] test_saved_cluster_model
+    PASS [ 18.442 ] test_sparse_twins
+    PASS [ 0.184 ] test_radius_returned
+    PASS [ 5.457 ] test_radius_x_none
+    PASS [ 4.716 ] test_radius_multi_output
+    PASS [ 0.088 ] test_radius_text_labels
+    PASS [ 0.308 ] test_radius_fingerprint
+    PASS [ 17.605 ] test_text_form_after_load
 --------
-Summary [ 65.753 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
+Summary [ 70.255 ] 11 tests run: 11 passed , 0 failed , 0 skipped 
 

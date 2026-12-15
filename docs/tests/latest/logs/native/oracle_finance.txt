@@ -5,11 +5,11 @@ seconds: 20
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 30336
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_oracle_finance.mojo 
-    PASS [ 19565.823 ] test_finance_oracle
+    PASS [ 19601.316 ] test_finance_oracle
 --------
-Summary [ 19565.823 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 19601.316 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

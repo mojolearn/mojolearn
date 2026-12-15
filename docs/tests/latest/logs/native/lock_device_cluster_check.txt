@@ -5,15 +5,15 @@ seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 29184
 --- first error ---
 
 Running 5 tests for bin/tslink-inc/native/lock_device_cluster_check.mojo 
-    PASS [ 7.443 ] test_kmeans_threads
-    PASS [ 5.104 ] test_minibatch_kmeans_threads
-    PASS [ 4.014 ] test_bisecting_kmeans_threads
-    PASS [ 13.710 ] test_bayesian_gaussian_mixture_threads
-    PASS [ 5.751 ] test_optics_threads
+    PASS [ 18.159 ] test_kmeans_threads
+    PASS [ 3.509 ] test_minibatch_kmeans_threads
+    PASS [ 2.596 ] test_bisecting_kmeans_threads
+    PASS [ 25.780 ] test_bayesian_gaussian_mixture_threads
+    PASS [ 1.430 ] test_optics_threads
 --------
-Summary [ 36.024 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 51.477 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

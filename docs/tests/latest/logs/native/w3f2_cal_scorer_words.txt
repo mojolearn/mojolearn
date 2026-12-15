@@ -1,7 +1,7 @@
 check: w3f2_cal_scorer_words
 own_sha256: 6f1ae6fa09d2ee6db6c4859eedc8b97a1d38e810b4c01c39e70f80ef0057f954
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_w3f2_cal_scorer_words.mojo 
-    PASS [ 3.246 ] test_w3f2_cal_scorer_words
+    PASS [ 1.321 ] test_w3f2_cal_scorer_words
 --------
-Summary [ 3.246 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.321 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

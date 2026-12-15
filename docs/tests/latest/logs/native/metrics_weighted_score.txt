@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 28800
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_metrics_weighted_score.mojo 
-    PASS [ 5.553 ] test_cases
-    PASS [ 1.919 ] test_weighted_count_and_errors
+    PASS [ 2.290 ] test_cases
+    PASS [ 1.353 ] test_weighted_count_and_errors
 --------
-Summary [ 7.473 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.644 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

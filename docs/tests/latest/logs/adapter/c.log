@@ -1974,8 +1974,8 @@ capi_smoke: refused as expected (index base 2): ValueError: mojolearn core C API
 capi_smoke: refused as expected (index base of state 0): ValueError: mojolearn core C API: mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got 0, 1
 capi_smoke: refused as expected (device_array cpu library): TypeError: numeric program input: a device array cannot be read by this library, the CPU library (it reads host arrays only); copy it to the host first (a PyTorch tensor: .cpu())
 capi_smoke: refused as expected (a dst call of a two-output fit's predict_proba): ValueError: KNeighborsClassifier.predict_proba: this fit has 2 outputs, so the answer is one array per output: give 2 dsts (their columns: mojolearn_member_list_counts), or ask its form (MOJOLEARN_CALL_FORM_LIST) and read the list from the RESULT
-capi_smoke: member cases: 1269 replayed, 27 of another column skipped
-CONFORMANCE replayed 1269 failed 0
+capi_smoke: member cases: 1297 replayed, 27 of another column skipped
+CONFORMANCE replayed 1297 failed 0
 capi_smoke: PASS
 In file included from src/capi/tests/function_cases_load.h:26,
                  from src/capi/tests/function_smoke.c:229:

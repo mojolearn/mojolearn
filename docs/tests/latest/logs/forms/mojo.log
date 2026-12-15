@@ -8,7 +8,7 @@ $ pixi run mojo build -j 1 -I src -o '/Users/andrewhendel/mojolearn-wt/src-move/
            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~
 <unknown>:0: note: '__getitem__' declared here
 Imported from /Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms.mojo:17:
-src/mojo_api/member.mojo:764:9: warning: '__del__' is deprecated; use '__deinit__'
+src/mojo_api/member.mojo:766:9: warning: '__del__' is deprecated; use '__deinit__'
     def __del__(deinit self):
         ^~~~~~~
         __deinit__
@@ -18,29 +18,29 @@ src/mojo_api/member.mojo:1529:9: warning: '__del__' is deprecated; use '__deinit
         ^~~~~~~
         __deinit__
 Imported from /Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms.mojo:17:
-src/mojo_api/member.mojo:146:68: warning: 'UnsafePointer' is deprecated, use 'Pointer' instead
+src/mojo_api/member.mojo:148:68: warning: 'UnsafePointer' is deprecated, use 'Pointer' instead
     return MemberMatrix(Int(x.unsafe_ptr()) if len(x) > 0 else Int(UnsafePointer(to=x)), rows, cols, MEMBER_F32)
                                                                    ^~~~~~~~~~~~~
                                                                    Pointer
 <unknown>:0: note: 'UnsafePointer' declared here
 Imported from /Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms.mojo:17:
-src/mojo_api/member.mojo:161:68: warning: 'UnsafePointer' is deprecated, use 'Pointer' instead
+src/mojo_api/member.mojo:163:68: warning: 'UnsafePointer' is deprecated, use 'Pointer' instead
     return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else Int(UnsafePointer(to=y)), rows, 1, MEMBER_I32)  # f32_matrix's given-empty rule
                                                                    ^~~~~~~~~~~~~
                                                                    Pointer
 <unknown>:0: note: 'UnsafePointer' declared here
 Imported from /Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms.mojo:17:
-src/mojo_api/member.mojo:170:68: warning: 'UnsafePointer' is deprecated, use 'Pointer' instead
+src/mojo_api/member.mojo:172:68: warning: 'UnsafePointer' is deprecated, use 'Pointer' instead
     return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else Int(UnsafePointer(to=y)), rows, 1, MEMBER_F64)  # f32_matrix's given-empty rule
                                                                    ^~~~~~~~~~~~~
                                                                    Pointer
 <unknown>:0: note: 'UnsafePointer' declared here
 Included from /Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms.mojo:17:
-src/mojo_api/member.mojo:1118:9: warning: try body doesn't raise an exception
+src/mojo_api/member.mojo:1120:9: warning: try body doesn't raise an exception
         try:
         ^
 Included from /Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms.mojo:17:
-src/mojo_api/member.mojo:627:29: warning: assignment to 'data' was never used; assign to '_' instead?
+src/mojo_api/member.mojo:629:29: warning: assignment to 'data' was never used; assign to '_' instead?
             var data: Int = 0
                             ^
 PASS matrix sent
@@ -69,6 +69,8 @@ PASS the state freed exactly once by its exact word
 PASS an unknown handle refused
 PASS the verify call and its rows
 PASS the verify call and its rows
+PASS a named verify test's lane
+PASS an unknown verify test refused
 PASS generated from the library's schema
 PASS named_integers
 PASS named_texts
@@ -99,7 +101,7 @@ src/mojo_api/member.mojo:1529:9: warning: '__del__' is deprecated; use '__deinit
         ^~~~~~~
         __deinit__
 Included from /Users/andrewhendel/mojolearn-wt/src-move/src/mojo_api/tests/stub_forms_typed.mojo:12:
-src/mojo_api/member.mojo:1118:9: warning: try body doesn't raise an exception
+src/mojo_api/member.mojo:1120:9: warning: try body doesn't raise an exception
         try:
         ^
 PASS refine
@@ -130,6 +132,7 @@ PASS survival.schoenfeld_residuals
 PASS survival.survival_along_path
 PASS survival.concordance_index_time_varying
 PASS survival.cox_elastic_net_path
+PASS causal.trim_propensity
 PASS causal.perfect_uplift_curve
 PASS causal.perfect_qini_curve
 PASS causal.uplift_auc_score
@@ -146,7 +149,6 @@ PASS covariance.ledoit_wolf_shrinkage
 PASS covariance.oas
 PASS covariance.log_likelihood
 PASS cross_vendor.ordered_fold
-PASS lu_solve
 PASS lstsq
 PASS randomized_svd
 PASS sparse_encode
@@ -165,9 +167,10 @@ PASS co_occurrence
 PASS host_model
 PASS host_predict
 PASS image.map_coordinates
-PASS image.spline_filter
+PASS IVFPQIndex
 PASS CagraIndex
 PASS CoxTimeVaryingFitter
+PASS ComBat
 PASS LogisticRegressionPropensityModel
 PASS IPWEstimator
 PASS NearestNeighborMatch
@@ -179,7 +182,25 @@ PASS CrossConformalRegressor
 PASS ConformalizedQuantileRegressor
 PASS StudentTCopula
 PASS LedoitWolf
+PASS Coordinator
 PASS QuadraticDiscriminantAnalysis
 PASS ImportedTreeModel
+PASS RealSHT
+PASS HostGBDT
 PASS RBF
+PASS SafetensorsFile
+PASS HFConfig
+PASS TokenizedCorpus
+PASS TokenBatches
+PASS BasicBlock
+PASS Embedding
+PASS StepLR
+PASS ExponentialLR
+PASS OneCycleLR
+PASS ConstantLR
+PASS WarmupLinearLR
+PASS BatchSource
+PASS Sobol
+PASS Halton
+PASS LeavePOut
 mojo stub forms (typed entries): 0 failure(s)

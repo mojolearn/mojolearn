@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_pca_concurrent_fits.mojo 
-    PASS [ 42.405 ] test_randomized_concurrent
-    PASS [ 99.047 ] test_exact_concurrent
+    PASS [ 43.772 ] test_randomized_concurrent
+    PASS [ 117.219 ] test_exact_concurrent
 --------
-Summary [ 141.453 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 160.991 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

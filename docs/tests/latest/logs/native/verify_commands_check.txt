@@ -5,15 +5,15 @@ seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 30336
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_verify_commands_check.mojo 
-    PASS [ 0.043 ] test_lcg_rule
-    PASS [ 0.043 ] test_challenge_bump
-    PASS [ 3.017 ] test_commitment
-    PASS [ 0.028 ] test_oracle
-    PASS [ 0.854 ] test_show_paths_record
+    PASS [ 0.045 ] test_lcg_rule
+    PASS [ 0.050 ] test_challenge_bump
+    PASS [ 0.092 ] test_commitment
+    PASS [ 0.023 ] test_oracle
+    PASS [ 4.778 ] test_show_paths_record
 --------
-Summary [ 3.987 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 4.991 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

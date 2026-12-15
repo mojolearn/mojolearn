@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 31104
 --- first error ---
 
 Running 2 tests for bin/tslink-inc/native/model_sha256_check.mojo 
-    PASS [ 16.915 ] test_model_sha256_is_the_file_digest
-    PASS [ 0.053 ] test_model_sha256_refuses_an_unfitted_state
+    PASS [ 10.994 ] test_model_sha256_is_the_file_digest
+    PASS [ 0.041 ] test_model_sha256_refuses_an_unfitted_state
 --------
-Summary [ 16.968 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 11.036 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

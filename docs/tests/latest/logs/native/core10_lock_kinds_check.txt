@@ -1,16 +1,16 @@
 check: core10_lock_kinds_check
 own_sha256: 63e3859333a07a0fe2b2c9c0d3fb0d0145a3a3fbaa5bfb09085bbc30ed441029
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29184
+maxrss_kb: 29568
 --- first error ---
 
 Running 2 tests for bin/tslink-inc/native/core10_lock_kinds_check.mojo 
-    PASS [ 4.335 ] test_freed_kinds_carry_the_bits
-    PASS [ 2.269 ] test_item6_traced_kinds_off_the_process_lock
+    PASS [ 4.061 ] test_freed_kinds_carry_the_bits
+    PASS [ 2.285 ] test_item6_traced_kinds_off_the_process_lock
 --------
-Summary [ 6.604 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 6.346 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

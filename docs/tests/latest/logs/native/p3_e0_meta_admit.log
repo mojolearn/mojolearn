@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_p3_e0_meta_admit.mojo 
-    PASS [ 7.477 ] test_p3_e0_meta_admit
+    PASS [ 7.488 ] test_p3_e0_meta_admit
 --------
-Summary [ 7.477 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.488 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

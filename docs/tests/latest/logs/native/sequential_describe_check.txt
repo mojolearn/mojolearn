@@ -5,11 +5,11 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_sequential_describe_check.mojo 
-    PASS [ 0.277 ] test_sequential_describe
+    PASS [ 0.141 ] test_sequential_describe
 --------
-Summary [ 0.277 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.141 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

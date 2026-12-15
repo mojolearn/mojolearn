@@ -1,7 +1,7 @@
 check: prep_scalers
 own_sha256: d746f543b3dfabdcbbb5662bacd7a41af5cd7be12126ea8fa0cb402e236c3196
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
@@ -9,8 +9,8 @@ maxrss_kb: 28800
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_prep_scalers.mojo 
-    PASS [ 18.278 ] test_minmax_scaler_smoke
-    PASS [ 0.534 ] test_scalers_host_e2
+    PASS [ 15.399 ] test_minmax_scaler_smoke
+    PASS [ 6.053 ] test_scalers_host_e2
 --------
-Summary [ 18.813 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 21.452 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

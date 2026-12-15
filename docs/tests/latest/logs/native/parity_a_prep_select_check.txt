@@ -5,13 +5,13 @@ seconds: 0
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 29568
 --- first error ---
 
 Running 3 tests for bin/tsgen/ts_parity_a_prep_select_check.mojo 
-    PASS [ 1.223 ] test_rfe_select_count
-    PASS [ 0.859 ] test_rfe_step_count
-    PASS [ 0.884 ] test_mi_discrete_masks
+    PASS [ 0.989 ] test_rfe_select_count
+    PASS [ 2.134 ] test_rfe_step_count
+    PASS [ 0.487 ] test_mi_discrete_masks
 --------
-Summary [ 2.967 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 3.611 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

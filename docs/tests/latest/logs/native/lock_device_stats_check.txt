@@ -5,12 +5,12 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29952
+maxrss_kb: 29184
 --- first error ---
 
 Running 2 tests for bin/tslink-inc/native/lock_device_stats_check.mojo 
-    PASS [ 5.219 ] test_kaplan_meier_threads
-    PASS [ 2.204 ] test_pelt_threads
+    PASS [ 4.552 ] test_kaplan_meier_threads
+    PASS [ 4.927 ] test_pelt_threads
 --------
-Summary [ 7.424 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 9.479 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

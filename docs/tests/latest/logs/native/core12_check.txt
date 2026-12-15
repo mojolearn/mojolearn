@@ -1,24 +1,24 @@
 check: core12_check
 own_sha256: f1723fc794deb07b99990f149ba616dddd2b2f6e28595c5bac7d7ec3e141f6ed
 rc: 0
-seconds: 0
+seconds: 1
 cases: 12
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28416
+maxrss_kb: 29184
 --- first error ---
-    PASS [ 0.349 ] test_none_item_in_the_lists_words
-    PASS [ 0.179 ] test_none_item_in_the_default_words
-    PASS [ 0.004 ] test_import_problems_carry_the_class_word
-    PASS [ 0.242 ] test_closed_words_default
-    PASS [ 0.008 ] test_dict_tree_read_as_a_dict
-    PASS [ 0.002 ] test_dict_tree_names_mark
-    PASS [ 0.002 ] test_dict_tree_takes_bool_values
-    PASS [ 0.003 ] test_dict_tree_tuple_values_only_for_a_dict_param
-    PASS [ 0.008 ] test_per_output_fields_are_a_list
-    PASS [ 0.155 ] test_sparse_parts_described
-    PASS [ 0.001 ] test_ids_x_admitted_exactly
+    PASS [ 0.464 ] test_none_item_in_the_lists_words
+    PASS [ 0.231 ] test_none_item_in_the_default_words
+    PASS [ 0.005 ] test_import_problems_carry_the_class_word
+    PASS [ 0.309 ] test_closed_words_default
+    PASS [ 0.013 ] test_dict_tree_read_as_a_dict
+    PASS [ 0.003 ] test_dict_tree_names_mark
+    PASS [ 0.003 ] test_dict_tree_takes_bool_values
+    PASS [ 0.005 ] test_dict_tree_tuple_values_only_for_a_dict_param
+    PASS [ 0.009 ] test_per_output_fields_are_a_list
+    PASS [ 0.225 ] test_sparse_parts_described
+    PASS [ 0.002 ] test_ids_x_admitted_exactly
     PASS [ 0.001 ] test_bool32_y_taken_as_given
 --------
-Summary [ 0.956 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 1.275 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

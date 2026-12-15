@@ -1,15 +1,15 @@
 check: mf_score6_scorers
 own_sha256: 7a20f31e875f2e677f27d5dc43ccd3964d8826df10de462c3181c499c7eec9f3
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31872
+maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_score6_scorers.mojo 
-    PASS [ 1.219 ] test_mf_score6_scorers
+    PASS [ 2.002 ] test_mf_score6_scorers
 --------
-Summary [ 1.219 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.002 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

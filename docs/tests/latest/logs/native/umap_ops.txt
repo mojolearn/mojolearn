@@ -9,7 +9,7 @@ maxrss_kb: 29952
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_umap_ops.mojo 
-    PASS [ 21.125 ] test_cases
+    PASS [ 33.978 ] test_cases
 --------
-Summary [ 21.125 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 33.978 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

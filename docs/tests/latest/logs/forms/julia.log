@@ -1,18 +1,22 @@
 $ julia --project=julia/Mojolearn.jl -O0 -e 'using Pkg; Pkg.instantiate()' && julia --project=julia/Mojolearn.jl -O0 julia/Mojolearn.jl/test/stub_forms.jl && julia --project=julia/Mojolearn.jl -O0 julia/Mojolearn.jl/test/stub_forms_typed.jl
 Precompiling packages...
-  23.4 s  ✓ Mojolearn
-  1 dependency successfully precompiled in 23 seconds. 3 already precompiled.
+  14.5 s  ✓ Mojolearn
+  1 dependency successfully precompiled in 15 seconds. 3 already precompiled.
 Test Summary:                           | Pass  Total  Time
-Mojolearn.jl light forms (stub library) |  112    112  3.6s
+Mojolearn.jl light forms (stub library) |  116    116  2.5s
 Test Summary:                                                                   | Pass  Total  Time
 explicit folds: (train, test) pairs travel as ONE TREE, rows as given, unmarked |    4      4  0.1s
+Test Summary:                                                                               | Pass  Total  Time
+a value of a type the core does not take goes over as a TREE_OTHER leaf, never refused here |    4      4  0.1s
 Test Summary:                                                                      | Pass  Total  Time
 a described float32 array of a construction is lent and pinned with its descriptor |    3      3  0.0s
 Test Summary:                                                                                  | Pass  Total  Time
 the table X: numbers by descriptor, text as CELLS, categoricals as CODES from 1 (lane forms-c) |   20     20  0.1s
+Test Summary:                                                              | Pass  Total  Time
+an INOUT array of another dtype is handed over unchanged; the core decides |    2      2  0.0s
 Test Summary:                                                                                                                      | Pass  Total  Time
 notice categories 1 .. 8 (DataConversionWarning, DeprecationWarning, ComplexWarning, NumericProfileSpeedWarning, FitFailedWarning) |    1      1  0.0s
 Test Summary:                | Pass  Total  Time
-the verify call and its rows |   10     10  0.0s
+the verify call and its rows |   14     14  0.1s
 Test Summary:                             | Pass  Total  Time
-Mojolearn.jl typed entries (stub library) | 1458   1458  3.9s
+Mojolearn.jl typed entries (stub library) | 1313   1313  2.9s

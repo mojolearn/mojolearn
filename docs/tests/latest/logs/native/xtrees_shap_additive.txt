@@ -1,15 +1,15 @@
 check: xtrees_shap_additive
 own_sha256: 1fc862c9a5d1e4e07ce590740ee93ffa85f3e42e584b977b5ce2f384845081dd
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 31488
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_xtrees_shap_additive.mojo 
-    PASS [ 9.073 ] test_dart_tree_explainer_is_additive
+    PASS [ 11.905 ] test_dart_tree_explainer_is_additive
 --------
-Summary [ 9.073 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 11.905 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

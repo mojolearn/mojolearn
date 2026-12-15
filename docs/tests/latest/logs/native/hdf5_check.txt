@@ -1,24 +1,24 @@
 check: hdf5_check
 own_sha256: aacc4b3f9ac45dc7759f8016ed0c63874ad4f6434e8080d942a9c1c5f67c0abd
 rc: 0
-seconds: 0
+seconds: 1
 cases: 13
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31488
+maxrss_kb: 30336
 --- first error ---
-    PASS [ 3.900 ] test_chunked_deflate_shuffle
-    PASS [ 0.239 ] test_superblock2_vlen_attrs
-    PASS [ 0.346 ] test_minc2_volume
-    PASS [ 0.260 ] test_minc1_volume
-    PASS [ 0.363 ] test_h5ad_read
-    PASS [ 0.366 ] test_refusals_by_name
+    PASS [ 0.699 ] test_chunked_deflate_shuffle
+    PASS [ 0.174 ] test_superblock2_vlen_attrs
+    PASS [ 0.286 ] test_minc2_volume
+    PASS [ 0.198 ] test_minc1_volume
+    PASS [ 0.292 ] test_h5ad_read
+    PASS [ 3.146 ] test_refusals_by_name
     PASS [ 0.001 ] test_lookup3_known_answers
-    PASS [ 0.398 ] test_fixed_array_paged
-    PASS [ 0.428 ] test_dense_links
-    PASS [ 0.366 ] test_btree2_two_levels
-    PASS [ 6.274 ] test_group_btree_cycle
-    PASS [ 0.196 ] test_superblock2_checksum
+    PASS [ 0.305 ] test_fixed_array_paged
+    PASS [ 0.325 ] test_dense_links
+    PASS [ 0.299 ] test_btree2_two_levels
+    PASS [ 0.150 ] test_group_btree_cycle
+    PASS [ 0.140 ] test_superblock2_checksum
 --------
-Summary [ 16.861 ] 13 tests run: 13 passed , 0 failed , 0 skipped 
+Summary [ 6.911 ] 13 tests run: 13 passed , 0 failed , 0 skipped 
 

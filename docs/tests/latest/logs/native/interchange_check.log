@@ -1,15 +1,15 @@
 
 Running 10 tests for bin/tsgen/ts_interchange_check.mojo 
-    PASS [ 0.017 ] test_a_host_tensor_is_the_strided_array_of_its_values
-    PASS [ 0.254 ] test_element_strides_become_byte_strides_and_convert_as_strided
+    PASS [ 0.016 ] test_a_host_tensor_is_the_strided_array_of_its_values
+    PASS [ 0.226 ] test_element_strides_become_byte_strides_and_convert_as_strided
     PASS [ 0.004 ] test_device_tensors_and_refusals
     PASS [ 0.001 ] test_dlpack_free_calls_the_deleter_once
-    PASS [ 0.012 ] test_one_clean_arrow_chunk_is_read_in_place
-    PASS [ 0.012 ] test_arrow_integer_x_rounds_as_the_strided_x_of_its_dtype
-    PASS [ 0.008 ] test_a_fixed_size_list_is_the_strided_matrix
-    PASS [ 0.040 ] test_a_result_field_out_as_dlpack_without_a_copy
-    PASS [ 0.004 ] test_a_result_field_out_as_arrow_without_a_copy
+    PASS [ 0.011 ] test_one_clean_arrow_chunk_is_read_in_place
+    PASS [ 0.011 ] test_arrow_integer_x_rounds_as_the_strided_x_of_its_dtype
+    PASS [ 0.007 ] test_a_fixed_size_list_is_the_strided_matrix
+    PASS [ 0.034 ] test_a_result_field_out_as_dlpack_without_a_copy
+    PASS [ 0.003 ] test_a_result_field_out_as_arrow_without_a_copy
     PASS [ 0.001 ] test_a_lend_releases_its_owner_once
 --------
-Summary [ 0.358 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 0.319 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

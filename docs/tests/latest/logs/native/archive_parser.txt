@@ -5,15 +5,15 @@ seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 28800
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_archive_parser.mojo 
-    PASS [ 2.497 ] test_numeric
-    PASS [ 4.045 ] test_metadata
-    PASS [ 2.970 ] test_npy_refusal
-    PASS [ 1.231 ] test_unicode
-    PASS [ 0.871 ] test_zip
+    PASS [ 8.009 ] test_numeric
+    PASS [ 1.682 ] test_metadata
+    PASS [ 4.362 ] test_npy_refusal
+    PASS [ 5.247 ] test_unicode
+    PASS [ 3.081 ] test_zip
 --------
-Summary [ 11.617 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 22.384 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_core_program_fit_stop.mojo 
-    PASS [ 2.376 ] test_tol_stop
-    PASS [ 0.202 ] test_every_epoch
+    PASS [ 9.746 ] test_tol_stop
+    PASS [ 0.219 ] test_every_epoch
 --------
-Summary [ 2.579 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 9.966 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

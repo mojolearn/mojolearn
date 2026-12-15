@@ -1,15 +1,15 @@
 check: mf_ens6_words
 own_sha256: 2347f246a937037663f22f38189930cb3ea263ce7289adeee772d94d61811608
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29568
+maxrss_kb: 28416
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_mf_ens6_words.mojo 
-    PASS [ 4.857 ] test_mf_ens6_words
+    PASS [ 7.657 ] test_mf_ens6_words
 --------
-Summary [ 4.857 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.657 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,15 +1,15 @@
 check: parity_a_causal_lm_check
 own_sha256: fdb5e871a07b91adb0d829629091e0304c71f4c0435cd440be52251f685e39e0
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28800
+maxrss_kb: 29568
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_parity_a_causal_lm_check.mojo 
-    PASS [ 3.002 ] test_causal_lm_device
+    PASS [ 8.668 ] test_causal_lm_device
 --------
-Summary [ 3.002 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 8.668 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

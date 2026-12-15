@@ -9,14 +9,14 @@ maxrss_kb: 28800
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_thin6_core_check.mojo 
-    PASS [ 0.374 ] test_fold_sizes_rows
-    PASS [ 0.017 ] test_fold_sizes_not_whole_rows_refused
-    PASS [ 0.186 ] test_band_tuple_leaf
-    PASS [ 0.024 ] test_butina_parts_are_tuples
-    PASS [ 0.088 ] test_npde_tests_named
-    PASS [ 0.276 ] test_scalar_flag_is_bool
-    PASS [ 0.122 ] test_empty_and_one_containers
+    PASS [ 0.419 ] test_fold_sizes_rows
+    PASS [ 0.025 ] test_fold_sizes_not_whole_rows_refused
+    PASS [ 0.195 ] test_band_tuple_leaf
+    PASS [ 0.030 ] test_butina_parts_are_tuples
+    PASS [ 0.100 ] test_npde_tests_named
+    PASS [ 0.271 ] test_scalar_flag_is_bool
+    PASS [ 0.120 ] test_empty_and_one_containers
     PASS [ 0.002 ] test_index_base_none_stays
 --------
-Summary [ 1.093 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 1.166 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

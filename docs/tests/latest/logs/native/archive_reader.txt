@@ -1,7 +1,7 @@
 check: archive_reader
 own_sha256: ff27d888ae467d82fe1c381ccd370ae0987d36859694e17bf7a1a48313e9c639
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
@@ -9,8 +9,8 @@ maxrss_kb: 29952
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_archive_reader.mojo 
-    PASS [ 2.600 ] test_fixture
-    PASS [ 0.629 ] test_warning_before_failure
+    PASS [ 3.517 ] test_fixture
+    PASS [ 0.260 ] test_warning_before_failure
 --------
-Summary [ 3.229 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 3.778 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,24 +1,24 @@
 check: prep_count_data
 own_sha256: f12eb5f9d63a16d02826d9c260d682820db015a072be3e596a3861bbb7de4111
 rc: 0
-seconds: 1
+seconds: 0
 cases: 12
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30336
+maxrss_kb: 28800
 --- first error ---
-    PASS [ 12.345 ] test_row_totals
-    PASS [ 18.961 ] test_rule
-    PASS [ 3.147 ] test_log1p
-    PASS [ 0.793 ] test_asinh
-    PASS [ 1.304 ] test_scale
-    PASS [ 0.441 ] test_ranks
-    PASS [ 86.827 ] test_chunked_ranks
-    PASS [ 2.470 ] test_percentiles
-    PASS [ 6.702 ] test_loess
-    PASS [ 3.874 ] test_loess_window
-    PASS [ 0.685 ] test_regress
-    PASS [ 1.548 ] test_select
+    PASS [ 0.447 ] test_row_totals
+    PASS [ 0.572 ] test_rule
+    PASS [ 1.494 ] test_log1p
+    PASS [ 0.495 ] test_asinh
+    PASS [ 1.135 ] test_scale
+    PASS [ 0.098 ] test_ranks
+    PASS [ 44.251 ] test_chunked_ranks
+    PASS [ 3.546 ] test_percentiles
+    PASS [ 2.550 ] test_loess
+    PASS [ 4.290 ] test_loess_window
+    PASS [ 0.450 ] test_regress
+    PASS [ 1.747 ] test_select
 --------
-Summary [ 139.103 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 61.079 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

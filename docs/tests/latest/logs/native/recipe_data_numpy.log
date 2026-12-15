@@ -1,12 +1,12 @@
 
 Running 7 tests for bin/tsgen/ts_recipe_data_numpy.mojo 
-    PASS [ 0.042 ] test_raw_words
-    PASS [ 0.006 ] test_standard_normal_bits
-    PASS [ 0.003 ] test_integers
-    PASS [ 4.563 ] test_shipped_generator_data
-    PASS [ 0.051 ] test_recipe_sha256
-    PASS [ 0.027 ] test_check_refuses_fast
-    PASS [ 0.355 ] test_compare_divergent
+    PASS [ 0.067 ] test_raw_words
+    PASS [ 0.010 ] test_standard_normal_bits
+    PASS [ 0.008 ] test_integers
+    PASS [ 7.006 ] test_shipped_generator_data
+    PASS [ 0.052 ] test_recipe_sha256
+    PASS [ 0.026 ] test_check_refuses_fast
+    PASS [ 0.339 ] test_compare_divergent
 --------
-Summary [ 5.049 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 7.511 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 
