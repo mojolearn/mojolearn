@@ -84,6 +84,24 @@ def test_a_vendor_wheel_must_require_its_core_at_the_same_version(tmp_path):
     assert any("Requires-Dist" in p for p in problems)
 
 
+def test_the_core_wheel_must_carry_the_selector_and_its_program(tmp_path):
+    """(2026-12-15) the package's wheel ships the library choice in both forms: libmojolearn_select for the adapters
+    that open the core at run time and its program mojolearn_select (SELECT_PROGRAM, written 0755) for the ones that
+    link when they are built; the audit names either one that is missing."""
+    w = W.write_wheel(tmp_path, "mojolearn-core", "9.9.9", TAG, {"mojolearn/lib/libmojolearn_select.so": b"\x7fELF"},
+                      W.metadata("mojolearn-core", "9.9.9", "core", META, [], {}), "")
+    problems, _ = W.audit_one(w, "9.9.9")
+    assert any("no mojolearn_select (the library choice" in p for p in problems)
+    assert not any("no libmojolearn_select.so" in p for p in problems)
+    assert W.executable("mojolearn/lib/mojolearn_select") and W.executable("libmojolearn_select.so")
+    assert not W.executable("mojolearn/lib/columns.json")
+    (tmp_path / "w").mkdir()
+    with zipfile.ZipFile(W.write_wheel(tmp_path / "w", "mojolearn-core", "9.9.9", TAG,
+                                       {"mojolearn/lib/mojolearn_select": b"\x7fELF"},
+                                       W.metadata("mojolearn-core", "9.9.9", "core", META, [], {}), "")) as z:
+        assert z.getinfo("mojolearn/lib/mojolearn_select").external_attr >> 16 == 0o100755
+
+
 def test_the_writer_is_deterministic(tmp_path):
     (tmp_path / "a").mkdir()
     (tmp_path / "b").mkdir()
@@ -114,6 +132,7 @@ def _release_dist(tmp):
         "mojolearn/lib/libmojolearn_core.so": b"\x7fELF core",
         "mojolearn/lib/libmojolearn_unit_linear.so": b"\x7fELF unit",
         "mojolearn/lib/libKGENCompilerRTShared.so": b"\x7fELF runtime",
+        "mojolearn/lib/mojolearn_select": b"\x7fELF selector program",
         "mojolearn/lib/columns.json": b'{"columns": []}\n'}, W.metadata("mojolearn-core", "9.9.9", "core", META, [], {}), "")
     nvidia = W.write_wheel(tmp, "mojolearn-nvidia", "9.9.9", TAG, {
         "mojolearn/lib/libmojolearn_core_sm_89_identical.so": b"\x7fELF nvidia"},
@@ -166,6 +185,38 @@ def test_the_native_archives_hold_the_wheels_library_bytes_and_are_deterministic
     assert nv[top + "lib/libmojolearn_core_sm_89_identical.so"][1] == b"\x7fELF nvidia"
     assert (top + "SHA256SUMS-nvidia") in nv and (top + "SHA256SUMS") not in nv
     assert not any(n.startswith(top + "include") for n in nv)
+    # (2026-12-15) the selector's program, runnable, for the adapters that link when they are built
+    assert core[top + "lib/mojolearn_select"][1] == b"\x7fELF selector program"
+    assert core[top + "lib/mojolearn_select"][0].mode == 0o755
+    # the C++ adapter without a checkout: its headers beside the C ones, its CMake package (the version file written
+    # from its template), every directory a member of its own
+    for h in sorted(NA.CPP_HEADER_DIR.glob("*.hpp")):
+        assert core[top + "include/mojolearn/" + h.name][1] == h.read_bytes(), h.name
+    for name in NA.CPP_CMAKE_FILES:
+        assert core[top + "lib/cmake/mojolearn/" + name][1] == (NA.CPP_CMAKE_DIR / name).read_bytes(), name
+    version_file = core[top + "lib/cmake/mojolearn/mojolearnConfigVersion.cmake"][1].decode()
+    assert 'set(PACKAGE_VERSION "9.9.9")' in version_file and "@VERSION@" not in version_file
+    for d in ("include/mojolearn", "lib/cmake", "lib/cmake/mojolearn"):
+        assert core[top + d][0].isdir(), d
+    assert not any(n.startswith(top + "lib/cmake") for n in nv)
+    # without --mojo-package no Mojo package; with it, the core archive alone carries it at lib/mojo/
+    assert (top + "lib/mojo/mojo_api.mojoc") not in core
+    pkg = tmp_path / "mojo" / NA.MOJO_PACKAGE
+    pkg.parent.mkdir()
+    pkg.write_bytes(b"precompiled mojo api")
+    assert NA.main(["archive", "--wheels", str(dist), "--out", str(tmp_path / "c"), "--mojo-package", str(pkg)]) == 0
+    core_c = _members(tmp_path / "c" / core_name)
+    assert core_c[top + "lib/mojo/mojo_api.mojoc"][1] == b"precompiled mojo api"
+    assert core_c[top + "lib/mojo"][0].isdir()
+    assert not any("mojo_api" in n for n in _members(tmp_path / "c" / nv_name))
+    other = tmp_path / "mojo" / "other.mojoc"
+    other.write_bytes(b"x")
+    try:
+        NA.main(["archive", "--wheels", str(dist), "--out", str(tmp_path / "d"), "--mojo-package", str(other)])
+    except SystemExit as e:
+        assert "mojo_api.mojoc" in str(e)
+    else:
+        raise AssertionError("a Mojo package of another name was archived")
 
 
 def test_the_archive_refuses_wheels_that_are_not_the_releases(tmp_path):
