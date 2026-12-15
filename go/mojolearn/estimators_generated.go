@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 1063978232435284823
+const schemaHash int64 = 637986835774770147
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -8599,13 +8599,13 @@ func (e *RandomForestClassifier) Fit(x, y Array, opts ...CallOption) error {
 var randomForestClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 // PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictProbaOutputs`, which answers one array per output.
-func (e *RandomForestClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
-	return answerAs[*Matrix[float32]](modelOf(e).call(randomForestClassifierPredictProbaMethod, x, nil, opts))
+func (e *RandomForestClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(randomForestClassifierPredictProbaMethod, x, nil, opts))
 }
 
 // PredictProbaOutputs returns the Python method predict_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
-func (e *RandomForestClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float32], error) {
-	return callList[float32](modelOf(e), randomForestClassifierPredictProbaMethod, x, opts)
+func (e *RandomForestClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float64], error) {
+	return callList[float64](modelOf(e), randomForestClassifierPredictProbaMethod, x, opts)
 }
 
 var randomForestClassifierApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
@@ -39735,13 +39735,13 @@ func (e *DecisionTreeClassifier) Fit(x, y Array, opts ...CallOption) error {
 var decisionTreeClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 // PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictProbaOutputs`, which answers one array per output.
-func (e *DecisionTreeClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
-	return answerAs[*Matrix[float32]](modelOf(e).call(decisionTreeClassifierPredictProbaMethod, x, nil, opts))
+func (e *DecisionTreeClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(decisionTreeClassifierPredictProbaMethod, x, nil, opts))
 }
 
 // PredictProbaOutputs returns the Python method predict_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
-func (e *DecisionTreeClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float32], error) {
-	return callList[float32](modelOf(e), decisionTreeClassifierPredictProbaMethod, x, opts)
+func (e *DecisionTreeClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float64], error) {
+	return callList[float64](modelOf(e), decisionTreeClassifierPredictProbaMethod, x, opts)
 }
 
 var decisionTreeClassifierApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}

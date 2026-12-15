@@ -931,7 +931,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1063978232435284823
+comptime MOJO_API_SCHEMA_HASH = 637986835774770147
 
 
 trait MojolearnModel:
@@ -10867,13 +10867,13 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
         """`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit)."""
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
-    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict_proba`: X -> F32[n,c]. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_proba`: X -> F64[n,c]. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float32]]:
+    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float64]]:
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
-        return list_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        return list_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -45539,13 +45539,13 @@ struct DecisionTreeClassifier(MojolearnModelFile, Movable):
         """`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit)."""
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
-    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict_proba`: X -> F32[n,c]. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_proba`: X -> F64[n,c]. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float32]]:
+    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float64]]:
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
-        return list_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        return list_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
