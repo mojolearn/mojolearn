@@ -451,6 +451,71 @@ def test_every_man_page_has_examples_and_those_that_call_the_library_are_guarded
     assert "ask = TRUE)" in install and "ask = interactive()" not in install
 
 
+def _r_definitions(text):
+    """{R name: its formals as top-level parts} of every `name <- function(...)` that starts a line of R code."""
+    found = {}
+    for m in re.finditer(r"^([A-Za-z.][A-Za-z0-9_.$]*|`[^`]+`) <- function\(", text, re.M):
+        depth, i = 1, m.end()
+        while depth:
+            depth += {"(": 1, ")": -1}.get(text[i], 0)
+            i += 1
+        found[m.group(1).strip("`")] = _formal_parts(text[m.end():i - 1])
+    return found
+
+
+def _formal_parts(formals):
+    """Formals as their top-level parts, white space removed (codoc compares names and deparsed defaults)."""
+    return [re.sub(r"\s+", "", p) for p in r_template.r_top_level_split(formals)]
+
+
+def _rd_usages(page):
+    """[(R name, formals as top-level parts)] of a page's \\usage: an S3 method by its `generic.class` name."""
+    usage = page.split("\\usage{\n", 1)[1].split("\n}\n", 1)[0]
+    out = []
+    for entry in re.sub(r"\n    ", " ", usage).split("\n"):
+        m = re.match(r"^(?:\\method\{([^}]+)\}\{([^}]+)\}|([^(]+))\((.*)\)$", entry)
+        name = "%s.%s" % (m.group(1), m.group(2)) if m.group(1) else m.group(3)
+        out.append((name, _formal_parts(m.group(4).replace("\\%", "%"))))
+    return out
+
+
+def test_every_usage_shows_the_formals_its_code_takes():
+    """R CMD check codoc (2026-12-15, the first --as-cran check: 572 mismatches): every \\usage entry of a generated
+    page whose function the package defines (the generated R, R/model.R) shows exactly that function's formals. The
+    three shapes it held: a generated method that is no fit (code `.model, ...`, page `.model, X = NULL, y = NULL, ...`:
+    570 pages), digest (the code `value, ...`, the page `value = NULL, ...` with its runtime-packed `structure`
+    documented) and predict.mojolearn_model (the page without R/model.R's `X = NULL`)."""
+    run = fit(python_name="run")
+    digest = {"path": "digest", "name": "digest", "module": "", "doc": "The hash of a value.",
+              "signature": [{"name": "value", "array": True}],
+              "arrays": [{"name": "value", "dtypes": ["F32", "F64"], "optional": True, "none_positional": True},
+                         {"name": "items", "dtypes": ["F64"], "list": True, "adapter_filled": "value"}],
+              "params": [{"name": "structure", "doc": "The tree.", "value": "str|None", "default": None,
+                          "adapter_filled": "value", "tree_structure": True}],
+              "outputs": [{"name": "value", "kind": "data", "dtype": "F64", "shape": "[n]"}]}
+    e = estimator(methods=[run, method("predict"), method("kneighbors"), method("score_samples")])
+    files = render(manifest([e], functions=[digest]))
+    code = _r_definitions(files["r/mojolearn/R/estimators_generated.R"])
+    code.update(_r_definitions((ROOT / "r/mojolearn/R/model.R").read_text()))
+    code.update(_r_definitions((ROOT / "r/mojolearn/R/library.R").read_text()))
+    pages = {k: v for k, v in files.items() if k.startswith("r/mojolearn/man/") and "\\usage{\n" in v}
+    checked = set()
+    for path, page in pages.items():
+        for name, formals in _rd_usages(page):
+            if name in code:
+                assert formals == code[name], (path, name, formals, code[name])
+                checked.add(name)
+    assert {"kneighbors.mojolearn_model", "score_samples.mojolearn_model", "run.mojolearn_model", "digest",
+            "predict.mojolearn_model"} <= checked
+    assert code["kneighbors.mojolearn_model"] == [".model", "..."]
+    assert code["digest"] == ["value", "..."]
+    assert code["predict.mojolearn_model"] == ["object", "newdata=X", "...", "X=NULL"]
+    page = files["r/mojolearn/man/digest.Rd"]
+    assert "\\item{value}" in page and "\\item{structure}" not in page
+    page = files["r/mojolearn/man/kneighbors.Rd"]
+    assert "\\item{X}" not in page and "\\item{...}{the method's arguments" in page
+
+
 def test_glue_entries_from_signatures():
     text = ("SEXP ml_a(SEXP x) {\n}\nstatic SEXP ml_hidden(SEXP x) {\n}\n"
             "SEXP ml_b(SEXP x, SEXP y,\n          SEXP z) {\n}\nSEXP ml_c(void) {\n}\n")
