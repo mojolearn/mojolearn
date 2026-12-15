@@ -556,10 +556,12 @@ jobs:
                 bad="MATLAB reported arch '${arch:-?}'"
               fi
             fi
-            where="MATLAB ${rel:-$RELEASE} update ${upd:-?} (${ver:-?}) on ${os:-?} ${image:-?}"
+            # (the detail is one table field, cut at 400 characters by verdict_table.py: short words; the log's SUMMARY
+            # lines hold the same)
+            where="MATLAB ${rel:-$RELEASE} u${upd:-?} ${ver:-?}, ${os:-?} ${image:-?}"
             if [ -z "$bad" ]; then
               verdict="passed"
-              detail="${detail}${detail:+; }$a passed, $where, library $libver schema $schema, 6 rows on the cpu column"
+              detail="${detail}${detail:+; }$a passed: $where, lib $libver schema $schema, 6 rows cpu"
             elif [ "$a" = glnxa64 ]; then
               verdict="red: $bad"
               why="${why}${why:+; }$a: $bad"
@@ -581,7 +583,7 @@ jobs:
           } > "$R/logs/mltbx.log"
           if [ -z "$why" ]; then
             echo 0 > "$R/rc/mltbx"
-            echo "mojolearn-$VERSION.mltbx ($carried) installed into a clean MATLAB, its own CPU library, no MOJOLEARN_* set: $detail; native ${NATIVE:0:12}" > "$R/detail/mltbx"
+            echo "mojolearn-$VERSION.mltbx ($carried), native ${NATIVE:0:12}, clean install: $detail" > "$R/detail/mltbx"
           else
             echo 1 > "$R/rc/mltbx"
             echo "red: $why" > "$R/detail/mltbx"
