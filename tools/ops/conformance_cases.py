@@ -4585,21 +4585,46 @@ def _per_member_refs(e, base, m, call):
             v["refs"] = [refs[i % len(refs)] for i in range(count)]
 
 
-def _made_state_call_at(v, method):
-    """The index of the first call of `method` on a state an earlier call of verify form `v` made ({"on": "$x"}, "$x"
-    an earlier call's "as"), or None."""
+def _answered_classes(world, c, made, lane_cls):
+    """The classes a verify call's answer is a state of ({"as": "$x"}): a make's class; a method's or a function's
+    outputs of kind "state" ("kind_name" / "kinds": Session.capture answers a Program); else none."""
+    if isinstance(c.get("make"), str):
+        return {world.man.made_class(c["make"])}
+    target = None
+    if isinstance(c.get("function"), str):
+        target = world.man.function(c["function"])
+    elif isinstance(c.get("method"), str):
+        on = c.get("on")
+        owners = made.get(on, set()) if isinstance(on, str) else {lane_cls}
+        if len(owners) == 1:
+            target = _Manifest.method(world.man.estimator(next(iter(owners))), c["method"])
+    out = set()
+    for o in (target or {}).get("outputs") or []:
+        if isinstance(o, dict) and o.get("kind") == "state":
+            if isinstance(o.get("kind_name"), str):
+                out.add(o["kind_name"])
+            out.update(k for k in o.get("kinds") or [] if isinstance(k, str))
+    return out
+
+
+def _made_state_call_at(world, v, method, cls):
+    """The index of the first call of `method` on a state of class `cls` an earlier call of verify form `v` made
+    ({"on": "$x"}, "$x" an earlier call's "as" whose answer is a `cls` state, `_answered_classes`), or None. 2026-12-15
+    audit: the made state's class is checked (a lane's other made states, a tensor or another class's state, never
+    stand for `cls`)."""
     if not isinstance(v, dict):
         return None
-    made = set()
+    made = {}
+    lane_cls = world.man.made_class(v.get("estimator")) if isinstance(v.get("estimator"), str) else None
     for k, c in enumerate(v.get("calls") or []):
         if not isinstance(c, dict):
             continue
         on = c.get("on")
-        if c.get("method") == method and isinstance(on, str) and on in made and "make" not in c \
+        if c.get("method") == method and isinstance(on, str) and cls in made.get(on, set()) and "make" not in c \
                 and "function" not in c:
             return k
         if isinstance(c.get("as"), str):
-            made.add(c["as"])
+            made[c["as"]] = _answered_classes(world, c, made, lane_cls)
     return None
 
 
@@ -4641,7 +4666,7 @@ def _verify_lane_state(world, e, m, builder, recipe):
         # that keeps state 0's shape". `_verify_state` takes the made state and the lane's own call of the method on it)
         for lane_cls, lanes in sorted(world.v_lanes.items()):
             for k, v in enumerate(lanes):
-                at = _made_state_call_at(v, name)
+                at = _made_state_call_at(world, v, name, e["name"])
                 if at is not None:
                     found.append((bool(v.get("gpu_only")), at, k, v))
     if not found:
