@@ -227,8 +227,8 @@ unit_go() {
     cd "$W/go" && GOPROXY=off GOTOOLCHAIN=local GOFLAGS=-mod=mod go build -o install_check . && ./install_check
 }
 unit_rust() {
-    from "the crates mojolearn-sys and mojolearn as cargo publish --dry-run packs them at the commit, resolved by" \
-        "version from a directory source (offline, no path dependency), the release's native archive (library)"
+    from "the two crates as cargo publish --dry-run packs them, by version from a directory source (offline), the" \
+        "release's native archive (library)"
     need cargo cc git tar || return 1
     local src="$W/rust/src" reg="$W/rust/registry" app="$W/rust/app" pkg="$W/rust/package-target/package"
     local f base size sys crate version want
