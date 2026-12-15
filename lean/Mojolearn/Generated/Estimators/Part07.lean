@@ -2870,16 +2870,16 @@ def embedding_ (m : SpectralClustering) : IO Value := Runtime.attrDense m.model 
 /-- The training rows predict embeds new rows against; empty when the fit keeps none. (Python's `_fit_X`, shape [n,d].) -/
 def _fitX (m : SpectralClustering) : IO Value := Runtime.attrDense m.model "_fit_X" 0
 
-/-- The eigenvalues of the spectral embedding. (Python's `eigenvalues_`, shape [c].) -/
+/-- The eigenvalues of the spectral embedding; empty when the fit keeps no prediction data (prediction_data=False). (Python's `eigenvalues_`, shape [c].) -/
 def eigenvalues_ (m : SpectralClustering) : IO Value := Runtime.attrDense m.model "eigenvalues_" 0
 
 /-- The eigenvectors of the spectral embedding; empty when the fit keeps none. (Python's `eigenvectors_`, shape [n,c].) -/
 def eigenvectors_ (m : SpectralClustering) : IO Value := Runtime.attrDense m.model "eigenvectors_" 0
 
-/-- The degree of each training row in the affinity graph. (Python's `degrees_`, shape [n].) -/
+/-- The degree of each training row in the affinity graph; empty when the fit keeps no prediction data (prediction_data=False). (Python's `degrees_`, shape [n].) -/
 def degrees_ (m : SpectralClustering) : IO Value := Runtime.attrDense m.model "degrees_" 0
 
-/-- The cluster centers in the embedding. (Python's `centroids_`, shape [k,c].) -/
+/-- The cluster centers in the embedding; empty when the fit keeps no prediction data (prediction_data=False). (Python's `centroids_`, shape [k,c].) -/
 def centroids_ (m : SpectralClustering) : IO Value := Runtime.attrDense m.model "centroids_" 0
 
 /-- Number of eigenvectors used. (Python's `n_components_`, shape scalar.) -/

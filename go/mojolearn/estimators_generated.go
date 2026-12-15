@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 197498581829699003
+const schemaHash int64 = 509694539168331267
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -33066,7 +33066,7 @@ func (e *PowerTransformer) Anchor() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "anchor_")
 }
 
-// AnchorKind returns the fitted attribute anchor_kind_: Per-column anchor kind of the power transform.
+// AnchorKind returns the fitted attribute anchor_kind_: Per-column anchor kind of the power transform; empty when the fit keeps none.
 func (e *PowerTransformer) AnchorKind() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "anchor_kind_")
 }
@@ -36825,7 +36825,7 @@ func (e *SpectralClustering) FitX() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_fit_X")
 }
 
-// Eigenvalues returns the fitted attribute eigenvalues_: The eigenvalues of the spectral embedding.
+// Eigenvalues returns the fitted attribute eigenvalues_: The eigenvalues of the spectral embedding; empty when the fit keeps no prediction data (prediction_data=False).
 func (e *SpectralClustering) Eigenvalues() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "eigenvalues_")
 }
@@ -36835,12 +36835,12 @@ func (e *SpectralClustering) Eigenvectors() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "eigenvectors_")
 }
 
-// Degrees returns the fitted attribute degrees_: The degree of each training row in the affinity graph.
+// Degrees returns the fitted attribute degrees_: The degree of each training row in the affinity graph; empty when the fit keeps no prediction data (prediction_data=False).
 func (e *SpectralClustering) Degrees() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "degrees_")
 }
 
-// Centroids returns the fitted attribute centroids_: The cluster centers in the embedding.
+// Centroids returns the fitted attribute centroids_: The cluster centers in the embedding; empty when the fit keeps no prediction data (prediction_data=False).
 func (e *SpectralClustering) Centroids() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "centroids_")
 }

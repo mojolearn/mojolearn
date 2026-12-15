@@ -931,7 +931,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 197498581829699003
+comptime MOJO_API_SCHEMA_HASH = 509694539168331267
 
 
 trait MojolearnModel:
@@ -38433,7 +38433,7 @@ struct PowerTransformer(MojolearnModel, Movable):
         return self.member.attribute_f32(String("anchor_"))
 
     def anchor_kind_(self) raises -> List[Float32]:
-        """Per-column anchor kind of the power transform (shape [d], F32)."""
+        """Per-column anchor kind of the power transform; empty when the fit keeps none (shape [d], F32)."""
         return self.member.attribute_f32(String("anchor_kind_"))
 
     @staticmethod
@@ -42637,7 +42637,7 @@ struct SpectralClustering(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("_fit_X"))
 
     def eigenvalues_(self) raises -> List[Float32]:
-        """The eigenvalues of the spectral embedding (shape [c], F32)."""
+        """The eigenvalues of the spectral embedding; empty when the fit keeps no prediction data (prediction_data=False) (shape [c], F32)."""
         return self.member.attribute_f32(String("eigenvalues_"))
 
     def eigenvectors_(self) raises -> List[Float32]:
@@ -42645,11 +42645,11 @@ struct SpectralClustering(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("eigenvectors_"))
 
     def degrees_(self) raises -> List[Float32]:
-        """The degree of each training row in the affinity graph (shape [n], F32)."""
+        """The degree of each training row in the affinity graph; empty when the fit keeps no prediction data (prediction_data=False) (shape [n], F32)."""
         return self.member.attribute_f32(String("degrees_"))
 
     def centroids_(self) raises -> List[Float32]:
-        """The cluster centers in the embedding (shape [k,c], F32)."""
+        """The cluster centers in the embedding; empty when the fit keeps no prediction data (prediction_data=False) (shape [k,c], F32)."""
         return self.member.attribute_f32(String("centroids_"))
 
     def n_components_(self) raises -> Int:
@@ -47581,7 +47581,7 @@ struct FactorAnalysis(MojolearnModel, Movable):
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
     def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`score_samples`: X -> F32[n,o]."""
+        """`score_samples`: X -> F32[n]."""
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
 
     def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
@@ -48230,11 +48230,11 @@ struct EllipticEnvelope(MojolearnModel, Movable):
         return self.member.fit_output_list[DType.int32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, MEMBER_I32)
 
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`decision_function`: X -> F32[n,o]."""
+        """`decision_function`: X -> F32[n]."""
         return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
 
     def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`score_samples`: X -> F32[n,o]."""
+        """`score_samples`: X -> F32[n]."""
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:

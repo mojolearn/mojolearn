@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 444
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 197498581829699003LL
+#define MOJOLEARN_SCHEMA_HASH 509694539168331267LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -12467,7 +12467,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,c]
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,c]
- *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n,o]
+ *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d]) -> F64
  *   get_covariance     MOJOLEARN_OP_TRANSFORM query 1 () -> F32[d,d]
  *   get_precision      MOJOLEARN_OP_TRANSFORM query 2 () -> F32[d,d]
@@ -12712,8 +12712,8 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d]) -> I32[n]
- *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,o]
- *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n,o]
+ *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n]
+ *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:I32codes[n], sample_weight:F32[n]?) -> F64
  *   mahalanobis        MOJOLEARN_OP_SCORE_SAMPLES query 2 (X:F32[n,d]) -> F32[n]
  *   get_precision      MOJOLEARN_OP_TRANSFORM query 1 () -> F32[d,d]

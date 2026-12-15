@@ -3258,7 +3258,7 @@ def scalerScale_ (m : PowerTransformer) : IO Value := Runtime.attrDense m.model 
 /-- Per-column anchor of the power transform; empty when the fit keeps none. (Python's `anchor_`, shape [d].) -/
 def anchor_ (m : PowerTransformer) : IO Value := Runtime.attrDense m.model "anchor_" 0
 
-/-- Per-column anchor kind of the power transform. (Python's `anchor_kind_`, shape [d].) -/
+/-- Per-column anchor kind of the power transform; empty when the fit keeps none. (Python's `anchor_kind_`, shape [d].) -/
 def anchorKind_ (m : PowerTransformer) : IO Value := Runtime.attrDense m.model "anchor_kind_" 0
 
 mojolearn_common PowerTransformer "PowerTransformer"

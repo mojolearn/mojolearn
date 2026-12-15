@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 197498581829699003;
+pub const SCHEMA_HASH: i64 = 509694539168331267;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -21114,7 +21114,7 @@ impl PowerTransformer {
         #[doc = " Mean of each transformed column (standardize=True; empty otherwise) (`[d]`, F32)."] ro scaler_mean_() -> Matrix<f32> = attribute_matrix(c"scaler_mean_");
         #[doc = " Standard deviation of each transformed column (standardize=True; empty otherwise) (`[d]`, F32)."] ro scaler_scale_() -> Matrix<f32> = attribute_matrix(c"scaler_scale_");
         #[doc = " Per-column anchor of the power transform; empty when the fit keeps none (`[d]`, F32)."] ro anchor_() -> Matrix<f32> = attribute_matrix(c"anchor_");
-        #[doc = " Per-column anchor kind of the power transform (`[d]`, F32)."] ro anchor_kind_() -> Matrix<f32> = attribute_matrix(c"anchor_kind_");
+        #[doc = " Per-column anchor kind of the power transform; empty when the fit keeps none (`[d]`, F32)."] ro anchor_kind_() -> Matrix<f32> = attribute_matrix(c"anchor_kind_");
     }
 
     crate::runtime::estimator_members!("PowerTransformer", ["cpu", "gpu"], ["identical", "fast"]);
@@ -23582,10 +23582,10 @@ impl SpectralClustering {
         #[doc = " Cluster of each training row (`[n]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
         #[doc = " The spectral embedding of the training rows (`[n,c]`, F32)."] ro embedding_() -> Matrix<f32> = attribute_matrix(c"embedding_");
         #[doc = " The training rows predict embeds new rows against; empty when the fit keeps none (`[n,d]`, F32)."] ro _fit_x() -> Matrix<f32> = attribute_matrix(c"_fit_X");
-        #[doc = " The eigenvalues of the spectral embedding (`[c]`, F32)."] ro eigenvalues_() -> Matrix<f32> = attribute_matrix(c"eigenvalues_");
+        #[doc = " The eigenvalues of the spectral embedding; empty when the fit keeps no prediction data (prediction_data=False) (`[c]`, F32)."] ro eigenvalues_() -> Matrix<f32> = attribute_matrix(c"eigenvalues_");
         #[doc = " The eigenvectors of the spectral embedding; empty when the fit keeps none (`[n,c]`, F32)."] ro eigenvectors_() -> Matrix<f32> = attribute_matrix(c"eigenvectors_");
-        #[doc = " The degree of each training row in the affinity graph (`[n]`, F32)."] ro degrees_() -> Matrix<f32> = attribute_matrix(c"degrees_");
-        #[doc = " The cluster centers in the embedding (`[k,c]`, F32)."] ro centroids_() -> Matrix<f32> = attribute_matrix(c"centroids_");
+        #[doc = " The degree of each training row in the affinity graph; empty when the fit keeps no prediction data (prediction_data=False) (`[n]`, F32)."] ro degrees_() -> Matrix<f32> = attribute_matrix(c"degrees_");
+        #[doc = " The cluster centers in the embedding; empty when the fit keeps no prediction data (prediction_data=False) (`[k,c]`, F32)."] ro centroids_() -> Matrix<f32> = attribute_matrix(c"centroids_");
         #[doc = " Number of eigenvectors used (`scalar`, I64)."] ro n_components_() -> i64 = attribute_i64(c"n_components_");
         #[doc = " Iterations of the 'discretize' label assignment; set only for it (`scalar`, I64)."] ro n_iter_assign_() -> i64 = attribute_i64(c"n_iter_assign_");
         #[doc = " The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for 'rbf' and 'precomputed_nearest_neighbors' (`[n,m]`, F32)."] ro affinity_matrix_() -> Matrix<f32> = attribute_matrix(c"affinity_matrix_");
@@ -26524,7 +26524,7 @@ impl FactorAnalysis {
         #[doc = " `fit_transform` of the Python class: `X` -> `F32[n,c]`."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_FACTORANALYSIS__FIT_TRANSFORM.get()?, x.into(), None, None);
         #[doc = " `transform` of the Python class: `X` -> `F32[n,c]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_FACTORANALYSIS__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_FACTORANALYSIS__TRANSFORM.get()?, x.into(), dst, None);
-        #[doc = " `score_samples` of the Python class: `X` -> `F32[n,o]`."] ro score_samples['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_FACTORANALYSIS__SCORE_SAMPLES.get()?, x.into(), None);
+        #[doc = " `score_samples` of the Python class: `X` -> `F32[n]`."] ro score_samples['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_FACTORANALYSIS__SCORE_SAMPLES.get()?, x.into(), None);
         #[doc = " [`Self::score_samples`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro score_samples_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_FACTORANALYSIS__SCORE_SAMPLES.get()?, x.into(), dst, None);
         #[doc = " `score` of the Python class: `X` -> one number."] ro score['a](x: impl Into<View<'a>>) -> f64 = call_scalar(M_FACTORANALYSIS__SCORE.get()?, x.into(), None, None);
         #[doc = " `get_covariance` of the Python class: no input -> `F32[d,d]`."] ro get_covariance() -> Outputs = call_result(M_FACTORANALYSIS__GET_COVARIANCE.get()?, View::none(), None, None);
@@ -26915,9 +26915,9 @@ impl EllipticEnvelope {
         #[doc = " `predict` of the Python class: `X` -> `I32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = call_rows(M_ELLIPTICENVELOPE__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ELLIPTICENVELOPE__PREDICT.get()?, x.into(), dst, None);
         #[doc = " `fit_predict` of the Python class: `X` -> `I32[n]`."] rw fit_predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = fit_rows(M_ELLIPTICENVELOPE__FIT_PREDICT.get()?, x.into(), None, None);
-        #[doc = " `decision_function` of the Python class: `X` -> `F32[n,o]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ELLIPTICENVELOPE__DECISION_FUNCTION.get()?, x.into(), None);
+        #[doc = " `decision_function` of the Python class: `X` -> `F32[n]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ELLIPTICENVELOPE__DECISION_FUNCTION.get()?, x.into(), None);
         #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ELLIPTICENVELOPE__DECISION_FUNCTION.get()?, x.into(), dst, None);
-        #[doc = " `score_samples` of the Python class: `X` -> `F32[n,o]`."] ro score_samples['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ELLIPTICENVELOPE__SCORE_SAMPLES.get()?, x.into(), None);
+        #[doc = " `score_samples` of the Python class: `X` -> `F32[n]`."] ro score_samples['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ELLIPTICENVELOPE__SCORE_SAMPLES.get()?, x.into(), None);
         #[doc = " [`Self::score_samples`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro score_samples_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ELLIPTICENVELOPE__SCORE_SAMPLES.get()?, x.into(), dst, None);
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_ELLIPTICENVELOPE__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_ELLIPTICENVELOPE__SCORE.get()?, x.into(), Some(y.into()), Some(options));
