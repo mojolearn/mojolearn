@@ -184,7 +184,8 @@ def run_dir(program, directory, lib_dir, front_name: str, units: list[str]) -> P
 
 #: THE LIBRARY'S KEY RECORDS (lane w48-finish, w46-build doubt 1): what a built library directory says it was built from.
 #: build-keys.json: tools/ops/check_tiers.py lib (the tiers' store, copied into the job's tree; {target, mode, units:
-#: {unit: key}}, written only after a whole successful build). <front stem>.unit-keys.json: tools/ops/capi_build.sh
+#: {unit: key}}, whole after a successful build; before a build and after a failed one it names only the units the store
+#: still holds, so a directory it records partly is refused here). <front stem>.unit-keys.json: tools/ops/capi_build.sh
 #: write_unit_keys (a whole build, its own flags: an experiment arm built with --define records keys of those flags;
 #: {target, mode, units: {unit: {key, ...}}}).
 LIB_KEY_RECORDS = ("build-keys.json", "{stem}.unit-keys.json")

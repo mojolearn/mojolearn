@@ -762,8 +762,9 @@ def library_facts(m: dict, target: str, mode: str, workers: int | None = None) -
     tree = Path(tempfile.mkdtemp(prefix="check_tiers_facts_")).resolve()
     try:
         roots = capi_split.stage(m, tree)
-        keys = core_reach.keys_from_tree(tree, roots, core_reach.build_common(target, mode), workers)
-        return {n: v["key"] for n, v in keys.items()}, core_reach.key_walk(tree, roots, workers)
+        # one walk (core_reach.tree_facts): the closures are the ones the keys were made of (was: walked a second time)
+        keys, closures, _seams = core_reach.tree_facts(tree, roots, core_reach.build_common(target, mode), workers)
+        return {n: v["key"] for n, v in keys.items()}, closures
     finally:
         shutil.rmtree(tree, ignore_errors=True)
 
@@ -831,6 +832,29 @@ def plan_build(now: dict[str, str], before: dict[str, str]) -> str:
     if len(moved) == len(now):
         return "all"
     return ",".join((["front"] if "front" in moved else []) + [u for u in moved if u != "front"])
+
+
+def with_missing(plan: str, missing: list[str], names: list[str]) -> str:
+    """`plan` (plan_build / plan_units) with every library of `missing` (its file not in the store) added: "all" when
+    that is every library of `names`, else the comma list ("front" first)."""
+    if plan == "all" or not missing:
+        return plan
+    got = (set() if plan == "none" else set(plan.split(","))) | set(missing)
+    if got >= set(names):
+        return "all"
+    return ",".join((["front"] if "front" in got else []) + sorted(got - {"front"}))
+
+
+def record_of(doc: dict, units_keep: set, build_keep: set) -> dict:
+    """The store's record `doc` (build-keys.json: target, mode, "units" the verify keys, "build" the library build
+    keys) naming only what it may still name (cmd_lib, A RED BUILD KEEPS WHAT BUILT): the verify keys of `units_keep`
+    and, when `build_keep` is not empty, the build keys of `build_keep` (no "build" otherwise: the next plan is then
+    the verify keys', plan_units, which rebuilds every unit the record does not name)."""
+    out = {"target": doc["target"], "mode": doc["mode"],
+           "units": {u: k for u, k in (doc.get("units") or {}).items() if u in units_keep}}
+    if "build" in doc and build_keep:
+        out["build"] = {n: k for n, k in doc["build"].items() if n in build_keep}
+    return out
 
 
 def changed_scope(plan: str, reach: dict | None = None) -> str:
@@ -974,32 +998,49 @@ def cmd_lib(a) -> int:
     except ValueError:
         kept = {}
     before = kept.get("units", {})
-    have = any(store.glob("libmojolearn_core*"))
     # THE REBUILD BY THE LIBRARY BUILD KEY (above plan_build); a record written before it (no "build") decides by the
     # verify keys once, as before
     import capi_split
+    import unit_store
     m = capi_split.load_map()
-    # THE SEAM REACH (above unit_reach): the one verdict_table.py keys wrote, else read here from the same staging as
-    # the build keys (the import graph does not depend on the target or mode)
-    reach = read_reach(a.unit_reach)
-    closures = None
+    # the build runs with one compiler thread per unit (`env` below); the keys read the same value
+    os.environ["MOJOLEARN_COMPILE_JOBS"] = "1"
+    env = dict(os.environ)
+    # THE KEYS ONCE PER CHECK (2026-12-15; the 2026-12-14 checks' "keys 152-175 s"): the sources a build writes, then ONE
+    # staging and walk (unit_store.checkout_keys, core_reach.tree_facts) give the library build keys, the store keys,
+    # the seams and the closures THE SEAM REACH reads; `assemble` takes them and runs no generator and no staging of
+    # its own. Was: `library_facts` here, then write_build_sources.sh and checkout_keys again inside `assemble`. The
+    # record's build keys moved once with it (MOJOLEARN_COMPILE_JOBS unset is "1", core_reach.BUILD_ENV_DEFAULTS).
+    if subprocess.run(["pixi", "run", "bash", "tools/ops/write_build_sources.sh", "check_tiers"], cwd=repo,
+                      env=env).returncode:
+        print("check_tiers lib: the build-written sources failed (tools/ops/write_build_sources.sh): nothing built")
+        return 1
+    keys = None
     try:
-        built, closures = library_facts(m, a.target, a.mode)
+        keys = unit_store.checkout_keys(a.target, a.mode, m=m)
+        built = dict(keys.build)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         # never a wrong reuse: without build keys the plan is the verify keys' (wider), and the record keeps none
         print(f"check_tiers lib: WARNING: no library build keys ({exc}); deciding by the verify keys")
         built = None
+    # THE SEAM REACH (above unit_reach): the one verdict_table.py keys wrote, else read here from the same walk as the
+    # build keys (the import graph does not depend on the target or mode)
+    reach = read_reach(a.unit_reach)
     if reach is None:
         facts = facts if facts is not None else unit_facts(repo, a.target, a.mode)
-        reach = unit_reach(m, facts, closures, {u: v.get("reaches") or [] for u, v in facts.items()})
-    if not have:
-        plan = "all"
-    elif built is None:
+        reach = unit_reach(m, facts, keys.closures if keys is not None else None,
+                           {u: v.get("reaches") or [] for u, v in facts.items()})
+    if built is None:
         plan = plan_units(now, before)
     elif "build" in kept:
         plan = plan_build(built, kept.get("build") or {})
     else:
         plan = plan_units(now, before)
+    # every library of the column whose file is not in the store is built, whatever the record says (was: only an
+    # empty store, no front file, planned "all": a red build that lost its front then rebuilt every unit)
+    names = keys.names if keys is not None else unit_store.column_names(m)
+    plan = with_missing(plan, [n for n in names if not (store / unit_store.library_file(n, a.target, a.mode)).is_file()],
+                        names)
     t0 = time.time()
     by = ("the build keys of %d libraries" % len(built)) if built is not None and "build" in kept else "the verify keys"
     print(f"check_tiers lib: {a.target} {a.mode}: libraries to build: {plan} (by {by}; store {store})")
@@ -1012,8 +1053,6 @@ def cmd_lib(a) -> int:
     # before, holding the library's claim), and every library of the store the shared store lacks is put (plan none
     # included: the libraries this box built before the store existed seed it). With no shared store configured
     # (MOJOLEARN_UNIT_STORE_URLS, MOJOLEARN_UNIT_STORE) the build is exactly the one of before and nothing is put.
-    import unit_store
-    env = dict(os.environ, MOJOLEARN_COMPILE_JOBS="1")
     # AUDIT w101a-unit-store: the libraries this store KEEPS (not rebuilt now) are put under this checkout's store keys
     # only when they were judged by the library build keys, the store key's own input (`by_build`), or when every
     # library is built now. Judged by the verify keys (a record written before the build keys), a kept library is not
@@ -1021,13 +1060,31 @@ def cmd_lib(a) -> int:
     # BUILD KEY), so only what this job built is put; the lane put every kept library in both cases.
     by_build = built is not None and "build" in kept
     if plan != "none":
-        record.unlink(missing_ok=True)  # a failed or partial build leaves no record: the next build is whole
+        planned = set(names) if plan == "all" else set(plan.split(","))
+        # A RED BUILD KEEPS WHAT BUILT (2026-12-15; check cpc1-0027 failed on one unit, its record was deleted before
+        # the build and never written back, so cpc1-0028 rebuilt all 26 although 25 had built). The record never names
+        # a library this build is about to replace (written so BEFORE the build: a build that stops early leaves the
+        # kept libraries' keys and no planned one's), and after a failed build it names the kept libraries and the
+        # planned ones this build wrote and that passed every check of their own (unit_store.present_libraries with the
+        # front's recorded sha256: unit_store.assemble removes the planned files first, capi_split.py build records
+        # only a library that passed). Each is valid by its own key whatever another library did; a set is consistent
+        # when every unit's seam is the front's, which the next build checks (capi_split.py judge_kept_rows).
+        kept_now = set(names) - planned
+        record.write_text(json.dumps(record_of(doc, kept_now, kept_now if by_build else set()), sort_keys=True,
+                                     indent=1))
         rc = unit_store.assemble(a.target, a.mode, store, repo=repo, env=env, prefix=("pixi", "run"),
                                  put_all=by_build or plan == "all",
-                                 wanted=None if plan == "all" else plan.split(","),
+                                 wanted=None if plan == "all" else plan.split(","), keys=keys, generated=True,
                                  run=lambda cmd, e, left: run_claiming(cmd, repo, e, library_need_kb(store, left, now)))
         if rc != 0:
-            print(f"check_tiers lib: the build failed (rc {rc}) after {int(time.time() - t0)}s")
+            good = set()
+            if keys is not None:
+                good = set(unit_store.present_libraries(store, keys, sorted(planned), front_recorded=True)[0])
+            record.write_text(json.dumps(record_of(doc, kept_now | good, (kept_now if by_build else set()) | good),
+                                         sort_keys=True, indent=1))
+            print(f"check_tiers lib: the build failed (rc {rc}) after {int(time.time() - t0)}s; the record keeps the "
+                  f"{len(kept_now)} kept and the {len(good)} built and passed: {','.join(sorted(good)) or 'none'} "
+                  f"(the next build rebuilds only the rest)")
             return rc
         record.write_text(json.dumps(doc, sort_keys=True, indent=1))
     else:
@@ -1038,9 +1095,8 @@ def cmd_lib(a) -> int:
         if not by_build and unit_store.stores_from_env(env):
             print("check_tiers lib: nothing put into the shared store (the store's libraries were judged by the verify "
                   "keys, not the library build keys)")
-        if stores:
+        if stores and keys is not None:  # (by_build: the keys were computed above)
             try:
-                keys = unit_store.checkout_keys(a.target, a.mode)
                 said = unit_store.put(stores, keys, store, keys.names)
                 print(f"check_tiers lib: the store's libraries into the shared store: {unit_store.put_summary(said)}")
             except (OSError, ValueError, subprocess.SubprocessError) as exc:  # the library stands; only the put is lost
