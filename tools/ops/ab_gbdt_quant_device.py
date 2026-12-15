@@ -353,12 +353,16 @@ def run_case(case, data, cfg, lane):
                 row["resident_stats_after_scored"] = _stats(scope)
             row.update(fit_ms=clock["ms"], fit_warmup_ms=clock["warmup_ms"], fit_calls=clock["calls"],
                        fit_spread_ms=clock["spread_ms"])
-            scores = _np().asarray(result.test_score, dtype=_np().float64).ravel()
+            # cross_validate answers a dict (its Python result form; scikit-learn's too): the two jobs of 2026-12-15
+            # read `result.test_score` as an attribute and timed no cross-validation case
+            def _field(name):
+                return result[name] if isinstance(result, dict) else getattr(result, name)
+            scores = _np().asarray(_field("test_score"), dtype=_np().float64).ravel()
             row["quality"] = {"cv_mean_" + scoring: float(scores.mean())}
             row["cv_test_score"] = scores.tolist()
             row["pred_hash"] = _hash_array(scores)
             try:
-                row["cv_fit_time"] = _np().asarray(result.fit_time, dtype=_np().float64).ravel().tolist()
+                row["cv_fit_time"] = _np().asarray(_field("fit_time"), dtype=_np().float64).ravel().tolist()
             except Exception:  # noqa: BLE001
                 row["cv_fit_time"] = None
         elif op == "grid":
