@@ -47,13 +47,17 @@ def _sha(path: Path) -> str:
 
 class Build:
     """capi_build.sh --split stubbed: writes each library of the plan (its bytes name the build and the library) and,
-    for a unit, its units.json row; the front's seams when it builds the front. `fail` returns 1 after writing."""
+    for a unit that passed, its units.json row; the front's seams, and its sha256 when it passed, when it builds the
+    front (capi_split.py build). `failed`: the libraries whose compile or checks fail (their file written, no row, no
+    sha256; the build returns 1). `fail`: the build returns 1 before writing anything (a build that stops early)."""
 
-    def __init__(self, keys: us.Keys, out: Path, tag: bytes = b"built", fail: bool = False):
-        self.keys, self.out, self.tag, self.fail, self.calls = keys, out, tag, fail, []
+    def __init__(self, keys: us.Keys, out: Path, tag: bytes = b"built", fail: bool = False, failed=()):
+        self.keys, self.out, self.tag, self.fail, self.failed, self.calls = keys, out, tag, fail, set(failed), []
 
     def __call__(self, cmd, env, plan):
         self.calls.append((list(cmd), plan))
+        if self.fail:
+            return 1
         self.out.mkdir(parents=True, exist_ok=True)
         names = self.keys.names if plan == "all" else plan.split(",")
         rows, fronts = us.read_units(self.out)
@@ -61,14 +65,18 @@ class Build:
         for n in names:
             p = self.out / self.keys.fields[n]["file"]
             p.write_bytes(b"\x7fELF " + self.tag + b" " + n.encode() + b" RUNPATH=/root/builder/.pixi/envs/default/lib")
+            rows = [r for r in rows if not (r.get("front") == front and r.get("unit") == n)]
             if n == "front":
                 fronts[front] = {"seams": dict(self.keys.seams)}
+                if n not in self.failed:
+                    fronts[front]["sha256"] = _sha(p)
                 continue
-            rows = [r for r in rows if not (r.get("front") == front and r.get("unit") == n)]
+            if n in self.failed:
+                continue
             rows.append({"unit": n, "file": p.name, "front": front, "sha256": _sha(p), "seam": self.keys.seams[n],
                          "families": [], "family_names": [], "tables": [], "other_exports": 0})
         us.write_units(self.out, rows, fronts)
-        return 1 if self.fail else 0
+        return 1 if self.failed & set(names) else 0
 
 
 class Hooks:
@@ -126,7 +134,7 @@ def test_a_green_build_is_put_and_a_second_box_fetches_every_library_and_builds_
     front = us.front_file(TARGET, MODE)
     assert check_overlay.library_keys_problem(out, front, TARGET, MODE, VERIFY) == ""
     rows, fronts = us.read_units(out)
-    assert fronts[front] == {"seams": keys.seams}
+    assert fronts[front] == {"seams": keys.seams, "sha256": _sha(out / front)}  # the placed front's bytes
     for r in rows:
         assert r["sha256"] == _sha(out / r["file"]) and r["seam"] == keys.seams[r["unit"]]
     assert sorted(r["unit"] for r in rows) == ["alpha", "beta"]
@@ -182,11 +190,25 @@ def test_only_a_miss_is_built_beside_the_fetched_libraries_and_then_put(tmp_path
     assert problems == [] and sorted(r["unit"] for r in kept) == ["alpha"]
 
 
-def test_a_failed_build_puts_nothing(tmp_path):
+def test_a_failed_build_puts_what_it_built_and_passed_and_nothing_else(tmp_path):
+    # A RED BUILD KEEPS WHAT BUILT (module note WHAT IS STORED; check cpc1-0027 stored none of the 25 units that built)
     store = us.DirStore(tmp_path / "store")
     keys = _keys()
-    rc, build, _ = _assemble(tmp_path / "a", [store], keys, build=Build(keys, tmp_path / "a", fail=True))
-    assert rc == 1 and build.calls and _stored(tmp_path / "store") == []
+    rc, build, _ = _assemble(tmp_path / "a", [store], keys, build=Build(keys, tmp_path / "a", failed=("beta",)))
+    assert rc == 1 and build.calls
+    assert _stored(tmp_path / "store") == sorted(f"{TARGET}/{MODE}/{n}/{keys.key[n]}" for n in ("front", "alpha"))
+    # a failing front is not put by bytes alone: only a front whose sha256 a passing build recorded
+    store2 = us.DirStore(tmp_path / "store2")
+    rc, _b, _h = _assemble(tmp_path / "f", [store2], keys, build=Build(keys, tmp_path / "f", failed=("front",)))
+    assert rc == 1 and _stored(tmp_path / "store2") == sorted(f"{TARGET}/{MODE}/{n}/{keys.key[n]}"
+                                                              for n in ("alpha", "beta"))
+    # a build that stops before it writes anything puts nothing, and the old bytes of what it was to build are gone
+    # (never taken for the new key's)
+    moved = _keys(build={"front": "a" * 64, "alpha": "d" * 64, "beta": "c" * 64})
+    store3 = us.DirStore(tmp_path / "store3")
+    rc, build, _ = _assemble(tmp_path / "a", [store3], moved, build=Build(moved, tmp_path / "a", fail=True))
+    assert rc == 1 and [plan for _c, plan in build.calls] == ["all"] and _stored(tmp_path / "store3") == []
+    assert not (tmp_path / "a" / keys.fields["alpha"]["file"]).exists()
     # and a unit whose file is not the bytes its row recorded is never put
     rc, _b, _h = _assemble(tmp_path / "c", [store], keys)
     assert rc == 0
@@ -327,6 +349,18 @@ def test_with_no_store_the_build_is_exactly_the_capi_build_line_it_replaced(tmp_
     assert us.assemble("host", MODE, out, stores=[], run=run, wanted=["front", "alpha"], prefix=("pixi", "run")) == 0
     assert calls == [(["pixi", "run", "bash", "tools/ops/capi_build.sh", "--target", "host", "--mode", MODE, "--split",
                        "--out-dir", str(out.resolve()), "--split-args", "--units front,alpha"], "front,alpha")]
+    # the caller ran the generators (check_tiers.py lib, before its one key computation): not again
+    calls.clear()
+    out.mkdir(parents=True, exist_ok=True)
+    old = out / us.library_file("alpha", "host", MODE)
+    old.write_bytes(b"an older alpha")
+    keep = out / us.library_file("beta", "host", MODE)
+    keep.write_bytes(b"beta, not built now")
+    assert us.assemble("host", MODE, out, stores=[], run=run, wanted=["alpha"], generated=True) == 0
+    assert calls == [(["bash", "tools/ops/capi_build.sh", "--target", "host", "--mode", MODE, "--split", "--out-dir",
+                       str(out.resolve()), "--no-generate", "--split-args", "--units alpha"], "alpha")]
+    # what is built is removed first (module note WHAT IS STORED), nothing else
+    assert not old.exists() and keep.read_bytes() == b"beta, not built now"
 
 
 def test_a_fault_build_uses_no_store_and_the_stores_come_in_order(tmp_path):
@@ -343,17 +377,21 @@ def test_a_fault_build_uses_no_store_and_the_stores_come_in_order(tmp_path):
 def test_the_store_key_reads_an_unset_compile_jobs_as_the_builds_default_and_keeps_the_c_compiler(monkeypatch):
     # audit w101a-unit-store: the lane left the C compiler out of the store key; `mojo build` links every unit with the
     # box's system linker, so the compiler stays in, as in the library build key
+    # (2026-12-15: the rule is core_reach.BUILD_ENV_DEFAULTS, read by every library build key; unit_store.store_common,
+    # which set and restored the variable around the call for the store key only, is removed)
     import core_reach
     monkeypatch.delenv("MOJOLEARN_COMPILE_JOBS", raising=False)
     monkeypatch.setattr(capi_split, "_cc_identity", lambda: "cc (Ubuntu 11.4.0) 11.4.0")
-    unset = us.store_common(TARGET, MODE, FLAGS)
-    assert "MOJOLEARN_COMPILE_JOBS" not in __import__("os").environ  # restored
+    unset = core_reach.build_common(TARGET, MODE, FLAGS)
+    assert "MOJOLEARN_COMPILE_JOBS" not in __import__("os").environ  # read, never set
     monkeypatch.setenv("MOJOLEARN_COMPILE_JOBS", "1")
-    assert us.store_common(TARGET, MODE, FLAGS) == unset == core_reach.build_common(TARGET, MODE, FLAGS)
+    assert core_reach.build_common(TARGET, MODE, FLAGS) == unset
     monkeypatch.setattr(capi_split, "_cc_identity", lambda: "cc (Ubuntu 13.2.0) 13.2.0")
-    assert us.store_common(TARGET, MODE, FLAGS) != unset
+    assert core_reach.build_common(TARGET, MODE, FLAGS) != unset
+    monkeypatch.setattr(capi_split, "_cc_identity", lambda: "cc (Ubuntu 11.4.0) 11.4.0")
     monkeypatch.setenv("MOJOLEARN_COMPILE_JOBS", "4")
-    assert us.store_common(TARGET, MODE, FLAGS) != unset
+    assert core_reach.build_common(TARGET, MODE, FLAGS) != unset
+    assert not hasattr(us, "store_common") and not hasattr(us, "ENV_DEFAULTS")
     # and the key moves with the library build key, the target and the flags
     a, b = _keys(), _keys(build={"front": "a" * 64, "alpha": "e" * 64, "beta": "c" * 64})
     assert a.key["front"] == b.key["front"] and a.key["alpha"] != b.key["alpha"]
