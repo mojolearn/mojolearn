@@ -38,7 +38,7 @@ from mojo_api.capi_extern import (
 from mojo_api.values import SchemaValue, slot_lock, slot_unlock, slot_word
 from mojo_api.capi_pack import (
     c_named, c_text, text_of, capi_check, CKeys, result_has, result_size, result_f64, result_i64, result_text_bytes,
-    result_names, notices_into, result_free, TextBuffer,
+    result_names, notices_into, result_free, TextBuffer, result_key_name,
 )
 from mojo_api.member import mojo_api_error, text_labels, text_values, named_text
 # the one nested-RESULT reading and the one tree packer
@@ -610,10 +610,11 @@ struct _ArrayWords(Movable):
 
 
 def _push_field(mut out: FunctionOutputs, d: ResultDir, result: Int, name: String) raises:
-    """One RESULT field appended to `out` under its own name (a TEXT field as its values, every other dtype as its
-    float64 elements row-major, a complex one as its (re, im) parts). Lane fields-form: from the RESULT's one read `d`
-    (no call where it lists the field and its bytes are read as stored)."""
-    out.names.append(name.copy())
+    """One RESULT field appended to `out` under its KEY, decoded by the core (`result_key_name`: "npde_tests.a%2Eb" is
+    "npde_tests.a.b", as every adapter answers it), read by its field name (a TEXT field as its values, every other
+    dtype as its float64 elements row-major, a complex one as its (re, im) parts). Lane fields-form: from the RESULT's
+    one read `d` (no call where it lists the field and its bytes are read as stored)."""
+    out.names.append(result_key_name(name))
     out.texts.append(List[String]())  # (aligned with the names; each filled by `_fill_field`)
     out.exact.append(List[Int64]())
     out.lists.append(List[List[Float64]]())

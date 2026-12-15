@@ -2767,7 +2767,7 @@ EXTERN_CALLS = (
     "mojolearn_estimator_get_param_items", "mojolearn_estimator_get_param_times", "mojolearn_estimator_get_param_tree",
     "mojolearn_estimator_get_params_read", "mojolearn_estimator_notice",
     "mojolearn_result_get", "mojolearn_result_shape", "mojolearn_result_count", "mojolearn_result_name",
-    "mojolearn_result_notice", "mojolearn_result_read", "mojolearn_result_free",
+    "mojolearn_result_notice", "mojolearn_result_key", "mojolearn_result_read", "mojolearn_result_free",
     "mojolearn_function_find", "mojolearn_function_describe", "mojolearn_function_output", "mojolearn_function_call",
     "mojolearn_verify_run", "mojolearn_verify_coverage", "mojolearn_verify_find",
 )

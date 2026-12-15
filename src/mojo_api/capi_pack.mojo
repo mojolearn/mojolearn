@@ -48,6 +48,7 @@ from mojo_api.capi_extern import (
     mojolearn_core_abi_version, mojolearn_core_schema_hash, mojolearn_core_column, mojolearn_core_last_error,
     mojolearn_result_get, mojolearn_result_shape, mojolearn_result_count, mojolearn_result_name,
     mojolearn_result_notice, mojolearn_result_free, mojolearn_estimator_notice, mojolearn_result_read,
+    mojolearn_result_key,
 )
 
 #: An entry's success word (capi/mojolearn_core.h "RETURN AND ERRORS": 0 on success; the header names no #define)
@@ -643,6 +644,35 @@ def result_names(result: Int) raises -> List[String]:
     """The PUBLIC field names of a RESULT in its order (no '@' form field, no notice field): the RESULT's one read
     (lane fields-form: mojolearn_result_read, one call; was a count call and two name calls per field)."""
     return ResultDir.read(result).public_names()
+
+
+def result_key_name(name: String) raises -> String:
+    """A RESULT field's dotted name with each segment's KEY decoded by the core (mojolearn_result_key, capi/mojolearn_core.h
+    THE KEY SEGMENTS), joined with '.' again: "npde_tests.a%2Eb" answers "npde_tests.a.b", the key as every adapter
+    answers it. One call per segment, each into the one buffer of the name's length + 4 bytes (a segment's text never
+    exceeds its length + 3 bytes and its NUL); the segment is read in place. A name with no encoded segment answers
+    itself. Once per field a call lists by its key (FunctionOutputs' trailing fields), never per element."""
+    var view = name.as_bytes()
+    var n = len(view)
+    if n == 0:
+        return String("")
+    var base = Int(view.unsafe_ptr())
+    var buf = List[UInt8](length=n + 4, fill=0)
+    var length = List[Int64](length=1, fill=Int64(0))
+    var decoded = String("")
+    var start = 0
+    for i in range(n + 1):  # small-loop(the name's bytes, once per field read)
+        if i < n and Int(view[i]) != 46:  # (46: '.', the segment separator)
+            continue
+        if start > 0:
+            decoded += "."
+        if i > start:
+            capi_check(mojolearn_result_key(base + start, i - start, 0, 0, Int(buf.unsafe_ptr()), len(buf),
+                                            Int(length.unsafe_ptr())))
+            decoded += text_of(buf, Int(length[0]))
+        start = i + 1
+    _ = len(name)  # (its bytes were read through their address: named again, AGENTS.md part 6)
+    return decoded^
 
 
 #: capi/mojolearn_core.h MOJOLEARN_RESULT_FIELD_WORDS / MOJOLEARN_RESULT_READ_WORDS (lane fields-form)

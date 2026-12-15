@@ -412,6 +412,11 @@ def mojolearn_result_notice(result: Int, index: Int, category: Int, buf: Int, ca
 
 
 @always_inline
+def mojolearn_result_key(segment: Int, length: Int, kind: Int, integer: Int, buf: Int, cap: Int, len: Int) -> Int:
+    return external_call["mojolearn_result_key", Int](segment, length, kind, integer, buf, cap, len)
+
+
+@always_inline
 def mojolearn_result_read(result: Int, form: Int, words: Int, n_fields: Int, names: Int, names_cap: Int) -> Int:
     return external_call["mojolearn_result_read", Int](result, form, words, n_fields, names, names_cap)
 

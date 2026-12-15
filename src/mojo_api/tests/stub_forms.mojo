@@ -26,6 +26,7 @@ from mojo_api.member import (
     EstimatorList, TreeValue,
 )
 from mojo_api.functions import DigestOf
+from mojo_api.capi_pack import result_key_name
 from mojo_api.capi_extern import (
     TABLE_X, TABLE_COLUMN_WORDS, TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES, TREE_LIST,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, mojolearn_core_schema_hash,
@@ -203,6 +204,11 @@ def adapter_own_forms(mut failures: Int) raises:
     check(failures, table_ok, "the table X's words")
     check(failures, notice_category_name(4) == "DataConversionWarning" and notice_category_name(8) == "FitFailedWarning",
           "the notice categories named")
+    # (THE KEY SEGMENTS) a RESULT field's keys as the core decodes them (mojolearn_result_key, the stand-in's forward of
+    # the one decoder), as every adapter answers them: a text key with a dot, a text key of digits, a float key
+    check(failures, result_key_name(String("npde_tests.a%2Eb")) == "npde_tests.a.b" and
+          result_key_name(String("t.%s7.%r1%2E5")) == "t.7.1.5" and result_key_name(String("plain.0")) == "plain.0",
+          "a dotted key decoded by the core")
     # (minmax_case) feature_range is ONE tuple value of two numbers
     var range23: Tuple[Float64, Float64] = (2.0, 3.0)
     var mm = MinMaxScaler(feature_range=Optional[Tuple[Float64, Float64]](range23^))
