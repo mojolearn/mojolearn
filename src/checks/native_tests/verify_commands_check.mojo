@@ -368,6 +368,33 @@ def test_answer_absent_and_moved_extent() raises:
             "the answer tamper did not move a rank-0 shape's rank")
 
 
+def test_answer_per_call() raises:
+    # a multi-call lane's entries tagged by call (VerifyLane.expect_calls): each call is judged on its own entries only
+    # (another call's entry, here a wrong one, is skipped), and its values and extents are still stepped over
+    var vec: List[Float32] = [1.0, 2.0, 3.0]
+    var fields = List[ResultArray]()
+    fields.append(_f32_field(String("y"), vec))
+    var scalars = List[ResultArray]()
+    var no_values = List[Float64]()
+    var three: List[Int] = [3]
+    var four: List[Int] = [4]
+    var lane = VerifyLane(String("e.calls"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    _expect(lane, String("y"), VERIFY_EXPECT_SHAPE, no_values, 0.0, String(""), -1, four)  # call 0's: not this call
+    _expect(lane, String("y"), VERIFY_EXPECT_SHAPE, no_values, 0.0, String(""), -1, three)  # call 1's
+    lane.expect_calls = [0, 1]
+    require(_answer_check_ok(lane, scalars, fields, 1), "call 1's entry was refused on call 1's outputs")
+    require(not _answer_check_ok(lane, scalars, fields, 0), "call 0's wrong entry passed on call 0's outputs")
+    require(_answer_check_ok(lane, scalars, fields, -1), "a call with no entry was judged against another's")
+
+
+def _answer_check_ok(lane: VerifyLane, scalars: List[ResultArray], fields: List[ResultArray], call: Int) -> Bool:
+    try:
+        _answer_check(lane, scalars, fields, call)
+    except:
+        return False
+    return True
+
+
 def test_show_paths_record() raises:
     # lane fault-arms (2026-12-09; property rows 37, 39, 40): a recorded run's evidence document keeps each lane's
     # activity record in its cell ("activity", the record's text as given), and a lane whose run kept none has no such
