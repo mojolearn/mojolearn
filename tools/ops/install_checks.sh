@@ -33,16 +33,31 @@
 # Every language but Python takes the core library, its units and its runtime closure from the core wheel's
 # mojolearn/lib/ (unpacked once: MOJOLEARN_LIB_DIR = MOJOLEARN_RUNTIME_LIB_DIR) and the header from the checkout's
 # src/capi/ (the release ships no header or library archive of its own yet; the per-language packages the release does
-# not build yet are listed in each program's header).
+# not build yet are listed in each program's header). So only Python installs what a user installs; every other
+# language installs its adapter's SOURCE from the checkout over the release's library, and its row says so: each unit
+# prints `INSTALL_CHECK from <what it installed>`, which its detail line and its row carry.
+#
+# NETWORK. The checks download only what installing that language needs, and nothing of ours: python numpy from PyPI
+# (the package's numpy extra); julia the General registry when the depot has none (the adapter's own dependencies are
+# standard libraries); lean the toolchain of lean/lean-toolchain through elan when absent. Go (GOPROXY=off,
+# GOTOOLCHAIN=local) and Rust (cargo --offline) are run offline: the adapters have no third-party dependency, so a
+# download there would be a defect. R, C++, MATLAB/Octave and Mojo need none. The toolchains themselves come from
+# tools/ops/adapter_toolchains.sh (apt, go.dev, rustup, julialang, elan; kept in AT_TOOLCHAINS). A red language whose
+# log shows a failed download is the network's, not ours: its SUMMARY line names what that unit downloads; run it again
+# alone (`... install_checks.sh <lang>`).
 #
 #   env INSTALL_DIST     (required) the release's Linux wheels and their SHA256SUMS (tools/ops/capi_release_build_job.sh
 #                        dist/); every file is checked against SHA256SUMS before anything is installed
 #       INSTALL_PYTHON   the Python of the venv (default python3; 3.10 or later)
 #       INSTALL_TIMEOUT  seconds per language (default 1800); the language's whole process group is stopped after it
+#       INSTALL_WORK     the fresh install directories (default: a new directory under ${TMPDIR:-/tmp}, never inside
+#                        the checkout or the results, removed at the end unless INSTALL_KEEP_WORK=1); given, it must be
+#                        new or empty
 #       AT_TOOLCHAINS    where the toolchains are installed once and kept (tools/ops/adapter_toolchains.sh)
 #       MOJOLEARN_RESULTS_DIR  results: rc/<lang>, seconds/<lang>, logs/<lang>.log, detail/<lang> (the version, the
-#                        schema hash, the vendor and the column the program printed), artifacts.sha256 (the sha256 of
-#                        SHA256SUMS: the install rows' key holds it), toolchains.log, SUMMARY.md, busy_cores.txt
+#                        schema hash, the vendor and the column the program printed, and what it installed from),
+#                        artifacts.sha256 (the sha256 of SHA256SUMS: the install rows' key holds it), commit (the
+#                        checkout's commit: the rows' writer refuses another), toolchains.log, SUMMARY.md, busy_cores.txt
 # The rows: `python3 tools/ops/verdict_table.py install --run <MOJOLEARN_RESULTS_DIR>` (tools/release_capi.py does it
 # after the release's Linux build). A missing toolchain is RED, naming it, never skipped.
 #
@@ -50,7 +65,7 @@
 # log and exit word), run side by side, as many at once as the allocation has cores (at most nine); inside a unit the
 # builds use every core (cargo's and Lake's defaults, `cmake --build -j <cores>`, go's), except `mojo build -j 1`
 # (one compiler thread per unit, AGENTS.md). Busy cores of total are sampled into busy_cores.txt. Exit status: 0 when
-# every language passed, 1 when one did not, 2 when the inputs are not there.
+# every language passed, 1 when one did not, 2 when the inputs are not there (SUMMARY.md then says why).
 set -u
 TREE=$(pwd)
 say() { echo "[$(date -u +%H:%M:%S) install-checks] $*"; }
@@ -61,12 +76,30 @@ LANGS=${1:-${INSTALL_LANGS:-$ALL}}
 PY=${INSTALL_PYTHON:-python3}
 TIMEOUT=${INSTALL_TIMEOUT:-1800}
 LIB_NAME=mojolearn_core
-[ -f "$TREE/src/capi/mojolearn_core.h" ] || { say "run from the checkout of the release (no src/capi/mojolearn_core.h in $TREE)"; exit 2; }
-[ -f "$DIST/SHA256SUMS" ] || { say "no SHA256SUMS in $DIST (INSTALL_DIST)"; exit 2; }
-DIST=$(cd "$DIST" && pwd)
 mkdir -p "$RES/logs" "$RES/rc" "$RES/seconds" "$RES/detail" && RES=$(cd "$RES" && pwd)
-W="$RES.work"   # the fresh install directories, outside the results (only logs and verdicts leave the box)
-rm -rf "$W" && mkdir -p "$W"
+printf '%s\n' 'SUMMARY.md' 'artifacts.sha256' 'commit' 'toolchains.log' 'busy_cores.txt' 'logs/*' 'rc/*' 'seconds/*' \
+    'detail/*' >> "$RES/persist-keep.txt"
+setup_fail() {  # <why>: the inputs are not there; SUMMARY.md says so (the rows' writer and the job summary read it)
+    say "$1"
+    printf '# install checks %s\n\nlanguages: 0 green: 0 red: 0\nresult: red: setup: %s\n' \
+        "$(git -C "$TREE" rev-parse HEAD 2> /dev/null)" "$1" > "$RES/SUMMARY.md"
+    exit 2
+}
+[ -f "$TREE/src/capi/mojolearn_core.h" ] || setup_fail "run from the checkout of the release (no src/capi/mojolearn_core.h in $TREE)"
+[ -f "$DIST/SHA256SUMS" ] || setup_fail "no SHA256SUMS in $DIST (INSTALL_DIST)"
+DIST=$(cd "$DIST" && pwd)
+# the commit the programs and the adapters' sources are read from (tools/ops/verdict_table.py write_install refuses a
+# run of another commit than the checkout it writes the rows at)
+git -C "$TREE" rev-parse HEAD > "$RES/commit" 2> /dev/null || setup_fail "$TREE is not a git checkout (its commit is the rows')"
+# the fresh install directories: never in the checkout, never in the results (the persisted bundle walks the results)
+if [ -n "${INSTALL_WORK:-}" ]; then
+    W=$INSTALL_WORK
+    mkdir -p "$W" && [ -z "$(ls -A "$W")" ] || setup_fail "INSTALL_WORK $W is not a new or empty directory"
+    W=$(cd "$W" && pwd)
+else
+    W=$(mktemp -d "${TMPDIR:-/tmp}/mojolearn-install-checks.XXXXXX") || setup_fail "no work directory under ${TMPDIR:-/tmp}"
+fi
+case "$W/" in "$TREE"/*|"$RES"/*) setup_fail "the work directory $W is inside the checkout or the results" ;; esac
 if [ -f "$TREE/tools/ops/box_cores_lib.sh" ] && [ -r /proc/meminfo ]; then
     # shellcheck source=box_cores_lib.sh
     . "$TREE/tools/ops/box_cores_lib.sh"
@@ -78,19 +111,25 @@ START=$(date +%s)
 
 # ---- the release's artifacts: every file of SHA256SUMS as listed, then the core wheel's library unpacked once
 ( cd "$DIST" && sha256sum -c --quiet SHA256SUMS ) > "$RES/logs/sha256sums.log" 2>&1 \
-    || { say "the wheels in $DIST do not match their SHA256SUMS (logs/sha256sums.log)"; exit 2; }
+    || setup_fail "the wheels in $DIST do not match their SHA256SUMS (logs/sha256sums.log)"
 sha256sum "$DIST/SHA256SUMS" | cut -d' ' -f1 > "$RES/artifacts.sha256"
 CORE_WHEEL=$(ls "$DIST"/mojolearn_core-*.whl 2> /dev/null | head -n 1)
-[ -n "$CORE_WHEEL" ] || { say "no mojolearn_core-*.whl in $DIST"; exit 2; }
+[ -n "$CORE_WHEEL" ] || setup_fail "no mojolearn_core-*.whl in $DIST"
+# (zipfile keeps no file modes: the wheel's libraries need none to load, and it ships no program, capi_wheel.py)
 "$PY" -m zipfile -e "$CORE_WHEEL" "$W/core" > "$RES/logs/unpack.log" 2>&1 \
-    || { say "the core wheel did not unpack (logs/unpack.log)"; exit 2; }
+    || setup_fail "the core wheel did not unpack (logs/unpack.log)"
 LIB="$W/core/mojolearn/lib"
-[ -f "$LIB/lib$LIB_NAME.so" ] || [ -f "$LIB/lib$LIB_NAME.dylib" ] || { say "no lib$LIB_NAME in the core wheel's mojolearn/lib/"; exit 2; }
+[ -f "$LIB/lib$LIB_NAME.so" ] || [ -f "$LIB/lib$LIB_NAME.dylib" ] || setup_fail "no lib$LIB_NAME in the core wheel's mojolearn/lib/"
 PIXI_LIB="$TREE/.pixi/envs/default/lib"   # the Mojo toolchain's own runtime, for the Mojo program (its compiler's)
 export MOJOLEARN_CAPI_DIR="$TREE/src/capi" MOJOLEARN_LIB_DIR="$LIB" MOJOLEARN_RUNTIME_LIB_DIR="$LIB"
 export MOJOLEARN_LIB_NAME="$LIB_NAME"
-say "tree $TREE ($(git -C "$TREE" rev-parse --short=12 HEAD 2> /dev/null)); wheels $DIST ($(cut -c1-12 "$RES/artifacts.sha256"));" \
-    "library $LIB; $CORES cores; languages $LANGS"
+say "tree $TREE ($(cut -c1-12 "$RES/commit")); wheels $DIST ($(cut -c1-12 "$RES/artifacts.sha256"));" \
+    "library $LIB; work $W; $CORES cores; languages $LANGS"
+
+IFS=, read -ra US <<< "$LANGS"
+for u in "${US[@]}"; do
+    case ",$ALL," in *",$u,"*) ;; *) setup_fail "unknown language '$u' (the languages: $ALL)" ;; esac
+done
 
 # ---- toolchains, once (kept: tools/ops/adapter_toolchains.sh)
 # shellcheck source=adapter_toolchains.sh
@@ -106,7 +145,11 @@ need() {  # <command>...: every one on PATH, else the unit is red naming the mis
     echo "INSTALL_CHECK error: toolchain missing: ${missing[*]} (tools/ops/adapter_toolchains.sh)"
     return 1
 }
+from() {  # <what>: what this unit installs from (its row's detail carries it: a row never claims more than it did)
+    echo "INSTALL_CHECK from $*"
+}
 unit_python() {
+    from "the release's wheels (pip --no-index --find-links dist), numpy from PyPI"
     need "$PY" || return 1
     "$PY" -m venv "$W/python/venv" && "$W/python/venv/bin/python" -m pip install -q --no-index --find-links "$DIST" mojolearn \
         && "$W/python/venv/bin/python" -m pip install -q numpy || return 1
@@ -115,22 +158,29 @@ unit_python() {
         -u PYTHONPATH "$W/python/venv/bin/python" -I "$TREE/python_capi/install_check/install_check.py"
 }
 unit_go() {
+    from "the checkout's go/mojolearn (go.mod replace, no published module), the core wheel's library, the checkout's header"
     need go cc || return 1
     mkdir -p "$W/go" && cp "$TREE/go/install_check/main.go" "$W/go/" || return 1
     printf 'module mojolearn.org/install_check\n\ngo 1.21\n\nrequire mojolearn.org/go/mojolearn v0.0.0\n\nreplace mojolearn.org/go/mojolearn => %s\n' \
         "$TREE/go/mojolearn" > "$W/go/go.mod"
     # shellcheck source=../../go/mojolearn/mojolearn_env.sh
     . "$TREE/go/mojolearn/mojolearn_env.sh" || return 1
-    cd "$W/go" && go build -o install_check . && ./install_check
+    # offline: the adapter has no third-party module, and the pinned Go (adapter_toolchains.sh) is newer than go.mod's
+    cd "$W/go" && GOPROXY=off GOTOOLCHAIN=local GOFLAGS=-mod=mod go build -o install_check . && ./install_check
 }
 unit_rust() {
+    from "the checkout's rust/mojolearn by path (no published crate), the core wheel's library"
     need cargo cc || return 1
     mkdir -p "$W/rust/src" && cp "$TREE/rust/install_check/main.rs" "$W/rust/src/main.rs" || return 1
     printf '[package]\nname = "install_check"\nversion = "0.1.0"\nedition = "2021"\npublish = false\n\n[dependencies]\nmojolearn = { path = "%s" }\n\n[workspace]\n' \
         "$TREE/rust/mojolearn" > "$W/rust/Cargo.toml"
-    cd "$W/rust" && LD_LIBRARY_PATH="$LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" CARGO_TARGET_DIR="$W/rust/target" cargo run -q
+    # offline: the crates' only registry dependency (ndarray) is an optional feature this program does not turn on;
+    # the run-time path: a dependent program gets no rpath from the crate (rust/mojolearn/build.rs), so LD_LIBRARY_PATH
+    cd "$W/rust" && LD_LIBRARY_PATH="$LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" CARGO_TARGET_DIR="$W/rust/target" \
+        cargo run --offline -q
 }
 unit_cpp() {
+    from "the checkout's cpp/ (add_subdirectory, no installed CMake package), the core wheel's library, the checkout's header"
     need cmake c++ || return 1
     mkdir -p "$W/cpp" && cp "$TREE/cpp/install_check/install_check.cpp" "$W/cpp/" || return 1
     printf 'cmake_minimum_required(VERSION 3.20)\nproject(mojolearn_install_check LANGUAGES CXX)\nadd_subdirectory("%s" mojolearn_cpp)\nadd_executable(install_check install_check.cpp)\ntarget_link_libraries(install_check PRIVATE mojolearn::cpp)\n' \
@@ -138,20 +188,27 @@ unit_cpp() {
     cmake -S "$W/cpp" -B "$W/cpp/build" && cmake --build "$W/cpp/build" -j "$CORES" && "$W/cpp/build/install_check"
 }
 unit_julia() {
+    from "the checkout's julia/Mojolearn.jl (Pkg.develop, no registered package), the core wheel's library"
     need julia || return 1
     mkdir -p "$W/julia/env" || return 1
     ML_JL="$TREE/julia/Mojolearn.jl" julia --project="$W/julia/env" -e 'using Pkg; Pkg.develop(path = ENV["ML_JL"]); Pkg.instantiate()' \
         && julia --project="$W/julia/env" "$TREE/julia/install_check/install_check.jl"
 }
 unit_r() {
+    from "a tarball R CMD build made here of the checkout's r/mojolearn (no released tarball), the core wheel's library," \
+        "the checkout's header"
     need R Rscript cc || return 1
-    mkdir -p "$W/r/lib" && cp -R "$TREE/r/mojolearn" "$W/r/src" || return 1
-    ( cd "$W/r" && R CMD build --no-build-vignettes --no-manual "$W/r/src" ) || return 1
+    # the copy keeps the package's own directory name (R CMD build reads DESCRIPTION; configure and cleanup keep their
+    # modes, 100755 in git, through cp -R); built and installed outside the checkout
+    mkdir -p "$W/r/lib" "$W/r/pkg" && cp -R "$TREE/r/mojolearn" "$W/r/pkg/mojolearn" || return 1
+    ( cd "$W/r" && R CMD build --no-build-vignettes --no-manual "$W/r/pkg/mojolearn" ) || return 1
     local tarball; tarball=$(ls "$W"/r/mojolearn_*.tar.gz 2> /dev/null | head -n 1)
     [ -n "$tarball" ] || { echo "INSTALL_CHECK error: R CMD build left no mojolearn_*.tar.gz"; return 1; }
     R CMD INSTALL --library="$W/r/lib" "$tarball" && cd "$W/r" && R_LIBS="$W/r/lib" Rscript "$TREE/r/install_check/install_check.R"
 }
 unit_matlab() {
+    from "a copy of the checkout's matlab/mojolearn, its MEX built here (no toolbox file), the core wheel's library," \
+        "the checkout's header"
     local prog=octave args=(--no-gui --quiet --eval)
     if command -v matlab > /dev/null 2>&1; then prog=matlab; args=(-batch); else need octave mkoctfile || return 1; fi
     mkdir -p "$W/matlab" && cp -R "$TREE/matlab/mojolearn" "$W/matlab/mojolearn" \
@@ -159,18 +216,26 @@ unit_matlab() {
     cd "$W/matlab" && "$prog" "${args[@]}" "addpath('$W/matlab/mojolearn'); build_mojolearn; install_check"
 }
 unit_lean() {
+    from "a copy of the checkout's lean/ as a path require (no tagged package), the core wheel's library (dlopen)," \
+        "the checkout's header"
     need lake cc || return 1
-    mkdir -p "$W/lean" && cp "$TREE/lean/install_check/Main.lean" "$W/lean/" && cp "$TREE/lean/lean-toolchain" "$W/lean/" || return 1
+    # Lake builds a path dependency inside its own directory (<dep>/.lake): the package is required from a COPY, beside
+    # a src/capi link to the checkout's header (its lakefile reads <package>/../src/capi), never from the checkout
+    mkdir -p "$W/lean/app" "$W/lean/dep/src" && cp -R "$TREE/lean" "$W/lean/dep/lean" && rm -rf "$W/lean/dep/lean/.lake" \
+        && ln -s "$TREE/src/capi" "$W/lean/dep/src/capi" \
+        && cp "$TREE/lean/install_check/Main.lean" "$TREE/lean/lean-toolchain" "$W/lean/app/" || return 1
     printf 'import Lake\nopen Lake DSL System\n\npackage install_check where\n  moreLinkArgs := if System.Platform.isOSX then #[] else #["-ldl", "-lpthread"]\n\nrequire mojolearn from "%s"\n\n@[default_target]\nlean_exe install_check where\n  root := `Main\n' \
-        "$TREE/lean" > "$W/lean/lakefile.lean"
-    cd "$W/lean" && lake build install_check && lake exe install_check
+        "$W/lean/dep/lean" > "$W/lean/app/lakefile.lean"
+    cd "$W/lean/app" && lake build install_check && lake exe install_check
 }
 unit_mojo() {
+    from "the checkout's src/mojo_api compiled in (-I src, no Mojo package), the core wheel's library"
     need pixi || return 1
     mkdir -p "$W/mojo" || return 1
     # src/mojo_api/LINKING.md: the program and the Mojo API compiled (-j 1), the release's library linked; the program's
-    # own Mojo runtime comes from the toolchain that compiled it
-    ( cd "$TREE" && pixi run mojo build -j 1 -I "$TREE/src" -o "$W/mojo/install_check" \
+    # own Mojo runtime comes from the toolchain that compiled it. --frozen: the checkout's environment as locked, never
+    # a lock file rewritten in the checkout
+    ( cd "$TREE" && pixi run --frozen mojo build -j 1 -I "$TREE/src" -o "$W/mojo/install_check" \
         -Xlinker -L"$LIB" -Xlinker -l"$LIB_NAME" -Xlinker -rpath -Xlinker "$LIB" -Xlinker -rpath -Xlinker "$PIXI_LIB" \
         "$TREE/src/mojo_api/install_check/install_check.mojo" ) || return 1
     LD_LIBRARY_PATH="$LIB:$PIXI_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$W/mojo/install_check"
@@ -178,14 +243,10 @@ unit_mojo() {
 
 SAMPLER=""
 declare -F busy_sampler > /dev/null && SAMPLER=$(busy_sampler "$RES/busy_cores.txt" 30)
-IFS=, read -ra US <<< "$LANGS"
-for u in "${US[@]}"; do
-    declare -F "unit_$u" > /dev/null || { say "unknown language $u ($ALL)"; exit 2; }
-    rm -f "$RES/rc/$u" "$RES/detail/$u"
-done
+for u in "${US[@]}"; do rm -f "$RES/rc/$u" "$RES/detail/$u"; done
 JOBS=$CORES; [ "$JOBS" -gt ${#US[@]} ] && JOBS=${#US[@]}; [ "$JOBS" -ge 1 ] || JOBS=1
 say "PARALLEL PLAN: ${#US[@]} languages, $JOBS at once (the allocation's $CORES cores), each in its own process group and fresh directory"
-export -f need unit_python unit_go unit_rust unit_cpp unit_julia unit_r unit_matlab unit_lean unit_mojo
+export -f need from unit_python unit_go unit_rust unit_cpp unit_julia unit_r unit_matlab unit_lean unit_mojo
 export TREE W DIST LIB LIB_NAME PIXI_LIB PY CORES
 pids=()
 running_units() {  # how many of the started units are still running
@@ -218,6 +279,7 @@ for u in "${US[@]}"; do
     vendor=$(printf '%s' "$report" | grep -a -o -m 1 '"vendor": *"[^"]*"' | sed 's/.*: *"//; s/"$//')
     column=$(grep -a -m 1 '^INSTALL_CHECK column ' "$log" | cut -c22- | tr -s ' \t' ' ' | cut -c1-120)
     rows=$(grep -a -m 1 '^INSTALL_CHECK rows ' "$log" | cut -d' ' -f3)
+    installed=$(grep -a -m 1 '^INSTALL_CHECK from ' "$log" | cut -c20-)
     why=""
     if [ "$rc" != 0 ]; then
         case "$rc" in
@@ -231,27 +293,38 @@ for u in "${US[@]}"; do
     fi
     if [ -z "$why" ]; then
         GREEN=$(( GREEN + 1 ))
-        echo "version $version, schema hash $schema, vendor $vendor; column $column; 6 rows predicted (${secs}s)" > "$RES/detail/$u"
+        echo "version $version, schema hash $schema, vendor $vendor; column $column; 6 rows predicted (${secs}s);" \
+            "installed from ${installed:-?}" > "$RES/detail/$u"
         LINES+=("- $u: green: $(cat "$RES/detail/$u")")
     else
         RED=$(( RED + 1 ))
         # a program that exited 0 but did not print what it owes is red too: its rc word says so for the rows' writer
         [ "$rc" = 0 ] && echo 3 > "$RES/rc/$u"
-        LINES+=("- $u: red: $why (logs/$u.log)")
+        # what this unit downloads (the NETWORK note above): a failed download in its log is the network's, not ours
+        case "$u" in
+            python) net="downloads numpy from PyPI" ;;
+            julia) net="downloads the General registry when the depot has none" ;;
+            lean) net="downloads the Lean toolchain through elan when absent" ;;
+            *) net="downloads nothing" ;;
+        esac
+        LINES+=("- $u: red: $why (logs/$u.log; this unit $net)")
     fi
 done
 RESULT=green; [ "$RED" -gt 0 ] && RESULT="red: $RED language(s)"
 BUSY=$( { declare -F busy_of > /dev/null && busy_of "$RES/busy_cores.txt"; } || echo "not sampled")
 {
-    echo "# install checks $(git -C "$TREE" rev-parse HEAD 2> /dev/null) wheels $(cat "$RES/artifacts.sha256")"
+    echo "# install checks $(cat "$RES/commit") wheels $(cat "$RES/artifacts.sha256")"
     echo
     echo "languages: ${#US[@]} green: $GREEN red: $RED"
     echo "result: $RESULT"
     echo
     printf '%s\n' "${LINES[@]}"
     echo
+    echo "- every language but python installs its adapter's source from the checkout over the release's core wheel" \
+        "library (the release builds no package for them yet); each line says what it installed from"
     echo "- $(hostname): busy cores of $CORES: $BUSY; wall $(( $(date +%s) - START ))s"
 } > "$RES/SUMMARY.md"
-printf '%s\n' 'SUMMARY.md' 'artifacts.sha256' 'logs/*' 'rc/*' 'seconds/*' 'detail/*' >> "$RES/persist-keep.txt"
 cat "$RES/SUMMARY.md"
+# the work directories (venv, build trees, copies) never leave: the logs and verdicts above are the record
+if [ "${INSTALL_KEEP_WORK:-0}" = 1 ]; then say "work kept: $W"; else rm -rf "$W"; fi
 [ "$RED" -eq 0 ] && exit 0 || exit 1
