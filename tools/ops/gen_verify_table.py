@@ -1389,6 +1389,17 @@ def _fit_dims(e, src, fx):
 _ATTRIBUTE_UNJUDGED = ("when_word", "none", "none_sentinel", "none_negative", "result", "state", "list", "list_of",
                        "c_pending", "self", "python_method", "compose", "container", "shape_by_state", "ragged_lengths",
                        "text", "class_value", "param", "refuse_unless_zero")
+#: an attribute whose DOC declares that a setting, the fit's inputs or an earlier call decide whether it exists or
+#: holds anything (Python's None, "present when", "only with", "empty when", "a DecisionTree has none"): its shape is
+#: not judged ("attribute conditional"), as a `when` the schema states only in words. RandomForestClassifier's
+#: feature_importances_ ("present when `fit` was called with feature_importances=True") and oob_score_ are refused
+#: with an AttributeError by the member at the default settings (ensemble/forest_member_run.mojo `_export`: "fitted
+#: without feature importances" / "without out-of-bag outputs"), StandardScaler's scale_ is None with with_std=False,
+#: a layer's grads are None before a backward: the digest's walk skips such an attribute, a shape stated for it would
+#: be false. Read from the schema's words only, as `states_nonfinite` reads NaN (tools/ops/conformance_cases.py)
+_ATTRIBUTE_CONDITIONAL_RE = re.compile(
+    r"\bNone\b|(?i:\bpresent (?:only )?(?:when|with|after|if|for|once)\b|\bonly (?:when|if|after|with|for|once)\b"
+    r"|\bempty (?:when|for|unless|if|before|after|without|while|otherwise)\b|\babsent\b)|\ban? [A-Z][A-Za-z]* has none\b")
 
 
 def _attribute_expects(lane, src, e, fixtures):
@@ -1406,6 +1417,9 @@ def _attribute_expects(lane, src, e, fixtures):
         if any(a.get(k) for k in _ATTRIBUTE_UNJUDGED):
             undecided.append("attribute form")
             continue
+        if _ATTRIBUTE_CONDITIONAL_RE.search(a.get("doc") or ""):
+            undecided.append("attribute conditional")
+            continue
         shape = a.get("shape")
         rank = a.get("rank")
         if shape == "scalar":
@@ -1415,6 +1429,11 @@ def _attribute_expects(lane, src, e, fixtures):
         if extents is None or not isinstance(rank, int) or isinstance(rank, bool) or rank != len(extents):
             undecided.append("attribute shape")
             continue
+        if a.get("dtype") in ("text", "labels") and extents:
+            # a TEXT attribute's run-time extent is its BYTE count (core/member_schema_run.mojo
+            # `schema_attribute_shape`: a TEXT read is 1 x its bytes, rank 1 their product), and classes_ of a fit
+            # on text labels is too: its rank is judged, its extents any
+            extents = [-1] * len(extents)
         out.append({"of": a["name"], "shape": extents, "_call": VERIFY_CALL_ATTRIBUTES})
     return out, undecided, "" if out else "fit only: no attribute the schema declares plainly"
 
