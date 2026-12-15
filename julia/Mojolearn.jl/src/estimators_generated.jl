@@ -5204,7 +5204,7 @@ const _KW_DOCS = String[
     "- `norm_type` (default `2.0`): Only 2.0.",
     "- `scale_grad_by_freq` (default `false`): Only False.",
     "- `sparse` (default `false`): Only False (the gradient is the dense (V, d) array).",
-    "- `weight` (default `nothing`): The table (num_embeddings, embedding_dim), required; copied to float32.",
+    "- `weight` (default `nothing`): The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) with a fixed seed (0) and zeroes the padding_idx row, as torch.nn.Embedding does, so an Embedding made without a table has the same weights on every run and device.",
     "- `plan` (default `\"auto\"`): How the backward groups the positions of each row; both plans give the same bits. One of: \"scan\", \"sort\", \"auto\".",
     "- `numeric_mode` (default `nothing`): Numeric mode. None uses the process default. One of: \"fast\", \"identical\". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).",
     "- `in_channels` (required): Channels of the input, checked against the layer's input when added.",

@@ -1731,7 +1731,7 @@ structure Params where
   scaleGradByFreq : Arg := .unset
   /-- Only False (the gradient is the dense (V, d) array). Default: `false`. -/
   sparse : Arg := .unset
-  /-- The table (num_embeddings, embedding_dim), required; copied to float32. Default: `none`. -/
+  /-- The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) with a fixed seed (0) and zeroes the padding_idx row, as torch.nn.Embedding does, so an Embedding made without a table has the same weights on every run and device. Default: `none`. -/
   weight : Arg := .unset
   /-- How the backward groups the positions of each row; both plans give the same bits. One of: "scan", "sort", "auto". Default: `"auto"`. -/
   plan : Arg := .unset

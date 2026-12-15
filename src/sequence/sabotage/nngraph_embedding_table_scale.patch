@@ -1,12 +1,12 @@
 diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
 --- a/sequence/nn_graph_layer_member.mojo
 +++ b/sequence/nn_graph_layer_member.mojo
-@@ -1892,6 +1892,8 @@ def nn_embedding_new(w: _F64P, count: Int) raises -> NnGraphSlot:
-     slot.e_plan = Int(w[5])
-     # the table's own float32 copy, one memcpy of its packed words, once per construction (the door's own copy)
-     slot.table = member_words_take_f32(Int(w), _EMB_WORDS, v * d)
-+    for i in range(v * d):  # SABOTAGE faults-nngraph-embedding-table-scale (lane nn-graph, 2026-12-07; re-pointed rt-cnn): Embedding's table doubled at construction (both columns)
-+        slot.table[i] = slot.table[i] * 2
-     _embedding_scalars(slot)
-     return slot^
-
+@@ -1861,6 +1861,8 @@ def nn_embedding_new(w: _F64P, count: Int) raises -> NnGraphSlot:
+     if given:
+         # the table's own float32 copy, one memcpy of its packed words, once per construction (the door's own copy)
+         slot.table = member_words_take_f32(Int(w), _EMB_WORDS, v * d)
++        for i in range(v * d):  # SABOTAGE faults-nngraph-embedding-table-scale (lane nn-graph, 2026-12-07; re-pointed rt-cnn): Embedding's table doubled at construction (both columns)
++            slot.table[i] = slot.table[i] * 2
+     else:
+         # Embedding(num_embeddings, embedding_dim) with weight=None: torch.nn.Embedding's default table, N(0, 1),
+         # drawn on the host by the core's counter-based generator (core/hotpath_impl_rows.mojo `normal_init_f32`)

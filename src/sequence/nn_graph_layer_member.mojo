@@ -1819,7 +1819,8 @@ def _moe_export(slot: _SlotP, call: _CallP) raises:
 def nn_embedding_new(w: _F64P, count: Int) raises -> NnGraphSlot:
     """`_initialize` / `_pretrained`: the table's own float32 copy (pack matrix_words), its shape (V, d) checked,
     padding_idx within [-V, V) (a negative index counts from the end), the plan word. num_embeddings / embedding_dim
-    -1: from the table (from_pretrained)."""
+    -1: from the table (from_pretrained). No table (weight=None): N(0, 1) from the fixed seed 0, the padding row
+    zeroed, as torch.nn.Embedding initializes its own."""
     if count < _EMB_WORDS:
         raise Error("member ABI: an Embedding member takes at least " + String(_EMB_WORDS) + " parameters")
     var slot = NnGraphSlot()
@@ -1846,19 +1847,33 @@ def nn_embedding_new(w: _F64P, count: Int) raises -> NnGraphSlot:
         if index < -v or index >= v:
             raise Error("ValueError: mojolearn Embedding: padding_idx must be within [-V, V)")
         pad = index + v if index < 0 else index
-    if not given:
-        raise Error("ValueError: mojolearn Embedding: weight is required; pass a table or use from_pretrained")
-    # rt-cnn (C smoke cfcc7709c5 p3nngraph :180): the schema reader packs a matrix_words table as float32 values TWO
-    # PER WORD (core/member_schema.mojo `_array_pack`, core/cluster_member_words.mojo `member_words_append_f32`); this
-    # read one float64 per element and refused every table ("weight has an unexpected shape")
-    if rows != v or cols != d or count != _EMB_WORDS + member_words_f32_slots(v * d):
-        raise Error("ValueError: mojolearn Embedding: weight has an unexpected shape")
+    if given:
+        # rt-cnn (C smoke cfcc7709c5 p3nngraph :180): the schema reader packs a matrix_words table as float32 values
+        # TWO PER WORD (core/member_schema.mojo `_array_pack`, core/cluster_member_words.mojo
+        # `member_words_append_f32`); this read one float64 per element and refused every table ("weight has an
+        # unexpected shape")
+        if rows != v or cols != d or count != _EMB_WORDS + member_words_f32_slots(v * d):
+            raise Error("ValueError: mojolearn Embedding: weight has an unexpected shape")
     slot.e_v = v
     slot.e_d = d
     slot.e_pad = pad
     slot.e_plan = Int(w[5])
-    # the table's own float32 copy, one memcpy of its packed words, once per construction (the door's own copy)
-    slot.table = member_words_take_f32(Int(w), _EMB_WORDS, v * d)
+    if given:
+        # the table's own float32 copy, one memcpy of its packed words, once per construction (the door's own copy)
+        slot.table = member_words_take_f32(Int(w), _EMB_WORDS, v * d)
+    else:
+        # Embedding(num_embeddings, embedding_dim) with weight=None: torch.nn.Embedding's default table, N(0, 1),
+        # drawn on the host by the core's counter-based generator (core/hotpath_impl_rows.mojo `normal_init_f32`)
+        # from the fixed seed 0 at counter 0, as Conv2d's unseeded weights are: the same bits on every device and
+        # every run. Before, the schema marked weight optional (default None) and this refused it ("weight is
+        # required"), so the default construction was refused for every caller.
+        # torch also zeroes the padding_idx row of its default table (`_fill_padding_idx_with_zero`).
+        var table = List[Float32](length=v * d, fill=0)
+        _ = normal_init_f32(Int(table.unsafe_ptr()), v * d, 0.0, 1.0, UInt64(0), UInt64(0))
+        if pad != EMB_NO_PADDING_IDX:
+            for c in range(d):  # small-loop(the padding row's embedding_dim values, once per construction)
+                table[pad * d + c] = Float32(0)
+        slot.table = table^
     _embedding_scalars(slot)
     return slot^
 

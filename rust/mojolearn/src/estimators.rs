@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 922563758947700941;
+pub const SCHEMA_HASH: i64 = 139243107160705353;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -13438,7 +13438,7 @@ impl EmbeddingBuilder {
         #[doc = " Only 2.0. Python default: `2.0`."] norm_type(f64) c"norm_type" => |value| Value::Float(value);
         #[doc = " Only False. Python default: `False`."] scale_grad_by_freq(bool) c"scale_grad_by_freq" => |value| Value::Bool(value);
         #[doc = " Only False (the gradient is the dense (V, d) array). Python default: `False`."] sparse(bool) c"sparse" => |value| Value::Bool(value);
-        #[doc = " The table (num_embeddings, embedding_dim), required; copied to float32. Python default: `None`."] weight(impl Into<Value>) c"weight" => |value| value.into();
+        #[doc = " The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) with a fixed seed (0) and zeroes the padding_idx row, as torch.nn.Embedding does, so an Embedding made without a table has the same weights on every run and device. Python default: `None`."] weight(impl Into<Value>) c"weight" => |value| value.into();
         #[doc = " How the backward groups the positions of each row; both plans give the same bits. Python default: `'auto'`."] plan(&str) c"plan" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode. None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs; None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };

@@ -578,9 +578,42 @@ def test_default_method_cases_from_the_estimator_record():
     assert {"of": "", "shape": [2]} in predict and {"of": "", "in_set": [0.0, 1.0]} in predict
     assert report["ops"]["methods"]["Layer.forward"][0] == "listed"
     assert "m__layer__forward" not in records
-    # the construction at the defaults: made with its required values only, nothing called
-    assert records["e__reg"]["construct"] == [] and records["e__reg"]["calls"] == []
-    assert "make_only" in records["e__reg"]["words"]
+    # the state made by the default construction: the record's alpha=1.0 (no declared default) is dropped
+    assert fit["construct"] == [] and predict_reg_construct(records) == []
+    assert report["ops"]["methods"]["Reg.predict"] == ("case", "estimator record")
+    # a class a method case makes by its default construction has no construction case of its own; one with no
+    # method case keeps it (made with its required values only, nothing called)
+    assert "e__reg" not in records and "e__clf" not in records
+    assert records["e__layer"]["construct"] == [] and records["e__layer"]["calls"] == []
+    assert "make_only" in records["e__layer"]["words"]
+
+
+def predict_reg_construct(records):
+    return records["m__reg__predict"]["construct"]
+
+
+def test_default_method_case_on_a_listed_recipe_keeps_the_recipe_and_says_so():
+    listed = {"functions": {"m.reads": "reads a file"}, "methods": {},
+              "recipe": {"Reg": "its default does not fit the fixture"}}
+    records, report = _defaults(listed)
+    assert report["problems"] == [], report["problems"]
+    assert "m__reg__predict" not in records
+    rec = records["m__reg__predict" + cc.RECIPE_SUFFIX]
+    assert rec["construct"] != []  # (alpha=1.0, the recipe's)
+    assert "a default call on a recipe-made model" in rec["fixture"]
+    assert report["ops"]["methods"]["Reg.predict"] == ("case", "estimator record" + cc.RECIPE_SOURCE)
+    assert "e__reg" in records  # (no method case makes Reg by its default construction: its own case does)
+    assert any("default call on a recipe-made model 2 (classes: Reg" in line for line in report["lines"])
+
+
+def test_a_listed_entry_that_now_has_a_case_or_keeps_no_recipe_is_a_problem():
+    listed = {"functions": {"m.reads": "reads a file", "m.f": "said to need a file"}, "methods": {},
+              "recipe": {"Clf": "said not to fit"}}
+    _, report = _defaults(listed)
+    problems = "\n".join(report["problems"])
+    assert "DEFAULT-CASE listed function m.f now has a default-settings case (the function case" in problems
+    assert "DEFAULT-CASE listed function m.reads" not in problems  # (no source but the schema: stays listed)
+    assert "DEFAULT-CASE listed recipe Clf: no method case keeps a recipe setting" in problems
 
 
 def test_default_cases_report_an_operation_with_neither_a_case_nor_a_reason():
