@@ -51,7 +51,11 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     THE CPU COLUMN: a lane that DIFFERS from its recorded reference, an UNSTABLE or REFUSED lane or
                     a crash makes the job red; lanes with no recorded reference yet (OWED, exit 5) pass the job, and
                     this step then stops owed until they are recorded from that report
-                    (tools/ops/gen_verify_table.py --record), committed and --refreeze'd. Green, it dispatches THE
+                    (tools/ops/gen_verify_table.py --record), committed and --refreeze'd. The job also ran THE INSTALL
+                    CHECKS once over the wheels it packed (tools/ops/install_checks.sh: every language installed from
+                    them into a fresh directory, its small program run over the real library); their results become the
+                    install rows of the frozen commit and these wheels (verdict_table.py install, release_installs),
+                    which the publish gate requires: a red language stops the step by name. Green, it dispatches THE
                     RELEASE-ONLY GITHUB WORKFLOWS once, with the frozen sha and the version: verify-smoke.yml (the
                     built core wheel installed, verify run); it reports, the gate is freeze-commit's (a measurement
                     build dispatches none)
