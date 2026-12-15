@@ -131,6 +131,7 @@ from core.verify_ask import VerifyAsk, VERIFY_ASK_RUN, VERIFY_ASK_POOL, VERIFY_A
 from core.packed_rows import PackedText
 from core.verify_lane_decode import verify_lane_decode
 from core.member_schema_hash import SCHEMA_HASH  # generated; the table's word (split-verify W6)
+from core.package_version_read import schema_hash, SCHEMA_HASH_UNKNOWN  # the word read at run time (`verify_ready`)
 from core.member_route_rule import MEMBER_ROUTE_MODE
 from core.member_abi import MEMBER_I64
 from core.result_store import ResultArray, result_mint, RESULT_DTYPE_TEXT
@@ -216,12 +217,22 @@ def verify_lane_find(name: String) raises -> Int:
 
 
 def verify_ready() raises:
-    """The refusals every verify run makes first: a table generated from another schema than the library's, and a
-    fast library."""
+    """The refusals every verify run makes first: a table generated from another schema than the library's, a schema
+    word read at run time that is not the library's, and a fast library."""
     if VERIFY_TABLE_SCHEMA_HASH != SCHEMA_HASH:
         raise Error("RuntimeError: " + _WORDS + "the verify table (core/verify_table.mojo) is of schema "
             + String(VERIFY_TABLE_SCHEMA_HASH) + " and this library of schema " + String(SCHEMA_HASH)
             + ": run python3 tools/ops/gen_verify_table.py and rebuild")
+    # the word the state blob, the column forward, the runtime report and the capture read at run time
+    # (core/package_version_read.mojo THE SCHEMA HASH, READ AT RUN TIME) against the one this library was compiled
+    # with: a wrong word (another build's front answered) refuses every verify run, so a lookup that takes another
+    # library's word is found by the verify. A program with no front to ask reads SCHEMA_HASH_UNKNOWN in every image
+    # (its blobs round-trip, and a blob of another word is still refused), which is no other library's word.
+    var word_now = schema_hash()
+    if word_now != SCHEMA_HASH and word_now != SCHEMA_HASH_UNKNOWN:
+        raise Error("RuntimeError: " + _WORDS + "this library reads schema " + String(word_now)
+            + " at run time and was built with schema " + String(SCHEMA_HASH)
+            + ": the front beside it is of another build; rebuild them together")
     if MEMBER_ROUTE_MODE == 0:
         # digest_'s own words for a fast model (core/member_digest.mojo `_admit`)
         raise Error("ValueError: " + _WORDS + "verify exists in identical mode only: fast mode promises no identical "

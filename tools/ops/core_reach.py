@@ -49,9 +49,9 @@ either), for a unit also its SEAM with the front (capi_split.seam_digests, the d
 unit against, so a unit whose key held is never refused as stale beside a rebuilt front), the target and mode, the
 column's flags, the build environment (capi_split.KEY_ENV), the C compiler, the toolchain pin (capi_split.KEY_TOOLCHAIN)
 and the build steps that rewrite or admit a library's bytes (capi_split.KEY_BUILD less LIBRARY_FREE_STEPS, read
-without their comments: capi_split.key_file_bytes), MOJOLEARN_COMPILE_JOBS unset read as "1" (capi_split.KEY_ENV_DEFAULTS). Not the
-front's closure in a unit's key, not the verify index, references or reached units (the verify's reuse needs those;
-compiling a unit does not), not the selector or the wheel packer (built or run on every build, after the units).
+without their comments: capi_split.key_file_bytes), MOJOLEARN_COMPILE_JOBS unset read as "1"
+(capi_split.KEY_ENV_DEFAULTS). Not the front's closure in a unit's key, not the verify index, references or reached
+units (the verify's reuse needs those; compiling a unit does not), not the selector or the wheel packer (built or run on every build, after the units).
 
 PARALLEL PLAN: the parse is SourceGraph's (worker processes over the import frontier); the per-library walks and edge
 dominators are independent units, one task per library across a process pool sized from the cores; the per-check walks

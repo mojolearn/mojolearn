@@ -1380,12 +1380,12 @@ KEY_BUILD = ("tools/ops/capi_build.sh", "tools/ops/capi_split.py", "tools/ops/ho
 #: flags when they are passed; keyed here for a key computed without --flags). Their values, "-" when unset.
 KEY_ENV = ("MOJOLEARN_PTX_RN_PIN", "MOJOLEARN_HOST_MATH_OWNED", "MOJOLEARN_CUDA_CODE_FORMAT", "MOJOLEARN_COMPILE_JOBS",
            "MOJOLEARN_LINUX_CPU", "MOJOLEARN_LINUX_CPU_FEATURES", "MOJOLEARN_APPLE_ACCELERATOR", "CC")
-#: KEY_ENV values the build reads the same as unset, keyed as that value by every key (`key_env_value`: the library build
-#: key, tools/ops/core_reach.py build_common, the store key on it, and `verify_keys`): MOJOLEARN_COMPILE_JOBS unset is
-#: "1" (`build` here `os.environ.get(..., "1")`, capi_build.sh `${MOJOLEARN_COMPILE_JOBS:-1}`). The release job and
-#: check_tiers build with it set to 1 and the GPU job with it unset: keyed as written, one library's key differed between
-#: the evidence keys, check_tiers' record and the store. Any other count is its own value (the -j all build came out with
-#: other bytes, above), so a library built with another count is never taken for this one.
+#: KEY_ENV values the build reads the same as unset, keyed as that value by every key (`key_env_value`: the library
+#: build key, tools/ops/core_reach.py build_common, the store key on it, and `verify_keys`): MOJOLEARN_COMPILE_JOBS
+#: unset is "1" (`build` here `os.environ.get(..., "1")`, capi_build.sh `${MOJOLEARN_COMPILE_JOBS:-1}`). The release
+#: job and check_tiers build with it set to 1 and the GPU job with it unset: keyed as written, one library's key
+#: differed between the evidence keys, check_tiers' record and the store. Any other count is its own value (the -j all
+#: build came out with other bytes, above), so a library built with another count is never taken for this one.
 KEY_ENV_DEFAULTS = {"MOJOLEARN_COMPILE_JOBS": "1"}
 
 
@@ -1393,6 +1393,8 @@ def key_env_value(name: str) -> str:
     """The value every key reads for KEY_ENV variable `name`: as set, else KEY_ENV_DEFAULTS', else "-"."""
     value = os.environ.get(name)
     return KEY_ENV_DEFAULTS.get(name, "-") if value is None else value
+
+
 #: a pixi.toml task table header: [tasks], [tasks.<name>], [feature.<f>.tasks(.<name>)], [target.<t>.tasks(.<name>)],
 #: [feature.<f>.target.<t>.tasks(.<name>)]. AUDIT cicd-eval: was `(?:[^\]]*\.)?tasks(?:\.[^\]]*)?`, which also
 #: matched a FEATURE NAMED tasks ([feature.tasks.dependencies]) and dropped its dependencies from the key

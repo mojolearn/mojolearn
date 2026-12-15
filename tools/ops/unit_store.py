@@ -27,8 +27,8 @@ seam with the front, the flags, the build environment, the toolchain pin and the
 capi_build.sh and capi_split.py read without their comments: a code edit of either moves every key, a comment edit
 none, capi_split.py THE BUILD STEPS ARE KEYED WITHOUT THEIR COMMENTS), whose inputs are read the way the build reads
 them, so the same bytes key the same on every box (MOJOLEARN_COMPILE_JOBS unset is "1", the build's default:
-capi_split.KEY_ENV_DEFAULTS, which every library build key and verify key reads since 2026-12-15; the rule was this module's, for
-the store key only, and the release job and check_tiers build with it set to 1, the GPU job with it unset),
+capi_split.KEY_ENV_DEFAULTS, which every library build key and verify key reads since 2026-12-15; the rule was this
+module's, for the store key only, and the release job and check_tiers build with it set to 1, the GPU job with it unset),
 and, beside the build key, THE BOX THE LIBRARY WAS LINKED ON (`system_fields`; audit w101a-unit-store, 2026-12-14): the
 OS (os-release ID and VERSION_ID, glibc, machine), the first lines of `ld --version` and `cc --version`, the Mac's own
 compilers (bincache.darwin_toolchain, empty off macOS) and the MOJO_ / MODULAR_ build environment the compiler reads

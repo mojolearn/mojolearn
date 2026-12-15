@@ -306,7 +306,9 @@ def _schema_hash_of(slot: _HashPtr, path: String, mut answered: Bool) -> Int:
     """The mojolearn_core_schema_hash of the Mojolearn front at `path` (`answered` True), or SCHEMA_HASH_UNKNOWN when
     there is none or it does not answer (`answered` False). Under the slot's lock, once per image."""
     answered = False
-    if path.byte_length() == 0:
+    # a path with a directory only: a bare name would be looked up on the library search path (a program started by
+    # its bare name has that as its dladdr name), which can hold another build's front
+    if path.byte_length() == 0 or path.rfind("/") < 0:
         return SCHEMA_HASH_UNKNOWN
     var flags = 2  # RTLD_NOW | RTLD_LOCAL (Linux RTLD_LOCAL is 0): the front is already loaded, this takes its handle
     comptime if CompilationTarget.is_macos():
@@ -332,7 +334,7 @@ def _cpu_front_beside(front: String) -> String:
     is that file itself."""
     var slash = front.rfind("/")
     var dot = front.rfind(".")
-    if dot <= slash:
+    if slash < 0 or dot <= slash:
         return String("")
     var cpu = String(front[byte=0 : slash + 1]) + "libmojolearn_core" + String(front[byte=dot : front.byte_length()])
     if cpu == front:
