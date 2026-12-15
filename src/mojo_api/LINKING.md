@@ -37,6 +37,31 @@ build/my_program
   before this the same build compiled the whole core in one compiler process (about 56 GB and 90 minutes on a
   32-core box).
 
+## Without a checkout
+
+The release's native archive (`mojolearn-<version>-<platform>.tar.gz`) and the Homebrew formula carry the Mojo API
+precompiled (`lib/mojo/mojo_api.mojoc`, made by `tools/ops/native_archive.py mojo` with `mojo precompile` of this
+directory's modules) beside the library. A program imports it as from a checkout (`from mojo_api.estimators_generated
+import KMeans`) with the archive's `lib/mojo` on the import path instead of `src`:
+
+```sh
+prefix=$HOME/mojolearn          # the archive unpacked with --strip-components=1 (or $(brew --prefix mojolearn))
+lib=$(MOJOLEARN_LIB_NAME= "$prefix/lib/mojolearn_select" "$prefix/lib")   # the library to link (below)
+mojo build -I "$prefix/lib/mojo" -o my_program \
+    -Xlinker -L"$prefix/lib" -Xlinker -l"$lib" -Xlinker -rpath -Xlinker "$prefix/lib" \
+    my_program.mojo
+```
+
+- The package is compiled code that is not yet specialized to a machine, so it serves every target, but only the Mojo
+  version it was precompiled with can import it: the repository's pinned Mojo (`pixi.toml`, 1.2.0 today).
+- The runtime libraries the program needs come from your Mojo toolchain, as for any Mojo program; the archive's
+  `lib/` holds the same version's copies, which the library itself uses.
+- WHICH LIBRARY. A program links ONE core library, chosen when it is built, on the machine that builds it.
+  `lib/mojolearn_select <lib>` prints the one every adapter would choose: `MOJOLEARN_LIB_NAME` when set; else the
+  `identical` library of the GPU present when that library is installed (unpack the release's NVIDIA or AMD archive
+  into the same directory as the core one; on a Mac the archive holds the Metal libraries); else the CPU library
+  `mojolearn_core`. A program built on a machine with no GPU links the CPU library.
+
 ## Binding cost
 
 Each entry is an `@always_inline` wrapper of one `external_call` of the exported symbol. The dynamic linker binds
