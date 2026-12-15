@@ -937,6 +937,18 @@ def compile_units(gen: Path, units_file: str = "") -> list[tuple[str, str, float
 
 #: compile_unit's own line for a group (tools/ops/native_testsuite.sh): `testsuite build group <k> rc=<rc> ...`
 _GROUP_RC = re.compile(r"^testsuite build group (\S+) rc=(\d+)", re.M)
+#: ... and for a single the out-of-memory killer stopped (`testsuite build single <name> rc=<rc> ... killed for memory`)
+_SINGLE_KILLED = re.compile(r"^testsuite build single (\S+) rc=\d+ .* killed for memory$", re.M)
+#: A SINGLE KILLED FOR MEMORY IS COMPILED ONCE MORE (audit of the per-member peaks, 2026-12-15): at this many times the
+#: reservation it was killed at (a unit alone always starts, so a reservation above the memory waits until nothing
+#: else of this build runs). A group killed so is already compiled again, one file at a time (A FAILED GROUP'S FILES IN
+#: THE SAME PASS). A second kill writes the check's row as OUT OF MEMORY (tools/ops/native_checks_report.py): not run,
+#: never failed, run again by the next job.
+OOM_RETRY_FACTOR = 2.0
+#: ... and every check compile asks the kernel to pick it first when the box runs out of memory: the library's units
+#: (unit lib-cpu, the job's longest path, whose loss ends every front check NOT RUN) are not chosen while a check
+#: compile is there to free the memory. Raising one's own oom_score_adj needs no privilege; 500 of 1000.
+CHECK_COMPILE_OOM_SCORE_ADJ = 500
 
 GIB_KB = 1048576
 
@@ -1067,6 +1079,7 @@ def cmd_compile(a) -> int:
     out_lock = threading.Lock()
     state = {"running": 0, "done": 0, "total": len(units)}
     stop = threading.Event()
+    retried: set[str] = set()   # the singles compiled once more after an out-of-memory kill (OOM_RETRY_FACTOR)
 
     def publish():  # under cond: the running count for the box job (docstring)
         if a.state:
@@ -1116,12 +1129,16 @@ def cmd_compile(a) -> int:
                     unit = take()
                 state["running"] += 1
                 publish()
-            kind, ident, _, kb = unit
+            kind, ident, secs, kb = unit
+            last = kind == "single" and ident in retried
             text = ""
             try:
-                # at a lower CPU priority (CHECK_COMPILE_NICE): the library units beside these compiles go first
-                r = subprocess.run(["nice", "-n", str(CHECK_COMPILE_NICE), "bash", "-c", 'compile_unit "$0" "$1"', kind,
-                                    ident], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                # at a lower CPU priority (CHECK_COMPILE_NICE): the library units beside these compiles go first; and
+                # the first the kernel kills when the box's memory runs out (CHECK_COMPILE_OOM_SCORE_ADJ)
+                r = subprocess.run(["nice", "-n", str(CHECK_COMPILE_NICE), "bash", "-c",
+                                    f'{{ echo {CHECK_COMPILE_OOM_SCORE_ADJ} > /proc/self/oom_score_adj; }} 2> /dev/null; '
+                                    'compile_unit "$0" "$1" "$2"', kind, ident, "last" if last else ""],
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 text = r.stdout.decode(errors="replace")
             finally:
                 failed = (kind == "group" and not a.no_regroup and bool(groups.get(ident))
@@ -1129,6 +1146,11 @@ def cmd_compile(a) -> int:
                 # a failed group's files, beside the compiles still running (docstring), queued in the same decision
                 # as this unit's end so no worker sees an empty queue in between
                 extra = longest_first([("single", n) for n in groups.get(ident, [])], cost) if failed else []
+                # a single the out-of-memory killer stopped, once more at OOM_RETRY_FACTOR x its reservation
+                killed = kind == "single" and not last and ident in _SINGLE_KILLED.findall(text)
+                if killed:
+                    retried.add(ident)
+                    extra = [("single", ident, secs, kb * OOM_RETRY_FACTOR)]
                 with cond:
                     gate.finish(kb / 1048576.0)
                     state["running"] -= 1
@@ -1142,6 +1164,9 @@ def cmd_compile(a) -> int:
             if failed:
                 text += (f"testsuite: group {ident} did not compile (logs/build-ts-group-{ident}.log); its "
                          f"{len(groups[ident])} files one at a time, queued now\n")
+            if killed:
+                text += (f"testsuite: single {ident} was killed for memory at {kb / 1048576.0:.1f} GiB reserved; "
+                         f"compiled once more at {kb * OOM_RETRY_FACTOR / 1048576.0:.1f} GiB, queued now\n")
             with out_lock:
                 sys.stdout.write(text if text.endswith("\n") or not text else text + "\n")
                 sys.stdout.flush()

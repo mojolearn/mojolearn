@@ -260,9 +260,59 @@ def test_a_full_disk_is_a_named_not_run_row_never_a_check_failure(tmp_path):
     report = ncr.report(list(rows.values()))
     assert report.startswith("DISK: 1 checks") and "1 of 3 checks failed" in report
     vt = (ROOT / "tools/ops/verdict_table.py").read_text()
-    assert "if ncr.disk_full(r):" in vt
+    assert "if ncr.machine_stopped(r):" in vt
     job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
     assert "share/max/cache" in job and "grep -m 1 '^- DISK: '" in job
+
+
+def test_a_compile_killed_for_memory_twice_is_a_named_not_run_row_never_a_check_failure(tmp_path):
+    # audit of the per-member peaks (2026-12-15): a member's reservation is the smallest of its programs' peaks, so a
+    # compile can outgrow it; the out-of-memory killer's SIGKILL says nothing about the check. compile_unit writes the
+    # line (tools/ops/native_testsuite.sh); such a row is OUT OF MEMORY like a DISK row: not run, named, never failed,
+    # never in the evidence table (verdict_table.py machine_stopped), and the summary stays non-zero
+    res = tmp_path / "results"
+    _write(res, "ok", 0)
+    _write(res, "oom", 137, "OUT OF MEMORY: error: the compile was killed (rc 137, SIGKILL: the out-of-memory killer; "
+                            "single oom, its second attempt)\n")
+    _write(res, "bad", 1, "x.mojo:3:5: error: use of unknown declaration 'foo'\n")
+    rows = {r["task"]: r for r in ncr.read_results(tmp_path)}
+    assert ncr.out_of_memory(rows["oom"]) and ncr.machine_stopped(rows["oom"]) and not ncr.failed(rows["oom"])
+    assert ncr.failed(rows["bad"]) and not ncr.machine_stopped(rows["bad"]) and not ncr.machine_stopped(rows["ok"])
+    text, n_bad = ncr.summarize(list(rows.values()), ["ok", "oom", "bad"])
+    assert n_bad == 2 and "checks: 3  passed: 1  failed: 1  missing: 1  reused: 0" in text
+    assert "- OUT OF MEMORY: 1 checks whose compile" in text and "OUT OF MEMORY (not run)" in text
+    report = ncr.report(list(rows.values()))
+    assert report.startswith("OUT OF MEMORY: 1 checks") and "1 of 3 checks failed" in report
+    # the line compile_unit appends is the one the report reads, and a single's first kill writes no row
+    unit = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    unit = unit[unit.index("compile_unit() {"):unit.index("export -f compile_unit")]
+    assert 'echo "OUT OF MEMORY: error: the compile was killed' in unit and "killed for memory" in unit
+    assert '[ "$kind" = single ] && { [ -z "$killed" ] || [ -n "$last" ]; }' in unit
+    assert "grep -m 1 '^- OUT OF MEMORY: '" in (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
+
+
+def test_a_single_killed_for_memory_is_compiled_once_more_at_twice_its_reservation(tmp_path):
+    # tools/ops/native_testsuite_groups.py compile: the first kill of a single is queued again at OOM_RETRY_FACTOR x its
+    # reservation with `last` (compile_unit then writes its row whatever happens); a second kill is not retried again;
+    # a check that failed to compile for its own reasons is never retried
+    g = _groups_module()
+    gen = tmp_path / "gen"
+    gen.mkdir()
+    (gen / "plan.txt").write_text("single s x\nsingle t x\nsingle u x\nest s 100 1000\nest t 90 1000\nest u 80 1000\n")
+    tool = ROOT / "tools/ops/native_testsuite_groups.py"
+    stub = ('compile_unit() { echo "unit $1 $2 [$3]" >> "$SEEN"; '
+            'case "$2" in s) [ -n "$3" ] && rc=0 || rc=137 ;; t) rc=137 ;; *) rc=1 ;; esac; '
+            'k=""; [ $rc -eq 137 ] && k=" killed for memory"; echo "testsuite build $1 $2 rc=$rc 1s$k"; }; '
+            'export -f compile_unit; ')
+    run = f'"{sys.executable}" "{tool}" compile --gen "{gen}" --cores 1 --workers 1 --report-seconds 60'
+    out = subprocess.run(["bash", "-c", stub + run], check=True, capture_output=True, text=True,
+                         env={"PATH": "/usr/bin:/bin", "SEEN": str(tmp_path / "seen.txt")}).stdout
+    seen = (tmp_path / "seen.txt").read_text().splitlines()
+    # one worker, longest first: the retry keeps its estimate, so it is the next unit taken
+    assert seen == ["unit single s []", "unit single s [last]", "unit single t []", "unit single t [last]",
+                    "unit single u []"], seen
+    assert out.count("was killed for memory at 0.0 GiB reserved; compiled once more at 0.0 GiB") == 2
+    assert g.OOM_RETRY_FACTOR > 1 and 0 < g.CHECK_COMPILE_OOM_SCORE_ADJ <= 1000
 
 
 def test_a_linked_check_without_a_library_is_red(tmp_path):

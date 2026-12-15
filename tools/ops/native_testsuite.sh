@@ -428,9 +428,11 @@ unit_ready() {
 export -f unit_ready
 
 # One compile of the build: `group <k>` (the generated driver of group k) or `single <name>` (the file alone). A
-# single that fails writes its result row now. Run by native_testsuite_groups.py compile, so exported.
+# single that fails writes its result row now, except a single KILLED FOR MEMORY on its first attempt (rc 137: below):
+# native_testsuite_groups.py compile queues it once more at a higher reservation and passes `last` as $3. Run by
+# native_testsuite_groups.py compile, so exported.
 compile_unit() {
-    local kind=$1 id=$2 log src dst t0 rc tm key miss= form inc=src column=$TS_COLUMN
+    local kind=$1 id=$2 last=${3:-} log src dst t0 rc tm key miss= form inc=src column=$TS_COLUMN
     t0=$(date +%s)
     form=$(unit_form "$id")
     if [ "$kind" = group ]; then
@@ -483,12 +485,25 @@ compile_unit() {
     [ -n "${miss:-}" ] && echo "testsuite build $kind $id ${miss#native_testsuite_cache: }"
     [ $rc -eq 0 ] && [ -n "$key" ] && $TS_PY tools/ops/native_testsuite_cache.py put "$key" "$dst" --fields "$TS_GEN/keys" >> "$log" 2>&1
     [ $rc -eq 0 ] && unit_ready "$kind" "$id"
+    # A COMPILE KILLED FOR MEMORY (audit of the per-member peaks, 2026-12-15): SIGKILL (rc 137, or /usr/bin/time's
+    # "Command terminated by signal 9"), which no tool of ours sends a compile; on a box it is the kernel's out-of-memory
+    # killer when the compiles' real use outgrew their reservations (native_testsuite_groups.py FrontRecord.estimate
+    # takes a member's smallest program peak). It says nothing about the check: the log says so
+    # (native_checks_report.py OUT OF MEMORY: not run, never failed, run again by the next job), the unit's line ends
+    # `killed for memory`, and a single's first kill writes no row (native_testsuite_groups.py compile retries it once
+    # at twice its reservation and passes `last`).
+    local killed=""
+    if [ $rc -ne 0 ] && { [ $rc -eq 137 ] || grep -q 'Command terminated by signal 9' "$tm" 2> /dev/null; }; then
+        killed=yes
+        echo "OUT OF MEMORY: error: the compile was killed (rc $rc, SIGKILL: the out-of-memory killer; $kind $id${last:+, its second attempt})" >> "$log"
+    fi
     if [ $rc -ne 0 ]; then
         rm -f "$dst"
-        [ "$kind" = single ] && $TS_PY tools/ops/native_checks_report.py result "$id" --log "$log" --rc "$rc" \
+        [ "$kind" = single ] && { [ -z "$killed" ] || [ -n "$last" ]; } \
+            && $TS_PY tools/ops/native_checks_report.py result "$id" --log "$log" --rc "$rc" \
             --seconds "$(( $(date +%s) - t0 ))" --out-dir "$TS_OUT/results"
     fi
-    echo "testsuite build $kind $id rc=$rc $(( $(date +%s) - t0 ))s $(awk -F': *' '/Maximum resident/ {printf "peak %d MB", $2/1024}' "$tm" 2> /dev/null)"
+    echo "testsuite build $kind $id rc=$rc $(( $(date +%s) - t0 ))s $(awk -F': *' '/Maximum resident/ {printf "peak %d MB", $2/1024}' "$tm" 2> /dev/null)${killed:+ killed for memory}"
 }
 export -f compile_unit
 

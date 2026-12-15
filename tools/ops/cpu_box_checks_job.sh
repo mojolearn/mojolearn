@@ -792,11 +792,14 @@ if [ "$DO_NATIVE" = 1 ]; then
                     [ -f "$RES/rc/$u" ] || NOTRUN_WHY+=("- native $u ($(wc -w < "$t" | tr -d ' ') checks): $(why_not_run "$u")")
                 done
                 [ ! -s "$RES/notrun/front-units" ] || NOTRUN_WHY+=("- $(cat "$RES/notrun/front-units")")
-                NOTRUN_WHY+=("- $m native checks have no result file or stopped on a full disk in total (native/REPORT.txt lists them)")
+                NOTRUN_WHY+=("- $m native checks have no result file or stopped on a full disk or for memory in total (native/REPORT.txt lists them)")
             fi
-            # the DISK rows (native_checks_report.py disk_full): named here, counted not run, never failed
+            # the DISK and OUT OF MEMORY rows (native_checks_report.py machine_stopped): named here, counted not run,
+            # never failed
             disk_note=$(grep -m 1 '^- DISK: ' "$RES/native/SUMMARY.md" 2> /dev/null)
             [ -z "$disk_note" ] || NOTRUN_WHY+=("$disk_note")
+            oom_note=$(grep -m 1 '^- OUT OF MEMORY: ' "$RES/native/SUMMARY.md" 2> /dev/null)
+            [ -z "$oom_note" ] || NOTRUN_WHY+=("$oom_note")
         fi
     else
         TOTAL=$(( TOTAL + planned )); NOTRUN=$(( NOTRUN + planned )); NT=$planned; NN=$planned
