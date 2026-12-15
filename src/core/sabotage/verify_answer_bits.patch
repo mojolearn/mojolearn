@@ -1,7 +1,7 @@
 diff --git a/core/verify_run.mojo b/core/verify_run.mojo
 --- a/core/verify_run.mojo
 +++ b/core/verify_run.mojo
-@@ -2173,7 +2173,7 @@ def _same_value(got: Float64, want: Float64, tol: Float64) -> Bool:
+@@ -2188,7 +2188,7 @@ def _same_value(got: Float64, want: Float64, tol: Float64) -> Bool:
      if isnan(want):
          return isnan(got)
      if tol == 0.0:
