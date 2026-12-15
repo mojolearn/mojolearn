@@ -31,7 +31,7 @@
         {"name": "_colid", "block": "FAMILY+10", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: PAR_BLOCK_FOREST + 1, as _offsets", "doc": "Each node's split feature (int32)."},
         {"name": "_quesval", "block": "FAMILY+11", "shape": "[m]", "dtype": "F32", "note": "lane rt4r2-trees: PAR_BLOCK_FOREST + 2, as _offsets", "doc": "Each node's split threshold (float32)."},
         {"name": "_left_child", "block": "FAMILY+12", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: PAR_BLOCK_FOREST + 3, as _offsets", "doc": "Each node's left child (int32; a leaf has none)."},
-        {"name": "_leaves", "block": "FAMILY+13", "shape": "[m,o]", "dtype": "F32", "note": "lane rt4r2-trees: PAR_BLOCK_FOREST + 4, as _offsets", "doc": "Each node's leaf values, nodes x outputs (float32)."},
+        {"name": "_leaves", "block": "FAMILY+13", "shape": "[m,o]", "dtype": "F32", "note": "lane rt4r2-trees: PAR_BLOCK_FOREST + 4, as _offsets. THE NODE COUNTS (2026-12-15): the copied forest may hold its estimator's training node counts (FM_BLOCK_NODE_COUNTS), but the PAR blocks export only these five model arrays (no answer of the holder reads the counts) and the held estimator is not hashed for this kind (core/member_digest.mojo _held_states: kinds 2 and 3 only), so this class's digest_ does not move with them", "doc": "Each node's leaf values, nodes x outputs (float32)."},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels (classifiers only)."}
       ]
     },
