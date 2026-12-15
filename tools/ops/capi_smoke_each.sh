@@ -16,11 +16,20 @@ bin="$PWD/build/capi/capi_smoke_mojolearn_core"
 # value is [A-Za-z0-9_]*, in file order, as the grep over the JSON took every "name": "X" of it
 names=$(awk -F'\t' '$1 ~ /^[FESV]$/ { for (i = 2; i < NF; i++) if ($i == "kname" && $(i + 1) ~ /^s[A-Za-z0-9_]*$/) print substr($(i + 1), 2) }' \
     src/capi/tests/conformance.cases)
+# (2026-12-15: the member cases' files under {case_dir} start from an empty directory each run, as in
+# tools/ops/capi_smoke.sh; a MOJOLEARN_CASE_DIR the caller gives is used as given)
+if [ -z "${MOJOLEARN_CASE_DIR:-}" ]; then
+    MOJOLEARN_CASE_DIR="$PWD/build/capi/case_scratch_each"
+    rm -rf "$MOJOLEARN_CASE_DIR"
+    mkdir -p "$MOJOLEARN_CASE_DIR"
+fi
+export MOJOLEARN_CASE_DIR
 one() {
     part="$1"; arg="${2:-}"; tag="${arg:-$part}"
     # (lane thin2-core: the smoke reads capi/tests/conformance.cases from this working directory, or $MOJOLEARN_CASES)
     # (w7-audit: MOJOLEARN_VERIFY_STRICT, the release run's word for the verify part, passed in as capi_smoke.sh does)
     env -i PATH=/usr/bin:/bin ${MOJOLEARN_CASES:+MOJOLEARN_CASES=$MOJOLEARN_CASES} \
+        MOJOLEARN_CASE_DIR="$MOJOLEARN_CASE_DIR" \
         ${MOJOLEARN_VERIFY_STRICT:+MOJOLEARN_VERIFY_STRICT=$MOJOLEARN_VERIFY_STRICT} "$bin" $part $arg > "$out/$tag.log" 2>&1
     rc=$?
     printf '%s\t%s\t%s\n' "$tag" "$rc" "$(grep -c FAIL "$out/$tag.log")" >> "$out/_rc.tsv"

@@ -32,8 +32,8 @@ prior); the smoothed states and covariances are returned transposed to statsmode
 from statespace.arith import SP, sadd, ssub, smul, sdiv, slog, sexp, sload, is_missing, tdot, tree_sum
 from statespace.mat import mirror_lower, copy_words, gj_inverse, mat_mul
 from statespace.request import (
-    ss_status, SS_ST_UC_FAILED, SS_UC_TREND, SS_UC_STOCH_LEVEL, SS_UC_STOCH_TREND, SS_UC_STOCH_SEASONAL,
-    SS_UC_IRREGULAR,
+    ss_status, SS_ST_UC_FAILED, SS_UC_LEVEL, SS_UC_TREND, SS_UC_STOCH_LEVEL, SS_UC_STOCH_TREND,
+    SS_UC_STOCH_SEASONAL, SS_UC_IRREGULAR,
 )
 from statespace.kalman import (
     wmat, wvec, kf_predict, kf_update, kf_filter_one, kf_smooth_one, W_PP, W_PF, W_KT, W_A, W_LP, W_D, W_E, W_G,
@@ -265,6 +265,9 @@ def uc_fit_one[W: Int](
     iterations, converged), the smoothed states (n, nt) to out_mean and covariances (n, n, nt) to out_cov, through
     the scratch smean (nt, n), scov (nt, n, n), pm, pc and the terms row llt. Returns 0, or the status word
     (SS_ST_UC_FAILED when no variances give a likelihood; the smoother's refusal)."""
+    if (flags & SS_UC_LEVEL) == 0:
+        # (2026-12-15) statsmodels' default model, the irregular component alone: one flag test per series fit
+        return _uc_irregular_one[W](b, nt, n, nb, x, smean, scov, pm, pc, llt, out_mean, out_cov, extra, ws)
     var k = uc_params(flags, period)
     var y = x + b * nt
     var lt = llt + b * nt
@@ -427,4 +430,58 @@ def uc_fit_one[W: Int](
             om[i * nt + t] = sm[t * n + i]
             for j in range(n):
                 oc[(i * n + j) * nt + t] = sc[(t * n + i) * n + j]
+    return Int32(0)
+
+
+@always_inline
+def _uc_irregular_one[W: Int](
+    b: Int, nt: Int, n: Int, nb: Int, x: SP, smean: SP, scov: SP, pm: SP, pc: SP, llt: SP, out_mean: SP,
+    out_cov: SP, extra: SP, ws: SP,
+) -> Int32:
+    """THE IRREGULAR-ONLY MODEL, y_t = e_t, e ~ N(0, s2_irregular): statsmodels' UnobservedComponents at its defaults
+    (level, trend, seasonal off: "Specified model does not contain a stochastic element; irregular component added"),
+    with its one state that does nothing (design 0, transition 0, no noise: "we can still estimate the model with just
+    the irregular component, just need to have one state that does nothing"). Its likelihood needs no filter and its
+    maximum is closed: s2 = the mean of y_t^2 over the observed steps (the point statsmodels' optimizer converges to);
+    llf the sum of the observed steps' Gaussian terms, as a fixed tree; no burn (the state is never observed). The
+    smoothed state is closed too (below). smean, scov, pm, pc are not used. Returns 0, or SS_ST_UC_FAILED when no step
+    is observed or every observation is 0 (no positive variance)."""
+    var y = x + b * nt
+    var lt = llt + b * nt
+    var m = 0
+    for t in range(nt):  # the observed steps' squares, then one tree sum (serial by nature: a compaction)
+        if not is_missing(y[t]):
+            var z = sload(y, t)
+            lt[m] = smul(z, z)
+            m += 1
+    if m == 0:
+        return ss_status(SS_ST_UC_FAILED, 0)
+    var s2 = sdiv(tree_sum(lt, m), Float32(m))
+    if not (s2 > Float32(0.0)):
+        return ss_status(SS_ST_UC_FAILED, 0)
+    var log2pis2 = slog(smul(Float32(6.283185307179586), s2))
+    for t in range(nt):  # each step's Gaussian term (0 for a missing one)
+        lt[t] = Float32(0.0)
+        if not is_missing(y[t]):
+            var z = sload(y, t)
+            lt[t] = smul(Float32(-0.5), sadd(log2pis2, sdiv(smul(z, z), s2)))
+    var llf = tree_sum(lt, nt)
+    var used = Float32(m)
+    var ex = extra + b * (1 + UC_EXTRA)
+    ex[0] = s2
+    ex[1] = llf
+    ex[2] = sadd(smul(Float32(-2.0), llf), Float32(2.0))
+    ex[3] = sadd(smul(Float32(-2.0), llf), slog(used))
+    ex[4] = used
+    ex[5] = Float32(0.0)
+    ex[6] = Float32(1.0)
+    # the smoothed state that does nothing (n = 1): never observed and not carried forward (transition 0, no noise),
+    # so its smoothed mean is its prior mean 0 at every step, its covariance the approximate diffuse prior's 1e6 at the
+    # first step (statsmodels' initial_variance) and 0 after it (0 * P * 0 + 0). Written as such: the RTS smoother
+    # would divide by that zero predicted covariance
+    var om = out_mean + b * n * nt
+    var oc = out_cov + b * n * n * nt
+    for t in range(nt):  # the smoothed state's steps (one state)
+        om[t] = Float32(0.0)
+        oc[t] = UC_DIFFUSE if t == 0 else Float32(0.0)
     return Int32(0)

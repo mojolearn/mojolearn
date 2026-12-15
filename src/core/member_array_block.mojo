@@ -432,7 +432,7 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
             if slot < 0:
                 raise Error("TypeError: " + what + "() takes " + String(fixed) + " arrays but "
                     + (String(n) if keys == 0 else String(positional)) + " were given")
-            if slot < fixed and given_at[slot] >= 0:
+            if slot < fixed and given_at[slot] >= 0 and not declared[slot].variadic:
                 raise Error("TypeError: " + what + "() got multiple values for array '" + declared[slot].name + "'")
         else:
             var name = _key_text(key_words[i])
@@ -453,34 +453,49 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
                 if method.arrays_unknown_text.byte_length() > 0:
                     raise Error(method.arrays_unknown_text.replace("{name}", name))
                 raise Error("TypeError: " + what + "() got an unexpected array '" + name + "'")
-            if slot < fixed and given_at[slot] >= 0:
+            if slot < fixed and given_at[slot] >= 0 and not declared[slot].variadic:
                 raise Error("TypeError: " + what + "() got multiple values for array '" + name + "'")
-        if slot < fixed:
+        if slot < fixed and given_at[slot] < 0:
             given_at[slot] = i
         slot_of[i] = slot if item < 0 else fixed + 1 + item
     for j in range(fixed):  # small-loop(the method's declared arrays)
         var at = given_at[j]
         var absent = at < 0 or MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)[at] == 0
-        if absent and not declared[j].optional:
+        if absent and not declared[j].optional and not declared[j].variadic:
             raise Error("TypeError: " + what + "() missing 1 required positional argument: '" + declared[j].name + "'")
     # the block in the declared order: the fixed arrays, then the variadic ones in the caller's order, then each block
-    # keyword's entries in the method's block-keyword order (lane rt3: the member reads its block in that order)
+    # keyword's entries in the method's block-keyword order (lane rt3: the member reads its block in that order).
+    # 2026-12-15 (job 0008, SGD.step_accumulated: "got multiple values for array 'params'"): a declared array that is
+    # variadic but not the last (step_accumulated's params before its microbatch_grads, both lists in the schema)
+    # takes every entry named so, in the caller's order, at its own place, as the positional block lays them (the
+    # member reads params then grads by count); none given, none laid. `spec_at` is each laid entry's declared array.
+    # Only this general reading pays it: one bool read per named entry, one pass over the entries per such array
     var order = List[Int]()
+    var spec_at = List[Int]()
     for j in range(fixed):  # small-loop(the method's declared arrays)
-        order.append(given_at[j])
+        if declared[j].variadic:
+            for i in range(n):  # small-loop(the arrays of one call)
+                if slot_of[i] == j:
+                    order.append(i)
+                    spec_at.append(j)
+        else:
+            order.append(given_at[j])
+            spec_at.append(j)
     for i in range(n):  # small-loop(the arrays of one call)
         if slot_of[i] == fixed and variadic:
             order.append(i)
+            spec_at.append(fixed)
     for b in range(len(method.block_items)):  # small-loop(the method's block keywords: one to three)
         for i in range(n):  # small-loop(the arrays of one call)
             if slot_of[i] == fixed + 1 + b:
                 order.append(i)
+                spec_at.append(fixed)
     var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
     var shape_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)
     var same = keys == 0 and len(order) == n
     for p in range(len(order)):  # small-loop(the arrays of one call)
         var i = order[p]
-        ref spec = declared[p if p < fixed else fixed]
+        ref spec = declared[spec_at[p]]
         if i < 0:
             block.ptrs.append(0)  # an absent optional array
             block.ranks.append(0)

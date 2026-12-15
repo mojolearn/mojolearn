@@ -9,7 +9,7 @@
  * Each M record of capi/tests/conformance.cases is ONE CASE: make the case's estimator by name (its construct values),
  * then each call in order, each a fixed form (op): method, attribute, save, load, make, clone, set_params, digest.
  * A call's inputs are literal (the record's values and arrays) or named earlier results ("$k": a state; "$k.field":
- * an output). After the call, the refusal that applies on this library's column (exact text, prefix, substring, a
+ * an output; "$k.*": every field of that answer, each an array under its own name: the case word every_field). After the call, the refusal that applies on this library's column (exact text, prefix, substring, a
  * text lacking a substring, or any) or else every expectation that applies (values within tolerance + rtol * |want|, 0 the same bits; abs; text;
  * contains / not_contains; dtype; shape; same_as / differs_from another output; finite; range; rows_sum; monotone;
  * in_set). There is NO per-case code: the language runners (C++, Rust, Go, Julia, R, MATLAB, Lean, Mojo, Python) each
@@ -230,7 +230,10 @@ static int64_t mc_dtype_code(const char *word) {
         {"F32", MOJOLEARN_DTYPE_F32}, {"F64", MOJOLEARN_DTYPE_F64}, {"I32", MOJOLEARN_DTYPE_I32},
         {"I64", MOJOLEARN_DTYPE_I64}, {"U8", MOJOLEARN_DTYPE_U8}, {"BF16", MOJOLEARN_DTYPE_BF16},
         {"U32", MOJOLEARN_DTYPE_U32}, {"I8", MOJOLEARN_DTYPE_I8}, {"C64", MOJOLEARN_DTYPE_C64},
-        {"C128", MOJOLEARN_DTYPE_C128}, {"TEXT", MOJOLEARN_DTYPE_TEXT}, {"BOOL", MOJOLEARN_DTYPE_BOOL}};
+        {"C128", MOJOLEARN_DTYPE_C128}, {"TEXT", MOJOLEARN_DTYPE_TEXT}, {"BOOL", MOJOLEARN_DTYPE_BOOL},
+        /* 2026-12-15: every word of DTYPES (models.safetensors.widen_f16's F16 input was "a dtype this runner does not
+           know"): F16 written from its values as half bits (cr_f16_bits), DATETIME_NS as int64 words */
+        {"F16", MOJOLEARN_DTYPE_F16}, {"DATETIME_NS", MOJOLEARN_DTYPE_DATETIME_NS}};
     for (size_t k = 0; word && k < sizeof table / sizeof table[0]; k++)
         if (!strcmp(word, table[k].word)) return table[k].code;
     return -1;
@@ -724,15 +727,16 @@ static int mc_values_h(mc_case *c, int64_t list, cr_values *v, const int64_t *co
     return 0;
 }
 
-/* element i of a buffer of `dtype` written from d (a float dtype) or w (an integer dtype; BF16 its bits); a complex
-   dtype's part i */
+/* element i of a buffer of `dtype` written from d (a float dtype; F16 its value as half bits) or w (an integer dtype;
+   BF16 its bits); a complex dtype's part i */
 static void mc_store(unsigned char *b, int64_t dtype, int64_t i, double d, int64_t w) {
     switch (dtype) {
     case MOJOLEARN_DTYPE_F32: case MOJOLEARN_DTYPE_C64: { float v = (float)d; memcpy(b + 4 * i, &v, 4); break; }
     case MOJOLEARN_DTYPE_F64: case MOJOLEARN_DTYPE_C128: memcpy(b + 8 * i, &d, 8); break;
+    case MOJOLEARN_DTYPE_F16: { uint16_t v = cr_f16_bits(d); memcpy(b + 2 * i, &v, 2); break; }
     case MOJOLEARN_DTYPE_I32: { int32_t v = (int32_t)w; memcpy(b + 4 * i, &v, 4); break; }
     case MOJOLEARN_DTYPE_U32: { uint32_t v = (uint32_t)w; memcpy(b + 4 * i, &v, 4); break; }
-    case MOJOLEARN_DTYPE_I64: memcpy(b + 8 * i, &w, 8); break;
+    case MOJOLEARN_DTYPE_I64: case MOJOLEARN_DTYPE_DATETIME_NS: memcpy(b + 8 * i, &w, 8); break;
     case MOJOLEARN_DTYPE_BF16: { uint16_t v = (uint16_t)w; memcpy(b + 2 * i, &v, 2); break; }
     case MOJOLEARN_DTYPE_I8: b[i] = (unsigned char)(int8_t)w; break;
     default: b[i] = (unsigned char)w; break; /* U8, BOOL */
@@ -774,7 +778,7 @@ static int mc_bits_bytes(mc_case *c, int64_t list, int64_t size, int64_t n, unsi
 static int mc_fill_bytes(mc_case *c, int64_t fill, int64_t dtype, int64_t n, unsigned char *b) {
     const cr_record *r = c->r;
     const char *rule = cr_str(r, cr_get(r, fill, "rule"));
-    int real = dtype == MOJOLEARN_DTYPE_F32 || dtype == MOJOLEARN_DTYPE_F64;
+    int real = dtype == MOJOLEARN_DTYPE_F32 || dtype == MOJOLEARN_DTYPE_F64 || dtype == MOJOLEARN_DTYPE_F16;
     double start = cr_number(r, cr_get(r, fill, "start")), step = cr_number(r, cr_get(r, fill, "step"));
     double stop = cr_number(r, cr_get(r, fill, "stop")), lo = cr_number(r, cr_get(r, fill, "lo"));
     double hi = cr_number(r, cr_get(r, fill, "hi"));
@@ -827,8 +831,6 @@ typedef struct {
     int64_t dtype, rank, shape[8], count;
 } mc_array;
 
-#define MC_ARRAYS 16
-
 /* a sparse array (conformance_cases.py `_sparse`) as the C library's descriptor: mojolearn_sparse's twelve words,
    then (MOJOLEARN_SPARSE_COUNTED) the three counts the case states, deliberately short ones included so a case tests
    the library's refusal (the generator keeps every count within its part). Laid exactly as the case gives it: the
@@ -879,15 +881,129 @@ static const void *mc_sparse_of(mc_case *c, int64_t s, const char *key, int64_t 
     return m;
 }
 
-/* the record's arrays (normalized: key, to, dtype, shape, data, ref); -1 on a problem (printed) */
-static int mc_arrays(mc_case *c, int64_t list, mc_array *out, int64_t *n_out) {
+/* room for `more` arrays after the n in *out (capacity *cap): a larger array kept by the case, the n copied over (the
+   old one stays kept until the case's end; no array is read through it after) */
+static void mc_arrays_room(mc_case *c, mc_array **out, int64_t n, int64_t *cap, int64_t more) {
+    if (n + more <= *cap) return;
+    int64_t grown = n + more;
+    mc_array *bigger = (mc_array *)mc_kept(&c->keep, cr_alloc((size_t)grown, sizeof(mc_array)));
+    if (n > 0) memcpy(bigger, *out, (size_t)n * sizeof(mc_array));
+    *out = bigger;
+    *cap = grown;
+}
+
+/* the case word every_field: is `ref` "$k.*" (every field of $k's answer)? */
+static int mc_every_field_ref(const char *ref) {
+    size_t n = ref ? strlen(ref) : 0;
+    return n > 3 && ref[0] == '$' && ref[n - 2] == '.' && ref[n - 1] == '*';
+}
+
+/* the earlier answer "$k" of an every_field ref "$k.*" (printed and NULL when it is no RESULT a call kept) */
+static const mc_slot *mc_every_field_slot(mc_case *c, const char *ref) {
+    char head[128];
+    size_t n = strlen(ref) - 2;
+    if (n >= sizeof head) n = sizeof head - 1;
+    memcpy(head, ref, n);
+    head[n] = 0;
+    const mc_slot *s = mc_slot_named(c, head);
+    if (s == NULL || s->kind != MC_RESULT || s->result == 0) {
+        mc_fail(c, "%s: %s kept no answer of named fields (refused, never made, or no RESULT)", ref, head);
+        return NULL;
+    }
+    return s;
+}
+
+/* field `i` of the RESULT `result` by its public name (mojolearn_result_name: '@' form words are not among them) into
+   f, its name kept by the case in *name; 0, or -1 printed */
+static int mc_result_field_at(mc_case *c, int64_t result, int64_t i, const char **name, mc_field *f) {
+    int64_t length = 0;
+    memset(f, 0, sizeof *f);
+    if (mojolearn_result_name(result, i, NULL, 0, &length) != 0 || length < 0) {
+        mc_fail(c, "field %lld of an answer: no name (%s)", (long long)i, last_error());
+        return -1;
+    }
+    char *kept = (char *)mc_kept(&c->keep, cr_alloc((size_t)length + 1, 1));
+    if (mojolearn_result_name(result, i, kept, length + 1, &length) != 0) {
+        mc_fail(c, "field %lld of an answer: no name (%s)", (long long)i, last_error());
+        return -1;
+    }
+    *name = kept;
+    if (mc_result_field(result, kept, f) != 0) {
+        mc_fail(c, "field %s of an answer could not be read: %s", kept, last_error());
+        mc_field_free(f);
+        return -1;
+    }
+    return 0;
+}
+
+/* the case word every_field in an array list ({"key": K, "ref": "$k.*"}, as the verify's field "*",
+   core/verify_run.mojo `_resolved_arrays`): every numeric field of $k's answer, in order, one block array each under
+   its own name ("<K><name>" when K ends with "."), in its own dtype and shape, its bytes kept by the case. A TEXT field
+   (a state_dict's list of names) and a None field are no array a load reads: left out. Appended to *out (n, cap); -1
+   printed */
+static int mc_every_field_arrays(mc_case *c, int64_t e, const char *ref, mc_array **out, int64_t *n, int64_t *cap) {
     const cr_record *r = c->r;
-    int64_t n = 0;
-    for (int64_t e = cr_first(r, list); e >= 0; e = cr_after(r, list, e)) {
-        if (n == MC_ARRAYS) {
-            mc_fail(c, "more than %d arrays in one call", MC_ARRAYS);
-            return -1;
+    const mc_slot *s = mc_every_field_slot(c, ref);
+    if (s == NULL) return -1;
+    int64_t count = 0;
+    if (mojolearn_result_count(s->result, &count) != 0 || count < 0) {
+        mc_fail(c, "%s: its fields could not be counted: %s", ref, last_error());
+        return -1;
+    }
+    mc_arrays_room(c, out, *n, cap, count);
+    const char *key = cr_str(r, cr_get(r, e, "key"));
+    size_t prefix = key && *key && key[strlen(key) - 1] == '.' ? strlen(key) : 0;
+    for (int64_t i = 0; i < count; i++) {  /* the earlier answer's fields: a state_dict's tensors */
+        const char *name = NULL;
+        mc_field f;
+        if (mc_result_field_at(c, s->result, i, &name, &f) != 0) return -1;
+        if (f.dtype == MOJOLEARN_DTYPE_TEXT || f.dtype == MOJOLEARN_DTYPE_NONE || f.raw == NULL) {
+            mc_field_free(&f);
+            continue;
         }
+        mc_array *a = &(*out)[(*n)++];
+        memset(a, 0, sizeof *a);
+        if (prefix) {
+            char *joined = (char *)mc_kept(&c->keep, cr_alloc(prefix + strlen(name) + 1, 1));
+            memcpy(joined, key, prefix);
+            strcpy(joined + prefix, name);
+            a->key = joined;
+        } else {
+            a->key = name;
+        }
+        a->to = "block";
+        a->dtype = f.dtype;
+        a->rank = f.rank;
+        memcpy(a->shape, f.shape, sizeof a->shape);
+        a->count = f.raw_bytes / (mc_element_bytes(f.dtype) ? mc_element_bytes(f.dtype) : 1);
+        a->data = mc_kept(&c->keep, f.raw);
+        f.raw = NULL;
+        mc_field_free(&f);
+    }
+    return 0;
+}
+
+/* the record's arrays (normalized: key, to, dtype, shape, data, ref) into *out_p, an array kept by the case and sized
+   from the record (2026-12-15: no fixed count: fn__neuralops__mpnn passes 17; an every_field ref adds one array per
+   field of the answer it names); -1 on a problem (printed) */
+static int mc_arrays(mc_case *c, int64_t list, mc_array **out_p, int64_t *n_out) {
+    const cr_record *r = c->r;
+    int64_t n = 0, cap = cr_len(r, list);
+    mc_array *out = (mc_array *)mc_kept(&c->keep, cr_alloc((size_t)(cap > 0 ? cap : 1), sizeof(mc_array)));
+    if (cap < 1) cap = 1;
+    *out_p = out;
+    *n_out = 0;
+    for (int64_t e = cr_first(r, list); e >= 0; e = cr_after(r, list, e)) {
+        const char *every = cr_str(r, cr_get(r, e, "ref"));
+        if (mc_every_field_ref(every)) {
+            if (mc_every_field_arrays(c, e, every, &out, &n, &cap) != 0) return -1;
+            /* (the entries after it: room for each of the record's own arrays still to come) */
+            mc_arrays_room(c, &out, n, &cap, cr_len(r, list));
+            *out_p = out;
+            continue;
+        }
+        mc_arrays_room(c, &out, n, &cap, 1);
+        *out_p = out;
         mc_array *a = &out[n++];
         memset(a, 0, sizeof *a);
         a->key = cr_str(r, cr_get(r, e, "key"));
@@ -1162,10 +1278,10 @@ static int64_t mc_method(mc_case *c, const mc_slot *on, const char *method, int6
     const cr_record *r = c->r;
     cr_values v;
     const int64_t *const *handles = NULL;
-    mc_array arrays[MC_ARRAYS];
+    mc_array *arrays = NULL;
     int64_t n_arrays = 0;
     if (mc_values_h(c, cr_get(r, call, "values"), &v, &handles) != 0 ||
-        mc_arrays(c, cr_get(r, call, "arrays"), arrays, &n_arrays) != 0)
+        mc_arrays(c, cr_get(r, call, "arrays"), &arrays, &n_arrays) != 0)
         return MC_BROKEN;
     int64_t op = -1, fit_output = 0, query = -1;
     int64_t rc = mojolearn_estimator_method(on->cls ? on->cls : "", method, 0, NULL, 0, NULL, &op, &fit_output, NULL, NULL, NULL, NULL,
@@ -1174,10 +1290,13 @@ static int64_t mc_method(mc_case *c, const mc_slot *on, const char *method, int6
     const void *x = NULL, *y = NULL, *w = NULL;
     int64_t xr = 0, xc = 0, xt = MOJOLEARN_DTYPE_F32, yr = 0, yc = 0, yt = MOJOLEARN_DTYPE_F32, wl = 0,
             wt = MOJOLEARN_DTYPE_F32, steps = 0;
-    const char *bkeys[MC_ARRAYS];
-    const void *bdata[MC_ARRAYS];
-    int64_t branks[MC_ARRAYS], bdtypes[MC_ARRAYS];
-    const int64_t *bshapes[MC_ARRAYS];
+    /* the block's columns, as many as the call's arrays (kept by the case) */
+    size_t room = (size_t)(n_arrays > 0 ? n_arrays : 1);
+    const char **bkeys = (const char **)mc_kept(&c->keep, cr_alloc(room, sizeof(char *)));
+    const void **bdata = (const void **)mc_kept(&c->keep, cr_alloc(room, sizeof(void *)));
+    int64_t *branks = (int64_t *)mc_kept(&c->keep, cr_alloc(room, sizeof(int64_t)));
+    int64_t *bdtypes = (int64_t *)mc_kept(&c->keep, cr_alloc(room, sizeof(int64_t)));
+    const int64_t **bshapes = (const int64_t **)mc_kept(&c->keep, cr_alloc(room, sizeof(int64_t *)));
     int64_t nb = 0;
     for (int64_t k = 0; k < n_arrays; k++) {
         mc_array *a = &arrays[k];
@@ -1287,18 +1406,22 @@ static int64_t mc_function(mc_case *c, const char *path, int64_t call, mc_slot *
     const cr_record *r = c->r;
     cr_values v;
     const int64_t *const *handles = NULL;
-    mc_array arrays[MC_ARRAYS];
+    mc_array *arrays = NULL;
     int64_t n_arrays = 0, function = -1;
     out->kind = MC_RESULT;
     if (mc_values_h(c, cr_get(r, call, "values"), &v, &handles) != 0 ||
-        mc_arrays(c, cr_get(r, call, "arrays"), arrays, &n_arrays) != 0)
+        mc_arrays(c, cr_get(r, call, "arrays"), &arrays, &n_arrays) != 0)
         return MC_BROKEN;
     int64_t rc = mojolearn_function_find(path ? path : "", &function);
     if (rc != 0) return rc; /* an unknown function: the call's refusal */
-    const char *keys[MC_ARRAYS];
-    const void *data[MC_ARRAYS];
-    int64_t ranks[MC_ARRAYS], dtypes[MC_ARRAYS];
-    const int64_t *shapes[MC_ARRAYS];
+    /* the block's columns, as many as the call's arrays (kept by the case; 2026-12-15: no fixed count, the message
+       passing functions take 17) */
+    size_t room = (size_t)(n_arrays > 0 ? n_arrays : 1);
+    const char **keys = (const char **)mc_kept(&c->keep, cr_alloc(room, sizeof(char *)));
+    const void **data = (const void **)mc_kept(&c->keep, cr_alloc(room, sizeof(void *)));
+    int64_t *ranks = (int64_t *)mc_kept(&c->keep, cr_alloc(room, sizeof(int64_t)));
+    int64_t *dtypes = (int64_t *)mc_kept(&c->keep, cr_alloc(room, sizeof(int64_t)));
+    const int64_t **shapes = (const int64_t **)mc_kept(&c->keep, cr_alloc(room, sizeof(int64_t *)));
     for (int64_t k = 0; k < n_arrays; k++) {
         keys[k] = arrays[k].key;
         data[k] = arrays[k].data;
@@ -1306,20 +1429,29 @@ static int64_t mc_function(mc_case *c, const char *path, int64_t call, mc_slot *
         shapes[k] = arrays[k].shape;
         dtypes[k] = arrays[k].dtype;
     }
-    double values[64] = {0};
+    /* the scalar outputs' values buffer: one double per output the function declares (at least 64, the size every
+       other caller passes), so no scalar output is cut off */
+    int64_t n_outputs = 0, scalars = 0;
+    if (mojolearn_function_describe(function, NULL, NULL, &n_outputs, NULL, NULL, NULL) != 0) n_outputs = 0;
+    int64_t n_values = n_outputs > 64 ? n_outputs : 64;
+    double *values = (double *)mc_kept(&c->keep, cr_alloc((size_t)n_values, sizeof(double)));
     rc = mojolearn_function_call(function, v.n, v.n ? v.keys : NULL, v.kinds, v.numbers, v.integers, v.texts, v.tuples,
                                  handles, n_arrays, n_arrays ? keys : NULL, n_arrays ? data : NULL, ranks, shapes, dtypes,
-                                 0, NULL, NULL, NULL, NULL, values, 64, &out->result);
+                                 0, NULL, NULL, NULL, NULL, values, n_values, &out->result);
     if (rc != 0) return rc;
     out->function_plus1 = function + 1; /* (the `absent` check reads the core's mark of each visible output) */
-    int64_t n_outputs = 0, scalars = 0;
-    if (mojolearn_function_describe(function, NULL, NULL, &n_outputs, NULL, NULL, NULL) != 0) return 0;
-    for (int64_t i = 0; i < n_outputs && out->n_fields < MC_FIELDS_MAX; i++) {
+    for (int64_t i = 0; i < n_outputs; i++) {
         char name[256];
         int64_t length = 0, kind = -1, dtype = -1, rank = -1;
         if (mojolearn_function_output(function, i, name, (int64_t)sizeof name, &length, &kind, &dtype, &rank) != 0)
             continue;
-        if (kind != MOJOLEARN_OUTPUT_KIND_SCALAR || scalars >= 64) continue;
+        if (kind != MOJOLEARN_OUTPUT_KIND_SCALAR) continue;
+        if (out->n_fields == MC_FIELDS_MAX || scalars >= n_values) {
+            /* (never a silent cut: a function with more scalar outputs than a slot holds fails the case in words) */
+            mc_fail(c, "%s answers more than %d scalar outputs, more than a case slot holds", path ? path : "?",
+                    MC_FIELDS_MAX);
+            break;
+        }
         char *kept = (char *)mc_kept(&c->keep, cr_alloc(strlen(name) + 1, 1));
         strcpy(kept, name);
         out->field_names[out->n_fields] = kept;
@@ -1662,11 +1794,57 @@ static void mc_marked_absent(mc_case *c, const mc_slot *s, const char *of, const
                 what, (long long)visible);
 }
 
+/* the case word every_field in an expectation ({"of": "*", "same_as": "$k.*"}: a round trip): the call's answer and
+   $k's hold the same public field names, and each field of the call's answer the same dtype, rank, extents and
+   stored bytes as $k's field of that name. A comparison of what the library returned, field by field; nothing
+   computed */
+static void mc_expect_every_field(mc_case *c, const mc_slot *s, const char *ref) {
+    const mc_slot *o = mc_every_field_slot(c, ref);
+    if (o == NULL) return;
+    if (s->kind != MC_RESULT || s->result == 0) {
+        mc_fail(c, "every field: the call kept no answer of named fields to compare with %s", ref);
+        return;
+    }
+    int64_t mine = 0, theirs = 0;
+    if (mojolearn_result_count(s->result, &mine) != 0 || mojolearn_result_count(o->result, &theirs) != 0) {
+        mc_fail(c, "every field: the fields could not be counted: %s", last_error());
+        return;
+    }
+    if (mine != theirs) mc_fail(c, "every field: the answer holds %lld fields, %s holds %lld", (long long)mine, ref,
+                                (long long)theirs);
+    for (int64_t i = 0; i < mine; i++) {  /* the answer's fields: a state_dict's tensors */
+        const char *name = NULL;
+        mc_field f, g;
+        if (mc_result_field_at(c, s->result, i, &name, &f) != 0) return;
+        memset(&g, 0, sizeof g);
+        if (mc_result_field(o->result, name, &g) != 0) {
+            mc_fail(c, "every field: %s holds no field %s", ref, name);
+        } else if (f.dtype != g.dtype || f.rank != g.rank || memcmp(f.shape, g.shape, sizeof f.shape) != 0) {
+            mc_fail(c, "every field: %s is dtype %lld rank %lld, %s's dtype %lld rank %lld (or other extents)", name,
+                    (long long)f.dtype, (long long)f.rank, ref, (long long)g.dtype, (long long)g.rank);
+        } else if (f.raw_bytes != g.raw_bytes || f.text_bytes != g.text_bytes ||
+                   (f.raw_bytes > 0 && memcmp(f.raw, g.raw, (size_t)f.raw_bytes) != 0) ||
+                   (f.text_bytes > 0 && memcmp(f.text, g.text, (size_t)f.text_bytes) != 0)) {
+            mc_fail(c, "every field: %s differs from %s's (not the same bits)", name, ref);
+        }
+        mc_field_free(&f);
+        mc_field_free(&g);
+    }
+}
+
 /* one expectation `x` of the call's output (slot s) */
 static void mc_expect(mc_case *c, const mc_slot *s, int64_t x) {
     const cr_record *r = c->r;
     if (mc_column_matches(cr_str(r, cr_get(r, x, "column"))) != 1) return;
     const char *of = cr_str(r, cr_get(r, x, "of"));
+    if (of != NULL && !strcmp(of, "*")) {
+        const char *ref = cr_str(r, cr_get(r, x, "same_as"));
+        if (!mc_every_field_ref(ref))
+            mc_fail(c, "an expectation of \"*\" names its other side as \"$k.*\" (same_as)");
+        else
+            mc_expect_every_field(c, s, ref);
+        return;
+    }
     double tol = cr_number(r, cr_get(r, x, "tolerance")), rtol = cr_number(r, cr_get(r, x, "rtol"));
     int absolute = cr_kind(r, cr_get(r, x, "abs")) == 't';
     const char *what = of && *of ? of : "its output";
@@ -2231,7 +2409,10 @@ static int mc_word_known(const char *word) {
         /* generic input and output forms (mc_sparse_of, mc_value_tree, the dsts block of mc_method) */
         "sparse", "tree", "dsts",
         /* an output answered at all: mc_expect's read of the field by name is the whole check */
-        "answered"};
+        "answered",
+        /* every field of an earlier answer: as a call's named arrays (mc_every_field_arrays), and a round trip's
+           comparison (mc_expect_every_field) */
+        "every_field"};
     for (size_t k = 0; word && k < sizeof known / sizeof known[0]; k++)
         if (!strcmp(word, known[k])) return 1;
     return 0;

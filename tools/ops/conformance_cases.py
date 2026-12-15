@@ -331,7 +331,17 @@ V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "
             "sparse", "tree", "dsts",
             # an expectation that the call answers the output at all (no dtype or rank to state: an output whose dtype
             # or rank the call decides); member_cases_run.h's read of the field is the whole check
-            "answered")
+            "answered",
+            # EVERY FIELD OF AN EARLIER ANSWER (Andrew, 2026-12-15; the verify form's field "*", core/verify_run.mojo
+            # `_resolved_arrays`): an array {"key": K, "ref": "$k.*"} is every numeric field of $k's RESULT (TEXT fields
+            # and the "@" form words left out), in order, each one block array under its own name ("<K><name>" when K
+            # ends with "."), in its own dtype and shape; an expectation {"of": "*", "same_as": "$k.*"} holds when the
+            # call's answer and $k's hold the same field names and each field the same bits (a round trip: what was got
+            # is what is set and got again)
+            "every_field")
+#: the field word of EVERY_FIELD ("$k.*")
+EVERY_FIELD = "*"
+EVERY_FIELD_RE = re.compile(r"^(\$[A-Za-z0-9_]+)\.\*$")
 #: a sparse array's layout words (capi/mojolearn_core.h MOJOLEARN_SPARSE_CSR / _CSC / _COO)
 SPARSE_LAYOUTS = {"csr": 1, "csc": 2, "coo": 3}
 SPARSE_KEYS = {"layout", "rows", "cols", "nnz", "indptr", "indices", "data", "counts", "canonical"}
@@ -814,7 +824,8 @@ def _fill(case, rule, dtype, count, key, call):
         if not _is_int(rule["seed"]) or not 1 <= rule["seed"] < LCG_M:
             case.fail("array %s's lcg seed is an integer in 1 .. %d" % (key, LCG_M - 1), call)
         n["seed"] = rule["seed"]
-        if dtype not in ("F32", "F64") and not (_is_int(rule["lo"]) and _is_int(rule["hi"]) and rule["lo"] <= rule["hi"]):
+        # (F16 is real as F32 / F64: member_cases_run.h `mc_fill_bytes` writes its values as half bits)
+        if dtype not in ("F32", "F64", "F16") and not (_is_int(rule["lo"]) and _is_int(rule["hi"]) and rule["lo"] <= rule["hi"]):
             case.fail("array %s's lcg of an integer dtype has integer lo <= hi" % key, call)
     if "values" in rule:
         if not isinstance(rule["values"], list) or not rule["values"] or not all(
@@ -930,6 +941,18 @@ def _arrays(case, items, method, call, lenient=False, function=None):
         key = a.get("key")
         if not isinstance(key, str):
             case.fail("an array has a key", call)
+        every = EVERY_FIELD_RE.match(a["ref"]) if isinstance(a.get("ref"), str) else None
+        if every is not None:
+            # (EVERY_FIELD: every field of an earlier answer, each under its own name, into the block of a method whose
+            # arrays the caller names (a state_dict-like load); never X / y / sample_weight, never reshaped; a function's
+            # arrays are named by the function, so never there)
+            if set(a) - {"key", "ref"} or every.group(1) not in case.outputs or function is not None or (
+                    method is not None and not lenient and not (method.get("arrays_named") or method.get("named"))):
+                case.fail("array %s's ref \"$k.*\" (every field of $k, $k an earlier call's as) is {key, ref}, given to "
+                          "a method whose arrays the caller names" % key, call)
+            case.words.add("every_field")
+            out.append({"key": key, "to": "block", "dtype": "", "shape": [], "data": [], "ref": a["ref"]})
+            continue
         if function is not None:
             to = "block"
             # (an item of an ARRAY LIST is keyed "<list>.<name or i>": function_smoke.c passes it so)
@@ -985,7 +1008,7 @@ def _arrays(case, items, method, call, lenient=False, function=None):
             count = DTYPE_PARTS.get(dtype, 1)
             for e in shape:
                 count *= e
-            n = {"key": key, "to": to, "dtype": dtype, "shape": shape, "data": [], "ref": ""}
+            n = {"key": key, "to": to, "dtype": dtype, "shape": _descriptor_shape(to, shape), "data": [], "ref": ""}
             if "bits" in a:
                 n["bits"] = _bits_words(case, a["bits"], DTYPE_BYTES[dtype], "array " + key, call)
                 if len(n["bits"]) != count:
@@ -1019,8 +1042,25 @@ def _arrays(case, items, method, call, lenient=False, function=None):
             if dtype in INT_DTYPES and not all(_is_int(x) for x in data):
                 case.fail("array %s's data are integers (dtype %s)" % (key, dtype), call)
         case.elements += len(data)
-        out.append({"key": key, "to": to, "dtype": dtype, "shape": shape, "data": data, "ref": ""})
+        out.append({"key": key, "to": to, "dtype": dtype, "shape": _descriptor_shape(to, shape), "data": data,
+                    "ref": ""})
     return out
+
+
+def _descriptor_shape(to, shape):
+    """The shape a literal array is given in: its own, except an X or y DESCRIPTOR of the C call
+    (mojolearn_member_fit / _call_named: rows, cols, and for an X of rank 3 the steps word): rows x cols there, so a y
+    of rank 3 or more and an X of rank 4 or more are given as (shape[0], the product of the rest), the same words in
+    the same order. 2026-12-15, job 0008: the blocks' backward y (2, 6, 8) went as 2 x 6 ("grad_output must be a
+    float32 (B, L, d_model) buffer of x's shape", Mamba1Block / Mamba2Block / Mamba3Block / TransformerBlock), and
+    Sequential.predict's X (2, 1, 2, 2) as 2 x 1 ("X has a different feature count from the fitted model": its fit
+    took the 2 x 4 features)."""
+    if (to == "y" and len(shape) >= 3) or (to == "x" and len(shape) >= 4):
+        rest = 1
+        for e in shape[1:]:
+            rest *= e
+        return [shape[0], rest]
+    return shape
 
 
 def _out_ref(case, ref, what, call):
@@ -1103,6 +1143,17 @@ def _expect(case, items, outputs, call, positions=frozenset()):
                 case.fail("an expectation's absent is true, alone, with the output's name (of)", call)
             n["absent"] = True
             case.words.add("absent")
+            out.append(n)
+            continue
+        if n["of"] == EVERY_FIELD:
+            # (EVERY_FIELD: every field of the call's answer the same bits as the field of the same name of an earlier
+            # answer, the two holding the same names; alone: nothing else to check)
+            every = EVERY_FIELD_RE.match(x.get("same_as")) if isinstance(x.get("same_as"), str) else None
+            if every is None or every.group(1) not in case.outputs or set(x) - {"of", "column", "same_as", "note"} \
+                    or x.get("column", "any") not in COLUMNS:
+                case.fail("an expectation of \"*\" is {of: \"*\", same_as: \"$k.*\"}, $k an earlier call's as", call)
+            n["same_as"] = x["same_as"]
+            case.words.add("every_field")
             out.append(n)
             continue
         if not isinstance(n["of"], str) or (n["of"] and outputs is not None and not _has_output(outputs, n["of"])):
@@ -2049,8 +2100,9 @@ class _Tally:
         self.not_made = []  # "Class: why" of each construction not made
 
     def count(self, raw, meta):
-        """The expectations of the chosen case's last call, its undecided outputs and its numerical kinds."""
-        for x in raw["calls"][-1].get("expect") or []:
+        """The expectations of the chosen case's own call (its last, or the last before a round trip's getter call,
+        meta "after"), its undecided outputs and its numerical kinds."""
+        for x in raw["calls"][-1 - meta.get("after", 0)].get("expect") or []:
             if x.get("absent"):
                 self.expect["absent"] += 1
                 continue
@@ -3247,12 +3299,11 @@ def _method_call(world, state, m, calls, given=None):
             and op not in world.examples:
         # (2026-12-15: a method whose arrays the caller names, a dict of them (load_state_dict, set_state: the
         # manifest's "arrays_named", the schema's "named", "dict_keywords"), takes the names its state's own
-        # state_dict / state answers; a round trip needs a word that passes every field of an earlier answer under its
-        # own name, which the member case form has no word for; the empty dict was refused "no entry 'weight'",
-        # "KeyError: 'weight_ih_l0'", "state slot count changed")
-        raise _NoCase("case word", "%s takes its arrays by the names its state's state_dict or state answers: a round "
-                                   "trip passing every field of an earlier answer by its own name, which the member "
-                                   "case form has no word for" % op)
+        # state_dict / state answers; the empty dict was refused "no entry 'weight'", "KeyError: 'weight_ih_l0'",
+        # "state slot count changed". Now a ROUND TRIP (the case word every_field): the getter's answer first, every
+        # field of it given back by its own name, then the getter again, whose every field must hold the same bits
+        # (`_method_candidates` appends that call): the expectation is the round trip's own, never a number of ours)
+        return _round_trip_call(world, state, m, calls, op)
     # (a listed example wins over the verify form's own value: the fifth replay's LearningRateTable.call took the verify
     # call's step 11 of a table made with start_step 10, which the default construction does not keep, "step falls
     # outside its retained schedule")
@@ -3351,6 +3402,13 @@ def _method_call(world, state, m, calls, given=None):
             # run_dynamic and decode were refused "this program takes 1 input arrays, got 0")
             arrays += [copy.deepcopy(x) for x in last.get("arrays") or []
                        if isinstance(x, dict) and x.get("key") == a["name"]]
+            continue
+        if (a.get("optional") or a.get("variadic")) and isinstance(examples.get(a["name"]), dict) \
+                and "dtype" in examples[a["name"]]:
+            # (2026-12-15, job 0008: a listed example of an OPTIONAL array is the call's array all the same: Session.take's
+            # listed indices [1, 0] were never passed, the take read its absent indices_tensor and refused "handle must
+            # be an integer")
+            arrays.append(dict(copy.deepcopy(examples[a["name"]]), key=a["name"]))
             continue
         if a.get("optional") or a.get("variadic"):
             continue  # (a variadic block takes zero arrays)
@@ -3468,6 +3526,51 @@ def _recipe_arrays_of(state, a):
     if not given:
         return None
     return [dict(copy.deepcopy(x), key=a["name"]) for x in given]
+
+
+def _round_trip_getter(state, m):
+    """The method of `state`'s class whose answer names the arrays method `m` reads by name (a round trip): for
+    load_<x> / set_<x>, the first of <x>, get_<x>, <x>_items (Adafactor's per-parameter factors, what its state
+    setter reads) and state_dict that the class has (a state_dict-like load reads what state_dict answers; a sequence
+    optimizer's state setter its "state.<i>" slots); None when it has none."""
+    name = str(m.get("name", ""))
+    stem = name[len("load_"):] if name.startswith("load_") else name[len("set_"):] if name.startswith("set_") else None
+    if not stem:
+        return None
+    for g in (stem, "get_" + stem, stem + "_items", "state_dict"):
+        getter = _Manifest.method(state.entry, g)
+        if getter is not None and getter is not m:
+            return getter
+    return None
+
+
+def _round_trip_call(world, state, m, calls, op):
+    """The call of named-array method `m` (`_method_call`) as a ROUND TRIP (the case word every_field): its getter
+    (`_round_trip_getter`) called first at its defaults, its answer given back field by field under each field's own
+    name ({"key": "", "ref": "$r.*"}); the call carries "_round_trip" (the getter's call again and the first answer's
+    name), from which `_method_candidates` appends the getter called again, whose every field must hold the same bits
+    as the first answer's. A method refused by design at its defaults (default_cases_listed.json "refused": the byte
+    language models' load_parameters, "given once, at construction", refused before any array is read) is its call
+    alone. _NoCase "case word" for a method with a required value (its dict, not arrays) or no getter."""
+    params, required, _ = _method_specs(m)
+    inputs = {i.get("name") for i in m.get("inputs") or []}
+    if isinstance(world.refused.get(op), str):
+        return {"method": m["name"], "on": state.name, "values": [], "arrays": []}
+    if [r for r in required if r not in inputs]:
+        raise _NoCase("case word", "%s takes a required %s beside its named arrays: a dict value the round trip does "
+                                   "not give" % (op, ", ".join(sorted(r for r in required if r not in inputs))))
+    getter = _round_trip_getter(state, m)
+    if getter is None:
+        raise _NoCase("case word", "%s takes its arrays by the names an earlier answer gives, and no method of %s "
+                                   "answers them (load_<x> / set_<x>: <x>, get_<x>, <x>_items, state_dict)"
+                      % (op, state.cls))
+    gcall = _method_call(world, state, getter, calls)
+    again = {k: copy.deepcopy(v) for k, v in gcall.items()}
+    first = world.fresh("r")
+    gcall["as"] = first
+    calls.append(gcall)
+    return {"method": m["name"], "on": state.name, "values": [], "arrays": [{"key": "", "ref": first + ".*"}],
+            "_round_trip": (again, first)}
 
 
 def _setter_getters(state, m):
@@ -4398,6 +4501,43 @@ def _lane_call_at(v, method):
     return None
 
 
+#: the case directory word of a path value (member_cases_run.h `mc_text`)
+CASE_DIR_WORD = "{case_dir}/"
+
+
+def _own_case_dir(raw, name):
+    """A default-settings case's files under {case_dir} get the case's own names ("{case_dir}/<case>__<file>", its
+    "files" entries likewise): a default case taken from a hand-written one wrote that case's own path, which the
+    hand-written case (overwrite=True) had written first in the same replay. 2026-12-15, job 0008: SCVI.save of
+    {case_dir}/conv_b_nnscvi_model was refused "already exists; pass overwrite=True or another directory" (the
+    default call omits overwrite, as it must). In place; the fixture's words are left as written."""
+    prefix = CASE_DIR_WORD + name + "__"
+    for key in ("calls", "construct"):
+        if key in raw:
+            raw[key] = json.loads(json.dumps(raw[key]).replace(CASE_DIR_WORD, prefix))
+    for f in raw.get("files") or []:
+        if isinstance(f, dict) and isinstance(f.get("name"), str):
+            f["name"] = name + "__" + f["name"]
+
+
+def _made_state_call_at(v, method):
+    """The index of the first call of `method` on a state an earlier call of verify form `v` made ({"on": "$x"}, "$x"
+    an earlier call's "as"), or None."""
+    if not isinstance(v, dict):
+        return None
+    made = set()
+    for k, c in enumerate(v.get("calls") or []):
+        if not isinstance(c, dict):
+            continue
+        on = c.get("on")
+        if c.get("method") == method and isinstance(on, str) and on in made and "make" not in c \
+                and "function" not in c:
+            return k
+        if isinstance(c.get("as"), str):
+            made.add(c["as"])
+    return None
+
+
 def _verify_lane_state(world, e, m, builder, recipe):
     """The state of class `e` for method `m` from a core verify lane of the class that calls `m` (core/schema/
     verify_lanes.json and verify_lanes.d, `_World.v_lanes`): the lane's calls up to its first call of `m`, which is the
@@ -4428,6 +4568,17 @@ def _verify_lane_state(world, e, m, builder, recipe):
         at = _lane_call_at(v, name)
         if at is not None:
             found.append((bool(v.get("gpu_only")), at, k, v))
+    if not found and _made_by_call(world, e["name"]):
+        # (2026-12-15, job 0008: a class only another call makes (a Program Session.capture answers) is the state of no
+        # lane of its own; a lane of another class that makes one and calls the method on it states the op's real
+        # operands: identity.nn-pg-program-decode's captured step whose next ids keep its input's shape. The Program's
+        # own form's step (relu of a matmul, 2 x 3 in, 2 x 2 out) was refused by decode, "a token record needs a body
+        # that keeps state 0's shape". `_verify_state` takes the made state and the lane's own call of the method on it)
+        for lane_cls, lanes in sorted(world.v_lanes.items()):
+            for k, v in enumerate(lanes):
+                at = _made_state_call_at(v, name)
+                if at is not None:
+                    found.append((bool(v.get("gpu_only")), at, k, v))
     if not found:
         raise _NoCase("other", "no verify form")
     errors = []
@@ -4542,11 +4693,21 @@ def _method_candidates(world, e, m, found):
                 e["name"], source, type(err).__name__, err)))
             continue
         labels = state.fixture["y_codes"] if state.codes and state.fixture else None
+        trip = call.pop("_round_trip", None)
         call["expect"], undecided, numeric = method_call_expects(e, m, call, labels)
         call["expect"], undecided = _case_reading(m, call["expect"], undecided)
-        if call.get("on") == "$self":
-            call.pop("on")
-        raw = dict(base, calls=calls + [call], column="gpu" if (world.e_records.get(e["name"]) or {}).get(
+        after = []
+        if trip is not None:
+            # (the round trip's last call, `_round_trip_call`: the getter again, every field the same bits as its first
+            # answer's; the tested call stays the case's call (meta "after" counts the calls after it))
+            again, first = trip
+            again["as"] = world.fresh("r")
+            again["expect"] = [{"of": EVERY_FIELD, "same_as": first + "." + EVERY_FIELD}]
+            after.append(again)
+        for c in [call] + after:
+            if c.get("on") == "$self":
+                c.pop("on")
+        raw = dict(base, calls=calls + [call] + after, column="gpu" if (world.e_records.get(e["name"]) or {}).get(
             "gpu_only") or ((world.e_records.get(e["name"]) or {}).get("verify") or {}).get("gpu_only")
             or state.gpu_only else "any")
         recipe_words = {"estimator record": "the schema's conformance construction and generic fit",
@@ -4562,8 +4723,12 @@ def _method_candidates(world, e, m, found):
         raw["fixture"] = ("default settings of %s.%s: the state %s; the method called with its required inputs only; "
                           "expectations: its outputs at the defaults (present or absent, dtype, extents)%s" % (
                               e["name"], m["name"], made, _numeric_note(call["expect"])))
+        if after:
+            raw["fixture"] += ("; a round trip: the arrays are every field of the state's own %s answer, each under its "
+                               "own name, and %s called again answers every field with the same bits"
+                               % (after[0]["method"], after[0]["method"]))
         meta = {"source": source + (RECIPE_SOURCE if kept else ""), "undecided": undecided, "numeric": numeric,
-                "verify": None}
+                "verify": None, "after": len(after)}
         if kept:
             meta["suffix"] = RECIPE_SUFFIX
         out.append((raw, meta))
@@ -4876,13 +5041,19 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
             # in its own words ("this build has no device-resident parameter entries (a CPU-only install)"); served,
             # and its answer judged, on every other column)
             for raw, meta in candidates:
-                raw["calls"][-1]["refusal"] = {"contains": refused["contains"], "column": refused["column"]}
+                # (the case's own call: the last, or the last before a round trip's getter call, meta "after")
+                raw["calls"][-1 - meta.get("after", 0)]["refusal"] = {"contains": refused["contains"],
+                                                                      "column": refused["column"]}
                 meta["source"] += " (refused by design on %s)" % refused["column"]
                 raw["fixture"] += "; refused by design on the %s column: the refusal is expected there" % (
                     refused["column"])
         elif refused is not None:
             # (its defaults refuse it by design, as listed: the call expects that refusal, no answer)
             for raw, meta in candidates:
+                # (a round trip's getter call after it has nothing to compare: dropped, meta "after" 0)
+                if meta.get("after"):
+                    del raw["calls"][-meta["after"]:]
+                    meta["after"] = 0
                 raw["calls"][-1]["refusal"] = {"contains": refused}
                 raw["calls"][-1]["expect"] = []
                 meta["numeric"], meta["undecided"], meta["source"] = [], [], meta["source"] + " (refused by design)"
@@ -4890,6 +5061,8 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
         if name in names:
             name = "%s_%d" % (name, len(records))
         names.add(name)
+        for raw, _meta in candidates:
+            _own_case_dir(raw, name)
         raw, meta, record = _first_admitted(candidates, name, man, len(records))
         if raw is None:
             return ("DEFAULT-CASE %s %s: every generated case (%d) breaks a case rule; the first: %s" % (

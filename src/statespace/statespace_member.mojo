@@ -747,13 +747,20 @@ def ss_structural_flags(w: List[Float64], who: String) raises -> Tuple[Int, Int]
                     + "component or no level; the supported specifications are 'local level', 'local linear trend', "
                     + "'smooth trend', 'deterministic constant', 'deterministic trend' and "
                     + "'local linear deterministic trend' (or level=True with irregular=True)")
+    elif code == 20 and w[2] == 0.0 and not _uc_switch(w[3], who, "trend"):
+        # level=False (the default) and no trend: statsmodels' UnobservedComponents warns "Specified model does not
+        # contain a stochastic element; irregular component added" and fits the irregular component alone, y_t = e_t,
+        # with one state that does nothing (statespace/structural.mojo `_uc_irregular_one`; 2026-12-15, was refused "a
+        # model without a level is not supported"). A seasonal component without a level is a model the structural
+        # body does not lay out (its first state is the level): refused in words after the seasonal is read, below
+        _ = _uc_switch(w[6], who, "irregular")
+        flags = SS_UC_IRREGULAR
     elif code == 20:
-        if w[2] == 0.0:
-            raise Error("NotImplementedError: " + who + ": a model without a level is not supported; pass level=True "
-                        + "or a specification such as 'local level'")
+        # (level=False with trend=True: statsmodels warns "Trend component specified without level component;
+        # deterministic level component added": the deterministic level is added, as below with stochastic_level off)
         flags = SS_UC_LEVEL
-        if _uc_switch(w[7], who, "stochastic_level"):
-            flags |= SS_UC_STOCH_LEVEL
+        if _uc_switch(w[7], who, "stochastic_level") and w[2] != 0.0:
+            flags |= SS_UC_STOCH_LEVEL  # (the level added for a trend is deterministic, as statsmodels adds it)
         if _uc_switch(w[3], who, "trend"):
             flags |= SS_UC_TREND
             if _uc_switch(w[8], who, "stochastic_trend"):
@@ -776,6 +783,9 @@ def ss_structural_flags(w: List[Float64], who: String) raises -> Tuple[Int, Int]
             raise Error("ValueError: " + who + ": seasonal must be a period of at least 2")
         if _uc_switch(w[13], who, "stochastic_seasonal"):
             flags |= SS_UC_STOCH_SEASONAL
+    if (flags & SS_UC_LEVEL) == 0 and period != 0:
+        raise Error("NotImplementedError: " + who + ": a seasonal component without a level is not supported; "
+                    + "pass level=True or a specification such as 'local level'")
     return (flags, period)
 
 

@@ -115,6 +115,10 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_X_ROWS_TESTED, MEMBER_FAMILY_QUERY
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_WEIGHTS_TESTED
 from core.member_abi import MEMBER_GIL_FREE
+from core.philox_neural import neural_normal_at, neural_unit_at
+from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
+from core.host_parallel import host_parallelize
+from checks.numerics import ftz, identical_mul, identical_div, identical_sqrt, identical_pow
 from neighbors.neighbors_kde_run import kde_query_finite_status
 from core.member_families import MEMBER_FAMILY_DENSITY
 from core.native_descriptor_abi import NativeDescriptorError
@@ -133,12 +137,19 @@ comptime _KIND_KDE = 0
 comptime _BLOCK_TRAIN = MEMBER_BLOCK_FAMILY + 4
 comptime _BLOCK_WEIGHTS = MEMBER_BLOCK_FAMILY + 5
 # KernelDensity.sample's family-local query word (`call.block` of a PREDICT; core/schema/density.json query 70; lane
-# P3-M-MIX; no export block takes it).
+# P3-M-MIX; no export block takes it). Its option words (MEMBER_FIT_OPTIONS): [0] n_samples, [1] random_state (-1:
+# None).
 comptime KDE_SAMPLE = MEMBER_BLOCK_FAMILY + 6
-# The Python class's own words (bindings/density_public_lifecycle_pyapi_pack.mojo:170), moved into the core: the
-# class refuses sample() before reading its arguments or its fitted state.
-comptime KDE_SAMPLE_TEXT = ("NotImplementedError: mojolearn KernelDensity: sample() is not implemented (drawing new "
-    + "points from the fitted density); score_samples() and score() are")
+# scikit-learn's KernelDensity.sample draws from the 'gaussian' and 'tophat' kernels only and raises a bare
+# NotImplementedError for the others (sklearn/neighbors/_kde.py `sample`); its words, with the reason named.
+comptime KDE_SAMPLE_TEXT = ("NotImplementedError: KernelDensity.sample draws from the 'gaussian' and 'tophat' kernels "
+    + "only, as scikit-learn's does")
+# sample's streams (core/philox_neural.mojo's layout: each word a pure function of (seed, stream, index), so the draws
+# are written in any order, on any core, with the same words on every column)
+comptime _KDE_STREAM_PICK = UInt32(0)    # the uniform that picks draw j's training row (index j)
+comptime _KDE_STREAM_NORMAL = UInt32(1)  # the normals of draw j (index j * features + feature)
+comptime _KDE_STREAM_RADIUS = UInt32(2)  # tophat: the uniform of draw j's radius (index j)
+comptime _KDE_SAMPLE_ROWS = 256          # draws per host task
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _BLOCK_LABELS = MEMBER_BLOCK_FAMILY
 comptime _BLOCK_INDICES = MEMBER_BLOCK_FAMILY + 1
@@ -686,6 +697,128 @@ def _kde_scores_rows(slot: _Slot, call: _Call, x: MemberScopeRows, want_total: B
         call[].value = total
 
 
+def _kde_sample_count(call: _Call) -> Int:
+    """sample's n_samples: option word 0, else its default 1 (one word read, once per call or sizing)."""
+    if call[].param_count >= 1 and call[].params:
+        return Int(_Words(unsafe_from_address=call[].params)[0])
+    return 1
+
+
+def _kde_sample_draws(slot: _Slot) -> Bool:
+    """The kernels scikit-learn's sample draws from (KDE_SAMPLE_TEXT for the others)."""
+    return slot[].kernel == "gaussian" or slot[].kernel == "tophat"
+
+
+@always_inline
+def _kde_pick(u: Float32, rows: Int, cum: Int, total: Float64) -> Int:
+    """The training row of draw j from its uniform u in [0, 1), as scikit-learn picks it: unweighted
+    `(u * n).astype(int64)`; weighted `np.searchsorted(cumsum(sample_weight), u * sum)` (the first row whose
+    cumulative weight is at least u * sum, side 'left'). A float64 product and compares only: the same on every
+    column."""
+    if cum == 0:
+        return min(Int(Float64(u) * Float64(rows)), rows - 1)
+    var want = Float64(u) * total
+    var c = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=cum)
+    var lo = 0
+    var hi = rows
+    while lo < hi:  # small-loop(one binary search: log2 of the training rows)
+        var mid = (lo + hi) // 2
+        if c[mid] < want:
+            lo = mid + 1
+        else:
+            hi = mid
+    return min(lo, rows - 1)
+
+
+@always_inline
+def _kde_sample_row(j: Int, d: Int, rows: Int, cum: Int, total: Float64, gaussian: Bool, bw: Float32,
+                    seed_lo: UInt32, seed_hi: UInt32, train: Int, dst: Int):
+    """Draw j of KernelDensity.sample into row j of `dst` (float32, d words): THE ONE BODY of a draw (every task
+    calls it). gaussian: scikit-learn's `rng.normal(data[i], bandwidth)`, each word fma(bandwidth, z, data[i, k])
+    (core/philox_neural.mojo `neural_normal_at`). tophat: a point uniform in the ball of radius bandwidth about
+    data[i]: the direction of d standard normals z and the radius bandwidth * v^(1/d) of one more uniform v. The
+    same law as scikit-learn's construction (its radius bandwidth * gammainc(d/2, |z|^2/2)^(1/d): that gammainc is
+    uniform on (0, 1) and independent of the direction), drawn with one uniform where float32's 1 - Q of the
+    incomplete gamma would lose the small radii. Flushed float32 operations in a fixed order."""
+    var i = _kde_pick(neural_unit_at(seed_lo, seed_hi, _KDE_STREAM_PICK, j), rows, cum, total)
+    var src = _F32P(unsafe_from_address=train + i * d * 4)
+    var out = _F32P(unsafe_from_address=dst + j * d * 4)
+    if gaussian:
+        for k in range(d):  # small-loop(one draw's features)
+            out[k] = neural_normal_at(seed_lo, seed_hi, _KDE_STREAM_NORMAL, j * d + k, src[k], bw)
+        return
+    var s2 = Float32(0)
+    for k in range(d):  # small-loop(one draw's features: the normals and their squared norm)
+        var z = neural_normal_at(seed_lo, seed_hi, _KDE_STREAM_NORMAL, j * d + k, Float32(0), Float32(1))
+        out[k] = z
+        s2 = ftz(s2 + ftz(identical_mul(z, z)))
+    var v = neural_unit_at(seed_lo, seed_hi, _KDE_STREAM_RADIUS, j)
+    var scale = Float32(0)
+    if s2 > Float32(0) and v > Float32(0):
+        var radius = ftz(identical_mul(bw, ftz(identical_pow(v, ftz(identical_div(Float32(1), Float32(d)))))))
+        scale = ftz(identical_div(radius, ftz(identical_sqrt(s2))))
+    for k in range(d):  # small-loop(one draw's features: the point)
+        out[k] = ftz(src[k] + ftz(identical_mul(out[k], scale)))
+
+
+def _kde_sample(slot: _Slot, call: _Call) raises:
+    """`KernelDensity.sample(n_samples=1, random_state=None)` (scikit-learn's, sklearn/neighbors/_kde.py): the
+    fitted check, the kernel (gaussian and tophat only, KDE_SAMPLE_TEXT), then n_samples rows of the training
+    features drawn into `call.dst` (n_samples x features float32, sized by the caller from n_samples). random_state
+    None draws a new seed each call (a sampler: core/seed_none.mojo SEED_NONE_SPLITTER, as scikit-learn's global
+    generator); an int seeds the draws (option word 1). X is not read. The draws run across the host's cores in
+    tasks of rows (`_kde_sample_row`, pure functions of the seed and the draw's index); the training weights'
+    cumulative sum (float64, scikit-learn's cumsum) is one pass over the rows, serial by nature (a prefix sum), once
+    per call. Nothing an existing call runs is touched: fit, score_samples and score are unchanged."""
+    if not slot[].fitted:
+        kde_refuse_unfitted()
+    if not _kde_sample_draws(slot):
+        raise Error(KDE_SAMPLE_TEXT)
+    var n = _kde_sample_count(call)
+    if n < 0:
+        raise Error("ValueError: negative dimensions are not allowed")  # numpy's words for size=n_samples < 0
+    var d = slot[].features
+    var rows = slot[].rows
+    if n == 0 or d == 0:
+        return  # scikit-learn's (0, d) answer: nothing to write
+    if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != n or call[].dst.cols != d:
+        raise Error("ValueError: the sample buffer holds " + String(n) + " x " + String(d) + " float32 values")
+    var seed: UInt64
+    var given = -1
+    if call[].param_count >= 2 and call[].params:
+        given = Int(_Words(unsafe_from_address=call[].params)[1])
+    if given < 0:
+        seed = seed_of_none(SEED_NONE_SPLITTER, "KernelDensity.sample")
+    else:
+        seed = UInt64(given)
+    var seed_lo = UInt32(Int(seed & UInt64(0xFFFFFFFF)))
+    var seed_hi = UInt32(Int(seed >> UInt64(32)))
+    var cum = List[Float64]()
+    var total = Float64(0)
+    if slot[].weights != 0:
+        var w = _F32P(unsafe_from_address=slot[].weights)
+        cum = List[Float64](length=rows, fill=Float64(0))
+        for r in range(rows):  # serial by nature: the prefix sum of the training weights, once per call
+            total += Float64(w[r])
+            cum[r] = total
+    var cum_at = Int(cum.unsafe_ptr()) if len(cum) > 0 else 0
+    var gaussian = slot[].kernel == "gaussian"
+    var bw = Float32(slot[].bandwidth)
+    var train = slot[].train
+    var dst = call[].dst.data
+    var tasks = (n + _KDE_SAMPLE_ROWS - 1) // _KDE_SAMPLE_ROWS
+
+    def _draws(t: Int) {imm n, imm d, imm rows, imm cum_at, imm total, imm gaussian, imm bw, imm seed_lo,
+                        imm seed_hi, imm train, imm dst}:
+        var first = t * _KDE_SAMPLE_ROWS
+        var last = min(first + _KDE_SAMPLE_ROWS, n)
+        for j in range(first, last):  # small-loop(the draws of one task)
+            _kde_sample_row(j, d, rows, cum_at, total, gaussian, bw, seed_lo, seed_hi, train, dst)
+
+    host_parallelize(_draws, tasks, n * d)
+    _ = len(cum)  # read through its address by the tasks above
+
+
 def _kde_own(slot: _Slot):
     """Copy the borrowed training rows and weights into the state, once
     (the class's fit snapshot); the state reads its own copies from then on.
@@ -913,8 +1046,16 @@ def _density_member(operation: Int, address: Int) raises -> Int:
         call[].classes = 0
         if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == KDE_SAMPLE:
             # KernelDensity.sample's sizing (lane GENFIX3; core/member_host_door.mojo `member_host_call_result`):
-            # 1 x 1, so the call itself refuses in the class's words (KDE_SAMPLE_TEXT) before it writes anything
+            # n_samples x features float32 (option word 0, its default 1; the fitted features); a call the sample
+            # refuses (unfitted, another kernel, n_samples < 0) is sized 1 x 1: it refuses before it writes
             call[].dst.rows = 1
+            call[].out_dtype = MEMBER_F32
+            if call[].state != 0:
+                var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+                var n = _kde_sample_count(call)
+                if held[].kind == _KIND_KDE and held[].fitted and _kde_sample_draws(held) and n >= 0:
+                    call[].dst.rows = n
+                    call[].out_cols = held[].features
             return 0
         # The kind: the state's, else NEW word 0. DBSCAN predict: int32
         # labels; KernelDensity score_samples: float32 log densities.
@@ -931,8 +1072,9 @@ def _density_member(operation: Int, address: Int) raises -> Int:
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if slot[].kind == _KIND_KDE:
         if operation == MEMBER_OP_PREDICT and call[].block == KDE_SAMPLE:
-            # KernelDensity.sample (lane P3-M-MIX): the class's refusal, fitted or not, whatever its arguments
-            raise Error(KDE_SAMPLE_TEXT)
+            # KernelDensity.sample (scikit-learn's: `_kde_sample`); was refused "not implemented" on every path
+            _kde_sample(slot, call)
+            return 0
         if operation == MEMBER_OP_FIT:
             _kde_fit(slot, call)
         elif operation == MEMBER_OP_SCORE_SAMPLES:
