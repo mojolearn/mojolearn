@@ -272,6 +272,10 @@ def core_table(functions):
     for k, (name, _) in enumerate(functions):
         out.append("        case %d: ml_core.%s = (ml_fn_%s)f; break;" % (k, name, name))
     out += ["        default: break;", "    }", "}", "",
+            "/* every slot back to its absent stand-in (a library that failed the load-time check is not used) */",
+            "static void ml_core_reset(void) {"]
+    out += ["    ml_core.%s = ml_absent_%s;" % (name, name) for name, _ in functions]
+    out += ["}", "",
             "/* every call of the template's code goes through the table (defined after the setter, which names the slots) */"]
     out += ["#define %s (*ml_core.%s)" % (name, name) for name, _ in functions]
     return "\n".join(out)

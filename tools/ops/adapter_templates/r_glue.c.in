@@ -108,7 +108,8 @@ SEXP ml_core_symbols(void) {
 }
 
 /* `absent`: the sentence every entry refuses with while no library is bound (one string: how to get the library, or
- * why this platform has none; NULL leaves it). `addresses`: NULL, or a list of the ML_CORE_COUNT addresses
+ * why this platform has none; NULL leaves it). `addresses`: NULL (the table as it is), FALSE (every slot back to its
+ * absent stand-in: a library that failed the load-time check), or a list of the ML_CORE_COUNT addresses
  * (getNativeSymbolInfo(...)$address, external pointers to functions) in the order of ml_core_symbols(): checked whole
  * first, then every slot set at once (never half a table). Once per load. Returns whether the table is bound. */
 SEXP ml_bind(SEXP addresses, SEXP absent) {
@@ -120,6 +121,11 @@ SEXP ml_bind(SEXP addresses, SEXP absent) {
         g_ml_absent[n] = '\0';
     }
     if (Rf_isNull(addresses)) return Rf_ScalarLogical(g_ml_bound);
+    if (TYPEOF(addresses) == LGLSXP) {
+        ml_core_reset();
+        g_ml_bound = 0;
+        return Rf_ScalarLogical(FALSE);
+    }
     if (TYPEOF(addresses) != VECSXP || XLENGTH(addresses) != ML_CORE_COUNT) {
         Rf_error("mojolearn: ml_bind takes the %d addresses of ml_core_symbols()", ML_CORE_COUNT);
     }
