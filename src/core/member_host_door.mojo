@@ -4457,7 +4457,10 @@ def member_host_fit_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, 
     the last fit (decision (e); audit-a2-go: a fitted member answers its OUTPUTS from its last fit, PCA with
     n_components=None, a scaler's width): an unfitted state is asked as it is; a FITTED one through its unfitted
     clone (`member_host_clone`), freed after. The C library calls it for a sizing ask it knows is a fit output. Once
-    per such sizing call; a fitted state pays one NEW and one FREE of a twin."""
+    per such sizing call; a fitted state pays one NEW and one FREE of a twin. A fit method the state does not serve
+    (a pending entry: LocalOutlierFactor(novelty=True).fit_predict, a Pipeline whose final step has no fit_predict) is
+    refused first, in its words, as the fit itself refuses it (one length test for every other state)."""
+    _pending_fit_refuse(record, MEMBER_OP_FIT, operation)
     if not record.fitted or not record.named():
         try:
             return member_host_outputs_sized(plan, record, state, operation, -1, rows, features, targets)
