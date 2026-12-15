@@ -4588,6 +4588,22 @@ def _own_case_dir(raw, name):
             f["name"] = name + "__" + f["name"]
 
 
+def _rotate_labels(change):
+    """The labels of the fit in `change` (`_round_trip_change`'s calls; the fit is the last) rotated in place: each
+    row's label becomes the next of the sorted distinct labels (the last the first), so the classes are the same and
+    every row's class changes. True when its y was a data list of two or more labels, else False (nothing touched)."""
+    fit = change[-1] if change and isinstance(change[-1], dict) else {}
+    for a in fit.get("arrays") or []:
+        if isinstance(a, dict) and a.get("key") == "y" and isinstance(a.get("data"), list):
+            labels = sorted(set(a["data"]))
+            if len(labels) < 2:
+                return False
+            following = {v: labels[(i + 1) % len(labels)] for i, v in enumerate(labels)}
+            a["data"] = [following[v] for v in a["data"]]
+            return True
+    return False
+
+
 def _own_member_refs(world, e, base, state, m, call, calls):
     """`estimators_ = value` of a bag (python_property_setter "estimators_"): one fitted estimator per member, of the
     member's own kind, as scikit-learn's estimators_ holds n_estimators of them (ensemble/ensemble_member.mojo
@@ -4596,9 +4612,14 @@ def _own_member_refs(world, e, base, state, m, call, calls):
     estimators_ read back (the RESULT's new tree states, taken as states of the case), then the bag is changed by a
     second fit with another seed (`_round_trip_change`: a set_params of random_state, the fit again), and the set gives
     the first fit's trees back: the bag's prediction after the set must be the first fit's, bit for bit, which a set
-    that ignored its trees does not give (the second fit's trees answer). Where the prediction is a regressor's
-    continuous answer, the prediction after the change must differ from the first (the guard: the set is observable);
-    a classifier's probabilities over two separated groups are the same for any draw, so no guard is stated on them.
+    that ignored its trees does not give (the second fit's trees answer). The prediction after the change must differ
+    from the first (the guard: the set is observable). A regressor's continuous answer moves with the draw. A
+    classifier's probabilities over the fixture's two separated groups are 0 / 1 for any draw (every tree splits the
+    groups apart), so its second fit is also given its labels rotated (`_rotate_labels`: each class's rows labelled
+    with the next class; the same classes, so the set's class count check holds): its trees answer the other class on
+    every row, and the first fit's trees set back answer the first probabilities again.
+    2026-12-15 audit of the change below: without the rotation the classifier's same_as passed whether or not the set
+    took its trees.
     2026-12-15, job cpc1-0001: the verify lane's three fitted trees (identity.api.BaggingClassifier.set_estimators, its
     estimator a DecisionTreeClassifier(max_depth=2) the default construction drops) given cyclically to the default bag
     of ten were refused "estimators_[0] is not a decision tree of its member's kind (splitter='best')": the trees of
@@ -4637,12 +4658,16 @@ def _own_member_refs(world, e, base, state, m, call, calls):
     first["as"] = world.fresh("p")
     calls.append(first)
     change = _round_trip_change(world, state, m, calls)
+    if predictor.get("name") == "predict_proba" and not _rotate_labels(change):
+        raise _NoCase("other", "%s.%s: the second fit gives no labels to move (its y is no data list of two or more "
+                               "classes): the set would not be observable" % (e["name"], m["name"]))
     calls.extend(change)
-    if predictor.get("name") == "predict" and _Manifest.method(state.entry, "predict_proba") is None:
-        guard = {k: copy.deepcopy(v) for k, v in first.items() if k not in ("as", "expect")}
-        guard["as"] = world.fresh("p")
-        guard["expect"] = [{"differs_from": first["as"]}]
-        calls.append(guard)
+    # (2026-12-15 audit: the guard on every bag, the classifier's included: the prediction after the change differs
+    # from the first fit's, so the same_as after the set holds only when the set took the first fit's trees)
+    guard = {k: copy.deepcopy(v) for k, v in first.items() if k not in ("as", "expect")}
+    guard["as"] = world.fresh("p")
+    guard["expect"] = [{"differs_from": first["as"]}]
+    calls.append(guard)
     value["refs"] = trees
     # (the lane's trees the set no longer names, and the calls on them, are not made)
     for ref in set(old):
@@ -4921,8 +4946,11 @@ def _method_candidates(world, e, m, found):
                                % (after[-1]["method"], after[-1]["method"]))
         if member_after:
             raw["fixture"] += ("; the value is the bag's own estimators_ read back, the bag then fitted again with "
-                               "another random_state, and %s after the set answers the first fit's bits"
-                               % member_after[0]["method"])
+                               "another random_state%s, %s then answering otherwise, and %s after the set answers "
+                               "the first fit's bits"
+                               % ("" if member_after[0]["method"] != "predict_proba" else
+                                  " on its labels rotated (each class's rows given the next class)",
+                                  member_after[0]["method"], member_after[0]["method"]))
         meta = {"source": source + (RECIPE_SOURCE if kept else ""), "undecided": undecided, "numeric": numeric,
                 "verify": None, "after": len(after)}
         if kept:

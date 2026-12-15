@@ -451,13 +451,26 @@ def test_own_member_refs_give_the_bag_its_own_trees():
     assert refit["method"] == "fit" and guard["expect"] == [{"differs_from": first["as"]}]
     (again,) = after
     assert again["method"] == "predict" and again["expect"] == [{"same_as": first["as"]}]
-    # (a classifier's probabilities: no guard, the same for any draw on separated groups)
+    # (a classifier: its probabilities on separated groups are the same for any draw, so the second fit is also given
+    # its labels rotated, and the guard holds on it too)
     e["methods"].append({"name": "predict_proba", "op": "PREDICT_PROBA"})
-    calls = [{"make": {"estimator": "Bag", "construct": []}, "as": "$s"}, {"method": "fit", "on": "$s", "arrays": []}]
+    y = {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 0.0, 1.0, 1.0]}
+    calls = [{"make": {"estimator": "Bag", "construct": []}, "as": "$s"},
+             {"method": "fit", "on": "$s", "arrays": [y]}]
     call = {"method": "set_estimators", "on": "$s", "values": [{"key": "value", "refs": ["$k1"]}]}
     (again,) = cc._own_member_refs(world, e, {}, state, m, call, calls)
-    assert [c.get("method") for c in calls[2:]] == [None, "predict_proba", None, "fit"]
-    assert again["method"] == "predict_proba"
+    assert [c.get("method") for c in calls[2:]] == [None, "predict_proba", None, "fit", "predict_proba"]
+    first, refit, guard = calls[3], calls[5], calls[6]
+    assert refit["arrays"][0]["data"] == [1.0, 1.0, 0.0, 0.0] and y["data"] == [0.0, 0.0, 1.0, 1.0]
+    assert guard["expect"] == [{"differs_from": first["as"]}]
+    assert again["method"] == "predict_proba" and again["expect"] == [{"same_as": first["as"]}]
+    # (three classes: each row gets the next; a fit with no labels to move makes no case)
+    change = [{"method": "fit", "arrays": [{"key": "y", "data": [2, 0, 1, 1]}]}]
+    assert cc._rotate_labels(change) and change[0]["arrays"][0]["data"] == [0, 1, 2, 2]
+    assert not cc._rotate_labels([{"method": "fit", "arrays": [{"key": "y", "data": [1, 1]}]}])
+    calls = [{"make": {"estimator": "Bag", "construct": []}, "as": "$s"}, {"method": "fit", "on": "$s", "arrays": []}]
+    with pytest.raises(cc._NoCase):
+        cc._own_member_refs(world, e, {}, state, m, dict(call), calls)
     # (any other method: nothing is touched)
     assert cc._own_member_refs(world, e, {}, state, {"name": "predict"}, call, calls) == []
 
