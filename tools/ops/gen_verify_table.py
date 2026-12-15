@@ -798,7 +798,7 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
     # tools/ops/gen_member_schema.py `check_verify_lanes`), ESTIMATOR lanes after the schema's (before every function
     # lane: VERIFY_ESTIMATOR_LANES counts them), reference key "estimator:<lane>". They have no manifest row, so the
     # coverage listing is unchanged. Their extra keys: same_as (checked against the whole table in `table_text`),
-    # expect_values / expect_atol (the analytic oracle).
+    # expect ([{"values", "atol"}]: the analytic oracles).
     for entry in conformance.get("verify_lanes", []):
         if "function" in entry:
             continue  # lane verify-in-core: a function lane (`verify_function_lanes`)
@@ -810,11 +810,11 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
         lines = verify_lane_lines(v, name)
         if v.get("same_as"):
             lines.append("    lane.same_as = String(%s)" % mojo_string(v["same_as"]))
-        if v.get("expect_values"):
-            # the analytic oracle as ONE expectation of the old form (2026-12-14: VERIFY_EXPECT_LEADING, name "": the
-            # digested call's first numeric field, its leading values within the atol; core/verify_run.mojo
-            # `_leading_check`), judged beside the digest
-            lines += oracle_lines(v["expect_values"], v.get("expect_atol", 0.0))
+        for oracle in v.get("expect") or []:
+            # the analytic oracles, each ONE expectation of the old form (2026-12-14: VERIFY_EXPECT_LEADING, name "":
+            # the digested call's first numeric field, its leading values within the oracle's atol;
+            # core/verify_run.mojo `_leading_check`), judged beside the digest; 2026-12-15: a list, each its own atol
+            lines += oracle_lines(oracle["values"], oracle.get("atol", 0.0))
         lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                       "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                       "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
@@ -895,7 +895,7 @@ def entry_lines(name, form, values, tolerance, text, dtype, shape):
 
 
 def oracle_lines(values, atol):
-    """The old verify commands' analytic oracle (a verify_lanes.json lane's "expect_values" / "expect_atol") as ONE
+    """One of the old verify commands' analytic oracles (an entry of a verify_lanes.json lane's "expect") as ONE
     expectation of the leading form (EXPECT_LEADING, name ""): the digested call's first numeric field's leading
     values within `atol` (core/verify_run.mojo `_leading_check`)."""
     return entry_lines("", EXPECT_LEADING, values, atol or 0.0, "", -1, None)
@@ -3209,7 +3209,7 @@ def lane_expectations(lane):
     own = forms[:len(forms) - n_schema]
     if any(f & EXPECT_LEADING for f in own):
         source = src.get("note") or ("the old verify commands' analytic oracle (core/schema/verify_lanes.json "
-                                     "expect_values)")
+                                     "expect)")
         origin = expectation_origin(source)
     elif own:
         source = lane.get("expect_source") or src.get("source") or ""
