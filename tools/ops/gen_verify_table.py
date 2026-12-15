@@ -1093,6 +1093,9 @@ def _lane_join_form(lane, fixtures, by_class):
     x = fit.get("X")
     if x is None or x.get("optional") or str(x.get("shape", "")).count(",") != 1:
         return None, "its fit takes no plain rows x features X"
+    if any(o.get("kind") == "state" for o in (methods.get(call["method"]) or {}).get("outputs") or []):
+        # (core/verify_run.mojo `_call_digest` digests the state such a call makes, and judges no RESULT field)
+        return None, "its call answers a state: its digest is that state's"
     construct = _keys_of(src.get("construct"), _construct_key)
     fit_keywords = _keys_of(src.get("fit_keywords"), _construct_key)
     keywords = _keys_of(call.get("keywords"), _construct_key)
@@ -2684,7 +2687,8 @@ _JOIN_KINDS = (("a lane of core/schema/verify_lanes.json", "verify_lanes lane"),
                ("its digest is a make", "a make's digest"), ("its own setup", "own setup"),
                ("its own fit form", "own fit form"), ("its fixture", "fixture form"),
                ("its fit takes no plain", "fit form"), ("a construct value or keyword", "value kinds"),
-               ("its call scores class codes", "code scores"), ("no member case", "no member case"),
+               ("its call scores class codes", "code scores"), ("its call answers a state", "state output"),
+               ("no member case", "no member case"),
                ("its member cases make it with other settings", "other settings"),
                ("its member cases call other methods", "other method"),
                ("member cases call", "data only"), ("member cases are its call", "checks not judged"))
