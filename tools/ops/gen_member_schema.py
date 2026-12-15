@@ -7386,6 +7386,12 @@ def manifest_method(m):
                 # left the manifest: the core presents a staged answer at rank 3, schema "staged_by")
                 "fit_keywords_of", "x_vector_row", "x_vector_column", "x_any_rank",
                 "y_structured", "split_by_attribute", "x_lead_rows",
+                # (2026-12-15) a single-output fit's answer squeezed to (n,), a fit of several outputs' (n, outputs):
+                # the verify's reading of the answer's rank (tools/ops/gen_verify_table.py `_calls_expects`)
+                "squeeze_single_output",
+                # (2026-12-15) the field form: the answer is X's leading axes plus one field's extents, not the
+                # declared rows x cols (tools/ops/conformance_cases.py `method_call_expects`)
+                "x_field_axes",
                 # audit doors-meta H: an answer every adapter iterates a window at a time
                 "iterated",
                 # lane thin2-core: the window's answer is the list of (first, second) pairs (THE PAIRS FORM)

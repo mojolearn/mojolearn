@@ -171,6 +171,7 @@ from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import SCHEMA_INPUT_EXOG  # audit runtime-decisions: the regressors by name
+from core.member_schema_types import SCHEMA_OUT_SCALAR  # `_value_scalars`: an admit method's value word
 from core.member_schema_types import (
     SchemaValue, SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_X3,
     SCHEMA_INPUT_WEIGHTS, SchemaMethod, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_OUT_STATE,
@@ -893,9 +894,12 @@ def _call_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixtur
                 call_keys.append(lane.refs[r].param.copy())
                 call_values.append(_ref_value(lane.refs[r], held))
     var name = e.name + "." + lane.call_method
+    var value_word = List[UInt8](length=8, fill=UInt8(0))  # the call's value word (`_value_scalars`)
     var result = verify_c_call(family, handle, op, x, rows, cols, x_dtype, y, y_rows, y_cols, y_dtype, 0, 0,
                                MEMBER_F32, call_keys, call_values, List[String](), List[Int](), List[Int64](),
-                               List[Int](), List[Int64](), 0, 0, 0, 0, _method_flags(e.methods[m], steps))
+                               List[Int](), List[Int64](), 0, 0, 0, 0, _method_flags(e.methods[m], steps),
+                               Int(value_word.unsafe_ptr()))
+    _ = len(value_word)  # written through its address by the call (AGENTS.md part 6)
     _ = len(fx.x)  # the call read the fixture's lists through their addresses: alive past it (AGENTS.md part 6)
     _ = len(fx.y)
     _ = len(fx.codes)  # W2: a score call reads the codes
@@ -930,8 +934,14 @@ def _call_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixtur
                 _batch_check(handle, family, index, m, lane, fx, _result_fields(result))
             if judge and len(lane.expect_names) > 0:
                 # THE ANSWER: the RESULT's fields in place, before the digest reads the same bytes (a RESULT 0: the
-                # call kept nothing, so no output it states exists)
-                _judge_result(lane, List[ResultArray](), result, judged)
+                # call kept nothing, so no output it states exists); an admit method's scalar output is its value
+                # word (`_value_scalars`, beside the RESULT's fields, never digested)
+                var value_scalars = List[ResultArray]()
+                if result != 0:
+                    value_scalars = _value_scalars(e.methods[m], result_at(result)[].arrays, value_word)
+                else:
+                    value_scalars = _value_scalars(e.methods[m], List[ResultArray](), value_word)
+                _judge_result(lane, value_scalars, result, judged)
             if result != 0:
                 digest = verify_c_result_digest(result, name)  # as a caller digests the call's RESULT
             else:
@@ -1544,8 +1554,9 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                 minted.append(done.made[k])
             if judge and len(done.made) == 0 and _has_call_entries(lane, c):
                 # THE ANSWER of call c itself (2026-12-15: the schema's structure for each call of the lane,
-                # VerifyLane.expect_calls): its kept RESULT fields, read as they are (no extra call, no copy)
-                _judge(lane, List[ResultArray](), done.kept, judged, c)
+                # VerifyLane.expect_calls): its kept RESULT fields, read as they are (no extra call, no copy), and its
+                # value word's scalar (`_value_scalars`)
+                _judge(lane, done.scalars, done.kept, judged, c)
             if digested:
                 var part = String("")
                 if len(done.made) > 0:
@@ -1586,7 +1597,7 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                     # THE ANSWER (lane core-verify-commands' oracle, VERIFY_EXPECT_LEADING, and any named
                     # expectation): the fields this digest read, judged beside it; a tamper run is judged by its
                     # digest alone (its moved input moves the answer off the expectation by design)
-                    _judge(lane, List[ResultArray](), done.kept, judged)
+                    _judge(lane, done.scalars, done.kept, judged)
         _ = len(kept_bufs)  # W3: the calls' arrays alive until here
     except error:
         _free_held(minted)
@@ -1639,6 +1650,9 @@ struct _CallDone(Movable):
     # lane w110-verify-c-interface: the digest of the call's RESULT read through mojolearn_result_digest under `name`
     # before the RESULT was freed, for a call the lane digests whose `kept` IS the RESULT (no field added); "" otherwise
     var digest: String
+    # (2026-12-15) the call's visible scalars (`_value_scalars`: an admit method's scalar output, its value word),
+    # judged beside `kept` and never digested; empty for every other call
+    var scalars: List[ResultArray]
 
     def __init__(out self, var made: List[Int], var kept: List[ResultArray], var name: String):
         self.made = made^
@@ -1646,6 +1660,29 @@ struct _CallDone(Movable):
         self.name = name^
         self.bufs = List[List[UInt8]]()
         self.digest = String("")
+        self.scalars = List[ResultArray]()
+
+
+def _value_scalars(method: SchemaMethod, kept: List[ResultArray], value: List[UInt8]) -> List[ResultArray]:
+    """THE CALL'S VALUE WORD as a visible scalar (2026-12-15; the first strict verify read 67 tests WRONG "no output
+    named 'loss'"): an ADMIT method's SCALAR output (SCHEMA_OUT_SCALAR: Sequential.train_step's, evaluate's and
+    loss_and_grads' loss) is the call's value word, which the C caller reads through mojolearn_member_call_named's
+    `value` (capi/mojolearn_core_capi.mojo: `call.value` written there after the call), never a RESULT field. The
+    method's first such output, when the RESULT does not hold a field of its name, is answered as a rank-0 float64
+    field of that name holding the 8 bytes `value` (checks/native_tests/parity_c_common.mojo `_keep_scalars`, the same
+    reading). One value word per call: only the first. A scan of the method's few outputs."""
+    var out = List[ResultArray]()
+    for k in range(len(method.out_names)):  # small-loop(the method's outputs: a handful)
+        if method.out_kind(k) != SCHEMA_OUT_SCALAR:
+            continue
+        var held = False
+        for q in range(len(kept)):  # small-loop(the RESULT's fields: a handful)
+            if kept[q].name == method.out_names[k]:
+                held = True
+        if not held:
+            out.append(ResultArray(method.out_names[k].copy(), MEMBER_F64, 0, 1, 0, value.copy()))
+        break
+    return out^
 
 
 def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut outs: List[Int],
@@ -3370,10 +3407,14 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
         swap(fitted.bufs, bufs)  # HELD VIEWS (fix-neural W3)
         return fitted^
     # THE CALL: no dst, a RESULT asked: every output sized and kept by the core under the method's output names (a
-    # state output: the RESULT field of its name, the state the lane now owns)
+    # state output: the RESULT field of its name, the state the lane now owns; the value word as the caller reads it,
+    # `_value_scalars`)
+    var value_word = List[UInt8](length=8, fill=UInt8(0))
     var result = verify_c_call(family, target, method.op, x, x_rows, x_cols, x_dtype, y, y_rows, y_cols, y_dtype,
                                weights, weights_len, weights_dtype, keys, values, block.keys, block.ptrs, block.ranks,
-                               block.shapes, block.dtypes, 0, 0, 0, 0, _method_flags(method, x_steps))
+                               block.shapes, block.dtypes, 0, 0, 0, 0, _method_flags(method, x_steps),
+                               Int(value_word.unsafe_ptr()))
+    _ = len(value_word)  # written through its address by the call (AGENTS.md part 6)
     var kept = List[ResultArray]()
     var made = List[Int]()
     var result_digest = String("")
@@ -3411,9 +3452,11 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
     _ = len(bufs)  # the call read the arrays through the block's words: alive past it (AGENTS.md part 6)
     _ = len(extents)
     _ = len(descs)  # lane verify-in-core round 3: the CSR descriptors the call read
+    var scalars = _value_scalars(method, kept, value_word)
     var done = _CallDone(made^, kept^, name^)
     swap(done.digest, result_digest)
     swap(done.bufs, bufs)  # HELD VIEWS (W3): the caller keeps these bytes until the lane's calls end; a swap, no copy
+    swap(done.scalars, scalars)
     return done^
 
 

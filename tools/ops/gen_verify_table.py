@@ -1398,12 +1398,20 @@ _ATTRIBUTE_UNJUDGED = ("when_word", "none", "none_sentinel", "none_negative", "r
 #: without feature importances" / "without out-of-bag outputs"), StandardScaler's scale_ is None with with_std=False,
 #: a layer's grads are None before a backward: the digest's walk skips such an attribute, a shape stated for it would
 #: be false. Read from the schema's words only, as `states_nonfinite` reads NaN (tools/ops/conformance_cases.py)
+#: (2026-12-15, the first strict verify with these checks, 30 WRONG answers whose attribute's doc states its condition
+#: in words this reading missed: "(cross_entropy, nll, bce_with_logits and multi_margin only)" Sequential.classes_,
+#: sequence/sequential_member.mojo `_export` _BLOCK_CLASSES refuses it with no class count; "(the option route only)"
+#: GaussianMixture.log_constants_; "Set by predict(X, return_std=True)" GaussianProcessRegressor.clamped_; "the last
+#: `kneighbors` call" / "the last query" the neighbors' used_query_tile_; "the last predict call"
+#: ProphetForecaster.trend_; "(store_cv_results=True)" RidgeCV.cv_results_: a parenthesis of several words ending in
+#: "only", a "set by <method>(", "the last <query or call>", a parenthesis stating a setting "name=value")
 _ATTRIBUTE_CONDITIONAL_RE = re.compile(
     r"\bNone\b|(?i:\bpresent (?:only )?(?:when|with|after|if|for|once)\b|\bonly (?:when|if|after|with|for|once)\b"
     r"|\bempty (?:when|with|for|unless|if|before|after|without|while|otherwise)\b|\babsent\b|\bset by `"
-    r"|\((?:with|without) `|\bthe last (?:backward|forward|search|step)\b"
-    r"|\b(?:does|do) not (?:compute|keep|store|set|hold)\b|\(\w+ only\)|\bwhen ``|\braises \w*Error\b"
-    r"|\b\w+ only\.?\s*$)|^(?:With|Without) |\ban? [A-Z][A-Za-z]* has none\b")
+    r"|\bset by (?!fit\b)\w+\(|\((?:with|without) `"
+    r"|\bthe last (?:backward|forward|search|step|query|predict\w*|transform\w*|`)"
+    r"|\b(?:does|do) not (?:compute|keep|store|set|hold)\b|\([^()]* only\)|\(\w+=[^()]*\)|\bwhen ``"
+    r"|\braises \w*Error\b|\b\w+ only\.?\s*$)|^(?:With|Without) |\ban? [A-Z][A-Za-z]* has none\b")
 
 
 def _attribute_expects(lane, src, e, fixtures):
@@ -1512,11 +1520,38 @@ def _calls_expects(lane, src, e, by_class, fixtures):
                 arrays.append(a)
         labels = _fitted_labels(lane, src, e, fx) if on == -1 else None
         expects, und, _numeric = cc.method_call_expects(cls, m, {"values": values, "arrays": arrays}, labels)
+        outputs = _fit_outputs(src.get("calls") or [], k) if on == -1 else 1
+        if outputs > 1 and m.get("split_by_attribute"):
+            # (w315: a fit of several outputs answers one field per output, "<output>.<j>" (core/member_host_door.mojo
+            # THE LIST-OF-ARRAYS RESULT FORM, `member_result_list_by`), never one field "": 13 trees-multi verify tests
+            # read WRONG "no output named ''"; those fields' names are the core's, so not stated here)
+            expects = [x for x in expects if x.get("of") != ""]
+            und = und + ["form"]
+        elif outputs > 1 and m.get("squeeze_single_output"):
+            # (w315: a single-output fit's answer is (n,), a fit of several outputs' (n, outputs): 3 trees-multi verify
+            # tests read WRONG "'predict' has rank 2, its case states 1")
+            expects = [dict(x, shape=[x["shape"][0], outputs]) if x.get("of") == "" and len(x.get("shape") or []) == 1
+                       else x for x in expects]
         undecided += und
         for x in expects:
             out.append(dict(x, _call=k))
     return out, undecided, "" if out else "multi-call: no call answers an output the schema states (%d calls not " \
                                          "judged: a function, make or load call, a call making a state)" % skipped
+
+
+def _fit_outputs(calls, k):
+    """The output count of the lane's own state's latest fit before call `k` of its calls: the columns of a rank-2 y the
+    fit is given (a multi-output fit), 1 for any other y or none."""
+    outputs = 1
+    for call in calls[:k]:
+        if call.get("method") != "fit" or call.get("on", -1) != -1:
+            continue
+        outputs = 1
+        for a in call.get("arrays") or []:
+            shape = a.get("shape") if isinstance(a, dict) and a.get("key") == "y" else None
+            if isinstance(shape, list) and len(shape) == 2 and isinstance(shape[1], int) and shape[1] > 1:
+                outputs = shape[1]
+    return outputs
 
 
 def _constructed(e, by_class):

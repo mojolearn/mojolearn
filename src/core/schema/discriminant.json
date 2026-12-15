@@ -362,14 +362,15 @@
           "row": 0,
           "shape": "[c]",
           "dtype": "F32",
-          "doc": "Share of between-class variance explained by each component."
+          "doc": "Share of between-class variance explained by each component (absent after an 'lsqr' fit).",
+          "note": "2026-12-15 (the first strict verify, identity.x-prep-da-solvers.lsqr_auto): the 'lsqr' fit exports this row empty and the read refuses it with Python's AttributeError (core/member_schema_run.mojo SCHEMA_ATTR_BLOCK_ROW, an empty block), as scikit-learn has no such attribute after an 'lsqr' fit"
         },
         {
           "name": "covariance_",
           "block": "FAMILY+7",
           "shape": "[d,d]",
           "dtype": "F32",
-          "doc": "Pooled within-class covariance, when stored."
+          "doc": "Pooled within-class covariance; empty when not stored."
         },
         {
           "name": "n_features_in_",

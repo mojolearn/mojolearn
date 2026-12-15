@@ -2053,7 +2053,18 @@ def _outputs_expects(outputs, presence, dims, function, nonfinite=False):
     out, undecided = [], []
     for o in outputs or []:
         name = o.get("name")
-        if o.get("split_lengths") or o.get("layout_of"):
+        if o.get("split_lengths") or o.get("layout_of") or o.get("kind") in ("self", "none"):
+            # (w315: an output of kind "self" or "none", an optimizer step's or apply_gradients' answer, is the state
+            # itself or nothing: the call answers no field of that name, as `_method_expects` reads a "self" / "none"
+            # form; 83 verify tests read WRONG "no output named 'none'" / "'self'" at the first strict verify)
+            continue
+        if o.get("kind") == "tensor" and "when" not in o and any(
+                p.get("kind") in ("data", "array", None) for p in outputs if isinstance(p, dict)):
+            # (w315: a "tensor" output beside a data output is the same answer's device form, answered instead of the
+            # data when the call works on a session's tensors (Embedding.forward's tensor with device=True, backward's
+            # with a device dy: core/schema/nn_graph_layers.json notes); which one the call answers its entry decides.
+            # 5 verify tests read WRONG "no output named 'tensor'")
+            undecided.append("entry")
             continue
         present = presence.get(name, "entry" if o.get("conditional") else True)
         if present is False:
@@ -2092,7 +2103,36 @@ def method_call_expects(e, m, call, labels=None):
     (expectations, outputs left undecided, numerical kinds) as `_method_expects` gives them."""
     _params, _required, specs = _method_specs(m)
     dims = _bind(specs, call.get("arrays"))
-    return _method_expects(m, call, dims, labels, estimator_nonfinite(e, m))
+    expects, undecided, numeric = _method_expects(m, call, dims, labels, estimator_nonfinite(e, m))
+    if (m.get("output") or {}).get("form") == "rows" and answers_members(e):
+        # (w315: a composite's one rows answer is its member's: GridSearchCV / RFE predict answers the best
+        # estimator's labels in their own dtype, MultiOutputRegressor / StackingRegressor / TransformedTargetRegressor
+        # the regressor's float32, FeatureUnion its transformers' (ensemble_search.json predict's note: "a classifier
+        # search fitted on labels answers labels"); the schema's one dtype is no statement about it. 20 verify tests
+        # (of the first 400 WRONG lines) read WRONG "has dtype N" at the first strict verify. Its shape, finiteness
+        # and properties stay judged)
+        expects = [x if set(x) - {"of"} else dict(x, answered=True)
+                   for x in ({k: v for k, v in x.items() if k != "dtype"} for x in expects)]
+    if (m.get("output") or {}).get("form") == "rows" and any(m.get(k) for k in X_TERMS):
+        # (w315: an answer laid out in X's terms, its leading axes then one field's extents (x_field_axes: the
+        # spherical transforms answer (n, nlat, nlon), rank 3 or 4, where "F32[n,c]" says rank 2), X's shape
+        # (x_lead_rows, x_any_rank) or X's rank (x_vector_*): the declared rows x cols is no statement of its shape)
+        expects = [x if set(x) - {"of"} else dict(x, answered=True)
+                   for x in ({k: v for k, v in x.items() if not (k == "shape" and x.get("of") == "")} for x in expects)]
+    return expects, undecided, numeric
+
+
+#: the method marks of an answer laid out in X's terms (core/member_schema_types.mojo METHOD_X_FIELD*, capi
+#: `_x_answer_result`)
+X_TERMS = ("x_field_axes", "x_lead_rows", "x_any_rank", "x_vector_row", "x_vector_column")
+
+
+def answers_members(e):
+    """Whether manifest estimator `e` is a COMPOSITE whose answer is a member's: a param read as an estimator or a list
+    of estimators (manifest param "reading" "estimator" / "estimator_list": a search's estimator, a pipeline's steps,
+    a stack's estimators)."""
+    return any(isinstance(p, dict) and p.get("reading") in ("estimator", "estimator_list")
+               for p in (e or {}).get("params") or [])
 
 
 def _construct_list(construct):
