@@ -699,3 +699,12 @@ def test_a_red_build_keeps_the_record_of_what_built_and_the_next_build_rebuilds_
     assert json.loads(record.read_text())["build"] == {"alpha": build["alpha"], "beta": build["beta"]}
     failing = set()
     assert tiers.cmd_lib(_lib_args(tmp_path, store)) == 0 and calls[3][0] == ["front"]
+    # 4. units.json lost between jobs, then a red build: the kept units it no longer records leave the record as well
+    #    (was: kept by their keys alone, so every later build planned the same refused build again)
+    (store / "units.json").unlink()
+    build["front"] = "d" * 64
+    failing = {"front"}
+    assert tiers.cmd_lib(_lib_args(tmp_path, store)) == 1 and calls[4][0] == ["front"]
+    assert json.loads(record.read_text()) == {"target": "host", "mode": "identical", "units": {}}
+    failing = set()
+    assert tiers.cmd_lib(_lib_args(tmp_path, store)) == 0 and calls[5][0] is None  # every library again

@@ -1077,14 +1077,23 @@ def cmd_lib(a) -> int:
                                  wanted=None if plan == "all" else plan.split(","), keys=keys, generated=True,
                                  run=lambda cmd, e, left: run_claiming(cmd, repo, e, library_need_kb(store, left, now)))
         if rc != 0:
-            good = set()
+            # every library of the column, kept ones included, counts only when the store holds the bytes its record
+            # names (a unit's units.json row, the front's recorded sha256): a kept unit the build refused (its library
+            # gone or changed, its seam stale beside the front: capi_split.py judge_kept_rows drops its row) or a
+            # units.json lost between jobs leaves the record too, so the next build rebuilds it instead of planning the
+            # same refused build again (audit 2026-12-15). A kept library judged by the verify keys never gains a
+            # build key here (AUDIT w101a-unit-store, above)
+            present = set()
             if keys is not None:
-                good = set(unit_store.present_libraries(store, keys, sorted(planned), front_recorded=True)[0])
-            record.write_text(json.dumps(record_of(doc, kept_now | good, (kept_now if by_build else set()) | good),
+                present = set(unit_store.present_libraries(store, keys, sorted(names), front_recorded=True)[0])
+            good = present & planned
+            kept_ok = present & kept_now
+            record.write_text(json.dumps(record_of(doc, kept_ok | good, (kept_ok if by_build else set()) | good),
                                          sort_keys=True, indent=1))
             print(f"check_tiers lib: the build failed (rc {rc}) after {int(time.time() - t0)}s; the record keeps the "
-                  f"{len(kept_now)} kept and the {len(good)} built and passed: {','.join(sorted(good)) or 'none'} "
-                  f"(the next build rebuilds only the rest)")
+                  f"{len(kept_ok)} of {len(kept_now)} kept and the {len(good)} built and passed: "
+                  f"{','.join(sorted(good)) or 'none'}; left out: {','.join(sorted(set(names) - present)) or 'none'} "
+                  f"(the next build rebuilds only what is left out)")
             return rc
         record.write_text(json.dumps(doc, sort_keys=True, indent=1))
     else:
