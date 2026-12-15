@@ -3326,7 +3326,12 @@ def _method_call(world, state, m, calls, given=None):
             raise _NoCase("other", "%s's required array %s is a list or of a dtype no case states" % (op, a["name"]))
         arrays.append(made)
     if m.get("op") in ("FIT", "PARTIAL_FIT") and state.fit_arrays is not None:
-        arrays += [copy.deepcopy(a) for a in state.fit_arrays if a["key"] in inputs]
+        # (the fifth replay: a listed example of a fit input states it, as for any other input: TargetEncoder's
+        # fit_transform took the fixture's integral targets 0 .. 11, twelve classes of one row each to scikit-learn,
+        # whose default cv=5 stratified split is refused "n_splits=5 cannot be greater than the number of members in
+        # each class")
+        arrays += [dict(examples[a["key"]], key=a["key"]) if a["key"] in examples and "dtype" in examples[a["key"]]
+                   else copy.deepcopy(a) for a in state.fit_arrays if a["key"] in inputs]
         if state.fit is not None and m.get("name") == state.fit.get("name"):
             # (w313: a required fit value the record's fit already gives, the meta-learners' T, once: twice was
             # refused "got multiple values for keyword argument 'T'")
@@ -3595,6 +3600,16 @@ def _method_x(world, state, m, spec, fit_x, fixture, calls):
     # fixture's rows are no transform's output, refused "rows [6..11] hold codes that name no category" (OrdinalEncoder),
     # "Y has 3 columns, expected 1" (LabelBinarizer), "X must be 2D with X[1]=4" (CSP, SPoC))
     inverts = m.get("op") == "INVERSE_TRANSFORM" and transform is not None and fit_x is not None
+    fitted_y = next((copy.deepcopy(a) for a in state.fit_arrays or [] if a.get("key") == "y"), None)
+    if m.get("op") == "INVERSE_TRANSFORM" and transform is not None and fit_x is None and fitted_y is not None \
+            and any(i.get("name") == "y" for i in transform.get("inputs") or []) \
+            and "%s.transform" % state.cls not in world.refused:
+        # (the fifth replay: a state fitted on y alone whose transform takes y (LabelBinarizer: fit(y), transform(y),
+        # inverse_transform(Y)): the inverse takes the transform of the fit's own y; the fixture's rows were refused
+        # "Y has 3 columns, expected 1")
+        name = world.fresh("t")
+        calls.append({"method": "transform", "on": state.name, "arrays": [fitted_y], "as": name})
+        return {"key": "X", "ref": name}
     if same and x is not None and not inverts:
         return x
     if m.get("op") == "INVERSE_TRANSFORM" and "%s.transform" % state.cls in world.refused:

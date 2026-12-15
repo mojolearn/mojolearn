@@ -254,6 +254,8 @@
   "model_selection.split_descriptor": "so estimator is require",
   "signal.idwt": "At least one coefficient parameter must be specified",
   "ecg.calc_mean_hr": "fs must be a positive sampling frequency in Hz",
-  "linalg_fast.matmul_fused": "has no gemm_fused entry"
+  "linalg_fast.matmul_fused": "has no gemm_fused entry",
+  "CSP.inverse_transform": "X must be 2D with X[1]=4",
+  "SPoC.inverse_transform": "X must be 2D with X[1]=4"
  }
 }
