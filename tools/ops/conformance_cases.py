@@ -3180,7 +3180,7 @@ REASON_WORDS = (("alias", ("its methods are",)),  # (a named constructor's metho
                 ("gpu", ("gpu", "device")),
                 ("callback", ("callback", "callable")),
                 ("state", ("state", "made by", "handle", "fitted", "a model", "named constructor", "is made from",
-                           "specification", "read only by"))))
+                           "specification", "read only by")))
 
 
 def _reason_kind(text):
