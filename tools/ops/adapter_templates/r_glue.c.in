@@ -84,10 +84,85 @@
 
 #include <R.h>
 #include <Rinternals.h>
+#include <R_ext/Rdynload.h>
 
-#include "mojolearn_core.h"
+/* THE LIBRARY IS OPENED AT RUN TIME (CRAN preparation, 2026-12-15): the package compiles against its own copy of the
+ * core header's constants and types (src/mojolearn_core_api.h, generated) and links no Mojolearn library, so it
+ * installs and loads where there is none (CRAN's machines, Windows). R/library.R finds the library at load, opens it
+ * with dyn.load and hands the addresses of the functions below to ml_bind once (the table, @ML_CORE_TABLE@). */
+#include "mojolearn_core_api.h"
 
 @ML_ABI_CHECK@
+
+@ML_CORE_TABLE@
+
+/* ---- 0. the library, opened at run time (R/library.R) ----------------------------------------------- */
+
+/* The names of the table's functions, in its order: R looks each one up in the opened library (getNativeSymbolInfo)
+ * and hands the addresses back to ml_bind in this order. */
+SEXP ml_core_symbols(void) {
+    SEXP out = PROTECT(Rf_allocVector(STRSXP, ML_CORE_COUNT));
+    for (int i = 0; i < ML_CORE_COUNT; i++) SET_STRING_ELT(out, i, Rf_mkChar(ml_core_names[i]));
+    UNPROTECT(1);
+    return out;
+}
+
+/* `absent`: the sentence every entry refuses with while no library is bound (one string: how to get the library, or
+ * why this platform has none; NULL leaves it). `addresses`: NULL, or a list of the ML_CORE_COUNT addresses
+ * (getNativeSymbolInfo(...)$address, external pointers to functions) in the order of ml_core_symbols(): checked whole
+ * first, then every slot set at once (never half a table). Once per load. Returns whether the table is bound. */
+SEXP ml_bind(SEXP addresses, SEXP absent) {
+    if (Rf_isString(absent) && XLENGTH(absent) == 1) {
+        const char *text = CHAR(STRING_ELT(absent, 0));
+        size_t n = strlen(text);
+        if (n >= ML_ABSENT_CAP) n = ML_ABSENT_CAP - 1;
+        memcpy(g_ml_absent, text, n);
+        g_ml_absent[n] = '\0';
+    }
+    if (Rf_isNull(addresses)) return Rf_ScalarLogical(g_ml_bound);
+    if (TYPEOF(addresses) != VECSXP || XLENGTH(addresses) != ML_CORE_COUNT) {
+        Rf_error("mojolearn: ml_bind takes the %d addresses of ml_core_symbols()", ML_CORE_COUNT);
+    }
+    for (int i = 0; i < ML_CORE_COUNT; i++) {
+        SEXP a = VECTOR_ELT(addresses, i);
+        if (TYPEOF(a) != EXTPTRSXP || R_ExternalPtrAddrFn(a) == NULL) {
+            Rf_error("mojolearn: the library has no function %s", ml_core_names[i]);
+        }
+    }
+    for (int i = 0; i < ML_CORE_COUNT; i++) ml_core_set(i, R_ExternalPtrAddrFn(VECTOR_ELT(addresses, i)));
+    g_ml_bound = 1;
+    return Rf_ScalarLogical(TRUE);
+}
+
+/* WHICH LIBRARY: adapters/select/mojolearn_select.c's entry mojolearn_select_library, reached through `entry` (its
+ * address in the opened libmojolearn_select, getNativeSymbolInfo(...)$address), with the library directory and the
+ * explicit name ("" for none). list(rc, text): rc 0 the library's name, 1 or 2 the selector's refusal text. Once per
+ * load. */
+SEXP ml_select(SEXP entry, SEXP libdir, SEXP explicit_name) {
+    typedef int64_t (*ml_select_fn)(const char *, const char *, char *, int64_t);
+    if (TYPEOF(entry) != EXTPTRSXP || R_ExternalPtrAddrFn(entry) == NULL) {
+        Rf_error("mojolearn: the selector library has no mojolearn_select_library");
+    }
+    if (!Rf_isString(libdir) || XLENGTH(libdir) != 1 || !Rf_isString(explicit_name) || XLENGTH(explicit_name) != 1) {
+        Rf_error("mojolearn: ml_select takes the library directory and the explicit name, one string each");
+    }
+    char text[4096];
+    text[0] = '\0';
+    ml_select_fn select_library = (ml_select_fn)R_ExternalPtrAddrFn(entry);
+    int64_t rc = select_library(CHAR(STRING_ELT(libdir, 0)), CHAR(STRING_ELT(explicit_name, 0)), text,
+                                (int64_t)sizeof text);
+    text[sizeof text - 1] = '\0';
+    static const char *names[] = {"rc", "text"};
+    SEXP out = PROTECT(Rf_allocVector(VECSXP, 2));
+    SEXP nm = PROTECT(Rf_allocVector(STRSXP, 2));
+    SET_STRING_ELT(nm, 0, Rf_mkChar(names[0]));
+    SET_STRING_ELT(nm, 1, Rf_mkChar(names[1]));
+    Rf_setAttrib(out, R_NamesSymbol, nm);
+    SET_VECTOR_ELT(out, 0, Rf_ScalarInteger((int)rc));
+    SET_VECTOR_ELT(out, 1, Rf_mkString(text));
+    UNPROTECT(2);
+    return out;
+}
 /* (Deleted, lane w140: the MOJOLEARN_VALUE_BYTES fallback of 15 for a header older than ABI 13; the check above
  * refuses every header but the manifest's, which declares it) */
 
@@ -270,17 +345,19 @@ static void ml_mark_noticed(SEXP out) {
 /* ---- 1. load and check --------------------------------------------------------------------------- */
 
 static void ml_check_library(void) {
+    /* no library bound (none found, or none for this platform): the one sentence R/library.R set */
+    if (!g_ml_bound) Rf_error("%s", g_ml_absent);
     int64_t have = mojolearn_core_abi_version();
     if (have != MOJOLEARN_CORE_ABI_VERSION) {
-        Rf_error("mojolearn: libmojolearn_core has C API version %lld but this package was built against "
-                 "version %d: reinstall the package against the library it loads",
-                 (long long)have, MOJOLEARN_CORE_ABI_VERSION);
+        Rf_error("mojolearn: the loaded libmojolearn_core has C API version %lld but this package was made for "
+                 "version %d: install the library of this package's version (mojolearn::install_mojolearn()) or "
+                 "point MOJOLEARN_LIB_DIR at it", (long long)have, MOJOLEARN_CORE_ABI_VERSION);
     }
     int64_t hash = mojolearn_core_schema_hash();
     if (hash != (int64_t)MOJOLEARN_SCHEMA_HASH) {
-        Rf_error("mojolearn: libmojolearn_core was built from estimator schema %lld but this package's header "
-                 "from schema %lld: rebuild the library and reinstall the package from one checkout",
-                 (long long)hash, (long long)MOJOLEARN_SCHEMA_HASH);
+        Rf_error("mojolearn: the loaded libmojolearn_core was built from estimator schema %lld but this package from "
+                 "schema %lld: install the library of this package's version (mojolearn::install_mojolearn()) or "
+                 "point MOJOLEARN_LIB_DIR at it", (long long)hash, (long long)MOJOLEARN_SCHEMA_HASH);
     }
 }
 
@@ -3904,8 +3981,8 @@ SEXP ml_restore(SEXP estimator, SEXP blob) {
 @ML_WORDS@
 
 /* The loaded library's column: list(device = "cpu" | "gpu", vendor = "cpu" | "metal" | "cuda" | "hip",
- * numeric_mode = "identical" | "fast") (mojolearn_core_column). The package runs every model there: the library it
- * was installed against (MOJOLEARN_LIB_NAME, r/mojolearn/configure). */
+ * numeric_mode = "identical" | "fast") (mojolearn_core_column). The package runs every model there: the library
+ * R/library.R opened at load (MOJOLEARN_LIB_NAME, else the selector's choice). */
 SEXP ml_column(void) {
     int64_t device = -1, vendor = -1, mode = -1;
     ML_CHECK("core_column", mojolearn_core_column(&device, &vendor, &mode));
