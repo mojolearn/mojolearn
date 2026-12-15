@@ -30,7 +30,7 @@
         {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"], "input_names": {"X": "queries"}, "python_positional": ["filter"],
          "note": "lane M-NBR: the member form's search (cluster/ann_member_form.mojo `ann_member_search`); Python names X `queries`",
          "outputs": [
-           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending; a query whose probed lists hold fewer than k rows is padded with inf."},
            {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Row ids of the neighbors (-1 in a padded slot)."}
          ],
          "arrays": [
@@ -76,7 +76,7 @@
         {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"], "input_names": {"X": "queries"}, "python_positional": ["filter"],
          "note": "lane M-NBR: the member form's search (cluster/ann_member_form.mojo `ann_member_search`); Python names X `queries`",
          "outputs": [
-           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending; a query whose probed lists hold fewer than k rows is padded with inf."},
            {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Row ids of the neighbors (-1 in a padded slot)."}
          ],
          "arrays": [
@@ -119,7 +119,7 @@
         {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"], "input_names": {"X": "queries"}, "python_positional": ["filter"],
          "note": "lane M-NBR: the member form's search (cluster/ann_member_form.mojo `ann_member_search`); Python names X `queries`",
          "outputs": [
-           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending; a query whose probed lists hold fewer than k rows is padded with inf."},
            {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Row ids of the neighbors (-1 in a padded slot)."}
          ],
          "arrays": [
@@ -165,7 +165,7 @@
         {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"], "input_names": {"X": "queries"}, "python_positional": ["filter"],
          "note": "lane M-NBR: the member form's search (cluster/ann_member_form.mojo `ann_member_search`); Python names X `queries`",
          "outputs": [
-           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending; a query whose probed lists hold fewer than k rows is padded with inf."},
            {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Row ids of the neighbors."}
          ],
          "arrays": [
