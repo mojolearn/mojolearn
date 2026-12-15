@@ -35,7 +35,15 @@ THE C BLOCK (the grammar, exactly). The lines directly above an `@export` line (
 THE TEMPLATE (capi/mojolearn_core.h.in). Each line is written as it is after the header's SPDX and GENERATED lines,
 except a line starting with `@`: `@# ...` a note of the template (not written), `@abi` the line
 `#define MOJOLEARN_CORE_ABI_VERSION <n>`, `@function <name>` the C block of the export <name> (documentation, then
-prototype). Any other `@` line is refused.
+prototype). Any other `@` line is refused. A define whose number a Mojo constant gives is written
+`#define MOJOLEARN_<N> @mojo` (its spacing and comment as the header shows them): the generator writes the value of the
+constant tools/ops/check_capi_header.py `mirror` names for it (the one table of which define mirrors which constant,
+read from that check's SOURCES files) in the mark's place, so a constant is typed once, in Mojo. A `@mojo` define that
+mirrors no constant, or whose constant is not a decimal `comptime <name> = <n>`, is refused, and so is a define that
+types the number of a constant it mirrors. The defines with no Mojo constant stay typed (2026-12-15: the include
+guard MOJOLEARN_CORE_H, the macro MOJOLEARN_X_STEPS(t), MOJOLEARN_NONE_NAN_BITS (a hex word; the core's
+SCHEMA_NONE_NAN_BITS is a UInt64 expression), MOJOLEARN_HAS_CORE_PARAMS, MOJOLEARN_SHAPE_MAX and
+MOJOLEARN_DLPACK_INFO_WORDS).
 
 THE MODEL (`model`): what the inputs give, in the form the adapter generators read (adapter_templates/r_glue.py
 `api_header` / `core_functions`, lean_template.py `core_header`): {"abi_version": n, "items": [...]} with each item
@@ -62,7 +70,8 @@ constants, the internal entries and the required entries), tools/ops/gen_stand_i
 capi_split.py (the exported symbol list), the adapter templates of tools/ops/gen_adapters.py (their C declarations, from
 `model`), the C test programs under capi/tests/. Run this generator before tools/ops/gen_adapters.py.
 
-Three input files and one output file: serial by nature (a single unit, well under a second).
+Three input files, the Mojo constant sources of check_capi_header.py and one output file: serial by nature (a single
+unit, well under a second).
 """
 import argparse
 import importlib.util
@@ -109,16 +118,83 @@ CODE_CALL_RE = re.compile(r"\bmojolearn_\w+\s*\(")
 COMMENT_LINE_RE = re.compile(r"^\s*(?:/\*|\*|//)")
 ABI_LINE_RE = re.compile(r"^\s*#\s*define\s+%s\b" % ABI_DEFINE)
 FUNCTION_LINE_RE = re.compile(r"^@function[ \t]+(mojolearn_\w+)[ \t]*$")
+#: THE `@mojo` DEFINES (2026-12-15): a template define whose number is a Mojo constant's holds this mark in the
+#: number's place; the generator writes the constant's value there (`define_line`)
+MOJO_MARK = "@mojo"
+MOJO_DEFINE_RE = re.compile(r"^(#define[ \t]+(MOJOLEARN_\w+)[ \t]+)@mojo(?!\w)(.*)$")
+#: a template define that types a decimal number (then spaces, a comment or nothing)
+TYPED_DEFINE_RE = re.compile(r"^#define[ \t]+(MOJOLEARN_\w+)[ \t]+-?\d+(?:[ \t].*)?$")
+
+
+_CHECK = []
+
+
+def _check_module():
+    """tools/ops/check_capi_header.py, loaded once (its INTERNAL_EXPORTS, SOURCES, `comptimes` and `mirror`)."""
+    if not _CHECK:
+        spec = importlib.util.spec_from_file_location("check_capi_header", Path(__file__).resolve().parent /
+                                                      "check_capi_header.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _CHECK.append(module)
+    return _CHECK[0]
 
 
 def internal_exports():
     """tools/ops/check_capi_header.py INTERNAL_EXPORTS: the library's internal entries (never in the header). One list,
     read from that check (it defines it beside the rule that keeps them out of the header and the manifest)."""
-    spec = importlib.util.spec_from_file_location("check_capi_header", Path(__file__).resolve().parent /
-                                                  "check_capi_header.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return dict(module.INTERNAL_EXPORTS)
+    return dict(_check_module().INTERNAL_EXPORTS)
+
+
+def mojo_constants(src):
+    """`resolve` for THE `@mojo` DEFINES: `resolve(define)` is None when the header define mirrors no Mojo
+    constant (check_capi_header.py `mirror`), its value (an int) when it does, or a problem text when the constant it
+    mirrors is not a decimal `comptime <name> = <n>` of its source, or that source cannot be read. The sources are
+    check_capi_header.py SOURCES under `src`, each read once; one that cannot be read is a problem only for a define
+    that needs it (a temporary checkout of the tests holds none)."""
+    check = _check_module()
+    values, unread = {}, {}
+    for key, rel in check.SOURCES.items():
+        try:
+            values[key] = check.comptimes((Path(src) / rel).read_text(encoding="utf-8"))
+        except OSError as e:
+            values[key] = {}
+            unread[key] = str(e)
+
+    def resolve(define):
+        target = check.mirror(define, values)
+        if target is None:
+            return None
+        key, name = target
+        if key in unread:
+            return "%s mirrors %s of %s, which cannot be read: %s" % (define, name, check.SOURCES[key], unread[key])
+        if name not in values.get(key, {}):
+            return "%s mirrors %s, which %s does not define as `comptime %s = <n>`" % (define, name, check.SOURCES[key],
+                                                                                    name)
+        return values[key][name]
+    return resolve
+
+
+def define_line(line, where, resolve):
+    """(the template line as the header writes it, [problems]): a `#define MOJOLEARN_<N> @mojo` line with the value of
+    the Mojo constant it mirrors in the mark's place (its spacing and comment kept); a define that types a number its
+    Mojo constant gives is refused (a constant is typed once). `resolve` None (a caller with no Mojo sources): a `@mojo`
+    line is a problem, a typed define is left as it is."""
+    m = MOJO_DEFINE_RE.match(line)
+    if m:
+        value = resolve(m.group(2)) if resolve is not None else "no Mojo constants were read"
+        if value is None:
+            return line, ["%s: %s holds `%s` but mirrors no Mojo constant (tools/ops/check_capi_header.py `mojo_name`): "
+                          "type its number, or name its constant there" % (where, m.group(2), MOJO_MARK)]
+        if isinstance(value, str):
+            return line, ["%s: %s" % (where, value)]
+        return m.group(1) + str(value) + m.group(3), []
+    t = TYPED_DEFINE_RE.match(line)
+    if t and resolve is not None:
+        if isinstance(resolve(t.group(1)), int):
+            return line, ["%s: %s types its number, which a Mojo constant defines (tools/ops/check_capi_header.py "
+                          "`mirror`): write `%s` in its place" % (where, t.group(1), MOJO_MARK)]
+    return line, []
 
 
 def parse_exports(text):
@@ -288,8 +364,9 @@ def function_problems(item, where, exports):
     return out
 
 
-def build(library, template, abi_text, internal):
-    """(the model, [problems]) of the three inputs' texts (module note: THE MODEL, THE RULES)."""
+def build(library, template, abi_text, internal, resolve=None):
+    """(the model, [problems]) of the three inputs' texts (module note: THE MODEL, THE RULES); `resolve` the Mojo
+    constants of the `@mojo` defines (`mojo_constants`), None for a caller with no Mojo sources."""
     exports, problems = parse_exports(library)
     abi = ABI_RE.search(abi_text or "")
     if not abi:
@@ -298,6 +375,8 @@ def build(library, template, abi_text, internal):
     for k, line in enumerate(template.split("\n")):
         where = "%s:%d" % (TEMPLATE, k + 1)
         if not line.startswith("@"):
+            line, found = define_line(line, where, resolve)
+            problems.extend(found)
             problems.extend(_lines_problems(where, [line]))
             if items and "text" in items[-1]:
                 items[-1]["text"].append(line)
@@ -365,7 +444,7 @@ def model(src=None):
             texts[key] = (src / rel).read_text(encoding="utf-8")
         except OSError as e:
             return {"abi_version": 0, "items": []}, ["gen_core_header: cannot read %s: %s" % (rel, e)]
-    return build(texts["library"], texts["template"], texts["abi"], internal_exports())
+    return build(texts["library"], texts["template"], texts["abi"], internal_exports(), mojo_constants(src))
 
 
 def prototype(item):

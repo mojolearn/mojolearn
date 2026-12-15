@@ -23,6 +23,11 @@ differs or is missing, so the header cannot drift:
     MOJOLEARN_LAYOUT_<N>   == MEMBER_LAYOUT_<N>   core/member_host_door.mojo (the cast's layout flag)
     MOJOLEARN_CLASSES_<N>  == MEMBER_CLASSES_<N>  core/member_labels_types.mojo (numeric labels the core encodes)
     MOJOLEARN_CORE_ABI_VERSION == CAPI_ABI_VERSION capi/capi_abi.mojo
+    MOJOLEARN_RESULT_FIELD_WORDS / _READ_WORDS == _RESULT_FIELD_WORDS / _READ_WORDS capi/result_c.mojo;
+                           MOJOLEARN_FEATURES_VECTOR == _CAPI_FEATURES_VECTOR capi/mojolearn_core_capi.mojo (2026-12-15)
+(Since 2026-12-15 tools/ops/gen_core_header.py WRITES each such define's value from the constant `mirror` names: the
+template capi/mojolearn_core.h.in holds `@mojo` in its place, so a constant is typed once, in Mojo; this check still
+reads the generated header and compares, and pins the contract numbers below.)
     MOJOLEARN_QUERY_MASK / _X_STEPS_SHIFT == CAPI_QUERY_MASK / CAPI_X_STEPS_SHIFT capi/capi_abi.mojo (ABI 8: the
                            caller's fields of a fit's / call's flags)
     MOJOLEARN_SCHEMA_HASH (capi/mojolearn_estimators.h) == SCHEMA_HASH core/member_schema_table.mojo
@@ -112,6 +117,10 @@ SOURCES = {
     # OUT_DLPACK_READ_ONLY); MOJOLEARN_DLPACK_INFO_WORDS has no Mojo constant (the four info words are written by name)
     "dlpack": "core/dlpack_in.mojo",
     "interchange": "core/interchange_out.mojo",
+    # 2026-12-15 (the header's values written from Mojo by tools/ops/gen_core_header.py): the RESULT directory's word
+    # counts (capi/result_c.mojo) and the rank-1 sizing word (the library root), which no source here held before
+    "result_c": "capi/result_c.mojo",
+    "root": "capi/mojolearn_core_capi.mojo",
 }
 
 #: pass 3 wave 1 (W1C-GEN; ~/mojolearn-evidence/briefs-20261206/wiring-contracts.md): the C entries the generated
@@ -305,7 +314,11 @@ def mojo_name(define):
              "MOJOLEARN_NESTING_MAPPING": ("nesting", "RESULT_FORM_MAPPING"),  # audit core-forms: an empty mapping
              # audit interchange: the DLPack flags words
              "MOJOLEARN_DLPACK_VERSIONED": ("dlpack", "DLPACK_VERSIONED"),
-             "MOJOLEARN_DLPACK_READ_ONLY": ("interchange", "OUT_DLPACK_READ_ONLY")}
+             "MOJOLEARN_DLPACK_READ_ONLY": ("interchange", "OUT_DLPACK_READ_ONLY"),
+             # 2026-12-15: mojolearn_result_read's word counts and mojolearn_member_output_form's rank-1 word
+             "MOJOLEARN_RESULT_FIELD_WORDS": ("result_c", "_RESULT_FIELD_WORDS"),
+             "MOJOLEARN_RESULT_READ_WORDS": ("result_c", "_RESULT_READ_WORDS"),
+             "MOJOLEARN_FEATURES_VECTOR": ("root", "_CAPI_FEATURES_VECTOR")}
     if define in named:
         return named[define]
     # lane old-python-core r2 F8: the table X's words (core/admission_table.mojo)
@@ -351,6 +364,23 @@ def mojo_name(define):
         # ABI 12 (lane CORE-VERIFY): the core verify's lane word, flag, kinds and outcomes
         return "verify", "VERIFY_" + define[len("MOJOLEARN_VERIFY_"):]
     return None
+
+
+def mirror(define, values):
+    """(source key, Mojo constant name) of the constant header define `define` mirrors, read against `values` ({source
+    key: {name: value}}, `comptimes` of each SOURCES file), or None when it mirrors none. The one resolution this check
+    compares by and tools/ops/gen_core_header.py writes each `@mojo` define's value from. W2 (THE ONE dtype table;
+    W2-CAPI): a dtype code the core declares no MEMBER_ word for is capi's CAPI_DTYPE_ (ABI 14, lane wire5-gen: else
+    core-admission's ADMIT_DTYPE_: BOOL, I16, U16, U64, DATETIME)."""
+    target = mojo_name(define)
+    if target is None:
+        return None
+    key, name = target
+    if define.startswith("MOJOLEARN_DTYPE_") and name not in values.get(key, {}):
+        word = define[len("MOJOLEARN_DTYPE_"):]
+        key, name = ("capi", "CAPI_DTYPE_" + word) if "CAPI_DTYPE_" + word in values.get("capi", {}) else \
+            ("admission", "ADMIT_DTYPE_" + word)
+    return key, name
 
 
 MANIFEST = "capi/mojolearn_api.json"
@@ -464,16 +494,10 @@ def main():
             problems.append("%s: #define %s has a number this check cannot read (a decimal, then at most a one-line "
                             "comment): %s" % (HEADER, m.group(1), m.group(0).strip()))
     for define, value in sorted(defines.items()):
-        target = mojo_name(define)
+        target = mirror(define, values)
         if target is None:
             continue
         key, name = target
-        if define.startswith("MOJOLEARN_DTYPE_") and name not in values[key]:
-            # W2 (THE ONE dtype table; W2-CAPI): a dtype code the core declares no MEMBER_ word for is capi's CAPI_DTYPE_
-            # (ABI 14, lane wire5-gen: else core-admission's ADMIT_DTYPE_: BOOL, I16, U16, U64, DATETIME)
-            word = define[len("MOJOLEARN_DTYPE_"):]
-            key, name = ("capi", "CAPI_DTYPE_" + word) if "CAPI_DTYPE_" + word in values["capi"] else \
-                ("admission", "ADMIT_DTYPE_" + word)
         if name not in values[key]:
             problems.append("%s: %s mirrors %s, which %s does not define" % (HEADER, define, name, SOURCES[key]))
         elif values[key][name] != value:
