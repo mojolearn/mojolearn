@@ -7529,30 +7529,23 @@ def _from_state(cls, blob, fitted, own=None, extra=None, output=None):
     return obj
 
 
+#: where a warning class of a given NAME is looked up (the name is the core's: _K.NOTICE_CATEGORIES, generated from the
+#: manifest's notice_categories): scikit-learn's or NumPy's own class when that package is imported, else this
+#: package's or Python's built-in class of that name, else RuntimeWarning (FitFailedWarning's base, when scikit-learn
+#: is not imported). A host-language lookup, once per warning raised; no table of the core's classes here.
+_WARNING_MODULES = ("sklearn.exceptions", "numpy.exceptions", "numpy")
+
+
 def _warning_class(category):
-    if category == 2:
-        return RuntimeWarning
-    if category == 3:
-        module = sys.modules.get("sklearn.exceptions")
-        return getattr(module, "UndefinedMetricWarning", UndefinedMetricWarning)
-    if category == 4:
-        # (lane old-python-core r2 F1: MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION, scikit-learn's class when imported)
-        module = sys.modules.get("sklearn.exceptions")
-        return getattr(module, "DataConversionWarning", DataConversionWarning)
-    if category == 5:
-        return DeprecationWarning  # (lane old-python-core r2 F1: MOJOLEARN_NOTICE_CATEGORY_DEPRECATION)
-    if category == 6:
-        # (lane old-python-core r2 F9: MOJOLEARN_NOTICE_CATEGORY_COMPLEX, NumPy's class when NumPy is imported)
-        module = sys.modules.get("numpy")
-        return getattr(getattr(module, "exceptions", module), "ComplexWarning", ComplexWarning)
-    if category == 7:
-        return NumericProfileSpeedWarning  # (lane old-python-core r2 F9: MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED)
-    if category == 8:
-        # (lane deleted-api-audit: MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED) scikit-learn's FitFailedWarning when scikit-learn
-        # is imported, else RuntimeWarning, its base class: the old package's bindings/msel_common_door.mojo:125-135
-        module = sys.modules.get("sklearn.exceptions")
-        return getattr(module, "FitFailedWarning", RuntimeWarning)
-    return UserWarning
+    name = _K.NOTICE_CATEGORIES.get(category)
+    if name is None:
+        return UserWarning
+    for home in _WARNING_MODULES:
+        found = getattr(sys.modules.get(home), name, None)
+        if isinstance(found, type) and issubclass(found, Warning):
+            return found
+    found = globals().get(name, getattr(builtins, name, None))
+    return found if isinstance(found, type) and issubclass(found, Warning) else RuntimeWarning
 
 
 # (Deleted, lane thin3-core: `_construct_by_name`, used by nothing but a test, which now holds it.)

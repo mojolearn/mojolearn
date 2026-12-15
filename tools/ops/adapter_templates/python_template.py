@@ -1176,6 +1176,10 @@ def constants_py(plans):
             "#: ops_keep_state over op_codes): a kept form stays valid across them",
             "OPS_KEEP_STATE = frozenset(%r)" % (tuple(sorted(manifest["op_codes"][k]
                                                              for k in manifest["ops_keep_state"])),),
+            "#: a warning's class name by its notice category code (the manifest's notice_categories, read from the",
+            "#: core's own lines)",
+            "NOTICE_CATEGORIES = %r" % dict(sorted((int(code), name) for name, code
+                                                   in manifest["notice_categories"].items())),
             "#: ABI 14 (lane wire5-gen, docs/plans/WIRE_MOVE_CONTRACT.md): the header words the runtime lays values out",
             "#: with after the move lanes (strided arrays, y as given, presented forms, the TREE value, ...)",
             "CORE_WORDS = %s" % words(manifest.get("core_words", {})), "",
