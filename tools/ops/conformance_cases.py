@@ -2811,6 +2811,12 @@ def _method_expects(m, call, dims, labels=None, nonfinite=False):
         presence = _method_presence(m, {v.get("key"): _value_truth(v) for v in call.get("values") or []
                                         if isinstance(v, dict)},
                                     {a.get("key") for a in call.get("arrays") or [] if isinstance(a, dict)})
+        if m.get("nested_result"):
+            # (the fifth replay: a "nested_result" method's outputs, MCMC.summary's "<site>__<column>", are answered
+            # under dotted names, "x.mean" (core/member_host_door.mojo: the RESULT's one nesting grammar), and only for
+            # the sites its target has (bayes.json summary note: "a site ... the target has not, is absent"): which
+            # sites, the entry decides; 84 expectations read "no output x__mean", "no output coef__mean", ...)
+            presence = {name: "entry" for name in presence}
         out, undecided = _outputs_expects(m["outputs"], presence, dims, False, nonfinite)
         if any("range" in x for x in out):
             numeric.append("range")
