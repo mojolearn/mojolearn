@@ -822,6 +822,48 @@ def test_device_columns_join_the_table_admitted_at_the_commit(tmp_path):
     assert VT.add_columns(repo, reports, "e" * 40)[0] == 1             # never onto another commit's table
 
 
+def test_the_release_checks_on_the_gpu_columns_are_gated_and_one_is_asserted(tmp_path):
+    """THE RELEASE CHECKS ON THE GPU COLUMNS (2026-12-15, release_device_gate): for each GPU column the publish gate
+    names, a device table of the frozen commit holds every release check passed, and each release check is asserted on
+    one of them (a NOT ASSERTED pass, multi-GPU on a one-GPU machine, is never the whole proof); a device column's plan
+    does not carry a NOT ASSERTED pass (the two-GPU machine runs it again), the CPU column's does."""
+    repo = tmp_path / "repo"
+    (repo / "tests/native").mkdir(parents=True)
+    for n in ("rm", "rt"):
+        (repo / f"tests/native/{n}.mojo").write_text(
+            "# SPDX-License-Identifier: Apache-2.0\n# native-check: cpu gpu release\n")
+    dest = repo / VT.LATEST
+    na = "release multi-gpu: NOT ASSERTED on this build: one GPU"
+
+    def device(column, sha, rm_detail, rt_verdict="passed"):
+        VT.write_table(dest, {("native", "rm"): _row("native", "rm", "K", detail=rm_detail),
+                              ("native", "rt"): _row("native", "rt", "K", rt_verdict)},
+                       table_name=VT.column_table(column), sha=sha, column=column, gpu="g", driver="d")
+    assert VT.release_device_gate(repo, SHA, ("cpu",)) == []                      # no GPU column named
+    assert [p.split(":")[0] for p in VT.release_device_gate(repo, SHA, ("cpu", "cuda", "hip"))] == [
+        "device gfx*", "device sm_*"]                                              # no table of either kind
+    device("sm_89", SHA, na)
+    device("gfx942", SHA, na)
+    problems = VT.release_device_gate(repo, SHA, ("cuda", "ptx", "hip"))
+    assert len(problems) == 1 and problems[0].startswith("native rm: NOT ASSERTED on every GPU column (gfx942, sm_89)")
+    device("sm_89", SHA, "")                                                       # the two-GPU machine asserted it
+    assert VT.release_device_gate(repo, SHA, ("cuda", "ptx", "hip")) == []
+    device("gfx942", SHA, na, "failed")
+    assert VT.release_device_gate(repo, SHA, ("cuda", "hip")) == ["native rt on gfx942: failed (0000000000)"]
+    device("gfx942", OLD, na)                                                      # a table of another commit
+    problems = VT.release_device_gate(repo, SHA, ("cuda", "hip"))
+    assert len(problems) == 1 and problems[0].startswith("device gfx*: no device table of abcdef012344")
+    # the plan: a NOT ASSERTED pass is run again on a device column, carried on the CPU column
+    table = tmp_path / "table"
+    (table / "logs" / "native").mkdir(parents=True)
+    (table / "logs" / "native" / "rm.txt").write_text("check: rm\nrc: 0\n")
+    keys, rows = {("native", "rm"): "K"}, {("native", "rm"): _row("native", "rm", "K", detail=na)}
+    run, carried, _counts = VT.plan(keys, rows, table, device=True)
+    assert run["native"] == ["rm"] and carried == []
+    run, carried, _counts = VT.plan(keys, rows, table)
+    assert run["native"] == [] and len(carried) == 1
+
+
 def _edit_rows(repo: Path, table: str, edit, **head) -> None:
     """The repository copy's TABLE with EDIT(rows) applied (a row removed or its verdict changed), as a tampered or
     partial table would hold it."""
@@ -934,7 +976,8 @@ def test_the_publish_gate_needs_every_languages_install_check_executed_at_the_re
     sums.write_text("b" * 64 + "  mojolearn_core-0.9.2.whl\n")
     seen = []
     with monkeypatch.context() as m:
-        m.setattr(VT, "release_gate", lambda repo, sha, columns, install=False: seen.append(install) or (False, ["x"]))
+        m.setattr(VT, "release_gate", lambda repo, sha, columns, install=False, devices=False:
+                  seen.append(install) or (False, ["x"]))
         assert VT.main(["--repo", str(repo), "gate", "--sha", SHA, "--install", "--install-artifacts", str(sums)]) == 1
         assert VT.main(["--repo", str(repo), "gate", "--sha", SHA, "--install"]) == 1
     assert seen == [hashlib.sha256(sums.read_bytes()).hexdigest(), True]

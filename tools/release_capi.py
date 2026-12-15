@@ -915,7 +915,10 @@ class Release:
         # passed, and each language's install check of this release's package executed at the frozen commit over these
         # very wheels (verdict_table.install_gate with the digest of dist/linux/SHA256SUMS; AGENTS.md part 2 "One
         # install check per language at the release"; build-linux wrote the rows). No waiver.
-        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS), install=self.linux_artifacts())
+        # DEVICES (2026-12-15): the release checks' rows of the device tables too, each passed for the frozen commit and
+        # one asserted on a two-GPU machine (verdict_table.release_device_gate; the GPU columns of the byte LM, the
+        # pretrained networks, the tree import and multi-GPU training, which the deleted byte-LM gate held for its one)
+        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS), install=self.linux_artifacts(), devices=True)
         if not ok:
             raise Failed("the release gate blocks publication (%s/verdicts.tsv; %d items): %s" % (
                 LATEST_DIR, len(problems), "; ".join(problems[:15])
@@ -923,8 +926,11 @@ class Release:
         # (lane w22-tools) the gated verdict table travels WITH the candidate: release-provenance.yml gates it again for
         # its checkout's commit (the candidate tag's) before any upload, so a dispatch of that workflow by hand cannot
         # publish bytes whose release run did not pass (it checked only that the wheels were the candidate's)
+        # (with the device tables the gate read: release-provenance.yml gates them again, --devices)
         run(["gh", "release", "upload", self.candidate_tag, "--repo", REPO, "--clobber",
-             str(ROOT / LATEST_DIR / "verdicts.tsv")], self.rel / "logs" / "publish-verdicts-upload.log")
+             str(ROOT / LATEST_DIR / "verdicts.tsv")]
+            + [str(ROOT / LATEST_DIR / VT.column_table(c)) for c in VT.device_columns_in(ROOT / LATEST_DIR)],
+            self.rel / "logs" / "publish-verdicts-upload.log")
         # TESTPYPI BEFORE PYPI (audit cicd-eval, 2026-12-10; restores v0.9.0's testpypi-rehearsal, which ran inside
         # `--publish pypi` before the first real upload: "everything that can be checked before the real publish is
         # checked before it", Andrew 2026-11-06). The same bytes (manifest) go to TestPyPI first, once: a TestPyPI

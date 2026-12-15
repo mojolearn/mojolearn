@@ -343,7 +343,9 @@ def _publish_ready(tmp_path, monkeypatch, publish):
     for step in ("audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
         r.state["steps"][step] = dict(status="done", line="fixture")
     r.ledger = lambda: (True, [])
-    monkeypatch.setattr(RC.VT, "release_gate", lambda repo, sha, columns, install=False: (True, []))
+    r.gated = []
+    monkeypatch.setattr(RC.VT, "release_gate",
+                        lambda repo, sha, columns, install=False, devices=False: r.gated.append(devices) or (True, []))
     # (lane w22-tools: the verdict table's upload to the candidate, a gh call, recorded instead of run)
     r.uploads = []
     monkeypatch.setattr(RC, "run", lambda cmd, *a, **kw: r.uploads.append(cmd) or 0)
@@ -358,7 +360,12 @@ def test_the_gated_verdict_table_goes_with_the_candidate_before_any_publish(tmp_
     r.gh_run = lambda workflow, inputs, log: order.append(("dispatch", len(r.uploads))) or "1"
     r.step_publish()
     up = [c for c in r.uploads if c[:3] == ["gh", "release", "upload"]]
-    assert len(up) == 1 and up[0][3] == r.candidate_tag and up[0][-1].endswith("docs/tests/latest/verdicts.tsv")
+    assert len(up) == 1 and up[0][3] == r.candidate_tag
+    assert up[0][4:7] == ["--repo", RC.REPO, "--clobber"]
+    assert [x for x in up[0][7:] if x.endswith("docs/tests/latest/verdicts.tsv")]
+    # (2026-12-15) the publish gate reads the device tables' release-check rows too, and they go with the candidate
+    assert r.gated == [True]
+    assert all(Path(x).name == "verdicts.tsv" or Path(x).name.startswith("verdicts-") for x in up[0][7:])
     # (the byte-LM receipt is no longer uploaded, 2026-12-15: the byte LM is the release check release_byte_lm_check)
     assert not any(str(x).endswith("byte-lm.json") for x in up[0])
     assert order == [("dispatch", 1)]

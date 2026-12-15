@@ -100,8 +100,9 @@ file, no second copy. `add-columns` joins the release's admitted device columns;
     last --table DIR --names FILE                     per check: the sha it last really ran at
     write --run DIR [--repo R]                        docs/tests/latest/ from a fetched job (tools/cpu_central.sh evidence)
     add-columns --sha S --column-report C=FILE ... [--repo R]   the release's admitted device columns join the table
-    gate --sha S [--columns cpu,metal,cuda,ptx,hip] [--install --install-artifacts SHA256SUMS] [--repo R]
-        (--install: the publish gate; the install rows must be of the wheels SHA256SUMS lists)
+    gate --sha S [--columns cpu,metal,cuda,ptx,hip] [--install --install-artifacts SHA256SUMS] [--devices] [--repo R]
+        (--install: the publish gate; the install rows must be of the wheels SHA256SUMS lists; --devices: the release
+        checks' rows of the device tables, one of them asserted: release_device_gate)
     forms [--run build/adapter_forms] [--repo R]       the laptop's forms run into verdicts-forms.tsv (THE FORMS ROWS)
     install --run DIR [--job J] [--repo R]             the release's install checks into verdicts-install.tsv (THE
                                                        INSTALL ROWS)
@@ -821,7 +822,7 @@ def fallbacks(notes: dict) -> list[str]:
 # ---- the plan: what really runs, what is carried --------------------------------------------------------------------
 
 def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units: bool = False,
-         everything: bool = False, smoke: str = "") -> tuple[dict, list, dict]:
+         everything: bool = False, smoke: str = "", device: bool = False) -> tuple[dict, list, dict]:
     """({"native": [...], "adapter": [...], "verify": [units]}, carried rows, {stale, missing, failed, for_verify}) over
     the rows KEYS has, restricted to the NATIVE checks and ADAPTERS given (None: every keyed one) and to the verify units
     when UNITS. A row is carried when its stored key equals its key now and it PASSED (and, for a native check, its
@@ -834,7 +835,12 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
     A verify unit to run makes the C runner run (its log is the verify's): then the C runner is not carried.
     THE VERIFY SMOKE (the `verify-smoke cpu` row of an affected or main keys file; SMOKE: its unit, smoke_of) is
     considered in every tier whose keys hold it: run, it is its unit in the verify list (the C runner's
-    MOJOLEARN_VERIFY_UNITS), carried like any passed row."""
+    MOJOLEARN_VERIFY_UNITS), carried like any passed row.
+    DEVICE (a device column's plan): a native row that passed NOT ASSERTED (its detail holds
+    native_checks_report.NOT_ASSERTED: the two-GPU part of release_multi_gpu_check on a one-GPU machine) is not carried:
+    whether it can assert depends on the machine (its GPU count), which the key does not hold, so the release's two-GPU
+    machine runs it again and asserts it. The CPU column never can, so its rows are carried as any other."""
+    import native_checks_report as ncr
     run = {"native": [], "adapter": [], "verify": []}
     carried, stale, missing, failed, for_verify = [], 0, 0, 0, 0
     for (kind, name), key in sorted(keys.items()):
@@ -851,7 +857,8 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
         # machinery that made it fail (an environment, a runner, a box) must be able to turn it green
         good = row is not None and row["verdict"] == "passed"
         usable = (good and key != NO_KEY and row["key"] == key
-                  and (kind != "native" or (table / "logs" / "native" / f"{name}.txt").is_file()))
+                  and (kind != "native" or (table / "logs" / "native" / f"{name}.txt").is_file())
+                  and not (device and kind == "native" and ncr.NOT_ASSERTED in (row.get("detail") or "")))
         if usable and not everything:
             carried.append(row)
             continue
@@ -907,7 +914,7 @@ def estimate(run: dict, rows: dict, cores: int) -> int:
 def cmd_plan(a) -> int:
     table, out = Path(a.table), Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    _, keys, notes = read_keys(Path(a.keys))
+    khead, keys, notes = read_keys(Path(a.keys))
     _, rows = read_table(table)
     native = None
     if a.native:
@@ -916,7 +923,8 @@ def cmd_plan(a) -> int:
     adapters = None if a.adapters in ("", "all") else {x for x in a.adapters.split(",") if x}
     if a.adapters == "":
         adapters = set()
-    run, carried, counts = plan(keys, rows, table, native, adapters, a.units == "all", a.all, smoke=smoke_of(notes))
+    run, carried, counts = plan(keys, rows, table, native, adapters, a.units == "all", a.all, smoke=smoke_of(notes),
+                                device=khead.get("column", "cpu") != "cpu")
     if a.results:
         results = Path(a.results)
         results.mkdir(parents=True, exist_ok=True)
@@ -1039,6 +1047,11 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
         dropped = (r["rc"] == 0 and old is not None and old["rc"] == 0 and now_n is not None and old_n is not None
                    and now_n < old_n)
         verdict, detail = ("passed" if r["rc"] == 0 else "failed"), r.get("first_error") or ""
+        if verdict == "passed" and r.get("not_asserted"):
+            # A PASS THAT DID NOT ASSERT EVERYTHING (native_checks_report.NOT_ASSERTED; 2026-12-15, the release check
+            # release_multi_gpu_check on a machine with fewer than two GPUs): the row's detail is the check's own line,
+            # so the table, plan (not carried on a device column) and the release's device gate tell it from a full pass
+            detail = r["not_asserted"]
         if dropped and own and own_sha(old_text) == own:
             prior = before.get(("native", name), {}).get("ran_sha", "")[:10] or "the stored run"
             verdict = "failed"
@@ -1840,7 +1853,8 @@ def sabotage_gate(repo: Path, sha: str) -> list[str]:
     return problems
 
 
-def release_gate(repo: Path, sha: str, columns=("cpu",), install=False) -> tuple[bool, list[str]]:
+def release_gate(repo: Path, sha: str, columns=("cpu",), install=False,
+                 devices: bool = False) -> tuple[bool, list[str]]:
     """(ok, what is missing or failed) of docs/tests/latest/verdicts.tsv for EXACTLY SHA. Its writer checked every
     row's key against SHA; the gate wants every native check of the CPU column at the checkout passed (the Mojo check
     rows), the C program's replay of the conformance cases (`adapter c`, check_tiers.ADAPTERS) passed with every case,
@@ -1848,7 +1862,8 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install=False) -> tuple
     `verify cpu/<unit>` passed (never owed) when `cpu` is named, and each other named column's `verify <column>`
     passed and admitted at SHA; INSTALL (the publish gate: the sha256 of the release's dist/linux/SHA256SUMS; True, a
     gate that names no artifacts, is refused): every language's install row too (install_gate). There is no
-    per-language end-to-end row. No waiver."""
+    per-language end-to-end row. DEVICES (the publish gate): the release checks' rows of the device tables too
+    (release_device_gate). No waiver."""
     import native_checks_report as ncr
     head, rows = read_table(Path(repo) / LATEST)
     redo = (f"tools/cpu_central.sh check {sha} release (or main), then tools/cpu_central.sh evidence <id> "
@@ -1892,7 +1907,60 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install=False) -> tuple
                 need("verify", "cpu", lambda r: r["ran_sha"] == sha, "admitted at another commit")
         else:
             need("verify", c, lambda r: r["ran_sha"] == sha, "admitted at another commit")
+    if devices:
+        problems += release_device_gate(Path(repo), sha, columns)
     return not problems, problems
+
+
+#: the device tables (DEVICE_COLUMN) that stand for each GPU column word of the release (DEVICE_COLUMNS): the NVIDIA
+#: words share the NVIDIA machine's sm_ table, AMD's is gfx, Apple's metal
+_DEVICE_TABLE_OF = {"cuda": "sm_", "ptx": "sm_", "hip": "gfx", "metal": "metal"}
+
+
+def release_device_gate(repo: Path, sha: str, columns) -> list[str]:
+    """THE RELEASE CHECKS ON THE GPU COLUMNS (2026-12-15; AGENTS.md part 2 "The release checks"): what is missing,
+    red or of another commit among the device tables' rows of the release checks (native_checks_report.release_only,
+    marked gpu). For each GPU column named in COLUMNS, a device table of its kind (_DEVICE_TABLE_OF) written for EXACTLY
+    SHA must hold every such check passed; and each such check must be ASSERTED on at least one of those tables: a row
+    whose detail is a NOT ASSERTED line (release_multi_gpu_check on a machine with fewer than two GPUs) is a pass of
+    its column, never the whole proof, so the release needs one row from a machine that asserted it (one two-GPU
+    machine). The CPU column's rows of the same checks are release_gate's (every native check of the CPU column)."""
+    import native_checks_report as ncr
+    marks = ncr.testsuite_paths(Path(repo))
+    checks = sorted(n for n in ncr.release_only(Path(repo)) if n in marks and marks[n][1][ncr.COLUMNS.index("gpu")])
+    kinds = sorted({_DEVICE_TABLE_OF[c] for c in columns if c in _DEVICE_TABLE_OF})
+    if not checks or not kinds:
+        return []
+    dest = Path(repo) / LATEST
+    problems, tables = [], []
+    for kind in kinds:
+        found = [c for c in device_columns_in(dest) if c.startswith(kind)]
+        mine = []
+        for column in found:
+            head, rows = read_table(dest, column_table(column))
+            if head.get("format") == FORMAT and head.get("sha") == sha:
+                mine.append((column, rows))
+        if not mine:
+            problems.append(f"device {kind}*: no device table of {sha[:12]} ({', '.join(found) or 'none'} in {LATEST}): "
+                            "run tools/ops/native_checks_gpu_job.sh on that GPU at the frozen commit, then "
+                            "tools/nvidia_central.sh evidence <id>")
+        tables += mine
+    for column, rows in tables:
+        for n in checks:
+            row = rows.get(("native", n))
+            if row is None:
+                problems.append(f"native {n} on {column}: no verdict in {column_table(column)}")
+            elif row["verdict"] != "passed":
+                problems.append(f"native {n} on {column}: {row['verdict']} ({row['detail'] or row['ran_sha'][:10]})")
+    if tables:
+        for n in checks:
+            asserted = [c for c, rows in tables if (rows.get(("native", n)) or {}).get("verdict") == "passed"
+                        and ncr.NOT_ASSERTED not in (rows[("native", n)].get("detail") or "")]
+            if not asserted:
+                problems.append(f"native {n}: NOT ASSERTED on every GPU column ({', '.join(c for c, _ in tables)}): "
+                                "the release runs it on one two-GPU machine (tools/ops/native_checks_gpu_job.sh on a "
+                                "pod with two GPUs: tools/nvidia_central.sh submit --gpus 2)")
+    return problems
 
 
 def cmd_gate(a) -> int:
@@ -1901,7 +1969,7 @@ def cmd_gate(a) -> int:
     if a.install and a.install_artifacts:
         # the release's dist/linux/SHA256SUMS: its sha256 is the artifacts every install row must be of
         install = hashlib.sha256(Path(a.install_artifacts).read_bytes()).hexdigest()
-    ok, problems = release_gate(Path(a.repo).resolve(), a.sha, columns, install=install)
+    ok, problems = release_gate(Path(a.repo).resolve(), a.sha, columns, install=install, devices=a.devices)
     for line in problems:
         print(f"GATE {line}")
     print(f"verdict_table gate: {a.sha[:12]} {'PASSED' if ok else 'REFUSED (%d)' % len(problems)}: native checks, the "
@@ -2073,6 +2141,8 @@ def main(argv=None) -> int:
     s.add_argument("--install", action="store_true", help="the publish gate: every language's install row too")
     s.add_argument("--install-artifacts", default="",
                    help="the release's dist/linux/SHA256SUMS: the install rows must be of these wheels (with --install)")
+    s.add_argument("--devices", action="store_true",
+                   help="the release checks' rows of the device tables too (release_device_gate; the publish gate)")
     s = sub.add_parser("forms")
     s.add_argument("--run", default="build/adapter_forms", help="tools/ops/adapter_forms.sh's output directory")
     s = sub.add_parser("install")
