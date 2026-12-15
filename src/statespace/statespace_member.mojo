@@ -62,6 +62,7 @@ binaries that compile this file share it. LIFETIME: nothing points into a caller
 is the record's own copy, read during the fit only). THE GIL: MEMBER_GIL_FREE (the RUN entries are the ones the door
 calls with the GIL released; the store has its own lock).
 """
+from std.math import nan
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
@@ -874,8 +875,12 @@ def ss_structural_job(slot: _SlotPtr, endog: MemberMatrix, options: _F64P, optio
     job.cov = List[Float32](length=max(nf * n * n * nt, 1), fill=Float32(0.0))
     job.req.out_mean = Int(job.mean.unsafe_ptr())
     job.req.out_cov = Int(job.cov.unsafe_ptr())
-    # the one-step-ahead predictions (predict's in-sample part), written by the fit body beside the smoothed states
-    job.pred = List[Float32](length=max(nf * nt, 1), fill=Float32(0.0))
+    # the one-step-ahead predictions (predict's in-sample part), written by the fit body beside the smoothed states.
+    # Filled with NaN, not 0: the body writes every word of a fit it keeps (structural.mojo `uc_fit_one`,
+    # `_uc_irregular_one`), so a word it never wrote reads NaN in predict's answer, which no judge passes (the core
+    # verify's oracle: core/verify_run.mojo `_leading_check`; the C replay's `mc_close`), never a plausible 0.0 (the
+    # prior mean, which step 0 answers). The same one fill per fit as before
+    job.pred = List[Float32](length=max(nf * nt, 1), fill=nan[DType.float32]())
     job.req.out_pred = Int(job.pred.unsafe_ptr())
     # the linear slots the structural body never reads: one-word zeros (valid addresses for the upload)
     job.req.f = job.zero_word()
