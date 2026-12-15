@@ -37,6 +37,7 @@ import copy
 import json
 import math
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -1690,7 +1691,7 @@ SYNTH_EXTENT_OTHER = 3
 SYNTH_VALUES = {"int": {"kind": "int", "integer": 2}, "float": {"kind": "float", "number": 0.5},
                 "bool": {"kind": "bool", "integer": 0}}
 #: an optional array of these roles is data, not a setting: kept when the source case gives it
-DATA_ROLES = ("x", "y")
+DATA_ROLES = ("x", "y", "data")  # (w313: "data", a record's parts: chem's molecule arrays, "the request layout differs")
 #: the dtypes a synthesized array may take (an integer dtype holds 0 / 1, a float one positive binary fractions)
 SYNTH_DTYPES = ("F32", "F64", "I32", "I64", "U8", "U32", "I8", "BOOL", "C64", "C128", "TEXT", "DATETIME_NS")
 #: a manifest output that is answered under other names (its parts, its items, a container) or is another's layout:
@@ -1841,12 +1842,17 @@ def _member_array(a):
             "data": list(a.get("data") or [])}
 
 
-def _member_expect(x):
-    """A function case's expectation ({name, values, tolerance, text, dtype, shape, contains}) in the member form."""
+def _member_expect(x, bf16_outputs=()):
+    """A function case's expectation ({name, values, tolerance, text, dtype, shape, contains}) in the member form. A
+    bfloat16 output's values, given in the function case as its bit words (function_smoke.c compares bits), are the
+    floats those words encode, as the member case runner reads a BF16 answer (w313: linalg.to_bf16's 16256 is 1.0;
+    "bits[0] = 1, expected 16256")."""
     out = {"of": x.get("name", "")}
     for k in ("values", "tolerance", "text", "dtype", "shape", "contains"):
         if k in x:
             out[k] = x[k]
+    if out["of"] in bf16_outputs and isinstance(out.get("values"), list) and all(_is_int(v) for v in out["values"]):
+        out["values"] = [struct.unpack(">f", struct.pack(">I", (int(v) & 0xFFFF) << 16))[0] for v in out["values"]]
     return out
 
 
@@ -1925,14 +1931,22 @@ def _output_expect(o, dims, function=True, nonfinite=False):
     items or container items as its first part "<name>.0" (core/function_call.mojo `_nest_outputs` /
     `_contain_outputs`, the names nested_expect gives); fields named by the data's keys, a sparse output's parts, or a
     method's nested output: the UNDECIDED word."""
-    if o.get("fields_by_key"):
+    if o.get("fields_by_key") or o.get("named"):
+        # (a "named" output, a state_dict's or parameters' arrays, is answered as one field per name, "weight",
+        # "bias", "lin.weight": never a field of its own name (25 cases: "no output parameters / state / params"))
         return "keys"
+    if not function and (o.get("positions") or str(o.get("name", "")).endswith("_ends")):
+        # (w313: a splitter's folds: KFold names them train / test, PredefinedSplit, StratifiedShuffleSplit and
+        # LeavePOut.split_window answer them nested by fold, "0.0", "0.1", ...: the layout is the class's, its schema
+        # declares one; open for its own task)
+        return "form"
     if o.get("sparse"):
         return "sparse"
     if any(o.get(k) for k in NESTED_OUTPUT_KEYS):
-        if not function:
-            return "form"
-        return {"of": o["name"] + ".0", "answered": True}
+        # (w313: not "<name>.0" for a function either: trim_propensity answers "band" whole, lowbit.pack "w" and
+        # "b", cross_val_predict "predictions", deeponet_backward "branch_weights_0", npde "npde_tests.n": the nesting
+        # names are the entry's, 8 cases failed "no output <name>.0")
+        return "form"
     x = {"of": o["name"]}
     kind = o.get("kind")
     finite = o.get("dtype") in FINITE_DTYPES and "text" not in o and not nonfinite and not o.get("nonfinite")
@@ -1953,7 +1967,10 @@ def _output_expect(o, dims, function=True, nonfinite=False):
     if o.get("int_range") == "int32" and o.get("dtype") == "I64":
         x["range"] = list(INT32_RANGE)
     dtype = o.get("dtype")
-    if kind in ("array", "data", None) and "text" not in o and "dtype_follows" not in o and dtype in DTYPES:
+    # (w313: an "entry" / "as_item" output's dtype is the entry's to decide (mcrisk.value_at_risk answers its
+    # input's float64), as the section note says: no dtype then)
+    if kind in ("array", "data", None) and "text" not in o and "dtype_follows" not in o and dtype in DTYPES \
+            and not o.get("entry") and not o.get("as_item"):
         x["dtype"] = dtype
     rank = o.get("rank")
     if isinstance(rank, list) and len(rank) == 2 and rank[0] == rank[1]:
@@ -2152,6 +2169,7 @@ def _from_x_cases(entry, f):
     candidates (calls, carried expectations, source, verify, column): a case that is already a default call first (its
     expectations carry), then the others in file order."""
     params, required, specs = _function_specs(f)
+    bf16_outputs = {o.get("name") for o in f.get("outputs") or [] if o.get("dtype") == "BF16"}
     first, out = [], []
     for c in entry.get("cases") or []:
         if c.get("refusal") or c.get("column", "any") not in ("any", "gpu"):
@@ -2160,7 +2178,7 @@ def _from_x_cases(entry, f):
         if any(a.get("dtype") not in DTYPES for a in arrays):
             continue
         call = {"function": entry["function"], "values": list(values), "arrays": [_member_array(a) for a in arrays]}
-        carried = [_member_expect(x) for x in c.get("expect") or []] if defaulted else []
+        carried = [_member_expect(x, bf16_outputs) for x in c.get("expect") or []] if defaulted else []
         source = str(c.get("source") or "a function case")
         verify = source if source.startswith("the core verify lane") else None
         candidate = ([call], carried, "the function case: %s" % source[:160], verify, c.get("column", "any"))
@@ -2270,6 +2288,10 @@ def _from_member_case(found, required, params, specs):
     lane, raw, index = found
     calls = []
     for c in raw["calls"][:index]:
+        if c.get("refusal"):
+            # (w313: a call the source expects refused is no input of the state: with the settings stripped it may no
+            # longer refuse, ProphetForecaster's "was not refused")
+            continue
         calls.append({k: v for k, v in c.items() if k != "expect"})
     c = raw["calls"][index]
     values, arrays, defaulted = _strip(c.get("values"), c.get("arrays"), params, required, specs)
@@ -2311,6 +2333,12 @@ def _synth_array(a, extents):
             syms = [shape[1:].split(",")[0]] if shape != "[...]" else ["n"]
         else:
             return None
+        rank = a.get("rank")
+        least = rank[0] if isinstance(rank, list) and rank else rank
+        if _is_int(least) and least > len(syms):
+            # (w313: the declared least rank: neuralops' x of rank 2 to 4 was given as a vector, "x must have 4 axes,
+            # got shape (6,)")
+            syms = syms + ["d", "p", "q", "k", "t", "c", "m"][:least - len(syms)]
     extents_of = []
     for s in syms:
         if s.isdigit():
@@ -2556,16 +2584,25 @@ def _value_truth(v):
     return None
 
 
-def _method_presence(m, given):
+def _method_presence(m, given, arrays_given=()):
     """{output name: True / False / an UNDECIDED word} of a method's outputs for a call that gives the values `given`
     ({key: its truth, or None when its form has none: `_value_truth`}) and leaves every other setting at its default:
     an output with "when" {param, truthy} is present when the param's value (given, else its default) is (or is not)
     truthy; "given" when the call gives that param in a form of no plain truth; "unknown" for a condition of another
-    form."""
+    form. `arrays_given`: the keys of the arrays the call passes (the y half of a two-block answer exists only when
+    the optional y is given)."""
     params = {p.get("name"): p for p in m.get("params") or [] if isinstance(p, dict)}
+    optional_y = any(i.get("name") == "y" and i.get("optional") for i in m.get("inputs") or [])
     out = {}
     for o in m.get("outputs") or []:
         when = o.get("when")
+        if optional_y and str(o.get("name", "")).startswith("y_") and not isinstance(when, dict):
+            # (w313: the y half of a two-block answer, PLS's y_scores and y_reconstructed, exists only when the
+            # optional y is given ("only when y is given", pls.json:69); the schema has no `when` form for an input,
+            # so this reads the input: present when the call gives y. The verify answer check found a joined case
+            # stating y_scores of transform(X) with no y)
+            out[o.get("name")] = "y" in arrays_given
+            continue
         if not isinstance(when, dict):
             out[o.get("name")] = True
             continue
@@ -2597,7 +2634,8 @@ def _method_expects(m, call, dims, labels=None, nonfinite=False):
     if m.get("outputs"):
         # (its outputs by name, whatever its form: kneighbors' rows are its distances and indices)
         presence = _method_presence(m, {v.get("key"): _value_truth(v) for v in call.get("values") or []
-                                        if isinstance(v, dict)})
+                                        if isinstance(v, dict)},
+                                    {a.get("key") for a in call.get("arrays") or [] if isinstance(a, dict)})
         out, undecided = _outputs_expects(m["outputs"], presence, dims, False, nonfinite)
         if any("range" in x for x in out):
             numeric.append("range")
@@ -2657,6 +2695,7 @@ class _State:
         self.fixture, self.fixture_name = fixture, fixture_name
         self.fit, self.fit_arrays, self.fit_values, self.codes = fit, fit_arrays, list(fit_values), codes
         self.construct_arrays = [c for c in construct if c.get("kind") == "array" and c.get("cols")]
+        self.verify_call = None  # (the verify form's own call of the tested method, `_verify_state`)
 
 
 class _World:
@@ -2738,7 +2777,14 @@ def _data_param(p):
     """Is construction param `p` data the model is made of, not a setting: required, or the file it reads its
     vocabulary or table from (a path param: a tokenizer's ranks_file)?"""
     name = str(p.get("name", "")) if isinstance(p, dict) else ""
-    return isinstance(p, dict) and bool(p.get("required") or p.get("path") or name.endswith(("_file", "_path")))
+    # (w313: input_shape is the layout of the rows the layer reads, (C, H, W), not a setting: without it the pooling
+    # and batch-norm layers refused the fixture's rows, "row input needs input_shape=(C, H, W)")
+    return isinstance(p, dict) and bool(p.get("required") or p.get("path") or name.endswith(("_file", "_path"))
+                                        or name in DATA_CONSTRUCT_PARAMS)
+
+
+#: construction params that describe the data, not a setting (w313)
+DATA_CONSTRUCT_PARAMS = ("input_shape",)
 
 
 def _non_default(world, cls, construct):
@@ -2791,6 +2837,21 @@ def _required_values(m, values):
     return kept, dropped
 
 
+def _made_by_call(world, cls):
+    """Is class `cls` made only by another call (Session.capture makes a Program, import_model an ImportedProgram,
+    importers.onnx.read a GraphIR), so a make by name is refused ("is not made by its constructor")? Its verify form's
+    lane is of another class, or its schema's verify_none sentence says what makes it. w313: 13 cases made a Program,
+    an ImportedProgram or a GraphIR by name."""
+    rec = world.e_records.get(cls) or {}
+    v = rec.get("verify") if isinstance(rec.get("verify"), dict) else None
+    if v is not None and world.man.made_class(v.get("estimator") or cls) != cls and not any(
+            isinstance(mk, dict) and mk.get("estimator") and world.man.made_class(mk["estimator"]) == cls
+            for mk in v.get("makes") or []):
+        return True  # (neither the lane nor a make by name is of the class: a call of the form makes it)
+    words = str(rec.get("verify_none") or "")
+    return " is made by " in words or " makes it" in words or words.startswith("Made by ")
+
+
 def _takes_state(p):
     return _first_kind(p.get("value")) in ("estimator", "estimator_list") or p.get("reading") == "estimator"
 
@@ -2817,7 +2878,10 @@ def _made_state(world, p, calls, where):
     its generic fit; the calls appended to `calls`; the call value {"key", "ref"}. _NoCase "state" when no such state
     can be made by name (a state only another call makes)."""
     kinds = p.get("kinds") or []
-    cls = kinds[0] if kinds else (world.default_estimator if not p.get("family") else None)
+    # (w313: the default estimator, a regressor, only for a param that holds a model to fit (estimator, regressor,
+    # ...): a block's `state` given Ridge was refused "state must be a spec, got Ridge")
+    cls = kinds[0] if kinds else (world.default_estimator if not p.get("family") and p.get("name") in WRAPPER_PARAMS
+                                  else None)
     if cls is None and p.get("family"):
         # (a param that names its family only, NN_SCHEDULE, NN_OPTIM, NN_SEQUENTIAL: the family's first class made by
         # name, in the manifest's order)
@@ -2828,7 +2892,8 @@ def _made_state(world, p, calls, where):
         raise _NoCase("state", "%s needs a state made by another call (%s)" % (where, ", ".join(kinds) or
                                                                               p.get("family") or "an estimator"))
     rec = world.e_records.get(cls) or {}
-    if rec.get("skip") in ("c_pending", "unrouted") or world.man.estimator(cls).get("constructs"):
+    if rec.get("skip") in ("c_pending", "unrouted") or world.man.estimator(cls).get("constructs") \
+            or _made_by_call(world, cls):
         raise _NoCase("state", "%s needs a %s state made by another call" % (where, cls))
     if world.depth >= 3:
         raise _NoCase("state", "%s needs a %s state made of states three deep" % (where, cls))
@@ -2878,6 +2943,8 @@ def _method_call(world, state, m, calls, given=None):
             raise _NoCase("other", "%s's required input %s takes no fixture form" % (op, name))
         elif _takes_state(p):
             values.append(_made_state(world, p, calls, op))
+        elif p.get("reading") == "tensor" or p.get("type") == "tensor":
+            values.append(_session_tensor(world, state, name, calls, op))
         else:
             v = _synth_value(p)
             if v is None and _first_kind(p.get("value")) in ("array", "list"):
@@ -2895,23 +2962,71 @@ def _method_call(world, state, m, calls, given=None):
     if m.get("op") in ("FIT", "PARTIAL_FIT") and state.fit_arrays is not None:
         arrays += [copy.deepcopy(a) for a in state.fit_arrays if a["key"] in inputs]
         if state.fit is not None and m.get("name") == state.fit.get("name"):
-            values = list(state.fit_values) + values
+            # (w313: a required fit value the record's fit already gives, the meta-learners' T, once: twice was
+            # refused "got multiple values for keyword argument 'T'")
+            fitted_keys = {v.get("key") for v in state.fit_values}
+            values = list(state.fit_values) + [v for v in values if v.get("key") not in fitted_keys]
         return {"method": m["name"], "on": state.name, "values": values, "arrays": arrays}
     fit_x = {i.get("name"): i for i in (state.fit or {}).get("inputs") or []}.get("X")
     for name, spec in inputs.items():
         if spec.get("optional"):
+            # (w313: an optional X or y is the data, not a setting, as a function's x / y role is (DATA_ROLES): a
+            # splitter's split(X, y) refused "model selection requires an ordinary sample container" without it; a
+            # data input the fixture cannot give is left out)
+            if name not in ("X", "y") or (name == "y" and m.get("op") == "INVERSE_TRANSFORM"):
+                continue  # (an inverse's optional y is in the transform's space, not the fixture's targets)
+            try:
+                arrays.append(_method_x(world, state, m, spec, fit_x, fixture, calls) if name == "X" else
+                              _method_y(state, spec, fixture, rows))
+            except _NoCase:
+                pass
             continue
         if name in examples:
             arrays.append(dict(examples[name], key=name))  # (a listed example of the input: its form, given once)
         elif name == "X":
             arrays.append(_method_x(world, state, m, spec, fit_x, fixture, calls))
         elif name == "y":
-            codes = spec.get("class_codes") or spec.get("labels")
-            data = [float(v) for v in fixture["y_codes"]] if codes else list(fixture["y"])
-            arrays.append({"key": "y", "dtype": "F32", "rows": rows, "cols": 0, "data": data})
+            arrays.append(_method_y(state, spec, fixture, rows))
         else:
             raise _NoCase("other", "%s's required input %s takes no fixture form" % (op, name))
+    for p in params.values():
+        # (w313: a splitter's groups is data, not a setting: GroupKFold, LeaveOneGroupOut, GroupShuffleSplit refuse a
+        # split without it, as scikit-learn does; the verify call's groups when it gives them, else six groups of two)
+        if p.get("name") in DATA_PARAMS and p.get("name") not in required and p.get("name") not in \
+                {v.get("key") for v in values}:
+            values.append(examples.get(p["name"]) or {"key": p["name"], "kind": "numbers",
+                                                      "tuple": [float(i // 2) for i in range(rows)]})
     return {"method": m["name"], "on": state.name, "values": values, "arrays": arrays}
+
+
+#: a method's params that are data, not settings, given like X and y (w313)
+DATA_PARAMS = ("groups",)
+#: the tensor params a session op reads as integers (indices, ids, lengths, graph edges)
+INDEX_TENSORS = ("ids", "index", "indices", "lengths", "input_lengths", "target_lengths", "key_lengths", "codes",
+                 "rows", "batch", "src", "dst", "rev")
+
+
+def _session_tensor(world, state, name, calls, op):
+    """A required tensor param of a session op (reading "tensor"): a tensor the case makes first on the same session
+    (`Session.tensor` of a 2 x 3 array: floats in (0, 1), or 0 / 1 integers for an index tensor), passed as its
+    handle (`from` its answer). w313: the int 2 synthesized before named no live tensor ("handle 2 is not a live
+    tensor of this session", ~200 Session cases). _NoCase "state" when the state is no session."""
+    if _Manifest.method(state.entry, "tensor") is None:
+        raise _NoCase("state", "%s's required %s is a tensor of a session another call makes" % (op, name))
+    t = world.fresh("t")
+    ints = name in INDEX_TENSORS
+    calls.append({"method": "tensor", "on": state.name, "values": [], "as": t,
+                  "arrays": [{"key": "x", "dtype": "I64" if ints else "F32", "shape": [2, 3],
+                              "data": [i % 2 for i in range(6)] if ints else _query_column(6)}]})
+    return {"key": name, "from": "%s.result" % t, "kind": "int"}
+
+
+def _method_y(state, spec, fixture, rows):
+    """A method's y from the fixture: its class codes for a classifier's y (class_codes / labels) and for a state with
+    no fit (a splitter: codes split every way a target does, and stratify), else its targets."""
+    codes = spec.get("class_codes") or spec.get("labels") or state.fit is None
+    data = [float(v) for v in fixture["y_codes"]] if codes else list(fixture["y"])
+    return {"key": "y", "dtype": "F32", "rows": rows, "cols": 0, "data": data}
 
 
 def _method_x(world, state, m, spec, fit_x, fixture, calls):
@@ -3301,7 +3416,7 @@ def _state_call(world, mk, names, classes, where):
     return call, state_out.get("kind_name")
 
 
-def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False):
+def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False, method=None):
     """The state of class `e` built from its E record's verify form (core/schema conformance_verify: the makes and
     their fills, the lane's construction with its grid, its fill, its build calls, its fit on the lane's fixture, its
     other calls): (case base {}, calls, state of `e`'s class: the lane's state or a make of that class, the recipe's
@@ -3409,6 +3524,19 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
         # (the build calls are needed; the other calls only where a state the method needs is made by them: the
         # candidate without them is tried too, `_method_candidates`)
         lane_calls, made = _verify_calls_m(world, v.get("calls"), names, classes, name, lane_state.cls, fixture)
+    verify_call = None
+    if lane_calls and method is not None and not v.get("calls_first"):
+        # (w313: the lane's calls up to the method's own first verify call, which is then the case's call: a bound
+        # optimizer's step after its bind_params, bind_params with the arrays the recipe binds; a method the calls do
+        # not make: every call but a closing one; before, the state without its calls refused "the parameters were not
+        # handed over" and bind_params got no params)
+        at = next((i for i, c in enumerate(lane_calls) if c.get("method") == method and c.get("on") == name), None)
+        if at is not None:
+            verify_call = lane_calls[at]
+            lane_calls = lane_calls[:at]
+        else:
+            while lane_calls and lane_calls[-1].get("method") in CLOSING_METHODS:
+                lane_calls.pop()
     if v.get("calls_first"):
         # (the calls build the state before its fit: Sequential's layer methods and compile; a builder method's
         # case is the build up to its own first call, else the build less its last call, no fit)
@@ -3444,7 +3572,12 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
             e["name"], "makes" if with_calls or not v.get("calls") else "(without its calls) makes", cls))
     if found.fixture is None:
         found.fixture = world.fixtures.get("shared")
+    found.verify_call = verify_call if found is lane_state else None
     return {}, calls, found, kept
+
+
+#: the calls that end a state (a verify form's last calls, dropped before a method that is not among them)
+CLOSING_METHODS = ("close", "free", "leave", "shutdown", "reset_state")
 
 
 def _verify_refs_construct(refs, names):
@@ -3473,11 +3606,17 @@ def _method_candidates(world, e, m, found):
     # own construction: a default call on a recipe-made model, named and counted as such)
     listed_recipe = world.recipe.get(e["name"])
     why_recipe = [listed_recipe] if listed_recipe else []
+    if m.get("name") == "leave" and _Manifest.method(e, "join") is not None:
+        # (w313: leave() ends a peer group join() entered, and join needs a peer group's address: no default call of
+        # leave exists without another process; it refused "leave() without join()" for the ten optimizers)
+        return [], [_NoCase("processes", "%s.leave leaves the peer group join() entered, which needs a peer group's "
+                                         "address (another process)" % e["name"])]
     sources = ((_e_state, "estimator record"),
-               # (the verify form's state without the calls its lane runs after the build first; with them only
-               # where the state of the method's class is made by those calls: a Program Session.capture answers)
-               (lambda w, x, r: _verify_state(w, x, w.e_records.get(x["name"]), builder, False, r), "verify form"),
-               (lambda w, x, r: _verify_state(w, x, w.e_records.get(x["name"]), builder, True, r), "verify form"))
+               # (w313: the verify form's state with the lane's calls up to the method's own first verify call first,
+               # `_verify_state` method=; then without them)
+               (lambda w, x, r: _verify_state(w, x, w.e_records.get(x["name"]), builder, True, r, m.get("name")),
+                "verify form"),
+               (lambda w, x, r: _verify_state(w, x, w.e_records.get(x["name"]), builder, False, r), "verify form"))
     for recipe, (build, source) in [(r, s) for r in ((True,) if listed_recipe else (False, True)) for s in sources]:
         try:
             base, calls, state, kept = build(world, e, recipe)
@@ -3494,11 +3633,16 @@ def _method_candidates(world, e, m, found):
             vcall = v.get("call") if isinstance(v.get("call"), dict) else {}
             given = {}
             if source == "verify form" and vcall.get("method") == m.get("name"):
-                for c in vcall.get("keywords") or []:
+                vkw = vcall.get("keywords") or []
+                # (w313: the schema's form is a mapping {keyword: value}; the resolved form a list of construct values)
+                for c in (_construct_list(vkw) or [] if isinstance(vkw, dict) else vkw):
                     value = _construct_as_value(c)
                     if value is not None:
                         given[value["key"]] = value
-            call = _method_call(world, state, m, calls, given)
+            if state.verify_call is not None:
+                call = _verify_call_at_defaults(state.verify_call, m)
+            else:
+                call = _method_call(world, state, m, calls, given)
         except _NoCase as err:
             reasons.append(err)
             if not recipe and err.words not in ("no generic case", "no verify form"):
@@ -3511,6 +3655,8 @@ def _method_candidates(world, e, m, found):
             continue
         labels = state.fixture["y_codes"] if state.codes and state.fixture else None
         call["expect"], undecided, numeric = method_call_expects(e, m, call, labels)
+        if _is_wrapper(e):
+            call["expect"] = _without_dtype(call["expect"])
         if call.get("on") == "$self":
             call.pop("on")
         raw = dict(base, calls=calls + [call], column="gpu" if (world.e_records.get(e["name"]) or {}).get(
@@ -3538,6 +3684,41 @@ def _method_candidates(world, e, m, found):
         except _NoCase as err:
             reasons.append(err)
     return out, [r for r in reasons if r.words not in ("no generic case", "no verify form")]
+
+
+#: the params that hold a wrapper's inner models (beside a param of estimator kind)
+WRAPPER_PARAMS = ("estimator", "estimators", "base_estimator", "steps", "transformer_list", "regressor",
+                  "classifier", "final_estimator", "model")
+
+
+def _is_wrapper(e):
+    """Does estimator `e` hold other models (a search, a pipeline, a union, a stack, a multi-output or target
+    wrapper)? Its answers' dtype is its inner model's (w313: GridSearchCV.predict, Pipeline.predict, FeatureUnion's
+    transform answered float32 or float64 as the inner model does, against the schema's one dtype, 13 cases)."""
+    return any(isinstance(p, dict) and (_takes_state(p) or p.get("name") in WRAPPER_PARAMS)
+               for p in e.get("params") or [])
+
+
+def _without_dtype(expects):
+    """The expectations with no dtype (an output answered at least by name)."""
+    out = []
+    for x in expects:
+        x = {k: v for k, v in x.items() if k != "dtype"}
+        if len(x) == 1:
+            x["answered"] = True
+        out.append(x)
+    return out
+
+
+def _verify_call_at_defaults(vc, m):
+    """The verify form's own call of method `m` as the default-settings call: its arrays (data) and its values that
+    are inputs (a required value, a data param, a state or an earlier answer), every other keyword omitted."""
+    params, required, _ = _method_specs(m)
+    call = {k: copy.deepcopy(v) for k, v in vc.items() if k not in ("as", "states", "expect", "note")}
+    call["values"] = [copy.deepcopy(v) for v in vc.get("values") or [] if isinstance(v, dict) and (
+        v.get("key") in required or v.get("key") in DATA_PARAMS or "ref" in v or "refs" in v or "from" in v)]
+    call["arrays"] = copy.deepcopy(vc.get("arrays") or [])
+    return call
 
 
 #: a method case on a recipe-made model (its class's default construction cannot be made, or does not fit the
@@ -3587,6 +3768,8 @@ def _method_from_member(world, e, m, found):
             carried = []  # (an earlier call on the state passed a setting, or is of no method this reading knows)
             break
     expects, undecided, numeric = method_call_expects(e, m, call)
+    if _is_wrapper(e):
+        expects = _without_dtype(expects)
     call["expect"] = expects + copy.deepcopy(carried)
     raw = {"calls": calls, "column": "any",
            "fixture": "default settings of %s.%s: the inputs of %s up to the call, the state made with its required "
@@ -3649,8 +3832,8 @@ def _construction_case(world, e):
     default construction (then the makes are calls: the estimator's own make the last). _NoCase when one has no form
     or the library refuses the class by name (c_pending, unrouted, a named constructor's)."""
     rec = world.e_records.get(e["name"]) or {}
-    if rec.get("skip") in ("c_pending", "unrouted") or e.get("constructs"):
-        raise _NoCase("other", "made by name only through another constructor, or refused by name")
+    if rec.get("skip") in ("c_pending", "unrouted") or e.get("constructs") or _made_by_call(world, e["name"]):
+        raise _NoCase("other", "made by name only through another constructor or another call, or refused by name")
     given = _e_construct(rec.get("construct")) or []
     v = rec.get("verify") if isinstance(rec.get("verify"), dict) else {}
     if (v.get("estimator") or e["name"]) == e["name"]:
@@ -3821,6 +4004,12 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
         if any(v[0] == "case" and RECIPE_SOURCE not in v[1] and v[1] != "member case"
                for op, v in tally.ops["methods"].items() if op.startswith(name + ".")):
             tally.constructions["made by a method case"] += 1
+            continue
+        if name in world.recipe:
+            # (w313: a class listed for its recipe: its defaults do not construct or do not fit, by the listed reason;
+            # Upsample with neither size nor scale_factor is refused at construction, as torch's)
+            tally.constructions["not made"] += 1
+            tally.not_made.append("%s: listed under recipe: %s" % (name, world.recipe[name]))
             continue
         try:
             made = _construction_case(world, e)
