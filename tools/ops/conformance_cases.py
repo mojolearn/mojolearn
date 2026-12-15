@@ -3241,8 +3241,8 @@ def _method_call(world, state, m, calls, given=None):
             # convolution output", "graph grad_out shape differs from forward output", 10 cases)
             named = [o.get("name") for o in forward.get("outputs") or [] if o.get("kind") in ("data", None)
                      and o.get("name")]
-            fcall = None
-            if named:
+            fcall = _earlier_call(calls, state, forward.get("name")) if named else None
+            if named and fcall is None:
                 try:
                     fcall = _method_call(world, state, forward, calls)
                 except _NoCase:
@@ -4405,11 +4405,13 @@ def _gradient_of_forward(world, state, m, call, calls):
     named = [o.get("name") for o in forward.get("outputs") or [] if o.get("kind") in ("data", None) and o.get("name")]
     if not grads or not named:
         return
-    try:
-        fcall = _method_call(world, state, forward, calls)
-    except _NoCase:
-        return
     x_given = next((a for a in call.get("arrays") or [] if isinstance(a, dict) and a.get("key") in ("x", "X")), None)
+    fcall = _earlier_call(calls, state, forward.get("name")) if x_given is None else None
+    if fcall is None:
+        try:
+            fcall = _method_call(world, state, forward, calls)
+        except _NoCase:
+            return
     if x_given is not None:
         fcall["arrays"] = [copy.deepcopy(x_given) if a.get("key") in ("x", "X") else a for a in fcall["arrays"]]
     fcall["as"] = world.fresh("f")
@@ -4418,6 +4420,18 @@ def _gradient_of_forward(world, state, m, call, calls):
         for k in [k for k in a if k != "key"]:
             del a[k]
         a["ref"] = "%s.%s" % (fcall["as"], named[0])
+
+
+def _earlier_call(calls, state, method):
+    """The last call of `method` on `state` among the case's calls so far (a verify lane's own forward), as a new call
+    with the same operands, or None. The fifth replay: a backward that takes no x (GCNConv / SAGEConv
+    backward(grad_out)) after its lane's own forward had its forward synthesized again from the fixture, whose rows went
+    in as edge_index ("edge_index must be (2, E)"); its operands are the earlier call's, never invented ones."""
+    earlier = next((c for c in reversed(calls) if isinstance(c, dict) and c.get("method") == method
+                    and c.get("on") == state.name and "refusal" not in c), None)
+    if earlier is None:
+        return None
+    return {k: copy.deepcopy(v) for k, v in earlier.items() if k not in ("as", "states", "expect", "note")}
 
 
 def _verify_call_at_defaults(vc, m):
