@@ -443,7 +443,8 @@ def holtwinters_fit_helper(
         grid_dim=((head_cells + tpb_d - 1) // tpb_d, 1, 1),
         block_dim=(tpb_d, 1, 1),
     )
-    ctx.synchronize()
+    # no wait here: the stream orders the head before every later read, and the function's closing synchronize
+    # (below) covers the copies out
     if trace.enabled:
         # the per-iteration stages, up to the largest niter in the batch
         var nh = ctx.enqueue_create_host_buffer[DType.int32](batch_size)

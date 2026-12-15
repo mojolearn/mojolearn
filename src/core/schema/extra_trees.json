@@ -533,6 +533,7 @@
         {
           "name": "predict_proba",
           "op": "PREDICT_PROBA",
+          "doc": "Class probabilities of each row, the mean of the trees' leaf class fractions, float64 as scikit-learn's. The mean is computed in float32, in a fixed order, so that every device returns the same bits, and returned widened to float64; it agrees with scikit-learn's float64 mean to float32 rounding.",
           "answer_kind": "probability_parts",
           "rows_independent": true,
           "inputs": [

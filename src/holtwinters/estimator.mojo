@@ -464,7 +464,7 @@ def holtwinters_fit_ptr(
     on a numpy input, which takes an `(ts_num, n)` array and `ravel()`s it
     in C order.
 
-    `comps_ptr` is written with `3 * components_len` float32, in this exact
+    `comps_ptr` is written with `hw_packed_len` float32, in this exact
     order (the same words in `bindings/_mojolearn_tsa.mojo` and
     `python/mojolearn/_tsa_impl.py`):
 

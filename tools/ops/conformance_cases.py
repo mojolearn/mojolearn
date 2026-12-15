@@ -3701,6 +3701,10 @@ def _method_x(world, state, m, spec, fit_x, fixture, calls):
     if same and x is not None and not inverts:
         return x
     if m.get("op") == "INVERSE_TRANSFORM" and "%s.transform" % state.cls in world.refused:
+        if "%s.%s" % (state.cls, m.get("name")) in world.refused and x is not None:
+            # (2026-12-15: the inverse itself refused by design at the defaults too (a Pipeline over a classifier has
+            # no inverse_transform, scikit-learn's available_if): the fit's own rows, its listed refusal expected)
+            return x
         # (w316: the transform an inverse reads is refused by design at the defaults, Pipeline's over a classifier:
         # no answer exists to invert)
         raise _NoCase("state", "%s.%s inverts %s.transform's answer, which its defaults refuse by design (%s)" % (
@@ -4469,11 +4473,10 @@ def _method_candidates(world, e, m, found):
     # method of Session runs on Session() as made by default)
     listed_recipe = world.recipe.get("%s.%s" % (e["name"], m.get("name"))) or world.recipe.get(e["name"])
     why_recipe = [listed_recipe] if listed_recipe else []
-    if m.get("name") == "leave" and _Manifest.method(e, "join") is not None:
-        # (w313: leave() ends a peer group join() entered, and join needs a peer group's address: no default call of
-        # leave exists without another process; it refused "leave() without join()" for the ten optimizers)
-        return [], [_NoCase("processes", "%s.leave leaves the peer group join() entered, which needs a peer group's "
-                                         "address (another process)" % e["name"])]
+    # (2026-12-15: leave() of a state that never joined a peer group is a default call all the same: its refusal,
+    # "leave() without join()", is listed by design in default_cases_listed.json "refused" (as torch.distributed refuses
+    # to tear down a group never made) and its case expects it. w313 had dropped the case of every class with a join,
+    # so the refusal was never replayed)
     sources = ((_e_state, "estimator record"),
                # (2026-12-15: a core verify lane's own calls of the method, for a method the class's verify form does
                # not call: Session's ops (conv2d's (N, C, H, W) x and weight, pad's counts, an optimizer id made by

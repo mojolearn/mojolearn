@@ -197,7 +197,15 @@ def _pipe_final_methods(mut record: MemberSchemaRecord, e: SchemaEstimator, valu
         has = False
         for m in range(len(fe.methods)):  # small-loop(the final step's methods)
             if fe.methods[m].name == "fit_predict":
+                # a class's fit_predict that its settings remove (a pending entry of the step's own state:
+                # LocalOutlierFactor(novelty=True)) is absent too: scikit-learn's hasattr on the final step is false
+                # (a handle no longer live leaves it to the step's own refusal at the call)
                 has = True
+                try:
+                    has = not _pending_in(member_state_find(Int(final_handle))[].record, fe.methods[m].op,
+                                          fe.methods[m].fit_output)
+                except:
+                    pass
     if has:
         return
     for m in range(len(e.methods)):  # small-loop(the Pipeline's methods: its own fit_predict entry)

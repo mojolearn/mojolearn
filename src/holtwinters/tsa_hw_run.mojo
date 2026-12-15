@@ -50,7 +50,8 @@ def tsa_hw_route_resident(route: DeviceRoute) -> Bool:
 
 def tsa_hw_fit_run(route: DeviceRoute, data: Int, comps: Int, stats: Int, flags: Int, n: Int, batch: Int,
     frequency: Int, start_periods: Int, init_method: Int, seasonal: Int, eps: Float64) raises -> Int:
-    """The fit: writes `3 * components_len` float32 at `comps`, the
+    """The fit: writes `hw_packed_len(n, batch, frequency)` float32 at `comps`
+    (the three component blocks, then the in-sample head), the
     per-series statistics at `stats` and the flags at `flags`; returns
     `components_len`."""
     var a: List[Int] = [data, comps, stats, flags]

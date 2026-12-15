@@ -463,6 +463,7 @@
         {
           "name": "predict_proba",
           "op": "PREDICT_PROBA",
+          "doc": "Class probabilities of each row, float64 as scikit-learn's. The leaf class fractions are computed in float32, so that every device returns the same bits, and returned widened to float64; they agree with scikit-learn's float64 values to float32 rounding.",
           "answer_kind": "probability_parts",
           "rows_independent": true,
           "inputs": [
