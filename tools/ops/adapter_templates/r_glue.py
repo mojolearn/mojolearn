@@ -115,20 +115,43 @@ def abi_check(manifest):
             "#endif" % (abi, abi))
 
 
-def word_function(name, codes, what):
+def word_function(name, codes, what, default="unknown", word=WORD):
     """`static const char *<name>(int64_t code)`: the word of each code of `codes` (a manifest word -> code table, its
-    "default" request word left out), "unknown" for any other code."""
-    pairs = sorted(((code, word) for word, code in codes.items() if word != "default"), key=lambda p: p[0])
+    "default" request word left out), `default` for any other code. Each word must match `word` (one plain word: R's
+    glue and the MATLAB and Lean C files' generated words header, plan.c_words_header, render with this one function)."""
+    pairs = sorted(((code, w) for w, code in codes.items() if w != "default"), key=lambda p: p[0])
     seen = set()
     lines = ["static const char *%s(int64_t code) {" % name, "    switch (code) {"]
-    for code, word in pairs:
-        if not WORD.fullmatch(word) or code in seen:
+    for code, w in pairs:
+        if not word.fullmatch(w) or code in seen:
             raise ValueError("r_glue: capi/mojolearn_api.json %s: word %r of code %r is not one plain word of its own "
-                             "code" % (what, word, code))
+                             "code" % (what, w, code))
         seen.add(code)
-        lines.append('        case %d: return "%s";' % (int(code), word))
-    lines += ['        default: return "unknown";', "    }", "}"]
+        lines.append('        case %d: return "%s";' % (int(code), w))
+    lines += ['        default: return "%s";' % default, "    }", "}"]
     return lines
+
+
+#: a helper of a hand-written C file that calls the core through its table: `static ... ml_<name>(` at a line's start
+#: (or LEAN_EXPORT), so a helper whose name is also a core function's (`ml_member_call`) is not taken for one
+_DEFINED = re.compile(r"^(?:static|LEAN_EXPORT)\b[^;=(]*\bml_(\w+)\s*\(", re.M)
+
+
+def adapter_entries(data, source, prefix="ml_"):
+    """The core functions a hand-written C file calls through its table of pointers (`<prefix><name>` for
+    `mojolearn_<name>`): every `<prefix><name>(` of `source` (comments and string literals blanked: c_code) whose
+    `mojolearn_<name>` is a function item of the core header's data, less the helpers the file defines itself
+    (_DEFINED), in the data's order, without the `mojolearn_` prefix. The MATLAB gateway and the Lean C file resolve
+    exactly these at load (their words header's ML_ENTRIES, plan.c_words_header). ValueError when it finds none."""
+    code = c_code(source)
+    called = set(re.findall(r"\b%s(\w+)\s*\(" % re.escape(prefix), code))
+    called -= set(_DEFINED.findall(code))
+    out = [item["function"][len("mojolearn_"):] for item in data["items"]
+           if "function" in item and item["function"].startswith("mojolearn_")
+           and item["function"][len("mojolearn_"):] in called]
+    if not out:
+        raise ValueError("r_glue: the C file calls no core function through %s<name>(...)" % prefix)
+    return out
 
 
 def words(manifest):

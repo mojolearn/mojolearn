@@ -829,22 +829,46 @@ def state_outputs(m):
     return [(k, o) for k, o in enumerate(m.get("outputs") or []) if o.get("kind") == "state"]
 
 
-def c_words_header(stated, generated_line, guard, prefix="ml"):
-    """A generated C header of the manifest's words the hand-written C files (R's glue, the MATLAB gateway, the Lean C
-    file) read instead of tables of their own: `<prefix>_vendor_word(code)` (the manifest's vendor_codes; "unknown"
-    for a code it does not name) and `<prefix>_op_keeps_state(op)` (1 for an operation of its ops_keep_state: it
-    changes no state of the model it is called on). `generated_line`: the file's GENERATED line (a C comment)."""
-    vendors = sorted(stated["vendor_codes"].items(), key=lambda kv: kv[1])
+#: a notice category's word: Python's warning class name (manifest "notice_categories"), as a regular expression
+CLASS_WORD = r"[A-Z][A-Za-z]*"
+
+
+def c_words_header(stated, generated_line, guard, prefix="ml", entries=None):
+    """A generated C header of the manifest's words the hand-written C files (the MATLAB gateway, the Lean C file) read
+    instead of tables of their own, each switch rendered by r_glue.word_function (the R glue's one word renderer):
+    `<prefix>_vendor_word(code)` (vendor_codes), `<prefix>_device_name(code)` (device_codes), `<prefix>_mode_name(code)`
+    (mode_codes; their "default" request words left out), each "unknown" for a code the manifest does not name;
+    `<prefix>_category_name(code)` (notice_categories: a warning's Python class, "Warning" for a code it does not
+    name: Python's base class); and `<prefix>_op_keeps_state(op)` (1 for an operation of its ops_keep_state: it changes
+    no state of the model it is called on). `entries` (r_glue.adapter_entries: the core functions the C file calls):
+    the macro ML_ENTRIES(X), one X(name) per function, which the C file expands to declare and resolve one typed pointer
+    each at load. `generated_line`: the file's GENERATED line (a C comment)."""
+    import re
+    from adapter_templates import r_glue  # (the R glue's word renderer; imported here: r_glue imports nothing of plan)
     keep = sorted(stated["op_codes"][k] for k in stated["ops_keep_state"])
     out = ["/* SPDX-License-Identifier: Apache-2.0 */", generated_line,
-           "/* The manifest's vendor words and the operations that change no state (tools/ops/adapter_templates/plan.py",
-           " * `c_words_header`). */", "#ifndef %s" % guard, "#define %s" % guard, "", "#include <stdint.h>", "",
-           "static const char *%s_vendor_word(int64_t code) {" % prefix, "    switch (code) {"]
-    out += ["        case %d: return \"%s\";" % (code, word) for word, code in vendors]
-    out += ["        default: return \"unknown\";", "    }", "}", "",
-            "static int %s_op_keeps_state(int64_t op) {" % prefix, "    switch (op) {"]
+           "/* The manifest's vendor, device, mode and warning words, the operations that change no state and the core",
+           " * functions the C file calls (tools/ops/adapter_templates/plan.py `c_words_header`). */",
+           "#ifndef %s" % guard, "#define %s" % guard, "", "#include <stdint.h>", ""]
+    out += r_glue.word_function("%s_vendor_word" % prefix, stated["vendor_codes"], "vendor_codes")
+    out.append("")
+    out += r_glue.word_function("%s_device_name" % prefix, stated["device_codes"], "device_codes")
+    out.append("")
+    out += r_glue.word_function("%s_mode_name" % prefix, stated["mode_codes"], "mode_codes")
+    out.append("")
+    out += r_glue.word_function("%s_category_name" % prefix, stated["notice_categories"], "notice_categories",
+                                default="Warning", word=re.compile(CLASS_WORD))
+    out += ["", "static int %s_op_keeps_state(int64_t op) {" % prefix, "    switch (op) {"]
     out += ["        case %d:" % c for c in keep]
-    out += ["            return 1;", "        default:", "            return 0;", "    }", "}", "", "#endif", ""]
+    out += ["            return 1;", "        default:", "            return 0;", "    }", "}", ""]
+    if entries:
+        out += ["/* the core functions the C file calls, in src/capi/mojolearn_core_header.json's order (r_glue.py",
+                " * `adapter_entries`): the file declares one pointer typed by the header's own prototype per name and",
+                " * resolves each ONCE at load */",
+                "#define ML_ENTRIES(X) \\"]
+        out += ["    X(%s)%s" % (name, " \\" if k < len(entries) - 1 else "") for k, name in enumerate(entries)]
+        out.append("")
+    out += ["#endif", ""]
     return "\n".join(out)
 
 
@@ -1593,7 +1617,9 @@ def constant_plan(c):
 #: words, the operation codes, the operations that change no state, the 32-bit integer names; with a verify table, the
 #: verify test's argument name and the lane word of every test. A manifest without one is a broken manifest: every
 #: language's `render` refuses it here, in words naming the fact (agent task w281), never a default of a template's own
-MANIFEST_FACTS = {"vendor_codes": dict, "op_codes": dict, "ops_keep_state": list, "int32_names": list}
+MANIFEST_FACTS = {"vendor_codes": dict, "op_codes": dict, "ops_keep_state": list, "int32_names": list,
+                  # (the words c_words_header renders for the MATLAB and Lean C files: device, mode, warning class)
+                  "device_codes": dict, "mode_codes": dict, "notice_categories": dict}
 VERIFY_FACTS = {"verify_test": str, "verify_all": int}
 
 
