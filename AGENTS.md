@@ -198,6 +198,11 @@ that is already queued or running is left to finish: never cancel a job without 
     step. A run whose result is not in the repository has not been recorded.
   - OVERWRITTEN IN PLACE. Each write replaces the previous one whole: never a dated or sha-named directory, no
     pile-up, and nothing that says failed (the writers refuse a red, missing or stale row). History is git's.
+  - THE FULL HISTORY IS ALSO KEPT OUTSIDE THE REPOSITORY (Andrew, 2026-12-15: "keep full history OUTSIDE OF THE
+    REPO IN ADDITION to the latest only inside the repo"). Every run's complete results and logs, red runs
+    included, stay in R2 (each box job uploads them itself) and under `~/mojolearn-evidence/`, and are not pruned.
+    That archive is history to look things up in, such as a red run that never reached git. It is not the record:
+    what is cited as evidence is the latest, in the repository. Nothing is kept in step by hand between the two.
   - RUN ONCE. A row whose inputs did not change is CARRIED by its key, on every column, never rerun: before a run on
     any box the tool prints which rows it will really run. A tool that cannot carry rows on a column is fixed
     before that column is run again.
@@ -696,9 +701,9 @@ REDUNDANT runs".
 - `docs/tests/latest/` holds the evidence table of the last commit merged to main or released (`verdicts.tsv`, the
   log of each row's last real run, `README.md`): one row per native check, per adapter suite and per verify unit,
   with its verdict and the commit at which that exact code last really ran. It is written only by the tool
-  (`tools/cpu_central.sh evidence <id>`), overwritten in place: never a dated or sha-named file, no pile-up. Older
-  evidence is what git history holds; R2 and `~/mojolearn-evidence/` are transport and scratch, never a second
-  store (part 2, "Evidence is stored once").
+  (`tools/cpu_central.sh evidence <id>`), overwritten in place: never a dated or sha-named file, no pile-up. Every
+  run's complete history, red runs included, is also kept outside the repository (R2 and `~/mojolearn-evidence/`);
+  the repository holds the latest only (part 2, "Evidence is stored once").
 - It is written only when every row for that commit passed at its current key. The writer refuses a tree with a
   red, missing or stale row and names them, so the repository only ever shows passing evidence.
 - No redundant runs: a row whose inputs did not change (source closure, compiler, flags, target) keeps its earlier

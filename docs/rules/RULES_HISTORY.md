@@ -1394,3 +1394,7 @@ Replaced in AGENTS.md part 4 "Test evidence in the repository":
 
 Why it changed: it contradicted the later rule of part 2, "Evidence is stored once, in this repository, and
 overwritten every time" (2026-12-13, restated 2026-12-14), which wins.
+
+Later the same day Andrew added: "can we keep full history OUTSIDE OF THE REPO IN ADDITION to the latest only inside
+the repo". The part 4 sentence is back in that sense, and part 2 gained "THE FULL HISTORY IS ALSO KEPT OUTSIDE THE
+REPOSITORY": the archive is history, the repository's latest is the record.
