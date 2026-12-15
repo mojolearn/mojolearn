@@ -8,9 +8,9 @@ The Lake package of the Lean 4 adapter of Mojolearn (lean/README.md; its release
     bash tools/ops/adapter_forms.sh lean              the forms test over the stub library (from the repository)
 
 THE PACKAGE STANDS ALONE: everything it compiles is inside it (the C file and the two headers the generator writes
-beside it, c/mojolearn_core.h and c/mojolearn_lean_words.h), so it builds as a Lake dependency cloned alone, from this
-repository's lean/ or from the package's own repository, with nothing else of Mojolearn's source. The generated modules
-are split into parts so that Lake builds them on every core at once.
+beside it, c/mojolearn_core.h and c/mojolearn_lean_words.h), so it builds as a Lake dependency required from this
+repository with `/ "lean"`, reading nothing outside lean/. The generated modules are split into parts so that Lake
+builds them on every core at once.
 
 THE NATIVE LIBRARY (libmojolearn_core) is installed apart from the package and opened by the C file at run time with
 dlopen (nothing links against it, so building the Lean modules needs no library). WHERE, found when the C file is

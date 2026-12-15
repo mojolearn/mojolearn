@@ -2,7 +2,7 @@
 SPDX-License-Identifier: Apache-2.0
 
 The Lean 4 install check (tools/ops/install_checks.sh lean): the `Main` of a fresh Lake project that requires
-`mojolearn` as a user does, by tag from the package's own git repository (made by tools/ops/native_archive.py lean4;
+`mojolearn` as a user does, by tag from a git repository with the package in its lean/ (`/ "lean"`;
 docs/release/LEAN4.md), over the release's core library (found when the package was built, opened at run time). One
 small fit and predict over the real library, the same fit in every language's install check: KMeans with 2 clusters and
 seed 0 over the 6 rows below. It prints the library file it loaded, what the library says it is (runtime_report: its
