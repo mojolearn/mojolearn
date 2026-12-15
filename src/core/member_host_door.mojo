@@ -3685,7 +3685,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     # XGBoost's (n, 1); was decided from the column count alone, so the member's ask never decided. One compare per call
     # an "[n,k]" output (shape_form MATRIX: predict_proba of a one-component mixture or HMM) stays rank 2 at one column,
     # as the dst form presents it (core/member_present.mojo `member_present_rank_words`) and scikit-learn / hmmlearn
-    # answer (n, 1); it was kept a vector of n. One compare per call
+    # answer (n, 1); it was kept a vector of n. One compare per call. A decision_function's "[n,c]" is not MATRIX
+    # (tools/ops/gen_member_schema.py `output_shape_form`: UNSET, scikit-learn's (n,) for a binary fit)
     var rank0 = method.out_ranks[0] if len(method.out_ranks) > 0 else (
         (1 if ask.dst.steps == -1 else 2) if method.keyword_sized else (
             2 if method.shape_form == SCHEMA_SHAPE_FORM_MATRIX else (1 if cols == 1 else 2)))
