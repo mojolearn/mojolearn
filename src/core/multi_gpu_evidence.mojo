@@ -634,8 +634,8 @@ def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: S
 
 # ---------------------------------------------------------------- part 2, THE OS-PROCESS FORM (mgpu-procs)
 # The claim "P processes joined to a Coordinator give the bits of one process", shown with REAL processes: the caller
-# (the release check tests/native/release_multi_gpu.mojo) starts one OS process in the role "coordinator" and P in the role "worker" per
-# joined lane, each loading the library and calling the internal entry with a mode word; then one process in the role
+# (the release check tests/native/release_multi_gpu.mojo) starts one OS process in the role "coordinator" and P in
+# the role "worker" per joined lane, each loading the library and calling the internal entry with a mode word; then one process in the role
 # "compare", which runs the one-process lane and makes the verdict. Every role's document is written beside the
 # record's unit document (`_role_path`), so the compare reads them by the same rule. Each worker is its own process,
 # so its fit holds only its own device-work lock: the form runs on a GPU column, where the loopback form is SKIPPED.
