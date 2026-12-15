@@ -223,7 +223,7 @@
   "GradientBoosting.predict_proba": "a GradientBoosting member has no predict_proba",
   "HostForest.predict_proba": "object has no attribute 'predict_proba'",
   "Pipeline.score_samples": "a LogisticRegression member has no score_samples",
-  "Pipeline.fit_predict": "a LogisticRegression member has no",
+  "Pipeline.fit_predict": "has no attribute 'fit_predict'",
   "Pipeline.get_feature_names_out": "does not provide get_feature_names_out",
   "HDBSCAN.approximate_predict": "Prediction data not yet generated",
   "HDBSCAN.membership_vector": "Prediction data not yet generated",
