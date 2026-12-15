@@ -2103,7 +2103,19 @@ def function_call_expects(f, presence, arrays):
     bind its shape symbols), each output present or absent as `presence` says (`function_presence`), and the UNDECIDED
     words of the outputs not checked. Reads the schema only: no answer of the library."""
     dims = _bind({a.get("name"): a for a in f.get("arrays") or [] if isinstance(a, dict)}, arrays)
-    return _outputs_expects(f.get("outputs"), presence, dims, True, function_nonfinite(f))
+    # a "tail_of" output (bayes.rhat / ess / mcse) is in the shape of its fold_tail array's axes past the second, a
+    # number for a (chain, draw) array (ArviZ's): its declared "[k]" is the folded axis, never its rank. The tail of
+    # the array the call gives; unstated when the call does not show that array's shape. (The first strict verify
+    # read 15 WRONG "has rank 0, its case states 1" from the "[k]")
+    given = {a.get("key"): _given_shape(a) for a in arrays or [] if isinstance(a, dict)}
+    outputs = []
+    for o in f.get("outputs") or []:
+        if isinstance(o, dict) and o.get("tail_of"):
+            tail = given.get(o["tail_of"])
+            o = dict(o, shape="[" + ",".join(str(x) for x in tail[2:]) + "]" if tail is not None and len(tail) >= 2
+                     else None)
+        outputs.append(o)
+    return _outputs_expects(outputs, presence, dims, True, function_nonfinite(f))
 
 
 def method_call_expects(e, m, call, labels=None):
