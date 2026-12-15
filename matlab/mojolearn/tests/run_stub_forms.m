@@ -228,9 +228,19 @@ p = m.get_params();
 check(double(p.n_clusters) == 3, 'n_clusters after the refusal');
 m.set_params('n_clusters', 5);
 check(double(m.get_params('n_clusters')) == 5, 'n_clusters');
+% a MATLAB double (3 and 5 above) is handed over as it is, FLOAT | UNTYPED, and the core applies the int-or-float
+% rule by the parameter's type (the stand-in keeps a value as given, so its answer for those is the double; agent task
+% w281: the int32 check below was made on them)
+must(rline(echo('f', 3), 'value f'), 'kind=FLOAT', 'flags=1024', 'number=3 ');
 % an int answer has the type its schema range states, whatever its value (core/schema/int_ranges/int_ranges.json):
-% n_clusters is 32-bit by definition, an int32; any other integer the int64 the core stores (was a double within 2^53)
-check(isa(p.n_clusters, 'int32') && isa(m.get_params('n_clusters'), 'int32'), class(p.n_clusters));
+% n_clusters is 32-bit by definition, an int32; any other integer the int64 the core stores (was a double within 2^53).
+% Checked on an INT answer: a value given as a MATLAB integer is handed over as INT and answered as one
+q = mojolearn.KMeans('n_clusters', int64(3));
+qp = q.get_params();
+check(isa(qp.n_clusters, 'int32') && double(qp.n_clusters) == 3, class(qp.n_clusters));
+q.set_params('n_clusters', int64(6));
+qn = q.get_params('n_clusters');
+check(isa(qn, 'int32') && double(qn) == 6, class(qn));
 check(isa(mojolearn.Model.int_answer(int64(2)^40, 'random_state'), 'int64'), 'a 64-bit parameter stays int64');
 threw = false;
 try
