@@ -399,7 +399,7 @@
         {"name": "scaler_mean_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): x_prep/prep_member.mojo PREP_BLOCK_CENTER, the standardize mean transform reads (:2316-2338); with the three blocks below, hashed by digest_", "doc": "Mean of each transformed column (standardize=True; empty otherwise)."},
         {"name": "scaler_scale_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_SCALE, read by transform", "doc": "Standard deviation of each transformed column (standardize=True; empty otherwise)."},
         {"name": "anchor_", "block": "FAMILY+3", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_ANCHOR, read by transform; 2026-12-15: 1 x 0 when the fit keeps no anchor (x_prep/prep_member.mojo block table, PowerTransformer 4: `_pt_anchor`; the first strict verify read extent 0 on a default fit)", "doc": "Per-column anchor of the power transform; empty when the fit keeps none."},
-        {"name": "anchor_kind_", "block": "FAMILY+4", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_ANCHOR_KIND, read by transform", "doc": "Per-column anchor kind of the power transform."}
+        {"name": "anchor_kind_", "block": "FAMILY+4", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_ANCHOR_KIND, read by transform; 2026-12-15: 1 x 0 when the fit keeps no anchor, as anchor_ (x_prep/prep_member.mojo block table, PowerTransformer 5: `_pt_anchor_kind`)", "doc": "Per-column anchor kind of the power transform; empty when the fit keeps none."}
       ]
     },
     {
