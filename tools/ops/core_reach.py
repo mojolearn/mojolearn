@@ -87,7 +87,9 @@ CORE = "core/"
 #: writes columns.json with capi_wheel.py every time; pack runs after the store. Both stay in the VERIFY key (a shipped
 #: library is relocated by pack); a library compile needs neither.
 LIBRARY_FREE_STEPS = ("adapters/select/mojolearn_select.c", "tools/ops/capi_wheel.py")
-BUILD_KEY_SCHEMA = "mojolearn.library-build-key.v1"
+#: v2 (2026-12-15): the build steps read without their comments and MOJOLEARN_COMPILE_JOBS unset read as "1"; the
+#: mark keeps every v2 key apart from every v1 key, so no record, store entry or evidence row of v1 is taken for one
+BUILD_KEY_SCHEMA = "mojolearn.library-build-key.v2"
 #: THE BUDGET's committed baseline and its default margin (module note)
 BUDGET = "tools/ops/core_reach_budget.tsv"
 BUDGET_MARGIN_PERCENT = 2.0
