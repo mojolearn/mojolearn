@@ -129,7 +129,10 @@ def _untyped_container(p: SchemaParam, value: SchemaValue) -> SchemaValue:
             if p.low_bits > 0:
                 var low = Int64(value.cols)
                 return SchemaValue(SCHEMA_VALUE_INT, Float64(low), low, value.text.copy())
-            return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, Int64(0), value.text.copy())
+            # (its spelling, which a seed reader takes exactly; `number` keeps the wide mark so a parameter that takes
+            # no such value refuses it in the core's words for an integer outside int64, core/member_schema.mojo
+            # `_wide_int_text`, never in a str's)
+            return SchemaValue(SCHEMA_VALUE_TEXT, UNTYPED_WIDE_INT_NUMBER, Int64(0), value.text.copy())
         var out = value.copy()
         out.integer = Int64(0)
         if (parts & SCHEMA_UNTYPED_TEXTS) != 0 and (parts & SCHEMA_UNTYPED_STR) == 0:

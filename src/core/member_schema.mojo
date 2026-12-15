@@ -71,6 +71,7 @@ from core.member_class_weight import member_cw_given_family  # the families whos
 from core.cluster_member_words import member_words_append_f32
 from core.member_families import MEMBER_FAMILY_NN_BLOCK  # lane parity-wiring (PW-4): float32 pieces lent in place
 from core.member_untyped import untyped_marked, untyped_resolve  # lane adapters-thin (MOJOLEARN_VALUE_UNTYPED)
+from core.member_untyped import UNTYPED_WIDE_INT_NUMBER  # an integer outside int64 resolved as its spelling
 from core.member_lent import (  # lane LENT (decision (q)): the lent array view, read in place
     lent_is, lent_len, lent_f64_ptr, lent_owned, lent_final, lent_family_reads, lent_address_word, lent_differs,
     lent_same, MEMBER_LENT_GIVEN, lent_f32_source, MEMBER_GIVEN_FLAT,
@@ -1326,6 +1327,8 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY)
         if kind_text.byte_length() > 0 and not exact_ints and not (p.text_of_any and value.kind != SCHEMA_VALUE_TEXT
                                                                    and value.kind != SCHEMA_VALUE_NONE):
+            if _is_wide_int(value):
+                kind_text = _wide_int_text(p, value)  # (an integer outside int64: its own words, never a str's)
             _ = _refuse(validate, schema_format_at(kind_text, value, e, finals, at))
             return _Read(False, False, value^)
     if ((value.kind == SCHEMA_VALUE_ESTIMATOR or value.kind == SCHEMA_VALUE_ESTIMATOR_LIST)
@@ -1652,7 +1655,25 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
         text = p.kind_texts[value.kind].copy()
     if text.byte_length() == 0:
         text = "TypeError: {estimator}: " + p.name + "={repr} is not one of the accepted forms"
+    if _is_wide_int(value):
+        text = _wide_int_text(p, value)  # (an integer outside int64: its own words, never a str's)
     return _refuse(validate, schema_format_at(text, value, e, finals, at))
+
+
+@always_inline
+def _is_wide_int(value: SchemaValue) -> Bool:
+    """An integer outside int64 as the core resolved it for a parameter with no low_bits (core/member_untyped.mojo
+    `_untyped_container`: a TEXT of its decimal spelling marked by `number` UNTYPED_WIDE_INT_NUMBER, which a seed
+    reader takes exactly). One compare for every other value."""
+    return value.kind == SCHEMA_VALUE_TEXT and value.number == UNTYPED_WIDE_INT_NUMBER
+
+
+def _wide_int_text(p: SchemaParam, value: SchemaValue) -> String:
+    """The core's words for an integer outside int64 given to a parameter that takes none (was the parameter's str
+    kind text, "'str' object cannot be interpreted as an integer", for a value the caller gave as an integer): the
+    parameter, the value, the range. Only on a refusal."""
+    return ("ValueError: {estimator}: " + p.name + "=" + value.text + " is an integer outside the 64-bit range, which "
+        + p.name + " does not take (an int in [-2**63, 2**63))")
 
 
 def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink: SchemaPacked):
