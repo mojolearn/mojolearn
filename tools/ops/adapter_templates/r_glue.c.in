@@ -136,6 +136,25 @@ SEXP ml_bind(SEXP addresses, SEXP absent) {
         }
     }
     for (int i = 0; i < ML_CORE_COUNT; i++) ml_core_set(i, R_ExternalPtrAddrFn(VECTOR_ELT(addresses, i)));
+    /* The library's C API version and estimator schema against this file's, checked ONCE, here: a library of another
+     * version is never bound (its slots go back to the stand-ins), so an entry needs only g_ml_bound
+     * (ml_check_library). Was: both core calls at the start of every entry, against a library linked at install. */
+    int64_t have = mojolearn_core_abi_version();
+    if (have != MOJOLEARN_CORE_ABI_VERSION) {
+        ml_core_reset();
+        g_ml_bound = 0;
+        Rf_error("mojolearn: the loaded libmojolearn_core has C API version %lld but this package was made for "
+                 "version %d: install the library of this package's version (mojolearn::install_mojolearn()) or "
+                 "point MOJOLEARN_LIB_DIR at it", (long long)have, MOJOLEARN_CORE_ABI_VERSION);
+    }
+    int64_t hash = mojolearn_core_schema_hash();
+    if (hash != (int64_t)MOJOLEARN_SCHEMA_HASH) {
+        ml_core_reset();
+        g_ml_bound = 0;
+        Rf_error("mojolearn: the loaded libmojolearn_core was built from estimator schema %lld but this package from "
+                 "schema %lld: install the library of this package's version (mojolearn::install_mojolearn()) or "
+                 "point MOJOLEARN_LIB_DIR at it", (long long)hash, (long long)MOJOLEARN_SCHEMA_HASH);
+    }
     g_ml_bound = 1;
     return Rf_ScalarLogical(TRUE);
 }
@@ -352,19 +371,8 @@ static void ml_mark_noticed(SEXP out) {
 
 static void ml_check_library(void) {
     /* no library bound (none found, or none for this platform): the one sentence R/library.R set */
+    /* (the C API version and schema hash are checked once, when ml_bind binds the library) */
     if (!g_ml_bound) Rf_error("%s", g_ml_absent);
-    int64_t have = mojolearn_core_abi_version();
-    if (have != MOJOLEARN_CORE_ABI_VERSION) {
-        Rf_error("mojolearn: the loaded libmojolearn_core has C API version %lld but this package was made for "
-                 "version %d: install the library of this package's version (mojolearn::install_mojolearn()) or "
-                 "point MOJOLEARN_LIB_DIR at it", (long long)have, MOJOLEARN_CORE_ABI_VERSION);
-    }
-    int64_t hash = mojolearn_core_schema_hash();
-    if (hash != (int64_t)MOJOLEARN_SCHEMA_HASH) {
-        Rf_error("mojolearn: the loaded libmojolearn_core was built from estimator schema %lld but this package from "
-                 "schema %lld: install the library of this package's version (mojolearn::install_mojolearn()) or "
-                 "point MOJOLEARN_LIB_DIR at it", (long long)hash, (long long)MOJOLEARN_SCHEMA_HASH);
-    }
 }
 
 /* Called from .onLoad with the schema hash the generated R wrappers were made from (a decimal string: an R double
