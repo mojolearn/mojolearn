@@ -2125,3 +2125,18 @@ def test_pairs_form_is_checked_and_written():
     del unpaired["pairs"]
     e2 = est([param()], methods=[unpaired])
     assert any("states \"pairs\"" in x for x in method_problems(e2, split))
+
+
+def test_a_method_output_s_manifest_marks_nonfinite_and_may_be_none_from_the_schema():
+    # (the fifth replay: an output's own doc stating inf or NaN, an IVF search's padded distances; an output answered
+    # as None, a schedule's total_steps (none_negative) or device (given by param))
+    padded = gen.manifest_output({"name": "distances", "dtype": "F32", "shape": "[n,k]",
+                                  "doc": "a query short of rows is padded with inf."})
+    assert padded["nonfinite"] is True and "may_be_none" not in padded
+    steps = gen.manifest_output({"name": "total_steps", "kind": "data", "dtype": "I64", "rank": 0,
+                                 "none_negative": True, "doc": "total_steps, or None."})
+    device = gen.manifest_output({"name": "device", "kind": "data", "dtype": "TEXT", "given": {"param": "device"}})
+    kind = gen.manifest_output({"name": "kind", "kind": "data", "dtype": "TEXT", "given": {"text": "constant"}})
+    assert steps["may_be_none"] is True and device["may_be_none"] is True and "may_be_none" not in kind
+    plain = gen.manifest_output({"name": "y", "dtype": "F32", "doc": "The answer."})
+    assert "nonfinite" not in plain and "may_be_none" not in plain
