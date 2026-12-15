@@ -27,6 +27,30 @@ comptime VERIFY_OUTCOME_NOT_ON_COLUMN = 4  # the estimator / function has kernel
 comptime VERIFY_OUTCOME_UNSTABLE = 5
 #: the outcome words, in VERIFY_OUTCOME_* order (the evidence document's and the old commands' verdict words)
 comptime VERIFY_OUTCOME_WORDS = "MATCHED\nDIFFERS\nOWED\nREFUSED\nNOT_ON_COLUMN\nUNSTABLE"
+#: A LANE'S ANSWER (2026-12-14, Andrew: "imagine every vendor returning exactly the same incorrect answer"): beside its
+#: digest outcome, the same fit's outputs judged against the expectations its conformance case states (VerifyLane
+#: expect_*; core/verify_run.mojo `_answer_check`). A lane whose answer is WRONG fails even when its digest MATCHES.
+comptime VERIFY_ANSWER_NONE = 0      # the lane states no expectation: digest only (listed in core/verify_expectations.tsv)
+comptime VERIFY_ANSWER_CORRECT = 1   # every expectation it states holds
+comptime VERIFY_ANSWER_WRONG = 2     # an expectation does not hold (a FAIL): the first one's words in `answer_text`
+comptime VERIFY_ANSWER_UNJUDGED = 3  # it states expectations and this run did not judge them (an input tamper, a lane
+                                     # that did not reach its outputs, a lane not on this column)
+#: the answer words, in VERIFY_ANSWER_* order (the evidence document's words)
+comptime VERIFY_ANSWER_WORDS = "NONE\nCORRECT\nWRONG\nUNJUDGED"
+#: a flag of `mojolearn_verify_run`: THE ANSWER TAMPER. No input moves; each lane's FIRST expectation moves (a value
+#: past its tolerance, a text by one byte, a dtype or an extent to another), so every lane that states an expectation
+#: is expected to report its answer WRONG while its digest still MATCHES (capi/tests/smoke_verify.h runs it)
+comptime VERIFY_FLAG_TAMPER_ANSWER = 4
+#: an expectation's form (VerifyLane.expect_forms: bits; core/verify_run.mojo `_answer_check`)
+comptime VERIFY_EXPECT_VALUES = 1    # the field's float64 elements: as many as stated, each within the tolerance (0: the
+                                     # same float64 bits; a NaN matches any NaN; an infinity only itself)
+comptime VERIFY_EXPECT_LEADING = 2   # the old oracle's form (name ""): the digested call's first numeric field's leading
+                                     # elements, each equal or within the tolerance (a NaN never)
+comptime VERIFY_EXPECT_TEXT = 4      # a TEXT field's exact value (its bytes up to the first NUL)
+comptime VERIFY_EXPECT_CONTAINS = 8  # a TEXT field holding the text (its NULs read as newlines)
+comptime VERIFY_EXPECT_DTYPE = 16    # the field's MOJOLEARN_DTYPE_* (a visible scalar's is never judged: it is read as
+                                     # float64, as capi/tests/function_smoke.c reads it)
+comptime VERIFY_EXPECT_SHAPE = 32    # the field's rank and extents
 #: lane core-verify-commands: the most a selected run repeats each lane (the old `--repeats`; two already catch a lane
 #: that moves on this box)
 comptime VERIFY_REPEATS_MAX = 8
@@ -180,7 +204,7 @@ comptime VERIFY_FLAG_ACTIVITY = 2
 #: audit verify-parts (2026-12-09): EVERY flag a verify run knows, the one set its admission tests (core/core_verify.mojo
 #: `verify_outcomes`): any other bit, or a negative word, is refused in words. A new flag is added here and nowhere else.
 #: The first unused bit (the C smoke's unknown flag, capi/tests/smoke_verify.h) is the next power of two above it.
-comptime VERIFY_FLAGS_KNOWN = VERIFY_FLAG_TAMPER | VERIFY_FLAG_ACTIVITY
+comptime VERIFY_FLAGS_KNOWN = VERIFY_FLAG_TAMPER | VERIFY_FLAG_ACTIVITY | VERIFY_FLAG_TAMPER_ANSWER
 
 
 struct VerifyCall(Copyable, Movable):
@@ -402,13 +426,30 @@ struct VerifyLane(Movable):
     # the challenge (core/verify_documents.mojo `verify_challenge_bump`: 1 .. 255), so its tampered digests are a fixture
     # neither party chose; every other run leaves it 1. Never written by the generator.
     var bump: Int
-    # lane core-verify-commands: THE ORACLE of a lane (the old verify commands' independent analytic answers: a
-    # one-weight SGD step lands on 1/2, a four-column MSE gradient on 1/8): the digested call's RESULT, its first
-    # numeric field read as float64 in row-major order, must hold `expect_values` (its leading values) within
-    # `expect_atol`, else the lane is refused in words naming the first value that differs; empty for every other lane.
-    # Written by the generator from a lane's "expect": {"values": [...], "atol": a} (WIRING W-VC2).
+    # THE EXPECTED ANSWER (2026-12-14; docs/plans/VERIFY_THROUGH_THE_PUBLIC_FUNCTIONS.md "Expected values in the same
+    # fit"): the lane's outputs judged in the SAME fit that gives its digest (core/verify_run.mojo `_answer_check`: it
+    # reads the fields the digest reads, so no second call and no download beside the digest's), against the
+    # expectations its conformance case states: a function lane's case `expect` list (written by
+    # tools/ops/gen_verify_table.py `expectation_lines` from capi/tests/conformance.cases, the one source the C runner
+    # capi/tests/function_smoke.c replays too) and the old verify commands' analytic oracles (a one-weight SGD step lands
+    # on 1/2; name "", VERIFY_EXPECT_LEADING). Entry e: its output `expect_names[e]` ("" the digested call's first
+    # numeric field), its VERIFY_EXPECT_* bits `expect_forms[e]`, its `expect_counts[e]` values (the next ones of
+    # `expect_values`, in order) within `expect_tolerances[e]`, its text `expect_texts[e]` (exact or contained), its
+    # dtype `expect_dtypes[e]` (-1 none) and its rank `expect_ranks[e]` (-1 none) with that many extents (the next ones
+    # of `expect_extents`). Every list is empty, no allocation, for a lane that states none (its answer NONE). A lane's
+    # answer is reported beside its digest outcome (VerifyOutcome.answer); a WRONG answer fails the lane.
     var expect_values: List[Float64]
-    var expect_atol: Float64
+    var expect_names: List[String]
+    var expect_forms: List[Int]
+    var expect_counts: List[Int]
+    var expect_tolerances: List[Float64]
+    var expect_texts: List[String]
+    var expect_dtypes: List[Int]
+    var expect_ranks: List[Int]
+    var expect_extents: List[Int]
+    # THE ANSWER TAMPER of this run (VERIFY_FLAG_TAMPER_ANSWER; set by the front, core/core_verify.mojo `_ask`, never
+    # written by the generator): the lane's first expectation is moved before it is judged, so the lane must read WRONG
+    var tamper_answer: Bool
     # genfix5 (seq-dtypes W6): the lane computes in float64 (a Sequential converted by to(dtype='float64')): on the Apple
     # GPU column, which has no float64, it is NOT_ON_COLUMN (the member refuses there in PyTorch's MPS words, the
     # smoke's part seq_dtypes checks that refusal). Written by the generator from a lane's "needs_float64": true.
@@ -549,8 +590,16 @@ struct VerifyLane(Movable):
         self.after = List[VerifyCall]()
         self.same_as = String("")
         self.bump = 1
-        self.expect_values = List[Float64]()
-        self.expect_atol = 0.0
+        self.expect_values = List[Float64]()  # (the expected answer: empty, no allocation, for a digest-only lane)
+        self.expect_names = List[String]()
+        self.expect_forms = List[Int]()
+        self.expect_counts = List[Int]()
+        self.expect_tolerances = List[Float64]()
+        self.expect_texts = List[String]()
+        self.expect_dtypes = List[Int]()
+        self.expect_ranks = List[Int]()
+        self.expect_extents = List[Int]()
+        self.tamper_answer = False
         self.needs_float64 = False
         self.source_batch = 0
         self.fit_arrays = List[VerifyArray]()  # lane verify-forms: empty, no allocation, for every other lane
@@ -582,6 +631,11 @@ struct VerifyLane(Movable):
         self = Self(name^, kind, expected^, gpu_only)
         self.fixture = fixture
         self.fit_form = fit_form
+
+    def states_answer(self) -> Bool:
+        """Whether the lane states an expected answer (values, structure or refusal words): its answer is then judged
+        (CORRECT / WRONG / UNJUDGED), else it is NONE. Two length tests a lane."""
+        return len(self.expect_names) > 0 or self.expect_refusal.byte_length() > 0
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard
