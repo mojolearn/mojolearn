@@ -98,8 +98,12 @@ def xf_export_sizes(key: EntryRef, handle: Int) raises -> ForestExport:
 
 
 def xf_export_into(key: EntryRef, export: ForestExport, dst: List[Int]) raises:
-    """The owned fit into the caller's five arrays (the former `forest_export`)."""
+    """The owned fit into the caller's five arrays (the former `forest_export`); a sixth `dst` word, when given, is
+    the int32 per-node array the image writes each node's training row count into (XF_EXPORT_INTO's seventh
+    address)."""
     var addrs: List[Int] = [export.handle, dst[0], dst[1], dst[2], dst[3], dst[4]]
+    if len(dst) > 5:
+        addrs.append(dst[5])
     var ints: List[Int] = [export.trees, export.nodes, export.outputs]
     _ = _call(key, XF_EXPORT_INTO, addrs, ints)
 

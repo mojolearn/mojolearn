@@ -37,6 +37,7 @@ from core.archive_member_common import (
     archive_value_text, archive_value_none, archive_classes_member, archive_load_classes, archive_i64_vector,
 )
 from core.native_archive_reader import archive_i64
+from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
 
 
 def _no_tables() -> List[List[String]]:
@@ -172,6 +173,13 @@ def _add_fitted_rest(mut file: List[NativeArchiveMember], plan: MemberPlan, reco
     var imp = _held_view(plan, state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
     if imp.given() and imp.rows * imp.cols > 0:
         archive_add_named(file, archive_view_member(String("feature_importances"), imp, [imp.rows * imp.cols]))
+    # THE NODE COUNTS (ensemble/forest_member_flags.mojo FM_BLOCK_NODE_COUNTS): `n_node_samples` <i4 (nodes,), each
+    # node's training row count, when the state holds them (every fit keeps them; a state loaded from an older file
+    # holds none and saves none). OPTIONAL ON READ: a file without it loads; its TreeExplainer without data refuses
+    var node_counts = _held_view(plan, state, FM_BLOCK_NODE_COUNTS)
+    if node_counts.given() and node_counts.rows * node_counts.cols > 0:
+        archive_add_named(file, archive_view_member(String("n_node_samples"), node_counts,
+                                                    [node_counts.rows * node_counts.cols]))
     var score = _held_view(plan, state, _FM_BLOCK_OOB_SCORE)
     if score.given() and score.rows * score.cols == 1:
         var oob = _held_view(plan, state, _FM_BLOCK_OOB)
@@ -205,6 +213,12 @@ def _load_fitted_rest(mut load: ArchiveLoad, members: List[NativeArchiveDecoded]
         load.block(archive_block_of(MEMBER_BLOCK_FEATURE_IMPORTANCES, members[imp], 1, members[imp].layout.count))
     else:
         load.not_held(String("feature_importances_"))
+    # THE NODE COUNTS: optional on read (`_add_fitted_rest`); one int32 per node, checked by the completing import
+    var node_counts = _member_at(members, String("n_node_samples"))
+    if node_counts >= 0:
+        if members[node_counts].layout.dtype != "<i4":
+            raise Error("ValueError: mojolearn: the model bytes hold n_node_samples that is not int32 ('<i4')")
+        load.block(archive_block_of(FM_BLOCK_NODE_COUNTS, members[node_counts], 1, members[node_counts].layout.count))
     var score = _member_at(members, String("oob_score"))
     var oob = _member_at(members, String("oob"))
     if score >= 0 and oob >= 0 and len(members[oob].layout.shape) == 2:

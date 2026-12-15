@@ -224,8 +224,13 @@ def _run[I: ForestImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, f
         I.export_sizes(a[0], a[1])
         return 0
     if op == XF_EXPORT_INTO:
-        _need(na, np, 6, 3, "forest_export")
-        I.export_into(a[0], _sub(a, 1, 6), p[0], p[1], p[2])
+        # an optional seventh address: each node's training row count (ensemble/forest_fit_request.mojo); the image
+        # writes it when its `dst` holds a sixth word
+        if na != 7:
+            _need(na, np, 6, 3, "forest_export")
+        else:
+            _need(na, np, 7, 3, "forest_export")
+        I.export_into(a[0], _sub(a, 1, na), p[0], p[1], p[2])
         return 0
     if op == XF_EXPORT_VERIFY:
         _need(na, np, 6, 0, "forest export verify")

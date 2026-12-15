@@ -35,9 +35,9 @@ index ed8501e652..e87e237f12 100644
                      _dequantize(label_sum, label_scale) / weight.cast[DType.float32]()
 -                )
 +                ) * Float32(1.0001)  # COLUMN SABOTAGE: the host leaf only
- 
-     if not retain_importance:
-         t_count.clear()
+
+     # THE NODE COUNTS (2026-12-15): every fit keeps them (the export's optional sixth array, the forest member's
+     # FM_BLOCK_NODE_COUNTS, TreeExplainer's path-dependent covers); was cleared here unless the importances asked
 diff --git a/extratrees/checks/pcg_rng.mojo b/extratrees/checks/pcg_rng.mojo
 index f14d36f6bc..12032e5c54 100644
 --- a/extratrees/checks/pcg_rng.mojo

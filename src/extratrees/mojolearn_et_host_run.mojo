@@ -23,7 +23,7 @@ from xtrees.common.weight_compact_host import (
 )
 from ensemble.forest_multi_output import multi_output_gather_rows
 from ensemble.forest_export_run import ForestExportRegistry
-from ensemble.forest_export_binding_impl import validate_forest_export_destinations
+from ensemble.forest_export_binding_impl import validate_forest_export_destinations, forest_export_counts_address
 from ensemble.mojolearn_forest_host_impl import forest_host_vote_into
 from ensemble.mojolearn_rf_host_impl import rf_host_col_major
 from xtrees.mojolearn_trees_host_impl import et_export_into, et_forest_lists
@@ -296,6 +296,7 @@ def et_host_export_into(id: Int, dst: List[Int], trees: Int, nodes: Int, outputs
     var registry = ET_HOST_EXPORTS.get_or_create_ptr()
     registry[].validate(id, trees, nodes, outputs)
     validate_forest_export_destinations(dst[0], dst[1], dst[2], dst[3], dst[4])
+    var kp = forest_export_counts_address(dst)
     var op = i32_ptr(dst[0])
     var cp = i32_ptr(dst[1])
     var tp = f32_ptr(dst[2])
@@ -306,7 +307,7 @@ def et_host_export_into(id: Int, dst: List[Int], trees: Int, nodes: Int, outputs
     var failed = False
     var words = String("")
     try:
-        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs)
+        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp)
     except problem:
         failed = True
         words = String(problem)

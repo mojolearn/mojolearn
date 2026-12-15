@@ -124,6 +124,7 @@ from core.meta_iterimp_words import MetaIterImpSteps  # audit verify-parts: the 
 from xtrees.trees_boost_run import _sub_seed
 from core.meta_fitted_copy import meta_fitted_copy  # lane untangle2-meta: the walk's one body, moved unchanged
 from ensemble.forest_member_flags import FM_BLOCK_TREE_IMPORTANCES  # a batched Bagging's per-tree importances
+from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS  # each tree's slice of the forest's node counts
 
 comptime _PENDING = "NotImplementedError: mojolearn core C API: "
 
@@ -536,6 +537,15 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
     except:
         tree_imp = MemberMatrix()
     var with_imp = tree_imp.data != 0 and tree_imp.rows == trees and tree_imp.cols == features and features > 0
+    # THE NODE COUNTS (ensemble/forest_member_flags.mojo): the forest's per-node training row counts, sliced per tree
+    # as the model arrays are, so a tree handed out answers TreeExplainer without data; a forest that holds none (a
+    # file written before they were kept) hands trees without them
+    var node_counts = MemberMatrix()
+    try:
+        node_counts = _export_view(src, forest, FM_BLOCK_NODE_COUNTS)
+    except:
+        node_counts = MemberMatrix()
+    var with_counts = node_counts.data != 0 and node_counts.rows * node_counts.cols == model[1].rows * model[1].cols
     var labels = _code_labels(List[Int32](), view.classes)
     var n = 0  # the unit kinds' one nested estimator (`_nested_of`)
     for u in range(trees):  # driver-loop: over the member trees (one construction, slice and mint each)
@@ -567,6 +577,10 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
                 # its row of the per-tree importances: the tree's feature_importances_ (after block 0, which clears them)
                 parts.append(MemberMatrix(tree_imp.data + 4 * u * features, 1, features, MEMBER_F32))
                 names.append(MEMBER_BLOCK_FEATURE_IMPORTANCES)
+            if with_counts:
+                # its slice of the node counts (after block 0, which clears them)
+                parts.append(MemberMatrix(node_counts.data + 4 * lo, 1, nodes, MEMBER_I32))
+                names.append(FM_BLOCK_NODE_COUNTS)
             parts.append(MemberMatrix(Int(own_scalars.unsafe_ptr()), 1, len(own_scalars), MEMBER_F64))
             names.append(MEMBER_BLOCK_SCALARS)
             for b in range(len(parts)):  # small-loop(the tree's blocks: the model arrays, its importances, the scalars)

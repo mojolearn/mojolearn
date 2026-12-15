@@ -63,13 +63,26 @@ def _tasks_over[FuncType: def(Int) -> None](ref func: FuncType, units: Int, work
         host_parallelize(_run, tasks)
 
 
-def shap_prepare(forest: List[Int], tscale: Int, bg: Int, cover_out: Int, ev: Int, meta_out: Int, nb: Int, d: Int,
-                 n_trees: Int, k: Int, n_nodes: Int) raises:
-    """xtrees/shap_device.mojo `shap_prepare`, on the host."""
-    var fo = _HostForest(forest, d, n_trees, n_nodes)
+def _count_covers(forest: List[Int], bg: Int, cover: I32P, meta: I32P, nb: Int, d: Int, n_trees: Int, per: Int):
+    """The cover stage of `shap_prepare` (nb >= 1 background rows at bg): +1 on every node a row's walk visits,
+    split over host tasks (integer atomics: the task count moves no bit)."""
     var offsets = I32P(unsafe_from_address=forest[0])
     var colid = I32P(unsafe_from_address=forest[1])
     var quesval = F32P(unsafe_from_address=forest[2])
+    var left = I32P(unsafe_from_address=forest[3])
+    var x = F32P(unsafe_from_address=bg)
+    def _cover(u: Int) {imm nb, imm offsets, imm colid, imm quesval, imm left, imm x, imm d, imm cover, imm meta}:
+        shap_cover_unit(u, nb, offsets, colid, quesval, left, x, d, cover, meta)
+    _tasks_over(_cover, n_trees * nb, per)
+
+
+def shap_prepare(forest: List[Int], tscale: Int, bg: Int, cover_out: Int, ev: Int, meta_out: Int, nb: Int, d: Int,
+                 n_trees: Int, k: Int, n_nodes: Int) raises:
+    """xtrees/shap_device.mojo `shap_prepare`, on the host. `nb` 0: the covers are GIVEN in cover_out (each node's
+    training row count, shap's path-dependent `node_sample_weight`) and are not counted; the stages after the count
+    are the same units in the same order."""
+    var fo = _HostForest(forest, d, n_trees, n_nodes)
+    var offsets = I32P(unsafe_from_address=forest[0])
     var left = I32P(unsafe_from_address=forest[3])
     var leaves = F32P(unsafe_from_address=forest[4])
     var ts = F32P(unsafe_from_address=tscale)
@@ -82,14 +95,14 @@ def shap_prepare(forest: List[Int], tscale: Int, bg: Int, cover_out: Int, ev: In
     var per = max(n_nodes // max(n_trees, 1), 1)
     def _zero(u: Int) {imm cover}:
         cover[unsafe_offset=u] = 0
-    _tasks_over(_zero, n_nodes, 1)
+    if nb > 0:
+        _tasks_over(_zero, n_nodes, 1)
     def _depth(u: Int) {imm offsets, imm n_trees, imm parent, imm meta}:
         shap_depth_unit(u, offsets, n_trees, parent, meta)
     _tasks_over(_depth, n_nodes, 16 * per)
-    var x = F32P(unsafe_from_address=bg)
-    def _cover(u: Int) {imm nb, imm offsets, imm colid, imm quesval, imm left, imm x, imm d, imm cover, imm meta}:
-        shap_cover_unit(u, nb, offsets, colid, quesval, left, x, d, cover, meta)
-    _tasks_over(_cover, n_trees * nb, per)
+    if nb > 0:
+        # the covers counted from the background (the given-covers form skips this stage: nb 0)
+        _count_covers(forest, bg, cover, meta, nb, d, n_trees, per)
     var part = List[Float32](length=max(n_trees * k, 1), fill=0.0)
     var pp = part.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     def _part(u: Int) {imm k, imm offsets, imm left, imm leaves, imm cover, imm ts, imm pp}:

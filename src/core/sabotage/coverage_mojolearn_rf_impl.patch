@@ -32,13 +32,16 @@
  
  
  def rf_export_trees_into(
-@@ -44,9 +54,12 @@
+@@ -48,12 +58,15 @@
          for i in range(len(tree.sparsetree)):
              ref node = tree.sparsetree[i]
              cp[total + i] = Int32(node.ColumnId())
 -            tp[total + i] = node.QueryValue()
 +            tp[total + i] = _cov_sab_f32(node.QueryValue())
              lp[total + i] = Int32(node.LeftChildId())
+             if with_counts:
+                 MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr)[total + i] = Int32(
+                     node.InstanceCount())
          copy_forest_export_leaves(tree.vector_leaf, leaves_addr,
                                    total * outputs)
 +        var sab_lp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=leaves_addr)

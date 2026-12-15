@@ -35,10 +35,14 @@ def rf_export_trees_into(
     lp: MutPointer[Int32, MutUntrackedOrigin],
     leaves_addr: Int,
     outputs: Int,
+    counts_addr: Int = 0,
 ) raises:
-    """Writes the owned trees into the caller's validated export buffers."""
+    """Writes the owned trees into the caller's validated export buffers; `counts_addr` (nonzero: an int32 per node)
+    each node's training row count, the kept tree's `InstanceCount` read in the same node loop (one store a node, no
+    pass over the data)."""
     var total = 0
     op[0] = 0
+    var with_counts = counts_addr != 0
     for t in range(len(trees)):
         ref tree = trees[t]
         for i in range(len(tree.sparsetree)):
@@ -46,6 +50,9 @@ def rf_export_trees_into(
             cp[total + i] = Int32(node.ColumnId())
             tp[total + i] = node.QueryValue()
             lp[total + i] = Int32(node.LeftChildId())
+            if with_counts:
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr)[total + i] = Int32(
+                    node.InstanceCount())
         copy_forest_export_leaves(tree.vector_leaf, leaves_addr,
                                   total * outputs)
         total += len(tree.sparsetree)

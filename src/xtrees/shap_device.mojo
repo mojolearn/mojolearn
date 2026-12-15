@@ -376,19 +376,26 @@ def _prepare_on(ctx: DeviceContext, mut fo: _Forest, mut cover: DeviceBuffer[DTy
     """`shap_prepare`'s kernels on an uploaded forest: cover (device, Int32
     per node) = background counts, copied to cover_out; ev += the expected
     value; meta_out = the meta words (synchronizes, refuses a malformed
-    forest)."""
+    forest). `nb` 0: the covers are GIVEN in cover_out (each node's training
+    row count, shap's path-dependent `node_sample_weight`): uploaded once into
+    `cover` in place of the zero fill and the cover kernel, then the same
+    kernels in the same order (the copy back returns the same words)."""
     var dbg = _up_f32(ctx, bg, nb * d)
     var dev = _up_f32(ctx, ev, k)
     var part = ctx.enqueue_create_buffer[DType.float32](n_trees * k)
-    enqueue_fill(ctx, cover, Int32(0))
+    if nb > 0:
+        enqueue_fill(ctx, cover, Int32(0))
+    else:
+        ctx.enqueue_copy(dst_buf=cover, src_ptr=I32P(unsafe_from_address=cover_out))
     ctx.enqueue_function[depth_kernel](
         Int32(n_nodes), fo.offsets.unsafe_ptr(), Int32(n_trees), fo.parent.unsafe_ptr(), fo.meta.unsafe_ptr(),
         grid_dim=_grid(n_nodes), block_dim=TPB)
-    var cu = n_trees * nb
-    ctx.enqueue_function[cover_kernel](
-        Int32(cu), Int32(nb), fo.offsets.unsafe_ptr(), fo.colid.unsafe_ptr(), fo.quesval.unsafe_ptr(),
-        fo.left.unsafe_ptr(), dbg.unsafe_ptr(), Int32(d), cover.unsafe_ptr(), fo.meta.unsafe_ptr(),
-        grid_dim=_grid(cu), block_dim=TPB)
+    if nb > 0:
+        var cu = n_trees * nb
+        ctx.enqueue_function[cover_kernel](
+            Int32(cu), Int32(nb), fo.offsets.unsafe_ptr(), fo.colid.unsafe_ptr(), fo.quesval.unsafe_ptr(),
+            fo.left.unsafe_ptr(), dbg.unsafe_ptr(), Int32(d), cover.unsafe_ptr(), fo.meta.unsafe_ptr(),
+            grid_dim=_grid(cu), block_dim=TPB)
     ctx.enqueue_function[ev_part_kernel](
         Int32(n_trees * k), Int32(k), fo.offsets.unsafe_ptr(), fo.left.unsafe_ptr(), fo.leaves.unsafe_ptr(),
         cover.unsafe_ptr(), fo.tscale.unsafe_ptr(), part.unsafe_ptr(),

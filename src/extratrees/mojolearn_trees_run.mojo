@@ -39,7 +39,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.shared_slot import SharedSlot
 from ensemble.forest_fit_request import forest_export_verify_lists
 from ensemble.forest_export_run import ForestExportRegistry
-from ensemble.forest_export_binding_impl import validate_forest_export_destinations
+from ensemble.forest_export_binding_impl import validate_forest_export_destinations, forest_export_counts_address
 from xtrees.mojolearn_trees_host_impl import et_export_into, et_forest_lists
 
 
@@ -186,6 +186,7 @@ def et_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outpu
     var registry = ET_EXPORTS.get_or_create_ptr()
     registry[].validate(id, trees, nodes, outputs)
     validate_forest_export_destinations(dst[0], dst[1], dst[2], dst[3], dst[4])
+    var kp = forest_export_counts_address(dst)
     var op = _i32_ptr(dst[0])
     var cp = _i32_ptr(dst[1])
     var tp = _f32_ptr(dst[2])
@@ -198,7 +199,7 @@ def et_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outpu
     var failed = False
     var words = String("")
     try:
-        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs)
+        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp)
     except problem:
         failed = True
         words = String(problem)

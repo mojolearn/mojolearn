@@ -3008,7 +3008,57 @@
         "expect": [{"of": "shap_values", "shape": [8, 2]},
                    {"of": "shap_values", "apply": "sum_rows", "same_as": "$pred", "ref_minus": "$ev.expected_value", "tolerance": 1e-3}]}
      ]},
-    {"name": "cases2_misca2_kernel_explainer_additive", "fixture": "capi/tests/smoke_misca2.h:123-196 (7346f9a9e9) ma2_explainers: a LinearRegression fitted on the same two features; KernelExplainer(model = it, data = the 8 x 2 rows, random_state 0): every coalition enumerated, per row the values plus expected_value equal the model's prediction within 1e-3 (the solve's efficiency) (lane cases2)",
+    {"name": "tree_explainer_no_data_additive_forest", "fixture": "TreeExplainer made WITHOUT data (shap's tree_path_dependent: the covers are the model's training node counts, bootstrap draws counted with their multiplicity) over the RandomForestRegressor of cases2_misca2_tree_explainer_additive: per row the values plus expected_value equal the forest's own prediction (path-dependent TreeSHAP's additivity: the covers of a split's children sum to its own, as row counts do). Tolerance 1e-4: values and predictions below 13 in float32 (ulp 9.5e-7), a few roundings a value",
+     "calls": [
+       {"make": {"estimator": "RandomForestRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$rf"},
+       {"method": "fit", "on": "$rf", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 1, 2, 10, 11, 11, 12]}]},
+       {"method": "predict", "on": "$rf", "as": "$pred", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}]},
+       {"make": {"estimator": "TreeExplainer", "construct": [{"param": "model", "ref": "$rf"}]}, "as": "$ex"},
+       {"attribute": "expected_value", "on": "$ex", "as": "$ev"},
+       {"method": "shap_values", "on": "$ex", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}],
+        "expect": [{"of": "shap_values", "shape": [8, 2]},
+                   {"of": "shap_values", "apply": "sum_rows", "same_as": "$pred", "ref_minus": "$ev.expected_value", "tolerance": 1e-4}]}
+     ]},
+    {"name": "tree_explainer_no_data_additive_tree", "fixture": "TreeExplainer made WITHOUT data over a DecisionTreeRegressor(max_depth 3) fitted on the rows of cases2_misca2_tree_explainer_additive: per row the values plus expected_value equal the tree's prediction (path-dependent additivity), tolerance 1e-4 as tree_explainer_no_data_additive_forest",
+     "calls": [
+       {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 3}]}, "as": "$dt"},
+       {"method": "fit", "on": "$dt", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 1, 2, 10, 11, 11, 12]}]},
+       {"method": "predict", "on": "$dt", "as": "$pred", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}]},
+       {"make": {"estimator": "TreeExplainer", "construct": [{"param": "model", "ref": "$dt"}]}, "as": "$ex"},
+       {"attribute": "expected_value", "on": "$ex", "as": "$ev"},
+       {"method": "shap_values", "on": "$ex", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}],
+        "expect": [{"of": "shap_values", "shape": [8, 2]},
+                   {"of": "shap_values", "apply": "sum_rows", "same_as": "$pred", "ref_minus": "$ev.expected_value", "tolerance": 1e-4}]}
+     ]},
+    {"name": "tree_explainer_no_data_additive_extra_trees", "fixture": "TreeExplainer made WITHOUT data over an ExtraTreesRegressor(n_estimators 3, random_state 0) fitted on the rows of cases2_misca2_tree_explainer_additive: per row the values plus expected_value equal its prediction (path-dependent additivity), tolerance 1e-4 as tree_explainer_no_data_additive_forest",
+     "calls": [
+       {"make": {"estimator": "ExtraTreesRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$et"},
+       {"method": "fit", "on": "$et", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 1, 2, 10, 11, 11, 12]}]},
+       {"method": "predict", "on": "$et", "as": "$pred", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}]},
+       {"make": {"estimator": "TreeExplainer", "construct": [{"param": "model", "ref": "$et"}]}, "as": "$ex"},
+       {"attribute": "expected_value", "on": "$ex", "as": "$ev"},
+       {"method": "shap_values", "on": "$ex", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}],
+        "expect": [{"of": "shap_values", "shape": [8, 2]},
+                   {"of": "shap_values", "apply": "sum_rows", "same_as": "$pred", "ref_minus": "$ev.expected_value", "tolerance": 1e-4}]}
+     ]},
+    {"name": "tree_explainer_no_data_additive_dart", "fixture": "TreeExplainer made WITHOUT data over a DARTRegressor(n_estimators 4, num_leaves 4, min_child_samples 2, random_state 0) fitted on the rows of cases2_misca2_tree_explainer_additive (each member's covers its bag's row counts): per row the values plus expected_value equal its prediction (path-dependent additivity; the expected value holds the starts), tolerance 1e-4 as tree_explainer_no_data_additive_forest",
+     "calls": [
+       {"make": {"estimator": "DARTRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "num_leaves", "kind": "int", "value": 4}, {"param": "min_child_samples", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$dart"},
+       {"method": "fit", "on": "$dart", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 1, 2, 10, 11, 11, 12]}]},
+       {"method": "predict", "on": "$dart", "as": "$pred", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}]},
+       {"make": {"estimator": "TreeExplainer", "construct": [{"param": "model", "ref": "$dart"}]}, "as": "$ex"},
+       {"attribute": "expected_value", "on": "$ex", "as": "$ev"},
+       {"method": "shap_values", "on": "$ex", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}],
+        "expect": [{"of": "shap_values", "shape": [8, 2]},
+                   {"of": "shap_values", "apply": "sum_rows", "same_as": "$pred", "ref_minus": "$ev.expected_value", "tolerance": 1e-4}]}
+     ]},
+    {"name": "tree_explainer_no_data_weighted_fit_refused", "fixture": "A RandomForestRegressor(n_estimators 3, random_state 0) fitted WITH sample_weight keeps no training node counts (shap's path-dependent covers for it are the weighted counts, scikit-learn's weighted_n_node_samples, which the fit does not keep: ensemble/forest_member_run.mojo _store_export), so TreeExplainer made over it without data is refused in words (xtrees/explain_member.mojo _NO_COUNTS), never answered from row counts",
+     "calls": [
+       {"make": {"estimator": "RandomForestRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$rf"},
+       {"method": "fit", "on": "$rf", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 1, 2, 10, 11, 11, 12]}, {"key": "sample_weight", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 2, 1, 2, 1, 2, 1, 2]}]},
+       {"make": {"estimator": "TreeExplainer", "construct": [{"param": "model", "ref": "$rf"}]}, "as": "$ex", "refusal": {"contains": "holds no training node counts (it was fitted with sample_weight or class_weight"}}
+     ]},
+    {"name": "cases2_misca2_kernel_explainer_additive","fixture": "capi/tests/smoke_misca2.h:123-196 (7346f9a9e9) ma2_explainers: a LinearRegression fitted on the same two features; KernelExplainer(model = it, data = the 8 x 2 rows, random_state 0): every coalition enumerated, per row the values plus expected_value equal the model's prediction within 1e-3 (the solve's efficiency) (lane cases2)",
      "calls": [
        {"make": {"estimator": "LinearRegression"}, "as": "$lr"},
        {"method": "fit", "on": "$lr", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 1, 2, 10, 11, 11, 12]}]},
