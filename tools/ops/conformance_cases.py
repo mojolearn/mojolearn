@@ -2102,7 +2102,7 @@ def _from_verify_form(entry, f):
         v.get("column", "any") if v.get("column") in ("any", "gpu") else "any"
 
 
-def _member_sources(member_case_docs, man):
+def _member_sources(member_case_docs, man, limit=None):
     """Every succeeding call of a hand-written member case that can be taken with the calls before it: {("fn", path) |
     ("m", class, method): [(lane, case, index of the call)]}, the first MEMBER_SOURCES_MAX in file order. A case with
     files (their names are unique to it), a refusal of its own, or a column other than any / cpu is not taken."""
@@ -2134,7 +2134,7 @@ def _member_sources(member_case_docs, man):
                     key = ("fn", c["function"])
                 elif isinstance(c.get("method"), str) and states.get(c.get("on", "$self")):
                     key = ("m", states[c.get("on", "$self")], c["method"])
-                if key is not None and len(out.setdefault(key, [])) < MEMBER_SOURCES_MAX:
+                if key is not None and len(out.setdefault(key, [])) < (limit or MEMBER_SOURCES_MAX):
                     out[key].append((lane, raw, i))
     return out
 
@@ -2508,6 +2508,50 @@ def _method_from_member(e, m, found):
                  "verify": None}
 
 
+def _existing_default_calls(manifest, member_doc, function_doc, member_case_docs, man):
+    """The operations an existing case already calls with every setting at its default (the 2026-12-14 audit's count,
+    exact): a function whose succeeding X case, estimator case or member case call passes no value but its required
+    ones and no optional array but data; a method whose succeeding member case call passes no value but its required
+    ones, or the fit of an estimator whose generic E case runs. ({paths}, {"Class.method"})."""
+    functions = {f.get("path"): f for f in manifest.get("functions") or []}
+    by_class = {}
+    for e in manifest.get("estimators") or []:
+        by_class.setdefault(man.made_class(e.get("name")), e)
+    fns, methods = set(), set()
+
+    def plain(values, arrays, params, required, specs):
+        kept_values, kept_arrays, _ = _strip(values, arrays, params, required, specs)
+        return len(kept_values) == len(values or []) and len(kept_arrays) == len(arrays or [])
+
+    for x in function_doc.get("functions") or []:
+        f = functions.get(x.get("function"))
+        if f is None:
+            continue
+        params, required, specs = _function_specs(f)
+        if any(c.get("refusal") is None and plain(c.get("values"), c.get("arrays"), params, required, specs)
+               for c in x.get("cases") or []) or any(
+                plain([v for v in c.get("values") or [] if v.get("key") != c.get("estimator_key")], c.get("arrays"),
+                      params, required, specs) for c in x.get("estimator_cases") or []):
+            fns.add(x["function"])
+    for key, found in _member_sources(member_case_docs, man, limit=1 << 30).items():
+        for _lane, raw, index in found:
+            c = raw["calls"][index]
+            if key[0] == "fn" and key[1] in functions:
+                params, required, specs = _function_specs(functions[key[1]])
+                if plain(c.get("values"), c.get("arrays"), params, required, specs):
+                    fns.add(key[1])
+            elif key[0] == "m" and key[1] in by_class:
+                m = _Manifest.method(by_class[key[1]], key[2])
+                if m is not None:
+                    params, required, specs = _method_specs(m)
+                    if plain(c.get("values"), c.get("arrays"), params, required, specs):
+                        methods.add("%s.%s" % (by_class[key[1]]["name"], key[2]))
+    for e in member_doc.get("estimators") or []:
+        if isinstance(e, dict) and e.get("skip") not in WHOLE_SKIPS:
+            methods.add("%s.fit" % e.get("name"))
+    return fns, methods
+
+
 def _construction_case(e, e_rec):
     """The estimator made with its required values only (every other parameter at its default), nothing called: the
     make is the check (version 2 `make_only`). A required value is its conformance construction's, else a plain one
@@ -2678,6 +2722,11 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
     for skip in sorted(set(listed["estimator_skips"]) - set(WHOLE_SKIPS)):
         tally.problems.append("DEFAULT-CASE listed estimator skip %s is no skip word (%s)" % (skip, ", ".join(WHOLE_SKIPS)))
     lines = []
+    before_fns, before_methods = _existing_default_calls(manifest, member_doc, function_doc, member_case_docs, man)
+    lines.append("before these cases (the hand-written and verify-lane cases): functions %d of %d and methods %d of "
+                 "%d are called with every setting at its default; without one: functions %d, methods %d" % (
+                     len(before_fns & functions), len(functions), len(before_methods & methods), len(methods),
+                     len(functions - before_fns), len(methods - before_methods)))
     for kind, total in (("functions", functions), ("methods", methods)):
         ops = tally.ops[kind]
         cases = [v for v in ops.values() if v[0] == "case"]
