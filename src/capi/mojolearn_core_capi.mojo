@@ -4099,6 +4099,20 @@ def _import_shape(entry: MemberStatePtr, flags: Int, src: Int, rows: Int, cols: 
     entry[].record.shape_imported = True
 
 
+#| /* A fitted block (MOJOLEARN_BLOCK_*, e.g. KMeans centers MOJOLEARN_BLOCK_FAMILY, linear coefficients
+#|  * MOJOLEARN_BLOCK_COEF): *rows, *cols, *dtype receive its shape; with dst != NULL the block is COPIED
+#|  * into dst, which must hold dst_bytes >= rows * cols * element size (else refused, nothing written).
+#|  * Call with dst NULL to size, then again to copy. flags 0 (block is a name) or MOJOLEARN_BLOCK_BY_INDEX
+#|  * (block is an index 0 .. count-1). *name receives the block's name (with BY_INDEX: the name to import it
+#|  * under), *count the state's block count (each may be NULL). SAVE = for i in 0 .. count-1: export by index.
+#|  * THE FITTED SHAPE (lane SFIX-CORE, ABI 10 amended): a state made by name whose family keeps the shape its last fit
+#|  * saw (no reading of its own: naive Bayes, trees, neighbors, GP, SGD, ...) answers it as index 0 of that walk, block
+#|  * MOJOLEARN_BLOCK_FITTED_SHAPE, int64 1 x 3 (features, outputs, classes); its member's blocks follow. A RESTORE that
+#|  * imports every exported (name, block) gives it back, so the restored state answers n_features_in_, its shape and
+#|  * mojolearn_member_labels_restore as the saved one did. A walk needs no change for it. */
+#| int64_t mojolearn_member_export(int64_t family, int64_t state, int64_t block, int64_t flags,
+#|                                 void *dst, int64_t dst_bytes,
+#|                                 int64_t *rows, int64_t *cols, int64_t *dtype, int64_t *name, int64_t *count);
 @export
 def mojolearn_member_export(family: Int, state: Int, block: Int, flags: Int, dst: Int, dst_bytes: Int,
                             rows: Int, cols: Int, dtype: Int, name: Int, count: Int) abi("C") -> Int:
@@ -4158,6 +4172,13 @@ def _member_export_locked(family: Int, state: Int, block: Int, flags: Int, dst: 
         return _refused(String(error))
 
 
+#| /* IMPORT one block (by NAME) into a state made by mojolearn_member_new with the same words: src is rows x
+#|  * cols of dtype, COPIED in (borrowed for the call). flags MOJOLEARN_IMPORT_DONE on the last block: the
+#|  * state is checked complete and becomes fitted; classes then is a classifier's class count (else 0).
+#|  * RESTORE = new, then import every exported (name, block), the last with MOJOLEARN_IMPORT_DONE. An import
+#|  * forgets the numeric labels the core kept for the state (ABI 6): the blocks hold class codes only. */
+#| int64_t mojolearn_member_import(int64_t family, int64_t state, int64_t block, int64_t flags,
+#|                                 const void *src, int64_t rows, int64_t cols, int64_t dtype, int64_t classes);
 @export
 def mojolearn_member_import(family: Int, state: Int, block: Int, flags: Int, src: Int, rows: Int, cols: Int,
                             dtype: Int, classes: Int) abi("C") -> Int:
@@ -4220,6 +4241,14 @@ def _member_import_locked(family: Int, state: Int, block: Int, flags: Int, src: 
         return _refused(String(error))
 
 
+#| /* A classifier fitted on labels (MOJOLEARN_CLASSES_LABELS) keeps its classes in the core, not in its
+#|  * exported blocks. SAVE such a state by also reading its "classes_" (mojolearn_estimator_attribute, dst_dtype -1:
+#|  * float64 or int64 words, or TEXT bytes, and that dtype); RESTORE it by importing the blocks, then handing them back
+#|  * here: labels is count words of dtype (MOJOLEARN_DTYPE_F64 or _I64), or (ABI 9) count NUL-ended UTF-8 values packed
+#|  * in one buffer (MOJOLEARN_DTYPE_TEXT), strictly increasing (code-point order for TEXT), count the state's class count.
+#|  * The restored state then predicts, scores and serves classes_ as the saved one did. ABI 6 (lane AUDIT-ADMIT). */
+#| int64_t mojolearn_member_labels_restore(int64_t family, int64_t state, const void *labels, int64_t count,
+#|                                         int64_t dtype);
 @export
 def mojolearn_member_labels_restore(family: Int, state: Int, labels: Int, count: Int, dtype: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
@@ -4253,6 +4282,30 @@ def _member_labels_restore_locked(family: Int, state: Int, labels: Int, count: I
 # ---- ABI 10: MODEL FILES (lane P3-S1, as revised by audit-p3-s1: core/archive_member_entry.mojo)
 
 
+#| /* MODEL FILES (ABI 10; lane P3-S1, as revised by audit-p3-s1): ONE FORMAT, ONE READER, ONE WRITER for every language.
+#|  * A model file is the BYTES the Python package's `save` writes (a ZIP of .npy members per format tag
+#|  * "mojolearn-kmeans-1", ...); the file and its path are the caller's language's, the content and every check the
+#|  * core's. A file saved by the Python package loads here and predicts what the saved model predicts; a file saved here
+#|  * loads in the Python package.
+#|  * mojolearn_model_save: the bytes of a fitted state made by mojolearn_estimator_new_named (or loaded). buf NULL asks
+#|  * *length AND KEEPS THE BUILT FILE ON THE STATE until the copy call (or the state's next fit, import, labels restore,
+#|  * set_params or free): call again with a buffer of that length, which takes the kept bytes (the file is built once
+#|  * per pair); a short buffer is refused, nothing written, the bytes kept for the retry. The Python save's refusals in
+#|  * its words (an unfitted state: "RuntimeError: this estimator is not fitted yet", ...). A state of
+#|  * mojolearn_member_new is refused (no class). The pair is one operation of the state (THREADS).
+#|  * mojolearn_model_load: a fitted state from the bytes of any format this library serves, made by name on `device`
+#|  * (MOJOLEARN_DEVICE_*, as mojolearn_member_new) with the file's hyperparameters; *family / *state as
+#|  * mojolearn_estimator_new_named answers them. The reader's refusals in its words ("mojolearn: the model bytes ..."
+#|  * where Python names the path). A format whose estimator this library does not serve yet is refused in words naming
+#|  * the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
+#|  * (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)): a forest file Python's
+#|  * HostForest reads loads here as its RandomForest* / ExtraTrees* state on the CPU library.
+#|  * mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
+#|  * CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
+#|  * saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
+#|  * settings, its nested estimators' settings and every nested fitted state; it loads through mojolearn_model_load like
+#|  * any other file (the C library's own format: the Python package's save does not write it). */
+#| int64_t mojolearn_model_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length);
 @export
 def mojolearn_model_save(family: Int, state: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
@@ -4283,6 +4336,7 @@ def _model_save_locked(family: Int, state: Int, buf: Int, cap: Int, length: Int,
         return _refused(String(error))
 
 
+#| int64_t mojolearn_model_load(const void *bytes, int64_t length, int64_t device, int64_t *family, int64_t *state);
 @export
 def mojolearn_model_load(bytes: Int, length: Int, device: Int, family: Int, state: Int) abi("C") -> Int:
     """A fitted state from model file bytes of any format this library serves (core/archive_member_entry.mojo
@@ -4352,6 +4406,14 @@ def _forward_load(which: Int, bytes: Int, length: Int, device: Int, expected: In
 # ---- interface version 14 (lane core-state W-CS4, applied by lane wire5-core): THE STATE BLOB and the class-checked load
 
 
+#| /* ABI 14 (lane core-state, rows 15, 21): THE STATE BLOB (core/member_meta_archive.mojo "mojolearn-state1"): the bytes of
+#|  * any state made by name, fitted or not (pickle, copy, every language's saved state), with its fit's y rank / dtype and
+#|  * kept feature names, by the two-call protocol of mojolearn_model_save (buf NULL sizes and keeps; a short buffer
+#|  * refused). mojolearn_state_load: a state from a blob (borrowed), made on device (MOJOLEARN_DEVICE_DEFAULT: the saved
+#|  * state's own device setting); expected the class restored into (NULL or "": any). Refused in words: another class,
+#|  * another library build. mojolearn_model_load_as: mojolearn_model_load refusing a file of another class than expected
+#|  * (NULL or "": mojolearn_model_load). */
+#| int64_t mojolearn_state_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length);
 @export
 def mojolearn_state_save(family: Int, state: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
@@ -4381,6 +4443,8 @@ def _state_save_locked(family: Int, state: Int, buf: Int, cap: Int, length: Int,
         return _refused(String(error))
 
 
+#| int64_t mojolearn_state_load(const void *bytes, int64_t length, int64_t device, const char *expected, int64_t *family,
+#|                              int64_t *state);
 @export
 def mojolearn_state_load(bytes: Int, length: Int, device: Int, expected: Int, family: Int,
                          state: Int) abi("C") -> Int:
@@ -4414,6 +4478,13 @@ def mojolearn_state_load(bytes: Int, length: Int, device: Int, expected: Int, fa
         return _refused(text^)
 
 
+#| /* ABI 15 (lane core-forms, R15; same bump): THE CLASS A STATE BLOB HOLDS, read from the blob itself (its header), by the
+#|  * text buffer protocol (*length first; buf NULL asks it; a short buffer refused, nothing written); nothing is made.
+#|  * The blob carries its class: a saved state is the blob alone, restored with mojolearn_state_load(expected NULL) into
+#|  * the class it holds (mojolearn_estimator_class answers it after the load). No adapter frames a class name before the
+#|  * blob. Bytes that are no blob are refused in mojolearn_state_load's words. Any thread. */
+#| int64_t mojolearn_state_class(const void *bytes, int64_t length, char *buf, int64_t cap, int64_t *length_out);
+#|@renamed 4 length_out out_length
 @export
 def mojolearn_state_class(bytes: Int, length: Int, buf: Int, cap: Int, out_length: Int) abi("C") -> Int:
     """THE CLASS A STATE BLOB HOLDS (lane core-forms, R15; was Rust's SavedState framing, which wrote the class name
@@ -4435,6 +4506,8 @@ def mojolearn_state_class(bytes: Int, length: Int, buf: Int, cap: Int, out_lengt
         return _refused(String(error))
 
 
+#| int64_t mojolearn_model_load_as(const void *bytes, int64_t length, int64_t device, const char *expected,
+#|                                 int64_t *family, int64_t *state);
 @export
 def mojolearn_model_load_as(bytes: Int, length: Int, device: Int, expected: Int, family: Int,
                             state: Int) abi("C") -> Int:
@@ -4465,6 +4538,10 @@ def mojolearn_model_load_as(bytes: Int, length: Int, device: Int, expected: Int,
         return _refused(text^)
 
 
+#| /* ABI 14 (lane core-admission, row 22): `device` as text: device NULL is None (MOJOLEARN_DEVICE_DEFAULT); is_text 1: its
+#|  * UTF-8 text ('gpu', 'cpu'); is_text 0: the language's repr of a value that is not a text (always refused). Refused in
+#|  * the constructor's words ("device must be None, 'gpu' or 'cpu', got ..."). Any time, any thread. */
+#| int64_t mojolearn_device_word(const char *device, int64_t is_text, int64_t *word);
 @export
 def mojolearn_device_word(device: Int, is_text: Int, word: Int) abi("C") -> Int:
     """`device` as the core's device word (interface version 14, lane core-admission W-ADM1;
@@ -4480,6 +4557,8 @@ def mojolearn_device_word(device: Int, is_text: Int, word: Int) abi("C") -> Int:
         return _refused(String(error))
 
 
+#| int64_t mojolearn_model_format(const void *bytes, int64_t length, char *buf, int64_t cap, int64_t *len);
+#|@renamed 4 len out_length
 @export
 def mojolearn_model_format(bytes: Int, length: Int, buf: Int, cap: Int, out_length: Int) abi("C") -> Int:
     """The format tag of model file bytes, without loading (core/archive_member_entry.mojo `archive_model_format`):
@@ -4497,6 +4576,12 @@ def mojolearn_model_format(bytes: Int, length: Int, buf: Int, cap: Int, out_leng
         return _refused(String(error))
 
 
+#| /* The hyperparameter words of the Python class's constructor defaults for (family, kind): SCALER 0
+#|  * StandardScaler / 1 MinMaxScaler; KMEANS 0; LINEAR 0 LinearRegression / 1 Ridge; FOREST 0 classifier /
+#|  * 1 regressor. *n receives the word count; with dst != NULL and cap >= *n they are copied to dst (else
+#|  * refused when dst != NULL). Edit a copy and pass it to mojolearn_member_new. random_state=None of the
+#|  * forests is seed 0, the Python adapter's own reading of None; KMeans takes no None (default 0). */
+#| int64_t mojolearn_member_defaults(int64_t family, int64_t kind, double *dst, int64_t cap, int64_t *n);
 @export
 def mojolearn_member_defaults(family: Int, kind: Int, dst: Int, cap: Int, n: Int) abi("C") -> Int:
     if n == 0:
@@ -4516,6 +4601,11 @@ def mojolearn_member_defaults(family: Int, kind: Int, dst: Int, cap: Int, n: Int
         return _refused(String(error))
 
 
+#| /* A fitted state's shape: *features (n_features_in_), *outputs (columns of predict / transform: targets,
+#|  * transformed width, 1 for labels), *classes (a classifier's class count, else 0). Refused for an unfitted
+#|  * state, in the member's words. */
+#| int64_t mojolearn_member_shape(int64_t family, int64_t state, int64_t *features, int64_t *outputs,
+#|                                int64_t *classes);
 @export
 def mojolearn_member_shape(family: Int, state: Int, features: Int, outputs: Int, classes: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
@@ -4608,11 +4698,16 @@ def _estimator_index(name: Int) raises -> Int:
     return index
 
 
+#| /* The number of estimators the library describes. */
+#| int64_t mojolearn_estimator_count(void);
 @export
 def mojolearn_estimator_count() abi("C") -> Int:
     return SCHEMA_ESTIMATOR_COUNT
 
 
+#| /* The name of estimator `index` (0 .. count-1) into buf (NUL-terminated, at most cap-1 bytes); *length its
+#|  * full length in bytes. */
+#| int64_t mojolearn_estimator_name(int64_t index, char *buf, int64_t cap, int64_t *length);
 @export
 def mojolearn_estimator_name(index: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
     if index < 0 or index >= SCHEMA_ESTIMATOR_COUNT:
@@ -4625,6 +4720,8 @@ def mojolearn_estimator_name(index: Int, buf: Int, cap: Int, length: Int) abi("C
     return CAPI_OK
 
 
+#| /* The member family, kind word and parameter count of the estimator `name` (its Python class name). */
+#| int64_t mojolearn_estimator_describe(const char *name, int64_t *family, int64_t *kind, int64_t *n_params);
 @export
 def mojolearn_estimator_describe(name: Int, family: Int, kind: Int, n_params: Int) abi("C") -> Int:
     if family == 0 or kind == 0 or n_params == 0:
@@ -4639,6 +4736,16 @@ def mojolearn_estimator_describe(name: Int, family: Int, kind: Int, n_params: In
         return _refused(String(error))
 
 
+#| /* Parameter `index` of `name` (in the door's check order): its name into name_buf, its reading
+#|  * (*reads: 0 ignored, 1 truthy, 2 number, 3 enum, 4 numeric mode, 5 device, 6 refused unless default,
+#|  * 7 max_leaves, 8 max_features, 9 a tuple of numbers; ABI 8: 10 a list of numbers, 11 a list of whole numbers,
+#|  * 12 an array, 13 a dict, 14 a union of forms, 15 a core hook), its default as a value (a NUMBERS default reads as its kind
+#|  * only: the manifest capi/mojolearn_api.json carries its elements) (*default_kind MOJOLEARN_VALUE_*, *default_number,
+#|  * the text into text_buf). Either buffer may be NULL; a buffer too short for its whole text (and NUL) is refused
+#|  * and nothing is written (ABI 5). */
+#| int64_t mojolearn_estimator_param(const char *name, int64_t index, char *name_buf, int64_t name_cap,
+#|                                   int64_t *reads, int64_t *default_kind, double *default_number,
+#|                                   char *text_buf, int64_t text_cap);
 @export
 def mojolearn_estimator_param(name: Int, index: Int, name_buf: Int, name_cap: Int, reads: Int, default_kind: Int,
                               default_number: Int, text_buf: Int, text_cap: Int) abi("C") -> Int:
