@@ -2811,6 +2811,13 @@ def _method_expects(m, call, dims, labels=None, nonfinite=False):
         presence = _method_presence(m, {v.get("key"): _value_truth(v) for v in call.get("values") or []
                                         if isinstance(v, dict)},
                                     {a.get("key") for a in call.get("arrays") or [] if isinstance(a, dict)})
+        ragged = m.get("python_ragged_output")
+        if isinstance(ragged, dict) and ragged.get("values") and ragged.get("counts"):
+            # (the fifth replay: a ragged answer, its values cut by its per-row counts, is answered as the list of one
+            # tuple per row, "0", "1", ... (core/member_result.mojo `member_result_cut_by`), never under the two
+            # outputs' names: MultiLabelBinarizer.inverse_transform read "no output labels"; named by the data)
+            presence = {name: ("form" if name in (ragged["values"], ragged["counts"]) else truth)
+                        for name, truth in presence.items()}
         if m.get("nested_result"):
             # (the fifth replay: a "nested_result" method's outputs, MCMC.summary's "<site>__<column>", are answered
             # under dotted names, "x.mean" (core/member_host_door.mojo: the RESULT's one nesting grammar), and only for
