@@ -10,6 +10,10 @@ src/capi/tests/*.h  # the helpers that program includes (case readers, smoke_*.h
 matlab/mojolearn/private/mojolearn_mex.c  # MATLAB MEX gateway; hand-written; to be thinned and generated
 lean/c/mojolearn_lean.c  # Lean 4 adapter's C shim; hand-written; to be thinned and generated
 triton/tests/make_model.c  # Triton backend test fixture: fits and saves a small model through the C library
+experiments/paper/cross_language/c/xlang_paper.c  # paper experiment, calls only: the paper's cross-language experiment's C row (run only on Andrew's word; approved by Andrew, 2026-12-15)
+# experiments/paper/cross_language/cpp/xlang_paper.cpp: hand-written C++, paper experiment, calls only (the C++ row,
+# through the C++ adapter's classes; approved by Andrew, 2026-12-15). Listed here as a comment so this list tells the
+# whole truth: check_c_provenance.py checks only .c / .h files, and an entry matching none would fail as stale.
 tools/ops/call_profile_cg.c  # diagnostic: the callgrind window of tools/ops/call_profile_job.sh
 tools/ops/call_profile_shim.c  # diagnostic: the LD_PRELOAD timing shim of tools/ops/call_profile_job.sh
 tools/ops/portable_math/portable_math.c  # host arithmetic reference derived from checks/numerics.mojo (no libm)
