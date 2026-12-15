@@ -2559,7 +2559,10 @@ def _synth_block_array(a, rows, cols, fixture=None):
     if a.get("list") or a.get("python_shards"):
         return None
     dtypes = a.get("dtypes") or []
-    dtype = next((d for d in ("F32", "F64", "I32", "I64", "U8") if d in dtypes), None)
+    # (w319: ids are integers: the byte models' ids were refused as floats, "ids must be an integer array", "Byte-LM
+    # ids must be a int32 array"; Embedding's "ids must be integers")
+    order = ("I32", "I64", "U8", "F32", "F64") if a.get("name") in ID_ARRAYS else ("F32", "F64", "I32", "I64", "U8")
+    dtype = next((d for d in order if d in dtypes), None)
     rank = a.get("rank")
     rank = rank[0] if isinstance(rank, list) and rank else (1 if rank in (None, "any") else rank)
     if dtype is None or not _is_int(rank) or not 0 <= rank <= 4:
@@ -3003,9 +3006,18 @@ def _method_call(world, state, m, calls, given=None):
             if v is None:
                 raise _NoCase(_reason_kind_of(p), "%s's required %s (%s) has no example" % (op, name, p.get("value")))
             values.append(v)
+    getters = _setter_getters(state, m)
     for a in m.get("arrays") or []:
         if a.get("optional") or a.get("variadic"):
             continue  # (a variadic block takes zero arrays)
+        if a["name"] in getters and a["name"] not in examples:
+            # (w319: a setter's array is its getter's answer, read first by reference: a round trip, a valid
+            # default call with no invented values; set_exp_avg's value was refused "exp_avg does not match the
+            # optimizer registry", set_indices' "pool indices must be contiguous native int32")
+            g = world.fresh("g")
+            calls.append({"attribute": getters[a["name"]], "on": state.name, "as": g})
+            arrays.append({"key": a["name"], "ref": "%s.%s" % (g, getters[a["name"]])})
+            continue
         made = examples.get(a["name"]) or (dict(copy.deepcopy(state.sample_x), key=a["name"])
                                            if state.sample_x is not None and a["name"] in ("x", "X") else None) \
             or _synth_block_array(a, rows, cols, fixture)
@@ -3054,13 +3066,33 @@ def _method_call(world, state, m, calls, given=None):
     return {"method": m["name"], "on": state.name, "values": values, "arrays": arrays}
 
 
+def _setter_getters(state, m):
+    """{array name: the attribute that answers it} of a setter method `m`: its python_property_setter attribute for
+    its one required array, or each python_attribute_setters attribute for the array of the same name, where the
+    state's class declares that attribute. Empty for any other method."""
+    attrs = {x.get("name") for x in (state.entry or {}).get("attributes") or [] if isinstance(x, dict)}
+    required = [a["name"] for a in m.get("arrays") or [] if not a.get("optional") and not a.get("variadic")]
+    out = {}
+    prop = m.get("python_property_setter")
+    if isinstance(prop, str) and prop in attrs and len(required) == 1:
+        out[required[0]] = prop
+    for name in m.get("python_attribute_setters") or []:
+        if name in attrs and name in required:
+            out[name] = name
+    return out
+
+
+#: the arrays that hold token or class ids (integers first, `_synth_block_array`)
+ID_ARRAYS = ("ids", "input_ids", "token_ids", "tokens", "targets_ids", "indices")
 #: a method's params that are data, not settings, given like X and y (w313)
 DATA_PARAMS = ("groups",)
 #: the methods whose `groups` is a splitter's data (DATA_PARAMS)
 SPLIT_METHODS = ("split", "get_n_splits", "split_window")
 #: the tensor params a session op reads as integers (indices, ids, lengths, graph edges)
 INDEX_TENSORS = ("ids", "index", "indices", "lengths", "input_lengths", "target_lengths", "key_lengths", "codes",
-                 "rows", "batch", "src", "dst", "rev")
+                 "rows", "batch", "src", "dst", "rev", "segment_ids")
+#: the session ops whose target is class ids (`_session_tensor`)
+CLASS_ID_OPS = ("nll_loss", "cross_entropy", "ctc_loss")
 
 
 def _session_tensor(world, state, name, calls, op):
@@ -3071,8 +3103,10 @@ def _session_tensor(world, state, name, calls, op):
     if _Manifest.method(state.entry, "tensor") is None:
         raise _NoCase("state", "%s's required %s is a tensor of a session another call makes" % (op, name))
     t = world.fresh("t")
-    ints = name in INDEX_TENSORS
-    calls.append({"method": "tensor", "on": state.name, "values": [], "as": t,
+    ints = name in INDEX_TENSORS or (name in ("target", "targets") and any(w in op for w in CLASS_ID_OPS))
+    # (w319: an integer tensor is made with Session.ids, as the ops require: "index must be an integer tensor made
+    # with Session.ids" (scatter*, segment_*, nn_conv's src, nll_loss's target); Session.tensor of int64 was refused)
+    calls.append({"method": "ids" if ints else "tensor", "on": state.name, "values": [], "as": t,
                   "arrays": [{"key": "x", "dtype": "I64" if ints else "F32", "shape": [2, 3],
                               "data": [i % 2 for i in range(6)] if ints else _query_column(6)}]})
     return {"key": name, "from": "%s.result" % t, "kind": "int"}
@@ -3093,7 +3127,19 @@ def _method_x(world, state, m, spec, fit_x, fixture, calls):
     recipe's own input of rank 3 or more (`_State.sample_x`, w316)."""
     if state.sample_x is not None and m.get("op") != "INVERSE_TRANSFORM":
         return dict(copy.deepcopy(state.sample_x), key="X")
+    if (m.get("input_names") or {}).get("X") in ID_ARRAYS:
+        # (w319: an X the method names ids (the byte models' train_step / logits / next_bytes, "[b,l]"): int32 ids,
+        # small byte values, rows x cols of the fixture; floats were refused "ids must be an integer array")
+        rows, cols = fixture["rows"], fixture["cols"]
+        return {"key": "X", "dtype": "I32", "rows": rows, "cols": cols, "data": [(i * 7) % 11 for i in range(rows * cols)]}
     mine, fits = _shape_symbols(spec.get("shape")), _shape_symbols((fit_x or {}).get("shape"))
+    if mine is not None and len(mine) == 3 and str(state.fixture_name).startswith("sequence") and \
+            spec.get("dtype", "F32") in ("F32", "F64", "given"):
+        # (w319: a sequence fixture is ONE sequence of `rows` steps of `cols` features, (1, L, d_model), as the core
+        # verify reads it for a block; the generic rows x cols x 1 was refused "x must be (B, L, d_model) ... got shape
+        # (12, 8, 1)", the Mamba and Transformer blocks and their decode sessions, 17 cases)
+        return {"key": "X", "dtype": "F32", "shape": [1, fixture["rows"], fixture["cols"]],
+                "data": list(fixture["x"])}
     if fit_x is None and mine is not None and len(mine) == 2 and mine[1] == "1":
         return {"key": "X", "dtype": "F32", "rows": fixture["rows"], "cols": 1, "data": _query_column(fixture["rows"])}
     if fit_x is None and state.construct_arrays and mine is not None and len(mine) == 2:
@@ -3699,6 +3745,11 @@ def _method_candidates(world, e, m, found):
                 "verify form"),
                (lambda w, x, r: _verify_state(w, x, w.e_records.get(x["name"]), builder, False, r), "verify form"))
     for recipe, (build, source) in [(r, s) for r in ((True,) if listed_recipe else (False, True)) for s in sources]:
+        if source == "estimator record" and m.get("name") != "fit" and "%s.fit" % e["name"] in world.refused:
+            # (w319: the generic fit is refused by design at the defaults (SplitConformal*'s prefit=True: "call
+            # conformalize directly"): the other methods take the verify form's state, not a state behind that fit)
+            reasons.append(_NoCase("other", "%s.fit is refused by design at its defaults" % e["name"]))
+            continue
         try:
             base, calls, state, kept = build(world, e, recipe)
             if recipe and not kept and not listed_recipe and out:

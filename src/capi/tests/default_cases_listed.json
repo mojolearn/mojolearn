@@ -66,6 +66,12 @@
   "ColumnTransformer.get_feature_names_out": "as ColumnTransformer.fit: its transformers are estimators inside a nested value, which the member case form has no word for"
  },
  "recipe": {
+  "SplitConformalRegressor.conformalize": "at the default prefit=True the estimator must come fitted and fit is refused ('the estimator is prefit (prefit=True); call conformalize directly', MAPIE's rule); the recipe's prefit=False fits it first",
+  "SplitConformalRegressor.predict": "as SplitConformalRegressor.conformalize's: the recipe's prefit=False",
+  "SplitConformalRegressor.predict_interval": "as SplitConformalRegressor.conformalize's: the recipe's prefit=False",
+  "SplitConformalClassifier.conformalize": "as SplitConformalRegressor.conformalize's: the recipe's prefit=False",
+  "SplitConformalClassifier.predict": "as SplitConformalRegressor.conformalize's: the recipe's prefit=False",
+  "SplitConformalClassifier.predict_set": "as SplitConformalRegressor.conformalize's: the recipe's prefit=False",
   "Session.matmul": "its case is the recipe's own matmul of $x and $w, and $w is made with requires_grad=True, which a session refuses outside a recording ('ops: requires_grad needs a recording session (Session(record=True))', the second replay): the recipe's record=True is kept; every Session method its recipe does not call runs on Session() as made by default",
   "Session.relu": "as Session.matmul's: its case reads the recipe's matmul of the requires_grad tensor $w, made only in a recording session",
   "Session.mean": "as Session.matmul's: its case reads the recipe's relu of the requires_grad tensor $w's product, made only in a recording session",
@@ -101,6 +107,9 @@
   "LocalOutlierFactor.decision_function": "This 'LocalOutlierFactor' has no attribute 'decision_function'",
   "LocalOutlierFactor.score_samples": "This 'LocalOutlierFactor' has no attribute 'score_samples'",
   "KernelPCA.inverse_transform": "The fit_inverse_transform parameter was not set to True",
+  "SmallByteLanguageModelTrainer.load_parameters": "Byte-LM parameters are given once, at construction",
+  "LanguageModelTrainer.load_parameters": "Byte-LM parameters are given once, at construction",
+  "LanguageModelInference.load_parameters": "Byte-LM parameters are given once, at construction",
   "SplitConformalRegressor.fit": "the estimator is prefit (prefit=True)",
   "SplitConformalClassifier.fit": "the estimator is prefit (prefit=True)",
   "GridSearchCV.transform": "a LogisticRegression member has no transform",
