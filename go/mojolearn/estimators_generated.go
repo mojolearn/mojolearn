@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 1070716678530587826
+const schemaHash int64 = 394654044876445123
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -21643,7 +21643,7 @@ type EmbeddingParams struct {
 	NormType        Opt[float64]          `ml:"norm_type"`          // Only 2.0. Default: 2.0.
 	ScaleGradByFreq Opt[bool]             `ml:"scale_grad_by_freq"` // Only False. Default: False.
 	Sparse          Opt[bool]             `ml:"sparse"`             // Only False (the gradient is the dense (V, d) array). Default: False.
-	Weight          Opt[*Matrix[float64]] `ml:"weight"`             // The table (num_embeddings, embedding_dim), required; copied to float32. Default: None.
+	Weight          Opt[*Matrix[float64]] `ml:"weight"`             // The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) with a fixed seed (0) and zeroes the padding_idx row, as torch.nn.Embedding does, so an Embedding made without a table has the same weights on every run and device. Default: None.
 	Plan            Opt[string]           `ml:"plan"`               // How the backward groups the positions of each row; both plans give the same bits. One of 'scan', 'sort', 'auto'. Default: 'auto'.
 	NumericMode     Opt[string]           `ml:"numeric_mode"`       // Numeric mode. None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device          Opt[string]           `ml:"device"`             // Where the computation runs; None uses this installation's device. One of 'gpu', 'cpu'. Default: None.

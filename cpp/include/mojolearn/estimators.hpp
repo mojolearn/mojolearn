@@ -252,7 +252,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 1070716678530587826LL;
+inline constexpr std::int64_t schema_hash = 394654044876445123LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -9375,7 +9375,7 @@ public:
         std::optional<Value> norm_type;  ///< float, default 2.0: Only 2.0.
         std::optional<Value> scale_grad_by_freq;  ///< bool, default False: Only False.
         std::optional<Value> sparse;  ///< bool, default False: Only False (the gradient is the dense (V, d) array).
-        std::optional<Value> weight;  ///< array, default None: The table (num_embeddings, embedding_dim), required; copied to float32.
+        std::optional<Value> weight;  ///< array, default None: The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) with a fixed seed (0) and zeroes the padding_idx row, as torch.nn.Embedding does, so an Embedding made without a table has the same weights on every run and device.
         std::optional<Value> plan;  ///< str, default 'auto': How the backward groups the positions of each row; both plans give the same bits.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode. None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
