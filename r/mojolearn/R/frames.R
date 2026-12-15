@@ -74,11 +74,8 @@
 .ml_classed <- function(expr) tryCatch(expr, error = function(e) stop(.ml_error_of(e)))
 
 # A WARNING of the core (a fit's notices, a RESULT's: mojolearn_estimator_notice / mojolearn_result_notice) raised with
-# its Python class as its first condition class (category 1 UserWarning, 2 RuntimeWarning, 3 UndefinedMetricWarning,
-# 4 DataConversionWarning, 5 DeprecationWarning, 6 ComplexWarning, 7 NumericProfileSpeedWarning, 8 FitFailedWarning:
-# MOJOLEARN_NOTICE_CATEGORY_* of capi/mojolearn_estimators.h), then "mojolearn_warning"; the text is the core's.
-.ml_warning_classes <- c("UserWarning", "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning",
-                         "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning", "FitFailedWarning")
+# its Python class as its first condition class (.ml_warning_classes: the manifest's notice_categories, generated into
+# R/estimators_generated.R; was a fixed vector here), then "mojolearn_warning"; the text is the core's.
 
 .ml_warn <- function(text, category = NA_integer_) {
   cls <- if (isTRUE(category >= 1L && category <= length(.ml_warning_classes))) .ml_warning_classes[[category]]

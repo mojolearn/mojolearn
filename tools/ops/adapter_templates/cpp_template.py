@@ -138,6 +138,12 @@ def words_hpp(plans):
             "inline bool op_keeps_state(std::int64_t op) noexcept {", "    switch (op) {"]
     out += ["        case %d:" % c for c in keep]
     out += ["            return true;", "        default:", "            return false;", "    }", "}", "",
+            "/// A notice category's Python warning class (the manifest's notice_categories, read from the core's own",
+            "/// lines); \"Warning\" for a code it does not name.",
+            "inline const char *category_word(std::int64_t code) noexcept {", "    switch (code) {"]
+    out += ["        case %d: return %s;" % (int(code), cstr(word))
+            for word, code in sorted(stated["notice_categories"].items(), key=lambda kv: kv[1])]
+    out += ["        default: return \"Warning\";", "    }", "}", "",
             "} // namespace generated", "} // namespace mojolearn", "", "#endif", ""]
     return "\n".join(out)
 

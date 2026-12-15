@@ -181,9 +181,8 @@ const _SPARSE_COUNTED = Int64(8)
 const _SPARSE_STRIDED_PARTS = Int64(16)
 # (the vendor words are the manifest's vendor_codes, generated into constants_generated.jl `_VENDOR_WORDS`; was a fixed
 # tuple `_VENDORS` here)
-# the Python warning class of each MOJOLEARN_NOTICE_CATEGORY_* word (capi/mojolearn_estimators.h, 1 .. 8)
-const _NOTICE_CATEGORIES = (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning, :DataConversionWarning,
-                            :DeprecationWarning, :ComplexWarning, :NumericProfileSpeedWarning, :FitFailedWarning)
+# (the Python warning class of each notice category is the manifest's notice_categories, generated into
+# constants_generated.jl `_NOTICE_CATEGORIES`; was a fixed tuple here)
 # ABI 15 (lane forms-c; capi/mojolearn_core.h "A TABLE X"): the table X's words (`_table_arg`)
 const _X_TABLE = Int64(8192)                # x_dtype: x is a mojolearn_table (6 words) of mojolearn_column pieces
 const _TABLE_WORDS = 6

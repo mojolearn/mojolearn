@@ -2689,31 +2689,9 @@ struct Warning {
     std::int64_t category = 0;
     std::string text;
 
-    /// Python's class of the warning (MOJOLEARN_NOTICE_CATEGORY_*, capi/mojolearn_estimators.h): "UserWarning",
-    /// "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning", "DeprecationWarning", "ComplexWarning",
-    /// "NumericProfileSpeedWarning" or "FitFailedWarning", else "Warning".
-    const char *category_name() const noexcept {
-        switch (category) {
-        case MOJOLEARN_NOTICE_CATEGORY_USER:
-            return "UserWarning";
-        case MOJOLEARN_NOTICE_CATEGORY_RUNTIME:
-            return "RuntimeWarning";
-        case MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC:
-            return "UndefinedMetricWarning";
-        case MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION:
-            return "DataConversionWarning";
-        case MOJOLEARN_NOTICE_CATEGORY_DEPRECATION:
-            return "DeprecationWarning";
-        case MOJOLEARN_NOTICE_CATEGORY_COMPLEX:
-            return "ComplexWarning";
-        case MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED:
-            return "NumericProfileSpeedWarning";
-        case MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED:
-            return "FitFailedWarning";
-        default:
-            return "Warning";
-        }
-    }
+    /// Python's class of the warning ("UserWarning", "RuntimeWarning", ...; "Warning" for a category the core does not
+    /// name): the manifest's notice_categories (words.hpp `category_word`; was a table here).
+    const char *category_name() const noexcept { return generated::category_word(category); }
 };
 
 class Outputs;
