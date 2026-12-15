@@ -1119,10 +1119,11 @@ count. "The library's public functions" means the C functions the library export
   the repo and ONLY inside the repo and OVERWRITE when it is redone").** `experiments/paper/cross_language/` (four
   estimators through the ten language interfaces against one released library, CPU, `identical`) starts only with
   `--andrew-said-run <the date he said it>` and `MOJOLEARN_PAPER_EXPERIMENT_PERMISSION=express`; no agent runs it
-  without his word (its tool test runs only the refusal and `--plan`, which build, run and write nothing). No gate,
-  tier, check, workflow or release step names it. It writes
-  `docs/paper/cross_language/` only, emptied and written whole each time (narrower than "Evidence is stored once": no
-  copy in R2 or `~/mojolearn-evidence/`). It is not a cross-language identity test ("All testing is in verify").
+  or its plan without his express word (its tool test runs only the refusals and `--plan`, which build, run and write
+  nothing). It is no test, gate or tier: no gate, tier, check, workflow or release step names it, and it is not a
+  cross-language identity test ("All testing is in verify"). It writes `docs/paper/cross_language/` of its own
+  checkout only, replaced whole at the end of each run (narrower than "Evidence is stored once": no copy in R2 or
+  `~/mojolearn-evidence/`). Its C and C++ programs are hand-written C Andrew approved for it (2026-12-15: calls only).
 
 #### Deleting an experiment
 
