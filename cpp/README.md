@@ -42,7 +42,7 @@ Then, in your project:
 ```cmake
 cmake_minimum_required(VERSION 3.20)
 project(my_program LANGUAGES CXX)
-find_package(mojolearn 0.9.1 REQUIRED)    # the release's version: same major and minor, not older
+find_package(mojolearn REQUIRED)    # or find_package(mojolearn X.Y.Z REQUIRED): that major and minor, not older
 add_executable(my_program main.cpp)
 target_link_libraries(my_program PRIVATE mojolearn::cpp)
 ```

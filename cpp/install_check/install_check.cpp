@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //
-// The C++ install check (tools/ops/install_checks.sh): built by a fresh CMake project that adds the checkout's cpp/
-// directory (add_subdirectory, as cpp/README.md says: the release ships no installed CMake package yet) and links the
-// release's core library (MOJOLEARN_LIB_DIR). One small fit and predict over the real library, the same fit in every
+// The C++ install check (tools/ops/install_checks.sh): built by a fresh CMake project outside the checkout from the
+// release's native archive alone (find_package(mojolearn) with CMAKE_PREFIX_PATH at the unpacked archive, as
+// cpp/README.md says: its C++ headers, its CMake package and the library lib/mojolearn_select chooses). One small fit
+// and predict over the real library, the same fit in every
 // language's install check: KMeans with 2 clusters and seed 0 over the 6 rows below. It prints what the library says
 // it is (runtime_report: its version, vendor and schema hash), the column it runs on and the predicted rows; exit 1
 // on an error or when the prediction is not one label per row.
