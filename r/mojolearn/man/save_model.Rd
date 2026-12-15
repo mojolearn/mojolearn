@@ -11,3 +11,11 @@ save_model(model, file = NULL)
 \item{file}{NULL to return the bytes, or a path to write them to.}
 }
 \value{the bytes (a raw vector), or the path, invisibly.}
+\examples{
+if (mojolearn_available()) {
+  X <- matrix(c(0, 0, 0, 1, 1, 0, 10, 10, 10, 11, 11, 10), ncol = 2, byrow = TRUE)
+  model <- fit(k_means(n_clusters = 2, random_state = 0), X)
+  bytes <- save_model(model)
+  model_format(bytes)
+}
+}

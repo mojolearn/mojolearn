@@ -4,7 +4,13 @@
 \title{Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`}
 \description{Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`. The estimator MLPClassifier of the mojolearn core.}
 \usage{
-mlp_classifier(hidden_layer_sizes = c(100.0), activation = "relu", ..., solver = "adam", alpha = 0.0001, batch_size = "auto", learning_rate = "constant", learning_rate_init = 0.001, power_t = 0.5, max_iter = 200, shuffle = TRUE, random_state = NULL, tol = 0.0001, verbose = FALSE, warm_start = FALSE, momentum = 0.9, nesterovs_momentum = TRUE, early_stopping = FALSE, validation_fraction = 0.1, beta_1 = 0.9, beta_2 = 0.999, epsilon = 1e-08, n_iter_no_change = 10, max_fun = 15000, numeric_mode = NULL, device = NULL)
+mlp_classifier(hidden_layer_sizes = c(100.0), activation = "relu", ..., solver = "adam",
+    alpha = 0.0001, batch_size = "auto", learning_rate = "constant",
+    learning_rate_init = 0.001, power_t = 0.5, max_iter = 200, shuffle = TRUE,
+    random_state = NULL, tol = 0.0001, verbose = FALSE, warm_start = FALSE,
+    momentum = 0.9, nesterovs_momentum = TRUE, early_stopping = FALSE,
+    validation_fraction = 0.1, beta_1 = 0.9, beta_2 = 0.999, epsilon = 1e-08,
+    n_iter_no_change = 10, max_fun = 15000, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{hidden_layer_sizes}{Width of each hidden layer; every width must be > 0 (default c(100.0)).}
@@ -35,3 +41,9 @@ mlp_classifier(hidden_layer_sizes = c(100.0), activation = "relu", ..., solver =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- mlp_classifier()
+  print(model)
+}
+}

@@ -4,7 +4,8 @@
 \title{Scale each feature to a given range}
 \description{Scale each feature to a given range. The estimator MinMaxScaler of the mojolearn core.}
 \usage{
-min_max_scaler(feature_range = c(0.0, 1.0), ..., copy = TRUE, clip = FALSE, numeric_mode = NULL, device = NULL)
+min_max_scaler(feature_range = c(0.0, 1.0), ..., copy = TRUE, clip = FALSE,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{feature_range}{Target range `(min, max)`; both finite in float32, with `min < max` after rounding (default c(0.0, 1.0)).}
@@ -15,3 +16,9 @@ min_max_scaler(feature_range = c(0.0, 1.0), ..., copy = TRUE, clip = FALSE, nume
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- min_max_scaler()
+  print(model)
+}
+}

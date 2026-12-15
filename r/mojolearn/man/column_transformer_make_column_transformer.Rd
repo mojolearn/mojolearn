@@ -4,7 +4,9 @@
 \title{Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one)}
 \description{Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). The estimator make_column_transformer of the mojolearn core.}
 \usage{
-column_transformer_make_column_transformer(transformers, ..., remainder = "drop", sparse_threshold = 0.3, n_jobs = NULL, verbose = FALSE, verbose_feature_names_out = TRUE, force_int_remainder_cols = TRUE)
+column_transformer_make_column_transformer(transformers, ..., remainder = "drop",
+    sparse_threshold = 0.3, n_jobs = NULL, verbose = FALSE,
+    verbose_feature_names_out = TRUE, force_int_remainder_cols = TRUE)
 }
 \arguments{
 \item{transformers}{The (transformer, columns) entries (Python: given one by one; a typed language: one nested list of (transformer, columns) tuples); a transformer may be 'drop' or 'passthrough', the columns by index, slice, boolean mask or name (required).}
@@ -17,3 +19,6 @@ column_transformer_make_column_transformer(transformers, ..., remainder = "drop"
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(column_transformer_make_column_transformer))
+}

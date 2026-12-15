@@ -4,7 +4,8 @@
 \title{Minimum covariance determinant: a robust covariance estimator}
 \description{Minimum covariance determinant: a robust covariance estimator. The estimator MinCovDet of the mojolearn core.}
 \usage{
-min_cov_det(..., store_precision = TRUE, assume_centered = FALSE, support_fraction = NULL, random_state = NULL, numeric_mode = NULL, device = NULL)
+min_cov_det(..., store_precision = TRUE, assume_centered = FALSE, support_fraction = NULL,
+    random_state = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{store_precision}{Publish `precision_` (the precision is always computed) (default TRUE).}
@@ -16,3 +17,9 @@ min_cov_det(..., store_precision = TRUE, assume_centered = FALSE, support_fracti
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- min_cov_det()
+  print(model)
+}
+}

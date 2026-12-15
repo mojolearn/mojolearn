@@ -4,7 +4,9 @@
 \title{Reduce dimension with a sparse random matrix}
 \description{Reduce dimension with a sparse random matrix. The estimator SparseRandomProjection of the mojolearn core.}
 \usage{
-sparse_random_projection(n_components = "auto", ..., density = "auto", eps = 0.1, dense_output = FALSE, compute_inverse_components = FALSE, random_state = NULL, numeric_mode = NULL, device = NULL)
+sparse_random_projection(n_components = "auto", ..., density = "auto", eps = 0.1,
+    dense_output = FALSE, compute_inverse_components = FALSE, random_state = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Target dimension; 'auto' uses the Johnson-Lindenstrauss bound for `eps` (default "auto").}
@@ -18,3 +20,9 @@ sparse_random_projection(n_components = "auto", ..., density = "auto", eps = 0.1
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- sparse_random_projection()
+  print(model)
+}
+}

@@ -14,3 +14,6 @@ hierarchical_normal_model(y, sigma, ..., mu_scale = 5.0, tau_scale = 5.0)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(hierarchical_normal_model))
+}

@@ -4,7 +4,9 @@
 \title{Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA)}
 \description{Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA). The estimator CagraIndex of the mojolearn core.}
 \usage{
-cagra_index(graph_degree = 32, intermediate_graph_degree = 64, n_neighbors = 8, itopk_size = 64, search_width = 1, max_iterations = 0, n_seeds = 0, random_state = NULL, ..., numeric_mode = NULL, device = NULL)
+cagra_index(graph_degree = 32, intermediate_graph_degree = 64, n_neighbors = 8,
+    itopk_size = 64, search_width = 1, max_iterations = 0, n_seeds = 0,
+    random_state = NULL, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{graph_degree}{Degree of the pruned search graph (at most the intermediate degree) (default 32).}
@@ -20,3 +22,9 @@ cagra_index(graph_degree = 32, intermediate_graph_degree = 64, n_neighbors = 8, 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- cagra_index()
+  print(model)
+}
+}

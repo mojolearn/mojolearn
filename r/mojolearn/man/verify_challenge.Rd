@@ -13,3 +13,6 @@ verify_challenge(doc, challenge_from_a, challenge_from_b, ...)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(verify_challenge))
+}

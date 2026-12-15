@@ -4,7 +4,8 @@
 \title{Calibrate a classifier's probabilities with cross-validation}
 \description{Calibrate a classifier's probabilities with cross-validation. The estimator CalibratedClassifierCV of the mojolearn core.}
 \usage{
-calibrated_classifier_cv(estimator = NULL, ..., method = "sigmoid", cv = NULL, n_jobs = NULL, ensemble = TRUE, numeric_mode = NULL, device = NULL)
+calibrated_classifier_cv(estimator = NULL, ..., method = "sigmoid", cv = NULL,
+    n_jobs = NULL, ensemble = TRUE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{estimator}{The classifier to calibrate, cloned at construction (the handle may be freed at once); None uses LinearSVC() (default NULL).}
@@ -17,3 +18,9 @@ calibrated_classifier_cv(estimator = NULL, ..., method = "sigmoid", cv = NULL, n
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- calibrated_classifier_cv()
+  print(model)
+}
+}

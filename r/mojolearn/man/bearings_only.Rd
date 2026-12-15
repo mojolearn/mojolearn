@@ -4,7 +4,8 @@
 \title{Bearings-only tracking of a target moving at nearly constant velocity in the plane}
 \description{Bearings-only tracking of a target moving at nearly constant velocity in the plane. The estimator BearingsOnly of the mojolearn core.}
 \usage{
-bearings_only(sigmaX = 0.001, sigmaY = 0.005, dt = 1.0, x0 = c(0.0, 0.4, 0.0, -0.05), sigma0 = c(0.5, 0.3, 0.005, 0.01), sensor = c(0.0, 0.0))
+bearings_only(sigmaX = 0.001, sigmaY = 0.005, dt = 1.0, x0 = c(0.0, 0.4, 0.0, -0.05),
+    sigma0 = c(0.5, 0.3, 0.005, 0.01), sensor = c(0.0, 0.0))
 }
 \arguments{
 \item{sigmaX}{Scale of the random acceleration (default 0.001).}
@@ -15,3 +16,9 @@ bearings_only(sigmaX = 0.001, sigmaY = 0.005, dt = 1.0, x0 = c(0.0, 0.4, 0.0, -0
 \item{sensor}{Position of the sensor (default c(0.0, 0.0)).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- bearings_only()
+  print(model)
+}
+}

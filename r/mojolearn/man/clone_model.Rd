@@ -10,3 +10,8 @@ clone_model(model)
 \item{model}{a model.}
 }
 \value{the new, unfitted model.}
+\examples{
+if (mojolearn_available()) {
+  clone_model(k_means(n_clusters = 3))
+}
+}

@@ -4,7 +4,8 @@
 \title{Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing}
 \description{Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.}
 \usage{
-verify_identity(..., lanes = NULL, keep = NULL, repeats = 1, check = FALSE, as_json = FALSE)
+verify_identity(..., lanes = NULL, keep = NULL, repeats = 1, check = FALSE,
+    as_json = FALSE)
 }
 \arguments{
 \item{lanes}{The lanes to run, comma-separated. Default: every lane (default NULL).}
@@ -15,3 +16,6 @@ verify_identity(..., lanes = NULL, keep = NULL, repeats = 1, check = FALSE, as_j
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(verify_identity))
+}

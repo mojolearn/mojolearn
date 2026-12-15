@@ -15,3 +15,6 @@ qini_auc_score(y_true, uplift, treatment, negative_effect = TRUE, ..., device = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(qini_auc_score))
+}

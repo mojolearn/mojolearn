@@ -4,7 +4,9 @@
 \title{ComBat harmonization of multisite feature matrices: removes site (batch) location and scale effects while keeping the effects of the covariates given (neuroCombat), fitted on training subjects and applied to held-out ones}
 \description{ComBat harmonization of multisite feature matrices: removes site (batch) location and scale effects while keeping the effects of the covariates given (neuroCombat), fitted on training subjects and applied to held-out ones. The estimator ComBat of the mojolearn core.}
 \usage{
-com_bat(batch_col, categorical_cols = NULL, continuous_cols = NULL, eb = TRUE, parametric = TRUE, mean_only = FALSE, ref_batch = NULL, ..., numeric_mode = NULL, device = NULL)
+com_bat(batch_col, categorical_cols = NULL, continuous_cols = NULL, eb = TRUE,
+    parametric = TRUE, mean_only = FALSE, ref_batch = NULL, ..., numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{batch_col}{Position of the column holding each subject's site (batch) label (required).}
@@ -19,3 +21,6 @@ com_bat(batch_col, categorical_cols = NULL, continuous_cols = NULL, eb = TRUE, p
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(com_bat))
+}

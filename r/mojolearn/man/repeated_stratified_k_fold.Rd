@@ -4,7 +4,8 @@
 \title{Repeated stratified k-fold cross-validator}
 \description{Repeated stratified k-fold cross-validator. The estimator RepeatedStratifiedKFold of the mojolearn core.}
 \usage{
-repeated_stratified_k_fold(..., n_splits = 5, n_repeats = 10, random_state = NULL, device = NULL)
+repeated_stratified_k_fold(..., n_splits = 5, n_repeats = 10, random_state = NULL,
+    device = NULL)
 }
 \arguments{
 \item{n_splits}{Number of folds per repeat, at least 2 (default 5).}
@@ -14,3 +15,9 @@ repeated_stratified_k_fold(..., n_splits = 5, n_repeats = 10, random_state = NUL
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- repeated_stratified_k_fold()
+  print(model)
+}
+}

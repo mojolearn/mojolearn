@@ -4,7 +4,11 @@
 \title{Prophet-style additive or multiplicative forecaster with linear growth}
 \description{Prophet-style additive or multiplicative forecaster with linear growth. The estimator ProphetForecaster of the mojolearn core.}
 \usage{
-prophet_forecaster(growth = "linear", changepoints = NULL, n_changepoints = 25, changepoint_range = 0.8, yearly_seasonality = "auto", weekly_seasonality = "auto", daily_seasonality = "auto", seasonality_mode = "additive", seasonality_prior_scale = 10.0, holidays_prior_scale = 10.0, changepoint_prior_scale = 0.05, max_iter = 2000, numeric_mode = NULL, device = NULL)
+prophet_forecaster(growth = "linear", changepoints = NULL, n_changepoints = 25,
+    changepoint_range = 0.8, yearly_seasonality = "auto", weekly_seasonality = "auto",
+    daily_seasonality = "auto", seasonality_mode = "additive",
+    seasonality_prior_scale = 10.0, holidays_prior_scale = 10.0,
+    changepoint_prior_scale = 0.05, max_iter = 2000, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{growth}{Trend type; only ``"linear"`` (``"logistic"`` and ``"flat"`` raise NotImplementedError) (default "linear").}
@@ -23,3 +27,9 @@ prophet_forecaster(growth = "linear", changepoints = NULL, n_changepoints = 25, 
 \item{device}{Where the model is fitted and forecasts. None uses this installation's device, ``"cpu"`` runs on the CPU and ``"gpu"`` requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- prophet_forecaster()
+  print(model)
+}
+}

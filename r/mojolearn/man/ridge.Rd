@@ -4,7 +4,8 @@
 \title{Linear least squares with l2 regularization}
 \description{Linear least squares with l2 regularization. The estimator Ridge of the mojolearn core.}
 \usage{
-ridge(alpha = 1.0, ..., solver = "auto", fit_intercept = TRUE, normalize = FALSE, numeric_mode = NULL, device = NULL)
+ridge(alpha = 1.0, ..., solver = "auto", fit_intercept = TRUE, normalize = FALSE,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{alpha}{Regularization strength, non-negative (default 1.0).}
@@ -16,3 +17,9 @@ ridge(alpha = 1.0, ..., solver = "auto", fit_intercept = TRUE, normalize = FALSE
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- ridge()
+  print(model)
+}
+}

@@ -4,7 +4,9 @@
 \title{Hierarchical clustering by merging the closest pairs of clusters}
 \description{Hierarchical clustering by merging the closest pairs of clusters. The estimator AgglomerativeClustering of the mojolearn core.}
 \usage{
-agglomerative_clustering(n_clusters = 2, ..., metric = "euclidean", connectivity = NULL, linkage = "ward", c = 15, memory = NULL, compute_full_tree = "auto", distance_threshold = NULL, compute_distances = FALSE, prediction_data = FALSE)
+agglomerative_clustering(n_clusters = 2, ..., metric = "euclidean", connectivity = NULL,
+    linkage = "ward", c = 15, memory = NULL, compute_full_tree = "auto",
+    distance_threshold = NULL, compute_distances = FALSE, prediction_data = FALSE)
 }
 \arguments{
 \item{n_clusters}{Number of clusters, between 1 and the number of samples; None with `distance_threshold` (default 2).}
@@ -20,3 +22,9 @@ agglomerative_clustering(n_clusters = 2, ..., metric = "euclidean", connectivity
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- agglomerative_clustering()
+  print(model)
+}
+}

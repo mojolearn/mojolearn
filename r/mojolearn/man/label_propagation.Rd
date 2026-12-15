@@ -4,7 +4,8 @@
 \title{Semi-supervised label propagation over a similarity graph}
 \description{Semi-supervised label propagation over a similarity graph. The estimator LabelPropagation of the mojolearn core.}
 \usage{
-label_propagation(kernel = "rbf", ..., gamma = 20, n_neighbors = 7, max_iter = 1000, tol = 0.001, n_jobs = NULL, numeric_mode = NULL, device = NULL)
+label_propagation(kernel = "rbf", ..., gamma = 20, n_neighbors = 7, max_iter = 1000,
+    tol = 0.001, n_jobs = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{kernel}{Graph kernel: 'rbf' or 'knn' (default "rbf").}
@@ -18,3 +19,9 @@ label_propagation(kernel = "rbf", ..., gamma = 20, n_neighbors = 7, max_iter = 1
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- label_propagation()
+  print(model)
+}
+}

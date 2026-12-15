@@ -4,7 +4,8 @@
 \title{Co-occurrence score of cluster pairs as a function of distance (Squidpy's gr.co_occurrence)}
 \description{Co-occurrence score of cluster pairs as a function of distance (Squidpy's gr.co_occurrence).}
 \usage{
-co_occurrence(coords, clusters, ..., interval = 50, n_splits = NULL, n_jobs = NULL, backend = "loky", show_progress_bar = TRUE, numeric_mode = NULL, device = NULL)
+co_occurrence(coords, clusters, ..., interval = 50, n_splits = NULL, n_jobs = NULL,
+    backend = "loky", show_progress_bar = TRUE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{coords}{an array (F32).}
@@ -19,3 +20,6 @@ co_occurrence(coords, clusters, ..., interval = 50, n_splits = NULL, n_jobs = NU
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(co_occurrence))
+}

@@ -4,7 +4,8 @@
 \title{Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required}
 \description{Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.}
 \usage{
-matmul(a, b, ..., transpose_a = FALSE, transpose_b = FALSE, identical = TRUE, device = NULL)
+matmul(a, b, ..., transpose_a = FALSE, transpose_b = FALSE, identical = TRUE,
+    device = NULL)
 }
 \arguments{
 \item{a}{an array (F32/I32/I64/BF16/I8).}
@@ -16,3 +17,6 @@ matmul(a, b, ..., transpose_a = FALSE, transpose_b = FALSE, identical = TRUE, de
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(matmul))
+}

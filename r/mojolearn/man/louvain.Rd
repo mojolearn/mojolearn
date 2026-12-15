@@ -4,7 +4,8 @@
 \title{Louvain community detection on an undirected weighted graph}
 \description{Louvain community detection on an undirected weighted graph. The estimator Louvain of the mojolearn core.}
 \usage{
-louvain(resolution = 1.0, ..., threshold = 1e-07, max_level = NULL, seed = NULL, label_order = "first", numeric_mode = NULL, device = NULL)
+louvain(resolution = 1.0, ..., threshold = 1e-07, max_level = NULL, seed = NULL,
+    label_order = "first", numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{resolution}{Resolution of the modularity; larger values favor smaller communities (default 1.0).}
@@ -17,3 +18,9 @@ louvain(resolution = 1.0, ..., threshold = 1e-07, max_level = NULL, seed = NULL,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- louvain()
+  print(model)
+}
+}

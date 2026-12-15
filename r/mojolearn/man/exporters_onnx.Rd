@@ -10,3 +10,6 @@
 \item write(estimator, path, ...): Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier and DecisionTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(exporters_onnx)
+}

@@ -4,7 +4,8 @@
 \title{The k-nearest-neighbor graph of every row (the row itself excluded), exact or by the IVF approximation}
 \description{The k-nearest-neighbor graph of every row (the row itself excluded), exact or by the IVF approximation.}
 \usage{
-knn_graph(X, n_neighbors = 15, ..., method = "exact", n_lists = NULL, n_probes = NULL, random_state = 0, metric = "sqeuclidean", numeric_mode = NULL, device = NULL)
+knn_graph(X, n_neighbors = 15, ..., method = "exact", n_lists = NULL, n_probes = NULL,
+    random_state = 0, metric = "sqeuclidean", numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{X}{an array (F32).}
@@ -19,3 +20,6 @@ knn_graph(X, n_neighbors = 15, ..., method = "exact", n_lists = NULL, n_probes =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(knn_graph))
+}

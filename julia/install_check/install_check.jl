@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# The Julia install check (tools/ops/install_checks.sh): run in a fresh project environment into which the package was
-# added (`Pkg.develop(path = ...)`, as julia/Mojolearn.jl/README.md says: the release registers no package yet), over
-# the release's core library (MOJOLEARN_LIB_DIR). One small fit and predict over the real library, the same fit in
-# every language's install check: KMeans with 2 clusters and seed 0 over the 6 rows below. It prints what the library
-# says it is (runtime_report: its version, vendor and schema hash), the column it runs on and the predicted rows; exit
-# 1 on an error or when the prediction is not one label per row.
+# The Julia install check (tools/ops/install_checks.sh, the julia unit): run in a clean depot and project environment
+# into which the package was added as General installs it (`Pkg.add`, with its Artifacts.toml naming the release's
+# native archives), with no MOJOLEARN_* variable set: the library is the artifact Pkg installed. One small fit and
+# predict over the real library, the same fit in every language's install check: KMeans with 2 clusters and seed 0
+# over the 6 rows below. It prints the directory the library was loaded from, what the library says it is
+# (runtime_report: its version, vendor and schema hash), the column it runs on and the predicted rows; exit 1 on an
+# error or when the prediction is not one label per row.
 using Mojolearn
 
 function main()
@@ -20,6 +21,7 @@ function main()
            report isa AbstractVector{<:AbstractString} ? join(report) :
            report isa AbstractArray{UInt8} ? rstrip(String(copy(vec(report))), '\0') :
            error("runtime_report's value is a $(typeof(report)), not its JSON text")
+    println("INSTALL_CHECK library ", Mojolearn._LIB_DIR[])
     println("INSTALL_CHECK report ", text)
     println("INSTALL_CHECK column ", mojolearn_column())
     println("INSTALL_CHECK rows ", length(labels))

@@ -12,3 +12,6 @@ set_numeric_profile(name, use = "inference", ...)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(set_numeric_profile))
+}

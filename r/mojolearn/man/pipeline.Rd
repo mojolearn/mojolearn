@@ -14,3 +14,6 @@ pipeline(steps, ..., transform_input = NULL, memory = NULL, verbose = FALSE)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(pipeline))
+}

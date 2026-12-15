@@ -25,3 +25,6 @@
 \item deeponet_backward(grad_out, u, y, branch_weights, branch_biases, trunk_weights, trunk_biases, bias = 0.0, ..., activation = "relu", device = NULL): The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(neuralops)
+}

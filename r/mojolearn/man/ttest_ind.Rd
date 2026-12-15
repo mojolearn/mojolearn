@@ -4,7 +4,8 @@
 \title{t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind)}
 \description{t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).}
 \usage{
-ttest_ind(a, b, ..., axis = 0, equal_var = TRUE, nan_policy = "propagate", alternative = "two-sided", trim = 0, method = NULL, keepdims = FALSE, device = NULL)
+ttest_ind(a, b, ..., axis = 0, equal_var = TRUE, nan_policy = "propagate",
+    alternative = "two-sided", trim = 0, method = NULL, keepdims = FALSE, device = NULL)
 }
 \arguments{
 \item{a}{an array (F32).}
@@ -20,3 +21,6 @@ ttest_ind(a, b, ..., axis = 0, equal_var = TRUE, nan_policy = "propagate", alter
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(ttest_ind))
+}

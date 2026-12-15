@@ -4,7 +4,9 @@
 \title{Randomized search over parameter lists by cross-validation}
 \description{Randomized search over parameter lists by cross-validation. The estimator RandomizedSearchCV of the mojolearn core.}
 \usage{
-randomized_search_cv(estimator, param_distributions, ..., n_iter = 10, scoring = NULL, n_jobs = NULL, refit = TRUE, cv = NULL, verbose = 0, pre_dispatch = "2*n_jobs", random_state = NULL, error_score = NaN, return_train_score = FALSE, device = NULL)
+randomized_search_cv(estimator, param_distributions, ..., n_iter = 10, scoring = NULL,
+    n_jobs = NULL, refit = TRUE, cv = NULL, verbose = 0, pre_dispatch = "2*n_jobs",
+    random_state = NULL, error_score = NaN, return_train_score = FALSE, device = NULL)
 }
 \arguments{
 \item{estimator}{The estimator whose parameters are searched: a state made by name (its handle) (required).}
@@ -23,3 +25,6 @@ randomized_search_cv(estimator, param_distributions, ..., n_iter = 10, scoring =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(randomized_search_cv))
+}

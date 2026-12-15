@@ -4,7 +4,9 @@
 \title{Classifier using ridge regression}
 \description{Classifier using ridge regression. The estimator RidgeClassifier of the mojolearn core.}
 \usage{
-ridge_classifier(alpha = 1.0, ..., fit_intercept = TRUE, copy_X = TRUE, max_iter = NULL, tol = 0.0001, class_weight = NULL, solver = "auto", positive = FALSE, random_state = NULL, numeric_mode = NULL, device = NULL)
+ridge_classifier(alpha = 1.0, ..., fit_intercept = TRUE, copy_X = TRUE, max_iter = NULL,
+    tol = 0.0001, class_weight = NULL, solver = "auto", positive = FALSE,
+    random_state = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{alpha}{The l2 penalty strength, >= 0 (default 1.0).}
@@ -21,3 +23,9 @@ ridge_classifier(alpha = 1.0, ..., fit_intercept = TRUE, copy_X = TRUE, max_iter
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- ridge_classifier()
+  print(model)
+}
+}

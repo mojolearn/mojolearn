@@ -15,3 +15,9 @@ mv_linear_gauss(F = NULL, G = NULL, covX = NULL, covY = NULL, mu0 = NULL, cov0 =
 \item{cov0}{The initial covariance, (dx, dx); None is covX (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- mv_linear_gauss()
+  print(model)
+}
+}

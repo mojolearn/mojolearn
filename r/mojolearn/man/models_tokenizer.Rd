@@ -11,3 +11,6 @@
 \item pretokenize(data, pattern, ..., device = NULL): Pre-token boundaries of data (bytes) under a pattern: m + 1 offsets, the first 0 and the last len(data). Every device returns the same offsets.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(models_tokenizer)
+}

@@ -4,7 +4,8 @@
 \title{Fine-Gray proportional subdistribution hazards regression for one cause among competing risks}
 \description{Fine-Gray proportional subdistribution hazards regression for one cause among competing risks. The estimator FineGrayFitter of the mojolearn core.}
 \usage{
-fine_gray_fitter(penalizer = 0.0, l1_ratio = 0.0, ..., alpha = 0.05, ties = "breslow", device = NULL)
+fine_gray_fitter(penalizer = 0.0, l1_ratio = 0.0, ..., alpha = 0.05, ties = "breslow",
+    device = NULL)
 }
 \arguments{
 \item{penalizer}{Elastic-net penalty on the standardized coefficients, as in CoxPHFitter (default 0.0).}
@@ -15,3 +16,9 @@ fine_gray_fitter(penalizer = 0.0, l1_ratio = 0.0, ..., alpha = 0.05, ties = "bre
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- fine_gray_fitter()
+  print(model)
+}
+}

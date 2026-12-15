@@ -14,3 +14,6 @@ perfect_qini_curve(y_true, treatment, negative_effect = TRUE, ..., device = NULL
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(perfect_qini_curve))
+}

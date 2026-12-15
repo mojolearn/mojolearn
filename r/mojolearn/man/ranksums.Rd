@@ -4,7 +4,8 @@
 \title{Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64}
 \description{Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.}
 \usage{
-ranksums(x, y, alternative = "two-sided", ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL)
+ranksums(x, y, alternative = "two-sided", ..., axis = 0, nan_policy = "propagate",
+    keepdims = FALSE, device = NULL)
 }
 \arguments{
 \item{x}{an array (F32).}
@@ -17,3 +18,6 @@ ranksums(x, y, alternative = "two-sided", ..., axis = 0, nan_policy = "propagate
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(ranksums))
+}

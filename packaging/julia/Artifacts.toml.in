@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# THE TEMPLATE of julia/Mojolearn.jl/Artifacts.toml: the native libraries the Julia package loads, one artifact per
+# release archive (tools/ops/native_archive.py `archive`: the library files of the release's wheels, byte for byte). The
+# release fills it (tools/ops/julia_artifacts.jl; docs/release/JULIA.md): for each entry, the archive named by
+# `archive` of the platform named by `platform` (the archive's wheel tag: macos-arm64 macosx_*_arm64, linux-x86_64
+# manylinux_*_x86_64), its git-tree-sha1 (the tree hash of its unpacked content, as Pkg computes it when it installs
+# it), its download URL (the release's GitHub asset) and sha256. Those two keys and the empty hashes are this
+# template's only: the written file carries neither, and a hash left empty is refused there and by the install check.
+# Every other key is the entry's platform, as Pkg matches it.
+#
+# None is lazy: Pkg installs at `Pkg.add` what the machine can use and nothing is fetched when the package loads. The
+# core archive is installed everywhere it is built; the NVIDIA and AMD archives (Linux x86-64) carry one platform word
+# more, which julia/Mojolearn.jl/.pkg/select_artifacts.jl sets from the machine (its driver present: "yes"), so they
+# are installed only where that driver is. The package links them over the core archive's lib/ when it loads
+# (src/runtime.jl `_joined_lib_dir`): a GPU archive is made to be unpacked over the core one.
+
+[[mojolearn]]
+archive = "mojolearn"
+platform = "macos-arm64"
+os = "macos"
+arch = "aarch64"
+git-tree-sha1 = ""
+
+    [[mojolearn.download]]
+    url = ""
+    sha256 = ""
+
+[[mojolearn]]
+archive = "mojolearn"
+platform = "linux-x86_64"
+os = "linux"
+arch = "x86_64"
+libc = "glibc"
+git-tree-sha1 = ""
+
+    [[mojolearn.download]]
+    url = ""
+    sha256 = ""
+
+[[mojolearn_nvidia]]
+archive = "mojolearn-nvidia"
+platform = "linux-x86_64"
+os = "linux"
+arch = "x86_64"
+libc = "glibc"
+mojolearn_cuda = "yes"
+git-tree-sha1 = ""
+
+    [[mojolearn_nvidia.download]]
+    url = ""
+    sha256 = ""
+
+[[mojolearn_amd]]
+archive = "mojolearn-amd"
+platform = "linux-x86_64"
+os = "linux"
+arch = "x86_64"
+libc = "glibc"
+mojolearn_hip = "yes"
+git-tree-sha1 = ""
+
+    [[mojolearn_amd.download]]
+    url = ""
+    sha256 = ""

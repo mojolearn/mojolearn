@@ -11,3 +11,6 @@ hf_config(data, path = NULL)
 \item{path}{The file the config came from (kept, not read) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(hf_config))
+}

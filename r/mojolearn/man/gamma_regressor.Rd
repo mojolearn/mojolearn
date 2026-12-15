@@ -4,7 +4,8 @@
 \title{Generalized linear model with a Gamma distribution and a log link}
 \description{Generalized linear model with a Gamma distribution and a log link. The estimator GammaRegressor of the mojolearn core.}
 \usage{
-gamma_regressor(..., alpha = 1.0, fit_intercept = TRUE, solver = "lbfgs", max_iter = 100, tol = 0.0001, warm_start = FALSE, verbose = 0, numeric_mode = NULL, device = NULL)
+gamma_regressor(..., alpha = 1.0, fit_intercept = TRUE, solver = "lbfgs", max_iter = 100,
+    tol = 0.0001, warm_start = FALSE, verbose = 0, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{alpha}{The l2 penalty strength, >= 0 (default 1.0).}
@@ -19,3 +20,9 @@ gamma_regressor(..., alpha = 1.0, fit_intercept = TRUE, solver = "lbfgs", max_it
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- gamma_regressor()
+  print(model)
+}
+}

@@ -4,7 +4,11 @@
 \title{Passive-aggressive linear regressor}
 \description{Passive-aggressive linear regressor. The estimator PassiveAggressiveRegressor of the mojolearn core.}
 \usage{
-passive_aggressive_regressor(..., C = 1.0, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, early_stopping = FALSE, validation_fraction = 0.1, n_iter_no_change = 5, shuffle = TRUE, verbose = 0, loss = "epsilon_insensitive", epsilon = 0.1, random_state = NULL, warm_start = FALSE, average = FALSE, batch_size = "auto", numeric_mode = NULL, device = NULL)
+passive_aggressive_regressor(..., C = 1.0, fit_intercept = TRUE, max_iter = 1000,
+    tol = 0.001, early_stopping = FALSE, validation_fraction = 0.1, n_iter_no_change = 5,
+    shuffle = TRUE, verbose = 0, loss = "epsilon_insensitive", epsilon = 0.1,
+    random_state = NULL, warm_start = FALSE, average = FALSE, batch_size = "auto",
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{C}{The maximum step size (regularization) (default 1.0).}
@@ -27,3 +31,9 @@ passive_aggressive_regressor(..., C = 1.0, fit_intercept = TRUE, max_iter = 1000
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- passive_aggressive_regressor()
+  print(model)
+}
+}

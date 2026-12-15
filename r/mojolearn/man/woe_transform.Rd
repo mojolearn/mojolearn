@@ -4,7 +4,8 @@
 \title{Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform)}
 \description{Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).}
 \usage{
-woe_transform(X, binning, ..., metric = "woe", metric_special = 0, metric_missing = 0, show_digits = 2, check_input = FALSE, device = NULL)
+woe_transform(X, binning, ..., metric = "woe", metric_special = 0, metric_missing = 0,
+    show_digits = 2, check_input = FALSE, device = NULL)
 }
 \arguments{
 \item{X}{an array (F32).}
@@ -18,3 +19,6 @@ woe_transform(X, binning, ..., metric = "woe", metric_special = 0, metric_missin
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(woe_transform))
+}

@@ -4,7 +4,13 @@
 \title{Variational Bayesian estimation of a Gaussian mixture}
 \description{Variational Bayesian estimation of a Gaussian mixture. The estimator BayesianGaussianMixture of the mojolearn core.}
 \usage{
-bayesian_gaussian_mixture(..., n_components = 1, covariance_type = "full", tol = 0.001, reg_covar = 1e-06, max_iter = 100, n_init = 1, init_params = "kmeans", weight_concentration_prior_type = "dirichlet_process", weight_concentration_prior = NULL, mean_precision_prior = NULL, mean_prior = NULL, degrees_of_freedom_prior = NULL, covariance_prior = NULL, random_state = NULL, warm_start = FALSE, verbose = 0, verbose_interval = 10, numeric_mode = NULL, device = NULL)
+bayesian_gaussian_mixture(..., n_components = 1, covariance_type = "full", tol = 0.001,
+    reg_covar = 1e-06, max_iter = 100, n_init = 1, init_params = "kmeans",
+    weight_concentration_prior_type = "dirichlet_process",
+    weight_concentration_prior = NULL, mean_precision_prior = NULL, mean_prior = NULL,
+    degrees_of_freedom_prior = NULL, covariance_prior = NULL, random_state = NULL,
+    warm_start = FALSE, verbose = 0, verbose_interval = 10, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{n_components}{Upper bound on the number of components (default 1).}
@@ -29,3 +35,9 @@ bayesian_gaussian_mixture(..., n_components = 1, covariance_type = "full", tol =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- bayesian_gaussian_mixture()
+  print(model)
+}
+}

@@ -4,7 +4,8 @@
 \title{Isotonic (monotonic) regression of one feature}
 \description{Isotonic (monotonic) regression of one feature. The estimator IsotonicRegression of the mojolearn core.}
 \usage{
-isotonic_regression(..., y_min = NULL, y_max = NULL, increasing = TRUE, out_of_bounds = "nan", numeric_mode = NULL)
+isotonic_regression(..., y_min = NULL, y_max = NULL, increasing = TRUE,
+    out_of_bounds = "nan", numeric_mode = NULL)
 }
 \arguments{
 \item{y_min}{The lower bound of the fitted values; None: unbounded (default NULL).}
@@ -15,3 +16,9 @@ isotonic_regression(..., y_min = NULL, y_max = NULL, increasing = TRUE, out_of_b
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- isotonic_regression()
+  print(model)
+}
+}

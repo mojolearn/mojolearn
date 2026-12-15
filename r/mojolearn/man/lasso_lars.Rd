@@ -4,7 +4,10 @@
 \title{Lasso fitted by least angle regression}
 \description{Lasso fitted by least angle regression. The estimator LassoLars of the mojolearn core.}
 \usage{
-lasso_lars(alpha = 1.0, ..., fit_intercept = TRUE, verbose = FALSE, precompute = "auto", max_iter = 500, eps = 2.220446049250313e-16, copy_X = TRUE, fit_path = TRUE, positive = FALSE, jitter = NULL, random_state = NULL, numeric_mode = NULL, device = NULL)
+lasso_lars(alpha = 1.0, ..., fit_intercept = TRUE, verbose = FALSE, precompute = "auto",
+    max_iter = 500, eps = 2.220446049250313e-16, copy_X = TRUE, fit_path = TRUE,
+    positive = FALSE, jitter = NULL, random_state = NULL, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{alpha}{The l1 penalty strength, >= 0 (default 1.0).}
@@ -23,3 +26,9 @@ lasso_lars(alpha = 1.0, ..., fit_intercept = TRUE, verbose = FALSE, precompute =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- lasso_lars()
+  print(model)
+}
+}

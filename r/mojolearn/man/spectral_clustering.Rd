@@ -4,7 +4,11 @@
 \title{Spectral clustering on a graph affinity}
 \description{Spectral clustering on a graph affinity. The estimator SpectralClustering of the mojolearn core.}
 \usage{
-spectral_clustering(n_clusters = 8, ..., n_components = NULL, random_state = NULL, n_neighbors = 10, n_init = 10, eigen_tol = 1e-05, affinity = "nearest_neighbors", assign_labels = "kmeans", eigen_solver = NULL, gamma = NULL, degree = NULL, coef0 = NULL, kernel_params = NULL, n_jobs = NULL, verbose = FALSE, prediction_data = FALSE)
+spectral_clustering(n_clusters = 8, ..., n_components = NULL, random_state = NULL,
+    n_neighbors = 10, n_init = 10, eigen_tol = 1e-05, affinity = "nearest_neighbors",
+    assign_labels = "kmeans", eigen_solver = NULL, gamma = NULL, degree = NULL,
+    coef0 = NULL, kernel_params = NULL, n_jobs = NULL, verbose = FALSE,
+    prediction_data = FALSE)
 }
 \arguments{
 \item{n_clusters}{Number of clusters (default 8).}
@@ -26,3 +30,9 @@ spectral_clustering(n_clusters = 8, ..., n_components = NULL, random_state = NUL
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- spectral_clustering()
+  print(model)
+}
+}

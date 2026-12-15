@@ -15,3 +15,6 @@
 \item read_nmtran(control_stream, ...): Read a NONMEM control stream (NM-TRAN) into the estimator's model specification, returned as its JSON text.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(pharmacometrics)
+}

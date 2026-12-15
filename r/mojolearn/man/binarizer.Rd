@@ -13,3 +13,9 @@ binarizer(..., threshold = 0.0, copy = TRUE, device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- binarizer()
+  print(model)
+}
+}

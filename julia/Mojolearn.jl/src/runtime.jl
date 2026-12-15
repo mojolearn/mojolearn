@@ -11,7 +11,8 @@
 # capi/mojolearn_api.json (tools/ops/adapter_templates/julia_template.py).
 #
 # THE RUNTIME'S DUTIES (capi/README.md "ADDING A LANGUAGE"):
-#   1. load and check: __init__ (src/Mojolearn.jl) opens the two Mojo runtime libraries, then libmojolearn_core,
+#   1. load and check: __init__ (src/Mojolearn.jl) finds the library (the MOJOLEARN_* variables, else the package's
+#      artifacts: `_artifact_lib_dir`), opens the two Mojo runtime libraries, then libmojolearn_core,
 #      resolves every C entry ONCE into a typed Ref (`_ENTRIES`), and refuses a library of another C API version or
 #      estimator schema in words;
 #   2. values: a Julia value becomes one named value (`_pack!`), packed once per call;
@@ -32,6 +33,8 @@
 using Libdl
 import Dates    # a DateTime X / array argument travels as int64 nanoseconds (MOJOLEARN_DTYPE_DATETIME_NS); no name
                 # of Dates is brought into the package (a generated name never meets one)
+import Artifacts    # where the library is by default: the package's Artifacts.toml (`_artifact_lib_dir`); no name of
+                    # Artifacts is brought into the package
 
 # ---- the header's words this runtime uses (capi/mojolearn_core.h). The ABI version check at load refuses a library
 # of any other layout, so these cannot drift silently; the words the manifest carries (value kinds, inputs, outputs,
@@ -372,14 +375,118 @@ const _EXITING = Ref(false)
 # naming the installed ones, adapters/select/mojolearn_select.c `sel_choose` rule 1)
 
 function _load_error(why::AbstractString)
-    error("Mojolearn: $why. Set MOJOLEARN_LIB_DIR (the directory of libmojolearn_core), MOJOLEARN_RUNTIME_LIB_DIR " *
-          "(the directory of libKGENCompilerRTShared and libAsyncRTMojoBindings, <repo>/.pixi/envs/default/lib) and, " *
-          "to choose a column or the fast mode yourself, MOJOLEARN_LIB_NAME (mojolearn_core_<target>_<identical|fast>); see the " *
-          "package README")
+    error("Mojolearn: $why. The package loads the native library Pkg installed with it (its Artifacts.toml: " *
+          "`import Pkg; Pkg.instantiate()` installs a missing one). To load a library of your own instead, set " *
+          "MOJOLEARN_LIB_DIR (the directory of libmojolearn_core) and MOJOLEARN_RUNTIME_LIB_DIR (the directory of " *
+          "libKGENCompilerRTShared and libAsyncRTMojoBindings: the same directory for a released library, " *
+          "<repo>/.pixi/envs/default/lib for a build of a checkout); MOJOLEARN_LIB_NAME " *
+          "(mojolearn_core_<target>_<identical|fast>) chooses a column or the fast mode yourself. See the package README")
+end
+
+# THE LIBRARY BY DEFAULT: THE PACKAGE'S ARTIFACTS (Artifacts.toml, written at the release by tools/ops/julia_artifacts.jl
+# from the release's native archives, tools/ops/native_archive.py `archive`: the exact library bytes of the release's wheels).
+# Pkg installs them with the package, for the platform it runs on: `mojolearn` (macOS arm64: the CPU and Metal
+# libraries; Linux x86-64: the CPU library), and on Linux x86-64 `mojolearn_nvidia` / `mojolearn_amd` only where the
+# NVIDIA driver / the AMD kernel driver is present (.pkg/select_artifacts.jl). Each holds the archive's one directory
+# mojolearn-<version>/ with lib/ (the libraries, their runtime libraries, columns.json, libmojolearn_select). Nothing is
+# downloaded or compiled here: the package reads what Pkg installed. Read ONCE, at load.
+const _CORE_ARTIFACT = "mojolearn"
+const _GPU_ARTIFACTS = ("mojolearn_nvidia", "mojolearn_amd")
+# the directory the library was loaded from (the install check prints it)
+const _LIB_DIR = Ref("")
+
+# the lib/ of artifact NAME of this platform: `nothing` when the release built none for it, "" when Pkg did not install
+# it (a GPU archive whose driver is absent)
+function _artifact_lib(toml::String, name::String)
+    meta = Artifacts.artifact_meta(name, toml)
+    meta === nothing && return nothing
+    hash = Base.SHA1(meta["git-tree-sha1"]::String)
+    Artifacts.artifact_exists(hash) || return ""
+    root = Artifacts.artifact_path(hash)
+    tops = filter(d -> startswith(d, "mojolearn-") && isdir(joinpath(root, d)), readdir(root))
+    length(tops) == 1 || _load_error("the artifact $name ($root) does not hold one mojolearn-<version> directory " *
+                                     "(it holds $(join(readdir(root), ", ")))")
+    return joinpath(root, only(tops), "lib")
+end
+
+# Called from __init__ (`_load_library`), never at the top level: no artifact path is written into the precompiled
+# image, so an artifact reinstalled or a depot moved is found again at the next load. Windows, Intel macOS and Linux
+# with musl or on Arm have no artifact: the release builds none, and the refusal below names what it builds.
+function _artifact_lib_dir()
+    toml = joinpath(pkgdir(@__MODULE__), "Artifacts.toml")
+    isfile(toml) || _load_error("this copy of the package has no Artifacts.toml (a release writes it; a checkout " *
+                                "between releases may have none) and MOJOLEARN_LIB_DIR is not set")
+    core = _artifact_lib(toml, _CORE_ARTIFACT)
+    core === nothing && _load_error("the release has no Mojolearn library for this platform " *
+                                    "($(Base.BinaryPlatforms.triplet(Base.BinaryPlatforms.HostPlatform()))): it builds " *
+                                    "macOS arm64 and Linux x86-64 (glibc)")
+    isempty(core) && _load_error("the library artifact `$_CORE_ARTIFACT` of this platform is not installed")
+    gpus = String[]
+    for name in _GPU_ARTIFACTS
+        dir = _artifact_lib(toml, name)
+        dir === nothing || isempty(dir) || push!(gpus, dir)
+    end
+    return isempty(gpus) ? core : _joined_lib_dir(core, gpus)
+end
+
+# THE GPU ARCHIVES UNPACKED OVER THE CORE ONE. A GPU archive holds its own libraries only and is made to be unpacked
+# over the core archive's lib/: the selector (adapters/select/mojolearn_select.c) reads ONE directory's columns.json and
+# skips a listed library whose file is not there, and a GPU library finds the runtime libraries it shares with the core
+# in its own directory (RUNPATH $ORIGIN). Pkg keeps every artifact in its own read-only directory, so the package makes,
+# once per set of installed artifacts (the directory is named by their tree hashes), one directory of links to the
+# files of all of them, the core's first (in the depot's scratch spaces, where Scratch.jl puts a package's; a depot
+# that cannot be written takes a temporary one for this session), and loads from it. Paid once at load, only on a
+# machine where Pkg installed a GPU archive.
+function _joined_lib_dir(core::String, gpus::Vector{String})
+    dirs = [core; gpus]
+    key = join((basename(dirname(dirname(d))) for d in dirs), "-")   # <depot>/artifacts/<tree hash>/mojolearn-<v>/lib
+    uuid = string(Base.PkgId(@__MODULE__).uuid)
+    dest = joinpath(first(DEPOT_PATH), "scratchspaces", uuid, "lib-" * key)
+    isfile(joinpath(dest, "columns.json")) && return dest
+    try
+        mkpath(dirname(dest))
+        tmp = mktempdir(dirname(dest); prefix = "lib-", cleanup = false)
+        foreach(d -> _link_files!(tmp, d), dirs)
+        try
+            mv(tmp, dest)
+        catch
+            rm(tmp; recursive = true, force = true)
+            isfile(joinpath(dest, "columns.json")) || rethrow()   # else another process made it first
+        end
+        return dest
+    catch err
+        tmp = mktempdir()                                         # removed when the session ends
+        foreach(d -> _link_files!(tmp, d), dirs)
+        @debug "Mojolearn: the depot's scratch space cannot be written; the libraries are linked in $tmp" err
+        return tmp
+    end
+end
+
+# links in DST to every file under SRC, directories made as directories; a name already there (the core's) is kept.
+# A HARD link where the file system allows it (the depot's artifacts and scratch spaces are one file system): the
+# library opened is then the file itself in this directory, so a GPU library's RUNPATH $ORIGIN is this directory
+# whatever the loader does with symbolic links; a symbolic link otherwise (another file system, a session temporary
+# directory). No copy: the libraries are large and read only.
+function _link_files!(dst::String, src::String)
+    for f in readdir(src)
+        s, d = joinpath(src, f), joinpath(dst, f)
+        if isdir(s) && !islink(s)
+            isdir(d) || mkpath(d)
+            _link_files!(d, s)
+        elseif !ispath(d) && !islink(d)
+            try
+                Base.Filesystem.hardlink(s, d)
+            catch
+                symlink(s, d)
+            end
+        end
+    end
+    return nothing
 end
 
 # RTLD_NOW | RTLD_LOCAL: the flags the known-good loaders use for the same libraries (R's dyn.load of the package's
-# shared object, local = TRUE, now = TRUE, r/mojolearn/src/Makevars.in; CPython's extension import). Not GLOBAL: the
+# shared object and of the core library, local = TRUE, now = TRUE, r/mojolearn/R/library.R; CPython's extension
+# import). Not GLOBAL: the
 # core's symbols are reached only through dlsym on its own handle, and a global Mojo runtime could interpose symbols
 # into libraries Julia loads later. Not Julia's default RTLD_DEEPBIND either (R and the C smoke bind normally).
 function _dlopen(path::AbstractString)
@@ -417,8 +524,14 @@ function _load_library()
     libdir = get(ENV, "MOJOLEARN_LIB_DIR", "")
     rtdir = get(ENV, "MOJOLEARN_RUNTIME_LIB_DIR", "")
     explicit = get(ENV, "MOJOLEARN_LIB_NAME", "")
-    isempty(libdir) && _load_error("MOJOLEARN_LIB_DIR is not set")
-    isempty(rtdir) && _load_error("MOJOLEARN_RUNTIME_LIB_DIR is not set")
+    # the variables win (a development build, the forms test's stand-in library); neither set: the package's artifacts,
+    # whose lib/ holds the runtime libraries beside the core ones (one directory for both)
+    if isempty(libdir) && isempty(rtdir)
+        libdir = rtdir = _artifact_lib_dir()
+    end
+    isempty(libdir) && _load_error("MOJOLEARN_RUNTIME_LIB_DIR is set but MOJOLEARN_LIB_DIR is not")
+    isempty(rtdir) && _load_error("MOJOLEARN_LIB_DIR is set but MOJOLEARN_RUNTIME_LIB_DIR is not")
+    _LIB_DIR[] = libdir
     name = _choose_library(libdir, explicit)
     for rt in ("libKGENCompilerRTShared", "libAsyncRTMojoBindings")
         path = joinpath(rtdir, rt * "." * Libdl.dlext)

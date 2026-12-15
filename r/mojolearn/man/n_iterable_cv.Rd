@@ -12,3 +12,6 @@ n_iterable_cv(cv, ..., device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(n_iterable_cv))
+}

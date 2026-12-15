@@ -12,3 +12,6 @@ checkpoint(files, weight_map, root)
 \item{root}{The checkpoint directory (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(checkpoint))
+}

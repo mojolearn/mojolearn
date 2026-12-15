@@ -4,7 +4,8 @@
 \title{Covariance estimator with shrinkage towards a scaled identity}
 \description{Covariance estimator with shrinkage towards a scaled identity. The estimator ShrunkCovariance of the mojolearn core.}
 \usage{
-shrunk_covariance(..., store_precision = TRUE, assume_centered = FALSE, shrinkage = 0.1, numeric_mode = NULL, device = NULL)
+shrunk_covariance(..., store_precision = TRUE, assume_centered = FALSE, shrinkage = 0.1,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{store_precision}{Whether `precision_` is published (default TRUE).}
@@ -15,3 +16,9 @@ shrunk_covariance(..., store_precision = TRUE, assume_centered = FALSE, shrinkag
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- shrunk_covariance()
+  print(model)
+}
+}

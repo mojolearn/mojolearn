@@ -13,3 +13,6 @@
 \item long_frame(values, bins, ...): A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(adapters_single_cell)
+}

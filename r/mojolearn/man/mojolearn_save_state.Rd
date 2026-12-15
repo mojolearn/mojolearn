@@ -10,3 +10,12 @@ mojolearn_save_state(model)
 \item{model}{a fitted model.}
 }
 \value{a mojolearn_saved_state, for mojolearn_restore_state().}
+\examples{
+if (mojolearn_available()) {
+  X <- matrix(c(0, 0, 0, 1, 1, 0, 10, 10, 10, 11, 11, 10), ncol = 2, byrow = TRUE)
+  model <- fit(k_means(n_clusters = 2, random_state = 0), X)
+  saved <- mojolearn_save_state(model)
+  restored <- mojolearn_restore_state(saved)
+  predict(restored, X)
+}
+}

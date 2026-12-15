@@ -4,7 +4,8 @@
 \title{Holt's damped additive trend model, ETS(A,Ad,N)}
 \description{Holt's damped additive trend model, ETS(A,Ad,N). The estimator DampedETS of the mojolearn core.}
 \usage{
-damped_ets(season_length = 1, error = "A", alpha = NULL, beta = NULL, phi = NULL, numeric_mode = NULL, device = NULL)
+damped_ets(season_length = 1, error = "A", alpha = NULL, beta = NULL, phi = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{season_length}{Number of observations per season (no season is fitted) (default 1).}
@@ -16,3 +17,9 @@ damped_ets(season_length = 1, error = "A", alpha = NULL, beta = NULL, phi = NULL
 \item{device}{Where the model is fitted and forecasts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- damped_ets()
+  print(model)
+}
+}

@@ -4,7 +4,10 @@
 \title{Bayesian ARD regression}
 \description{Bayesian ARD regression. The estimator ARDRegression of the mojolearn core.}
 \usage{
-ard_regression(..., max_iter = 300, tol = 0.001, alpha_1 = 1e-06, alpha_2 = 1e-06, lambda_1 = 1e-06, lambda_2 = 1e-06, compute_score = FALSE, threshold_lambda = 10000.0, fit_intercept = TRUE, copy_X = TRUE, verbose = FALSE, numeric_mode = NULL, device = NULL)
+ard_regression(..., max_iter = 300, tol = 0.001, alpha_1 = 1e-06, alpha_2 = 1e-06,
+    lambda_1 = 1e-06, lambda_2 = 1e-06, compute_score = FALSE, threshold_lambda = 10000.0,
+    fit_intercept = TRUE, copy_X = TRUE, verbose = FALSE, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{max_iter}{Maximum number of iterations (default 300).}
@@ -23,3 +26,9 @@ ard_regression(..., max_iter = 300, tol = 0.001, alpha_1 = 1e-06, alpha_2 = 1e-0
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- ard_regression()
+  print(model)
+}
+}

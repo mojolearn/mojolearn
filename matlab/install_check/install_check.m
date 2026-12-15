@@ -1,8 +1,9 @@
 % SPDX-License-Identifier: Apache-2.0
 %
 % The MATLAB and Octave install check (tools/ops/install_checks.sh): a script run from a fresh directory into which the
-% package directory was copied and its MEX built (`addpath`, `build_mojolearn`, as matlab/README.md says: the release
-% ships no toolbox file yet), over the release's core library (MOJOLEARN_LIB_DIR). One small fit and predict over the
+% package directory was copied and its MEX built (`addpath`, `build_mojolearn`, as matlab/README.md says for a
+% checkout), over the release's core library (MOJOLEARN_LIB_DIR); and, from toolbox_check.m beside it, in a clean MATLAB
+% into which the release's toolbox file was installed (.github/workflows/matlab-toolbox.yml). One small fit and predict over the
 % real library, the same fit in every language's install check: KMeans with 2 clusters and seed 0 over the 6 rows
 % below. It prints what the library says it is (runtime_report: its version, vendor and schema hash), the column it
 % runs on and the predicted rows; exit 1 on an error or when the prediction is not one label per row.

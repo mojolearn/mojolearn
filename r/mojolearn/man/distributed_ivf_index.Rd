@@ -7,3 +7,9 @@
 distributed_ivf_index()
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- distributed_ivf_index()
+  print(model)
+}
+}

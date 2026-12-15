@@ -17,7 +17,8 @@ close(model)                                 # optional: frees the native state 
 
 ## Install
 
-The package loads the core library when it is loaded. Build the library (`tools/ops/capi_build.sh`), then set:
+The package loads the core library when it is loaded. Build the library (`tools/ops/capi_build.sh`), then set these
+variables before `using Mojolearn`:
 
 | variable | what it names |
 |---|---|
@@ -27,16 +28,17 @@ The package loads the core library when it is loaded. Build the library (`tools/
 
 ```julia
 using Pkg
-Pkg.develop(path = "julia/Mojolearn.jl")     # from the repository root
-Pkg.test("Mojolearn")
+Pkg.develop(path = "julia/Mojolearn.jl")     # a checkout, from the repository root
+Pkg.test("Mojolearn")                        # loads the library, fits and predicts one model
 ```
 
-A missing variable or library is refused when the package loads, with a message naming the variable. The package
+A library that cannot be found is refused when the package loads, with a message saying what to set. The package
 refuses a library of another C API version or estimator schema: regenerate the package
 (`python3 tools/ops/gen_adapters.py --lang julia`) from the checkout the library was built from.
 
-Julia 1.9 or later. No dependency beyond Julia's standard library (`Libdl`, `Dates`; `Test` for the tests);
-SparseArrays and CategoricalArrays are read through optional extensions when you load them.
+Julia 1.9 or later. No dependency beyond Julia's standard library (`Artifacts`, `Libdl`, `Dates`; `Test` for the
+tests); SparseArrays and CategoricalArrays are read through optional extensions when you load them. Licensed under
+the Apache License 2.0 ([LICENSE](LICENSE)).
 
 Methods of several outputs (`kneighbors`, `predict(model, X; return_std = true)`) return a NamedTuple in Python's
 tuple order (`dist, ind = kneighbors(model, X)`); `get_feature_names_out` returns a `Vector{String}`. Row, column and

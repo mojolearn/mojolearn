@@ -4,7 +4,9 @@
 \title{Encode numeric categorical features as one-hot columns}
 \description{Encode numeric categorical features as one-hot columns. The estimator OneHotEncoder of the mojolearn core.}
 \usage{
-one_hot_encoder(..., categories = "auto", drop = NULL, sparse_output = TRUE, dtype = NULL, handle_unknown = "error", min_frequency = NULL, max_categories = NULL, feature_name_combiner = "concat", device = NULL)
+one_hot_encoder(..., categories = "auto", drop = NULL, sparse_output = TRUE, dtype = NULL,
+    handle_unknown = "error", min_frequency = NULL, max_categories = NULL,
+    feature_name_combiner = "concat", device = NULL)
 }
 \arguments{
 \item{categories}{``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric) (default "auto").}
@@ -19,3 +21,9 @@ one_hot_encoder(..., categories = "auto", drop = NULL, sparse_output = TRUE, dty
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- one_hot_encoder()
+  print(model)
+}
+}

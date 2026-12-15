@@ -4,7 +4,11 @@
 \title{Kalman filter and Rauch-Tung-Striebel smoother for a linear-Gaussian state-space model}
 \description{Kalman filter and Rauch-Tung-Striebel smoother for a linear-Gaussian state-space model. The estimator KalmanFilter of the mojolearn core.}
 \usage{
-kalman_filter(transition_matrices = NULL, observation_matrices = NULL, transition_covariance = NULL, observation_covariance = NULL, transition_offsets = NULL, observation_offsets = NULL, initial_state_mean = NULL, initial_state_covariance = NULL, random_state = NULL, em_vars = NULL, n_dim_state = NULL, n_dim_obs = NULL, ..., device = NULL)
+kalman_filter(transition_matrices = NULL, observation_matrices = NULL,
+    transition_covariance = NULL, observation_covariance = NULL,
+    transition_offsets = NULL, observation_offsets = NULL, initial_state_mean = NULL,
+    initial_state_covariance = NULL, random_state = NULL, em_vars = NULL,
+    n_dim_state = NULL, n_dim_obs = NULL, ..., device = NULL)
 }
 \arguments{
 \item{transition_matrices}{The transition matrix, (n_dim_state, n_dim_state); None is the identity (default NULL).}
@@ -23,3 +27,9 @@ kalman_filter(transition_matrices = NULL, observation_matrices = NULL, transitio
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- kalman_filter()
+  print(model)
+}
+}

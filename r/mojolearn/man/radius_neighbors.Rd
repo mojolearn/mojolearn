@@ -4,7 +4,8 @@
 \title{Find every fitted point within a radius of each query}
 \description{Find every fitted point within a radius of each query. The estimator RadiusNeighbors of the mojolearn core.}
 \usage{
-radius_neighbors(radius = 1.0, ..., metric = "euclidean", algorithm = "auto", p = 2, device = NULL)
+radius_neighbors(radius = 1.0, ..., metric = "euclidean", algorithm = "auto", p = 2,
+    device = NULL)
 }
 \arguments{
 \item{radius}{Default search radius; must be positive and finite (default 1.0).}
@@ -15,3 +16,9 @@ radius_neighbors(radius = 1.0, ..., metric = "euclidean", algorithm = "auto", p 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- radius_neighbors()
+  print(model)
+}
+}

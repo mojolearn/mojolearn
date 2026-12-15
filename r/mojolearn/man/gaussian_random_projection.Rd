@@ -4,7 +4,9 @@
 \title{Reduce dimension with a Gaussian random matrix}
 \description{Reduce dimension with a Gaussian random matrix. The estimator GaussianRandomProjection of the mojolearn core.}
 \usage{
-gaussian_random_projection(n_components = "auto", ..., eps = 0.1, compute_inverse_components = FALSE, random_state = NULL, numeric_mode = NULL, device = NULL)
+gaussian_random_projection(n_components = "auto", ..., eps = 0.1,
+    compute_inverse_components = FALSE, random_state = NULL, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{n_components}{Target dimension; 'auto' uses the Johnson-Lindenstrauss bound for `eps` (default "auto").}
@@ -16,3 +18,9 @@ gaussian_random_projection(n_components = "auto", ..., eps = 0.1, compute_invers
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- gaussian_random_projection()
+  print(model)
+}
+}

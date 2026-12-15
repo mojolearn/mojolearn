@@ -4,7 +4,8 @@
 \title{X-learner of Kunzel, Sekhon, Bickel and Yu (2019): T-learner outcome models, imputed effects fitted per arm, blended by a propensity model (econml's XLearner)}
 \description{X-learner of Kunzel, Sekhon, Bickel and Yu (2019): T-learner outcome models, imputed effects fitted per arm, blended by a propensity model (econml's XLearner). The estimator XLearner of the mojolearn core.}
 \usage{
-x_learner(..., models = NULL, cate_models = NULL, propensity_model = NULL, categories = "auto", allow_missing = FALSE, device = NULL)
+x_learner(..., models = NULL, cate_models = NULL, propensity_model = NULL,
+    categories = "auto", allow_missing = FALSE, device = NULL)
 }
 \arguments{
 \item{models}{Outcome models: a LinearRegression or Ridge for both arms, or two of them (control, treated); None is LinearRegression() (default NULL).}
@@ -16,3 +17,9 @@ x_learner(..., models = NULL, cate_models = NULL, propensity_model = NULL, categ
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- x_learner()
+  print(model)
+}
+}

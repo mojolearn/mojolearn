@@ -13,3 +13,6 @@ var_model(endog, exog = NULL, numeric_mode = NULL, device = NULL)
 \item{device}{Where the model is fitted and forecasts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(var_model))
+}

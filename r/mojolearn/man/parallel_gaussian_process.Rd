@@ -11,3 +11,6 @@
 \item predict_gaussian_process_classifier(estimator, X, ..., devices = c(0.0), method = "predict"): Predict with a fitted GaussianProcessClassifier, the rows spread over the devices: estimator.predict(X) or estimator.predict_proba(X).
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(parallel_gaussian_process)
+}

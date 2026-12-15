@@ -99,7 +99,31 @@ def main():
     differ = 0
     written = 0
     for lang in langs:
-        for rel, text in sorted(render(TEMPLATES[lang], manifest, conformance, function_conformance).items()):
+        rendered = render(TEMPLATES[lang], manifest, conformance, function_conformance)
+        # A FILE THIS TEMPLATE WROTE BEFORE AND NO LONGER WRITES (CRAN preparation, 2026-12-15: the man pages of R
+        # functions renamed or deleted since, abs.Rd beside abs_model.Rd, cite.Rd beside cite_.Rd, tuple_texts.Rd,
+        # stayed on disk and make R CMD check's codoc warn): a template's OWNED
+        # directories {repo-relative directory: (first-line prefix of its generated files, suffix)}; a file there with
+        # that suffix and first line that the render does not name is deleted (--check: reported as differing). A
+        # hand-written file there (no such first line) is never touched.
+        for directory, (head, suffix) in sorted(getattr(TEMPLATES[lang], "OWNED", {}).items()):
+            for path in sorted((REPO / directory).glob("*" + suffix)):
+                rel = str(path.relative_to(REPO))
+                if rel in rendered:
+                    continue
+                with open(path, encoding="utf-8") as fh:
+                    first = fh.readline()
+                if not first.startswith(head):
+                    continue
+                if args.check:
+                    print("ADAPTER %s is no longer generated from capi/mojolearn_api.json: run python3 "
+                          "tools/ops/gen_adapters.py --lang %s (it deletes it)" % (rel, lang))
+                    differ += 1
+                else:
+                    path.unlink()
+                    written += 1
+                    print("gen_adapters: deleted %s (no longer generated)" % rel)
+        for rel, text in sorted(rendered.items()):
             path = REPO / rel
             old = path.read_text() if path.exists() else None
             if old == text:

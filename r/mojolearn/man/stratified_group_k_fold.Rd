@@ -4,7 +4,8 @@
 \title{Stratified k-fold cross-validator that keeps each group in a single fold}
 \description{Stratified k-fold cross-validator that keeps each group in a single fold. The estimator StratifiedGroupKFold of the mojolearn core.}
 \usage{
-stratified_group_k_fold(n_splits = 5, ..., shuffle = FALSE, random_state = NULL, device = NULL)
+stratified_group_k_fold(n_splits = 5, ..., shuffle = FALSE, random_state = NULL,
+    device = NULL)
 }
 \arguments{
 \item{n_splits}{Number of folds, at least 2 (default 5).}
@@ -14,3 +15,9 @@ stratified_group_k_fold(n_splits = 5, ..., shuffle = FALSE, random_state = NULL,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- stratified_group_k_fold()
+  print(model)
+}
+}

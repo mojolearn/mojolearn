@@ -4,7 +4,9 @@
 \title{Encode numeric categorical features as integer codes}
 \description{Encode numeric categorical features as integer codes. The estimator OrdinalEncoder of the mojolearn core.}
 \usage{
-ordinal_encoder(..., categories = "auto", dtype = NULL, handle_unknown = "error", unknown_value = NULL, encoded_missing_value = NULL, min_frequency = NULL, max_categories = NULL, device = NULL)
+ordinal_encoder(..., categories = "auto", dtype = NULL, handle_unknown = "error",
+    unknown_value = NULL, encoded_missing_value = NULL, min_frequency = NULL,
+    max_categories = NULL, device = NULL)
 }
 \arguments{
 \item{categories}{``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric) (default "auto").}
@@ -18,3 +20,9 @@ ordinal_encoder(..., categories = "auto", dtype = NULL, handle_unknown = "error"
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- ordinal_encoder()
+  print(model)
+}
+}

@@ -4,7 +4,8 @@
 \title{Population stability index (PSI) of one variable, the bins taken from the expected sample}
 \description{Population stability index (PSI) of one variable, the bins taken from the expected sample.}
 \usage{
-population_stability_index(expected, actual, ..., bins = 10, strategy = "quantile", eps = 0.0001, device = NULL)
+population_stability_index(expected, actual, ..., bins = 10, strategy = "quantile",
+    eps = 0.0001, device = NULL)
 }
 \arguments{
 \item{expected}{an array (F32).}
@@ -16,3 +17,6 @@ population_stability_index(expected, actual, ..., bins = 10, strategy = "quantil
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(population_stability_index))
+}

@@ -4,7 +4,8 @@
 \title{Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once}
 \description{Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once. The estimator Adafactor of the mojolearn core.}
 \usage{
-adafactor(params, lr = 0.01, beta2_decay = -0.8, eps = NULL, d = 1.0, weight_decay = 0.0, maximize = FALSE, numeric_mode = NULL, ..., device = NULL)
+adafactor(params, lr = 0.01, beta2_decay = -0.8, eps = NULL, d = 1.0, weight_decay = 0.0,
+    maximize = FALSE, numeric_mode = NULL, ..., device = NULL)
 }
 \arguments{
 \item{params}{float32 parameter arrays of one or two dimensions, updated in place (required).}
@@ -19,3 +20,6 @@ adafactor(params, lr = 0.01, beta2_decay = -0.8, eps = NULL, d = 1.0, weight_dec
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(adafactor))
+}

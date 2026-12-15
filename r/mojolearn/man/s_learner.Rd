@@ -4,7 +4,8 @@
 \title{S-learner: one outcome model with the treatment as a feature; the effect is f(x, 1) - f(x, 0) (econml's SLearner)}
 \description{S-learner: one outcome model with the treatment as a feature; the effect is f(x, 1) - f(x, 0) (econml's SLearner). The estimator SLearner of the mojolearn core.}
 \usage{
-s_learner(..., overall_model = NULL, categories = "auto", allow_missing = FALSE, device = NULL)
+s_learner(..., overall_model = NULL, categories = "auto", allow_missing = FALSE,
+    device = NULL)
 }
 \arguments{
 \item{overall_model}{A LinearRegression or Ridge whose parameters fit the outcome model; None is LinearRegression() (default NULL).}
@@ -14,3 +15,9 @@ s_learner(..., overall_model = NULL, categories = "auto", allow_missing = FALSE,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- s_learner()
+  print(model)
+}
+}

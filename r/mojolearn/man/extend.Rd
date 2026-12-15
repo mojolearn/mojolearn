@@ -16,3 +16,6 @@ extend(.model, ...)
 \item{...}{the method's keywords, by name.}
 }
 \value{the fitted model.}
+\examples{
+print(args(extend))
+}

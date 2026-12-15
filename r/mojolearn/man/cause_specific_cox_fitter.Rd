@@ -4,7 +4,8 @@
 \title{Cause-specific Cox proportional hazards models for competing risks: one Cox model per cause}
 \description{Cause-specific Cox proportional hazards models for competing risks: one Cox model per cause. The estimator CauseSpecificCoxFitter of the mojolearn core.}
 \usage{
-cause_specific_cox_fitter(penalizer = 0.0, l1_ratio = 0.0, ..., alpha = 0.05, ties = "efron", device = NULL)
+cause_specific_cox_fitter(penalizer = 0.0, l1_ratio = 0.0, ..., alpha = 0.05,
+    ties = "efron", device = NULL)
 }
 \arguments{
 \item{penalizer}{Elastic-net penalty on the standardized coefficients of every model (default 0.0).}
@@ -15,3 +16,9 @@ cause_specific_cox_fitter(penalizer = 0.0, l1_ratio = 0.0, ..., alpha = 0.05, ti
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- cause_specific_cox_fitter()
+  print(model)
+}
+}

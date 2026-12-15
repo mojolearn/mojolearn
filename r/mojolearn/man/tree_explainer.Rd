@@ -4,7 +4,10 @@
 \title{Exact SHAP values for mojolearn tree models}
 \description{Exact SHAP values for mojolearn tree models. The estimator TreeExplainer of the mojolearn core.}
 \usage{
-tree_explainer(model, data = NULL, model_output = "raw", feature_perturbation = "tree_path_dependent", feature_names = NULL, approximate = FALSE, link = NULL, linearize_link = NULL, ..., numeric_mode = NULL, device = NULL)
+tree_explainer(model, data = NULL, model_output = "raw",
+    feature_perturbation = "tree_path_dependent", feature_names = NULL,
+    approximate = FALSE, link = NULL, linearize_link = NULL, ..., numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{model}{A fitted RandomForest*, ExtraTrees*, DecisionTree*, DART*, GradientBoosting* model or an ImportedTreeModel (required).}
@@ -20,3 +23,6 @@ tree_explainer(model, data = NULL, model_output = "raw", feature_perturbation = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(tree_explainer))
+}

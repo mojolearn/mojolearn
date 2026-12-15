@@ -4,7 +4,9 @@
 \title{NAdam, as torch.optim.NAdam, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once}
 \description{NAdam, as torch.optim.NAdam, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once. The estimator NAdam of the mojolearn core.}
 \usage{
-n_adam(params, lr = 0.002, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.0, momentum_decay = 0.004, decoupled_weight_decay = FALSE, numeric_mode = NULL, ..., device = NULL)
+n_adam(params, lr = 0.002, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.0,
+    momentum_decay = 0.004, decoupled_weight_decay = FALSE, numeric_mode = NULL, ...,
+    device = NULL)
 }
 \arguments{
 \item{params}{float32 parameter arrays, updated in place (required).}
@@ -19,3 +21,6 @@ n_adam(params, lr = 0.002, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(n_adam))
+}

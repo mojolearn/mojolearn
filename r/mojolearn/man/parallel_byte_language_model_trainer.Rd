@@ -4,7 +4,8 @@
 \title{Byte LM training over several GPUs, or in less GPU memory than one model: every schedule runs the same identical model kernels and sums the logical shards' gradients in a fixed left fold, so the logical shard count and order, not the number of physical devices, decide the result. 'replica' (default) keeps a resident replica on every device; 'model_pool' gives each device decoder layers to own; 'offload' keeps one decoder layer resident at a time on one device. No GPU is opened until the first step or export}
 \description{Byte LM training over several GPUs, or in less GPU memory than one model: every schedule runs the same identical model kernels and sums the logical shards' gradients in a fixed left fold, so the logical shard count and order, not the number of physical devices, decide the result. 'replica' (default) keeps a resident replica on every device; 'model_pool' gives each device decoder layers to own; 'offload' keeps one decoder layer resident at a time on one device. No GPU is opened until the first step or export. The estimator ParallelByteLanguageModelTrainer of the mojolearn core.}
 \usage{
-parallel_byte_language_model_trainer(state, ..., devices = c(0.0), logical_shards = 1, pool_optimizer = NULL, schedule = "replica")
+parallel_byte_language_model_trainer(state, ..., devices = c(0.0), logical_shards = 1,
+    pool_optimizer = NULL, schedule = "replica")
 }
 \arguments{
 \item{state}{A LanguageModelTrainer whose state (its state_dict()) the trainer starts from; it is copied once (required).}
@@ -15,3 +16,6 @@ parallel_byte_language_model_trainer(state, ..., devices = c(0.0), logical_shard
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(parallel_byte_language_model_trainer))
+}

@@ -4,7 +4,9 @@
 \title{Bin continuous features into intervals}
 \description{Bin continuous features into intervals. The estimator KBinsDiscretizer of the mojolearn core.}
 \usage{
-k_bins_discretizer(n_bins = 5, ..., encode = "onehot", strategy = "quantile", quantile_method = "averaged_inverted_cdf", dtype = NULL, subsample = 200000, random_state = NULL, device = NULL)
+k_bins_discretizer(n_bins = 5, ..., encode = "onehot", strategy = "quantile",
+    quantile_method = "averaged_inverted_cdf", dtype = NULL, subsample = 200000,
+    random_state = NULL, device = NULL)
 }
 \arguments{
 \item{n_bins}{Number of bins, one value for all columns or one per column; each must be ``>= 2`` (default 5).}
@@ -18,3 +20,9 @@ k_bins_discretizer(n_bins = 5, ..., encode = "onehot", strategy = "quantile", qu
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- k_bins_discretizer()
+  print(model)
+}
+}

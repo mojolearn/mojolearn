@@ -4,7 +4,8 @@
 \title{Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted)}
 \description{Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).}
 \usage{
-logistic_inference(estimator, X, y, ..., cov_type = "nonrobust", alpha = 0.05, device = NULL)
+logistic_inference(estimator, X, y, ..., cov_type = "nonrobust", alpha = 0.05,
+    device = NULL)
 }
 \arguments{
 \item{X}{an array (F32).}
@@ -16,3 +17,6 @@ logistic_inference(estimator, X, y, ..., cov_type = "nonrobust", alpha = 0.05, d
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(logistic_inference))
+}

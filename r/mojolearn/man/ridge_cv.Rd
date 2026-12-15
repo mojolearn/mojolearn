@@ -4,7 +4,9 @@
 \title{Ridge regression with the penalty chosen by cross-validation}
 \description{Ridge regression with the penalty chosen by cross-validation. The estimator RidgeCV of the mojolearn core.}
 \usage{
-ridge_cv(alphas = c(0.1, 1.0, 10.0), ..., fit_intercept = TRUE, scoring = NULL, cv = NULL, gcv_mode = NULL, store_cv_results = FALSE, alpha_per_target = FALSE, numeric_mode = NULL, device = NULL)
+ridge_cv(alphas = c(0.1, 1.0, 10.0), ..., fit_intercept = TRUE, scoring = NULL, cv = NULL,
+    gcv_mode = NULL, store_cv_results = FALSE, alpha_per_target = FALSE,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{alphas}{The candidate penalty strengths, each > 0 (default c(0.1, 1.0, 10.0)).}
@@ -19,3 +21,9 @@ ridge_cv(alphas = c(0.1, 1.0, 10.0), ..., fit_intercept = TRUE, scoring = NULL, 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- ridge_cv()
+  print(model)
+}
+}

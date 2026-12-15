@@ -4,7 +4,8 @@
 \title{Recurrent state of a Mamba1Block (conv window and SSM state), owned by the caller}
 \description{Recurrent state of a Mamba1Block (conv window and SSM state), owned by the caller. The estimator Mamba1State of the mojolearn core.}
 \usage{
-mamba1_state(conv_window, h, ..., profile_id = 1, absolute_position = 0, affine_boundary = NULL, affine_a = NULL, affine_b = NULL)
+mamba1_state(conv_window, h, ..., profile_id = 1, absolute_position = 0,
+    affine_boundary = NULL, affine_a = NULL, affine_b = NULL)
 }
 \arguments{
 \item{conv_window}{(B, d_inner, 4) float32 (required).}
@@ -17,3 +18,6 @@ mamba1_state(conv_window, h, ..., profile_id = 1, absolute_position = 0, affine_
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(mamba1_state))
+}

@@ -12,3 +12,6 @@ array_astype(a, dtype, ...)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(array_astype))
+}

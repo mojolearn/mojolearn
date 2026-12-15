@@ -16,3 +16,6 @@
 \item resample_to_spacing(data, current_spacing, new_spacing, ..., is_seg = FALSE, order = 3, order_z = 0, force_separate_z = NULL, separate_z_anisotropy_threshold = 3.0, channel_axis = NULL, numeric_mode = NULL, device = NULL): Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode).
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(image_fns)
+}

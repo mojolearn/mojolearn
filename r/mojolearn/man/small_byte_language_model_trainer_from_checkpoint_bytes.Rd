@@ -4,7 +4,8 @@
 \title{Restore a trainer from the bytes of a JSON checkpoint}
 \description{Restore a trainer from the bytes of a JSON checkpoint. The estimator SmallByteLanguageModelTrainer.from_checkpoint_bytes of the mojolearn core.}
 \usage{
-small_byte_language_model_trainer_from_checkpoint_bytes(encoded, ..., resident = NULL, device = NULL)
+small_byte_language_model_trainer_from_checkpoint_bytes(encoded, ..., resident = NULL,
+    device = NULL)
 }
 \arguments{
 \item{encoded}{The checkpoint contents (its bytes, 0 .. 255 each) (required).}
@@ -13,3 +14,6 @@ small_byte_language_model_trainer_from_checkpoint_bytes(encoded, ..., resident =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(small_byte_language_model_trainer_from_checkpoint_bytes))
+}

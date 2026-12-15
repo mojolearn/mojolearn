@@ -4,7 +4,8 @@
 \title{Linear regression that is robust to outliers (the Huber loss)}
 \description{Linear regression that is robust to outliers (the Huber loss). The estimator HuberRegressor of the mojolearn core.}
 \usage{
-huber_regressor(..., epsilon = 1.35, max_iter = 100, alpha = 0.0001, warm_start = FALSE, fit_intercept = TRUE, tol = 1e-05, numeric_mode = NULL, device = NULL)
+huber_regressor(..., epsilon = 1.35, max_iter = 100, alpha = 0.0001, warm_start = FALSE,
+    fit_intercept = TRUE, tol = 1e-05, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{epsilon}{The threshold between the squared and the absolute loss, >= 1 (default 1.35).}
@@ -18,3 +19,9 @@ huber_regressor(..., epsilon = 1.35, max_iter = 100, alpha = 0.0001, warm_start 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- huber_regressor()
+  print(model)
+}
+}

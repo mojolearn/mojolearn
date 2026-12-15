@@ -4,7 +4,11 @@
 \title{FlowSOM clustering of cytometry data: a self-organizing map, then consensus metaclustering}
 \description{FlowSOM clustering of cytometry data: a self-organizing map, then consensus metaclustering. The estimator FlowSOM of the mojolearn core.}
 \usage{
-flow_som(n_clusters = 10, ..., xdim = 10, ydim = 10, rlen = 10, mst = 1, alpha = c(0.05, 0.01), radius = NULL, distf = 2, neighborhood = "bubble", training = "batch", init = FALSE, initf = NULL, codes = NULL, importance = NULL, K = NULL, H = 100, resample_proportion = 0.9, linkage = "average", seed = NULL, random_state = NULL, numeric_mode = NULL, device = NULL)
+flow_som(n_clusters = 10, ..., xdim = 10, ydim = 10, rlen = 10, mst = 1,
+    alpha = c(0.05, 0.01), radius = NULL, distf = 2, neighborhood = "bubble",
+    training = "batch", init = FALSE, initf = NULL, codes = NULL, importance = NULL,
+    K = NULL, H = 100, resample_proportion = 0.9, linkage = "average", seed = NULL,
+    random_state = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_clusters}{Number of metaclusters (default 10).}
@@ -32,3 +36,9 @@ flow_som(n_clusters = 10, ..., xdim = 10, ydim = 10, rlen = 10, mst = 1, alpha =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- flow_som()
+  print(model)
+}
+}

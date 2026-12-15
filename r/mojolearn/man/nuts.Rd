@@ -4,7 +4,8 @@
 \title{The No-U-Turn sampler with multinomial sampling of the trajectory (a specification)}
 \description{The No-U-Turn sampler with multinomial sampling of the trajectory (a specification). The estimator NUTS of the mojolearn core.}
 \usage{
-nuts(model, step_size = 1.0, adapt_step_size = TRUE, adapt_mass_matrix = TRUE, dense_mass = FALSE, target_accept_prob = 0.8, max_tree_depth = 10)
+nuts(model, step_size = 1.0, adapt_step_size = TRUE, adapt_mass_matrix = TRUE,
+    dense_mass = FALSE, target_accept_prob = 0.8, max_tree_depth = 10)
 }
 \arguments{
 \item{model}{The target (required).}
@@ -16,3 +17,6 @@ nuts(model, step_size = 1.0, adapt_step_size = TRUE, adapt_mass_matrix = TRUE, d
 \item{max_tree_depth}{The most doublings per iteration (at most 15) (default 10).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(nuts))
+}

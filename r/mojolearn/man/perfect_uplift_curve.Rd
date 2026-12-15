@@ -13,3 +13,6 @@ perfect_uplift_curve(y_true, treatment, ..., device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(perfect_uplift_curve))
+}

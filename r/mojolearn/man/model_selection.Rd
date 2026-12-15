@@ -21,3 +21,6 @@
 \item permutation_test_score(estimator, X, y, ..., groups = NULL, cv = NULL, n_permutations = 100, n_jobs = NULL, random_state = 0, verbose = 0, scoring = NULL, fit_params = NULL, params = NULL, device = NULL): Test the significance of a cross-validated score by permuting y.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(model_selection)
+}

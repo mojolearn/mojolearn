@@ -4,7 +4,8 @@
 \title{Pairwise fingerprint distances: one minus the Tanimoto or MinMax index}
 \description{Pairwise fingerprint distances: one minus the Tanimoto or MinMax index.}
 \usage{
-fingerprint_distances(X, Y = NULL, ..., metric = "tanimoto", numeric_mode = NULL, device = NULL)
+fingerprint_distances(X, Y = NULL, ..., metric = "tanimoto", numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{X}{an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).}
@@ -15,3 +16,6 @@ fingerprint_distances(X, Y = NULL, ..., metric = "tanimoto", numeric_mode = NULL
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(fingerprint_distances))
+}

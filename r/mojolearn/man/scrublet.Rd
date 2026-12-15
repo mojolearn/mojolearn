@@ -4,7 +4,9 @@
 \title{Detect doublets (two cells captured as one) in a single-cell count matrix}
 \description{Detect doublets (two cells captured as one) in a single-cell count matrix. The estimator Scrublet of the mojolearn core.}
 \usage{
-scrublet(..., sim_doublet_ratio = 2.0, n_neighbors = NULL, expected_doublet_rate = 0.1, stdev_doublet_rate = 0.02, n_prin_comps = 30, gene_mask = NULL, log_transform = FALSE, threshold = NULL, random_state = 0, device = NULL)
+scrublet(..., sim_doublet_ratio = 2.0, n_neighbors = NULL, expected_doublet_rate = 0.1,
+    stdev_doublet_rate = 0.02, n_prin_comps = 30, gene_mask = NULL, log_transform = FALSE,
+    threshold = NULL, random_state = 0, device = NULL)
 }
 \arguments{
 \item{sim_doublet_ratio}{Simulated doublets per observed cell (default 2.0).}
@@ -20,3 +22,9 @@ scrublet(..., sim_doublet_ratio = 2.0, n_neighbors = NULL, expected_doublet_rate
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- scrublet()
+  print(model)
+}
+}

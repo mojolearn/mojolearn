@@ -1,6 +1,6 @@
 [package]
 name = "mojolearn-sys"
-description = "Raw C declarations of libmojolearn_core, the Mojolearn core library (beta; generated from mojolearn_core.h)"
+description = "Raw C declarations of libmojolearn_core, the Mojolearn core library (generated from mojolearn_core.h)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,11 +8,22 @@ license.workspace = true
 homepage.workspace = true
 repository.workspace = true
 documentation.workspace = true
-# nothing is published until Andrew says otherwise
-publish = false
+readme = "README.md"
+keywords = ["machine-learning", "ffi", "bindings", "gpu", "reproducibility"]
+categories = ["external-ffi-bindings", "science"]
 # one crate links the core library; its build script passes the directories on as DEP_MOJOLEARN_CORE_LIB_DIR /
 # DEP_MOJOLEARN_CORE_RUNTIME_LIB_DIR to the crates that depend on it directly
 links = "mojolearn_core"
 build = "build.rs"
+# THE .crate HOLDS: the generated declarations, the build script that finds the library, the README, the repository's
+# LICENSE and NOTICE (the same blobs). Not the library: it is per platform and the core alone is far over crates.io's
+# 10 MB limit; build.rs finds it installed (Homebrew, the release's native archive, MOJOLEARN_LIB_DIR). About 0.06 to
+# 0.09 MB compressed (src/lib.rs is 0.56 MB of text); tools/ops/install_checks.sh prints the size and is red at 10 MiB.
+include = ["/src/lib.rs", "/build.rs", "/README.md", "/LICENSE", "/NOTICE"]
 
 [dependencies]
+
+# docs.rs builds the documentation with no network and no Mojolearn library: build.rs sees DOCS_RS and links nothing
+[package.metadata.docs.rs]
+rustdoc-args = ["--cfg", "docsrs"]
+targets = ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin"]

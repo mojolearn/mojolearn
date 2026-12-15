@@ -4,7 +4,8 @@
 \title{Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64}
 \description{Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.}
 \usage{
-mannwhitneyu(x, y, use_continuity = TRUE, alternative = "two-sided", axis = 0, method = "auto", ..., nan_policy = "propagate", keepdims = FALSE, device = NULL)
+mannwhitneyu(x, y, use_continuity = TRUE, alternative = "two-sided", axis = 0,
+    method = "auto", ..., nan_policy = "propagate", keepdims = FALSE, device = NULL)
 }
 \arguments{
 \item{x}{an array (F32).}
@@ -19,3 +20,6 @@ mannwhitneyu(x, y, use_continuity = TRUE, alternative = "two-sided", axis = 0, m
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(mannwhitneyu))
+}

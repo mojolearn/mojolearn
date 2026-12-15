@@ -4,7 +4,10 @@
 \title{One parameter group's settings, as a torch.optim param_groups dict: which parameters ('params': arrays for an optimizer, tensor ids for a Session, names for Sequential; or 'layers' for Sequential) and the options it overrides}
 \description{One parameter group's settings, as a torch.optim param_groups dict: which parameters ('params': arrays for an optimizer, tensor ids for a Session, names for Sequential; or 'layers' for Sequential) and the options it overrides. The estimator ParamGroup of the mojolearn core.}
 \usage{
-param_group(..., params = NULL, layers = NULL, lr = NULL, weight_decay = NULL, momentum = NULL, dampening = NULL, nesterov = NULL, betas = NULL, beta1 = NULL, beta2 = NULL, eps = NULL, alpha = NULL, centered = NULL, lr_decay = NULL, initial_accumulator_value = NULL)
+param_group(..., params = NULL, layers = NULL, lr = NULL, weight_decay = NULL,
+    momentum = NULL, dampening = NULL, nesterov = NULL, betas = NULL, beta1 = NULL,
+    beta2 = NULL, eps = NULL, alpha = NULL, centered = NULL, lr_decay = NULL,
+    initial_accumulator_value = NULL)
 }
 \arguments{
 \item{params}{The group's parameters (default NULL).}
@@ -25,3 +28,9 @@ param_group(..., params = NULL, layers = NULL, lr = NULL, weight_decay = NULL, m
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- param_group()
+  print(model)
+}
+}

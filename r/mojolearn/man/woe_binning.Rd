@@ -4,7 +4,16 @@
 \title{Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column)}
 \description{Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).}
 \usage{
-woe_binning(X, y, ..., dtype = "numerical", prebinning_method = "cart", max_n_prebins = 20, min_prebin_size = 0.05, min_n_bins = NULL, max_n_bins = NULL, min_bin_size = NULL, max_bin_size = NULL, min_bin_n_nonevent = NULL, max_bin_n_nonevent = NULL, min_bin_n_event = NULL, max_bin_n_event = NULL, monotonic_trend = "auto", min_event_rate_diff = 0, special_codes = NULL, cat_cutoff = NULL, divergence = "iv", solver = "cp", max_pvalue = NULL, gamma = 0, user_splits = NULL, cat_unknown = NULL, class_weight = NULL, outlier_detector = NULL, split_digits = NULL, outlier_params = NULL, user_splits_fixed = NULL, max_pvalue_policy = "consecutive", mip_solver = "bop", time_limit = 100, verbose = FALSE, device = NULL)
+woe_binning(X, y, ..., dtype = "numerical", prebinning_method = "cart",
+    max_n_prebins = 20, min_prebin_size = 0.05, min_n_bins = NULL, max_n_bins = NULL,
+    min_bin_size = NULL, max_bin_size = NULL, min_bin_n_nonevent = NULL,
+    max_bin_n_nonevent = NULL, min_bin_n_event = NULL, max_bin_n_event = NULL,
+    monotonic_trend = "auto", min_event_rate_diff = 0, special_codes = NULL,
+    cat_cutoff = NULL, divergence = "iv", solver = "cp", max_pvalue = NULL, gamma = 0,
+    user_splits = NULL, cat_unknown = NULL, class_weight = NULL, outlier_detector = NULL,
+    split_digits = NULL, outlier_params = NULL, user_splits_fixed = NULL,
+    max_pvalue_policy = "consecutive", mip_solver = "bop", time_limit = 100,
+    verbose = FALSE, device = NULL)
 }
 \arguments{
 \item{X}{an array (F32).}
@@ -44,3 +53,6 @@ woe_binning(X, y, ..., dtype = "numerical", prebinning_method = "cart", max_n_pr
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(woe_binning))
+}

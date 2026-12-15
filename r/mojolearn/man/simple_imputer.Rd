@@ -4,7 +4,8 @@
 \title{Replace missing values with a per-column statistic}
 \description{Replace missing values with a per-column statistic. The estimator SimpleImputer of the mojolearn core.}
 \usage{
-simple_imputer(..., missing_values = NULL, strategy = "mean", fill_value = NULL, copy = TRUE, add_indicator = FALSE, keep_empty_features = FALSE, device = NULL)
+simple_imputer(..., missing_values = NULL, strategy = "mean", fill_value = NULL,
+    copy = TRUE, add_indicator = FALSE, keep_empty_features = FALSE, device = NULL)
 }
 \arguments{
 \item{missing_values}{Value that marks a missing entry (default NULL).}
@@ -17,3 +18,9 @@ simple_imputer(..., missing_values = NULL, strategy = "mean", fill_value = NULL,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- simple_imputer()
+  print(model)
+}
+}

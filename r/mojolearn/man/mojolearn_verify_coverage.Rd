@@ -7,3 +7,6 @@
 mojolearn_verify_coverage()
 }
 \value{a data frame: name, kind, lane, fixture, digest, reference (logical) and why.}
+\examples{
+print(args(mojolearn_verify_coverage))
+}

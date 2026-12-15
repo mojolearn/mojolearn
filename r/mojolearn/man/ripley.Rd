@@ -4,7 +4,10 @@
 \title{Ripley's F, G, K or L function of each cluster with simulations under complete spatial randomness (Squidpy's gr.ripley; spatstat's Kest corrections)}
 \description{Ripley's F, G, K or L function of each cluster with simulations under complete spatial randomness (Squidpy's gr.ripley; spatstat's Kest corrections).}
 \usage{
-ripley(coords, clusters, ..., mode = "F", metric = "euclidean", n_neigh = 2, n_simulations = 100, n_observations = 1000, max_dist = NULL, n_steps = 50, seed = NULL, support = NULL, area = NULL, edge_correction = NULL, window = NULL, numeric_mode = NULL, device = NULL)
+ripley(coords, clusters, ..., mode = "F", metric = "euclidean", n_neigh = 2,
+    n_simulations = 100, n_observations = 1000, max_dist = NULL, n_steps = 50,
+    seed = NULL, support = NULL, area = NULL, edge_correction = NULL, window = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{coords}{an array (F32).}
@@ -26,3 +29,6 @@ ripley(coords, clusters, ..., mode = "F", metric = "euclidean", n_neigh = 2, n_s
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(ripley))
+}

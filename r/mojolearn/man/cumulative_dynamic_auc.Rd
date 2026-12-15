@@ -4,7 +4,8 @@
 \title{The cumulative/dynamic AUC at each time and its mean (scikit-survival's metrics.cumulative_dynamic_auc)}
 \description{The cumulative/dynamic AUC at each time and its mean (scikit-survival's metrics.cumulative_dynamic_auc).}
 \usage{
-cumulative_dynamic_auc(survival_train, survival_test, estimate, times, tied_tol = 1e-08, ..., device = NULL)
+cumulative_dynamic_auc(survival_train, survival_test, estimate, times, tied_tol = 1e-08,
+    ..., device = NULL)
 }
 \arguments{
 \item{survival_train}{an array (F64).}
@@ -16,3 +17,6 @@ cumulative_dynamic_auc(survival_train, survival_test, estimate, times, tied_tol 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(cumulative_dynamic_auc))
+}

@@ -16,3 +16,6 @@
 \item EPILOGUES: The fused GEMM epilogues and their codes (None: no epilogue).
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(linalg_fast)
+}

@@ -12,3 +12,6 @@ tokenizer_from_pretrained(path, ..., device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(tokenizer_from_pretrained))
+}

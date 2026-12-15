@@ -4,7 +4,9 @@
 \title{Linear regression with an l1 penalty, fitted by coordinate descent}
 \description{Linear regression with an l1 penalty, fitted by coordinate descent. The estimator Lasso of the mojolearn core.}
 \usage{
-lasso(alpha = 1.0, ..., fit_intercept = TRUE, max_iter = 1000, tol = 0.001, solver = "auto", selection = "cyclic", precompute = FALSE, copy_X = TRUE, warm_start = FALSE, positive = FALSE, random_state = NULL, numeric_mode = NULL)
+lasso(alpha = 1.0, ..., fit_intercept = TRUE, max_iter = 1000, tol = 0.001,
+    solver = "auto", selection = "cyclic", precompute = FALSE, copy_X = TRUE,
+    warm_start = FALSE, positive = FALSE, random_state = NULL, numeric_mode = NULL)
 }
 \arguments{
 \item{alpha}{Penalty strength, finite and >= 0 (default 1.0).}
@@ -22,3 +24,9 @@ lasso(alpha = 1.0, ..., fit_intercept = TRUE, max_iter = 1000, tol = 0.001, solv
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- lasso()
+  print(model)
+}
+}

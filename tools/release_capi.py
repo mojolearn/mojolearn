@@ -6,6 +6,7 @@
     pixi run release 0.9.2 --plan                 the steps, what each runs and what is done; runs nothing
     pixi run release 0.9.2                        every step up to publication (resumable: a rerun does what is left)
     pixi run release 0.9.2 --publish testpypi|pypi   ... and the publication, the published check, the record
+    CARGO_REGISTRY_TOKEN=... pixi run release 0.9.2 --publish pypi --crates   ... and the Rust crates on crates.io
     pixi run release candidate --commit <sha>     a measurement build: build-linux only (wheels of a commit; never a
                                                   release candidate: no tag, no main, no PyPI)
 
@@ -61,17 +62,24 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     build dispatches none)
   build-macos      the Apple wheel: tools/ops/capi_wheel.py pack --platform macos from the Apple libraries
                     (--macos-libs DIR: libmojolearn_core.dylib and libmojolearn_core_metal_<mode>.dylib of the frozen
-                    commit). THE LAPTOP CANNOT BUILD THE FULL LIBRARY (73 GB, 2026-12-06), and no Apple machine is
-                    rented without Andrew's word (AGENTS.md hard rule): without --macos-libs the step stops "owed"
-                    and says so
+                    commit), then its native archive (tools/ops/native_archive.py archive into native/macos/; build-linux
+                    likewise keeps the Linux build job's native/ in native/linux/: docs/release/HOMEBREW.md). THE
+                    LAPTOP CANNOT BUILD THE FULL LIBRARY (73 GB, 2026-12-06), and no Apple machine is rented without
+                    Andrew's word (AGENTS.md hard rule): without --macos-libs the step stops "owed" and says so
   audit             tools/ops/capi_wheel.py audit over every wheel of both platforms (RECORD, metadata, tags, the
                     closure of every library, columns.json, the PyPI limits, nothing of the old package)
   smoke-macos       this Mac: THE APPLE COLUMN, tools/ops/core_verify_column.sh --target metal over the Apple libraries
                     build-macos packed (--macos-libs, kept in the state) under the Metal lock (tools/mac_slot.py metal):
                     the core verify of every lane, its tamper test and the per-lane time budget; then the macOS wheel
-                    in a fresh venv (the CPU and Metal identical columns quick, the Metal fast column imported)
+                    in a fresh venv (the CPU and Metal identical columns quick, the Metal fast column imported); then
+                    THE BREW ROW: tools/ops/install_checks.sh brew over dist/macos and native/macos (the Homebrew
+                    formula from a local tap, brew install, brew test), written by tools/ops/verdict_table.py brew;
+                    the publish gate wants it (docs/release/HOMEBREW.md)
   candidate         ONE GitHub prerelease `release-candidate-<version>-<commit12>` at the frozen commit holding every
-                    wheel and SHA256SUMS: the exact bytes the gates install and the publication uploads
+                    wheel and SHA256SUMS: the exact bytes the gates install and the publication uploads; beside them
+                    the native archives of both platforms, NATIVE-SHA256SUMS and the Homebrew formula over them,
+                    mojolearn.rb (tools/ops/native_archive.py formula; its URLs this prerelease's downloads), the file the
+                    tap repository receives (docs/release/HOMEBREW.md)
   gate-nvidia       the held NVIDIA pod (tools/nvidia_central.sh up 1 by the orchestrator; lane tree release-gate synced
                     to the frozen source): tools/release_core_columns.py job: the candidate's Linux wheels unpacked
                     (SHA256SUMS, columns.json) and tools/ops/core_verify_column.sh on sm_89 (cuda) and sm_80 (ptx), then
@@ -87,19 +95,30 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     The admitted columns join the evidence table as its `verify <column>` rows (verdict_table.py
                     add-columns)
   publish           --publish testpypi|pypi: THE RELEASE GATE again, now over every device column (cpu, metal, cuda,
-                    ptx, hip), before any external action; then .github/workflows/release-provenance.yml dispatched with
+                    ptx, hip) and every install row, the MATLAB toolbox's included (.github/workflows/matlab-toolbox.yml
+                    run on the candidate tag, its result written by `verdict_table.py install --unit mltbx`:
+                    docs/release/MATLAB.md), before any external action; then .github/workflows/release-provenance.yml dispatched with
                     the candidate tag
                     and the SHA256SUMS digest (core first, then the vendors, then mojolearn; the Trusted Publisher
                     environments pypi[-core|-nvidia|-amd] and testpypi[...]), then watched
   published         --publish pypi: .github/workflows/published-check.yml (one CPU job on a free GitHub runner:
                     every file downloaded by its platform tag, sha256 equal; pip install mojolearn==<version>; import;
                     python -m mojolearn verify --quick)
+  crates            --publish pypi --crates, with CARGO_REGISTRY_TOKEN in the environment (both, or nothing is done):
+                    the Rust crates on crates.io from a clean worktree of the frozen commit: `cargo publish -p
+                    mojolearn-sys`, the sparse index read until it lists that version, then `cargo publish -p mojolearn`
+                    (docs/release/RUST.md). --no-verify: the same crates were packed and verified at the frozen commit by
+                    the rust install check (`cargo publish --dry-run --workspace`), whose row the publish gate required.
+                    A crates.io version is PERMANENT (it cannot be overwritten or deleted, only yanked), so it comes
+                    after the PyPI publication and its check; the first publish reserves the names mojolearn and
+                    mojolearn-sys (first come). Never for a measurement build
   record            --publish pypi: THE RELEASE EVIDENCE SET (tools/release_evidence_set.py) at
                     bench/results/release_evidence/: every column's core verify evidence document, the admission, the
                     ledger (which must still pass over those very files), the references' summary, the audit, the
                     sums, the steps and the manifest (every wheel and item by sha256); committed with
                     docs/tests/latest/ (the evidence table of the frozen commit and its logs: written after the freeze, so never
-                    in the frozen commit), pushed, tagged v<version>
+                    in the frozen commit), pushed, tagged v<version> and go/mojolearn/v<version> (the Go module's tag,
+                    pushed with it: docs/release/GO.md)
 
 CHANGED ONLY (lane changed-only, 2026-12-10; AGENTS.md part 4 "A release rebuilds and re-records only the families
 that changed": the default; a full record is `--record-all`). Every column (cpu on the CPU box, metal on this Mac, cuda
@@ -151,6 +170,7 @@ import release_core_columns as CC  # noqa: E402  (the columns, the ledger over t
 import release_changed as CHANGED  # noqa: E402  (THE ONE DECISION of which verify units changed; the column records)
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 import check_tiers as CT  # noqa: E402  (the adapters)
+import check_versions as CV  # noqa: E402  (the version in Cargo's form: the crates step)
 import verdict_table as VT  # noqa: E402  (THE RELEASE GATE: the evidence table of exactly the commit; docs/tests/latest/)
 COLUMN_JOB = "tools/release_core_columns.py"
 # the columns of the release's verification: column word -> (where its report comes from, its core library)
@@ -167,7 +187,12 @@ GATE_COLUMNS = {
     "amd": ("mojolearn_core_gfx942_identical", "mojolearn_core_gfx942_fast"),
 }
 STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "build-linux", "build-macos", "audit",
-         "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit", "publish", "published", "record")
+         "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit", "publish", "published", "crates", "record")
+#: the Rust crates (rust/), in publication order: mojolearn requires exactly its release's mojolearn-sys
+CRATES = ("mojolearn-sys", "mojolearn")
+#: crates.io's sparse index (https://doc.rust-lang.org/cargo/reference/registry-index.html): one file per crate, one JSON
+#: line per version; read after mojolearn-sys is published until its version is there
+CRATES_INDEX = "https://index.crates.io"
 #: what a step's record keeps across reruns (go: the box job, its R2 tag). The release run's job lives in
 #: state["release_tier"] (its commit, job, tag, fetched run), outside every step's record
 KEPT = ("job", "tag")
@@ -193,6 +218,26 @@ def sha256(path):
         for block in iter(lambda: fh.read(1 << 20), b""):
             h.update(block)
     return h.hexdigest()
+
+
+#: the Go module (go/mojolearn/go.mod: module mojolearn.org/go/mojolearn) is the repository's subdirectory go/mojolearn
+GO_MODULE_DIR = "go/mojolearn"
+
+
+def go_module_tag(version):
+    """THE GO MODULE's tag of a release version (docs/release/GO.md): GO_MODULE_DIR/v<semver>, the form the go command
+    reads for a module in a subdirectory. 0.9.1 -> go/mojolearn/v0.9.1; a pre-release 0.9.2rc1 -> go/mojolearn/v0.9.2-rc.1
+    (a1 -> -a.1, b1 -> -b.1: dotted, so rc.10 sorts after rc.2; `go get` takes a pre-release only when it is named).
+    Below v2 the module path needs no /vN suffix; a v2 release would need module mojolearn.org/go/mojolearn/v2."""
+    m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:(a|b|rc)(\d+))?$", version)
+    if not m:
+        raise Failed("%s is not a release version the Go module can carry (X.Y.Z or X.Y.Z(a|b|rc)N)" % version)
+    major = int(m.group(1))
+    if major >= 2:
+        raise Failed("version %s needs the Go module path mojolearn.org/go/mojolearn/v%d (go.mod), which is not set"
+                     % (version, major))
+    pre = "-%s.%s" % (m.group(4), int(m.group(5))) if m.group(4) else ""
+    return "%s/v%d.%d.%d%s" % (GO_MODULE_DIR, major, int(m.group(2)), int(m.group(3)), pre)
 
 
 def git(*args, check=True):
@@ -283,6 +328,9 @@ class Release:
 
     # ---- freeze
     def step_freeze_version(self):
+        # the Go module's tag (made by record, after publication) is refused here, before anything, when the version
+        # cannot be one (a v2 needs a new module path)
+        go_module_tag(self.version)
         v = read_versions()
         logs = self.dir / "logs"
         # every other place that states the version (each adapter's generated constants, the Rust / Julia / R / C++
@@ -519,13 +567,58 @@ class Release:
         line = "%s green; %d Linux wheels in %s" % (st["job"], len(list(out.glob("*.whl"))), out)
         if isinstance(self, Candidate):
             return line   # a measurement build dispatches no GitHub workflow (the two below are release-only)
+        line += "; " + self.release_native(st["job"], dest)
         line += "; " + self.release_installs(st["job"], dest)
         return line + "; " + self.dispatch_release_workflows(st)
+
+    def native(self, platform):
+        """THE NATIVE ARCHIVES of PLATFORM (docs/release/HOMEBREW.md): the archives tools/ops/native_archive.py archive
+        repackaged from this release's wheels, with their NATIVE-SHA256SUMS."""
+        return self.rel / "native" / platform
+
+    def take_native(self, sums, platform):
+        """Every archive SUMS (a NATIVE-SHA256SUMS) names, checked against its line, copied with SUMS into
+        native(PLATFORM), replacing what was there; FAILS on a mismatch or on no core archive. Returns the count."""
+        out = self.native(platform)
+        if out.exists():
+            shutil.rmtree(out)
+        out.mkdir(parents=True)
+        names = []
+        for line in Path(sums).read_text().splitlines():
+            if line.strip():
+                h, n = line.split(None, 1)
+                src = Path(sums).parent / n.strip()
+                if not src.is_file() or sha256(src) != h:
+                    raise Failed("%s does not match its NATIVE-SHA256SUMS (%s)" % (src, sums))
+                shutil.copy2(src, out / src.name)
+                names.append(src.name)
+        if not any(re.match(r"^mojolearn-\d", n) for n in names):
+            raise Failed("%s names no core archive (mojolearn-<version>-<tag>.tar.gz)" % sums)
+        shutil.copy2(sums, out / "NATIVE-SHA256SUMS")
+        return len(names)
+
+    def release_native(self, job, dest):
+        """THE LINUX NATIVE ARCHIVES: the release build job wrote them from its green wheels (tools/ops/
+        capi_release_build_job.sh native/, tools/ops/native_archive.py archive); here they are fetched with the results
+        (DEST/.../native/) and kept in native("linux") for the candidate. Nothing is built or repackaged here."""
+        found = sorted(Path(dest).rglob("native/NATIVE-SHA256SUMS"))
+        if not found:
+            raise Failed("%s left no native archives (native/NATIVE-SHA256SUMS under %s): the release's Linux build "
+                         "writes them after the wheels are packed (CAPI_NATIVE)" % (job, dest))
+        n = self.take_native(found[0], "linux")
+        return "%d Linux native archives in %s" % (n, self.native("linux"))
 
     def linux_artifacts(self):
         """The sha256 of the release's dist/linux/SHA256SUMS (the Linux wheels build-linux fetched and checked), "" before
         they exist: the artifacts every install row must be of (verdict_table.install_gate)."""
         sums = self.dist("linux") / "SHA256SUMS"
+        return sha256(sums) if sums.is_file() else ""
+
+    def native_artifacts(self):
+        """The sha256 of the candidate's NATIVE-SHA256SUMS (native_assets wrote it), "" before it exists: the native
+        archives the toolbox's install row must be made of (verdict_table.install_gate, THE MLTBX ROW;
+        .github/workflows/matlab-toolbox.yml downloads them from the candidate, docs/release/MATLAB.md)."""
+        sums = self.rel / "NATIVE-SHA256SUMS"
         return sha256(sums) if sums.is_file() else ""
 
     def release_installs(self, job, dest):
@@ -595,7 +688,15 @@ class Release:
         run([PY, "tools/ops/capi_wheel.py", "pack", "--platform", "macos", "--libs", libs, "--out", out,
              "--runtime-dir", runtime, "--version", self.version] + (["--modes", self.args.modes] if self.args.modes else []),
             self.rel / "logs" / "pack-macos.log")
-        return "%s" % ", ".join(p.name for p in out.glob("*.whl"))
+        # THE macOS NATIVE ARCHIVE (docs/release/HOMEBREW.md): the wheel just packed, repackaged (its library files byte
+        # for byte, the frozen commit's headers), as the Linux build job does for its wheels
+        # (archive itself refuses wheels that do not match out/SHA256SUMS and a set with no core archive)
+        native = self.native("macos")
+        if native.exists():
+            shutil.rmtree(native)
+        run([PY, "tools/ops/native_archive.py", "archive", "--wheels", out, "--out", native],
+            self.rel / "logs" / "native-macos.log")
+        return "%s; macOS native archive in %s" % (", ".join(p.name for p in out.glob("*.whl")), native)
 
     def step_audit(self):
         wheels = self.wheels()
@@ -646,7 +747,50 @@ class Release:
         if "fast" in modes:
             cmd += ["--import-column", "mojolearn_core_metal_fast"]
         run(cmd, self.rel / "logs" / "smoke-macos.log")
-        return "Apple column verified (%s); macOS wheel installed and smoked (%s)" % (column, out)
+        return "Apple column verified (%s); macOS wheel installed and smoked (%s); %s" % (column, out,
+                                                                                         self.release_brew())
+
+    def macos_artifacts(self):
+        """The sha256 of the release's dist/macos/SHA256SUMS (the macOS wheel build-macos packed), "" before it exists:
+        the artifacts the brew row must be of (verdict_table.install_gate, THE BREW ROW)."""
+        sums = self.dist("macos") / "SHA256SUMS"
+        return sha256(sums) if sums.is_file() else ""
+
+    def release_brew(self):
+        """THE BREW ROW of the release (docs/release/HOMEBREW.md; tools/ops/verdict_table.py write_brew), on this Mac,
+        once: tools/ops/install_checks.sh brew over the macOS wheel build-macos packed (dist/macos) and its native
+        archive (native/macos): the Homebrew formula generated for that archive, tapped from a local directory,
+        `brew install` and `brew test` (the formula's own C program against the installed header and library). The
+        Linux build states brew "not on this machine"; its row is this one. Written at the frozen commit, of these
+        wheels; a red brew FAILS the step with its SUMMARY line."""
+        want = self.macos_artifacts()
+        native = self.native("macos")
+        if not want or not (native / "NATIVE-SHA256SUMS").is_file():
+            raise Failed("the brew install check needs the macOS wheel and its native archive (build-macos): %s, %s"
+                         % (self.dist("macos") / "SHA256SUMS", native / "NATIVE-SHA256SUMS"))
+        if git("rev-parse", "HEAD") != self.commit:
+            raise Failed("the checkout is at %s, not the frozen %s: the brew row is written at the frozen commit" % (
+                git("rev-parse", "HEAD")[:12], self.commit[:12]))
+        run_dir = self.rel / "brew-check"
+        if run_dir.exists():
+            shutil.rmtree(run_dir)
+        rc = run(["bash", "tools/ops/install_checks.sh", "brew"], self.rel / "logs" / "brew-check.log",
+                 env=dict(os.environ, MOJOLEARN_RESULTS_DIR=str(run_dir), INSTALL_DIST=str(self.dist("macos")),
+                          INSTALL_NATIVE=str(native), INSTALL_PYTHON=PY,
+                          AT_TOOLCHAINS=str(self.rel / "toolchains")), check=False)
+        summary = run_dir / "SUMMARY.md"
+        lines = summary.read_text(errors="replace").splitlines() if summary.is_file() else []
+        if rc != 0:
+            raise Failed("the brew install check (tools/ops/install_checks.sh brew) exited %d: %s (%s)" % (
+                rc, " | ".join(ln for ln in lines if ln.startswith(("- brew", "result:"))) or "no SUMMARY.md",
+                self.rel / "logs" / "brew-check.log"))
+        if VT.install_artifacts(run_dir) != want:
+            raise Failed("the brew install check installed other wheels (%s) than the release's dist/macos/SHA256SUMS "
+                         "(%s)" % (VT.install_artifacts(run_dir)[:12] or "none", want[:12]))
+        rc, written = VT.write_brew(ROOT, run_dir, job="laptop")
+        if rc != 0:
+            raise Failed("the brew row (%s): %s" % (run_dir, written))
+        return "brew install check green (%s/%s)" % (LATEST_DIR, VT.INSTALL_TABLE)
 
     @property
     def record_all(self):
@@ -693,29 +837,59 @@ class Release:
         self.state["keys_bundle_sha256"] = sha256(path)
         return path
 
+    def native_assets(self):
+        """THE NATIVE ARCHIVES AND THE HOMEBREW FORMULA on the candidate (docs/release/HOMEBREW.md): every archive of both
+        platforms (build-linux fetched the Linux ones, build-macos made the macOS one), one NATIVE-SHA256SUMS over them
+        (each archive checked against its platform's line first), and the formula written for the candidate's download
+        URL (tools/ops/native_archive.py formula) at homebrew/Formula/mojolearn.rb: the file the tap repository holds. They
+        ship nothing to PyPI (no SHA256SUMS line: release-provenance.yml counts and uploads wheels only)."""
+        lines = {}
+        for platform in ("linux", "macos"):
+            sums = self.native(platform) / "NATIVE-SHA256SUMS"
+            if not sums.is_file():
+                raise Owed("the %s native archives are not made yet (build-%s)" % (platform, platform))
+            for line in sums.read_text().splitlines():
+                if line.strip():
+                    h, n = line.split(None, 1)
+                    p = self.native(platform) / n.strip()
+                    if not p.is_file() or sha256(p) != h:
+                        raise Failed("%s does not match %s" % (p, sums))
+                    lines[p.name] = (h, p)
+        path = self.rel / "NATIVE-SHA256SUMS"
+        path.write_text("".join("%s  %s\n" % (lines[n][0], n) for n in sorted(lines)))
+        formula = self.rel / "homebrew" / "Formula" / "mojolearn.rb"
+        run([PY, "tools/ops/native_archive.py", "formula", "--native", self.native("linux"), "--native", self.native("macos"),
+             "--url-base", "https://github.com/%s/releases/download/%s" % (REPO, self.candidate_tag), "--out", formula],
+            self.rel / "logs" / "formula.log")
+        self.state["native_sha256"] = sha256(path)
+        return [lines[n][1] for n in sorted(lines)] + [path, formula]
+
     def step_candidate(self):
         if not self.done("audit"):
             raise Owed("the audit has not passed")
         sums = self.sums()
         keys = self.keys_bundle()
+        native = self.native_assets()
         logs = self.rel / "logs"
         rc = run(["gh", "release", "view", self.candidate_tag, "--repo", REPO, "--json", "assets"],
                  logs / "candidate-view.log", check=False)
         if rc != 0:
             run(["gh", "release", "create", self.candidate_tag, "--repo", REPO, "--prerelease", "--target", self.commit,
                  "--title", "Release candidate %s (%s)" % (self.version, self.commit[:12]),
-                 "--notes", "The exact wheels the release gates install and the publication uploads (SHA256SUMS).",
-                 *self.wheels(), sums, keys], logs / "candidate-create.log")
+                 "--notes", "The exact wheels the release gates install and the publication uploads (SHA256SUMS); "
+                            "the native archives of the same library files and the Homebrew formula over them "
+                            "(NATIVE-SHA256SUMS, mojolearn.rb).",
+                 *self.wheels(), sums, keys, *native], logs / "candidate-create.log")
         else:
             have = {a["name"] for a in json.loads((logs / "candidate-view.log").read_text()).get("assets", [])}
-            missing = [p for p in [*self.wheels(), sums, keys] if p.name not in have]
+            missing = [p for p in [*self.wheels(), sums, keys, *native] if p.name not in have]
             if missing:
                 run(["gh", "release", "upload", self.candidate_tag, "--repo", REPO, "--clobber", *missing],
                     logs / "candidate-upload.log")
         self.state["manifest_sha256"] = sha256(sums)
         self.save()
-        return "%s holds %d wheels and SHA256SUMS %s" % (self.candidate_tag, len(self.wheels()),
-                                                          self.state["manifest_sha256"][:12])
+        return "%s holds %d wheels and SHA256SUMS %s, %d native archives and the formula %s" % (
+            self.candidate_tag, len(self.wheels()), self.state["manifest_sha256"][:12], len(native) - 2, native[-1])
 
     def taken_by_content(self, vendor):
         """Every identical column of `vendor` already recorded for these library bytes: the gate is not run again."""
@@ -914,11 +1088,15 @@ class Release:
         # languages' forms rows, every unit's verify on the CPU and the admitted columns cpu, metal, cuda, ptx and hip
         # passed, and each language's install check of this release's package executed at the frozen commit over these
         # very wheels (verdict_table.install_gate with the digest of dist/linux/SHA256SUMS; AGENTS.md part 2 "One
-        # install check per language at the release"; build-linux wrote the rows). No waiver.
+        # install check per language at the release"; build-linux wrote the rows), the brew row of the macOS wheel
+        # (the digest of dist/macos/SHA256SUMS; smoke-macos wrote it), and the MATLAB toolbox's row, made of the
+        # candidate's native archives (the digest of NATIVE-SHA256SUMS; .github/workflows/matlab-toolbox.yml's result,
+        # written with `verdict_table.py install --unit mltbx`: docs/release/MATLAB.md). No waiver.
         # DEVICES (2026-12-15): the release checks' rows of the device tables too, each passed for the frozen commit and
         # one asserted on a two-GPU machine (verdict_table.release_device_gate; the GPU columns of the byte LM, the
         # pretrained networks, the tree import and multi-GPU training, which the deleted byte-LM gate held for its one)
-        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS), install=self.linux_artifacts(), devices=True)
+        ok, problems = VT.release_gate(ROOT, self.commit, tuple(COLUMNS), install=self.linux_artifacts(),
+                                       brew=self.macos_artifacts(), native=self.native_artifacts(), devices=True)
         if not ok:
             raise Failed("the release gate blocks publication (%s/verdicts.tsv; %d items): %s" % (
                 LATEST_DIR, len(problems), "; ".join(problems[:15])
@@ -957,6 +1135,87 @@ class Release:
                              self.rel / "logs" / "published.log")
         return "published check passed (run %s)" % run_id
 
+    def crates_published(self):
+        """The crates of this release already on crates.io (state["crates"]: written after each `cargo publish`)."""
+        rec = self.state.get("crates") or {}
+        return list(rec.get("published") or []) if rec.get("version") == self.version else []
+
+    def crates_index_lists(self, crate, version):
+        """True when crates.io's sparse index lists VERSION of CRATE (its file: <2 letters>/<2 letters>/<name> for a
+        name of four letters or more), the index cargo resolves `=VERSION` from."""
+        import urllib.request
+        url = "%s/%s/%s/%s" % (CRATES_INDEX, crate[:2], crate[2:4], crate)
+        try:
+            with urllib.request.urlopen(url, timeout=30) as fh:
+                lines = fh.read().decode("utf-8", "replace").splitlines()
+        except OSError:
+            return False
+        return any(json.loads(ln).get("vers") == version for ln in lines if ln.strip())
+
+    def step_crates(self):
+        """THE RUST CRATES ON crates.io (docs/release/RUST.md), only when asked: `--crates` with `--publish pypi`, and
+        the token in the environment (CARGO_REGISTRY_TOKEN, which cargo reads itself: Andrew exports it for the one
+        command or keeps it as a GitHub Actions secret; it is never written anywhere). From a clean worktree of the
+        frozen commit (cargo packs what git holds there): mojolearn-sys first, then crates.io's index is read until it
+        lists that version, then mojolearn, which requires exactly it. `--no-verify`: these crates were packed and built
+        from scratch at the frozen commit by the rust install check (`cargo publish --dry-run --workspace`, over the
+        release's native archive), whose row the publish gate required; the sources are the same (only the Cargo.lock
+        cargo writes into each .crate is resolved again), so they are not built again ("every check runs once per
+        content"), and the Mac needs no library for this step. A published version is permanent (never overwritten or
+        deleted; only yanked), so this comes after the PyPI publication and its check. Resumable: each crate is
+        recorded as published as soon as cargo says so, and a recorded crate is not sent again; a crate whose version
+        crates.io already has (a run stopped between the upload and the record) fails its `cargo publish`, which is
+        read as published only on cargo's or crates.io's words for that or when the index lists the version."""
+        if not getattr(self.args, "crates", False):
+            return "skipped (no --crates: the Rust crates are published only when asked, docs/release/RUST.md)"
+        if self.args.publish != "pypi" or not self.done("published"):
+            raise Owed("the crates go to crates.io after the PyPI publication and its check (published, --publish "
+                       "pypi): a crates.io version is permanent")
+        if not os.environ.get("CARGO_REGISTRY_TOKEN"):
+            raise Owed("CARGO_REGISTRY_TOKEN is not in the environment (the crates.io API token: export it for this "
+                       "command; docs/release/RUST.md)")
+        if not shutil.which("cargo"):
+            raise Failed("no cargo on PATH (the crates are published with `cargo publish`)")
+        try:
+            version = CV.cargo_version(self.version)
+        except ValueError as e:
+            raise Failed(str(e))
+        tree = self.rel / "crates-tree"
+        if tree.exists():
+            git("worktree", "remove", "--force", str(tree), check=False)
+            shutil.rmtree(tree, ignore_errors=True)
+        git("worktree", "add", "--detach", str(tree), self.commit)
+        try:
+            for crate in CRATES:
+                if crate in self.crates_published():
+                    continue
+                if crate != CRATES[0]:
+                    # the crate before it must be in the index cargo resolves from (cargo publish waits for it too,
+                    # but only for a while): read it for up to ten minutes
+                    deadline = time.time() + 600
+                    while not self.crates_index_lists(CRATES[0], version):
+                        if time.time() > deadline:
+                            raise Owed("crates.io's index does not list %s %s yet: run the step again" % (
+                                CRATES[0], version))
+                        time.sleep(15)
+                log = self.rel / "logs" / ("crates-%s.log" % crate)
+                rc = run(["cargo", "publish", "-p", crate, "--no-verify"], log, check=False, cwd=tree / "rust")
+                text = log.read_text(errors="replace")
+                # a failed publish of a version crates.io already has (an earlier upload whose record was lost, or an
+                # upload that went through before the connection failed) is published: cargo's or crates.io's own words
+                # for it ("crate <name>@<v> already exists on crates.io index", "... is already uploaded"), else the
+                # index itself. Any other failure (a refused manifest, a network error before the upload) stops here
+                if rc != 0 and not ("already exists on crates.io" in text or "is already uploaded" in text
+                                    or self.crates_index_lists(crate, version)):
+                    raise Failed("cargo publish -p %s failed (rc %d, %s): %s" % (
+                        crate, rc, log, " | ".join(text.splitlines()[-5:])))
+                self.state["crates"] = {"version": self.version, "cargo_version": version,
+                                        "published": self.crates_published() + [crate]}
+                self.save()
+        finally:
+            git("worktree", "remove", "--force", str(tree), check=False)
+        return "crates.io: %s %s (permanent; logs %s)" % (" and ".join(CRATES), version, self.rel / "logs")
+
     def step_record(self):
         if self.args.publish != "pypi":
             return "skipped (not published to PyPI)"
@@ -977,10 +1236,17 @@ class Release:
         # check release_byte_lm_check, a row of docs/tests/latest/ added above)
         git("commit", "-q", "-m", "Release evidence for %s" % self.version)
         git("push", "-q", "origin", "HEAD")
+        # the release's tag and THE GO MODULE's (docs/release/GO.md: mojolearn.org/go/mojolearn lives in the
+        # repository's go/mojolearn, so its versions are the tags go/mojolearn/v<semver>), both on the frozen commit,
+        # pushed together. Once anyone fetches a Go tag, the Go module proxy and the checksum database keep its
+        # contents for ever: a tag is never moved, deleted or reused, a fix is a new version. --atomic: both tags land
+        # or neither (never the release's tag without the module's)
+        go_tag = go_module_tag(self.version)
         git("tag", "v" + self.version, self.commit)
-        git("push", "-q", "origin", "v" + self.version)
-        return "evidence committed (%d items); tagged v%s at %s" % (len(manifest["items"]), self.version,
-                                                                   self.commit[:12])
+        git("tag", go_tag, self.commit)
+        git("push", "-q", "--atomic", "origin", "v" + self.version, go_tag)
+        return "evidence committed (%d items); tagged v%s and %s at %s" % (len(manifest["items"]), self.version,
+                                                                          go_tag, self.commit[:12])
 
     def evidence_context(self):
         """tools/release_evidence_set.py's view of this release: the core records and what the steps left."""
@@ -1025,7 +1291,11 @@ class Release:
         by_target = ("publish", "published", "record")
         for s in order:
             rec = (self.state["steps"].get(s) or {}).get("publish")
-            if self.done(s) and (s not in by_target or rec == "pypi" or rec == (self.args.publish or None)):
+            # the crates step done as "skipped (no --crates)" is not done for a later run that asks for the crates
+            asked = (s == "crates" and getattr(self.args, "crates", False)
+                     and self.crates_published() != list(CRATES))
+            if self.done(s) and not asked and (s not in by_target or rec == "pypi"
+                                               or rec == (self.args.publish or None)):
                 print("== %s: done (%s)" % (s, self.state["steps"][s]["line"]))
                 continue
             needs_commit = s not in ("freeze-version", "freeze-changelog", "freeze-commit")
@@ -1083,12 +1353,16 @@ def main(argv=None):
         args.commit = git("rev-parse", "--verify", args.commit + "^{commit}")
         args.version, args.only, args.plan, args.publish, args.macos_libs, args.refreeze, args.record_all = (
             "", "build-linux", False, None, "", False, False)
+        args.crates = False   # a measurement build never publishes crates (and runs build-linux only)
         return Candidate(args).go()
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     ap.add_argument("version")
     ap.add_argument("--plan", action="store_true", help="the steps and their state; runs nothing")
     ap.add_argument("--publish", choices=("testpypi", "pypi"))
+    ap.add_argument("--crates", action="store_true",
+                    help="with --publish pypi and CARGO_REGISTRY_TOKEN set: publish the Rust crates to crates.io "
+                         "(permanent; docs/release/RUST.md)")
     ap.add_argument("--only", default="", help="comma list of steps to run")
     ap.add_argument("--redo", default="", help="comma list of steps whose record is discarded first")
     ap.add_argument("--refreeze", action="store_true", help="move the frozen commit to HEAD")

@@ -4,7 +4,18 @@
 \title{Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation)}
 \description{Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation). The estimator NonlinearMixedEffects of the mojolearn core.}
 \usage{
-nonlinear_mixed_effects(model = "one_compartment", ..., method = "focei", theta = NULL, omega = NULL, sigma = NULL, eta = NULL, eta_model = "exponential", error = "proportional", covariates = NULL, max_iter = 200, tol = 1e-06, max_inner_iter = 50, covariance = TRUE, covariance_matrix = "sandwich", device = NULL, n_burn = 5, n_exploratory = 300, n_smoothing = 100, exploratory_alpha = 0.0, smoothing_alpha = 1.0, simulated_annealing = TRUE, n_annealing = NULL, annealing_factor = 0.97, n_chains = 1, n_kernel_iter = c(2.0, 2.0, 2.0), target_acceptance = 0.4, rw_step = 0.4, rw_init = 0.5, optimization_iter = 20, optimization_tol = 0.0001, n_fim_iter = 200, n_is_samples = 5000, is_df = 4, seed = 23456, theta_bounds = NULL, theta_fixed = NULL, covariate_bounds = NULL, covariate_fixed = NULL, omega_fixed = NULL, sigma_fixed = NULL, parameterization = "clearance", dose_parameters = NULL)
+nonlinear_mixed_effects(model = "one_compartment", ..., method = "focei", theta = NULL,
+    omega = NULL, sigma = NULL, eta = NULL, eta_model = "exponential",
+    error = "proportional", covariates = NULL, max_iter = 200, tol = 1e-06,
+    max_inner_iter = 50, covariance = TRUE, covariance_matrix = "sandwich", device = NULL,
+    n_burn = 5, n_exploratory = 300, n_smoothing = 100, exploratory_alpha = 0.0,
+    smoothing_alpha = 1.0, simulated_annealing = TRUE, n_annealing = NULL,
+    annealing_factor = 0.97, n_chains = 1, n_kernel_iter = c(2.0, 2.0, 2.0),
+    target_acceptance = 0.4, rw_step = 0.4, rw_init = 0.5, optimization_iter = 20,
+    optimization_tol = 0.0001, n_fim_iter = 200, n_is_samples = 5000, is_df = 4,
+    seed = 23456, theta_bounds = NULL, theta_fixed = NULL, covariate_bounds = NULL,
+    covariate_fixed = NULL, omega_fixed = NULL, sigma_fixed = NULL,
+    parameterization = "clearance", dose_parameters = NULL)
 }
 \arguments{
 \item{model}{The structural model: 'one_compartment', 'one_compartment_oral', 'two_compartment', 'two_compartment_oral', 'three_compartment' or 'three_compartment_oral' (default "one_compartment").}
@@ -52,3 +63,9 @@ nonlinear_mixed_effects(model = "one_compartment", ..., method = "focei", theta 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- nonlinear_mixed_effects()
+  print(model)
+}
+}

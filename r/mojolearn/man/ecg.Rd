@@ -15,3 +15,6 @@
 \item hrv_time_domain(qrs_locs, fs, ...): Time-domain heart-rate variability of each line's beats: mean NN, SDNN, RMSSD, SDSD (milliseconds), pNN50 (percent) and the mean heart rate (beats per minute).
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(ecg)
+}

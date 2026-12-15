@@ -14,3 +14,6 @@ verify_show_paths(lanes = NULL, ..., out = NULL, from_doc = NULL, as_json = FALS
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(verify_show_paths))
+}

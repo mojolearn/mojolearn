@@ -4,7 +4,9 @@
 \title{Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class)}
 \description{Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class). The estimator SplitConformalRegressor of the mojolearn core.}
 \usage{
-split_conformal_regressor(estimator = NULL, confidence_level = 0.9, conformity_score = "absolute", prefit = TRUE, n_jobs = NULL, verbose = 0, random_state = NULL, ..., device = NULL)
+split_conformal_regressor(estimator = NULL, confidence_level = 0.9,
+    conformity_score = "absolute", prefit = TRUE, n_jobs = NULL, verbose = 0,
+    random_state = NULL, ..., device = NULL)
 }
 \arguments{
 \item{estimator}{The regressor. None uses LinearRegression(). With prefit=True it must already be fitted (default NULL).}
@@ -18,3 +20,9 @@ split_conformal_regressor(estimator = NULL, confidence_level = 0.9, conformity_s
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- split_conformal_regressor()
+  print(model)
+}
+}

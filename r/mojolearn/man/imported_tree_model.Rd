@@ -4,7 +4,8 @@
 \title{A tree ensemble imported from an XGBoost JSON, CatBoost JSON or LightGBM text model}
 \description{A tree ensemble imported from an XGBoost JSON, CatBoost JSON or LightGBM text model. The estimator ImportedTreeModel of the mojolearn core. X may be a data frame with character and factor columns: those named by cat_features are read as categories (a factor by its codes and levels, NA the missing category); the fitted model keeps its categories.}
 \usage{
-imported_tree_model(model_file = NULL, ..., model_str = NULL, format = "auto", numeric_mode = NULL, device = NULL)
+imported_tree_model(model_file = NULL, ..., model_str = NULL, format = "auto",
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{model_file}{Path of the saved model (read by the core) (default NULL).}
@@ -15,3 +16,9 @@ imported_tree_model(model_file = NULL, ..., model_str = NULL, format = "auto", n
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- imported_tree_model()
+  print(model)
+}
+}

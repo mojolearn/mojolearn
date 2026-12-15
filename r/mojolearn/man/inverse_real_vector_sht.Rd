@@ -4,7 +4,8 @@
 \title{Inverse vector spherical harmonic transform to real tangent fields, as torch-harmonics' InverseRealVectorSHT}
 \description{Inverse vector spherical harmonic transform to real tangent fields, as torch-harmonics' InverseRealVectorSHT. The estimator InverseRealVectorSHT of the mojolearn core.}
 \usage{
-inverse_real_vector_sht(nlat, nlon, lmax = NULL, mmax = NULL, grid = "equiangular", norm = "ortho", csphase = TRUE, ..., device = NULL)
+inverse_real_vector_sht(nlat, nlon, lmax = NULL, mmax = NULL, grid = "equiangular",
+    norm = "ortho", csphase = TRUE, ..., device = NULL)
 }
 \arguments{
 \item{nlat}{Number of latitudes of the grid (required).}
@@ -18,3 +19,6 @@ inverse_real_vector_sht(nlat, nlon, lmax = NULL, mmax = NULL, grid = "equiangula
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(inverse_real_vector_sht))
+}

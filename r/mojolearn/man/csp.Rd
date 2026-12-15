@@ -4,7 +4,9 @@
 \title{Common spatial patterns: spatial filters (combinations of EEG / MEG channels) whose signals' power best separates the classes of the epochs}
 \description{Common spatial patterns: spatial filters (combinations of EEG / MEG channels) whose signals' power best separates the classes of the epochs. The estimator CSP of the mojolearn core.}
 \usage{
-csp(n_components = 4, reg = NULL, log = NULL, cov_est = "concat", transform_into = "average_power", norm_trace = FALSE, cov_method_params = NULL, rank = NULL, component_order = "mutual_info", numeric_mode = NULL, device = NULL)
+csp(n_components = 4, reg = NULL, log = NULL, cov_est = "concat",
+    transform_into = "average_power", norm_trace = FALSE, cov_method_params = NULL,
+    rank = NULL, component_order = "mutual_info", numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{The number of filters (components) used by `transform` and in `mean_` / `std_`; at most the data rank (default 4).}
@@ -20,3 +22,9 @@ csp(n_components = 4, reg = NULL, log = NULL, cov_est = "concat", transform_into
 \item{device}{Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- csp()
+  print(model)
+}
+}

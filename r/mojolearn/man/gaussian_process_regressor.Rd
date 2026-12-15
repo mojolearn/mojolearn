@@ -4,7 +4,9 @@
 \title{Exact Gaussian process regression on the GPU}
 \description{Exact Gaussian process regression on the GPU. The estimator GaussianProcessRegressor of the mojolearn core.}
 \usage{
-gaussian_process_regressor(kernel = NULL, ..., alpha = 9.5367431640625e-07, optimizer = NULL, n_restarts_optimizer = 0, normalize_y = FALSE, copy_X_train = TRUE, n_targets = NULL, random_state = NULL, numeric_mode = NULL, device = NULL)
+gaussian_process_regressor(kernel = NULL, ..., alpha = 9.5367431640625e-07,
+    optimizer = NULL, n_restarts_optimizer = 0, normalize_y = FALSE, copy_X_train = TRUE,
+    n_targets = NULL, random_state = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{kernel}{A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed') (default NULL).}
@@ -20,3 +22,9 @@ gaussian_process_regressor(kernel = NULL, ..., alpha = 9.5367431640625e-07, opti
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- gaussian_process_regressor()
+  print(model)
+}
+}

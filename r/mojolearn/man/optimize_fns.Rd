@@ -12,3 +12,6 @@
 \item minimize(fun, x0, args_0 = NULL, args_1 = NULL, args_2 = NULL, method = "L-BFGS-B", jac = NULL, bounds = NULL, tol = NULL, options = NULL, ..., constraints = NULL, user_objective = NULL, user_objective_int_words = NULL, user_objective_float_words = NULL, user_objective_parameters = NULL, numeric_mode = NULL, device = NULL): Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(optimize_fns)
+}

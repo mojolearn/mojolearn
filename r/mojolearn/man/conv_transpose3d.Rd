@@ -4,7 +4,8 @@
 \title{A transposed 3-D convolution layer for Sequential.add, as PyTorch's nn.ConvTranspose3d}
 \description{A transposed 3-D convolution layer for Sequential.add, as PyTorch's nn.ConvTranspose3d. The estimator ConvTranspose3d of the mojolearn core.}
 \usage{
-conv_transpose3d(in_channels, out_channels, kernel_size, stride = 1, padding = 0, output_padding = 0, groups = 1, bias = TRUE, dilation = 1, padding_mode = "zeros")
+conv_transpose3d(in_channels, out_channels, kernel_size, stride = 1, padding = 0,
+    output_padding = 0, groups = 1, bias = TRUE, dilation = 1, padding_mode = "zeros")
 }
 \arguments{
 \item{in_channels}{Channels of the input, checked against the layer's input when added (required).}
@@ -19,3 +20,6 @@ conv_transpose3d(in_channels, out_channels, kernel_size, stride = 1, padding = 0
 \item{padding_mode}{'zeros' (default "zeros").}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(conv_transpose3d))
+}

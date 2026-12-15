@@ -4,7 +4,9 @@
 \title{Spatial neighbor graph of points in the plane or in space (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances}
 \description{Spatial neighbor graph of points in the plane or in space (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances.}
 \usage{
-spatial_neighbors(coords, ..., coord_type = NULL, n_neighs = 6, radius = NULL, delaunay = FALSE, n_rings = 1, percentile = NULL, transform = NULL, set_diag = FALSE, numeric_mode = NULL, device = NULL)
+spatial_neighbors(coords, ..., coord_type = NULL, n_neighs = 6, radius = NULL,
+    delaunay = FALSE, n_rings = 1, percentile = NULL, transform = NULL, set_diag = FALSE,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{coords}{an array (F32).}
@@ -21,3 +23,6 @@ spatial_neighbors(coords, ..., coord_type = NULL, n_neighs = 6, radius = NULL, d
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(spatial_neighbors))
+}

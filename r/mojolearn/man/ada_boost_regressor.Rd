@@ -4,7 +4,8 @@
 \title{An AdaBoost regressor (AdaBoost.R2)}
 \description{An AdaBoost regressor (AdaBoost.R2). The estimator AdaBoostRegressor of the mojolearn core.}
 \usage{
-ada_boost_regressor(estimator = NULL, ..., n_estimators = 50, learning_rate = 1.0, loss = "linear", random_state = NULL, numeric_mode = NULL, device = NULL)
+ada_boost_regressor(estimator = NULL, ..., n_estimators = 50, learning_rate = 1.0,
+    loss = "linear", random_state = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{estimator}{The member to clone. None uses DecisionTreeRegressor(max_depth=3). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator (default NULL).}
@@ -17,3 +18,9 @@ ada_boost_regressor(estimator = NULL, ..., n_estimators = 50, learning_rate = 1.
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- ada_boost_regressor()
+  print(model)
+}
+}

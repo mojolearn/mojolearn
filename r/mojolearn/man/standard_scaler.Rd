@@ -4,7 +4,8 @@
 \title{Standardize features by removing the mean and scaling to unit variance}
 \description{Standardize features by removing the mean and scaling to unit variance. The estimator StandardScaler of the mojolearn core.}
 \usage{
-standard_scaler(..., copy = TRUE, with_mean = TRUE, with_std = TRUE, numeric_mode = NULL, device = NULL)
+standard_scaler(..., copy = TRUE, with_mean = TRUE, with_std = TRUE, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{copy}{If False, transform in place when `X` is already a writable C-contiguous float32 buffer (default TRUE).}
@@ -15,3 +16,9 @@ standard_scaler(..., copy = TRUE, with_mean = TRUE, with_std = TRUE, numeric_mod
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- standard_scaler()
+  print(model)
+}
+}

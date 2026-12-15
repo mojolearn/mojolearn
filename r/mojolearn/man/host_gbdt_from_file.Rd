@@ -10,3 +10,6 @@ host_gbdt_from_file(path)
 \item{path}{The saved model file (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(host_gbdt_from_file))
+}

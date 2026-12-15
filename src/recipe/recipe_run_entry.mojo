@@ -32,8 +32,10 @@ WHAT IT RUNS, step by step, each through THE SAME core entries the C calls take 
                NOT FINITE, NOT RUN), then, with `against`, over this run and another machine's record after
                `check_against` (same recipe, data and version); the tamper test's four controls.
 A C library is ONE column. This library answers its own column; on a GPU column the CPU column's library (`library`,
-else $MOJOLEARN_LIB_DIR/libmojolearn_core) is opened by its C ABI and asked the same recipe with `result_only` (its
-column's result record alone), so a GPU install compares the CPU and the GPU as the old command did, each a fresh fit.
+else $MOJOLEARN_LIB_DIR/libmojolearn_core, else the libmojolearn_core beside this library:
+core/package_version_read.mojo `cpu_library_path`) is opened by its C ABI and asked the same recipe with
+`result_only` (its column's result record alone), so a GPU install compares the CPU and the GPU as the old command
+did, each a fresh fit.
 The record (Python's: format, recipe, recipe_sha256, data_sha256, version, vendor, machine, system, made, results,
 verdict) is written to `record_out`, else `<stem>.record.json` beside the recipe path (`example-<name>.record.json`
 for a shipped one; none for a recipe given as JSON text), as json.dump(indent=1, sort_keys=True) writes it
@@ -81,6 +83,7 @@ from core.member_meta_archive import meta_model_save_into
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used, member_used_vendor_name, member_used_mode_name
 from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
+from core.package_version_read import cpu_library_path  # the CPU column's library: library=, the variable, or beside
 from core.result_store import ResultArray
 from core.runtime_fn_entry import runtime_gpu_arch
 from core.sha256 import Sha256, sha256_hex_addr
@@ -1716,16 +1719,8 @@ def recipe_check_against(mine_version: String, mine_recipe: String, mine_data: S
 # ---------------------------------------------------------------- the other column's library
 
 
-def _library_path(given: String) -> String:
-    if given.byte_length() > 0:
-        return given
-    var root = String(getenv("MOJOLEARN_LIB_DIR", ""))
-    if root.byte_length() == 0:
-        return String("")
-    comptime if CompilationTarget.is_macos():
-        return root + "/libmojolearn_core.dylib"
-    else:
-        return root + "/libmojolearn_core.so"
+# _library_path: the CPU column's library is found by core/package_version_read.mojo `cpu_library_path` (one body for
+# the recipe run, the check and the cross-check; it also looks beside the loaded library when no variable is set).
 
 
 # _other_error: deleted by lane dedup-core (2026-12-10); the one body is core/native_string.mojo `library_last_error`.
@@ -2123,7 +2118,7 @@ def verify_recipe_text(recipe_arg: String, against_arg: String, record_out: Stri
     var lib = String("")
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if not result_only:
-            lib = _library_path(library)
+            lib = cpu_library_path(library)
             # the directory's CPU library may be absent (a GPU-only directory): then this column alone, as an install
             # with one device; a library named by `library` is asked whatever (its absence is that side's NOT RUN)
             if library.byte_length() == 0 and lib.byte_length() > 0 and not exists(lib):
@@ -2178,7 +2173,8 @@ def verify_recipe_text(recipe_arg: String, against_arg: String, record_out: Stri
             report.lines.append(String("this installation has one device (the CPU), so there is no second device to "
                 + "compare here; the record holds its result for a record of another machine or vendor (--against)"))
         else:
-            report.lines.append(String("the CPU column's library was not found (library=, or MOJOLEARN_LIB_DIR), so "
+            report.lines.append(String("the CPU column's library was not found (library=, MOJOLEARN_LIB_DIR, or "
+                + "libmojolearn_core beside this library), so "
                 + "there is no second device to compare here; the record holds this GPU's result for a record of "
                 + "another machine or vendor (--against)"))
     else:

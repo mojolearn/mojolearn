@@ -4,7 +4,9 @@
 \title{Principal component analysis}
 \description{Principal component analysis. The estimator PCA of the mojolearn core.}
 \usage{
-pca(n_components = NULL, ..., copy = TRUE, whiten = FALSE, svd_solver = "auto", tol = 0.0, iterated_power = "auto", n_oversamples = 10, power_iteration_normalizer = "auto", random_state = NULL, numeric_mode = NULL, device = NULL)
+pca(n_components = NULL, ..., copy = TRUE, whiten = FALSE, svd_solver = "auto", tol = 0.0,
+    iterated_power = "auto", n_oversamples = 10, power_iteration_normalizer = "auto",
+    random_state = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Number of components to keep: an int in [1, n_features], None for min(n_samples, n_features), a float in (0, 1) for an explained-variance fraction, or 'mle' (default NULL).}
@@ -21,3 +23,9 @@ pca(n_components = NULL, ..., copy = TRUE, whiten = FALSE, svd_solver = "auto", 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- pca()
+  print(model)
+}
+}

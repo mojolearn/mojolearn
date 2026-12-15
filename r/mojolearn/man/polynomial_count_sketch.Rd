@@ -4,7 +4,8 @@
 \title{Polynomial kernel approximation by Tensor Sketch}
 \description{Polynomial kernel approximation by Tensor Sketch. The estimator PolynomialCountSketch of the mojolearn core.}
 \usage{
-polynomial_count_sketch(..., gamma = 1.0, degree = 2, coef0 = 0, n_components = 100, random_state = NULL, device = NULL)
+polynomial_count_sketch(..., gamma = 1.0, degree = 2, coef0 = 0, n_components = 100,
+    random_state = NULL, device = NULL)
 }
 \arguments{
 \item{gamma}{Coefficient of the polynomial kernel (default 1.0).}
@@ -16,3 +17,9 @@ polynomial_count_sketch(..., gamma = 1.0, degree = 2, coef0 = 0, n_components = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- polynomial_count_sketch()
+  print(model)
+}
+}

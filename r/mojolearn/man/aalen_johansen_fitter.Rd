@@ -4,7 +4,8 @@
 \title{Aalen-Johansen estimate of the cumulative incidence of one cause among competing risks (lifelines' AalenJohansenFitter)}
 \description{Aalen-Johansen estimate of the cumulative incidence of one cause among competing risks (lifelines' AalenJohansenFitter). The estimator AalenJohansenFitter of the mojolearn core.}
 \usage{
-aalen_johansen_fitter(alpha = 0.05, jitter_level = 0.0001, seed = NULL, calculate_variance = TRUE, ..., device = NULL)
+aalen_johansen_fitter(alpha = 0.05, jitter_level = 0.0001, seed = NULL,
+    calculate_variance = TRUE, ..., device = NULL)
 }
 \arguments{
 \item{alpha}{The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked at fit after the data) (default 0.05).}
@@ -15,3 +16,9 @@ aalen_johansen_fitter(alpha = 0.05, jitter_level = 0.0001, seed = NULL, calculat
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- aalen_johansen_fitter()
+  print(model)
+}
+}

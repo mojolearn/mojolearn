@@ -4,7 +4,8 @@
 \title{RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once}
 \description{RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once. The estimator RMSprop of the mojolearn core.}
 \usage{
-rm_sprop(params, lr = 0.01, alpha = 0.99, eps = 1e-08, weight_decay = 0.0, momentum = 0.0, centered = FALSE, numeric_mode = NULL, ..., device = NULL)
+rm_sprop(params, lr = 0.01, alpha = 0.99, eps = 1e-08, weight_decay = 0.0, momentum = 0.0,
+    centered = FALSE, numeric_mode = NULL, ..., device = NULL)
 }
 \arguments{
 \item{params}{float32 parameter arrays, updated in place (required).}
@@ -19,3 +20,6 @@ rm_sprop(params, lr = 0.01, alpha = 0.99, eps = 1e-08, weight_decay = 0.0, momen
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(rm_sprop))
+}

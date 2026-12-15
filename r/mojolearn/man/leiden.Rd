@@ -4,7 +4,9 @@
 \title{Leiden community detection on an undirected weighted graph}
 \description{Leiden community detection on an undirected weighted graph. The estimator Leiden of the mojolearn core.}
 \usage{
-leiden(resolution = 1.0, ..., objective_function = "modularity", n_iterations = -1, random_state = 0, label_order = "first", directed = NULL, use_weights = TRUE, numeric_mode = NULL, device = NULL)
+leiden(resolution = 1.0, ..., objective_function = "modularity", n_iterations = -1,
+    random_state = 0, label_order = "first", directed = NULL, use_weights = TRUE,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{resolution}{Resolution of the quality function; None is 1.0 (default 1.0).}
@@ -19,3 +21,9 @@ leiden(resolution = 1.0, ..., objective_function = "modularity", n_iterations = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- leiden()
+  print(model)
+}
+}

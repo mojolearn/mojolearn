@@ -14,3 +14,6 @@ predict_proba(.model, ...)
 \item{...}{the method's keywords, by name.}
 }
 \value{a matrix, one column per class (named by the classes).}
+\examples{
+print(args(predict_proba))
+}

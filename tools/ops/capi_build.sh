@@ -123,6 +123,14 @@ if [ "$target" = host ] && [ "$plat" = darwin ]; then
     unset MACOSX_DEPLOYMENT_TARGET
     flags="$flags -Xlinker -platform_version -Xlinker macos -Xlinker 11.0 -Xlinker $(xcrun --sdk macosx --show-sdk-version)"
 fi
+if [ "$plat" = darwin ]; then
+    # ROOM FOR THE INSTALL NAMES (the native archive and its Homebrew formula, 2026-12-15): every macOS library is
+    # linked with the most header space ld64 can leave, so tools/ops/capi_wheel.py pack (LC_RPATH @loader_path, install
+    # name @rpath/<file>) and Homebrew, which renames every library of the formula's keg to its own path when it
+    # installs it, can rewrite the load commands; without it a longer name than the build tree's does not fit and the
+    # rewrite fails. Link layout only: no code, no section and no export changes
+    flags="$flags -Xlinker -headerpad_max_install_names"
+fi
 if [ "$target" != host ] && [ "$mode" = identical ]; then
     flags="$flags -D MOJOLEARN_NUMERIC_IDENTICAL=1"
 fi
@@ -194,7 +202,11 @@ if [ "$split" = 1 ]; then
     # Activate the pinned compiler and its standard library once for all split workers.
     pixi run --manifest-path "$PWD/pixi.toml" python3 tools/ops/capi_split.py build --target "$target" --mode "$mode" --out-dir "$out_dir" --flags="$flags" \
         $split_args || { echo "capi_build: the split library did not build ($target $mode): $out_dir/peaks.tsv, $out_dir/logs"; exit 1; }
-    sel_flags="-shared -fPIC"; [ "$ext" = dylib ] && sel_flags="-dynamiclib"
+    # macOS: the selector's install name is @rpath/<file> from the link (as tools/ops/capi_wheel.py pack would set it)
+    # and its header has room for Homebrew's rename of it to the keg's path (ROOM FOR THE INSTALL NAMES above); its
+    # minimum macOS is the set's 11.0 (THE SELECTOR'S MINIMUM MACOS, below)
+    sel_flags="-shared -fPIC"
+    [ "$ext" = dylib ] && sel_flags="-dynamiclib -mmacosx-version-min=11.0 -Wl,-install_name,@rpath/libmojolearn_select.dylib -Wl,-headerpad_max_install_names"
     # the library choice and the columns file beside the front, as for the single library (below)
     # shellcheck disable=SC2086
     ${CC:-cc} -O2 $sel_flags -o "$out_dir/libmojolearn_select.$ext" adapters/select/mojolearn_select.c -ldl \
@@ -363,15 +375,23 @@ if [ $status = 0 ]; then
     # in a second: serial by nature, no cores rented for it), and the columns file it reads, rewritten from every core
     # library build/capi now holds (tools/ops/capi_wheel.py columns); a checkout's adapters then choose as an
     # installed package does
-    sel_flags="-shared -fPIC"; [ "$ext" = dylib ] && sel_flags="-dynamiclib"
+    # macOS: the selector's install name is @rpath/<file> from the link (as tools/ops/capi_wheel.py pack would set it)
+    # and its header has room for Homebrew's rename of it to the keg's path (ROOM FOR THE INSTALL NAMES above).
+    # THE SELECTOR'S MINIMUM MACOS (2026-12-15): 11.0, the one every other library of the set is linked with (the
+    # -platform_version flags above, tools/ops/host_math.py). Without it cc took the build machine's own macOS
+    # (MACOSX_DEPLOYMENT_TARGET is unset above): the laptop's Apple build of 2026-12-14 shipped libmojolearn_select.dylib
+    # with minos 26.0, the only library of the CPU set above 11.0 (its macos_floor.json), so the CPU library could not
+    # load on an older macOS.
+    sel_flags="-shared -fPIC"
+    [ "$ext" = dylib ] && sel_flags="-dynamiclib -mmacosx-version-min=11.0 -Wl,-install_name,@rpath/libmojolearn_select.dylib -Wl,-headerpad_max_install_names"
     # shellcheck disable=SC2086
     ${CC:-cc} -O2 $sel_flags -o "build/capi/libmojolearn_select.$ext" adapters/select/mojolearn_select.c -ldl \
         || { echo "capi_build: adapters/select/mojolearn_select.c did not build"; status=1; }
     # the selector ships beside every column: the OWNED HOST MATH audit (no C99 math import; pure Python, no LIEF)
     python3 tools/ops/host_math.py audit "build/capi/libmojolearn_select.$ext" > "build/capi/libmojolearn_select.hostmath.json" \
         || { echo "capi_build: build/capi/libmojolearn_select.$ext imports the platform's math (tools/ops/host_math.py)"; status=1; }
-    # and the program form, run by the adapters that link the core when they are built (R configure, Rust build.rs,
-    # Go's environment script, C++'s CMake): `mojolearn_select <libdir>` prints the library to link
+    # and the program form, run by the adapters that link the core when they are built (Rust build.rs, Go's
+    # environment script, C++'s CMake): `mojolearn_select <libdir>` prints the library to link
     ${CC:-cc} -O2 -DMOJOLEARN_SELECT_MAIN -o build/capi/mojolearn_select adapters/select/mojolearn_select.c -ldl \
         || { echo "capi_build: the mojolearn_select program did not build"; status=1; }
     # the columns file needs tomllib only for pack; `columns` reads nothing but the directory

@@ -1,1 +1,4 @@
 ^src/Makevars$
+^cran-comments\.md$
+^tests/stub_forms\.R$
+^tests/stub_forms_typed\.R$

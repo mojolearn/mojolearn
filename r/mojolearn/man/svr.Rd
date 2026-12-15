@@ -4,7 +4,9 @@
 \title{Epsilon-support vector regression}
 \description{Epsilon-support vector regression. The estimator SVR of the mojolearn core.}
 \usage{
-svr(..., kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol = 0.001, C = 1.0, epsilon = 0.1, cache_size = 1024.0, verbose = FALSE, max_iter = -1, nochange_steps = 1000, output_type = NULL, numeric_mode = NULL)
+svr(..., kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol = 0.001, C = 1.0,
+    epsilon = 0.1, cache_size = 1024.0, verbose = FALSE, max_iter = -1,
+    nochange_steps = 1000, output_type = NULL, numeric_mode = NULL)
 }
 \arguments{
 \item{kernel}{The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit) (default "rbf").}
@@ -23,3 +25,9 @@ svr(..., kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol = 0.001, C
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- svr()
+  print(model)
+}
+}

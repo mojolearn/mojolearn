@@ -4,7 +4,8 @@
 \title{Log-rank test of whether k groups have the same survival function (lifelines' statistics.multivariate_logrank_test)}
 \description{Log-rank test of whether k groups have the same survival function (lifelines' statistics.multivariate_logrank_test).}
 \usage{
-multivariate_logrank_test(event_durations, groups, event_observed = NULL, weights = NULL, t_0 = -1, weightings = NULL, p = NULL, q = NULL, ..., device = NULL)
+multivariate_logrank_test(event_durations, groups, event_observed = NULL, weights = NULL,
+    t_0 = -1, weightings = NULL, p = NULL, q = NULL, ..., device = NULL)
 }
 \arguments{
 \item{event_durations}{an array (F64).}
@@ -19,3 +20,6 @@ multivariate_logrank_test(event_durations, groups, event_observed = NULL, weight
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(multivariate_logrank_test))
+}

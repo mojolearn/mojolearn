@@ -4,7 +4,8 @@
 \title{Load a CausalLM from a checkpoint directory (config.json plus model.safetensors, or model.safetensors.index.json and its shards)}
 \description{Load a CausalLM from a checkpoint directory (config.json plus model.safetensors, or model.safetensors.index.json and its shards). The estimator CausalLM.load of the mojolearn core.}
 \usage{
-causal_lm_load(path, ..., weight_format = "float32", max_positions = NULL, device = NULL, numeric_profile = NULL)
+causal_lm_load(path, ..., weight_format = "float32", max_positions = NULL, device = NULL,
+    numeric_profile = NULL)
 }
 \arguments{
 \item{path}{The checkpoint directory (required).}
@@ -15,3 +16,6 @@ causal_lm_load(path, ..., weight_format = "float32", max_positions = NULL, devic
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(causal_lm_load))
+}

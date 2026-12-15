@@ -4,7 +4,8 @@
 \title{Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples}
 \description{Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.}
 \usage{
-ks_2samp(data1, data2, alternative = "two-sided", method = "auto", ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL)
+ks_2samp(data1, data2, alternative = "two-sided", method = "auto", ..., axis = 0,
+    nan_policy = "propagate", keepdims = FALSE, device = NULL)
 }
 \arguments{
 \item{data1}{an array (F32).}
@@ -18,3 +19,6 @@ ks_2samp(data1, data2, alternative = "two-sided", method = "auto", ..., axis = 0
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(ks_2samp))
+}

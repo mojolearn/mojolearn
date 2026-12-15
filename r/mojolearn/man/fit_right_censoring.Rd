@@ -6,7 +6,8 @@
 \description{Fits the model (the Python method fit_right_censoring) and returns the fitted one.}
 \usage{
 fit_right_censoring(.model, ...)
-\method{fit_right_censoring}{mojolearn_model}(.model, X = NULL, y = NULL, sample_weight = NULL, ...)
+\method{fit_right_censoring}{mojolearn_model}(.model, X = NULL, y = NULL,
+    sample_weight = NULL, ...)
 }
 \arguments{
 \item{.model}{a model.}
@@ -16,3 +17,6 @@ fit_right_censoring(.model, ...)
 \item{...}{the method's keywords, by name.}
 }
 \value{the fitted model.}
+\examples{
+print(args(fit_right_censoring))
+}

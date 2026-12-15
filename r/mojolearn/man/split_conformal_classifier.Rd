@@ -4,7 +4,9 @@
 \title{Prediction sets from a classifier and a held-out conformalization set (MAPIE's class)}
 \description{Prediction sets from a classifier and a held-out conformalization set (MAPIE's class). The estimator SplitConformalClassifier of the mojolearn core.}
 \usage{
-split_conformal_classifier(estimator = NULL, confidence_level = 0.9, conformity_score = "lac", prefit = TRUE, n_jobs = NULL, verbose = 0, random_state = NULL, ..., k_reg = NULL, lambda_reg = 0.01, device = NULL)
+split_conformal_classifier(estimator = NULL, confidence_level = 0.9,
+    conformity_score = "lac", prefit = TRUE, n_jobs = NULL, verbose = 0,
+    random_state = NULL, ..., k_reg = NULL, lambda_reg = 0.01, device = NULL)
 }
 \arguments{
 \item{estimator}{The classifier. None uses LogisticRegression(). Its classes_ must be numeric. With prefit=True it must already be fitted (default NULL).}
@@ -20,3 +22,9 @@ split_conformal_classifier(estimator = NULL, confidence_level = 0.9, conformity_
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- split_conformal_classifier()
+  print(model)
+}
+}

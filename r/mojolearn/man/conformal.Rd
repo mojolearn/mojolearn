@@ -19,3 +19,6 @@
 \item adaptive_conformal_interval(y_true, y_pred, ..., confidence_level = 0.9, gamma = 0.005, window = NULL, device = NULL): Adaptive conformal inference (ACI) for a time series of predictions.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(conformal)
+}

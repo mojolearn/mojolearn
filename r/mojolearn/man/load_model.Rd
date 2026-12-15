@@ -12,3 +12,11 @@ load_model(file, estimator, device = NULL)
 \item{device}{NULL (the loaded library's own column), "gpu" or "cpu".}
 }
 \value{the fitted model.}
+\examples{
+if (mojolearn_available()) {
+  X <- matrix(c(0, 0, 0, 1, 1, 0, 10, 10, 10, 11, 11, 10), ncol = 2, byrow = TRUE)
+  model <- fit(k_means(n_clusters = 2, random_state = 0), X)
+  again <- load_model(save_model(model), "KMeans")
+  predict(again, X)
+}
+}

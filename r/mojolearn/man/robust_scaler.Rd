@@ -4,7 +4,9 @@
 \title{Scale features by the median and the interquantile range}
 \description{Scale features by the median and the interquantile range. The estimator RobustScaler of the mojolearn core.}
 \usage{
-robust_scaler(..., with_centering = TRUE, with_scaling = TRUE, quantile_range = c(25.0, 75.0), copy = TRUE, unit_variance = FALSE, numeric_mode = NULL, device = NULL)
+robust_scaler(..., with_centering = TRUE, with_scaling = TRUE,
+    quantile_range = c(25.0, 75.0), copy = TRUE, unit_variance = FALSE,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{with_centering}{Subtract the median before scaling (default TRUE).}
@@ -17,3 +19,9 @@ robust_scaler(..., with_centering = TRUE, with_scaling = TRUE, quantile_range = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- robust_scaler()
+  print(model)
+}
+}

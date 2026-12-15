@@ -4,7 +4,8 @@
 \title{Partial least squares regression}
 \description{Partial least squares regression. The estimator PLSRegression of the mojolearn core.}
 \usage{
-pls_regression(n_components = 2, ..., scale = TRUE, max_iter = 500, tol = 1e-06, copy = TRUE, numeric_mode = NULL, device = NULL)
+pls_regression(n_components = 2, ..., scale = TRUE, max_iter = 500, tol = 1e-06,
+    copy = TRUE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Number of components to keep, between 1 and `n_features` (default 2).}
@@ -17,3 +18,9 @@ pls_regression(n_components = 2, ..., scale = TRUE, max_iter = 500, tol = 1e-06,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- pls_regression()
+  print(model)
+}
+}

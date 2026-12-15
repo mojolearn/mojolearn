@@ -4,7 +4,9 @@
 \title{Non-negative matrix factorization ``X ~ W @ H``}
 \description{Non-negative matrix factorization ``X ~ W @ H``. The estimator NMF of the mojolearn core.}
 \usage{
-nmf(n_components = "auto", ..., init = NULL, solver = "cd", beta_loss = "frobenius", tol = 0.0001, max_iter = 200, random_state = NULL, alpha_W = 0.0, alpha_H = "same", l1_ratio = 0.0, verbose = 0, shuffle = FALSE, numeric_mode = NULL, device = NULL)
+nmf(n_components = "auto", ..., init = NULL, solver = "cd", beta_loss = "frobenius",
+    tol = 0.0001, max_iter = 200, random_state = NULL, alpha_W = 0.0, alpha_H = "same",
+    l1_ratio = 0.0, verbose = 0, shuffle = FALSE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`) (default "auto").}
@@ -24,3 +26,9 @@ nmf(n_components = "auto", ..., init = NULL, solver = "cd", beta_loss = "frobeni
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- nmf()
+  print(model)
+}
+}

@@ -23,3 +23,11 @@
 \item{...}{predict and transform: the method's keywords, by name; coef and print: not used.}
 }
 \value{predict: a vector (labels as a factor whose levels are the sorted classes when the fit took text or factor labels, TRUE / FALSE for logical labels, numbers for numeric labels) or a matrix; transform: a matrix; coef: a named vector or a matrix; print: the model, invisibly.}
+\examples{
+if (mojolearn_available()) {
+  X <- matrix(c(0, 0, 0, 1, 1, 0, 10, 10, 10, 11, 11, 10), ncol = 2, byrow = TRUE)
+  model <- fit(k_means(n_clusters = 2, random_state = 0), X)
+  print(model)
+  predict(model, X)
+}
+}

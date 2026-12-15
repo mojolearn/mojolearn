@@ -4,7 +4,9 @@
 \title{Map each feature to a uniform or normal distribution through its quantiles}
 \description{Map each feature to a uniform or normal distribution through its quantiles. The estimator QuantileTransformer of the mojolearn core.}
 \usage{
-quantile_transformer(..., n_quantiles = 1000, output_distribution = "uniform", ignore_implicit_zeros = FALSE, subsample = 10000, random_state = NULL, copy = TRUE, device = NULL)
+quantile_transformer(..., n_quantiles = 1000, output_distribution = "uniform",
+    ignore_implicit_zeros = FALSE, subsample = 10000, random_state = NULL, copy = TRUE,
+    device = NULL)
 }
 \arguments{
 \item{n_quantiles}{Number of quantiles; capped at the number of rows used in fit (default 1000).}
@@ -17,3 +19,9 @@ quantile_transformer(..., n_quantiles = 1000, output_distribution = "uniform", i
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- quantile_transformer()
+  print(model)
+}
+}

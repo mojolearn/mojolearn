@@ -4,7 +4,10 @@
 \title{Neighbourhood enrichment of cluster pairs on a spatial graph (Squidpy's gr.nhood_enrichment): z-scores against label permutations and the edge counts}
 \description{Neighbourhood enrichment of cluster pairs on a spatial graph (Squidpy's gr.nhood_enrichment): z-scores against label permutations and the edge counts.}
 \usage{
-nhood_enrichment(clusters, connectivities, ..., libraries = NULL, n_perms = 1000, numba_parallel = FALSE, seed = NULL, n_jobs = NULL, backend = "loky", show_progress_bar = TRUE, normalization = "none", min_cell_count = 0, handle_nan = "keep", numeric_mode = NULL, device = NULL)
+nhood_enrichment(clusters, connectivities, ..., libraries = NULL, n_perms = 1000,
+    numba_parallel = FALSE, seed = NULL, n_jobs = NULL, backend = "loky",
+    show_progress_bar = TRUE, normalization = "none", min_cell_count = 0,
+    handle_nan = "keep", numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{clusters}{an array (labels/text).}
@@ -24,3 +27,6 @@ nhood_enrichment(clusters, connectivities, ..., libraries = NULL, n_perms = 1000
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(nhood_enrichment))
+}

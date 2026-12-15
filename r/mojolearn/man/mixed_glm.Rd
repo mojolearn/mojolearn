@@ -4,7 +4,8 @@
 \title{Generalized linear mixed model for binary and count data, fitted by the Laplace approximation}
 \description{Generalized linear mixed model for binary and count data, fitted by the Laplace approximation. The estimator MixedGLM of the mojolearn core.}
 \usage{
-mixed_glm(endog, exog, groups, exog_re = NULL, family = NULL, missing = "none", ..., device = NULL)
+mixed_glm(endog, exog, groups, exog_re = NULL, family = NULL, missing = "none", ...,
+    device = NULL)
 }
 \arguments{
 \item{endog}{The response: 0 and 1 for the binomial family, non-negative integers for the Poisson family (required).}
@@ -17,3 +18,6 @@ mixed_glm(endog, exog, groups, exog_re = NULL, family = NULL, missing = "none", 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(mixed_glm))
+}

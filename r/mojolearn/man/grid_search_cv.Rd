@@ -4,7 +4,9 @@
 \title{Exhaustive search over a parameter grid by cross-validation}
 \description{Exhaustive search over a parameter grid by cross-validation. The estimator GridSearchCV of the mojolearn core.}
 \usage{
-grid_search_cv(estimator, param_grid, ..., scoring = NULL, n_jobs = NULL, refit = TRUE, cv = NULL, verbose = 0, pre_dispatch = "2*n_jobs", error_score = NaN, return_train_score = FALSE, device = NULL)
+grid_search_cv(estimator, param_grid, ..., scoring = NULL, n_jobs = NULL, refit = TRUE,
+    cv = NULL, verbose = 0, pre_dispatch = "2*n_jobs", error_score = NaN,
+    return_train_score = FALSE, device = NULL)
 }
 \arguments{
 \item{estimator}{The estimator whose parameters are searched: a state made by name (its handle). Each candidate is a clone of it with the candidate's parameters (required).}
@@ -21,3 +23,6 @@ grid_search_cv(estimator, param_grid, ..., scoring = NULL, n_jobs = NULL, refit 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(grid_search_cv))
+}

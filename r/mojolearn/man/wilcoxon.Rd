@@ -4,7 +4,9 @@
 \title{Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64}
 \description{Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.}
 \usage{
-wilcoxon(x, y = NULL, zero_method = "wilcox", correction = FALSE, alternative = "two-sided", method = "auto", ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL)
+wilcoxon(x, y = NULL, zero_method = "wilcox", correction = FALSE,
+    alternative = "two-sided", method = "auto", ..., axis = 0, nan_policy = "propagate",
+    keepdims = FALSE, device = NULL)
 }
 \arguments{
 \item{x}{an array (F32).}
@@ -20,3 +22,6 @@ wilcoxon(x, y = NULL, zero_method = "wilcox", correction = FALSE, alternative = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(wilcoxon))
+}

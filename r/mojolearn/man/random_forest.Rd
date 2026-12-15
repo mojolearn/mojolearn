@@ -11,3 +11,6 @@ random_forest(type = c("classifier", "regressor"), ...)
 \item{...}{the chosen estimator's arguments.}
 }
 \value{an unfitted model.}
+\examples{
+print(args(random_forest))
+}

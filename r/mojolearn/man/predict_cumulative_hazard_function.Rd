@@ -6,7 +6,8 @@
 \description{The fitted model's predict_cumulative_hazard_function (the Python method predict_cumulative_hazard_function): the core runs the operation and gives its output.}
 \usage{
 predict_cumulative_hazard_function(.model, ...)
-\method{predict_cumulative_hazard_function}{mojolearn_model}(.model, X = NULL, y = NULL, ...)
+\method{predict_cumulative_hazard_function}{mojolearn_model}(.model, X = NULL, y = NULL,
+    ...)
 }
 \arguments{
 \item{.model}{a fitted model (an estimator with no fit: the unfitted one).}
@@ -15,3 +16,6 @@ predict_cumulative_hazard_function(.model, ...)
 \item{...}{the method's keywords, by name.}
 }
 \value{a vector, a matrix or one number, as the method's output; several outputs as a named list.}
+\examples{
+print(args(predict_cumulative_hazard_function))
+}

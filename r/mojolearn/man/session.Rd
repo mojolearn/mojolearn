@@ -12,3 +12,9 @@ session(record = FALSE, numeric_mode = NULL, device = NULL)
 \item{device}{Where the session runs: None on this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- session()
+  print(model)
+}
+}

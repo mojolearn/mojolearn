@@ -4,7 +4,9 @@
 \title{Cross-conformal prediction intervals (CV+, jackknife+, minmax, base) over a regressor (MAPIE's class)}
 \description{Cross-conformal prediction intervals (CV+, jackknife+, minmax, base) over a regressor (MAPIE's class). The estimator CrossConformalRegressor of the mojolearn core.}
 \usage{
-cross_conformal_regressor(estimator = NULL, confidence_level = 0.9, conformity_score = "absolute", method = "plus", cv = 5, n_jobs = NULL, verbose = 0, random_state = NULL, ..., device = NULL)
+cross_conformal_regressor(estimator = NULL, confidence_level = 0.9,
+    conformity_score = "absolute", method = "plus", cv = 5, n_jobs = NULL, verbose = 0,
+    random_state = NULL, ..., device = NULL)
 }
 \arguments{
 \item{estimator}{The regressor. None uses LinearRegression() (default NULL).}
@@ -19,3 +21,9 @@ cross_conformal_regressor(estimator = NULL, confidence_level = 0.9, conformity_s
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- cross_conformal_regressor()
+  print(model)
+}
+}

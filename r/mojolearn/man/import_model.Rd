@@ -14,3 +14,6 @@ import_model(source, ..., shapes = NULL, numeric_mode = NULL, device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(import_model))
+}

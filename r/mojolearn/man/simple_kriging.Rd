@@ -4,7 +4,11 @@
 \title{Simple kriging in two dimensions: kriging with a known mean, with PyKrige's OrdinaryKriging interface}
 \description{Simple kriging in two dimensions: kriging with a known mean, with PyKrige's OrdinaryKriging interface. The estimator SimpleKriging of the mojolearn core.}
 \usage{
-simple_kriging(x, y, z, mean = 0.0, variogram_model = "spherical", variogram_parameters = NULL, variogram_function = NULL, nlags = 6, weight = FALSE, anisotropy_scaling = 1.0, anisotropy_angle = 0.0, verbose = FALSE, enable_plotting = FALSE, enable_statistics = FALSE, coordinates_type = "euclidean", exact_values = TRUE, pseudo_inv = FALSE, pseudo_inv_type = "pinv", ..., device = NULL)
+simple_kriging(x, y, z, mean = 0.0, variogram_model = "spherical",
+    variogram_parameters = NULL, variogram_function = NULL, nlags = 6, weight = FALSE,
+    anisotropy_scaling = 1.0, anisotropy_angle = 0.0, verbose = FALSE,
+    enable_plotting = FALSE, enable_statistics = FALSE, coordinates_type = "euclidean",
+    exact_values = TRUE, pseudo_inv = FALSE, pseudo_inv_type = "pinv", ..., device = NULL)
 }
 \arguments{
 \item{x}{x coordinates of the data (required).}
@@ -29,3 +33,6 @@ simple_kriging(x, y, z, mean = 0.0, variogram_model = "spherical", variogram_par
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(simple_kriging))
+}

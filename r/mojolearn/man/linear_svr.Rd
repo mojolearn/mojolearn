@@ -4,7 +4,10 @@
 \title{Linear support vector regression}
 \description{Linear support vector regression. The estimator LinearSVR of the mojolearn core.}
 \usage{
-linear_svr(..., epsilon = 0.0, penalty = "l1", loss = "epsilon_insensitive", C = 1.0, fit_intercept = TRUE, penalized_intercept = FALSE, tol = 0.0001, max_iter = 1000, linesearch_max_iter = 100, lbfgs_memory = 5, verbose = 0, random_state = NULL, numeric_mode = NULL)
+linear_svr(..., epsilon = 0.0, penalty = "l1", loss = "epsilon_insensitive", C = 1.0,
+    fit_intercept = TRUE, penalized_intercept = FALSE, tol = 0.0001, max_iter = 1000,
+    linesearch_max_iter = 100, lbfgs_memory = 5, verbose = 0, random_state = NULL,
+    numeric_mode = NULL)
 }
 \arguments{
 \item{epsilon}{Width of the insensitive zone, finite and >= 0 (default 0.0).}
@@ -23,3 +26,9 @@ linear_svr(..., epsilon = 0.0, penalty = "l1", loss = "epsilon_insensitive", C =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- linear_svr()
+  print(model)
+}
+}

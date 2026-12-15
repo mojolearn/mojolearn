@@ -4,7 +4,9 @@
 \title{2-D average pooling layer, as PyTorch's nn.AvgPool2d}
 \description{2-D average pooling layer, as PyTorch's nn.AvgPool2d. The estimator AvgPool2d of the mojolearn core.}
 \usage{
-avg_pool2d(kernel_size, stride = NULL, padding = 0, ceil_mode = FALSE, count_include_pad = TRUE, divisor_override = NULL, input_shape = NULL, numeric_mode = NULL, device = NULL)
+avg_pool2d(kernel_size, stride = NULL, padding = 0, ceil_mode = FALSE,
+    count_include_pad = TRUE, divisor_override = NULL, input_shape = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{kernel_size}{The window (required).}
@@ -18,3 +20,6 @@ avg_pool2d(kernel_size, stride = NULL, padding = 0, ceil_mode = FALSE, count_inc
 \item{device}{Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(avg_pool2d))
+}

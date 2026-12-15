@@ -4,7 +4,8 @@
 \title{Wavelet packet decomposition tree, as pywt.WaveletPacket}
 \description{Wavelet packet decomposition tree, as pywt.WaveletPacket. The estimator WaveletPacket of the mojolearn core.}
 \usage{
-wavelet_packet(data, wavelet, mode = "symmetric", maxlevel = NULL, axis = -1, ..., device = NULL)
+wavelet_packet(data, wavelet, mode = "symmetric", maxlevel = NULL, axis = -1, ...,
+    device = NULL)
 }
 \arguments{
 \item{data}{the data the model is made from: a matrix, or a vector for one signal.}
@@ -16,3 +17,6 @@ wavelet_packet(data, wavelet, mode = "symmetric", maxlevel = NULL, axis = -1, ..
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{the model, made from data.}
+\examples{
+print(args(wavelet_packet))
+}

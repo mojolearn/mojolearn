@@ -4,7 +4,8 @@
 \title{One-tree, depth-two RMSE model over a combination of categorical source columns}
 \description{One-tree, depth-two RMSE model over a combination of categorical source columns. The estimator ExperimentalTwoLevelFeatureFreq of the mojolearn core. X may be a data frame with character and factor columns: those named by cat_features are read as categories (a factor by its codes and levels, NA the missing category); the fitted model keeps its categories.}
 \usage{
-experimental_two_level_feature_freq(sources, learning_rate = 0.03, l2_leaf_reg = 3.0, random_state = 0, ..., numeric_mode = NULL, device = NULL)
+experimental_two_level_feature_freq(sources, learning_rate = 0.03, l2_leaf_reg = 3.0,
+    random_state = 0, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{sources}{At least two distinct column indices holding dense category codes 0..k-1 (required).}
@@ -16,3 +17,6 @@ experimental_two_level_feature_freq(sources, learning_rate = 0.03, l2_leaf_reg =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(experimental_two_level_feature_freq))
+}

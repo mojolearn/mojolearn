@@ -4,7 +4,8 @@
 \title{Change-point detection by PELT (Killick et al. 2012), as ruptures.Pelt}
 \description{Change-point detection by PELT (Killick et al. 2012), as ruptures.Pelt. The estimator Pelt of the mojolearn core.}
 \usage{
-pelt(model = "l2", custom_cost = NULL, min_size = 2, jump = 5, params = NULL, ..., device = NULL)
+pelt(model = "l2", custom_cost = NULL, min_size = 2, jump = 5, params = NULL, ...,
+    device = NULL)
 }
 \arguments{
 \item{model}{The segment cost: 'l2', the sum of squared deviations from the segment's mean (default "l2").}
@@ -16,3 +17,9 @@ pelt(model = "l2", custom_cost = NULL, min_size = 2, jump = 5, params = NULL, ..
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- pelt()
+  print(model)
+}
+}

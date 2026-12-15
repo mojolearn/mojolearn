@@ -4,7 +4,8 @@
 \title{Ledoit-Wolf shrinkage covariance estimator}
 \description{Ledoit-Wolf shrinkage covariance estimator. The estimator LedoitWolf of the mojolearn core.}
 \usage{
-ledoit_wolf(..., store_precision = TRUE, assume_centered = FALSE, block_size = 1000, numeric_mode = NULL, device = NULL)
+ledoit_wolf(..., store_precision = TRUE, assume_centered = FALSE, block_size = 1000,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{store_precision}{Whether `precision_` is published (default TRUE).}
@@ -15,3 +16,9 @@ ledoit_wolf(..., store_precision = TRUE, assume_centered = FALSE, block_size = 1
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- ledoit_wolf()
+  print(model)
+}
+}

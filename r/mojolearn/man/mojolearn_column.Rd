@@ -7,3 +7,8 @@
 mojolearn_column()
 }
 \value{a list: device ("cpu" or "gpu"), vendor ("cpu", "metal", "cuda" or "hip") and numeric_mode ("identical" or "fast").}
+\examples{
+if (mojolearn_available()) {
+  mojolearn_column()
+}
+}

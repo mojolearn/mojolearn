@@ -15,3 +15,6 @@
 \item fit_feature_freq(estimator, X, y, ..., devices = c(0.0), sample_weight = NULL): Fit an ExperimentalTwoLevelFeatureFreq model with its histograms spread across the GPUs; the fitted model equals a one-GPU fit.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(parallel_ensemble)
+}

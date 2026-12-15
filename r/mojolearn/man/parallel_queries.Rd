@@ -13,3 +13,6 @@ parallel_queries(estimator, ..., devices = c(0.0), rows_per_shard = 128)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(parallel_queries))
+}

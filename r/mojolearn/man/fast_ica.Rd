@@ -4,7 +4,9 @@
 \title{Independent component analysis with the FastICA algorithm}
 \description{Independent component analysis with the FastICA algorithm. The estimator FastICA of the mojolearn core.}
 \usage{
-fast_ica(n_components = NULL, ..., algorithm = "parallel", whiten = "unit-variance", fun = "logcosh", fun_args = NULL, max_iter = 200, tol = 0.0001, w_init = NULL, whiten_solver = "svd", random_state = NULL, numeric_mode = NULL, device = NULL)
+fast_ica(n_components = NULL, ..., algorithm = "parallel", whiten = "unit-variance",
+    fun = "logcosh", fun_args = NULL, max_iter = 200, tol = 0.0001, w_init = NULL,
+    whiten_solver = "svd", random_state = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Number of components; None uses min(n_samples, n_features) (default NULL).}
@@ -22,3 +24,9 @@ fast_ica(n_components = NULL, ..., algorithm = "parallel", whiten = "unit-varian
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- fast_ica()
+  print(model)
+}
+}

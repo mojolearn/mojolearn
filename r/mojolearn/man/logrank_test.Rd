@@ -4,7 +4,9 @@
 \title{Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test)}
 \description{Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test).}
 \usage{
-logrank_test(durations_A, durations_B, event_observed_A = NULL, event_observed_B = NULL, t_0 = -1, weights_A = NULL, weights_B = NULL, weightings = NULL, p = NULL, q = NULL, ..., device = NULL)
+logrank_test(durations_A, durations_B, event_observed_A = NULL, event_observed_B = NULL,
+    t_0 = -1, weights_A = NULL, weights_B = NULL, weightings = NULL, p = NULL, q = NULL,
+    ..., device = NULL)
 }
 \arguments{
 \item{durations_A}{an array (F64).}
@@ -21,3 +23,6 @@ logrank_test(durations_A, durations_B, event_observed_A = NULL, event_observed_B
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(logrank_test))
+}

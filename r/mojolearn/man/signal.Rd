@@ -46,3 +46,6 @@
 \item multitaper_ftest(x, sfreq, fmin = 0.0, fmax = Inf, bandwidth = NULL, low_bias = TRUE, remove_dc = TRUE, ..., device = NULL): Thomson's harmonic F-test for line components (sinusoids in coloured noise) from the multitaper spectra, with psd_array_multitaper's tapers and frequency range: at each frequency the F statistic (2 and 2K-2 degrees of freedom; large values mark a line) and the line's complex amplitude as (real, imaginary). Example: fstat, amp, freqs = multitaper_ftest(x, 1000.0, bandwidth=4.0).
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(signal)
+}

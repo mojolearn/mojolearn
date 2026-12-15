@@ -11,7 +11,9 @@ resolver = "2"
 [workspace.package]
 # the package version of every Mojolearn package (the manifest's "package_version", which
 # python_capi/mojolearn_capi/_generated_constants.py carries as __version__; the old bindings/mojolearn/_version.py
-# is deleted; r/mojolearn/DESCRIPTION, julia Project.toml and cpp CMakeLists.txt carry the same)
+# is deleted; r/mojolearn/DESCRIPTION, julia Project.toml and cpp CMakeLists.txt carry the same), in Cargo's semver
+# form: a pre-release 0.9.2rc1 is 0.9.2-rc.1 here and in mojolearn's `=` dependency on mojolearn-sys
+# (tools/ops/check_versions.py --write sets both). crates.io keeps a published version for ever: docs/release/RUST.md
 version = "0.9.1"
 edition = "2021"
 # c"..." literals (1.77) in the generated code; the newest std API used besides is OnceLock / Option::is_some_and

@@ -4,7 +4,8 @@
 \title{GARCH(p, o, q) conditional volatility model with normal or Student's t errors}
 \description{GARCH(p, o, q) conditional volatility model with normal or Student's t errors. The estimator GARCH of the mojolearn core.}
 \usage{
-garch(p = 1, o = 0, q = 1, mean = "Constant", dist = "normal", power = 2.0, numeric_mode = NULL, device = NULL)
+garch(p = 1, o = 0, q = 1, mean = "Constant", dist = "normal", power = 2.0,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{p}{Order of the lagged squared innovations (ARCH terms) (default 1).}
@@ -17,3 +18,9 @@ garch(p = 1, o = 0, q = 1, mean = "Constant", dist = "normal", power = 2.0, nume
 \item{device}{Where the model is fitted and forecasts. None uses this installation's device, ``"cpu"`` runs on the CPU and ``"gpu"`` requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- garch()
+  print(model)
+}
+}

@@ -4,7 +4,8 @@
 \title{A causal language model (transformer, Mamba-1 or Mamba-2 layers) built from a ModelPlan and its weights, or loaded from a Hugging Face checkpoint directory: forward, step, decode states, generate, streams}
 \description{A causal language model (transformer, Mamba-1 or Mamba-2 layers) built from a ModelPlan and its weights, or loaded from a Hugging Face checkpoint directory: forward, step, decode states, generate, streams. The estimator CausalLM of the mojolearn core.}
 \usage{
-causal_lm(plan, weights, ..., weight_format = "float32", max_positions = NULL, device = NULL, numeric_profile = NULL)
+causal_lm(plan, weights, ..., weight_format = "float32", max_positions = NULL,
+    device = NULL, numeric_profile = NULL)
 }
 \arguments{
 \item{plan}{What the model assembles from (models.plan_for's answer as a ModelPlan, or one built from its fields) (required).}
@@ -16,3 +17,6 @@ causal_lm(plan, weights, ..., weight_format = "float32", max_positions = NULL, d
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(causal_lm))
+}

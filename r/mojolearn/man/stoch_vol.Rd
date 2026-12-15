@@ -12,3 +12,9 @@ stoch_vol(mu = -1.02, rho = 0.9702, sigma = 0.178)
 \item{sigma}{The scale of the log-variance's noise (default 0.178).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- stoch_vol()
+  print(model)
+}
+}

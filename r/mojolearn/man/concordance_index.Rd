@@ -4,7 +4,8 @@
 \title{Harrell's concordance index (lifelines' utils.concordance_index): the scores are predicted survival times}
 \description{Harrell's concordance index (lifelines' utils.concordance_index): the scores are predicted survival times.}
 \usage{
-concordance_index(event_times, predicted_scores, event_observed = NULL, ..., device = NULL)
+concordance_index(event_times, predicted_scores, event_observed = NULL, ...,
+    device = NULL)
 }
 \arguments{
 \item{event_times}{an array (F64).}
@@ -14,3 +15,6 @@ concordance_index(event_times, predicted_scores, event_observed = NULL, ..., dev
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(concordance_index))
+}

@@ -4,7 +4,9 @@
 \title{Linear discriminant analysis classifier and supervised dimensionality reduction}
 \description{Linear discriminant analysis classifier and supervised dimensionality reduction. The estimator LinearDiscriminantAnalysis of the mojolearn core.}
 \usage{
-linear_discriminant_analysis(solver = "svd", shrinkage = NULL, priors = NULL, n_components = NULL, store_covariance = FALSE, tol = 0.0001, covariance_estimator = NULL, device = NULL)
+linear_discriminant_analysis(solver = "svd", shrinkage = NULL, priors = NULL,
+    n_components = NULL, store_covariance = FALSE, tol = 0.0001,
+    covariance_estimator = NULL, device = NULL)
 }
 \arguments{
 \item{solver}{'svd' needs no covariance matrix; 'lsqr' solves with the pooled class covariance and has no transform; 'eigen' solves the generalized eigenproblem between the between-class and within-class scatter (default "svd").}
@@ -17,3 +19,9 @@ linear_discriminant_analysis(solver = "svd", shrinkage = NULL, priors = NULL, n_
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- linear_discriminant_analysis()
+  print(model)
+}
+}

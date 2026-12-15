@@ -10,3 +10,6 @@ warmup_cosine_lr_from_config(cfg)
 \item{cfg}{A dict as config() returns it (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(warmup_cosine_lr_from_config))
+}

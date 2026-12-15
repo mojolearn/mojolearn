@@ -4,7 +4,11 @@
 \title{A small convolutional image classifier with the scikit-learn interface}
 \description{A small convolutional image classifier with the scikit-learn interface. The estimator CNNClassifier of the mojolearn core.}
 \usage{
-cnn_classifier(input_shape, conv_channels = c(8.0), kernel_size = 3, pool_size = 2, learning_rate = 0.01, momentum = 0.9, weight_decay = 0.0, batch_size = 32, max_iter = 10, shuffle = TRUE, random_state = 0, numeric_mode = NULL, optimizer = "sgd", dampening = 0.0, nesterov = FALSE, betas = c(0.9, 0.999), eps = 1e-08, device = NULL)
+cnn_classifier(input_shape, conv_channels = c(8.0), kernel_size = 3, pool_size = 2,
+    learning_rate = 0.01, momentum = 0.9, weight_decay = 0.0, batch_size = 32,
+    max_iter = 10, shuffle = TRUE, random_state = 0, numeric_mode = NULL,
+    optimizer = "sgd", dampening = 0.0, nesterov = FALSE, betas = c(0.9, 0.999),
+    eps = 1e-08, device = NULL)
 }
 \arguments{
 \item{input_shape}{``(C, H, W)`` of each image (required).}
@@ -27,3 +31,6 @@ cnn_classifier(input_shape, conv_channels = c(8.0), kernel_size = 3, pool_size =
 \item{device}{None runs on this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(cnn_classifier))
+}

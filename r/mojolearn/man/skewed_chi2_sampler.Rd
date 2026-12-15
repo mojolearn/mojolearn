@@ -4,7 +4,8 @@
 \title{Approximate feature map for the skewed chi-squared kernel}
 \description{Approximate feature map for the skewed chi-squared kernel. The estimator SkewedChi2Sampler of the mojolearn core.}
 \usage{
-skewed_chi2_sampler(..., skewedness = 1.0, n_components = 100, random_state = NULL, numeric_mode = NULL, device = NULL)
+skewed_chi2_sampler(..., skewedness = 1.0, n_components = 100, random_state = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{skewedness}{The kernel's skewedness parameter (default 1.0).}
@@ -15,3 +16,9 @@ skewed_chi2_sampler(..., skewedness = 1.0, n_components = 100, random_state = NU
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- skewed_chi2_sampler()
+  print(model)
+}
+}

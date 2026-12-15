@@ -4,7 +4,10 @@
 \title{Harmony batch integration of a cell embedding}
 \description{Harmony batch integration of a cell embedding. The estimator Harmony of the mojolearn core.}
 \usage{
-harmony(n_clusters = NULL, ..., theta = 2.0, sigma = 0.1, lamb = NULL, alpha = 0.2, tau = 0.0, block_size = 0.05, max_iter_harmony = 10, max_iter_kmeans = 4, epsilon_cluster = 0.001, epsilon_harmony = 0.01, reference_values = NULL, random_state = 0, numeric_mode = NULL, device = NULL)
+harmony(n_clusters = NULL, ..., theta = 2.0, sigma = 0.1, lamb = NULL, alpha = 0.2,
+    tau = 0.0, block_size = 0.05, max_iter_harmony = 10, max_iter_kmeans = 4,
+    epsilon_cluster = 0.001, epsilon_harmony = 0.01, reference_values = NULL,
+    random_state = 0, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_clusters}{Number of soft clusters; None uses min(round(n_samples / 30), 100), at least 1 (default NULL).}
@@ -25,3 +28,9 @@ harmony(n_clusters = NULL, ..., theta = 2.0, sigma = 0.1, lamb = NULL, alpha = 0
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- harmony()
+  print(model)
+}
+}

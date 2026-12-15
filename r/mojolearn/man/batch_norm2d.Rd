@@ -4,7 +4,8 @@
 \title{Batch normalization layer, as PyTorch's nn.BatchNorm2d}
 \description{Batch normalization layer, as PyTorch's nn.BatchNorm2d. The estimator BatchNorm2d of the mojolearn core.}
 \usage{
-batch_norm2d(num_features, eps = 1e-05, momentum = 0.1, affine = TRUE, track_running_stats = TRUE, input_shape = NULL, numeric_mode = NULL, device = NULL)
+batch_norm2d(num_features, eps = 1e-05, momentum = 0.1, affine = TRUE,
+    track_running_stats = TRUE, input_shape = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{num_features}{Channels (required).}
@@ -17,3 +18,6 @@ batch_norm2d(num_features, eps = 1e-05, momentum = 0.1, affine = TRUE, track_run
 \item{device}{Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(batch_norm2d))
+}

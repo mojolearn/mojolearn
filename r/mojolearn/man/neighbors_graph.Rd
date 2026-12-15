@@ -4,7 +4,9 @@
 \title{The k-nearest-neighbor distances and the UMAP connectivities of every row in one call (Scanpy's pp.neighbors graphs)}
 \description{The k-nearest-neighbor distances and the UMAP connectivities of every row in one call (Scanpy's pp.neighbors graphs).}
 \usage{
-neighbors_graph(X, n_neighbors = 15, ..., method = "exact", n_lists = NULL, n_probes = NULL, random_state = 0, set_op_mix_ratio = 1.0, local_connectivity = 1.0, numeric_mode = NULL, device = NULL)
+neighbors_graph(X, n_neighbors = 15, ..., method = "exact", n_lists = NULL,
+    n_probes = NULL, random_state = 0, set_op_mix_ratio = 1.0, local_connectivity = 1.0,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{X}{an array (F32).}
@@ -20,3 +22,6 @@ neighbors_graph(X, n_neighbors = 15, ..., method = "exact", n_lists = NULL, n_pr
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(neighbors_graph))
+}

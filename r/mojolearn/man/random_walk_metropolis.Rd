@@ -11,3 +11,6 @@ random_walk_metropolis(model, scale = 1.0)
 \item{scale}{The proposal's standard deviation. Warmup does not tune it (default 1.0).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(random_walk_metropolis))
+}

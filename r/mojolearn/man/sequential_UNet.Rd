@@ -4,7 +4,9 @@
 \title{Build a U-Net segmentation model (Ronneberger, Fischer and Brox, 2015) as a Sequential}
 \description{Build a U-Net segmentation model (Ronneberger, Fischer and Brox, 2015) as a Sequential. The estimator UNet of the mojolearn core.}
 \usage{
-sequential_UNet(in_channels, out_channels, size, ..., depth = 4, base_channels = 64, upsampling = "transposed", norm = "batch", num_groups = 8, numeric_mode = NULL, device = NULL)
+sequential_UNet(in_channels, out_channels, size, ..., depth = 4, base_channels = 64,
+    upsampling = "transposed", norm = "batch", num_groups = 8, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{in_channels}{Channels of each input image (required).}
@@ -20,3 +22,6 @@ sequential_UNet(in_channels, out_channels, size, ..., depth = 4, base_channels =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(sequential_UNet))
+}

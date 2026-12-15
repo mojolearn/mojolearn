@@ -7,3 +7,6 @@
 mojolearn_version()
 }
 \value{one string, "x.y.z".}
+\examples{
+mojolearn_version()
+}

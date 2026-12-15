@@ -4,7 +4,9 @@
 \title{Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step}
 \description{Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The estimator Coordinator of the mojolearn core.}
 \usage{
-coordinator(..., port, workers, logical_shards, steps, host = "0.0.0.0", on_step = NULL, timeout = 3600.0, accept_timeout = 3600.0, max_gradient_bytes = 2147483648, chained = FALSE, log_path = NULL)
+coordinator(..., port, workers, logical_shards, steps, host = "0.0.0.0", on_step = NULL,
+    timeout = 3600.0, accept_timeout = 3600.0, max_gradient_bytes = 2147483648,
+    chained = FALSE, log_path = NULL)
 }
 \arguments{
 \item{port}{The port to listen on (0: one the system chooses) (required).}
@@ -21,3 +23,6 @@ coordinator(..., port, workers, logical_shards, steps, host = "0.0.0.0", on_step
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(coordinator))
+}

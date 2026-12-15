@@ -4,7 +4,16 @@
 \title{scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI}
 \description{scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI. The estimator SCVI of the mojolearn core.}
 \usage{
-scvi(n_hidden = 128, n_latent = 10, n_layers = 1, dropout_rate = 0.1, dispersion = "gene", gene_likelihood = "zinb", latent_distribution = "normal", use_observed_lib_size = TRUE, encode_covariates = FALSE, deeply_inject_covariates = TRUE, use_batch_norm = "both", use_layer_norm = "none", max_epochs = NULL, batch_size = 128, train_size = NULL, validation_size = NULL, shuffle_set_split = TRUE, early_stopping = FALSE, early_stopping_patience = 45, early_stopping_min_delta = 0.0, check_val_every_n_epoch = NULL, lr = 0.001, weight_decay = 1e-06, eps = 0.01, n_epochs_kl_warmup = 400, n_steps_kl_warmup = NULL, max_kl_weight = 1.0, min_kl_weight = 0.0, warm_start = FALSE, random_state = 0, device = NULL)
+scvi(n_hidden = 128, n_latent = 10, n_layers = 1, dropout_rate = 0.1, dispersion = "gene",
+    gene_likelihood = "zinb", latent_distribution = "normal",
+    use_observed_lib_size = TRUE, encode_covariates = FALSE,
+    deeply_inject_covariates = TRUE, use_batch_norm = "both", use_layer_norm = "none",
+    max_epochs = NULL, batch_size = 128, train_size = NULL, validation_size = NULL,
+    shuffle_set_split = TRUE, early_stopping = FALSE, early_stopping_patience = 45,
+    early_stopping_min_delta = 0.0, check_val_every_n_epoch = NULL, lr = 0.001,
+    weight_decay = 1e-06, eps = 0.01, n_epochs_kl_warmup = 400, n_steps_kl_warmup = NULL,
+    max_kl_weight = 1.0, min_kl_weight = 0.0, warm_start = FALSE, random_state = 0,
+    device = NULL)
 }
 \arguments{
 \item{n_hidden}{Nodes in each hidden layer (default 128).}
@@ -40,3 +49,9 @@ scvi(n_hidden = 128, n_latent = 10, n_layers = 1, dropout_rate = 0.1, dispersion
 \item{device}{None runs on this library's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- scvi()
+  print(model)
+}
+}

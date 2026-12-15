@@ -4,7 +4,8 @@
 \title{Ordered-boosting RMSE regressor with an explicit row permutation}
 \description{Ordered-boosting RMSE regressor with an explicit row permutation. The estimator OrderedRMSE of the mojolearn core. X may be a data frame with character and factor columns: those named by cat_features are read as categories (a factor by its codes and levels, NA the missing category); the fitted model keeps its categories.}
 \usage{
-ordered_rmse(n_estimators = 100, max_depth = 6, learning_rate = 0.03, l2_leaf_reg = 3.0, border_count = 128, ..., numeric_mode = NULL, device = NULL)
+ordered_rmse(n_estimators = 100, max_depth = 6, learning_rate = 0.03, l2_leaf_reg = 3.0,
+    border_count = 128, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_estimators}{Number of trees (default 100).}
@@ -17,3 +18,9 @@ ordered_rmse(n_estimators = 100, max_depth = 6, learning_rate = 0.03, l2_leaf_re
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- ordered_rmse()
+  print(model)
+}
+}

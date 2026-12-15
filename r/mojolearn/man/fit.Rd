@@ -16,3 +16,10 @@ fit(.model, ...)
 \item{...}{the fit method's keywords, by name.}
 }
 \value{a new fitted model.}
+\examples{
+if (mojolearn_available()) {
+  X <- matrix(c(0, 0, 0, 1, 1, 0, 10, 10, 10, 11, 11, 10), ncol = 2, byrow = TRUE)
+  model <- fit(k_means(n_clusters = 2, random_state = 0), X)
+  predict(model, X)
+}
+}

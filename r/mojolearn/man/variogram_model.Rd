@@ -4,7 +4,8 @@
 \title{A variogram model, its least-squares fit to an empirical variogram and its evaluation}
 \description{A variogram model, its least-squares fit to an empirical variogram and its evaluation. The estimator VariogramModel of the mojolearn core.}
 \usage{
-variogram_model(model = "spherical", psill = 1.0, range = 1.0, nugget = 0.0, nu = 1.5, weight = FALSE, loss = "soft_l1", ..., device = NULL)
+variogram_model(model = "spherical", psill = 1.0, range = 1.0, nugget = 0.0, nu = 1.5,
+    weight = FALSE, loss = "soft_l1", ..., device = NULL)
 }
 \arguments{
 \item{model}{'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (default "spherical").}
@@ -18,3 +19,9 @@ variogram_model(model = "spherical", psill = 1.0, range = 1.0, nugget = 0.0, nu 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- variogram_model()
+  print(model)
+}
+}

@@ -4,7 +4,8 @@
 \title{Naive Bayes classifier for multinomial (count) features}
 \description{Naive Bayes classifier for multinomial (count) features. The estimator MultinomialNB of the mojolearn core.}
 \usage{
-multinomial_nb(..., alpha = 1.0, force_alpha = TRUE, fit_prior = TRUE, class_prior = NULL, device = NULL)
+multinomial_nb(..., alpha = 1.0, force_alpha = TRUE, fit_prior = TRUE, class_prior = NULL,
+    device = NULL)
 }
 \arguments{
 \item{alpha}{Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused (default 1.0).}
@@ -15,3 +16,9 @@ multinomial_nb(..., alpha = 1.0, force_alpha = TRUE, fit_prior = TRUE, class_pri
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- multinomial_nb()
+  print(model)
+}
+}

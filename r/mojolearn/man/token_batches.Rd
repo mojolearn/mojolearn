@@ -12,3 +12,6 @@ token_batches(tokens_dir, batch, length)
 \item{length}{Tokens per row (each row holds length + 1 ids) (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(token_batches))
+}

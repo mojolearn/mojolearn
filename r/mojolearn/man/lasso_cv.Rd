@@ -4,7 +4,10 @@
 \title{Lasso with the penalty chosen by cross-validation along a regularization path}
 \description{Lasso with the penalty chosen by cross-validation along a regularization path. The estimator LassoCV of the mojolearn core.}
 \usage{
-lasso_cv(..., eps = 0.001, n_alphas = "deprecated", alphas = 100, fit_intercept = TRUE, precompute = "auto", max_iter = 1000, tol = 0.0001, copy_X = TRUE, cv = NULL, verbose = FALSE, n_jobs = NULL, positive = FALSE, random_state = NULL, selection = "cyclic", numeric_mode = NULL, device = NULL)
+lasso_cv(..., eps = 0.001, n_alphas = "deprecated", alphas = 100, fit_intercept = TRUE,
+    precompute = "auto", max_iter = 1000, tol = 0.0001, copy_X = TRUE, cv = NULL,
+    verbose = FALSE, n_jobs = NULL, positive = FALSE, random_state = NULL,
+    selection = "cyclic", numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{eps}{The length of the path: alpha_min / alpha_max (default 0.001).}
@@ -26,3 +29,9 @@ lasso_cv(..., eps = 0.001, n_alphas = "deprecated", alphas = 100, fit_intercept 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- lasso_cv()
+  print(model)
+}
+}

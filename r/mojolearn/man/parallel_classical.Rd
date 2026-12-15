@@ -32,3 +32,6 @@
 \item device_plan_log(...): The placement record of the multi-GPU functions since the last call, then cleared: the device lists of the plans they ran under and the number of distinct devices that received work. A run spread over two GPUs reports two.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(parallel_classical)
+}

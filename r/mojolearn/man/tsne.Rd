@@ -4,7 +4,10 @@
 \title{t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions}
 \description{t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions. The estimator TSNE of the mojolearn core.}
 \usage{
-tsne(n_components = 2, perplexity = 30.0, early_exaggeration = 12.0, learning_rate = "auto", max_iter = 1000, init = "pca", random_state = 0, post_exaggeration_learning_rate_factor = 1.0, ..., verbose = 0, n_jobs = NULL, device = NULL, numeric_mode = NULL)
+tsne(n_components = 2, perplexity = 30.0, early_exaggeration = 12.0,
+    learning_rate = "auto", max_iter = 1000, init = "pca", random_state = 0,
+    post_exaggeration_learning_rate_factor = 1.0, ..., verbose = 0, n_jobs = NULL,
+    device = NULL, numeric_mode = NULL)
 }
 \arguments{
 \item{n_components}{Dimension of the embedded space (1 or 2) (default 2).}
@@ -22,3 +25,9 @@ tsne(n_components = 2, perplexity = 30.0, early_exaggeration = 12.0, learning_ra
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- tsne()
+  print(model)
+}
+}

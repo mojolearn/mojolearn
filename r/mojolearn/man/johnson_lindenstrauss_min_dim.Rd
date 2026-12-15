@@ -12,3 +12,6 @@ johnson_lindenstrauss_min_dim(n_samples, ..., eps = 0.1)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(johnson_lindenstrauss_min_dim))
+}

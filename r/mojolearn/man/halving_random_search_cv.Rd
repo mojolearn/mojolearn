@@ -4,7 +4,11 @@
 \title{Search over parameter lists by successive halving of randomly drawn candidates}
 \description{Search over parameter lists by successive halving of randomly drawn candidates. The estimator HalvingRandomSearchCV of the mojolearn core.}
 \usage{
-halving_random_search_cv(estimator, param_distributions, ..., n_candidates = "exhaust", factor = 3, resource = "n_samples", max_resources = "auto", min_resources = "smallest", aggressive_elimination = FALSE, cv = 5, scoring = NULL, refit = TRUE, error_score = NaN, return_train_score = TRUE, random_state = NULL, n_jobs = NULL, verbose = 0, device = NULL)
+halving_random_search_cv(estimator, param_distributions, ..., n_candidates = "exhaust",
+    factor = 3, resource = "n_samples", max_resources = "auto",
+    min_resources = "smallest", aggressive_elimination = FALSE, cv = 5, scoring = NULL,
+    refit = TRUE, error_score = NaN, return_train_score = TRUE, random_state = NULL,
+    n_jobs = NULL, verbose = 0, device = NULL)
 }
 \arguments{
 \item{estimator}{The estimator whose parameters are searched: a state made by name (its handle) (required).}
@@ -27,3 +31,6 @@ halving_random_search_cv(estimator, param_distributions, ..., n_candidates = "ex
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(halving_random_search_cv))
+}

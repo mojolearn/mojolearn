@@ -4,7 +4,10 @@
 \title{Linear regression on the squared or absolute loss, solved by a quasi-Newton method}
 \description{Linear regression on the squared or absolute loss, solved by a quasi-Newton method. The estimator QNRegressor of the mojolearn core.}
 \usage{
-qn_regressor(..., loss = "squared_error", fit_intercept = TRUE, l1_strength = 0.0, l2_strength = 0.0, max_iter = 1000, tol = 0.0001, delta = NULL, linesearch_max_iter = 50, lbfgs_memory = 5, warm_start = FALSE, penalty_normalized = TRUE, numeric_mode = NULL, device = NULL)
+qn_regressor(..., loss = "squared_error", fit_intercept = TRUE, l1_strength = 0.0,
+    l2_strength = 0.0, max_iter = 1000, tol = 0.0001, delta = NULL,
+    linesearch_max_iter = 50, lbfgs_memory = 5, warm_start = FALSE,
+    penalty_normalized = TRUE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{loss}{The data-fit loss; any other value raises `ValueError` (default "squared_error").}
@@ -23,3 +26,9 @@ qn_regressor(..., loss = "squared_error", fit_intercept = TRUE, l1_strength = 0.
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- qn_regressor()
+  print(model)
+}
+}

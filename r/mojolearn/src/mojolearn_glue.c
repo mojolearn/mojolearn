@@ -38,8 +38,9 @@
  * ml_forest_fit, ml_kmeans_centers, ml_linear_coef).
  *
  * THE RUNTIME'S FIVE DUTIES (capi/README.md "ADDING A LANGUAGE"):
- *   1. load and check: ml_abi_check compares the library's ABI version and schema hash with this header's and
- *      with the hash the generated R wrappers were made from, and refuses a mismatch in words;
+ *   1. load and check: ml_bind binds the library R/library.R opened only when its ABI version and schema hash are
+ *      this header's, and ml_abi_check compares the hash the generated R wrappers were made from; a mismatch is
+ *      refused in words;
  *   2. values: R values arrive already sorted into (kind, number, integer, bits, text, tuple) by R/model.R
  *      `.ml_values`; here they become the C arrays of mojolearn_estimator_new_named (an INT as an exact int64:
  *      a whole double converted exactly, or a bit64::integer64's own bits);
@@ -85,14 +86,1025 @@
 
 #include <R.h>
 #include <Rinternals.h>
+#include <R_ext/Rdynload.h>
 
-#include "mojolearn_core.h"
+/* THE LIBRARY IS OPENED AT RUN TIME (CRAN preparation, 2026-12-15): the package compiles against its own copy of the
+ * core header's constants and types (src/mojolearn_core_api.h, generated) and links no Mojolearn library, so it
+ * installs and loads where there is none (CRAN's machines, Windows). R/library.R finds the library at load, opens it
+ * with dyn.load and hands the addresses of the functions below to ml_bind once (the table that follows). */
+#include "mojolearn_core_api.h"
 
 /* the C API version capi/mojolearn_api.json was made for (lane w140): a mojolearn_core.h of any other
  * version stops the compile here, before a call is compiled against it */
 #if MOJOLEARN_CORE_ABI_VERSION != 15
 #error "mojolearn_glue.c was generated for C API version 15: run python3 tools/ops/gen_adapters.py --lang r"
 #endif
+
+/* THE CORE'S FUNCTIONS, THROUGH ONE TABLE (tools/ops/adapter_templates/r_glue.py, from
+ * src/capi/mojolearn_core_header.json: the 52 functions this file calls). The package links no Mojolearn
+ * library: R/library.R opens it at load (dyn.load) and hands every function's address to ml_bind ONCE; each call
+ * below goes through its pointer (the macros at the end of this block), as a call into a linked library goes
+ * through its PLT slot: no lookup per call. Until then every pointer is its ABSENT stand-in: it returns 2
+ * ("refused before the core") and mojolearn_core_last_error's stand-in gives g_ml_absent, the sentence
+ * R/library.R set (how to get the library, or why this platform has none), so every entry refuses in it. */
+#define ML_ABSENT_CAP 1024
+static char g_ml_absent[ML_ABSENT_CAP] = "mojolearn: the Mojolearn library is not loaded";
+static int g_ml_bound = 0; /* 1 once ml_bind has set every pointer */
+
+typedef int64_t (*ml_fn_mojolearn_core_abi_version)(void);
+typedef int64_t (*ml_fn_mojolearn_core_schema_hash)(void);
+typedef int64_t (*ml_fn_mojolearn_core_last_error)(char *buf, int64_t cap);
+typedef int64_t (*ml_fn_mojolearn_core_last_error_result)(int64_t *result);
+typedef int64_t (*ml_fn_mojolearn_core_column)(int64_t *device, int64_t *vendor, int64_t *mode);
+typedef int64_t (*ml_fn_mojolearn_member_free)(int64_t family, int64_t state);
+typedef int64_t (*ml_fn_mojolearn_member_digest)(int64_t family, int64_t state, char *buf, int64_t cap, int64_t *length);
+typedef int64_t (*ml_fn_mojolearn_member_training_digest)(int64_t family, int64_t state, char *buf, int64_t cap, int64_t *length);
+typedef int64_t (*ml_fn_mojolearn_member_used)(int64_t family, int64_t state, int64_t *device, int64_t *vendor, int64_t *mode);
+typedef int64_t (*ml_fn_mojolearn_member_call_form)(int64_t family, int64_t state, int64_t op, int64_t flags, const void *x, int64_t rows, int64_t cols, int64_t x_dtype, const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype, int64_t n_keywords, int64_t *form);
+typedef int64_t (*ml_fn_mojolearn_model_save)(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length);
+typedef int64_t (*ml_fn_mojolearn_model_format)(const void *bytes, int64_t length, char *buf, int64_t cap, int64_t *len);
+typedef int64_t (*ml_fn_mojolearn_state_save)(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length);
+typedef int64_t (*ml_fn_mojolearn_state_load)(const void *bytes, int64_t length, int64_t device, const char *expected, int64_t *family, int64_t *state);
+typedef int64_t (*ml_fn_mojolearn_state_class)(const void *bytes, int64_t length, char *buf, int64_t cap, int64_t *length_out);
+typedef int64_t (*ml_fn_mojolearn_model_load_as)(const void *bytes, int64_t length, int64_t device, const char *expected, int64_t *family, int64_t *state);
+typedef int64_t (*ml_fn_mojolearn_device_word)(const char *device, int64_t is_text, int64_t *word);
+typedef int64_t (*ml_fn_mojolearn_member_shape)(int64_t family, int64_t state, int64_t *features, int64_t *outputs, int64_t *classes);
+typedef int64_t (*ml_fn_mojolearn_estimator_describe)(const char *name, int64_t *family, int64_t *kind, int64_t *n_params);
+typedef int64_t (*ml_fn_mojolearn_estimator_method)(const char *estimator, const char *method, int64_t index, char *name_buf, int64_t name_cap, int64_t *count, int64_t *op, int64_t *fit_output, int64_t *inputs, int64_t *output, int64_t *output_dtype, int64_t *role, int64_t *query);
+typedef int64_t (*ml_fn_mojolearn_estimator_attribute)(const char *estimator, int64_t state, const char *attribute, void *dst, int64_t dst_bytes, int64_t dst_dtype, int64_t *rows, int64_t *cols, int64_t *dtype);
+typedef int64_t (*ml_fn_mojolearn_estimator_new_with_handles)(const char *name, int64_t n, const char *const *keys, const int64_t *kinds, const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples, const int64_t *const *handles, int64_t *family, int64_t *state);
+typedef int64_t (*ml_fn_mojolearn_estimator_new_with_block)(const char *name, int64_t n, const char *const *keys, const int64_t *kinds, const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples, const int64_t *const *handles, int64_t n_arrays, const char *const *array_keys, const void *const *arrays, const int64_t *ranks, const int64_t *const *shapes, const int64_t *array_dtypes, const void *x, int64_t rows, int64_t cols, int64_t x_dtype, int64_t *family, int64_t *state);
+typedef int64_t (*ml_fn_mojolearn_estimator_new_framework)(const char *framework, const char *model, const char *mode, int64_t n, const char *const *keys, const int64_t *kinds, const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples, const int64_t *const *handles, int64_t *family, int64_t *state);
+typedef int64_t (*ml_fn_mojolearn_member_call_named)(int64_t family, int64_t state, int64_t op, const void *x, int64_t rows, int64_t cols, int64_t x_dtype, const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype, const void *weights, int64_t weights_len, int64_t weights_dtype, int64_t n_keywords, const char *const *keywords, const int64_t *kinds, const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples, const int64_t *const *handles, int64_t n_arrays, const char *const *array_keys, const void *const *arrays, const int64_t *ranks, const int64_t *const *shapes, const int64_t *array_dtypes, int64_t n_dst, void *const *dsts, const int64_t *dst_ranks, const int64_t *const *dst_shapes, const int64_t *dst_dtypes, int64_t flags, double *value, int64_t *result);
+typedef int64_t (*ml_fn_mojolearn_estimator_method_output)(const char *estimator, const char *method, int64_t index, char *name_buf, int64_t cap, int64_t *n_outputs, int64_t *dtype, int64_t *rank);
+typedef int64_t (*ml_fn_mojolearn_estimator_attribute_items)(const char *estimator, int64_t state, const char *attribute, int64_t *items);
+typedef int64_t (*ml_fn_mojolearn_estimator_attribute_form)(const char *estimator, int64_t state, const char *attribute, int64_t *form);
+typedef int64_t (*ml_fn_mojolearn_estimator_attribute_item)(const char *estimator, int64_t state, const char *attribute, int64_t item, void *dst, int64_t dst_bytes, int64_t dst_dtype, int64_t *rows, int64_t *cols, int64_t *dtype);
+typedef int64_t (*ml_fn_mojolearn_estimator_index_base)(int64_t state, int64_t base);
+typedef int64_t (*ml_fn_mojolearn_estimator_result)(int64_t state, const char *name, int64_t *result);
+typedef int64_t (*ml_fn_mojolearn_estimator_clone)(int64_t state, int64_t *family, int64_t *clone);
+typedef int64_t (*ml_fn_mojolearn_estimator_class)(int64_t state, char *buf, int64_t cap, int64_t *length);
+typedef int64_t (*ml_fn_mojolearn_estimator_closed_text)(const char *estimator, char *buf, int64_t cap, int64_t *length);
+typedef int64_t (*ml_fn_mojolearn_estimator_set_params)(int64_t state, int64_t n, const char *const *keys, const int64_t *kinds, const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples, const int64_t *const *handles);
+typedef int64_t (*ml_fn_mojolearn_estimator_notice)(int64_t family, int64_t state, int64_t index, char *buf, int64_t cap, int64_t *length, int64_t *category, int64_t *count);
+typedef int64_t (*ml_fn_mojolearn_function_find)(const char *name, int64_t *function);
+typedef int64_t (*ml_fn_mojolearn_function_describe)(int64_t function, int64_t *n_params, int64_t *n_arrays, int64_t *n_outputs, int64_t *devices, int64_t *modes, int64_t *flags);
+typedef int64_t (*ml_fn_mojolearn_function_output)(int64_t function, int64_t index, char *name_buf, int64_t cap, int64_t *length, int64_t *kind, int64_t *dtype, int64_t *rank);
+typedef int64_t (*ml_fn_mojolearn_function_call_form)(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds, const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples, const int64_t *const *handles, int64_t n_arrays, const char *const *array_keys, const int64_t *ranks, const int64_t *const *shapes, const int64_t *array_dtypes, int64_t *dst_ranks, int64_t *dst_shapes, int64_t *dst_dtypes, int64_t *dst_forms);
+typedef int64_t (*ml_fn_mojolearn_function_call)(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds, const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples, const int64_t *const *handles, int64_t n_arrays, const char *const *array_keys, const void *const *arrays, const int64_t *ranks, const int64_t *const *shapes, const int64_t *dtypes, int64_t n_dst, void *const *dsts, const int64_t *dst_ranks, const int64_t *const *dst_shapes, const int64_t *dst_dtypes, double *values, int64_t n_values, int64_t *result);
+typedef int64_t (*ml_fn_mojolearn_result_get)(int64_t result, const char *name, void *dst, int64_t dst_bytes, int64_t dst_dtype, int64_t *rows, int64_t *cols, int64_t *dtype);
+typedef int64_t (*ml_fn_mojolearn_result_shape)(int64_t result, const char *name, int64_t *rank, int64_t *shape);
+typedef int64_t (*ml_fn_mojolearn_result_read)(int64_t result, int64_t *form, int64_t *words, int64_t n_fields, char *names, int64_t names_cap);
+typedef int64_t (*ml_fn_mojolearn_estimator_present_read)(int64_t state, const char *name, int64_t *result, int64_t *form, int64_t *words, int64_t n_fields, char *names, int64_t names_cap);
+typedef int64_t (*ml_fn_mojolearn_estimator_get_params_read)(int64_t state, int64_t deep, int64_t *result, int64_t *form, int64_t *words, int64_t n_fields, char *names, int64_t names_cap);
+typedef int64_t (*ml_fn_mojolearn_result_notice)(int64_t result, int64_t index, int64_t *category, char *buf, int64_t cap, int64_t *length);
+typedef int64_t (*ml_fn_mojolearn_result_free)(int64_t result);
+typedef int64_t (*ml_fn_mojolearn_verify_find)(const char *name, int64_t *lane);
+typedef int64_t (*ml_fn_mojolearn_verify_run)(int64_t lane, int64_t flags, int64_t *result);
+typedef int64_t (*ml_fn_mojolearn_verify_coverage)(int64_t *result);
+typedef int64_t (*ml_fn_mojolearn_estimator_set_attribute)(const char *estimator, int64_t state, const char *attribute, const void *src, int64_t rows, int64_t cols, int64_t dtype);
+
+static int64_t ml_absent_mojolearn_core_abi_version(void) {
+    return 2;
+}
+static int64_t ml_absent_mojolearn_core_schema_hash(void) {
+    return 2;
+}
+static int64_t ml_absent_mojolearn_core_last_error(char *buf, int64_t cap) {
+    int64_t n = (int64_t)strlen(g_ml_absent);
+    if (buf != NULL && cap > 0) {
+        size_t k = (size_t)(n < cap ? n : cap - 1);
+        memcpy(buf, g_ml_absent, k);
+        buf[k] = '\0';
+    }
+    return n;
+}
+static int64_t ml_absent_mojolearn_core_last_error_result(int64_t *result) {
+    (void)result;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_core_column(int64_t *device, int64_t *vendor, int64_t *mode) {
+    (void)device;
+    (void)vendor;
+    (void)mode;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_member_free(int64_t family, int64_t state) {
+    (void)family;
+    (void)state;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_member_digest(int64_t family, int64_t state, char *buf, int64_t cap, int64_t *length) {
+    (void)family;
+    (void)state;
+    (void)buf;
+    (void)cap;
+    (void)length;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_member_training_digest(int64_t family, int64_t state, char *buf, int64_t cap, int64_t *length) {
+    (void)family;
+    (void)state;
+    (void)buf;
+    (void)cap;
+    (void)length;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_member_used(int64_t family, int64_t state, int64_t *device, int64_t *vendor, int64_t *mode) {
+    (void)family;
+    (void)state;
+    (void)device;
+    (void)vendor;
+    (void)mode;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_member_call_form(int64_t family, int64_t state, int64_t op, int64_t flags, const void *x, int64_t rows, int64_t cols, int64_t x_dtype, const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype, int64_t n_keywords, int64_t *form) {
+    (void)family;
+    (void)state;
+    (void)op;
+    (void)flags;
+    (void)x;
+    (void)rows;
+    (void)cols;
+    (void)x_dtype;
+    (void)y;
+    (void)y_rows;
+    (void)y_cols;
+    (void)y_dtype;
+    (void)n_keywords;
+    (void)form;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_model_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length) {
+    (void)family;
+    (void)state;
+    (void)buf;
+    (void)cap;
+    (void)length;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_model_format(const void *bytes, int64_t length, char *buf, int64_t cap, int64_t *len) {
+    (void)bytes;
+    (void)length;
+    (void)buf;
+    (void)cap;
+    (void)len;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_state_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length) {
+    (void)family;
+    (void)state;
+    (void)buf;
+    (void)cap;
+    (void)length;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_state_load(const void *bytes, int64_t length, int64_t device, const char *expected, int64_t *family, int64_t *state) {
+    (void)bytes;
+    (void)length;
+    (void)device;
+    (void)expected;
+    (void)family;
+    (void)state;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_state_class(const void *bytes, int64_t length, char *buf, int64_t cap, int64_t *length_out) {
+    (void)bytes;
+    (void)length;
+    (void)buf;
+    (void)cap;
+    (void)length_out;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_model_load_as(const void *bytes, int64_t length, int64_t device, const char *expected, int64_t *family, int64_t *state) {
+    (void)bytes;
+    (void)length;
+    (void)device;
+    (void)expected;
+    (void)family;
+    (void)state;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_device_word(const char *device, int64_t is_text, int64_t *word) {
+    (void)device;
+    (void)is_text;
+    (void)word;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_member_shape(int64_t family, int64_t state, int64_t *features, int64_t *outputs, int64_t *classes) {
+    (void)family;
+    (void)state;
+    (void)features;
+    (void)outputs;
+    (void)classes;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_describe(const char *name, int64_t *family, int64_t *kind, int64_t *n_params) {
+    (void)name;
+    (void)family;
+    (void)kind;
+    (void)n_params;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_method(const char *estimator, const char *method, int64_t index, char *name_buf, int64_t name_cap, int64_t *count, int64_t *op, int64_t *fit_output, int64_t *inputs, int64_t *output, int64_t *output_dtype, int64_t *role, int64_t *query) {
+    (void)estimator;
+    (void)method;
+    (void)index;
+    (void)name_buf;
+    (void)name_cap;
+    (void)count;
+    (void)op;
+    (void)fit_output;
+    (void)inputs;
+    (void)output;
+    (void)output_dtype;
+    (void)role;
+    (void)query;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_attribute(const char *estimator, int64_t state, const char *attribute, void *dst, int64_t dst_bytes, int64_t dst_dtype, int64_t *rows, int64_t *cols, int64_t *dtype) {
+    (void)estimator;
+    (void)state;
+    (void)attribute;
+    (void)dst;
+    (void)dst_bytes;
+    (void)dst_dtype;
+    (void)rows;
+    (void)cols;
+    (void)dtype;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_new_with_handles(const char *name, int64_t n, const char *const *keys, const int64_t *kinds, const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples, const int64_t *const *handles, int64_t *family, int64_t *state) {
+    (void)name;
+    (void)n;
+    (void)keys;
+    (void)kinds;
+    (void)numbers;
+    (void)integers;
+    (void)texts;
+    (void)tuples;
+    (void)handles;
+    (void)family;
+    (void)state;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_new_with_block(const char *name, int64_t n, const char *const *keys, const int64_t *kinds, const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples, const int64_t *const *handles, int64_t n_arrays, const char *const *array_keys, const void *const *arrays, const int64_t *ranks, const int64_t *const *shapes, const int64_t *array_dtypes, const void *x, int64_t rows, int64_t cols, int64_t x_dtype, int64_t *family, int64_t *state) {
+    (void)name;
+    (void)n;
+    (void)keys;
+    (void)kinds;
+    (void)numbers;
+    (void)integers;
+    (void)texts;
+    (void)tuples;
+    (void)handles;
+    (void)n_arrays;
+    (void)array_keys;
+    (void)arrays;
+    (void)ranks;
+    (void)shapes;
+    (void)array_dtypes;
+    (void)x;
+    (void)rows;
+    (void)cols;
+    (void)x_dtype;
+    (void)family;
+    (void)state;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_new_framework(const char *framework, const char *model, const char *mode, int64_t n, const char *const *keys, const int64_t *kinds, const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples, const int64_t *const *handles, int64_t *family, int64_t *state) {
+    (void)framework;
+    (void)model;
+    (void)mode;
+    (void)n;
+    (void)keys;
+    (void)kinds;
+    (void)numbers;
+    (void)integers;
+    (void)texts;
+    (void)tuples;
+    (void)handles;
+    (void)family;
+    (void)state;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_member_call_named(int64_t family, int64_t state, int64_t op, const void *x, int64_t rows, int64_t cols, int64_t x_dtype, const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype, const void *weights, int64_t weights_len, int64_t weights_dtype, int64_t n_keywords, const char *const *keywords, const int64_t *kinds, const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples, const int64_t *const *handles, int64_t n_arrays, const char *const *array_keys, const void *const *arrays, const int64_t *ranks, const int64_t *const *shapes, const int64_t *array_dtypes, int64_t n_dst, void *const *dsts, const int64_t *dst_ranks, const int64_t *const *dst_shapes, const int64_t *dst_dtypes, int64_t flags, double *value, int64_t *result) {
+    (void)family;
+    (void)state;
+    (void)op;
+    (void)x;
+    (void)rows;
+    (void)cols;
+    (void)x_dtype;
+    (void)y;
+    (void)y_rows;
+    (void)y_cols;
+    (void)y_dtype;
+    (void)weights;
+    (void)weights_len;
+    (void)weights_dtype;
+    (void)n_keywords;
+    (void)keywords;
+    (void)kinds;
+    (void)numbers;
+    (void)integers;
+    (void)texts;
+    (void)tuples;
+    (void)handles;
+    (void)n_arrays;
+    (void)array_keys;
+    (void)arrays;
+    (void)ranks;
+    (void)shapes;
+    (void)array_dtypes;
+    (void)n_dst;
+    (void)dsts;
+    (void)dst_ranks;
+    (void)dst_shapes;
+    (void)dst_dtypes;
+    (void)flags;
+    (void)value;
+    (void)result;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_method_output(const char *estimator, const char *method, int64_t index, char *name_buf, int64_t cap, int64_t *n_outputs, int64_t *dtype, int64_t *rank) {
+    (void)estimator;
+    (void)method;
+    (void)index;
+    (void)name_buf;
+    (void)cap;
+    (void)n_outputs;
+    (void)dtype;
+    (void)rank;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_attribute_items(const char *estimator, int64_t state, const char *attribute, int64_t *items) {
+    (void)estimator;
+    (void)state;
+    (void)attribute;
+    (void)items;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_attribute_form(const char *estimator, int64_t state, const char *attribute, int64_t *form) {
+    (void)estimator;
+    (void)state;
+    (void)attribute;
+    (void)form;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_attribute_item(const char *estimator, int64_t state, const char *attribute, int64_t item, void *dst, int64_t dst_bytes, int64_t dst_dtype, int64_t *rows, int64_t *cols, int64_t *dtype) {
+    (void)estimator;
+    (void)state;
+    (void)attribute;
+    (void)item;
+    (void)dst;
+    (void)dst_bytes;
+    (void)dst_dtype;
+    (void)rows;
+    (void)cols;
+    (void)dtype;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_index_base(int64_t state, int64_t base) {
+    (void)state;
+    (void)base;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_result(int64_t state, const char *name, int64_t *result) {
+    (void)state;
+    (void)name;
+    (void)result;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_clone(int64_t state, int64_t *family, int64_t *clone) {
+    (void)state;
+    (void)family;
+    (void)clone;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_class(int64_t state, char *buf, int64_t cap, int64_t *length) {
+    (void)state;
+    (void)buf;
+    (void)cap;
+    (void)length;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_closed_text(const char *estimator, char *buf, int64_t cap, int64_t *length) {
+    (void)estimator;
+    (void)buf;
+    (void)cap;
+    (void)length;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_set_params(int64_t state, int64_t n, const char *const *keys, const int64_t *kinds, const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples, const int64_t *const *handles) {
+    (void)state;
+    (void)n;
+    (void)keys;
+    (void)kinds;
+    (void)numbers;
+    (void)integers;
+    (void)texts;
+    (void)tuples;
+    (void)handles;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index, char *buf, int64_t cap, int64_t *length, int64_t *category, int64_t *count) {
+    (void)family;
+    (void)state;
+    (void)index;
+    (void)buf;
+    (void)cap;
+    (void)length;
+    (void)category;
+    (void)count;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_function_find(const char *name, int64_t *function) {
+    (void)name;
+    (void)function;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_function_describe(int64_t function, int64_t *n_params, int64_t *n_arrays, int64_t *n_outputs, int64_t *devices, int64_t *modes, int64_t *flags) {
+    (void)function;
+    (void)n_params;
+    (void)n_arrays;
+    (void)n_outputs;
+    (void)devices;
+    (void)modes;
+    (void)flags;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_function_output(int64_t function, int64_t index, char *name_buf, int64_t cap, int64_t *length, int64_t *kind, int64_t *dtype, int64_t *rank) {
+    (void)function;
+    (void)index;
+    (void)name_buf;
+    (void)cap;
+    (void)length;
+    (void)kind;
+    (void)dtype;
+    (void)rank;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_function_call_form(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds, const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples, const int64_t *const *handles, int64_t n_arrays, const char *const *array_keys, const int64_t *ranks, const int64_t *const *shapes, const int64_t *array_dtypes, int64_t *dst_ranks, int64_t *dst_shapes, int64_t *dst_dtypes, int64_t *dst_forms) {
+    (void)function;
+    (void)n;
+    (void)keys;
+    (void)kinds;
+    (void)numbers;
+    (void)integers;
+    (void)texts;
+    (void)tuples;
+    (void)handles;
+    (void)n_arrays;
+    (void)array_keys;
+    (void)ranks;
+    (void)shapes;
+    (void)array_dtypes;
+    (void)dst_ranks;
+    (void)dst_shapes;
+    (void)dst_dtypes;
+    (void)dst_forms;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_function_call(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds, const double *numbers, const int64_t *integers, const char *const *texts, const double *const *tuples, const int64_t *const *handles, int64_t n_arrays, const char *const *array_keys, const void *const *arrays, const int64_t *ranks, const int64_t *const *shapes, const int64_t *dtypes, int64_t n_dst, void *const *dsts, const int64_t *dst_ranks, const int64_t *const *dst_shapes, const int64_t *dst_dtypes, double *values, int64_t n_values, int64_t *result) {
+    (void)function;
+    (void)n;
+    (void)keys;
+    (void)kinds;
+    (void)numbers;
+    (void)integers;
+    (void)texts;
+    (void)tuples;
+    (void)handles;
+    (void)n_arrays;
+    (void)array_keys;
+    (void)arrays;
+    (void)ranks;
+    (void)shapes;
+    (void)dtypes;
+    (void)n_dst;
+    (void)dsts;
+    (void)dst_ranks;
+    (void)dst_shapes;
+    (void)dst_dtypes;
+    (void)values;
+    (void)n_values;
+    (void)result;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_result_get(int64_t result, const char *name, void *dst, int64_t dst_bytes, int64_t dst_dtype, int64_t *rows, int64_t *cols, int64_t *dtype) {
+    (void)result;
+    (void)name;
+    (void)dst;
+    (void)dst_bytes;
+    (void)dst_dtype;
+    (void)rows;
+    (void)cols;
+    (void)dtype;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_result_shape(int64_t result, const char *name, int64_t *rank, int64_t *shape) {
+    (void)result;
+    (void)name;
+    (void)rank;
+    (void)shape;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_result_read(int64_t result, int64_t *form, int64_t *words, int64_t n_fields, char *names, int64_t names_cap) {
+    (void)result;
+    (void)form;
+    (void)words;
+    (void)n_fields;
+    (void)names;
+    (void)names_cap;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_present_read(int64_t state, const char *name, int64_t *result, int64_t *form, int64_t *words, int64_t n_fields, char *names, int64_t names_cap) {
+    (void)state;
+    (void)name;
+    (void)result;
+    (void)form;
+    (void)words;
+    (void)n_fields;
+    (void)names;
+    (void)names_cap;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_get_params_read(int64_t state, int64_t deep, int64_t *result, int64_t *form, int64_t *words, int64_t n_fields, char *names, int64_t names_cap) {
+    (void)state;
+    (void)deep;
+    (void)result;
+    (void)form;
+    (void)words;
+    (void)n_fields;
+    (void)names;
+    (void)names_cap;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_result_notice(int64_t result, int64_t index, int64_t *category, char *buf, int64_t cap, int64_t *length) {
+    (void)result;
+    (void)index;
+    (void)category;
+    (void)buf;
+    (void)cap;
+    (void)length;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_result_free(int64_t result) {
+    (void)result;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_verify_find(const char *name, int64_t *lane) {
+    (void)name;
+    (void)lane;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_verify_run(int64_t lane, int64_t flags, int64_t *result) {
+    (void)lane;
+    (void)flags;
+    (void)result;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_verify_coverage(int64_t *result) {
+    (void)result;
+    return 2;
+}
+static int64_t ml_absent_mojolearn_estimator_set_attribute(const char *estimator, int64_t state, const char *attribute, const void *src, int64_t rows, int64_t cols, int64_t dtype) {
+    (void)estimator;
+    (void)state;
+    (void)attribute;
+    (void)src;
+    (void)rows;
+    (void)cols;
+    (void)dtype;
+    return 2;
+}
+
+static struct {
+    ml_fn_mojolearn_core_abi_version mojolearn_core_abi_version;
+    ml_fn_mojolearn_core_schema_hash mojolearn_core_schema_hash;
+    ml_fn_mojolearn_core_last_error mojolearn_core_last_error;
+    ml_fn_mojolearn_core_last_error_result mojolearn_core_last_error_result;
+    ml_fn_mojolearn_core_column mojolearn_core_column;
+    ml_fn_mojolearn_member_free mojolearn_member_free;
+    ml_fn_mojolearn_member_digest mojolearn_member_digest;
+    ml_fn_mojolearn_member_training_digest mojolearn_member_training_digest;
+    ml_fn_mojolearn_member_used mojolearn_member_used;
+    ml_fn_mojolearn_member_call_form mojolearn_member_call_form;
+    ml_fn_mojolearn_model_save mojolearn_model_save;
+    ml_fn_mojolearn_model_format mojolearn_model_format;
+    ml_fn_mojolearn_state_save mojolearn_state_save;
+    ml_fn_mojolearn_state_load mojolearn_state_load;
+    ml_fn_mojolearn_state_class mojolearn_state_class;
+    ml_fn_mojolearn_model_load_as mojolearn_model_load_as;
+    ml_fn_mojolearn_device_word mojolearn_device_word;
+    ml_fn_mojolearn_member_shape mojolearn_member_shape;
+    ml_fn_mojolearn_estimator_describe mojolearn_estimator_describe;
+    ml_fn_mojolearn_estimator_method mojolearn_estimator_method;
+    ml_fn_mojolearn_estimator_attribute mojolearn_estimator_attribute;
+    ml_fn_mojolearn_estimator_new_with_handles mojolearn_estimator_new_with_handles;
+    ml_fn_mojolearn_estimator_new_with_block mojolearn_estimator_new_with_block;
+    ml_fn_mojolearn_estimator_new_framework mojolearn_estimator_new_framework;
+    ml_fn_mojolearn_member_call_named mojolearn_member_call_named;
+    ml_fn_mojolearn_estimator_method_output mojolearn_estimator_method_output;
+    ml_fn_mojolearn_estimator_attribute_items mojolearn_estimator_attribute_items;
+    ml_fn_mojolearn_estimator_attribute_form mojolearn_estimator_attribute_form;
+    ml_fn_mojolearn_estimator_attribute_item mojolearn_estimator_attribute_item;
+    ml_fn_mojolearn_estimator_index_base mojolearn_estimator_index_base;
+    ml_fn_mojolearn_estimator_result mojolearn_estimator_result;
+    ml_fn_mojolearn_estimator_clone mojolearn_estimator_clone;
+    ml_fn_mojolearn_estimator_class mojolearn_estimator_class;
+    ml_fn_mojolearn_estimator_closed_text mojolearn_estimator_closed_text;
+    ml_fn_mojolearn_estimator_set_params mojolearn_estimator_set_params;
+    ml_fn_mojolearn_estimator_notice mojolearn_estimator_notice;
+    ml_fn_mojolearn_function_find mojolearn_function_find;
+    ml_fn_mojolearn_function_describe mojolearn_function_describe;
+    ml_fn_mojolearn_function_output mojolearn_function_output;
+    ml_fn_mojolearn_function_call_form mojolearn_function_call_form;
+    ml_fn_mojolearn_function_call mojolearn_function_call;
+    ml_fn_mojolearn_result_get mojolearn_result_get;
+    ml_fn_mojolearn_result_shape mojolearn_result_shape;
+    ml_fn_mojolearn_result_read mojolearn_result_read;
+    ml_fn_mojolearn_estimator_present_read mojolearn_estimator_present_read;
+    ml_fn_mojolearn_estimator_get_params_read mojolearn_estimator_get_params_read;
+    ml_fn_mojolearn_result_notice mojolearn_result_notice;
+    ml_fn_mojolearn_result_free mojolearn_result_free;
+    ml_fn_mojolearn_verify_find mojolearn_verify_find;
+    ml_fn_mojolearn_verify_run mojolearn_verify_run;
+    ml_fn_mojolearn_verify_coverage mojolearn_verify_coverage;
+    ml_fn_mojolearn_estimator_set_attribute mojolearn_estimator_set_attribute;
+} ml_core = {
+    ml_absent_mojolearn_core_abi_version,
+    ml_absent_mojolearn_core_schema_hash,
+    ml_absent_mojolearn_core_last_error,
+    ml_absent_mojolearn_core_last_error_result,
+    ml_absent_mojolearn_core_column,
+    ml_absent_mojolearn_member_free,
+    ml_absent_mojolearn_member_digest,
+    ml_absent_mojolearn_member_training_digest,
+    ml_absent_mojolearn_member_used,
+    ml_absent_mojolearn_member_call_form,
+    ml_absent_mojolearn_model_save,
+    ml_absent_mojolearn_model_format,
+    ml_absent_mojolearn_state_save,
+    ml_absent_mojolearn_state_load,
+    ml_absent_mojolearn_state_class,
+    ml_absent_mojolearn_model_load_as,
+    ml_absent_mojolearn_device_word,
+    ml_absent_mojolearn_member_shape,
+    ml_absent_mojolearn_estimator_describe,
+    ml_absent_mojolearn_estimator_method,
+    ml_absent_mojolearn_estimator_attribute,
+    ml_absent_mojolearn_estimator_new_with_handles,
+    ml_absent_mojolearn_estimator_new_with_block,
+    ml_absent_mojolearn_estimator_new_framework,
+    ml_absent_mojolearn_member_call_named,
+    ml_absent_mojolearn_estimator_method_output,
+    ml_absent_mojolearn_estimator_attribute_items,
+    ml_absent_mojolearn_estimator_attribute_form,
+    ml_absent_mojolearn_estimator_attribute_item,
+    ml_absent_mojolearn_estimator_index_base,
+    ml_absent_mojolearn_estimator_result,
+    ml_absent_mojolearn_estimator_clone,
+    ml_absent_mojolearn_estimator_class,
+    ml_absent_mojolearn_estimator_closed_text,
+    ml_absent_mojolearn_estimator_set_params,
+    ml_absent_mojolearn_estimator_notice,
+    ml_absent_mojolearn_function_find,
+    ml_absent_mojolearn_function_describe,
+    ml_absent_mojolearn_function_output,
+    ml_absent_mojolearn_function_call_form,
+    ml_absent_mojolearn_function_call,
+    ml_absent_mojolearn_result_get,
+    ml_absent_mojolearn_result_shape,
+    ml_absent_mojolearn_result_read,
+    ml_absent_mojolearn_estimator_present_read,
+    ml_absent_mojolearn_estimator_get_params_read,
+    ml_absent_mojolearn_result_notice,
+    ml_absent_mojolearn_result_free,
+    ml_absent_mojolearn_verify_find,
+    ml_absent_mojolearn_verify_run,
+    ml_absent_mojolearn_verify_coverage,
+    ml_absent_mojolearn_estimator_set_attribute
+};
+
+#define ML_CORE_COUNT 52
+static const char *const ml_core_names[ML_CORE_COUNT] = {
+    "mojolearn_core_abi_version",
+    "mojolearn_core_schema_hash",
+    "mojolearn_core_last_error",
+    "mojolearn_core_last_error_result",
+    "mojolearn_core_column",
+    "mojolearn_member_free",
+    "mojolearn_member_digest",
+    "mojolearn_member_training_digest",
+    "mojolearn_member_used",
+    "mojolearn_member_call_form",
+    "mojolearn_model_save",
+    "mojolearn_model_format",
+    "mojolearn_state_save",
+    "mojolearn_state_load",
+    "mojolearn_state_class",
+    "mojolearn_model_load_as",
+    "mojolearn_device_word",
+    "mojolearn_member_shape",
+    "mojolearn_estimator_describe",
+    "mojolearn_estimator_method",
+    "mojolearn_estimator_attribute",
+    "mojolearn_estimator_new_with_handles",
+    "mojolearn_estimator_new_with_block",
+    "mojolearn_estimator_new_framework",
+    "mojolearn_member_call_named",
+    "mojolearn_estimator_method_output",
+    "mojolearn_estimator_attribute_items",
+    "mojolearn_estimator_attribute_form",
+    "mojolearn_estimator_attribute_item",
+    "mojolearn_estimator_index_base",
+    "mojolearn_estimator_result",
+    "mojolearn_estimator_clone",
+    "mojolearn_estimator_class",
+    "mojolearn_estimator_closed_text",
+    "mojolearn_estimator_set_params",
+    "mojolearn_estimator_notice",
+    "mojolearn_function_find",
+    "mojolearn_function_describe",
+    "mojolearn_function_output",
+    "mojolearn_function_call_form",
+    "mojolearn_function_call",
+    "mojolearn_result_get",
+    "mojolearn_result_shape",
+    "mojolearn_result_read",
+    "mojolearn_estimator_present_read",
+    "mojolearn_estimator_get_params_read",
+    "mojolearn_result_notice",
+    "mojolearn_result_free",
+    "mojolearn_verify_find",
+    "mojolearn_verify_run",
+    "mojolearn_verify_coverage",
+    "mojolearn_estimator_set_attribute"
+};
+
+/* table slot `i` (the order of ml_core_names) set to `f`, an address R found in the library */
+static void ml_core_set(int i, DL_FUNC f) {
+    switch (i) {
+        case 0: ml_core.mojolearn_core_abi_version = (ml_fn_mojolearn_core_abi_version)f; break;
+        case 1: ml_core.mojolearn_core_schema_hash = (ml_fn_mojolearn_core_schema_hash)f; break;
+        case 2: ml_core.mojolearn_core_last_error = (ml_fn_mojolearn_core_last_error)f; break;
+        case 3: ml_core.mojolearn_core_last_error_result = (ml_fn_mojolearn_core_last_error_result)f; break;
+        case 4: ml_core.mojolearn_core_column = (ml_fn_mojolearn_core_column)f; break;
+        case 5: ml_core.mojolearn_member_free = (ml_fn_mojolearn_member_free)f; break;
+        case 6: ml_core.mojolearn_member_digest = (ml_fn_mojolearn_member_digest)f; break;
+        case 7: ml_core.mojolearn_member_training_digest = (ml_fn_mojolearn_member_training_digest)f; break;
+        case 8: ml_core.mojolearn_member_used = (ml_fn_mojolearn_member_used)f; break;
+        case 9: ml_core.mojolearn_member_call_form = (ml_fn_mojolearn_member_call_form)f; break;
+        case 10: ml_core.mojolearn_model_save = (ml_fn_mojolearn_model_save)f; break;
+        case 11: ml_core.mojolearn_model_format = (ml_fn_mojolearn_model_format)f; break;
+        case 12: ml_core.mojolearn_state_save = (ml_fn_mojolearn_state_save)f; break;
+        case 13: ml_core.mojolearn_state_load = (ml_fn_mojolearn_state_load)f; break;
+        case 14: ml_core.mojolearn_state_class = (ml_fn_mojolearn_state_class)f; break;
+        case 15: ml_core.mojolearn_model_load_as = (ml_fn_mojolearn_model_load_as)f; break;
+        case 16: ml_core.mojolearn_device_word = (ml_fn_mojolearn_device_word)f; break;
+        case 17: ml_core.mojolearn_member_shape = (ml_fn_mojolearn_member_shape)f; break;
+        case 18: ml_core.mojolearn_estimator_describe = (ml_fn_mojolearn_estimator_describe)f; break;
+        case 19: ml_core.mojolearn_estimator_method = (ml_fn_mojolearn_estimator_method)f; break;
+        case 20: ml_core.mojolearn_estimator_attribute = (ml_fn_mojolearn_estimator_attribute)f; break;
+        case 21: ml_core.mojolearn_estimator_new_with_handles = (ml_fn_mojolearn_estimator_new_with_handles)f; break;
+        case 22: ml_core.mojolearn_estimator_new_with_block = (ml_fn_mojolearn_estimator_new_with_block)f; break;
+        case 23: ml_core.mojolearn_estimator_new_framework = (ml_fn_mojolearn_estimator_new_framework)f; break;
+        case 24: ml_core.mojolearn_member_call_named = (ml_fn_mojolearn_member_call_named)f; break;
+        case 25: ml_core.mojolearn_estimator_method_output = (ml_fn_mojolearn_estimator_method_output)f; break;
+        case 26: ml_core.mojolearn_estimator_attribute_items = (ml_fn_mojolearn_estimator_attribute_items)f; break;
+        case 27: ml_core.mojolearn_estimator_attribute_form = (ml_fn_mojolearn_estimator_attribute_form)f; break;
+        case 28: ml_core.mojolearn_estimator_attribute_item = (ml_fn_mojolearn_estimator_attribute_item)f; break;
+        case 29: ml_core.mojolearn_estimator_index_base = (ml_fn_mojolearn_estimator_index_base)f; break;
+        case 30: ml_core.mojolearn_estimator_result = (ml_fn_mojolearn_estimator_result)f; break;
+        case 31: ml_core.mojolearn_estimator_clone = (ml_fn_mojolearn_estimator_clone)f; break;
+        case 32: ml_core.mojolearn_estimator_class = (ml_fn_mojolearn_estimator_class)f; break;
+        case 33: ml_core.mojolearn_estimator_closed_text = (ml_fn_mojolearn_estimator_closed_text)f; break;
+        case 34: ml_core.mojolearn_estimator_set_params = (ml_fn_mojolearn_estimator_set_params)f; break;
+        case 35: ml_core.mojolearn_estimator_notice = (ml_fn_mojolearn_estimator_notice)f; break;
+        case 36: ml_core.mojolearn_function_find = (ml_fn_mojolearn_function_find)f; break;
+        case 37: ml_core.mojolearn_function_describe = (ml_fn_mojolearn_function_describe)f; break;
+        case 38: ml_core.mojolearn_function_output = (ml_fn_mojolearn_function_output)f; break;
+        case 39: ml_core.mojolearn_function_call_form = (ml_fn_mojolearn_function_call_form)f; break;
+        case 40: ml_core.mojolearn_function_call = (ml_fn_mojolearn_function_call)f; break;
+        case 41: ml_core.mojolearn_result_get = (ml_fn_mojolearn_result_get)f; break;
+        case 42: ml_core.mojolearn_result_shape = (ml_fn_mojolearn_result_shape)f; break;
+        case 43: ml_core.mojolearn_result_read = (ml_fn_mojolearn_result_read)f; break;
+        case 44: ml_core.mojolearn_estimator_present_read = (ml_fn_mojolearn_estimator_present_read)f; break;
+        case 45: ml_core.mojolearn_estimator_get_params_read = (ml_fn_mojolearn_estimator_get_params_read)f; break;
+        case 46: ml_core.mojolearn_result_notice = (ml_fn_mojolearn_result_notice)f; break;
+        case 47: ml_core.mojolearn_result_free = (ml_fn_mojolearn_result_free)f; break;
+        case 48: ml_core.mojolearn_verify_find = (ml_fn_mojolearn_verify_find)f; break;
+        case 49: ml_core.mojolearn_verify_run = (ml_fn_mojolearn_verify_run)f; break;
+        case 50: ml_core.mojolearn_verify_coverage = (ml_fn_mojolearn_verify_coverage)f; break;
+        case 51: ml_core.mojolearn_estimator_set_attribute = (ml_fn_mojolearn_estimator_set_attribute)f; break;
+        default: break;
+    }
+}
+
+/* every slot back to its absent stand-in (a library that failed the load-time check is not used) */
+static void ml_core_reset(void) {
+    ml_core.mojolearn_core_abi_version = ml_absent_mojolearn_core_abi_version;
+    ml_core.mojolearn_core_schema_hash = ml_absent_mojolearn_core_schema_hash;
+    ml_core.mojolearn_core_last_error = ml_absent_mojolearn_core_last_error;
+    ml_core.mojolearn_core_last_error_result = ml_absent_mojolearn_core_last_error_result;
+    ml_core.mojolearn_core_column = ml_absent_mojolearn_core_column;
+    ml_core.mojolearn_member_free = ml_absent_mojolearn_member_free;
+    ml_core.mojolearn_member_digest = ml_absent_mojolearn_member_digest;
+    ml_core.mojolearn_member_training_digest = ml_absent_mojolearn_member_training_digest;
+    ml_core.mojolearn_member_used = ml_absent_mojolearn_member_used;
+    ml_core.mojolearn_member_call_form = ml_absent_mojolearn_member_call_form;
+    ml_core.mojolearn_model_save = ml_absent_mojolearn_model_save;
+    ml_core.mojolearn_model_format = ml_absent_mojolearn_model_format;
+    ml_core.mojolearn_state_save = ml_absent_mojolearn_state_save;
+    ml_core.mojolearn_state_load = ml_absent_mojolearn_state_load;
+    ml_core.mojolearn_state_class = ml_absent_mojolearn_state_class;
+    ml_core.mojolearn_model_load_as = ml_absent_mojolearn_model_load_as;
+    ml_core.mojolearn_device_word = ml_absent_mojolearn_device_word;
+    ml_core.mojolearn_member_shape = ml_absent_mojolearn_member_shape;
+    ml_core.mojolearn_estimator_describe = ml_absent_mojolearn_estimator_describe;
+    ml_core.mojolearn_estimator_method = ml_absent_mojolearn_estimator_method;
+    ml_core.mojolearn_estimator_attribute = ml_absent_mojolearn_estimator_attribute;
+    ml_core.mojolearn_estimator_new_with_handles = ml_absent_mojolearn_estimator_new_with_handles;
+    ml_core.mojolearn_estimator_new_with_block = ml_absent_mojolearn_estimator_new_with_block;
+    ml_core.mojolearn_estimator_new_framework = ml_absent_mojolearn_estimator_new_framework;
+    ml_core.mojolearn_member_call_named = ml_absent_mojolearn_member_call_named;
+    ml_core.mojolearn_estimator_method_output = ml_absent_mojolearn_estimator_method_output;
+    ml_core.mojolearn_estimator_attribute_items = ml_absent_mojolearn_estimator_attribute_items;
+    ml_core.mojolearn_estimator_attribute_form = ml_absent_mojolearn_estimator_attribute_form;
+    ml_core.mojolearn_estimator_attribute_item = ml_absent_mojolearn_estimator_attribute_item;
+    ml_core.mojolearn_estimator_index_base = ml_absent_mojolearn_estimator_index_base;
+    ml_core.mojolearn_estimator_result = ml_absent_mojolearn_estimator_result;
+    ml_core.mojolearn_estimator_clone = ml_absent_mojolearn_estimator_clone;
+    ml_core.mojolearn_estimator_class = ml_absent_mojolearn_estimator_class;
+    ml_core.mojolearn_estimator_closed_text = ml_absent_mojolearn_estimator_closed_text;
+    ml_core.mojolearn_estimator_set_params = ml_absent_mojolearn_estimator_set_params;
+    ml_core.mojolearn_estimator_notice = ml_absent_mojolearn_estimator_notice;
+    ml_core.mojolearn_function_find = ml_absent_mojolearn_function_find;
+    ml_core.mojolearn_function_describe = ml_absent_mojolearn_function_describe;
+    ml_core.mojolearn_function_output = ml_absent_mojolearn_function_output;
+    ml_core.mojolearn_function_call_form = ml_absent_mojolearn_function_call_form;
+    ml_core.mojolearn_function_call = ml_absent_mojolearn_function_call;
+    ml_core.mojolearn_result_get = ml_absent_mojolearn_result_get;
+    ml_core.mojolearn_result_shape = ml_absent_mojolearn_result_shape;
+    ml_core.mojolearn_result_read = ml_absent_mojolearn_result_read;
+    ml_core.mojolearn_estimator_present_read = ml_absent_mojolearn_estimator_present_read;
+    ml_core.mojolearn_estimator_get_params_read = ml_absent_mojolearn_estimator_get_params_read;
+    ml_core.mojolearn_result_notice = ml_absent_mojolearn_result_notice;
+    ml_core.mojolearn_result_free = ml_absent_mojolearn_result_free;
+    ml_core.mojolearn_verify_find = ml_absent_mojolearn_verify_find;
+    ml_core.mojolearn_verify_run = ml_absent_mojolearn_verify_run;
+    ml_core.mojolearn_verify_coverage = ml_absent_mojolearn_verify_coverage;
+    ml_core.mojolearn_estimator_set_attribute = ml_absent_mojolearn_estimator_set_attribute;
+}
+
+/* every call of the template's code goes through the table (defined after the setter, which names the slots) */
+#define mojolearn_core_abi_version (*ml_core.mojolearn_core_abi_version)
+#define mojolearn_core_schema_hash (*ml_core.mojolearn_core_schema_hash)
+#define mojolearn_core_last_error (*ml_core.mojolearn_core_last_error)
+#define mojolearn_core_last_error_result (*ml_core.mojolearn_core_last_error_result)
+#define mojolearn_core_column (*ml_core.mojolearn_core_column)
+#define mojolearn_member_free (*ml_core.mojolearn_member_free)
+#define mojolearn_member_digest (*ml_core.mojolearn_member_digest)
+#define mojolearn_member_training_digest (*ml_core.mojolearn_member_training_digest)
+#define mojolearn_member_used (*ml_core.mojolearn_member_used)
+#define mojolearn_member_call_form (*ml_core.mojolearn_member_call_form)
+#define mojolearn_model_save (*ml_core.mojolearn_model_save)
+#define mojolearn_model_format (*ml_core.mojolearn_model_format)
+#define mojolearn_state_save (*ml_core.mojolearn_state_save)
+#define mojolearn_state_load (*ml_core.mojolearn_state_load)
+#define mojolearn_state_class (*ml_core.mojolearn_state_class)
+#define mojolearn_model_load_as (*ml_core.mojolearn_model_load_as)
+#define mojolearn_device_word (*ml_core.mojolearn_device_word)
+#define mojolearn_member_shape (*ml_core.mojolearn_member_shape)
+#define mojolearn_estimator_describe (*ml_core.mojolearn_estimator_describe)
+#define mojolearn_estimator_method (*ml_core.mojolearn_estimator_method)
+#define mojolearn_estimator_attribute (*ml_core.mojolearn_estimator_attribute)
+#define mojolearn_estimator_new_with_handles (*ml_core.mojolearn_estimator_new_with_handles)
+#define mojolearn_estimator_new_with_block (*ml_core.mojolearn_estimator_new_with_block)
+#define mojolearn_estimator_new_framework (*ml_core.mojolearn_estimator_new_framework)
+#define mojolearn_member_call_named (*ml_core.mojolearn_member_call_named)
+#define mojolearn_estimator_method_output (*ml_core.mojolearn_estimator_method_output)
+#define mojolearn_estimator_attribute_items (*ml_core.mojolearn_estimator_attribute_items)
+#define mojolearn_estimator_attribute_form (*ml_core.mojolearn_estimator_attribute_form)
+#define mojolearn_estimator_attribute_item (*ml_core.mojolearn_estimator_attribute_item)
+#define mojolearn_estimator_index_base (*ml_core.mojolearn_estimator_index_base)
+#define mojolearn_estimator_result (*ml_core.mojolearn_estimator_result)
+#define mojolearn_estimator_clone (*ml_core.mojolearn_estimator_clone)
+#define mojolearn_estimator_class (*ml_core.mojolearn_estimator_class)
+#define mojolearn_estimator_closed_text (*ml_core.mojolearn_estimator_closed_text)
+#define mojolearn_estimator_set_params (*ml_core.mojolearn_estimator_set_params)
+#define mojolearn_estimator_notice (*ml_core.mojolearn_estimator_notice)
+#define mojolearn_function_find (*ml_core.mojolearn_function_find)
+#define mojolearn_function_describe (*ml_core.mojolearn_function_describe)
+#define mojolearn_function_output (*ml_core.mojolearn_function_output)
+#define mojolearn_function_call_form (*ml_core.mojolearn_function_call_form)
+#define mojolearn_function_call (*ml_core.mojolearn_function_call)
+#define mojolearn_result_get (*ml_core.mojolearn_result_get)
+#define mojolearn_result_shape (*ml_core.mojolearn_result_shape)
+#define mojolearn_result_read (*ml_core.mojolearn_result_read)
+#define mojolearn_estimator_present_read (*ml_core.mojolearn_estimator_present_read)
+#define mojolearn_estimator_get_params_read (*ml_core.mojolearn_estimator_get_params_read)
+#define mojolearn_result_notice (*ml_core.mojolearn_result_notice)
+#define mojolearn_result_free (*ml_core.mojolearn_result_free)
+#define mojolearn_verify_find (*ml_core.mojolearn_verify_find)
+#define mojolearn_verify_run (*ml_core.mojolearn_verify_run)
+#define mojolearn_verify_coverage (*ml_core.mojolearn_verify_coverage)
+#define mojolearn_estimator_set_attribute (*ml_core.mojolearn_estimator_set_attribute)
+
+/* ---- 0. the library, opened at run time (R/library.R) ----------------------------------------------- */
+
+/* The names of the table's functions, in its order: R looks each one up in the opened library (getNativeSymbolInfo)
+ * and hands the addresses back to ml_bind in this order. */
+SEXP ml_core_symbols(void) {
+    SEXP out = PROTECT(Rf_allocVector(STRSXP, ML_CORE_COUNT));
+    for (int i = 0; i < ML_CORE_COUNT; i++) SET_STRING_ELT(out, i, Rf_mkChar(ml_core_names[i]));
+    UNPROTECT(1);
+    return out;
+}
+
+/* `absent`: the sentence every entry refuses with while no library is bound (one string: how to get the library, or
+ * why this platform has none; NULL leaves it). `addresses`: NULL (the table as it is), FALSE (every slot back to its
+ * absent stand-in: a library that failed the load-time check), or a list of the ML_CORE_COUNT addresses
+ * (getNativeSymbolInfo(...)$address, external pointers to functions) in the order of ml_core_symbols(): checked whole
+ * first, then every slot set at once (never half a table). Once per load. Returns whether the table is bound. */
+SEXP ml_bind(SEXP addresses, SEXP absent) {
+    if (Rf_isString(absent) && XLENGTH(absent) == 1) {
+        const char *text = CHAR(STRING_ELT(absent, 0));
+        size_t n = strlen(text);
+        if (n >= ML_ABSENT_CAP) n = ML_ABSENT_CAP - 1;
+        memcpy(g_ml_absent, text, n);
+        g_ml_absent[n] = '\0';
+    }
+    if (Rf_isNull(addresses)) return Rf_ScalarLogical(g_ml_bound);
+    if (TYPEOF(addresses) == LGLSXP) {
+        ml_core_reset();
+        g_ml_bound = 0;
+        return Rf_ScalarLogical(FALSE);
+    }
+    if (TYPEOF(addresses) != VECSXP || XLENGTH(addresses) != ML_CORE_COUNT) {
+        Rf_error("mojolearn: ml_bind takes the %d addresses of ml_core_symbols()", ML_CORE_COUNT);
+    }
+    for (int i = 0; i < ML_CORE_COUNT; i++) {
+        SEXP a = VECTOR_ELT(addresses, i);
+        if (TYPEOF(a) != EXTPTRSXP || R_ExternalPtrAddrFn(a) == NULL) {
+            Rf_error("mojolearn: the library has no function %s", ml_core_names[i]);
+        }
+    }
+    for (int i = 0; i < ML_CORE_COUNT; i++) ml_core_set(i, R_ExternalPtrAddrFn(VECTOR_ELT(addresses, i)));
+    /* The library's C API version and estimator schema against this file's, checked ONCE, here: a library of another
+     * version is never bound (its slots go back to the stand-ins), so an entry needs only g_ml_bound
+     * (ml_check_library). Was: both core calls at the start of every entry, against a library linked at install. */
+    int64_t have = mojolearn_core_abi_version();
+    if (have != MOJOLEARN_CORE_ABI_VERSION) {
+        ml_core_reset();
+        g_ml_bound = 0;
+        Rf_error("mojolearn: the loaded libmojolearn_core has C API version %lld but this package was made for "
+                 "version %d: install the library of this package's version (mojolearn::install_mojolearn()) or "
+                 "point MOJOLEARN_LIB_DIR at it", (long long)have, MOJOLEARN_CORE_ABI_VERSION);
+    }
+    int64_t hash = mojolearn_core_schema_hash();
+    if (hash != (int64_t)MOJOLEARN_SCHEMA_HASH) {
+        ml_core_reset();
+        g_ml_bound = 0;
+        Rf_error("mojolearn: the loaded libmojolearn_core was built from estimator schema %lld but this package from "
+                 "schema %lld: install the library of this package's version (mojolearn::install_mojolearn()) or "
+                 "point MOJOLEARN_LIB_DIR at it", (long long)hash, (long long)MOJOLEARN_SCHEMA_HASH);
+    }
+    g_ml_bound = 1;
+    return Rf_ScalarLogical(TRUE);
+}
+
+/* WHICH LIBRARY: adapters/select/mojolearn_select.c's entry mojolearn_select_library, reached through `entry` (its
+ * address in the opened libmojolearn_select, getNativeSymbolInfo(...)$address), with the library directory and the
+ * explicit name ("" for none). list(rc, text): rc 0 the library's name, 1 or 2 the selector's refusal text. Once per
+ * load. */
+SEXP ml_select(SEXP entry, SEXP libdir, SEXP explicit_name) {
+    typedef int64_t (*ml_select_fn)(const char *, const char *, char *, int64_t);
+    if (TYPEOF(entry) != EXTPTRSXP || R_ExternalPtrAddrFn(entry) == NULL) {
+        Rf_error("mojolearn: the selector library has no mojolearn_select_library");
+    }
+    if (!Rf_isString(libdir) || XLENGTH(libdir) != 1 || !Rf_isString(explicit_name) || XLENGTH(explicit_name) != 1) {
+        Rf_error("mojolearn: ml_select takes the library directory and the explicit name, one string each");
+    }
+    char text[4096];
+    text[0] = '\0';
+    ml_select_fn select_library = (ml_select_fn)R_ExternalPtrAddrFn(entry);
+    int64_t rc = select_library(CHAR(STRING_ELT(libdir, 0)), CHAR(STRING_ELT(explicit_name, 0)), text,
+                                (int64_t)sizeof text);
+    text[sizeof text - 1] = '\0';
+    static const char *names[] = {"rc", "text"};
+    SEXP out = PROTECT(Rf_allocVector(VECSXP, 2));
+    SEXP nm = PROTECT(Rf_allocVector(STRSXP, 2));
+    SET_STRING_ELT(nm, 0, Rf_mkChar(names[0]));
+    SET_STRING_ELT(nm, 1, Rf_mkChar(names[1]));
+    Rf_setAttrib(out, R_NamesSymbol, nm);
+    SET_VECTOR_ELT(out, 0, Rf_ScalarInteger((int)rc));
+    SET_VECTOR_ELT(out, 1, Rf_mkString(text));
+    UNPROTECT(2);
+    return out;
+}
 /* (Deleted, lane w140: the MOJOLEARN_VALUE_BYTES fallback of 15 for a header older than ABI 13; the check above
  * refuses every header but the manifest's, which declares it) */
 
@@ -275,18 +1287,9 @@ static void ml_mark_noticed(SEXP out) {
 /* ---- 1. load and check --------------------------------------------------------------------------- */
 
 static void ml_check_library(void) {
-    int64_t have = mojolearn_core_abi_version();
-    if (have != MOJOLEARN_CORE_ABI_VERSION) {
-        Rf_error("mojolearn: libmojolearn_core has C API version %lld but this package was built against "
-                 "version %d: reinstall the package against the library it loads",
-                 (long long)have, MOJOLEARN_CORE_ABI_VERSION);
-    }
-    int64_t hash = mojolearn_core_schema_hash();
-    if (hash != (int64_t)MOJOLEARN_SCHEMA_HASH) {
-        Rf_error("mojolearn: libmojolearn_core was built from estimator schema %lld but this package's header "
-                 "from schema %lld: rebuild the library and reinstall the package from one checkout",
-                 (long long)hash, (long long)MOJOLEARN_SCHEMA_HASH);
-    }
+    /* no library bound (none found, or none for this platform): the one sentence R/library.R set */
+    /* (the C API version and schema hash are checked once, when ml_bind binds the library) */
+    if (!g_ml_bound) Rf_error("%s", g_ml_absent);
 }
 
 /* Called from .onLoad with the schema hash the generated R wrappers were made from (a decimal string: an R double
@@ -3654,6 +4657,10 @@ SEXP ml_attribute(SEXP state, SEXP name) {
 static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator) {
     /* the class name held whole after the struct, in the handle's one allocation (one malloc per model, as before) */
     size_t n = strlen(estimator);
+    /* the R pointer first (an R allocation may longjmp: nothing of C's is held yet), its finalizer registered, then
+     * the handle (was: malloc first, so an R allocation error leaked the handle) */
+    SEXP ptr = PROTECT(R_MakeExternalPtr(NULL, ml_tag_state(), R_NilValue));
+    R_RegisterCFinalizerEx(ptr, ml_finalize, TRUE);
     ml_handle *h = (ml_handle *)malloc(sizeof(ml_handle) + n + 1);
     if (h == NULL) {
         (void)mojolearn_member_free(family, state);
@@ -3670,8 +4677,7 @@ static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator) {
     /* lane wiring-core (no adapter shifts an index): R counts from 1; the library adds the base to this state's position
      * outputs (attributes, method outputs, get_params). Every model R holds is adopted here, once. */
     (void)mojolearn_estimator_index_base(state, 1);
-    SEXP ptr = PROTECT(R_MakeExternalPtr(h, ml_tag_state(), R_NilValue));
-    R_RegisterCFinalizerEx(ptr, ml_finalize, TRUE);
+    R_SetExternalPtrAddr(ptr, h);
     return ptr;
 }
 
@@ -3954,8 +4960,8 @@ static int ml_op_keeps_state(int64_t op) {
 }
 
 /* The loaded library's column: list(device = "cpu" | "gpu", vendor = "cpu" | "metal" | "cuda" | "hip",
- * numeric_mode = "identical" | "fast") (mojolearn_core_column). The package runs every model there: the library it
- * was installed against (MOJOLEARN_LIB_NAME, r/mojolearn/configure). */
+ * numeric_mode = "identical" | "fast") (mojolearn_core_column). The package runs every model there: the library
+ * R/library.R opened at load (MOJOLEARN_LIB_NAME, else the selector's choice). */
 SEXP ml_column(void) {
     int64_t device = -1, vendor = -1, mode = -1;
     ML_CHECK("core_column", mojolearn_core_column(&device, &vendor, &mode));

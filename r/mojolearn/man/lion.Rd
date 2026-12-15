@@ -4,7 +4,8 @@
 \title{Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once}
 \description{Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once. The estimator Lion of the mojolearn core.}
 \usage{
-lion(params, lr = 0.0001, betas = c(0.9, 0.99), weight_decay = 0.0, numeric_mode = NULL, ..., device = NULL)
+lion(params, lr = 0.0001, betas = c(0.9, 0.99), weight_decay = 0.0, numeric_mode = NULL,
+    ..., device = NULL)
 }
 \arguments{
 \item{params}{float32 parameter arrays, updated in place (required).}
@@ -16,3 +17,6 @@ lion(params, lr = 0.0001, betas = c(0.9, 0.99), weight_decay = 0.0, numeric_mode
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(lion))
+}

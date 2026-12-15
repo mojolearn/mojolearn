@@ -29,3 +29,6 @@
 \item stress_test(positions, scenarios, ..., numeric_mode = NULL, device = NULL): The P&L of each stress scenario: scenarios @ positions, summed in the order of the risk factors.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(mcrisk)
+}

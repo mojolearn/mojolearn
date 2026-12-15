@@ -4,7 +4,8 @@
 \title{Maximum likelihood covariance estimator}
 \description{Maximum likelihood covariance estimator. The estimator EmpiricalCovariance of the mojolearn core.}
 \usage{
-empirical_covariance(..., store_precision = TRUE, assume_centered = FALSE, numeric_mode = NULL, device = NULL)
+empirical_covariance(..., store_precision = TRUE, assume_centered = FALSE,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{store_precision}{Whether `precision_` is published (the precision is always computed: `mahalanobis`, `score` and `get_precision` read it) (default TRUE).}
@@ -14,3 +15,9 @@ empirical_covariance(..., store_precision = TRUE, assume_centered = FALSE, numer
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- empirical_covariance()
+  print(model)
+}
+}

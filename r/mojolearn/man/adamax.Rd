@@ -4,7 +4,8 @@
 \title{Adamax, as torch.optim.Adamax, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once}
 \description{Adamax, as torch.optim.Adamax, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once. The estimator Adamax of the mojolearn core.}
 \usage{
-adamax(params, lr = 0.002, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.0, numeric_mode = NULL, ..., device = NULL)
+adamax(params, lr = 0.002, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.0,
+    numeric_mode = NULL, ..., device = NULL)
 }
 \arguments{
 \item{params}{float32 parameter arrays, updated in place (required).}
@@ -17,3 +18,6 @@ adamax(params, lr = 0.002, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(adamax))
+}

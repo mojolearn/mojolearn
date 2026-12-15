@@ -11,3 +11,6 @@ set_numeric_mode(mode, ...)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(set_numeric_mode))
+}

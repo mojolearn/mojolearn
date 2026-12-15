@@ -4,7 +4,8 @@
 \title{Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices)}
 \description{Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices). The estimator MixedLM of the mojolearn core.}
 \usage{
-mixed_lm(endog, exog, groups, exog_re = NULL, exog_vc = NULL, use_sqrt = TRUE, missing = "none", ..., device = NULL)
+mixed_lm(endog, exog, groups, exog_re = NULL, exog_vc = NULL, use_sqrt = TRUE,
+    missing = "none", ..., device = NULL)
 }
 \arguments{
 \item{endog}{The response, shape (n_samples,) (required).}
@@ -18,3 +19,6 @@ mixed_lm(endog, exog, groups, exog_re = NULL, exog_vc = NULL, use_sqrt = TRUE, m
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(mixed_lm))
+}

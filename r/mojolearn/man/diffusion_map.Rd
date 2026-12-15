@@ -12,3 +12,9 @@ diffusion_map(n_comps = 15, ..., random_state = 0)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- diffusion_map()
+  print(model)
+}
+}

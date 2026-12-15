@@ -4,7 +4,8 @@
 \title{Classifier that assigns each row to the class of its nearest centroid}
 \description{Classifier that assigns each row to the class of its nearest centroid. The estimator NearestCentroid of the mojolearn core.}
 \usage{
-nearest_centroid(metric = "euclidean", ..., shrink_threshold = NULL, priors = "uniform", device = NULL)
+nearest_centroid(metric = "euclidean", ..., shrink_threshold = NULL, priors = "uniform",
+    device = NULL)
 }
 \arguments{
 \item{metric}{Distance to the centroids: 'euclidean' or 'manhattan' (default "euclidean").}
@@ -14,3 +15,9 @@ nearest_centroid(metric = "euclidean", ..., shrink_threshold = NULL, priors = "u
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- nearest_centroid()
+  print(model)
+}
+}

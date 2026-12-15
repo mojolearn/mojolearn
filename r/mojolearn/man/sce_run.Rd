@@ -25,10 +25,12 @@ sce_gr
 }
 \value{\code{x} with the function's results stored.}
 \examples{
-if (requireNamespace("SingleCellExperiment", quietly = TRUE) && requireNamespace("jsonlite", quietly = TRUE)) {
+if (mojolearn_available() && requireNamespace("SingleCellExperiment", quietly = TRUE) &&
+    requireNamespace("jsonlite", quietly = TRUE)) {
   counts <- matrix(rpois(2000, 5), nrow = 20,
                    dimnames = list(paste0("gene", 1:20), paste0("cell", 1:100)))
-  sce <- SingleCellExperiment::SingleCellExperiment(assays = list(logcounts = log1p(counts)))
+  assays <- list(logcounts = log1p(counts))
+  sce <- SingleCellExperiment::SingleCellExperiment(assays = assays)
   sce <- sce_pp$pca(sce, n_comps = 5L)
   SingleCellExperiment::reducedDimNames(sce)
 }

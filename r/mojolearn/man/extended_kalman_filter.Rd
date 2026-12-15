@@ -4,7 +4,11 @@
 \title{Extended Kalman filter for the built-in tracking models}
 \description{Extended Kalman filter for the built-in tracking models. The estimator ExtendedKalmanFilter of the mojolearn core.}
 \usage{
-extended_kalman_filter(transition_model = "constant_velocity", observation_model = "position", dt = 1.0, sensor_position = c(0.0, 0.0), transition_covariance = NULL, observation_covariance = NULL, initial_state_mean = NULL, initial_state_covariance = NULL, square_root = FALSE, ..., device = NULL)
+extended_kalman_filter(transition_model = "constant_velocity",
+    observation_model = "position", dt = 1.0, sensor_position = c(0.0, 0.0),
+    transition_covariance = NULL, observation_covariance = NULL,
+    initial_state_mean = NULL, initial_state_covariance = NULL, square_root = FALSE, ...,
+    device = NULL)
 }
 \arguments{
 \item{transition_model}{'constant_velocity' (state px, py, vx, vy) or 'constant_turn' (px, py, vx, vy, omega) (default "constant_velocity").}
@@ -20,3 +24,9 @@ extended_kalman_filter(transition_model = "constant_velocity", observation_model
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- extended_kalman_filter()
+  print(model)
+}
+}

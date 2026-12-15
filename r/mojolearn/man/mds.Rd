@@ -4,7 +4,9 @@
 \title{Multidimensional scaling by SMACOF}
 \description{Multidimensional scaling by SMACOF. The estimator MDS of the mojolearn core.}
 \usage{
-mds(n_components = 2, ..., metric_mds = TRUE, n_init = 1, init = "random", max_iter = 300, verbose = 0, eps = 1e-06, n_jobs = NULL, random_state = NULL, metric = "euclidean", metric_params = NULL, normalized_stress = "auto", numeric_mode = NULL, device = NULL)
+mds(n_components = 2, ..., metric_mds = TRUE, n_init = 1, init = "random", max_iter = 300,
+    verbose = 0, eps = 1e-06, n_jobs = NULL, random_state = NULL, metric = "euclidean",
+    metric_params = NULL, normalized_stress = "auto", numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Embedding dimension (default 2).}
@@ -24,3 +26,9 @@ mds(n_components = 2, ..., metric_mds = TRUE, n_init = 1, init = "random", max_i
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- mds()
+  print(model)
+}
+}

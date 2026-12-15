@@ -380,8 +380,8 @@ def audit_shipped(shipped):
 def _ensure_origin_elf(binary, lief):
     """The library finds the helper beside it: `$ORIGIN` appended to its RUNPATH or RPATH, or, when it has neither, a
     new DT_RPATH (NOT a DT_RUNPATH): glibc ignores the loading program's DT_RPATH for the dependencies of a library that
-    has a DT_RUNPATH, and the R, Go, C++ and MATLAB adapters find the core's Mojo runtime libraries through exactly
-    that program DT_RPATH (--disable-new-dtags; r/mojolearn/src/Makevars.in), so a new DT_RUNPATH on a dev-tree core
+    has a DT_RUNPATH, and the Go, C++ and MATLAB adapters find the core's Mojo runtime libraries through exactly
+    that program DT_RPATH (--disable-new-dtags), so a new DT_RUNPATH on a dev-tree core
     would hide them (audit of lane host-math). capi_wheel.py pack later sets the shipped copy's search path to $ORIGIN
     (patchelf), where every library sits beside it."""
     tags = lief.ELF.DynamicEntry.TAG
@@ -603,9 +603,11 @@ def build_helper(directory, cc=None):
     # LIEF audit did not see it; this audit refuses any helper import). Code generation of the arithmetic is unchanged.
     args = [compiler, "-O2", "-ffp-contract=off", "-fno-fast-math", "-fno-stack-protector"]
     if darwin:
-        # Apple's dynamic linker requires libSystem even with no undefined symbols; no math symbol is imported from it
+        # Apple's dynamic linker requires libSystem even with no undefined symbols; no math symbol is imported from it.
+        # -headerpad_max_install_names (2026-12-15): Homebrew renames the install name of every library of the
+        # formula's keg to its own longer path when it installs it (docs/release/HOMEBREW.md); link layout only
         args += ["-dynamiclib", "-arch", "arm64", "-mcpu=apple-m1", "-mmacosx-version-min=11.0",
-                 "-Wl,-install_name,@rpath/libMojolearnMath.dylib"]
+                 "-Wl,-install_name,@rpath/libMojolearnMath.dylib", "-Wl,-headerpad_max_install_names"]
     else:
         machine = os.uname().machine.lower()
         march = "-march=armv8-a" if machine in ("aarch64", "arm64") else "-march=x86-64-v3"

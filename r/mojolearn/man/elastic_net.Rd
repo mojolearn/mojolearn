@@ -4,7 +4,9 @@
 \title{Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent}
 \description{Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent. The estimator ElasticNet of the mojolearn core.}
 \usage{
-elastic_net(alpha = 1.0, ..., l1_ratio = 0.5, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, solver = "auto", selection = "cyclic", precompute = FALSE, copy_X = TRUE, warm_start = FALSE, positive = FALSE, random_state = NULL, numeric_mode = NULL)
+elastic_net(alpha = 1.0, ..., l1_ratio = 0.5, fit_intercept = TRUE, max_iter = 1000,
+    tol = 0.001, solver = "auto", selection = "cyclic", precompute = FALSE, copy_X = TRUE,
+    warm_start = FALSE, positive = FALSE, random_state = NULL, numeric_mode = NULL)
 }
 \arguments{
 \item{alpha}{Overall penalty strength, >= 0 (default 1.0).}
@@ -23,3 +25,9 @@ elastic_net(alpha = 1.0, ..., l1_ratio = 0.5, fit_intercept = TRUE, max_iter = 1
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- elastic_net()
+  print(model)
+}
+}

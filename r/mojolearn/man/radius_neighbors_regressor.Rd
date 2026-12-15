@@ -4,7 +4,9 @@
 \title{Regressor that averages the targets of the training points within a radius}
 \description{Regressor that averages the targets of the training points within a radius. The estimator RadiusNeighborsRegressor of the mojolearn core.}
 \usage{
-radius_neighbors_regressor(radius = 1.0, ..., weights = "uniform", algorithm = "auto", leaf_size = 30, p = 2, metric = "minkowski", metric_params = NULL, n_jobs = NULL, device = NULL)
+radius_neighbors_regressor(radius = 1.0, ..., weights = "uniform", algorithm = "auto",
+    leaf_size = 30, p = 2, metric = "minkowski", metric_params = NULL, n_jobs = NULL,
+    device = NULL)
 }
 \arguments{
 \item{radius}{Range of the neighbor search; must be positive and finite (default 1.0).}
@@ -19,3 +21,9 @@ radius_neighbors_regressor(radius = 1.0, ..., weights = "uniform", algorithm = "
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- radius_neighbors_regressor()
+  print(model)
+}
+}

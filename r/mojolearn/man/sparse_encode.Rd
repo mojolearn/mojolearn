@@ -4,7 +4,10 @@
 \title{Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored}
 \description{Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.}
 \usage{
-sparse_encode(X, dictionary, ..., gram = NULL, cov = NULL, algorithm = "lasso_lars", n_nonzero_coefs = NULL, alpha = NULL, copy_cov = TRUE, init = NULL, max_iter = 1000, n_jobs = NULL, check_input = TRUE, verbose = 0, positive = FALSE, numeric_mode = NULL, device = NULL)
+sparse_encode(X, dictionary, ..., gram = NULL, cov = NULL, algorithm = "lasso_lars",
+    n_nonzero_coefs = NULL, alpha = NULL, copy_cov = TRUE, init = NULL, max_iter = 1000,
+    n_jobs = NULL, check_input = TRUE, verbose = 0, positive = FALSE, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{init}{an array (F32).}
@@ -26,3 +29,6 @@ sparse_encode(X, dictionary, ..., gram = NULL, cov = NULL, algorithm = "lasso_la
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(sparse_encode))
+}

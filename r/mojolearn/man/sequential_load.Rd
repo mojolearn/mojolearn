@@ -12,3 +12,6 @@ sequential_load(path, numeric_mode = NULL, device = NULL)
 \item{device}{Device of the loaded model. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(sequential_load))
+}

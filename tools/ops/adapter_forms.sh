@@ -10,12 +10,12 @@
 #      environment's real Mojo runtime;
 #   2. runs each adapter's FORMS test over it, all adapters at once, one line per adapter:
 #        python  python_capi/tests/test_stub_forms.py, test_stub_forms_typed.py (pytest; MOJOLEARN_STUB_FORMS=1)
-#        go      go/mojolearn/stub_forms_test.go, stub_forms_typed_test.go (go vet, go test -tags mojolearn_stub_forms)
+#        go      go/mojolearn/stub_forms_test.go, stub_forms_typed_test.go (go vet, go test -tags mojolearn_stub_forms,mojolearn_env)
 #        rust    rust/mojolearn/tests/stub_forms.rs, stub_forms_typed.rs and src/runtime.rs stub_forms_handles
 #        cpp     cpp/tests/stub_forms.cpp, stub_forms_typed.cpp (c++ against the header-only adapter, two programs)
 #        julia   julia/Mojolearn.jl/test/stub_forms.jl, stub_forms_typed.jl
-#        r       r/mojolearn/tests/stub_forms.R, stub_forms_typed.R (the package installed against the stub into a
-#                library of this run)
+#        r       r/mojolearn/tests/stub_forms.R, stub_forms_typed.R (the package installed into a library of this run;
+#                it opens the stub when it loads, from MOJOLEARN_LIB_DIR, r/mojolearn/R/library.R)
 #        matlab  matlab/mojolearn/tests/run_stub_forms.m with run_stub_forms_typed.m (GNU Octave; MATLAB where
 #                `matlab` is on the PATH)
 #        lean    lean/StubForms.lean, StubFormsTyped.lean (lake build Mojolearn:shared, then lean --run with that
@@ -190,8 +190,9 @@ unit_cmd() {
             have go || { echo "SKIP no go"; return; }
             # (every test of the package: the forms tests, the generated typed entries and the runtime's own tests that
             # need no library, runtime_forms_test.go and runtime_table_test.go; the suites over the built library went
-            # 2026-12-14)
-            echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go vet -tags mojolearn_stub_forms ./... && go test -count=1 -tags mojolearn_stub_forms ./..." ;;
+            # 2026-12-14); mojolearn_env with it: a -tags on the command line replaces the tag mojolearn_env.sh puts in
+            # GOFLAGS, which keeps runtime_library.go's default places (Homebrew, /opt/mojolearn) out of the stub's link
+            echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go vet -tags mojolearn_stub_forms,mojolearn_env ./... && go test -count=1 -tags mojolearn_stub_forms,mojolearn_env ./..." ;;
         rust)
             have cargo || { echo "SKIP no cargo"; return; }
             # the forms test, the typed entries (generated) and the crate's own handle case (runtime.rs

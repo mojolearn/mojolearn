@@ -4,7 +4,9 @@
 \title{Dimensions of the decoder language model (the same class as ByteLanguageModelConfig)}
 \description{Dimensions of the decoder language model (the same class as ByteLanguageModelConfig). The estimator LanguageModelConfig of the mojolearn core.}
 \usage{
-language_model_config(batch = 2, length = 32, d_model = 32, n_heads = 4, n_kv = 2, head_dim = 8, intermediate = 64, n_layers = 2, vocab_size = 256, chunked_lm_head_v2 = FALSE)
+language_model_config(batch = 2, length = 32, d_model = 32, n_heads = 4, n_kv = 2,
+    head_dim = 8, intermediate = 64, n_layers = 2, vocab_size = 256,
+    chunked_lm_head_v2 = FALSE)
 }
 \arguments{
 \item{batch}{Sequences per training step (default 2).}
@@ -19,3 +21,9 @@ language_model_config(batch = 2, length = 32, d_model = 32, n_heads = 4, n_kv = 
 \item{chunked_lm_head_v2}{Compute the loss and its gradient over bounded vocabulary panels (bounds memory for large vocabularies) (default FALSE).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- language_model_config()
+  print(model)
+}
+}

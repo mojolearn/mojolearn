@@ -4,7 +4,8 @@
 \title{Mean shift clustering with a flat kernel}
 \description{Mean shift clustering with a flat kernel. The estimator MeanShift of the mojolearn core.}
 \usage{
-mean_shift(..., bandwidth = NULL, seeds = NULL, bin_seeding = FALSE, min_bin_freq = 1, cluster_all = TRUE, n_jobs = NULL, max_iter = 300, numeric_mode = NULL, device = NULL)
+mean_shift(..., bandwidth = NULL, seeds = NULL, bin_seeding = FALSE, min_bin_freq = 1,
+    cluster_all = TRUE, n_jobs = NULL, max_iter = 300, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{bandwidth}{Kernel bandwidth; None estimates it from the data (default NULL).}
@@ -19,3 +20,9 @@ mean_shift(..., bandwidth = NULL, seeds = NULL, bin_seeding = FALSE, min_bin_fre
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- mean_shift()
+  print(model)
+}
+}

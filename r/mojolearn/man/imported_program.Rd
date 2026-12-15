@@ -7,3 +7,9 @@
 imported_program()
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- imported_program()
+  print(model)
+}
+}

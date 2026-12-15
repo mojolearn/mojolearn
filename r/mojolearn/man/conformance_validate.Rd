@@ -12,3 +12,6 @@ conformance_validate(bundle, ..., report = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(conformance_validate))
+}

@@ -4,7 +4,11 @@
 \title{C-support vector classification}
 \description{C-support vector classification. The estimator SVC of the mojolearn core.}
 \usage{
-svc(..., C = 1.0, kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol = 0.001, cache_size = 1024.0, max_iter = -1, nochange_steps = 1000, verbose = FALSE, output_type = NULL, random_state = NULL, class_weight = NULL, decision_function_shape = "ovr", probability = FALSE, break_ties = FALSE, numeric_mode = NULL)
+svc(..., C = 1.0, kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol = 0.001,
+    cache_size = 1024.0, max_iter = -1, nochange_steps = 1000, verbose = FALSE,
+    output_type = NULL, random_state = NULL, class_weight = NULL,
+    decision_function_shape = "ovr", probability = FALSE, break_ties = FALSE,
+    numeric_mode = NULL)
 }
 \arguments{
 \item{C}{Regularization: the penalty of a misclassified row, positive and finite (default 1.0).}
@@ -27,3 +31,9 @@ svc(..., C = 1.0, kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- svc()
+  print(model)
+}
+}

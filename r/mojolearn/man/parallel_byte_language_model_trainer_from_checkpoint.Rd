@@ -4,7 +4,8 @@
 \title{Restore from a checkpoint file written by checkpoint() onto devices with schedule; any schedule replays any checkpoint}
 \description{Restore from a checkpoint file written by checkpoint() onto devices with schedule; any schedule replays any checkpoint. The estimator ParallelByteLanguageModelTrainer.from_checkpoint of the mojolearn core.}
 \usage{
-parallel_byte_language_model_trainer_from_checkpoint(checkpoint, ..., devices = c(0.0), pool_optimizer = NULL, schedule = "replica")
+parallel_byte_language_model_trainer_from_checkpoint(checkpoint, ..., devices = c(0.0),
+    pool_optimizer = NULL, schedule = "replica")
 }
 \arguments{
 \item{checkpoint}{The dict checkpoint() returned (an adapter sends it as its JSON text: json_text), that JSON text, or the file checkpoint(path) wrote; a text that begins with '\{' is the checkpoint itself, any other a file's path (required).}
@@ -14,3 +15,6 @@ parallel_byte_language_model_trainer_from_checkpoint(checkpoint, ..., devices = 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(parallel_byte_language_model_trainer_from_checkpoint))
+}

@@ -4,7 +4,10 @@
 \title{Global spatial autocorrelation of every feature, Moran's I or Geary's C (Squidpy's gr.spatial_autocorr), with normal, randomisation and permutation p-values}
 \description{Global spatial autocorrelation of every feature, Moran's I or Geary's C (Squidpy's gr.spatial_autocorr), with normal, randomisation and permutation p-values.}
 \usage{
-spatial_autocorr(X, connectivities, ..., genes = NULL, mode = "moran", transformation = TRUE, n_perms = NULL, two_tailed = FALSE, corr_method = "fdr_bh", seed = NULL, alternative = NULL, n_jobs = NULL, backend = "loky", show_progress_bar = TRUE, numeric_mode = NULL, device = NULL)
+spatial_autocorr(X, connectivities, ..., genes = NULL, mode = "moran",
+    transformation = TRUE, n_perms = NULL, two_tailed = FALSE, corr_method = "fdr_bh",
+    seed = NULL, alternative = NULL, n_jobs = NULL, backend = "loky",
+    show_progress_bar = TRUE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{X}{an array (F32).}
@@ -25,3 +28,6 @@ spatial_autocorr(X, connectivities, ..., genes = NULL, mode = "moran", transform
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(spatial_autocorr))
+}

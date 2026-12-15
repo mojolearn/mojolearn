@@ -11,3 +11,6 @@ mojolearn_verify(tamper = FALSE, test = NULL)
 \item{test}{the name of one lane to run (an estimator's class name or a function's path); NULL runs every lane.}
 }
 \value{a data frame, one row per lane: lane, kind, outcome ("matched", "differs", "owed", "refused", "not_on_column" or "unstable"), digest, expected and text. Only "matched" is a pass: an "owed" lane has no recorded reference yet, so it is not verified.}
+\examples{
+print(args(mojolearn_verify))
+}

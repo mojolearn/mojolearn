@@ -6,7 +6,8 @@
 \description{As fit, returning the transformed training rows.}
 \usage{
 fit_transform(.model, ...)
-\method{fit_transform}{mojolearn_model}(.model, X = NULL, y = NULL, sample_weight = NULL, ...)
+\method{fit_transform}{mojolearn_model}(.model, X = NULL, y = NULL, sample_weight = NULL,
+    ...)
 }
 \arguments{
 \item{.model}{an unfitted model.}
@@ -16,3 +17,9 @@ fit_transform(.model, ...)
 \item{...}{the fit method's keywords, by name.}
 }
 \value{the transformed training rows, a matrix.}
+\examples{
+if (mojolearn_available()) {
+  X <- matrix(c(0, 0, 0, 1, 1, 0, 10, 10, 10, 11, 11, 10), ncol = 2, byrow = TRUE)
+  fit_transform(standard_scaler(), X)
+}
+}

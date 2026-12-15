@@ -11,3 +11,6 @@ mamba2_decode_session(block, state)
 \item{state}{The state to decode from (held by the session) (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(mamba2_decode_session))
+}

@@ -4,7 +4,11 @@
 \title{Hidden Markov model with Gaussian emissions (diagonal or spherical covariances)}
 \description{Hidden Markov model with Gaussian emissions (diagonal or spherical covariances). The estimator GaussianHMM of the mojolearn core.}
 \usage{
-gaussian_hmm(n_components = 1, covariance_type = "diag", min_covar = 0.001, startprob_prior = 1.0, transmat_prior = 1.0, means_prior = 0, means_weight = 0, covars_prior = 0.01, covars_weight = 1, algorithm = "viterbi", random_state = NULL, n_iter = 10, tol = 0.01, verbose = FALSE, params = "stmc", init_params = "stmc", implementation = "log", device = NULL)
+gaussian_hmm(n_components = 1, covariance_type = "diag", min_covar = 0.001,
+    startprob_prior = 1.0, transmat_prior = 1.0, means_prior = 0, means_weight = 0,
+    covars_prior = 0.01, covars_weight = 1, algorithm = "viterbi", random_state = NULL,
+    n_iter = 10, tol = 0.01, verbose = FALSE, params = "stmc", init_params = "stmc",
+    implementation = "log", device = NULL)
 }
 \arguments{
 \item{n_components}{Number of hidden states (default 1).}
@@ -27,3 +31,9 @@ gaussian_hmm(n_components = 1, covariance_type = "diag", min_covar = 0.001, star
 \item{device}{Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- gaussian_hmm()
+  print(model)
+}
+}

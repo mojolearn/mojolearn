@@ -4,7 +4,8 @@
 \title{Oracle Approximating Shrinkage covariance estimator}
 \description{Oracle Approximating Shrinkage covariance estimator. The estimator OAS of the mojolearn core.}
 \usage{
-oas(..., store_precision = TRUE, assume_centered = FALSE, numeric_mode = NULL, device = NULL)
+oas(..., store_precision = TRUE, assume_centered = FALSE, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{store_precision}{Whether `precision_` is published (default TRUE).}
@@ -14,3 +15,9 @@ oas(..., store_precision = TRUE, assume_centered = FALSE, numeric_mode = NULL, d
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- oas()
+  print(model)
+}
+}

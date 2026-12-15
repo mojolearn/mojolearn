@@ -4,7 +4,9 @@
 \title{1-D convolution layer, as PyTorch's nn.Conv1d}
 \description{1-D convolution layer, as PyTorch's nn.Conv1d. The estimator Conv1d of the mojolearn core.}
 \usage{
-conv1d(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation = 1, groups = 1, bias = TRUE, padding_mode = "zeros", random_state = 0, input_shape = NULL, numeric_mode = NULL, device = NULL)
+conv1d(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation = 1,
+    groups = 1, bias = TRUE, padding_mode = "zeros", random_state = 0, input_shape = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{in_channels}{Channels of the input (required).}
@@ -22,3 +24,6 @@ conv1d(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation
 \item{device}{Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(conv1d))
+}

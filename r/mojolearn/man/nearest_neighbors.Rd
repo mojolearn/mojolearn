@@ -4,7 +4,9 @@
 \title{Exact k-nearest-neighbor search}
 \description{Exact k-nearest-neighbor search. The estimator NearestNeighbors of the mojolearn core.}
 \usage{
-nearest_neighbors(n_neighbors = 5, query_tile = 0, ..., radius = 1.0, metric = "euclidean", algorithm = "brute", p = 2, leaf_size = 30, n_jobs = NULL, device = NULL)
+nearest_neighbors(n_neighbors = 5, query_tile = 0, ..., radius = 1.0,
+    metric = "euclidean", algorithm = "brute", p = 2, leaf_size = 30, n_jobs = NULL,
+    device = NULL)
 }
 \arguments{
 \item{n_neighbors}{Number of neighbors returned by `kneighbors` (default 5).}
@@ -19,3 +21,9 @@ nearest_neighbors(n_neighbors = 5, query_tile = 0, ..., radius = 1.0, metric = "
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- nearest_neighbors()
+  print(model)
+}
+}

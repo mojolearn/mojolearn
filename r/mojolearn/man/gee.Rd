@@ -4,7 +4,9 @@
 \title{Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices)}
 \description{Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices). The estimator GEE of the mojolearn core.}
 \usage{
-gee(endog, exog, groups, time = NULL, family = NULL, cov_struct = NULL, missing = "none", offset = NULL, exposure = NULL, dep_data = NULL, constraint = NULL, update_dep = TRUE, weights = NULL, ..., device = NULL)
+gee(endog, exog, groups, time = NULL, family = NULL, cov_struct = NULL, missing = "none",
+    offset = NULL, exposure = NULL, dep_data = NULL, constraint = NULL, update_dep = TRUE,
+    weights = NULL, ..., device = NULL)
 }
 \arguments{
 \item{endog}{The response, shape (n_samples,) (required).}
@@ -24,3 +26,6 @@ gee(endog, exog, groups, time = NULL, family = NULL, cov_struct = NULL, missing 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(gee))
+}

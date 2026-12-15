@@ -4,7 +4,12 @@
 \title{What CausalLM assembles from: the model kind, sizes, block options and the checkpoint tensor names of every layer. Built from its named fields (models.plan_for's answer holds every one of them)}
 \description{What CausalLM assembles from: the model kind, sizes, block options and the checkpoint tensor names of every layer. Built from its named fields (models.plan_for's answer holds every one of them). The estimator ModelPlan of the mojolearn core.}
 \usage{
-model_plan(kind = NULL, n_layers = NULL, d_model = NULL, n_heads = NULL, n_kv_heads = NULL, head_dim = NULL, intermediate = NULL, vocab_size = NULL, tie_embeddings = NULL, norm_eps = NULL, max_position_embeddings = NULL, embed_name = NULL, norm_name = NULL, head_name = NULL, model_type = NULL, block_options = NULL, block_kwargs = NULL, layer_map = NULL, config = NULL, family = NULL)
+model_plan(kind = NULL, n_layers = NULL, d_model = NULL, n_heads = NULL,
+    n_kv_heads = NULL, head_dim = NULL, intermediate = NULL, vocab_size = NULL,
+    tie_embeddings = NULL, norm_eps = NULL, max_position_embeddings = NULL,
+    embed_name = NULL, norm_name = NULL, head_name = NULL, model_type = NULL,
+    block_options = NULL, block_kwargs = NULL, layer_map = NULL, config = NULL,
+    family = NULL)
 }
 \arguments{
 \item{kind}{'transformer', 'mamba1' or 'mamba2' (default NULL).}
@@ -29,3 +34,9 @@ model_plan(kind = NULL, n_layers = NULL, d_model = NULL, n_heads = NULL, n_kv_he
 \item{family}{[tokenizer, note], as JSON text (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- model_plan()
+  print(model)
+}
+}

@@ -11,3 +11,6 @@ check_result_object(result, ...)
 \item{...}{check()'s other arguments, by name.}
 }
 \value{check()'s report.}
+\examples{
+print(args(check_result_object))
+}

@@ -4,7 +4,9 @@
 \title{Factor analysis: a linear Gaussian latent variable model}
 \description{Factor analysis: a linear Gaussian latent variable model. The estimator FactorAnalysis of the mojolearn core.}
 \usage{
-factor_analysis(n_components = NULL, ..., tol = 0.01, copy = TRUE, max_iter = 1000, noise_variance_init = NULL, svd_method = "randomized", iterated_power = 3, rotation = NULL, random_state = 0, numeric_mode = NULL, device = NULL)
+factor_analysis(n_components = NULL, ..., tol = 0.01, copy = TRUE, max_iter = 1000,
+    noise_variance_init = NULL, svd_method = "randomized", iterated_power = 3,
+    rotation = NULL, random_state = 0, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Dimension of the latent space; None (or 0) uses `n_features` (default NULL).}
@@ -21,3 +23,9 @@ factor_analysis(n_components = NULL, ..., tol = 0.01, copy = TRUE, max_iter = 10
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- factor_analysis()
+  print(model)
+}
+}

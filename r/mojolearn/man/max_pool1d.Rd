@@ -4,7 +4,8 @@
 \title{1-D max pooling layer, as PyTorch's nn.MaxPool1d}
 \description{1-D max pooling layer, as PyTorch's nn.MaxPool1d. The estimator MaxPool1d of the mojolearn core.}
 \usage{
-max_pool1d(kernel_size, stride = NULL, padding = 0, dilation = 1, ceil_mode = FALSE, input_shape = NULL, numeric_mode = NULL, device = NULL)
+max_pool1d(kernel_size, stride = NULL, padding = 0, dilation = 1, ceil_mode = FALSE,
+    input_shape = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{kernel_size}{The window length (required).}
@@ -17,3 +18,6 @@ max_pool1d(kernel_size, stride = NULL, padding = 0, dilation = 1, ceil_mode = FA
 \item{device}{Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(max_pool1d))
+}

@@ -113,6 +113,9 @@ JULIA_BASE_NAMES = {
     "lowercase", "match", "occursin", "open", "parse", "position", "print", "println", "read", "readline", "repr",
     "reset", "run", "seek", "show", "showerror", "skip", "split", "sprint", "startswith", "string", "strip",
     "summary", "tryparse", "uppercase", "write", "mark", "peek",
+    # the files src/runtime.jl reads to find the package's artifacts (`_artifact_lib_dir`, `_joined_lib_dir`)
+    "basename", "dirname", "isdir", "islink", "ispath", "mkpath", "mktempdir", "mv", "pkgdir", "readdir", "rm",
+    "symlink",
     # tasks, locks, memory, reflection
     "atexit", "convert", "copy", "deepcopy", "eltype", "enumerate", "eval", "fetch", "fieldnames", "finalize",
     "finalizer", "getfield", "getpid", "unsafe_string", "PermutedDimsArray",

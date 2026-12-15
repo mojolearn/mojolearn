@@ -14,3 +14,9 @@ permutation_method(n_resamples = 9999, batch = NULL, random_state = NULL, ..., r
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- permutation_method()
+  print(model)
+}
+}

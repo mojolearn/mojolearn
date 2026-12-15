@@ -11,3 +11,9 @@ rbf(length_scale = 1.0, length_scale_bounds = c(1e-05, 100000.0))
 \item{length_scale_bounds}{One pair for every length scale, one pair per length scale (rows x 2), or "fixed" (default c(1e-05, 100000.0)).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- rbf()
+  print(model)
+}
+}

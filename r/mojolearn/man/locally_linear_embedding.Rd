@@ -4,7 +4,10 @@
 \title{Locally linear embedding}
 \description{Locally linear embedding. The estimator LocallyLinearEmbedding of the mojolearn core.}
 \usage{
-locally_linear_embedding(..., n_neighbors = 5, n_components = 2, reg = 0.001, eigen_solver = "auto", tol = 1e-06, max_iter = 100, method = "standard", hessian_tol = 0.0001, modified_tol = 1e-12, neighbors_algorithm = "auto", random_state = NULL, n_jobs = NULL, numeric_mode = NULL, device = NULL)
+locally_linear_embedding(..., n_neighbors = 5, n_components = 2, reg = 0.001,
+    eigen_solver = "auto", tol = 1e-06, max_iter = 100, method = "standard",
+    hessian_tol = 0.0001, modified_tol = 1e-12, neighbors_algorithm = "auto",
+    random_state = NULL, n_jobs = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_neighbors}{Neighbors of each point (default 5).}
@@ -24,3 +27,9 @@ locally_linear_embedding(..., n_neighbors = 5, n_components = 2, reg = 0.001, ei
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- locally_linear_embedding()
+  print(model)
+}
+}

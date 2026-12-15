@@ -16,3 +16,6 @@
 \item write_mask(labels, like, destination, ..., dtype = NULL, series_description = NULL): Write a label map in the format of the image it was predicted from: write_nifti (destination a file) for an image read from a NIfTI file, write_dicom (destination a directory) for a DICOM series; dtype and series_description are passed on to the one that takes them. Returns what that writer returns.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(adapters_medimage)
+}

@@ -4,7 +4,12 @@
 \title{Ordinary kriging in three dimensions, as PyKrige's OrdinaryKriging3D}
 \description{Ordinary kriging in three dimensions, as PyKrige's OrdinaryKriging3D. The estimator OrdinaryKriging3D of the mojolearn core.}
 \usage{
-ordinary_kriging3_d(x, y, z, val, variogram_model = "spherical", variogram_parameters = NULL, variogram_function = NULL, nlags = 6, weight = FALSE, anisotropy_scaling_y = 1.0, anisotropy_scaling_z = 1.0, anisotropy_angle_x = 0.0, anisotropy_angle_y = 0.0, anisotropy_angle_z = 0.0, verbose = FALSE, enable_plotting = FALSE, exact_values = TRUE, pseudo_inv = FALSE, pseudo_inv_type = "pinv", ..., device = NULL)
+ordinary_kriging3_d(x, y, z, val, variogram_model = "spherical",
+    variogram_parameters = NULL, variogram_function = NULL, nlags = 6, weight = FALSE,
+    anisotropy_scaling_y = 1.0, anisotropy_scaling_z = 1.0, anisotropy_angle_x = 0.0,
+    anisotropy_angle_y = 0.0, anisotropy_angle_z = 0.0, verbose = FALSE,
+    enable_plotting = FALSE, exact_values = TRUE, pseudo_inv = FALSE,
+    pseudo_inv_type = "pinv", ..., device = NULL)
 }
 \arguments{
 \item{x}{x coordinates of the data (required).}
@@ -30,3 +35,6 @@ ordinary_kriging3_d(x, y, z, val, variogram_model = "spherical", variogram_param
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(ordinary_kriging3_d))
+}

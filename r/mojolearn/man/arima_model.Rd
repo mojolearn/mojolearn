@@ -4,7 +4,9 @@
 \title{Batched ARIMA and seasonal ARIMA fitted by maximum likelihood}
 \description{Batched ARIMA and seasonal ARIMA fitted by maximum likelihood. The estimator ARIMA of the mojolearn core.}
 \usage{
-arima_model(order = c(1.0, 0.0, 0.0), ..., seasonal_order = c(0.0, 0.0, 0.0, 0.0), trend = NULL, method = "ml", maxiter = 1000, verbose = FALSE, output_type = NULL, numeric_mode = NULL, device = NULL)
+arima_model(order = c(1.0, 0.0, 0.0), ..., seasonal_order = c(0.0, 0.0, 0.0, 0.0),
+    trend = NULL, method = "ml", maxiter = 1000, verbose = FALSE, output_type = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{order}{Non-seasonal AR order, differencing and MA order (default c(1.0, 0.0, 0.0)).}
@@ -19,3 +21,9 @@ arima_model(order = c(1.0, 0.0, 0.0), ..., seasonal_order = c(0.0, 0.0, 0.0, 0.0
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- arima_model()
+  print(model)
+}
+}

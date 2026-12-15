@@ -4,7 +4,10 @@
 \title{Hidden Markov model with categorical (discrete) emissions}
 \description{Hidden Markov model with categorical (discrete) emissions. The estimator CategoricalHMM of the mojolearn core.}
 \usage{
-categorical_hmm(n_components = 1, startprob_prior = 1.0, transmat_prior = 1.0, ..., emissionprob_prior = 1.0, n_features = NULL, algorithm = "viterbi", random_state = NULL, n_iter = 10, tol = 0.01, verbose = FALSE, params = "ste", init_params = "ste", implementation = "log", device = NULL)
+categorical_hmm(n_components = 1, startprob_prior = 1.0, transmat_prior = 1.0, ...,
+    emissionprob_prior = 1.0, n_features = NULL, algorithm = "viterbi",
+    random_state = NULL, n_iter = 10, tol = 0.01, verbose = FALSE, params = "ste",
+    init_params = "ste", implementation = "log", device = NULL)
 }
 \arguments{
 \item{n_components}{Number of hidden states (default 1).}
@@ -24,3 +27,9 @@ categorical_hmm(n_components = 1, startprob_prior = 1.0, transmat_prior = 1.0, .
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- categorical_hmm()
+  print(model)
+}
+}

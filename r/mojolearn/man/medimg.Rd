@@ -30,3 +30,6 @@
 \item compose_displacement_fields(first, second, ..., numeric_mode = NULL, device = NULL): Compose two displacement fields: first, then second.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(medimg)
+}

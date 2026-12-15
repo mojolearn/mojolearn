@@ -4,7 +4,11 @@
 \title{Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional)}
 \description{Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional).}
 \usage{
-vario_estimate(pos, field, bin_edges = NULL, sampling_size = NULL, sampling_seed = NULL, estimator = "matheron", latlon = FALSE, direction = NULL, angles = NULL, angles_tol = 0.39269908169872414, bandwidth = NULL, no_data = NaN, mask = NULL, mesh_type = "unstructured", return_counts = FALSE, mean = NULL, normalizer = NULL, trend = NULL, fit_normalizer = FALSE, ..., device = NULL)
+vario_estimate(pos, field, bin_edges = NULL, sampling_size = NULL, sampling_seed = NULL,
+    estimator = "matheron", latlon = FALSE, direction = NULL, angles = NULL,
+    angles_tol = 0.39269908169872414, bandwidth = NULL, no_data = NaN, mask = NULL,
+    mesh_type = "unstructured", return_counts = FALSE, mean = NULL, normalizer = NULL,
+    trend = NULL, fit_normalizer = FALSE, ..., device = NULL)
 }
 \arguments{
 \item{pos}{an array (F32).}
@@ -30,3 +34,6 @@ vario_estimate(pos, field, bin_edges = NULL, sampling_size = NULL, sampling_seed
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(vario_estimate))
+}

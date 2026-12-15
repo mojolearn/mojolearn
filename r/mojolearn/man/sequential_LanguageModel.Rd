@@ -4,7 +4,9 @@
 \title{Build a decoder language model as a compiled Sequential}
 \description{Build a decoder language model as a compiled Sequential. The estimator LanguageModel of the mojolearn core.}
 \usage{
-sequential_LanguageModel(config = NULL, ..., parameters = NULL, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01, numeric_mode = NULL, device = NULL, ignore_index = NULL)
+sequential_LanguageModel(config = NULL, ..., parameters = NULL, lr = 0.001,
+    betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01, numeric_mode = NULL,
+    device = NULL, ignore_index = NULL)
 }
 \arguments{
 \item{config}{The model's dimensions (a LanguageModelConfig); None uses LanguageModelConfig's defaults (default NULL).}
@@ -19,3 +21,9 @@ sequential_LanguageModel(config = NULL, ..., parameters = NULL, lr = 0.001, beta
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- sequential_LanguageModel()
+  print(model)
+}
+}

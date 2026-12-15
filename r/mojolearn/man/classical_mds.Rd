@@ -4,7 +4,8 @@
 \title{Classical (Torgerson) multidimensional scaling}
 \description{Classical (Torgerson) multidimensional scaling. The estimator ClassicalMDS of the mojolearn core.}
 \usage{
-classical_mds(n_components = 2, ..., metric = "euclidean", metric_params = NULL, numeric_mode = NULL, device = NULL)
+classical_mds(n_components = 2, ..., metric = "euclidean", metric_params = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Embedding dimension (default 2).}
@@ -15,3 +16,9 @@ classical_mds(n_components = 2, ..., metric = "euclidean", metric_params = NULL,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- classical_mds()
+  print(model)
+}
+}

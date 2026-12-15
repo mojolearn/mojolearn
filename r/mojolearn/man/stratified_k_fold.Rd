@@ -14,3 +14,9 @@ stratified_k_fold(n_splits = 5, ..., shuffle = FALSE, random_state = NULL, devic
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- stratified_k_fold()
+  print(model)
+}
+}

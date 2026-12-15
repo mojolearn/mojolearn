@@ -14,3 +14,6 @@ mojolearn_parsnip_fit(x, y, parsnip_model, parsnip_mode, ...)
 \item{...}{parsnip's main arguments by parsnip's names, and the set_engine() arguments by the estimator's.}
 }
 \value{the fitted Mojolearn model.}
+\examples{
+print(args(mojolearn_parsnip_fit))
+}

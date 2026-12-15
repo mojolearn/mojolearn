@@ -14,3 +14,6 @@ logistic_conf_int(params, bse, alpha = 0.05, ..., device = NULL)
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(logistic_conf_int))
+}

@@ -4,7 +4,7 @@
 #
 #   find_package-free use:  add_subdirectory(cpp)  then  target_link_libraries(app PRIVATE mojolearn::cpp)
 #
-# The core's C API is found as r/mojolearn/configure finds it, through four variables (the environment, or -D cache
+# The core's C API is found as the other adapters find it, through four variables (the environment, or -D cache
 # variables of the same names):
 #   MOJOLEARN_CAPI_DIR         the directory holding mojolearn_core.h (the repository's src/capi/)
 #   MOJOLEARN_LIB_DIR          the directory holding libmojolearn_core.so (Linux) or .dylib (macOS)

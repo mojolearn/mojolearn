@@ -4,7 +4,9 @@
 \title{Generalized linear model with a Tweedie distribution}
 \description{Generalized linear model with a Tweedie distribution. The estimator TweedieRegressor of the mojolearn core.}
 \usage{
-tweedie_regressor(..., power = 0.0, alpha = 1.0, fit_intercept = TRUE, link = "auto", solver = "lbfgs", max_iter = 100, tol = 0.0001, warm_start = FALSE, verbose = 0, numeric_mode = NULL, device = NULL)
+tweedie_regressor(..., power = 0.0, alpha = 1.0, fit_intercept = TRUE, link = "auto",
+    solver = "lbfgs", max_iter = 100, tol = 0.0001, warm_start = FALSE, verbose = 0,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{power}{The Tweedie power: 0 normal, 1 Poisson, 2 Gamma; values in (0, 1) and below 0 are refused (default 0.0).}
@@ -21,3 +23,9 @@ tweedie_regressor(..., power = 0.0, alpha = 1.0, fit_intercept = TRUE, link = "a
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- tweedie_regressor()
+  print(model)
+}
+}

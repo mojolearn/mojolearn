@@ -1,0 +1,598 @@
+name: MATLAB toolbox
+
+# THE MATLAB TOOLBOX FILE (.mltbx) OF A RELEASE, BUILT AND QUALIFIED ON REAL MATLAB (2026-12-15; docs/release/MATLAB.md).
+# File Exchange, connected to this repository's GitHub Releases, offers the .mltbx attached to a release as the download
+# (without one it offers the zip of the whole repository, and the user must compile the MEX gateway). MathWorks gives
+# MATLAB free of charge on GitHub-hosted runners for public repositories (matlab-actions/setup-matlab and run-command).
+# Andrew, 2026-12-15: "Reuse the existing compiled native library, MATLAB MEX build, installation check and applicable
+# forms tests. Execute against real MATLAB on Linux. Preserve Octave qualification separately. Record the MATLAB
+# version, platform and results in release evidence. No new numerical verification or native library compilation."
+#
+#   guard    (ubuntu) the dispatch is on the release's tag; the free standard runner label; the release's native
+#            archives downloaded from that tag's GitHub release (NATIVE-SHA256SUMS and the two core archives,
+#            tools/ops/native_archive.py archive), every one checked against its line. No library is compiled.
+#   mex      (Linux x86-64 and macOS arm64, side by side) what the platform's libraries need from the system (Linux: the
+#            GLIBCXX versions against the libstdc++ MATLAB loads; macOS: the CPU libraries' minimum macOS against the
+#            runner's), the forms stand-in built (tools/ops/stand_in_build.sh: the forms test's stand-in that computes
+#            nothing, as light-checks.yml builds it; not the product library), THE MATLAB ADAPTER'S FORMS TEST on real
+#            MATLAB (matlab/mojolearn/tests/run_stub_forms.m with the generated run_stub_forms_typed.m: the test GNU
+#            Octave runs in tools/ops/adapter_forms.sh, with that script's environment), then the toolbox's MEX by
+#            MATLAB's mex (build_mojolearn('-relocatable')) against the header of the release's own native archive
+#   package  (ubuntu) matlab/package_toolbox.m: the .mltbx from matlab/mojolearn's package, the MEX of every platform
+#            whose mex job passed (Linux required) and each such platform's CPU library out of the native archives; the
+#            artifact `mltbx` is the file the release attaches
+#   install  (Linux x86-64 and macOS arm64) the .mltbx installed into a clean MATLAB (nothing of the checkout on the
+#            path, no MOJOLEARN_* variable), its own library loaded, then the install check every language runs (one
+#            fit and one predict: matlab/install_check/toolbox_check.m, then install_check.m)
+#   result   (ubuntu, always) the artifact `mltbx-result`: rc/mltbx, seconds/mltbx, logs/mltbx.log (a summary per
+#            platform first: runner OS and image, MATLAB release, update and version, computer('arch'), each job's
+#            outcome; then every job's log), detail/mltbx, commit, artifacts.sha256 (the sha256 of the release's
+#            NATIVE-SHA256SUMS): the publish gate's `install mltbx` row, written by
+#            `python3 tools/ops/verdict_table.py install --unit mltbx --run <it> --job gh-<run id>`
+#
+# LINUX DECIDES THE ROW; macOS NEVER BLOCKS IT. The macOS jobs run with continue-on-error: when MATLAB, its mex or the
+# library cannot run on the free macOS runner, the row says so (and the toolbox then carries Linux only, which the
+# row's detail and the run's summary state); the Linux legs decide rc.
+#
+# PARALLEL PLAN: the two platforms' MEX jobs run side by side, then the two install jobs; each MATLAB step is one MATLAB
+# process (serial by nature: one interpreter); the stand-in is one `mojo build` of one unit (serial by nature, its
+# compiler's one thread: AGENTS.md "One compiler thread per unit"). Free runners only: nothing is rented.
+#
+# RUNNERS: ubuntu-24.04 and GitHub's free STANDARD macOS label macos-15 (arm64); the guard refuses any other label (never
+# a larger label, a self-hosted runner or a rented Mac: AGENTS.md hard rule on Apple machines). Not macos-14: the Mojo
+# runtime the toolbox carries supports macOS 15 and later (tools/ops/macos_floor.py SUPPORTED_RUNTIME_FLOOR).
+#
+# MATLAB RELEASE: one release builds and tests everything (input matlab_release, R2023b by default: the first MATLAB with
+# a native Apple silicon build); package_toolbox.m makes it the toolbox's minimum release and refuses a MEX built by
+# another (a MEX file is loaded by the release that built it and later ones). Products: MATLAB only (setup-matlab's
+# default; the toolbox needs no other product).
+#
+# LICENSING (MathWorks' setup-matlab README: "Public project and MATLAB batch licensing do not support external language
+# interfaces"): as far as known (not checked against MathWorks' text), that covers calling Python, Java, .NET, COM and
+# C++ libraries (clibgen) from MATLAB and the MATLAB Engine APIs; building a C MEX file with mex and calling it is
+# ordinary MATLAB. MathWorks' documentation files MEX under its "external language interfaces" pages too, so this is
+# UNVERIFIED until the first run: a licence refusal in the mex or install step is that limit.
+#
+# MANUAL ONLY (no push, no schedule: light-checks.yml refuses them), reports and gates nothing on pushes. Dispatched on
+# the release's tag, once the candidate prerelease holds the native archives (tools/release_capi.py candidate):
+#   gh workflow run matlab-toolbox.yml --ref <tag> -f tag=<tag>
+# (There is no run-id form: no GitHub workflow run holds both platforms' native archives. The Linux ones come from the
+# CPU box's release build and the macOS one from tools/release_capi.py build-macos; they meet only on the candidate.)
+# PERMISSIONS: contents read only (the checkout and `gh release download` of the tag's assets with the job's token);
+# artifacts go through the actions runtime, which needs no token permission.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "the release's tag (release-candidate-<version>-<commit12>): its GitHub release holds the native archives; dispatch on the same tag (--ref)"
+        required: true
+      matlab_release:
+        description: "the MATLAB release that builds and tests (R2023b or later, or latest); it becomes the toolbox's minimum release"
+        required: false
+        default: "R2023b"
+      macos_runner:
+        description: "free standard macOS label: macos-15 (any other label is refused)"
+        required: false
+        default: "macos-15"
+
+run-name: "matlab-toolbox ${{ inputs.tag }} ${{ inputs.matlab_release }}"
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: guard (the tag, the runner, the native archives)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.native.outputs.version }}
+      linux_archive: ${{ steps.native.outputs.linux_archive }}
+      macos_archive: ${{ steps.native.outputs.macos_archive }}
+      native_sha256: ${{ steps.native.outputs.native_sha256 }}
+      commit: ${{ steps.native.outputs.commit }}
+      start: ${{ steps.given.outputs.start }}
+      macos_runner: ${{ steps.given.outputs.macos_runner }}
+      matlab_release: ${{ steps.given.outputs.matlab_release }}
+    steps:
+      - name: The dispatch is on the release's tag; the free standard runner label; the MATLAB release
+        id: given
+        shell: bash
+        env:
+          IN_TAG: ${{ inputs.tag }}
+          IN_RUNNER: ${{ inputs.macos_runner || 'macos-15' }}
+          IN_RELEASE: ${{ inputs.matlab_release || 'R2023b' }}
+        run: |
+          set -euo pipefail
+          echo "start=$(date +%s)" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" != tag ] || [ "$GITHUB_REF_NAME" != "$IN_TAG" ]; then
+            echo "::error::dispatch on the release's tag so the workflow and the checkout are of its commit: gh workflow run matlab-toolbox.yml --ref $IN_TAG -f tag=$IN_TAG (this run is on $GITHUB_REF_TYPE $GITHUB_REF_NAME)"
+            exit 1
+          fi
+          case "$IN_RUNNER" in
+            macos-15) ;;
+            *) echo "::error::macos_runner '$IN_RUNNER' refused: only the free standard label macos-15 (the Mojo runtime needs macOS 15 or later)"; exit 1 ;;
+          esac
+          if [ "$IN_RELEASE" != latest ]; then
+            if ! printf '%s' "$IN_RELEASE" | grep -Eq '^R20[0-9]{2}[ab]$' || [[ "$IN_RELEASE" < R2023b ]]; then
+              echo "::error::matlab_release '$IN_RELEASE' refused: R2023b or later (the first MATLAB native on Apple silicon), or latest"
+              exit 1
+            fi
+          fi
+          echo "macos_runner=$IN_RUNNER" >> "$GITHUB_OUTPUT"
+          echo "matlab_release=$IN_RELEASE" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: The release's native archives (NATIVE-SHA256SUMS and the two core archives), each checked against its line
+        id: native
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IN_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p native
+          gh release download "$IN_TAG" --repo "$GITHUB_REPOSITORY" --dir native \
+            --pattern NATIVE-SHA256SUMS --pattern 'mojolearn-[0-9]*.tar.gz'
+          cd native
+          linux=$(ls | grep -E '^mojolearn-[^-]+-manylinux_[A-Za-z0-9_]+_x86_64\.tar\.gz$' || true)
+          macos=$(ls | grep -E '^mojolearn-[^-]+-macosx_[0-9]+_[0-9]+_arm64\.tar\.gz$' || true)
+          if [ "$(printf '%s\n' "$linux" | grep -c .)" != 1 ] || [ "$(printf '%s\n' "$macos" | grep -c .)" != 1 ]; then
+            echo "::error::the release $IN_TAG must hold exactly one Linux x86-64 and one macOS arm64 core archive (got: $(ls | tr '\n' ' '))"
+            exit 1
+          fi
+          for a in "$linux" "$macos"; do
+            line=$(grep -E "  $a\$" NATIVE-SHA256SUMS || true)
+            [ -n "$line" ] || { echo "::error::$a is not in NATIVE-SHA256SUMS"; exit 1; }
+            printf '%s\n' "$line" | sha256sum -c -
+          done
+          version=$(printf '%s' "$linux" | sed -E 's/^mojolearn-([^-]+)-.*/\1/')
+          [ "$version" = "$(printf '%s' "$macos" | sed -E 's/^mojolearn-([^-]+)-.*/\1/')" ] \
+            || { echo "::error::the two archives are of different versions ($linux, $macos)"; exit 1; }
+          # (the macOS archive's tag is the whole wheel's floor, its Metal libraries included, which the toolbox leaves
+          # out: the toolbox's own floor is its CPU libraries', read on the runner in the maca64 mex job)
+          {
+            echo "version=$version"
+            echo "linux_archive=$linux"
+            echo "macos_archive=$macos"
+            echo "native_sha256=$(sha256sum NATIVE-SHA256SUMS | cut -d' ' -f1)"
+            echo "commit=$(git -C .. rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+          echo "Mojolearn $version at $(git -C .. rev-parse HEAD): $linux, $macos" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native
+          path: native/
+          if-no-files-found: error
+          retention-days: 7
+
+  mex:
+    name: mex and tests (${{ matrix.arch }})
+    needs: guard
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    # (Linux decides the row; a macOS failure is recorded, never blocking: the toolbox then carries Linux only)
+    continue-on-error: ${{ matrix.arch == 'maca64' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: glnxa64
+            runner: ubuntu-24.04
+            archive: ${{ needs.guard.outputs.linux_archive }}
+          - arch: maca64
+            runner: ${{ needs.guard.outputs.macos_runner }}
+            archive: ${{ needs.guard.outputs.macos_archive }}
+    steps:
+      - name: The logs directory
+        shell: bash
+        run: mkdir -p "$RUNNER_TEMP/logs" "$RUNNER_TEMP/mex"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: native
+          path: native
+      - name: Unpack this platform's core archive (its SHA256SUMS checked)
+        id: unpack
+        shell: bash
+        env:
+          ARCHIVE: ${{ matrix.archive }}
+          VERSION: ${{ needs.guard.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/native"
+          tar -xzf "native/$ARCHIVE" -C "$RUNNER_TEMP/native"
+          top="$RUNNER_TEMP/native/mojolearn-$VERSION"
+          if command -v sha256sum > /dev/null; then (cd "$top" && sha256sum -c --quiet SHA256SUMS); else (cd "$top" && shasum -a 256 -c --quiet SHA256SUMS); fi
+          echo "include=$top/include" >> "$GITHUB_OUTPUT"
+          echo "lib=$top/lib" >> "$GITHUB_OUTPUT"
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: ${{ needs.guard.outputs.matlab_release }}
+          cache: true
+      - name: What this platform's libraries need from the system (Linux GLIBCXX against MATLAB's libstdc++; macOS minimum)
+        shell: bash
+        env:
+          LIB: ${{ steps.unpack.outputs.lib }}
+          ARCH: ${{ matrix.arch }}
+          ARCHIVE: ${{ matrix.archive }}
+        run: |
+          # MATLAB loads its own libraries first: a library the core needs that MATLAB already loaded (Linux:
+          # libstdc++.so.6, which the archive does not carry, tools/ops/capi_wheel.py SYSTEM_PREFIXES) is MATLAB's copy,
+          # whatever the core's RUNPATH says. Printed first, so a load failure later reads against it.
+          set -uo pipefail
+          log="$RUNNER_TEMP/logs/native-$ARCH.log"
+          if [ "$ARCH" = glnxa64 ]; then
+            root=$(dirname "$(dirname "$(readlink -f "$(command -v matlab)")")")
+            need=$(for f in "$LIB"/*.so*; do objdump -T "$f" 2> /dev/null | grep -o 'GLIBCXX_[0-9.]*'; done | sort -uV | tail -n 1)
+            glibc=$(for f in "$LIB"/*.so*; do objdump -T "$f" 2> /dev/null | grep -o 'GLIBC_[0-9.]*'; done | sort -uV | tail -n 1)
+            bundled=$(ls "$root"/sys/os/glnxa64/libstdc++.so.6* 2> /dev/null | head -n 1)
+            have_bundled=$( [ -n "$bundled" ] && strings "$bundled" | grep -o '^GLIBCXX_[0-9.]*$' | sort -uV | tail -n 1)
+            system=/usr/lib/x86_64-linux-gnu/libstdc++.so.6
+            have_system=$(strings "$system" 2> /dev/null | grep -o '^GLIBCXX_[0-9.]*$' | sort -uV | tail -n 1)
+            {
+              echo "NATIVE glnxa64 archive $ARCHIVE"
+              echo "NATIVE needs ${need:-no GLIBCXX} and ${glibc:-no GLIBC} (the highest versions its libraries ask for)"
+              echo "NATIVE MATLAB $root bundles ${bundled:-no libstdc++ (sys/os/glnxa64)}${have_bundled:+, newest $have_bundled}"
+              echo "NATIVE system $system newest ${have_system:-?}"
+            } | tee "$log"
+            if [ -n "$need" ] && [ -n "$have_bundled" ] && [ "$(printf '%s\n' "$need" "$have_bundled" | sort -V | tail -n 1)" != "$have_bundled" ]; then
+              echo "::warning::the core library asks for $need and the libstdc++ MATLAB bundles has $have_bundled: expect 'GLIBCXX ... not found' at load (a user's remedy: LD_PRELOAD=$system matlab)" | tee -a "$log"
+            fi
+          else
+            os=$(sw_vers -productVersion)
+            worst=0
+            {
+              echo "NATIVE maca64 archive $ARCHIVE (its tag counts the Metal libraries, which the toolbox leaves out)"
+              for f in "$LIB"/*.dylib; do
+                case "$(basename "$f")" in *_metal_*) continue ;; esac
+                minos=$(otool -l "$f" | awk '$2 == "LC_BUILD_VERSION" {b = 1} b && $1 == "minos" {print $2; exit}')
+                echo "NATIVE minos ${minos:-?} $(basename "$f")"
+              done
+              echo "NATIVE runner macOS $os"
+            } | tee "$log"
+            top=$(grep '^NATIVE minos ' "$log" | cut -d' ' -f3 | grep -v '?' | sort -V | tail -n 1)
+            if [ -n "$top" ] && [ "$(printf '%s\n' "$top" "$os" | sort -V | tail -n 1)" != "$os" ]; then
+              echo "::error::the CPU libraries need macOS $top and the runner has $os (the minimum of each is in $log)" | tee -a "$log"
+              exit 1
+            fi
+          fi
+      - uses: prefix-dev/setup-pixi@v0.10.1
+        with:
+          run-install: true
+          cache: true
+          environments: default
+      - name: The forms test's stand-in library (tools/ops/stand_in_build.sh; it computes nothing)
+        id: standin
+        shell: bash
+        run: |
+          set -euo pipefail
+          stub="$RUNNER_TEMP/stub"
+          if ! bash tools/ops/stand_in_build.sh --out-dir "$stub" > "$RUNNER_TEMP/logs/stand-in-${{ matrix.arch }}.log" 2>&1; then
+            grep -E -m 12 '^stand_in_build:|error' "$RUNNER_TEMP/logs/stand-in-${{ matrix.arch }}.log" || true
+            exit 1
+          fi
+          rt=$(pixi run bash -c 'echo "$CONDA_PREFIX/lib"' 2> /dev/null | tail -n 1)
+          [ -d "$rt" ] || { echo "::error::the pixi environment's Mojo runtime directory was not found ('$rt')"; exit 1; }
+          echo "stub=$stub" >> "$GITHUB_OUTPUT"
+          echo "rt=$rt" >> "$GITHUB_OUTPUT"
+      - name: The MATLAB adapter's forms test on real MATLAB (run_stub_forms.m over the stand-in)
+        uses: matlab-actions/run-command@v2
+        env:
+          # tools/ops/adapter_forms.sh's environment for every language's forms test (the gateway opens the runtime and
+          # the stand-in by full path, so no loader path is needed on macOS)
+          MOJOLEARN_CAPI_DIR: ${{ github.workspace }}/src/capi
+          MOJOLEARN_LIB_DIR: ${{ steps.standin.outputs.stub }}
+          MOJOLEARN_RUNTIME_LIB_DIR: ${{ steps.standin.outputs.rt }}
+          MOJOLEARN_LIB_NAME: mojolearn_core
+          MOJOLEARN_STUB_FORMS: "1"
+          LD_LIBRARY_PATH: ${{ steps.standin.outputs.stub }}:${{ steps.standin.outputs.rt }}
+          ML_LOG: ${{ runner.temp }}/logs/forms-${{ matrix.arch }}.log
+        with:
+          # (MATLAB_PLATFORM: what this MATLAB and runner are, the line the result reads; matlabRelease is R2020b+)
+          command: >-
+            diary(getenv('ML_LOG')); r = matlabRelease;
+            fprintf('MATLAB_PLATFORM release=%s update=%d arch=%s os=%s image=%s-%s version=%s\n', r.Release, r.Update,
+            computer('arch'), getenv('RUNNER_OS'), getenv('ImageOS'), getenv('ImageVersion'), version);
+            addpath('matlab/mojolearn/tests'); rc = run_stub_forms(); diary('off');
+            assert(rc == 0, 'mojolearn:forms', 'the MATLAB forms test failed (its log: forms-${{ matrix.arch }}.log)');
+      - name: The toolbox's MEX by MATLAB's mex, against the release's header (build_mojolearn('-relocatable'))
+        uses: matlab-actions/run-command@v2
+        env:
+          MOJOLEARN_CAPI_DIR: ${{ steps.unpack.outputs.include }}
+          ML_LOG: ${{ runner.temp }}/logs/mex-${{ matrix.arch }}.log
+          ML_OUT: ${{ runner.temp }}/mex
+        with:
+          # (matlab_release.txt beside the MEX: the release that built it, which package_toolbox.m requires to be its own
+          # and makes the toolbox's minimum)
+          command: >-
+            diary(getenv('ML_LOG'));
+            assert(strcmp(computer('arch'), '${{ matrix.arch }}'), 'mojolearn:mex', 'MATLAB is %s, not ${{ matrix.arch }}', computer('arch'));
+            addpath('matlab/mojolearn'); built = build_mojolearn('-relocatable');
+            d = fullfile(getenv('ML_OUT'), computer('arch')); mkdir(d); copyfile(built, d);
+            fid = fopen(fullfile(d, 'matlab_release.txt'), 'w'); fprintf(fid, '%s\n', version('-release')); fclose(fid);
+            fprintf('MEX %s for MATLAB R%s\n', built, version('-release')); diary('off');
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mex-${{ matrix.arch }}
+          path: ${{ runner.temp }}/mex/
+          if-no-files-found: error
+          retention-days: 7
+      - name: This job's outcome (the result reads it)
+        if: always()
+        shell: bash
+        run: echo "${{ job.status }}" > "$RUNNER_TEMP/logs/outcome-mex-${{ matrix.arch }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: logs-mex-${{ matrix.arch }}
+          path: ${{ runner.temp }}/logs/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  package:
+    name: package (the .mltbx)
+    needs: [guard, mex]
+    # (after the mex jobs whatever macOS did: the Linux MEX is required below, the macOS one is taken when it exists)
+    if: ${{ !cancelled() && needs.guard.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      platforms: ${{ steps.which.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: native
+          path: native
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: mex-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/mex
+      - name: The platforms the toolbox carries (Linux required; macOS when its mex job passed); their archives unpacked
+        id: which
+        shell: bash
+        env:
+          LINUX: ${{ needs.guard.outputs.linux_archive }}
+          MACOS: ${{ needs.guard.outputs.macos_archive }}
+          VERSION: ${{ needs.guard.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/mltbx" "$RUNNER_TEMP/logs"
+          [ -f "$RUNNER_TEMP/mex/glnxa64/mojolearn_mex.mexa64" ] \
+            || { echo "::error::no Linux MEX (the glnxa64 mex job failed): the toolbox is not made"; exit 1; }
+          platforms=glnxa64
+          [ -f "$RUNNER_TEMP/mex/maca64/mojolearn_mex.mexmaca64" ] && platforms="$platforms maca64"
+          for p in linux macos; do
+            a=$LINUX; [ "$p" = macos ] && a=$MACOS
+            mkdir -p "$RUNNER_TEMP/native-$p"
+            tar -xzf "native/$a" -C "$RUNNER_TEMP/native-$p"
+            (cd "$RUNNER_TEMP/native-$p/mojolearn-$VERSION" && sha256sum -c --quiet SHA256SUMS)
+          done
+          ls -l "$RUNNER_TEMP/mex"/*/
+          echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
+          echo "toolbox platforms: $platforms" >> "$GITHUB_STEP_SUMMARY"
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: ${{ needs.guard.outputs.matlab_release }}
+          cache: true
+      - name: The toolbox file (matlab/package_toolbox.m)
+        uses: matlab-actions/run-command@v2
+        env:
+          ML_VERSION: ${{ needs.guard.outputs.version }}
+          ML_OUT: ${{ runner.temp }}/mltbx/mojolearn-${{ needs.guard.outputs.version }}.mltbx
+          ML_MEX: ${{ runner.temp }}/mex
+          ML_PLATFORMS: ${{ steps.which.outputs.platforms }}
+          ML_LIB_GLNXA64: ${{ runner.temp }}/native-linux/mojolearn-${{ needs.guard.outputs.version }}/lib
+          ML_LIB_MACA64: ${{ runner.temp }}/native-macos/mojolearn-${{ needs.guard.outputs.version }}/lib
+          ML_LOG: ${{ runner.temp }}/logs/package.log
+        with:
+          command: >-
+            diary(getenv('ML_LOG')); addpath('matlab');
+            libdirs = {'glnxa64', getenv('ML_LIB_GLNXA64'); 'maca64', getenv('ML_LIB_MACA64')};
+            libdirs = libdirs(ismember(libdirs(:, 1), strsplit(getenv('ML_PLATFORMS'), ' ')), :);
+            package_toolbox(getenv('ML_VERSION'), getenv('ML_OUT'), getenv('ML_MEX'), libdirs); diary('off');
+      - name: Its size and sha256
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mltbx"
+          sha256sum ./*.mltbx | sed 's#  \./#  #' > MLTBX-SHA256SUMS
+          ls -l ./*.mltbx | tee -a "$RUNNER_TEMP/logs/package.log"
+          { echo "toolbox: $(ls ./*.mltbx | sed 's#^\./##'), $(du -k ./*.mltbx | cut -f1) KiB"; cat MLTBX-SHA256SUMS; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mltbx
+          path: ${{ runner.temp }}/mltbx/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: logs-package
+          path: ${{ runner.temp }}/logs/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  install:
+    name: install into a clean MATLAB (${{ matrix.arch }})
+    needs: [guard, package]
+    if: ${{ !cancelled() && needs.package.result == 'success' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    # (Linux decides the row; a macOS failure is recorded, never blocking)
+    continue-on-error: ${{ matrix.arch == 'maca64' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: glnxa64
+            runner: ubuntu-24.04
+          - arch: maca64
+            runner: ${{ needs.guard.outputs.macos_runner }}
+    steps:
+      - name: The logs directory; this platform is in the toolbox
+        shell: bash
+        env:
+          PLATFORMS: ${{ needs.package.outputs.platforms }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          case " $PLATFORMS " in
+            *" $ARCH "*) ;;
+            *) echo "INSTALL_CHECK not run: the toolbox carries no $ARCH library (its mex job failed)" | tee "$RUNNER_TEMP/logs/install-$ARCH.log"; exit 1 ;;
+          esac
+      # (the checkout gives toolbox_check.m and install_check.m only: matlab/install_check is the one folder of it put on
+      # the path, and toolbox_check refuses a mojolearn package found before the install)
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mltbx
+          path: ${{ runner.temp }}/mltbx
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: ${{ needs.guard.outputs.matlab_release }}
+          cache: true
+      - name: Install the .mltbx; one fit and one predict over its own library, no MOJOLEARN_* set
+        uses: matlab-actions/run-command@v2
+        env:
+          ML_MLTBX: ${{ runner.temp }}/mltbx/mojolearn-${{ needs.guard.outputs.version }}.mltbx
+          ML_LOG: ${{ runner.temp }}/logs/install-${{ matrix.arch }}.log
+        with:
+          command: >-
+            diary(getenv('ML_LOG')); addpath(fullfile(getenv('GITHUB_WORKSPACE'), 'matlab', 'install_check'));
+            toolbox_check(getenv('ML_MLTBX'));
+      - name: This job's outcome (the result reads it)
+        if: always()
+        shell: bash
+        run: echo "${{ job.status }}" > "$RUNNER_TEMP/logs/outcome-install-${{ matrix.arch }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: logs-install-${{ matrix.arch }}
+          path: ${{ runner.temp }}/logs/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  result:
+    name: result (the publish gate's install mltbx row)
+    needs: [guard, mex, package, install]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        # (a run stopped at the guard left no logs: the row is then red, with the guard's result as its reason)
+        continue-on-error: true
+        with:
+          pattern: logs-*
+          merge-multiple: true
+          path: logs
+      - name: rc, seconds, log, detail, commit and artifacts of the mltbx row (tools/ops/verdict_table.py install --unit mltbx)
+        shell: bash
+        env:
+          R_GUARD: ${{ needs.guard.result }}
+          R_PACKAGE: ${{ needs.package.result }}
+          PLATFORMS: ${{ needs.package.outputs.platforms }}
+          VERSION: ${{ needs.guard.outputs.version }}
+          COMMIT: ${{ needs.guard.outputs.commit }}
+          NATIVE: ${{ needs.guard.outputs.native_sha256 }}
+          START: ${{ needs.guard.outputs.start }}
+          RELEASE: ${{ needs.guard.outputs.matlab_release }}
+        run: |
+          set -uo pipefail
+          R=mltbx-result
+          mkdir -p "$R/rc" "$R/seconds" "$R/logs" "$R/detail"
+          echo "$COMMIT" > "$R/commit"
+          echo "$NATIVE" > "$R/artifacts.sha256"
+          echo $(( $(date +%s) - ${START:-$(date +%s)} )) > "$R/seconds/mltbx"
+          outcome() { if [ -f "logs/outcome-$1" ]; then cat "logs/outcome-$1"; else echo "not run"; fi; }
+          field() { printf ' %s' "$2" | sed -n "s/.* $1=\([^ ]*\).*/\1/p"; }
+          why=""
+          for j in "guard $R_GUARD" "package $R_PACKAGE"; do
+            [ "${j#* }" = success ] || why="${why}${why:+; }job ${j% *}: ${j#* }"
+          done
+          detail=""
+          summary=""
+          for a in glnxa64 maca64; do
+            mex=$(outcome "mex-$a")
+            inst=$(outcome "install-$a")
+            log="logs/install-$a.log"
+            # (the MATLAB and runner of this platform: printed by its first MATLAB step, the forms test, else by its
+            # install check)
+            plat=$(grep -a -h -m 1 '^MATLAB_PLATFORM ' "logs/forms-$a.log" "$log" 2> /dev/null | head -n 1 | cut -d' ' -f2-)
+            rel=$(field release "$plat"); upd=$(field update "$plat"); arch=$(field arch "$plat")
+            os=$(field os "$plat"); image=$(field image "$plat"); ver=$(field version "$plat")
+            rows=$(grep -a -m 1 '^INSTALL_CHECK rows ' "$log" 2> /dev/null | cut -d' ' -f3)
+            report=$(grep -a -m 1 '^INSTALL_CHECK report ' "$log" 2> /dev/null)
+            libver=$(printf '%s' "$report" | grep -a -o -m 1 '"version": *"[^"]*"' | sed 's/.*: *"//; s/"$//')
+            schema=$(printf '%s' "$report" | grep -a -o -m 1 '"schema_hash": *[0-9-]*' | sed 's/.*: *//')
+            bad=""
+            [ "$mex" = success ] || bad="mex job $mex"
+            [ "$inst" = success ] || bad="${bad}${bad:+, }install job $inst"
+            if [ -z "$bad" ]; then
+              if [ "$rows" != 6 ] || [ -z "$libver" ] || [ -z "$schema" ]; then
+                bad="the installed toolbox printed no runtime report or not 6 predicted rows"
+              elif [ "$libver" != "$VERSION" ]; then
+                bad="the library says version $libver, the toolbox is $VERSION"
+              elif [ "$arch" != "$a" ]; then
+                bad="MATLAB reported arch '${arch:-?}'"
+              fi
+            fi
+            # (the detail is one table field, cut at 400 characters by verdict_table.py: short words; the log's SUMMARY
+            # lines hold the same)
+            where="MATLAB ${rel:-$RELEASE} u${upd:-?} ${ver:-?}, ${os:-?} ${image:-?}"
+            if [ -z "$bad" ]; then
+              verdict="passed"
+              detail="${detail}${detail:+; }$a passed: $where, lib $libver schema $schema, 6 rows cpu"
+            elif [ "$a" = glnxa64 ]; then
+              verdict="red: $bad"
+              why="${why}${why:+; }$a: $bad"
+            else
+              verdict="red, not blocking: $bad"
+              detail="${detail}${detail:+; }$a NOT QUALIFIED ($bad), $where"
+            fi
+            summary="${summary}SUMMARY $a: $verdict; $where; arch ${arch:-?}; mex job $mex; install job $inst"$'\n'
+          done
+          case " $PLATFORMS " in *" maca64 "*) carried="glnxa64 maca64" ;; *) carried="glnxa64 only" ;; esac
+          {
+            echo "SUMMARY mojolearn-$VERSION.mltbx for MATLAB $RELEASE or later, carrying $carried; native archives $NATIVE; commit $COMMIT"
+            printf '%s' "$summary"
+            for f in native-glnxa64 stand-in-glnxa64 forms-glnxa64 mex-glnxa64 native-maca64 stand-in-maca64 forms-maca64 \
+                     mex-maca64 package install-glnxa64 install-maca64; do
+              echo "==== $f.log"
+              if [ -f "logs/$f.log" ]; then cat "logs/$f.log"; else echo "(none)"; fi
+            done
+          } > "$R/logs/mltbx.log"
+          if [ -z "$why" ]; then
+            echo 0 > "$R/rc/mltbx"
+            echo "mojolearn-$VERSION.mltbx ($carried), native ${NATIVE:0:12}, clean install: $detail" > "$R/detail/mltbx"
+          else
+            echo 1 > "$R/rc/mltbx"
+            echo "red: $why" > "$R/detail/mltbx"
+          fi
+          grep '^SUMMARY ' "$R/logs/mltbx.log" >> "$GITHUB_STEP_SUMMARY"
+          echo "install mltbx: rc $(cat "$R/rc/mltbx"): $(cat "$R/detail/mltbx")" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mltbx-result
+          path: mltbx-result/
+          if-no-files-found: error
+          retention-days: 30

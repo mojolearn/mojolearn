@@ -4,7 +4,8 @@
 \title{Time-series cross-validator with expanding training windows}
 \description{Time-series cross-validator with expanding training windows. The estimator TimeSeriesSplit of the mojolearn core.}
 \usage{
-time_series_split(n_splits = 5, ..., max_train_size = NULL, test_size = NULL, gap = 0, device = NULL)
+time_series_split(n_splits = 5, ..., max_train_size = NULL, test_size = NULL, gap = 0,
+    device = NULL)
 }
 \arguments{
 \item{n_splits}{Number of splits, at least 2 (default 5).}
@@ -15,3 +16,9 @@ time_series_split(n_splits = 5, ..., max_train_size = NULL, test_size = NULL, ga
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- time_series_split()
+  print(model)
+}
+}

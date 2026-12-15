@@ -4,7 +4,12 @@
 \title{Linear classifier fitted by stochastic gradient descent}
 \description{Linear classifier fitted by stochastic gradient descent. The estimator SGDClassifier of the mojolearn core.}
 \usage{
-sgd_classifier(loss = "hinge", ..., penalty = "l2", alpha = 0.0001, l1_ratio = 0.15, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, shuffle = TRUE, epsilon = 0.1, random_state = NULL, learning_rate = "optimal", eta0 = 0.01, power_t = 0.5, early_stopping = FALSE, n_iter_no_change = 5, class_weight = NULL, average = FALSE, warm_start = FALSE, batch_size = "auto", verbose = 0, n_jobs = NULL, numeric_mode = NULL, device = NULL)
+sgd_classifier(loss = "hinge", ..., penalty = "l2", alpha = 0.0001, l1_ratio = 0.15,
+    fit_intercept = TRUE, max_iter = 1000, tol = 0.001, shuffle = TRUE, epsilon = 0.1,
+    random_state = NULL, learning_rate = "optimal", eta0 = 0.01, power_t = 0.5,
+    early_stopping = FALSE, n_iter_no_change = 5, class_weight = NULL, average = FALSE,
+    warm_start = FALSE, batch_size = "auto", verbose = 0, n_jobs = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{loss}{The loss; 'log_loss' also gives `predict_proba` (default "hinge").}
@@ -33,3 +38,9 @@ sgd_classifier(loss = "hinge", ..., penalty = "l2", alpha = 0.0001, l1_ratio = 0
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- sgd_classifier()
+  print(model)
+}
+}

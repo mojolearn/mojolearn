@@ -4,7 +4,8 @@
 \title{Recurrent state of a Mamba3Block, owned by the caller}
 \description{Recurrent state of a Mamba3Block, owned by the caller. The estimator Mamba3State of the mojolearn core.}
 \usage{
-mamba3_state(theta, h, buffer_qrot, buffer_krot, buffer_v, buffer_dt, buffer_sig, buffer_adt, pending_k, pending_v, buffered_tokens = 0, pending = FALSE)
+mamba3_state(theta, h, buffer_qrot, buffer_krot, buffer_v, buffer_dt, buffer_sig,
+    buffer_adt, pending_k, pending_v, buffered_tokens = 0, pending = FALSE)
 }
 \arguments{
 \item{theta}{(B, H, 32) rotary angles (required).}
@@ -21,3 +22,6 @@ mamba3_state(theta, h, buffer_qrot, buffer_krot, buffer_v, buffer_dt, buffer_sig
 \item{pending}{True when set_input_states supplied the state (default FALSE).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(mamba3_state))
+}

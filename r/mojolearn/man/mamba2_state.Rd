@@ -14,3 +14,6 @@ mamba2_state(conv_window, h, buffer_xbc, buffer_dtraw, buffered_tokens = 0)
 \item{buffered_tokens}{Valid rows of the open chunk, in [0, 256) (default 0).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(mamba2_state))
+}

@@ -4,7 +4,8 @@
 \title{A saved random forest or extra-trees model that predicts on the CPU}
 \description{A saved random forest or extra-trees model that predicts on the CPU. The estimator HostForest of the mojolearn core.}
 \usage{
-host_forest(..., estimator, offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes = NULL, device = NULL, inference_engine = "sequential")
+host_forest(..., estimator, offsets, colid, quesval, left_child, leaves, n_features,
+    n_trees, num_outputs, classes = NULL, device = NULL, inference_engine = "sequential")
 }
 \arguments{
 \item{estimator}{Name of the estimator class that saved the model (required).}
@@ -22,3 +23,6 @@ host_forest(..., estimator, offsets, colid, quesval, left_child, leaves, n_featu
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(host_forest))
+}

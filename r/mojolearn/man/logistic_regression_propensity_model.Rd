@@ -4,7 +4,8 @@
 \title{Propensity model: the probability of treatment given covariates, from a logistic regression whose predicted probabilities are clipped to clip_bounds (causalml's LogisticRegressionPropensityModel with C fixed)}
 \description{Propensity model: the probability of treatment given covariates, from a logistic regression whose predicted probabilities are clipped to clip_bounds (causalml's LogisticRegressionPropensityModel with C fixed). The estimator LogisticRegressionPropensityModel of the mojolearn core.}
 \usage{
-logistic_regression_propensity_model(C = 1.0, penalty = "l2", tol = 0.0001, max_iter = 1000, fit_intercept = TRUE, clip_bounds = c(0.001, 0.999), device = NULL)
+logistic_regression_propensity_model(C = 1.0, penalty = "l2", tol = 0.0001,
+    max_iter = 1000, fit_intercept = TRUE, clip_bounds = c(0.001, 0.999), device = NULL)
 }
 \arguments{
 \item{C}{Inverse regularization strength, > 0 (default 1.0).}
@@ -16,3 +17,9 @@ logistic_regression_propensity_model(C = 1.0, penalty = "l2", tol = 0.0001, max_
 \item{device}{Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- logistic_regression_propensity_model()
+  print(model)
+}
+}

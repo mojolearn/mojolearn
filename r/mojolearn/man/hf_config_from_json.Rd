@@ -10,3 +10,6 @@ hf_config_from_json(path)
 \item{path}{config.json or the directory holding it (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(hf_config_from_json))
+}

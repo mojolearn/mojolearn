@@ -4,7 +4,18 @@
 \title{Build the estimator from a NONMEM control stream: the model, the estimation method and every initial estimate it sets; the keywords set any other constructor parameter}
 \description{Build the estimator from a NONMEM control stream: the model, the estimation method and every initial estimate it sets; the keywords set any other constructor parameter. The estimator NonlinearMixedEffects.from_nmtran of the mojolearn core.}
 \usage{
-nonlinear_mixed_effects_from_nmtran(control_stream, ..., device = NULL, method = NULL, max_iter = NULL, tol = NULL, max_inner_iter = 50, covariance = NULL, covariance_matrix = NULL, n_burn = 5, n_exploratory = NULL, n_smoothing = NULL, exploratory_alpha = 0.0, smoothing_alpha = 1.0, simulated_annealing = TRUE, n_annealing = NULL, annealing_factor = 0.97, n_chains = NULL, n_kernel_iter = c(2.0, 2.0, 2.0), target_acceptance = 0.4, rw_step = 0.4, rw_init = 0.5, optimization_iter = 20, optimization_tol = 0.0001, n_fim_iter = 200, n_is_samples = NULL, is_df = 4, seed = NULL, model = NULL, theta = NULL, omega = NULL, sigma = NULL, eta = NULL, eta_model = NULL, error = NULL, covariates = NULL, theta_bounds = NULL, theta_fixed = NULL, covariate_bounds = NULL, covariate_fixed = NULL, omega_fixed = NULL, sigma_fixed = NULL, parameterization = NULL, dose_parameters = NULL)
+nonlinear_mixed_effects_from_nmtran(control_stream, ..., device = NULL, method = NULL,
+    max_iter = NULL, tol = NULL, max_inner_iter = 50, covariance = NULL,
+    covariance_matrix = NULL, n_burn = 5, n_exploratory = NULL, n_smoothing = NULL,
+    exploratory_alpha = 0.0, smoothing_alpha = 1.0, simulated_annealing = TRUE,
+    n_annealing = NULL, annealing_factor = 0.97, n_chains = NULL,
+    n_kernel_iter = c(2.0, 2.0, 2.0), target_acceptance = 0.4, rw_step = 0.4,
+    rw_init = 0.5, optimization_iter = 20, optimization_tol = 0.0001, n_fim_iter = 200,
+    n_is_samples = NULL, is_df = 4, seed = NULL, model = NULL, theta = NULL, omega = NULL,
+    sigma = NULL, eta = NULL, eta_model = NULL, error = NULL, covariates = NULL,
+    theta_bounds = NULL, theta_fixed = NULL, covariate_bounds = NULL,
+    covariate_fixed = NULL, omega_fixed = NULL, sigma_fixed = NULL,
+    parameterization = NULL, dose_parameters = NULL)
 }
 \arguments{
 \item{control_stream}{The control stream's text, or the path of its file (required).}
@@ -53,3 +64,6 @@ nonlinear_mixed_effects_from_nmtran(control_stream, ..., device = NULL, method =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(nonlinear_mixed_effects_from_nmtran))
+}

@@ -4,7 +4,8 @@
 \title{Harrell's concordance index (scikit-survival's metrics.concordance_index_censored): the estimate is a risk}
 \description{Harrell's concordance index (scikit-survival's metrics.concordance_index_censored): the estimate is a risk.}
 \usage{
-concordance_index_censored(event_indicator, event_time, estimate, tied_tol = 1e-08, ..., device = NULL)
+concordance_index_censored(event_indicator, event_time, estimate, tied_tol = 1e-08, ...,
+    device = NULL)
 }
 \arguments{
 \item{event_indicator}{an array (F64).}
@@ -15,3 +16,6 @@ concordance_index_censored(event_indicator, event_time, estimate, tied_tol = 1e-
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(concordance_index_censored))
+}

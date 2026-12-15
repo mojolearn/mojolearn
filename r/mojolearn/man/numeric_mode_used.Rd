@@ -10,3 +10,10 @@ numeric_mode_used(model)
 \item{model}{a model.}
 }
 \value{"identical" or "fast".}
+\examples{
+if (mojolearn_available()) {
+  X <- matrix(c(0, 0, 0, 1, 1, 0, 10, 10, 10, 11, 11, 10), ncol = 2, byrow = TRUE)
+  model <- fit(k_means(n_clusters = 2, random_state = 0), X)
+  numeric_mode_used(model)
+}
+}

@@ -10,3 +10,9 @@ gaussian_model(link = NULL)
 \item{link}{The link function; only the canonical identity link is available (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- gaussian_model()
+  print(model)
+}
+}

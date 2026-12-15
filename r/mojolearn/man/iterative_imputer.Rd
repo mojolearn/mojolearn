@@ -4,7 +4,11 @@
 \title{Impute missing values by modeling each feature from the others, round by round}
 \description{Impute missing values by modeling each feature from the others, round by round. The estimator IterativeImputer of the mojolearn core.}
 \usage{
-iterative_imputer(estimator = NULL, ..., missing_values = NaN, sample_posterior = FALSE, max_iter = 10, tol = 0.001, n_nearest_features = NULL, initial_strategy = "mean", fill_value = NULL, imputation_order = "ascending", skip_complete = FALSE, min_value = -Inf, max_value = Inf, verbose = 0, random_state = NULL, add_indicator = FALSE, keep_empty_features = FALSE, device = NULL)
+iterative_imputer(estimator = NULL, ..., missing_values = NaN, sample_posterior = FALSE,
+    max_iter = 10, tol = 0.001, n_nearest_features = NULL, initial_strategy = "mean",
+    fill_value = NULL, imputation_order = "ascending", skip_complete = FALSE,
+    min_value = -Inf, max_value = Inf, verbose = 0, random_state = NULL,
+    add_indicator = FALSE, keep_empty_features = FALSE, device = NULL)
 }
 \arguments{
 \item{estimator}{A Mojolearn regressor, cloned for each step. None uses the built-in Bayesian ridge regression (default NULL).}
@@ -27,3 +31,9 @@ iterative_imputer(estimator = NULL, ..., missing_values = NaN, sample_posterior 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- iterative_imputer()
+  print(model)
+}
+}

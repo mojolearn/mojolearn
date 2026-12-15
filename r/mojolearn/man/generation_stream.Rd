@@ -7,3 +7,9 @@
 generation_stream()
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- generation_stream()
+  print(model)
+}
+}

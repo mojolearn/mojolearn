@@ -4,7 +4,8 @@
 \title{Channel dropout layer, as PyTorch's nn.Dropout2d}
 \description{Channel dropout layer, as PyTorch's nn.Dropout2d. The estimator Dropout2d of the mojolearn core.}
 \usage{
-dropout2d(p = 0.5, random_state = 0, input_shape = NULL, numeric_mode = NULL, device = NULL)
+dropout2d(p = 0.5, random_state = 0, input_shape = NULL, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{p}{Probability that a channel is zeroed (default 0.5).}
@@ -14,3 +15,9 @@ dropout2d(p = 0.5, random_state = 0, input_shape = NULL, numeric_mode = NULL, de
 \item{device}{Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- dropout2d()
+  print(model)
+}
+}

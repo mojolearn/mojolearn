@@ -4,7 +4,8 @@
 \title{Naive Bayes classifier for binary features}
 \description{Naive Bayes classifier for binary features. The estimator BernoulliNB of the mojolearn core.}
 \usage{
-bernoulli_nb(..., alpha = 1.0, force_alpha = TRUE, binarize = 0.0, fit_prior = TRUE, class_prior = NULL, device = NULL)
+bernoulli_nb(..., alpha = 1.0, force_alpha = TRUE, binarize = 0.0, fit_prior = TRUE,
+    class_prior = NULL, device = NULL)
 }
 \arguments{
 \item{alpha}{Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused (default 1.0).}
@@ -16,3 +17,9 @@ bernoulli_nb(..., alpha = 1.0, force_alpha = TRUE, binarize = 0.0, fit_prior = T
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- bernoulli_nb()
+  print(model)
+}
+}

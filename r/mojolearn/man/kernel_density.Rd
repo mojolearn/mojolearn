@@ -4,7 +4,9 @@
 \title{Kernel density estimation}
 \description{Kernel density estimation. The estimator KernelDensity of the mojolearn core.}
 \usage{
-kernel_density(..., bandwidth = 1.0, algorithm = "auto", kernel = "gaussian", metric = "euclidean", atol = 0, rtol = 0, breadth_first = TRUE, leaf_size = 40, metric_params = NULL, numeric_mode = NULL, device = NULL)
+kernel_density(..., bandwidth = 1.0, algorithm = "auto", kernel = "gaussian",
+    metric = "euclidean", atol = 0, rtol = 0, breadth_first = TRUE, leaf_size = 40,
+    metric_params = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{bandwidth}{Kernel bandwidth; a rule name ('scott', 'silverman') is refused: compute it and pass the float (default 1.0).}
@@ -21,3 +23,9 @@ kernel_density(..., bandwidth = 1.0, algorithm = "auto", kernel = "gaussian", me
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- kernel_density()
+  print(model)
+}
+}

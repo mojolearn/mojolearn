@@ -4,7 +4,9 @@
 \title{Doubly robust (AIPW) learner with cross-fitting for a binary treatment; its final CATE model is the least-squares regression of the pseudo-outcome on X (econml's DRLearner)}
 \description{Doubly robust (AIPW) learner with cross-fitting for a binary treatment; its final CATE model is the least-squares regression of the pseudo-outcome on X (econml's DRLearner). The estimator DRLearner of the mojolearn core.}
 \usage{
-dr_learner(..., model_propensity = "auto", model_regression = "auto", model_final = NULL, featurizer = NULL, min_propensity = 1e-06, categories = "auto", cv = 2, mc_iters = NULL, random_state = NULL, device = NULL)
+dr_learner(..., model_propensity = "auto", model_regression = "auto", model_final = NULL,
+    featurizer = NULL, min_propensity = 1e-06, categories = "auto", cv = 2,
+    mc_iters = NULL, random_state = NULL, device = NULL)
 }
 \arguments{
 \item{model_propensity}{A LogisticRegression or LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression() (default "auto").}
@@ -20,3 +22,9 @@ dr_learner(..., model_propensity = "auto", model_regression = "auto", model_fina
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- dr_learner()
+  print(model)
+}
+}

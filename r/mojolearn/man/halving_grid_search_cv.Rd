@@ -4,7 +4,10 @@
 \title{Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more}
 \description{Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more. The estimator HalvingGridSearchCV of the mojolearn core.}
 \usage{
-halving_grid_search_cv(estimator, param_grid, ..., factor = 3, resource = "n_samples", max_resources = "auto", min_resources = "exhaust", aggressive_elimination = FALSE, cv = 5, scoring = NULL, refit = TRUE, error_score = NaN, return_train_score = TRUE, random_state = NULL, n_jobs = NULL, verbose = 0, device = NULL)
+halving_grid_search_cv(estimator, param_grid, ..., factor = 3, resource = "n_samples",
+    max_resources = "auto", min_resources = "exhaust", aggressive_elimination = FALSE,
+    cv = 5, scoring = NULL, refit = TRUE, error_score = NaN, return_train_score = TRUE,
+    random_state = NULL, n_jobs = NULL, verbose = 0, device = NULL)
 }
 \arguments{
 \item{estimator}{The estimator whose parameters are searched: a state made by name (its handle). Each candidate is a clone of it with the candidate's parameters (required).}
@@ -26,3 +29,6 @@ halving_grid_search_cv(estimator, param_grid, ..., factor = 3, resource = "n_sam
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(halving_grid_search_cv))
+}

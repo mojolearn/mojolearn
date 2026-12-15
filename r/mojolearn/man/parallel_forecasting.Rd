@@ -13,3 +13,6 @@
 \item forecast_exponential_smoothing(estimator, h = 1, ..., index = NULL, devices = c(0.0), series_per_shard = 1): Forecast every Holt-Winters series h steps ahead: time-major h x series float32, one column for one series or an index.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(parallel_forecasting)
+}

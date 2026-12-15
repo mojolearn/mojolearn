@@ -4,7 +4,9 @@
 \title{Apply transformers to columns of an array and concatenate their outputs}
 \description{Apply transformers to columns of an array and concatenate their outputs. The estimator ColumnTransformer of the mojolearn core.}
 \usage{
-column_transformer(transformers, ..., remainder = "drop", sparse_threshold = 0.3, n_jobs = NULL, transformer_weights = NULL, verbose = FALSE, verbose_feature_names_out = TRUE, force_int_remainder_cols = TRUE)
+column_transformer(transformers, ..., remainder = "drop", sparse_threshold = 0.3,
+    n_jobs = NULL, transformer_weights = NULL, verbose = FALSE,
+    verbose_feature_names_out = TRUE, force_int_remainder_cols = TRUE)
 }
 \arguments{
 \item{transformers}{The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, list of indices, slice, boolean mask, or by name (a column name or a list of them, with feature names given at fit). Cloned at construction (required).}
@@ -18,3 +20,6 @@ column_transformer(transformers, ..., remainder = "drop", sparse_threshold = 0.3
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(column_transformer))
+}

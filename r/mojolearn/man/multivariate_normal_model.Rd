@@ -11,3 +11,6 @@ multivariate_normal_model(loc, covariance_matrix)
 \item{covariance_matrix}{A symmetric positive definite covariance, shape (k, k) (its lower triangle is read) (required).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(multivariate_normal_model))
+}

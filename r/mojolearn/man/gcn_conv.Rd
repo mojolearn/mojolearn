@@ -4,7 +4,9 @@
 \title{Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b}
 \description{Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b. The estimator GCNConv of the mojolearn core.}
 \usage{
-gcn_conv(in_channels, out_channels, improved = FALSE, add_self_loops = TRUE, normalize = TRUE, bias = TRUE, random_state = 0, numeric_mode = NULL, cached = FALSE, device = NULL)
+gcn_conv(in_channels, out_channels, improved = FALSE, add_self_loops = TRUE,
+    normalize = TRUE, bias = TRUE, random_state = 0, numeric_mode = NULL, cached = FALSE,
+    device = NULL)
 }
 \arguments{
 \item{in_channels}{Features per input node (required).}
@@ -19,3 +21,6 @@ gcn_conv(in_channels, out_channels, improved = FALSE, add_self_loops = TRUE, nor
 \item{device}{Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(gcn_conv))
+}

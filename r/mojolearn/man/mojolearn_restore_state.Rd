@@ -14,3 +14,10 @@ mojolearn_restore_state(saved)
 \item{...}{not used.}
 }
 \value{the fitted model.}
+\examples{
+if (mojolearn_available()) {
+  X <- matrix(c(0, 0, 0, 1, 1, 0, 10, 10, 10, 11, 11, 10), ncol = 2, byrow = TRUE)
+  model <- fit(k_means(n_clusters = 2, random_state = 0), X)
+  restored <- mojolearn_restore_state(mojolearn_save_state(model))
+}
+}

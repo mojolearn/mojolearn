@@ -4,7 +4,11 @@
 \title{Make a scorer from a supported Mojolearn metric function (scikit-learn's make_scorer)}
 \description{Make a scorer from a supported Mojolearn metric function (scikit-learn's make_scorer). The estimator make_scorer of the mojolearn core.}
 \usage{
-make_scorer(score_func, ..., response_method = "predict", greater_is_better = TRUE, average = NULL, multi_class = NULL, normalize = NULL, k = NULL, zero_division = NULL, beta = NULL, pos_label = NULL, numeric_mode = NULL, sample_weight = NULL, labels = NULL, multioutput = NULL, alpha = NULL, power = NULL, force_finite = NULL, scale_by_half = NULL, adjusted = NULL, weights = NULL, replace_undefined_by = NULL)
+make_scorer(score_func, ..., response_method = "predict", greater_is_better = TRUE,
+    average = NULL, multi_class = NULL, normalize = NULL, k = NULL, zero_division = NULL,
+    beta = NULL, pos_label = NULL, numeric_mode = NULL, sample_weight = NULL,
+    labels = NULL, multioutput = NULL, alpha = NULL, power = NULL, force_finite = NULL,
+    scale_by_half = NULL, adjusted = NULL, weights = NULL, replace_undefined_by = NULL)
 }
 \arguments{
 \item{score_func}{The Mojolearn metric the scorer computes, by its public name in mojolearn.metrics (for example 'mean_absolute_error'); called as score_func(y, predictions, **kwargs) (required).}
@@ -31,3 +35,6 @@ make_scorer(score_func, ..., response_method = "predict", greater_is_better = TR
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(make_scorer))
+}

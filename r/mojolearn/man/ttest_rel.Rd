@@ -4,7 +4,8 @@
 \title{t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel)}
 \description{t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).}
 \usage{
-ttest_rel(a, b, axis = 0, nan_policy = "propagate", alternative = "two-sided", ..., keepdims = FALSE, device = NULL)
+ttest_rel(a, b, axis = 0, nan_policy = "propagate", alternative = "two-sided", ...,
+    keepdims = FALSE, device = NULL)
 }
 \arguments{
 \item{a}{an array (F32).}
@@ -17,3 +18,6 @@ ttest_rel(a, b, axis = 0, nan_policy = "propagate", alternative = "two-sided", .
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}
+\examples{
+print(args(ttest_rel))
+}

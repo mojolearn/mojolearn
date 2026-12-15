@@ -4,7 +4,9 @@
 \title{Stack classifiers and train a final classifier on their cross-validated outputs}
 \description{Stack classifiers and train a final classifier on their cross-validated outputs. The estimator StackingClassifier of the mojolearn core.}
 \usage{
-stacking_classifier(estimators, final_estimator = NULL, ..., cv = NULL, stack_method = "auto", n_jobs = NULL, passthrough = FALSE, verbose = 0, numeric_mode = NULL, device = NULL)
+stacking_classifier(estimators, final_estimator = NULL, ..., cv = NULL,
+    stack_method = "auto", n_jobs = NULL, passthrough = FALSE, verbose = 0,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{estimators}{Named classifiers, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped (required).}
@@ -19,3 +21,6 @@ stacking_classifier(estimators, final_estimator = NULL, ..., cv = NULL, stack_me
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(stacking_classifier))
+}

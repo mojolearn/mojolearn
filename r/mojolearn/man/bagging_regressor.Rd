@@ -4,7 +4,10 @@
 \title{A bagging ensemble of regressors}
 \description{A bagging ensemble of regressors. The estimator BaggingRegressor of the mojolearn core.}
 \usage{
-bagging_regressor(estimator = NULL, n_estimators = 10, ..., max_samples = NULL, max_features = 1.0, bootstrap = TRUE, bootstrap_features = FALSE, oob_score = FALSE, warm_start = FALSE, n_jobs = NULL, random_state = NULL, verbose = 0, numeric_mode = NULL, device = NULL)
+bagging_regressor(estimator = NULL, n_estimators = 10, ..., max_samples = NULL,
+    max_features = 1.0, bootstrap = TRUE, bootstrap_features = FALSE, oob_score = FALSE,
+    warm_start = FALSE, n_jobs = NULL, random_state = NULL, verbose = 0,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{estimator}{The member to clone; any regressor. None uses DecisionTreeRegressor() (default NULL).}
@@ -23,3 +26,9 @@ bagging_regressor(estimator = NULL, n_estimators = 10, ..., max_samples = NULL, 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- bagging_regressor()
+  print(model)
+}
+}

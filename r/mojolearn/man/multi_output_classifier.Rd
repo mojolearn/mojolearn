@@ -14,3 +14,6 @@ multi_output_classifier(estimator, ..., n_jobs = NULL, numeric_mode = NULL, devi
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+print(args(multi_output_classifier))
+}

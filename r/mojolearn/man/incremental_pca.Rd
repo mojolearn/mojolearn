@@ -4,7 +4,8 @@
 \title{Incremental principal component analysis, fitted batch by batch}
 \description{Incremental principal component analysis, fitted batch by batch. The estimator IncrementalPCA of the mojolearn core.}
 \usage{
-incremental_pca(n_components = NULL, ..., whiten = FALSE, copy = TRUE, batch_size = NULL, numeric_mode = NULL, device = NULL)
+incremental_pca(n_components = NULL, ..., whiten = FALSE, copy = TRUE, batch_size = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Number of components to keep; None keeps `n_features` (default NULL).}
@@ -16,3 +17,9 @@ incremental_pca(n_components = NULL, ..., whiten = FALSE, copy = TRUE, batch_siz
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- incremental_pca()
+  print(model)
+}
+}

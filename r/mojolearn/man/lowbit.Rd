@@ -20,3 +20,6 @@
 \item FORMATS: The weight formats a low-bit weight is stored in.
 }}
 \value{each function returns its outputs by name.}
+\examples{
+ls(lowbit)
+}

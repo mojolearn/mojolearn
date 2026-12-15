@@ -4,7 +4,8 @@
 \title{Approximate a kernel map with the Nystroem method}
 \description{Approximate a kernel map with the Nystroem method. The estimator Nystroem of the mojolearn core.}
 \usage{
-nystroem(kernel = "rbf", gamma = NULL, degree = 3, coef0 = 1.0, n_components = 100, random_state = 0, ..., n_jobs = NULL, numeric_mode = NULL, device = NULL)
+nystroem(kernel = "rbf", gamma = NULL, degree = 3, coef0 = 1.0, n_components = 100,
+    random_state = 0, ..., n_jobs = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{kernel}{One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2' or 'additive_chi2' (default "rbf").}
@@ -19,3 +20,9 @@ nystroem(kernel = "rbf", gamma = NULL, degree = 3, coef0 = 1.0, n_components = 1
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- nystroem()
+  print(model)
+}
+}

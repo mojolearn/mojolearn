@@ -4,7 +4,9 @@
 \title{Outlier detection for Gaussian-distributed data}
 \description{Outlier detection for Gaussian-distributed data. The estimator EllipticEnvelope of the mojolearn core.}
 \usage{
-elliptic_envelope(..., store_precision = TRUE, assume_centered = FALSE, support_fraction = NULL, contamination = 0.1, random_state = NULL, numeric_mode = NULL, device = NULL)
+elliptic_envelope(..., store_precision = TRUE, assume_centered = FALSE,
+    support_fraction = NULL, contamination = 0.1, random_state = NULL,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{store_precision}{Publish `precision_` (the precision is always computed) (default TRUE).}
@@ -17,3 +19,9 @@ elliptic_envelope(..., store_precision = TRUE, assume_centered = FALSE, support_
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\examples{
+if (mojolearn_available()) {
+  model <- elliptic_envelope()
+  print(model)
+}
+}

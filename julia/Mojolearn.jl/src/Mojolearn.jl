@@ -7,8 +7,9 @@ Mojolearn for Julia (beta): every estimator and function of the Mojolearn core, 
 and used with `predict`, `transform`, `predict_proba`, `score` and the other methods of the reference API. `X` is a
 matrix with one row per sample and one column per feature, passed to the core as it is.
 
-The library is found when the package loads, through MOJOLEARN_LIB_DIR and MOJOLEARN_RUNTIME_LIB_DIR (and
-MOJOLEARN_LIB_NAME for a GPU column or the fast mode): see the README.
+The library is loaded when the package loads: the native library Pkg installed with the package, or a library of
+your own named by MOJOLEARN_LIB_DIR and MOJOLEARN_RUNTIME_LIB_DIR (MOJOLEARN_LIB_NAME chooses a GPU column or the
+fast mode): see the README.
 """
 module Mojolearn
 

@@ -6,7 +6,7 @@ adapter computes nothing: every default, check, refusal text, algorithm and rout
 | crate | what | written how |
 |---|---|---|
 | `mojolearn-sys` | `src/lib.rs`: every function of the header as an `extern "C"` declaration, every `#define` of `mojolearn_core.h` and `mojolearn_estimators.h` as a constant, the header comments as docs | GENERATED from the header (no bindgen, nothing at build time) |
-| | `build.rs`: finds the library and emits the link lines | hand-written |
+| | `build.rs`: finds the library (`MOJOLEARN_LIB_DIR`, the Homebrew formula, `/opt/mojolearn/lib`) and emits the link lines; downloads nothing | hand-written |
 | `mojolearn` | `src/runtime.rs`: values, views, handles with `Drop`, errors, the threads rule, functions | hand-written (the only `unsafe` besides the sys crate, each block with a `SAFETY` comment citing the header) |
 | | `src/estimators.rs`, `src/functions.rs`, `src/constants.rs` | GENERATED from `src/capi/mojolearn_api.json` |
 | | `tests/stub_forms.rs` | hand-written: the forms test over the stub library |
@@ -21,8 +21,8 @@ few declarations, constants and cases) to compare with the first generator run; 
 ```sh
 python3 tools/ops/gen_member_schema.py          # the manifest and headers, when src/core/schema changed
 python3 tools/ops/gen_adapters.py --lang rust   # writes the four generated files above
-export MOJOLEARN_LIB_DIR=<dir of libmojolearn_core>            # the R package's variables (r/mojolearn/configure)
-export MOJOLEARN_RUNTIME_LIB_DIR=<repo>/.pixi/envs/default/lib
+export MOJOLEARN_LIB_DIR=<dir of libmojolearn_core>            # the variables every adapter reads
+export MOJOLEARN_RUNTIME_LIB_DIR=<repo>/.pixi/envs/default/lib # (default: MOJOLEARN_LIB_DIR, as in the archive)
 export MOJOLEARN_LIB_NAME=mojolearn_core                       # optional; a GPU column: mojolearn_core_<target>_<mode>
 cd rust && cargo build && cargo clippy --all-targets -- -D warnings
 bash tools/ops/adapter_forms.sh rust            # from the repository root: the forms test over the stub library
@@ -120,6 +120,7 @@ Written for Rust 1.77 or later (`c"..."` literals), edition 2021. Dependencies: 
 
 ## Installing
 
-The crates are built from this repository (`publish = false` in both manifests): add `rust/mojolearn` as a path
-dependency, with `MOJOLEARN_LIB_DIR` and `MOJOLEARN_RUNTIME_LIB_DIR` naming the core library and its runtime
-libraries, as above.
+Users take the crates from crates.io (`mojolearn = "<version>"`) and the library from Homebrew or the release's native
+archive: `rust/mojolearn/README.md` "Building". Each `.crate` holds the crate's sources, build script, README,
+`LICENSE` and `NOTICE` only (its `include` list); the library is never in it. How the crates are checked and published:
+[docs/release/RUST.md](../docs/release/RUST.md).
