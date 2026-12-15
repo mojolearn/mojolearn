@@ -16,7 +16,9 @@ FORMAT. UTF-8, one RECORD per line ending "\\n", its TOKENS separated by one TAB
   M  one MEMBER CASE (lane cases-m, 2026-12-09; docs/plans/CONFORMANCE_MEMBER_CASES.md): a case of a hand-written
      capi/tests/member_cases_<lane>.json, validated against the manifest capi/mojolearn_api.json and NORMALIZED
      (`member_records`: every key present, every array's shape and place stated) so that each language's runner
-     replays it with one fixed interpreter (make, call, read, compare) and no per-case code
+     replays it with one fixed interpreter (make, call, read, compare) and no per-case code; after them the
+     default-settings cases (lane "defaults", `default_records`: one per public function and method, made from the
+     schema, 2026-12-15)
 then the record's VALUE as a pre-order token stream of the JSON value:
   n            null
   t / f        true / false

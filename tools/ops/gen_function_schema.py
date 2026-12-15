@@ -30,7 +30,11 @@ nothing) and writes:
                                            arrays as data, expectations; at most CASE_ELEMENTS_MAX elements a case;
                                            lane P3-W1B) or "owes_case", its oracle fixture as `source` (provenance,
                                            never a file a runner opens), the refusal the schema states, the unknown
-                                           keyword, the data outputs. (lane cases-one, 2026-12-10: the two JSON
+                                           keyword, the data outputs; then the default-settings cases, one per
+                                           public function and method (conformance_cases.py `default_records`,
+                                           each function output's presence at the defaults from
+                                           `default_presence`; capi/tests/default_cases_listed.json the operations
+                                           without one and why). (lane cases-one, 2026-12-10: the two JSON
                                            documents it was written from, capi/tests/conformance.json and
                                            function_conformance.json, are in-memory only: no file)
     (the manifest's "functions" array is written by tools/ops/gen_member_schema.py, which calls `load_functions`:
