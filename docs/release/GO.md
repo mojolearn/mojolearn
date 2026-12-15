@@ -84,7 +84,8 @@ the commit (`GOPROXY=file://`: `@v/list`, `.info`, `.mod`, and the zip from `git
 fresh module cache, no `replace`, no network, no checksum database for this module; the release's core archive
 unpacked into `/opt/mojolearn` (refused if another install is there or a Homebrew one would be found first; removed
 after); built and run with no `MOJOLEARN_*`, `CGO_*` or library path variable: one fit and one predict. Red when go is
-absent.
+absent. The go and brew units take turns (`homebrew_prefix_lock`): the brew unit's keg at Homebrew's default prefix
+would otherwise be found first during the go build.
 
 ## The release step (orchestrator, in order)
 
