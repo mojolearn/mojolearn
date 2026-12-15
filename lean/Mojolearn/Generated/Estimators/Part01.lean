@@ -1318,10 +1318,10 @@ def xbar_ (m : LinearDiscriminantAnalysis) : IO Value := Runtime.attrDense m.mod
 /-- Projection directions. (Python's `scalings_`, shape [d,r].) -/
 def scalings_ (m : LinearDiscriminantAnalysis) : IO Value := Runtime.attrDense m.model "scalings_" 0
 
-/-- Share of between-class variance explained by each component. (Python's `explained_variance_ratio_`, shape [c].) -/
+/-- Share of between-class variance explained by each component (absent after an 'lsqr' fit). (Python's `explained_variance_ratio_`, shape [c].) -/
 def explainedVarianceRatio_ (m : LinearDiscriminantAnalysis) : IO Value := Runtime.attrDense m.model "explained_variance_ratio_" 0
 
-/-- Pooled within-class covariance, when stored. (Python's `covariance_`, shape [d,d].) -/
+/-- Pooled within-class covariance; empty when not stored. (Python's `covariance_`, shape [d,d].) -/
 def covariance_ (m : LinearDiscriminantAnalysis) : IO Value := Runtime.attrDense m.model "covariance_" 0
 
 /-- Number of columns seen in fit. (Python's `n_features_in_`, shape scalar.) -/
@@ -1823,7 +1823,7 @@ def transform (m : GridSearchCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Val
 def score (m : GridSearchCV) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 222 "score" (Option.some X) y Option.none kwargs
 
-/-- The class labels of best_estimator_ (a fit on labels). (Python's `classes_`, shape [c].) -/
+/-- The class labels of best_estimator_ (a search over a classifier only). (Python's `classes_`, shape [c].) -/
 def classes_ (m : GridSearchCV) : IO Value := Runtime.attr m.model "classes_"
 
 /-- The per-candidate scores, ranks and parameters. (Python's `cv_results_`, shape scalar.) -/
@@ -1922,7 +1922,7 @@ def transform (m : RandomizedSearchCV) (X : NDArray) (kwargs : Kwargs := #[]) : 
 def score (m : RandomizedSearchCV) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 228 "score" (Option.some X) y Option.none kwargs
 
-/-- The class labels of best_estimator_ (a fit on labels). (Python's `classes_`, shape [c].) -/
+/-- The class labels of best_estimator_ (a search over a classifier only). (Python's `classes_`, shape [c].) -/
 def classes_ (m : RandomizedSearchCV) : IO Value := Runtime.attr m.model "classes_"
 
 /-- The per-candidate scores, ranks and parameters. (Python's `cv_results_`, shape scalar.) -/
@@ -2027,7 +2027,7 @@ def transform (m : HalvingGridSearchCV) (X : NDArray) (kwargs : Kwargs := #[]) :
 def score (m : HalvingGridSearchCV) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 234 "score" (Option.some X) y Option.none kwargs
 
-/-- The class labels of best_estimator_ (a fit on labels). (Python's `classes_`, shape [c].) -/
+/-- The class labels of best_estimator_ (a search over a classifier only). (Python's `classes_`, shape [c].) -/
 def classes_ (m : HalvingGridSearchCV) : IO Value := Runtime.attr m.model "classes_"
 
 /-- The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`). (Python's `cv_results_`, shape scalar.) -/
@@ -2158,7 +2158,7 @@ def transform (m : HalvingRandomSearchCV) (X : NDArray) (kwargs : Kwargs := #[])
 def score (m : HalvingRandomSearchCV) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 240 "score" (Option.some X) y Option.none kwargs
 
-/-- The class labels of best_estimator_ (a fit on labels). (Python's `classes_`, shape [c].) -/
+/-- The class labels of best_estimator_ (a search over a classifier only). (Python's `classes_`, shape [c].) -/
 def classes_ (m : HalvingRandomSearchCV) : IO Value := Runtime.attr m.model "classes_"
 
 /-- The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`). (Python's `cv_results_`, shape scalar.) -/

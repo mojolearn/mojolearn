@@ -897,7 +897,7 @@ def featureColumns_ (m : ComBat) : IO Value := Runtime.attrDense m.model "featur
 /-- The levels of each categorical covariate seen at fit, flat. (Python's `categorical_levels_`, shape [l].) -/
 def categoricalLevels_ (m : ComBat) : IO Value := Runtime.attrDense m.model "categorical_levels_" 1
 
-/-- How many levels each categorical covariate has. (Python's `categorical_level_counts_`, shape [c].) -/
+/-- How many levels each categorical covariate has. (Python's `categorical_level_counts_`, shape [k].) -/
 def categoricalLevelCounts_ (m : ComBat) : IO Value := Runtime.attrDense m.model "categorical_level_counts_" 3
 
 /-- The covariates' part of each training subject's fitted mean (estimates['mod.mean'], samples as rows). (Python's `mod_mean_`, shape [n,d].) -/

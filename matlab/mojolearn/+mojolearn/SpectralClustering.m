@@ -29,9 +29,9 @@ classdef SpectralClustering < mojolearn.Model
     properties (Dependent)
         labels_  % Cluster of each training row.
         embedding_  % The spectral embedding of the training rows.
-        n_fit_X  % The training rows predict embeds new rows against. Its core name is `_fit_X`.
+        n_fit_X  % The training rows predict embeds new rows against; empty when the fit keeps none. Its core name is `_fit_X`.
         eigenvalues_  % The eigenvalues of the spectral embedding.
-        eigenvectors_  % The eigenvectors of the spectral embedding.
+        eigenvectors_  % The eigenvectors of the spectral embedding; empty when the fit keeps none.
         degrees_  % The degree of each training row in the affinity graph.
         centroids_  % The cluster centers in the embedding.
         n_components_  % Number of eigenvectors used.

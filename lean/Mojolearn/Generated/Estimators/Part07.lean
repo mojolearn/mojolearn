@@ -2867,13 +2867,13 @@ def labels_ (m : SpectralClustering) : IO Value := Runtime.attrDense m.model "la
 /-- The spectral embedding of the training rows. (Python's `embedding_`, shape [n,c].) -/
 def embedding_ (m : SpectralClustering) : IO Value := Runtime.attrDense m.model "embedding_" 0
 
-/-- The training rows predict embeds new rows against. (Python's `_fit_X`, shape [n,d].) -/
+/-- The training rows predict embeds new rows against; empty when the fit keeps none. (Python's `_fit_X`, shape [n,d].) -/
 def _fitX (m : SpectralClustering) : IO Value := Runtime.attrDense m.model "_fit_X" 0
 
 /-- The eigenvalues of the spectral embedding. (Python's `eigenvalues_`, shape [c].) -/
 def eigenvalues_ (m : SpectralClustering) : IO Value := Runtime.attrDense m.model "eigenvalues_" 0
 
-/-- The eigenvectors of the spectral embedding. (Python's `eigenvectors_`, shape [n,c].) -/
+/-- The eigenvectors of the spectral embedding; empty when the fit keeps none. (Python's `eigenvectors_`, shape [n,c].) -/
 def eigenvectors_ (m : SpectralClustering) : IO Value := Runtime.attrDense m.model "eigenvectors_" 0
 
 /-- The degree of each training row in the affinity graph. (Python's `degrees_`, shape [n].) -/

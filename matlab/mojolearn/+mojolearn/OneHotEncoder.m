@@ -26,7 +26,7 @@ classdef OneHotEncoder < mojolearn.Model
         categories_  % Sorted categories of each column, float32, NaN last when present.
         drop_idx_  % Index into ``categories_[j]`` of the dropped category of each column (None for no drop).
         infrequent_groups_  % The infrequent grouping of each column's categories, flat.
-        infrequent_flags_  % Whether each column holds an infrequent category.
+        infrequent_flags_  % Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped).
     end
 
     methods

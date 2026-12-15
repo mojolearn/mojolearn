@@ -252,7 +252,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 1115967144922765364LL;
+inline constexpr std::int64_t schema_hash = 309741267715422099LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -2361,8 +2361,8 @@ public:
     template <class T = float> Matrix<T> priors_() { return attribute<T>("priors_"); }  ///< priors_: Class priors used.
     template <class T = float> Matrix<T> xbar_() { return attribute<T>("xbar_"); }  ///< xbar_: Overall mean.
     template <class T = float> Matrix<T> scalings_() { return attribute<T>("scalings_"); }  ///< scalings_: Projection directions.
-    template <class T = float> Matrix<T> explained_variance_ratio_() { return attribute<T>("explained_variance_ratio_"); }  ///< explained_variance_ratio_: Share of between-class variance explained by each component.
-    template <class T = float> Matrix<T> covariance_() { return attribute<T>("covariance_"); }  ///< covariance_: Pooled within-class covariance, when stored.
+    template <class T = float> Matrix<T> explained_variance_ratio_() { return attribute<T>("explained_variance_ratio_"); }  ///< explained_variance_ratio_: Share of between-class variance explained by each component (absent after an 'lsqr' fit).
+    template <class T = float> Matrix<T> covariance_() { return attribute<T>("covariance_"); }  ///< covariance_: Pooled within-class covariance; empty when not stored.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of columns seen in fit.
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }  ///< numeric_mode_: The numeric mode used by the fit.
     std::int64_t _max_components() { return integer_attribute("_max_components"); }  ///< _max_components: Number of output columns of transform (scikit-learn's private _max_components).
@@ -2616,7 +2616,7 @@ public:
     template <class T = float> Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of best_estimator_ (a fit on labels).
+    template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of best_estimator_ (a search over a classifier only).
 };
 
 /// Randomized search over parameter lists by cross-validation.
@@ -2655,7 +2655,7 @@ public:
     template <class T = float> Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of best_estimator_ (a fit on labels).
+    template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of best_estimator_ (a search over a classifier only).
 };
 
 /// Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more.
@@ -2697,7 +2697,7 @@ public:
     template <class T = float> Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of best_estimator_ (a fit on labels).
+    template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of best_estimator_ (a search over a classifier only).
 };
 
 /// Search over parameter lists by successive halving of randomly drawn candidates.
@@ -2740,7 +2740,7 @@ public:
     template <class T = float> Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of best_estimator_ (a fit on labels).
+    template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of best_estimator_ (a search over a classifier only).
 };
 
 /// Feature ranking with recursive feature elimination.
@@ -3543,8 +3543,8 @@ public:
     Outputs predict(const Value &h = Value(), const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &level = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"h", &h}, {"level", &level}}); }  ///< predict(h, X, level): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields). Keywords (by name): h (int, required): Forecast horizon.; level (None, default None): Prediction intervals are not supported; anything other than None raises NotImplementedError..
     // LEFT: AutoTheta.forecast: cpp_template: method forecast's inputs word 131330 holds bits 131072 no MOJOLEARN_INPUT_* name says
     template <class T = float> Matrix<T> y_() { return attribute<T>("y_"); }  ///< y_: The fitted series, one row per series.
-    template <class T = float> Matrix<T> info_() { return attribute<T>("info_"); }  ///< info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
-    std::vector<std::string> model_() { return texts_attribute("model_"); }  ///< model_: The theta model used for each series.
+    template <class T = float> Matrix<T> info_() { return attribute<T>("info_"); }  ///< info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict`.
+    std::vector<std::string> model_() { return texts_attribute("model_"); }  ///< model_: The theta model used for each series. Set by `predict`.
 };
 
 /// The standard theta model (STM).
@@ -3572,8 +3572,8 @@ public:
     Outputs predict(const Value &h = Value(), const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &level = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"h", &h}, {"level", &level}}); }  ///< predict(h, X, level): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields). Keywords (by name): h (int, required): Forecast horizon.; level (None, default None): Prediction intervals are not supported; anything other than None raises NotImplementedError..
     // LEFT: Theta.forecast: cpp_template: method forecast's inputs word 131330 holds bits 131072 no MOJOLEARN_INPUT_* name says
     template <class T = float> Matrix<T> y_() { return attribute<T>("y_"); }  ///< y_: The fitted series, one row per series.
-    template <class T = float> Matrix<T> info_() { return attribute<T>("info_"); }  ///< info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
-    std::vector<std::string> model_() { return texts_attribute("model_"); }  ///< model_: The theta model used for each series.
+    template <class T = float> Matrix<T> info_() { return attribute<T>("info_"); }  ///< info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict`.
+    std::vector<std::string> model_() { return texts_attribute("model_"); }  ///< model_: The theta model used for each series. Set by `predict`.
 };
 
 /// The optimized theta model (OTM).
@@ -3601,8 +3601,8 @@ public:
     Outputs predict(const Value &h = Value(), const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &level = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"h", &h}, {"level", &level}}); }  ///< predict(h, X, level): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields). Keywords (by name): h (int, required): Forecast horizon.; level (None, default None): Prediction intervals are not supported; anything other than None raises NotImplementedError..
     // LEFT: OptimizedTheta.forecast: cpp_template: method forecast's inputs word 131330 holds bits 131072 no MOJOLEARN_INPUT_* name says
     template <class T = float> Matrix<T> y_() { return attribute<T>("y_"); }  ///< y_: The fitted series, one row per series.
-    template <class T = float> Matrix<T> info_() { return attribute<T>("info_"); }  ///< info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
-    std::vector<std::string> model_() { return texts_attribute("model_"); }  ///< model_: The theta model used for each series.
+    template <class T = float> Matrix<T> info_() { return attribute<T>("info_"); }  ///< info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict`.
+    std::vector<std::string> model_() { return texts_attribute("model_"); }  ///< model_: The theta model used for each series. Set by `predict`.
 };
 
 /// The dynamic standard theta model (DSTM).
@@ -3630,8 +3630,8 @@ public:
     Outputs predict(const Value &h = Value(), const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &level = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"h", &h}, {"level", &level}}); }  ///< predict(h, X, level): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields). Keywords (by name): h (int, required): Forecast horizon.; level (None, default None): Prediction intervals are not supported; anything other than None raises NotImplementedError..
     // LEFT: DynamicTheta.forecast: cpp_template: method forecast's inputs word 131330 holds bits 131072 no MOJOLEARN_INPUT_* name says
     template <class T = float> Matrix<T> y_() { return attribute<T>("y_"); }  ///< y_: The fitted series, one row per series.
-    template <class T = float> Matrix<T> info_() { return attribute<T>("info_"); }  ///< info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
-    std::vector<std::string> model_() { return texts_attribute("model_"); }  ///< model_: The theta model used for each series.
+    template <class T = float> Matrix<T> info_() { return attribute<T>("info_"); }  ///< info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict`.
+    std::vector<std::string> model_() { return texts_attribute("model_"); }  ///< model_: The theta model used for each series. Set by `predict`.
 };
 
 /// The dynamic optimized theta model (DOTM).
@@ -3659,8 +3659,8 @@ public:
     Outputs predict(const Value &h = Value(), const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &level = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"h", &h}, {"level", &level}}); }  ///< predict(h, X, level): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields). Keywords (by name): h (int, required): Forecast horizon.; level (None, default None): Prediction intervals are not supported; anything other than None raises NotImplementedError..
     // LEFT: DynamicOptimizedTheta.forecast: cpp_template: method forecast's inputs word 131330 holds bits 131072 no MOJOLEARN_INPUT_* name says
     template <class T = float> Matrix<T> y_() { return attribute<T>("y_"); }  ///< y_: The fitted series, one row per series.
-    template <class T = float> Matrix<T> info_() { return attribute<T>("info_"); }  ///< info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
-    std::vector<std::string> model_() { return texts_attribute("model_"); }  ///< model_: The theta model used for each series.
+    template <class T = float> Matrix<T> info_() { return attribute<T>("info_"); }  ///< info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict`.
+    std::vector<std::string> model_() { return texts_attribute("model_"); }  ///< model_: The theta model used for each series. Set by `predict`.
 };
 
 /// Exponential smoothing (ETS) with a fixed model.
@@ -3689,7 +3689,7 @@ public:
     Outputs predict(const Value &h = Value(), const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &level = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"h", &h}, {"level", &level}}); }  ///< predict(h, X, level): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields). Keywords (by name): h (int, required): Forecast horizon.; level (None, default None): Prediction intervals are not supported; anything other than None raises NotImplementedError..
     // LEFT: ETS.forecast: cpp_template: method forecast's inputs word 131330 holds bits 131072 no MOJOLEARN_INPUT_* name says
     template <class T = float> Matrix<T> y_() { return attribute<T>("y_"); }  ///< y_: The fitted series, one row per series.
-    template <class T = float> Matrix<T> info_() { return attribute<T>("info_"); }  ///< info_: Per-series fit summary.
+    template <class T = float> Matrix<T> info_() { return attribute<T>("info_"); }  ///< info_: Per-series fit summary. Set by `predict`.
     template <class T = float> Matrix<T> seasonal_states_() { return attribute<T>("seasonal_states_"); }  ///< seasonal_states_: Final seasonal states, for seasonal models only.
 };
 
@@ -3717,7 +3717,7 @@ public:
     Outputs predict(const Value &h = Value(), const Input & /* X: ignored, as Python ignores it */ = Input(), const Value &level = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"h", &h}, {"level", &level}}); }  ///< predict(h, X, level): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields). Keywords (by name): h (int, required): Forecast horizon.; level (None, default None): Prediction intervals are not supported; anything other than None raises NotImplementedError..
     // LEFT: DampedETS.forecast: cpp_template: method forecast's inputs word 131330 holds bits 131072 no MOJOLEARN_INPUT_* name says
     template <class T = float> Matrix<T> y_() { return attribute<T>("y_"); }  ///< y_: The fitted series, one row per series.
-    template <class T = float> Matrix<T> info_() { return attribute<T>("info_"); }  ///< info_: Per-series fit summary.
+    template <class T = float> Matrix<T> info_() { return attribute<T>("info_"); }  ///< info_: Per-series fit summary. Set by `predict`.
     template <class T = float> Matrix<T> seasonal_states_() { return attribute<T>("seasonal_states_"); }  ///< seasonal_states_: Final seasonal states, for seasonal models only.
 };
 
@@ -4157,7 +4157,7 @@ public:
     GradientBoosting &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Value &eval_set = Value(), const Value &group_id = Value(), const Value &subgroup_id = Value(), const Value &pairs = Value(), const Value &pairs_weight = Value(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, 0, {{"eval_set", &eval_set}, {"group_id", &group_id}, {"subgroup_id", &subgroup_id}, {"pairs", &pairs}, {"pairs_weight", &pairs_weight}}); return *this; }  ///< fit(X, y, sample_weight, eval_set, group_id, subgroup_id, pairs, pairs_weight): fits the model in place and returns it. Keywords (by name): eval_set (tuple of numbers or list of numbers or None, default None): Held-out (X_eval, y_eval), or (X_eval, y_eval, eval_group_id) for a query-wise loss: test_loss_curve_, the overfitting detector and use_best_model.; group_id (array or list of numbers or None, default None): One query id per row (integers or strings); rows of a query are consecutive.; subgroup_id (array or list of numbers or None, default None): Not read by any loss; refused by name.; pairs (array or list of numbers or None, default None): PairLogit only: integer row-index pairs [winner, loser], each inside one group; requires group_id.; pairs_weight (array or list of numbers or None, default None): One weight per pair, default 1.0.; eval_at (int or None, default None): For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30)..
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
-    template <class T = double> Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    AnyArray predict_proba(const Input &X, const Keywords &keywords = Keywords()) { return call_rows_any(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = std::int64_t> Matrix<T> predict_classes(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict_classes(X): I64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict_classes(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
@@ -4438,7 +4438,7 @@ public:
     static HostGBDT from_file(const Keywords &keywords = Keywords()) { return HostGBDT(detail::made_by_name("HostGBDT.from_file", keywords)); }  ///< Python's HostGBDT.from_file(...): Load a model from a file written by GradientBoosting.save; a file saved by another class, or a corrupt one, raises ValueError. Its keywords (Python's names; the core checks them): path.
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
-    template <class T = double> Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    AnyArray predict_proba(const Input &X, const Keywords &keywords = Keywords()) { return call_rows_any(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of input features.
     std::int64_t approx_dim_() { return integer_attribute("approx_dim_"); }  ///< approx_dim_: Number of raw outputs per row.
@@ -4773,7 +4773,7 @@ public:
     template <class T = float> Matrix<T> X_train_() { return attribute<T>("X_train_"); }  ///< X_train_: The training inputs.
     double log_marginal_likelihood_value_() { return scalar_attribute("log_marginal_likelihood_value_"); }  ///< log_marginal_likelihood_value_: The binary fit's log marginal likelihood, or the mean over the binary fits past two classes.
     template <class T = std::int64_t> Matrix<T> n_iter_() { return attribute<T>("n_iter_"); }  ///< n_iter_: Newton iterations run: one per binary fit.
-    std::int64_t nb_() { return integer_attribute("nb_"); }  ///< nb_: The Cholesky panel width of a binary Laplace fit (an estimators_ item).
+    std::int64_t nb_() { return integer_attribute("nb_"); }  ///< nb_: The Cholesky panel width of a binary Laplace fit (an estimators_ item only: absent on the classifier itself).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen during fit.
     template <class T = float> Matrix<T> y_train_() { return attribute<T>("y_train_"); }  ///< y_train_: The binary model's training targets (0 / 1), two classes only.
     template <class T = float> Matrix<T> L_() { return attribute<T>("L_"); }  ///< L_: The binary model's lower Cholesky factor of B = I + W_sr K W_sr, two classes only.
@@ -5362,7 +5362,7 @@ public:
     static constexpr const char *python_class = "SVC"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-svc-1";
     explicit SVC(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
     SVC &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_SPARSE | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords); return *this; }  ///< fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    template <class T = float> Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< decision_function(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    AnyArray decision_function(const Input &X, const Keywords &keywords = Keywords()) { return call_rows_any(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< decision_function(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void decision_function(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = double> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords); }  ///< predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers its text labels: predict_text reads them; a numeric T is refused for it), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, out, keywords); }
@@ -12920,7 +12920,7 @@ public:
     template <class T = float> Matrix<T> lambdas_() { return attribute<T>("lambdas_"); }  ///< lambdas_: Fitted lambda of each column.
     template <class T = float> Matrix<T> scaler_mean_() { return attribute<T>("scaler_mean_"); }  ///< scaler_mean_: Mean of each transformed column (standardize=True; empty otherwise).
     template <class T = float> Matrix<T> scaler_scale_() { return attribute<T>("scaler_scale_"); }  ///< scaler_scale_: Standard deviation of each transformed column (standardize=True; empty otherwise).
-    template <class T = float> Matrix<T> anchor_() { return attribute<T>("anchor_"); }  ///< anchor_: Per-column anchor of the power transform.
+    template <class T = float> Matrix<T> anchor_() { return attribute<T>("anchor_"); }  ///< anchor_: Per-column anchor of the power transform; empty when the fit keeps none.
     template <class T = float> Matrix<T> anchor_kind_() { return attribute<T>("anchor_kind_"); }  ///< anchor_kind_: Per-column anchor kind of the power transform.
 };
 
@@ -13064,7 +13064,7 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of columns seen in fit.
     NestedValue categories_() { return nested_attribute("categories_"); }  ///< categories_: Sorted categories of each column, float32, NaN last when present. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     template <class T = float> Matrix<T> infrequent_groups_() { return attribute<T>("infrequent_groups_"); }  ///< infrequent_groups_: The infrequent grouping of each column's categories, flat.
-    template <class T = float> Matrix<T> infrequent_flags_() { return attribute<T>("infrequent_flags_"); }  ///< infrequent_flags_: Whether each column holds an infrequent category.
+    template <class T = float> Matrix<T> infrequent_flags_() { return attribute<T>("infrequent_flags_"); }  ///< infrequent_flags_: Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped).
 };
 
 /// Encode numeric categorical features as one-hot columns.
@@ -13103,7 +13103,7 @@ public:
     NestedValue categories_() { return nested_attribute("categories_"); }  ///< categories_: Sorted categories of each column, float32, NaN last when present. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     std::optional<std::vector<std::optional<std::int64_t>>> drop_idx_() { return optional_attribute("drop_idx_"); }  ///< drop_idx_: Index into ``categories_[j]`` of the dropped category of each column (None for no drop). Each entry Python holds as None is std::nullopt; an attribute that is None is std::nullopt.
     template <class T = float> Matrix<T> infrequent_groups_() { return attribute<T>("infrequent_groups_"); }  ///< infrequent_groups_: The infrequent grouping of each column's categories, flat.
-    template <class T = float> Matrix<T> infrequent_flags_() { return attribute<T>("infrequent_flags_"); }  ///< infrequent_flags_: Whether each column holds an infrequent category.
+    template <class T = float> Matrix<T> infrequent_flags_() { return attribute<T>("infrequent_flags_"); }  ///< infrequent_flags_: Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped).
 };
 
 /// Encode numeric categorical features by the target mean of each category.
@@ -14721,9 +14721,9 @@ public:
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, out, keywords); }
     template <class T = std::int32_t> Matrix<T> labels_() { return attribute<T>("labels_"); }  ///< labels_: Cluster of each training row.
     template <class T = float> Matrix<T> embedding_() { return attribute<T>("embedding_"); }  ///< embedding_: The spectral embedding of the training rows.
-    template <class T = float> Matrix<T> _fit_X() { return attribute<T>("_fit_X"); }  ///< _fit_X: The training rows predict embeds new rows against.
+    template <class T = float> Matrix<T> _fit_X() { return attribute<T>("_fit_X"); }  ///< _fit_X: The training rows predict embeds new rows against; empty when the fit keeps none.
     template <class T = float> Matrix<T> eigenvalues_() { return attribute<T>("eigenvalues_"); }  ///< eigenvalues_: The eigenvalues of the spectral embedding.
-    template <class T = float> Matrix<T> eigenvectors_() { return attribute<T>("eigenvectors_"); }  ///< eigenvectors_: The eigenvectors of the spectral embedding.
+    template <class T = float> Matrix<T> eigenvectors_() { return attribute<T>("eigenvectors_"); }  ///< eigenvectors_: The eigenvectors of the spectral embedding; empty when the fit keeps none.
     template <class T = float> Matrix<T> degrees_() { return attribute<T>("degrees_"); }  ///< degrees_: The degree of each training row in the affinity graph.
     template <class T = float> Matrix<T> centroids_() { return attribute<T>("centroids_"); }  ///< centroids_: The cluster centers in the embedding.
     std::int64_t n_components_() { return integer_attribute("n_components_"); }  ///< n_components_: Number of eigenvectors used.

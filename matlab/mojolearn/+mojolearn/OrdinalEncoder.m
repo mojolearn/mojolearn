@@ -24,7 +24,7 @@ classdef OrdinalEncoder < mojolearn.Model
         n_features_in_  % Number of columns seen in fit.
         categories_  % Sorted categories of each column, float32, NaN last when present.
         infrequent_groups_  % The infrequent grouping of each column's categories, flat.
-        infrequent_flags_  % Whether each column holds an infrequent category.
+        infrequent_flags_  % Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped).
     end
 
     methods

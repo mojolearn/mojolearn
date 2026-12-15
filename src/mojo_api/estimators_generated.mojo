@@ -931,7 +931,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1115967144922765364
+comptime MOJO_API_SCHEMA_HASH = 309741267715422099
 
 
 trait MojolearnModel:
@@ -2127,7 +2127,7 @@ struct ComBat(MojolearnModel, Movable):
         return self.member.attribute_f64(String("categorical_levels_"))
 
     def categorical_level_counts_(self) raises -> List[Float64]:
-        """How many levels each categorical covariate has (shape [c], I64)."""
+        """How many levels each categorical covariate has (shape [k], I64)."""
         return self.member.attribute_as_f64(String("categorical_level_counts_"))
 
     def mod_mean_(self) raises -> List[Float64]:
@@ -6223,11 +6223,11 @@ struct LinearDiscriminantAnalysis(MojolearnModel, Movable):
         return self.member.attribute_f32(String("scalings_"))
 
     def explained_variance_ratio_(self) raises -> List[Float32]:
-        """Share of between-class variance explained by each component (shape [c], F32)."""
+        """Share of between-class variance explained by each component (absent after an 'lsqr' fit) (shape [c], F32)."""
         return self.member.attribute_f32(String("explained_variance_ratio_"))
 
     def covariance_(self) raises -> List[Float32]:
-        """Pooled within-class covariance, when stored (shape [d,d], F32)."""
+        """Pooled within-class covariance; empty when not stored (shape [d,d], F32)."""
         return self.member.attribute_f32(String("covariance_"))
 
     def n_features_in_(self) raises -> Int:
@@ -7045,7 +7045,7 @@ struct GridSearchCV(MojolearnModelFile, Movable):
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix())
 
     def classes_(self) raises -> List[Float64]:
-        """The class labels of best_estimator_ (a fit on labels) (shape [c], the labels' dtype; as float64)."""
+        """The class labels of best_estimator_ (a search over a classifier only) (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
     def classes_text(self) raises -> List[String]:
@@ -7163,7 +7163,7 @@ struct RandomizedSearchCV(MojolearnModelFile, Movable):
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix())
 
     def classes_(self) raises -> List[Float64]:
-        """The class labels of best_estimator_ (a fit on labels) (shape [c], the labels' dtype; as float64)."""
+        """The class labels of best_estimator_ (a search over a classifier only) (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
     def classes_text(self) raises -> List[String]:
@@ -7286,7 +7286,7 @@ struct HalvingGridSearchCV(MojolearnModelFile, Movable):
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix())
 
     def classes_(self) raises -> List[Float64]:
-        """The class labels of best_estimator_ (a fit on labels) (shape [c], the labels' dtype; as float64)."""
+        """The class labels of best_estimator_ (a search over a classifier only) (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
     def classes_text(self) raises -> List[String]:
@@ -7411,7 +7411,7 @@ struct HalvingRandomSearchCV(MojolearnModelFile, Movable):
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix())
 
     def classes_(self) raises -> List[Float64]:
-        """The class labels of best_estimator_ (a fit on labels) (shape [c], the labels' dtype; as float64)."""
+        """The class labels of best_estimator_ (a search over a classifier only) (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
     def classes_text(self) raises -> List[String]:
@@ -9696,7 +9696,7 @@ struct AutoTheta(MojolearnModel, Movable):
         return self.member.attribute_f32(String("y_"))
 
     def info_(self) raises -> List[Float32]:
-        """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
+        """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict` (shape [s,8], F32)."""
         return self.member.attribute_f32(String("info_"))
 
     @staticmethod
@@ -9756,7 +9756,7 @@ struct Theta(MojolearnModel, Movable):
         return self.member.attribute_f32(String("y_"))
 
     def info_(self) raises -> List[Float32]:
-        """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
+        """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict` (shape [s,8], F32)."""
         return self.member.attribute_f32(String("info_"))
 
     @staticmethod
@@ -9816,7 +9816,7 @@ struct OptimizedTheta(MojolearnModel, Movable):
         return self.member.attribute_f32(String("y_"))
 
     def info_(self) raises -> List[Float32]:
-        """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
+        """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict` (shape [s,8], F32)."""
         return self.member.attribute_f32(String("info_"))
 
     @staticmethod
@@ -9876,7 +9876,7 @@ struct DynamicTheta(MojolearnModel, Movable):
         return self.member.attribute_f32(String("y_"))
 
     def info_(self) raises -> List[Float32]:
-        """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
+        """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict` (shape [s,8], F32)."""
         return self.member.attribute_f32(String("info_"))
 
     @staticmethod
@@ -9936,7 +9936,7 @@ struct DynamicOptimizedTheta(MojolearnModel, Movable):
         return self.member.attribute_f32(String("y_"))
 
     def info_(self) raises -> List[Float32]:
-        """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
+        """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict` (shape [s,8], F32)."""
         return self.member.attribute_f32(String("info_"))
 
     @staticmethod
@@ -9997,7 +9997,7 @@ struct ETS(MojolearnModel, Movable):
         return self.member.attribute_f32(String("y_"))
 
     def info_(self) raises -> List[Float32]:
-        """Per-series fit summary (shape [s,10], F32)."""
+        """Per-series fit summary. Set by `predict` (shape [s,10], F32)."""
         return self.member.attribute_f32(String("info_"))
 
     def seasonal_states_(self) raises -> List[Float32]:
@@ -10060,7 +10060,7 @@ struct DampedETS(MojolearnModel, Movable):
         return self.member.attribute_f32(String("y_"))
 
     def info_(self) raises -> List[Float32]:
-        """Per-series fit summary (shape [s,10], F32)."""
+        """Per-series fit summary. Set by `predict` (shape [s,10], F32)."""
         return self.member.attribute_f32(String("info_"))
 
     def seasonal_states_(self) raises -> List[Float32]:
@@ -13092,7 +13092,7 @@ struct GaussianProcessClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_as_f64(String("n_iter_"))
 
     def nb_(self) raises -> Int:
-        """The Cholesky panel width of a binary Laplace fit (an estimators_ item) (shape scalar, I64)."""
+        """The Cholesky panel width of a binary Laplace fit (an estimators_ item only: absent on the classifier itself) (shape scalar, I64)."""
         return self.member.attribute_int(String("nb_"))
 
     def n_features_in_(self) raises -> Int:
@@ -14489,9 +14489,9 @@ struct SVC(MojolearnModelFile, Movable):
         """`fit`: X, y, sample_weight -> self."""
         self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), List[String](), List[SchemaValue]())
 
-    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`decision_function`: X -> F32[n,c]."""
-        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+        return apply_float64(self.member, MEMBER_OP_DECISION, x, rows, cols)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`predict`: X -> I32[n]."""
@@ -38429,7 +38429,7 @@ struct PowerTransformer(MojolearnModel, Movable):
         return self.member.attribute_f32(String("scaler_scale_"))
 
     def anchor_(self) raises -> List[Float32]:
-        """Per-column anchor of the power transform (shape [d], F32)."""
+        """Per-column anchor of the power transform; empty when the fit keeps none (shape [d], F32)."""
         return self.member.attribute_f32(String("anchor_"))
 
     def anchor_kind_(self) raises -> List[Float32]:
@@ -38787,7 +38787,7 @@ struct OrdinalEncoder(MojolearnModel, Movable):
         return self.member.attribute_f32(String("infrequent_groups_"))
 
     def infrequent_flags_(self) raises -> List[Float32]:
-        """Whether each column holds an infrequent category (shape [d], F32)."""
+        """Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped) (shape [w], F32)."""
         return self.member.attribute_f32(String("infrequent_flags_"))
 
     @staticmethod
@@ -38881,7 +38881,7 @@ struct OneHotEncoder(MojolearnModel, Movable):
         return self.member.attribute_f32(String("infrequent_groups_"))
 
     def infrequent_flags_(self) raises -> List[Float32]:
-        """Whether each column holds an infrequent category (shape [d], F32)."""
+        """Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped) (shape [w], F32)."""
         return self.member.attribute_f32(String("infrequent_flags_"))
 
     @staticmethod
@@ -42633,7 +42633,7 @@ struct SpectralClustering(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("embedding_"))
 
     def _fit_X(self) raises -> List[Float32]:
-        """The training rows predict embeds new rows against (shape [n,d], F32)."""
+        """The training rows predict embeds new rows against; empty when the fit keeps none (shape [n,d], F32)."""
         return self.member.attribute_f32(String("_fit_X"))
 
     def eigenvalues_(self) raises -> List[Float32]:
@@ -42641,7 +42641,7 @@ struct SpectralClustering(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("eigenvalues_"))
 
     def eigenvectors_(self) raises -> List[Float32]:
-        """The eigenvectors of the spectral embedding (shape [n,c], F32)."""
+        """The eigenvectors of the spectral embedding; empty when the fit keeps none (shape [n,c], F32)."""
         return self.member.attribute_f32(String("eigenvectors_"))
 
     def degrees_(self) raises -> List[Float32]:

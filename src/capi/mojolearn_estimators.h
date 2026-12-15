@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 444
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1115967144922765364LL
+#define MOJOLEARN_SCHEMA_HASH 309741267715422099LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -437,7 +437,7 @@
  *   b_prior_               MOJOLEARN_BLOCK_FAMILY+11 [b] F64
  *   feature_columns_       MOJOLEARN_BLOCK_FAMILY+12 [d] F64
  *   categorical_levels_    MOJOLEARN_BLOCK_FAMILY+13 [l] F64
- *   categorical_level_counts_ MOJOLEARN_BLOCK_FAMILY+14 [c] F64
+ *   categorical_level_counts_ MOJOLEARN_BLOCK_FAMILY+14 [k] F64
  *   mod_mean_              MOJOLEARN_BLOCK_FAMILY+15 [n,d] F64
  */
 
@@ -8434,7 +8434,7 @@
  *   ids                MOJOLEARN_OP_PREDICT query 22 admit (x[]) -> (result tensor)
  *   state              MOJOLEARN_OP_PREDICT query 133 admit (x[], *, ids=false) -> (result tensor)
  *   shape              MOJOLEARN_OP_PREDICT query 23 admit (, *, h=null) -> (shape I64)
- *   numpy              MOJOLEARN_OP_PREDICT query 24 admit (, *, h=null) -> (array F32)
+ *   numpy              MOJOLEARN_OP_PREDICT query 24 admit (, *, h=null) -> (array entry)
  *   scalar             MOJOLEARN_OP_PREDICT query 26 admit (, *, h=null) -> (value scalar)
  *   full               MOJOLEARN_OP_PREDICT query 74 admit (, *, shape=null, *, value=null) -> (result tensor)
  *   copy               MOJOLEARN_OP_PREDICT query 45 admit (, *, x=null) -> (result tensor)
@@ -9422,7 +9422,7 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   categories_            MOJOLEARN_BLOCK_FAMILY+16 [k] F32
  *   infrequent_groups_     MOJOLEARN_BLOCK_FAMILY+5 [g] F32
- *   infrequent_flags_      MOJOLEARN_BLOCK_FAMILY+6 [d] F32
+ *   infrequent_flags_      MOJOLEARN_BLOCK_FAMILY+6 [w] F32
  */
 
 #define MOJOLEARN_EST_ONEHOTENCODER "OneHotEncoder"
@@ -9453,7 +9453,7 @@
  *   categories_            MOJOLEARN_BLOCK_FAMILY+16 [k] F32
  *   drop_idx_              MOJOLEARN_BLOCK_FAMILY+15 [d] I64
  *   infrequent_groups_     MOJOLEARN_BLOCK_FAMILY+5 [g] F32
- *   infrequent_flags_      MOJOLEARN_BLOCK_FAMILY+6 [d] F32
+ *   infrequent_flags_      MOJOLEARN_BLOCK_FAMILY+6 [w] F32
  */
 
 #define MOJOLEARN_EST_TARGETENCODER "TargetEncoder"

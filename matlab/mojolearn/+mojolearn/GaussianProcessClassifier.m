@@ -28,7 +28,7 @@ classdef GaussianProcessClassifier < mojolearn.Model
         X_train_  % The training inputs.
         log_marginal_likelihood_value_  % The binary fit's log marginal likelihood, or the mean over the binary fits past two classes.
         n_iter_  % Newton iterations run: one per binary fit.
-        nb_  % The Cholesky panel width of a binary Laplace fit (an estimators_ item).
+        nb_  % The Cholesky panel width of a binary Laplace fit (an estimators_ item only: absent on the classifier itself).
         n_features_in_  % Number of features seen during fit.
         y_train_  % The binary model's training targets (0 / 1), two classes only.
         L_  % The binary model's lower Cholesky factor of B = I + W_sr K W_sr, two classes only.

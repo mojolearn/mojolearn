@@ -660,10 +660,10 @@ def forecast (m : AutoTheta) (y : NDArray) (h : Arg := .unset) (level : Arg := .
 /-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
 def y_ (m : AutoTheta) : IO Value := Runtime.attrDense m.model "y_" 0
 
-/-- Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). (Python's `info_`, shape [s,8].) -/
+/-- Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict`. (Python's `info_`, shape [s,8].) -/
 def info_ (m : AutoTheta) : IO Value := Runtime.attrDense m.model "info_" 0
 
-/-- The theta model used for each series. (Python's `model_`, shape [s].) -/
+/-- The theta model used for each series. Set by `predict`. (Python's `model_`, shape [s].) -/
 def model_ (m : AutoTheta) : IO Value := Runtime.attr m.model "model_"
 
 mojolearn_common AutoTheta "AutoTheta"
@@ -717,10 +717,10 @@ def forecast (m : Theta) (y : NDArray) (h : Arg := .unset) (level : Arg := .unse
 /-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
 def y_ (m : Theta) : IO Value := Runtime.attrDense m.model "y_" 0
 
-/-- Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). (Python's `info_`, shape [s,8].) -/
+/-- Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict`. (Python's `info_`, shape [s,8].) -/
 def info_ (m : Theta) : IO Value := Runtime.attrDense m.model "info_" 0
 
-/-- The theta model used for each series. (Python's `model_`, shape [s].) -/
+/-- The theta model used for each series. Set by `predict`. (Python's `model_`, shape [s].) -/
 def model_ (m : Theta) : IO Value := Runtime.attr m.model "model_"
 
 mojolearn_common Theta "Theta"
@@ -774,10 +774,10 @@ def forecast (m : OptimizedTheta) (y : NDArray) (h : Arg := .unset) (level : Arg
 /-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
 def y_ (m : OptimizedTheta) : IO Value := Runtime.attrDense m.model "y_" 0
 
-/-- Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). (Python's `info_`, shape [s,8].) -/
+/-- Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict`. (Python's `info_`, shape [s,8].) -/
 def info_ (m : OptimizedTheta) : IO Value := Runtime.attrDense m.model "info_" 0
 
-/-- The theta model used for each series. (Python's `model_`, shape [s].) -/
+/-- The theta model used for each series. Set by `predict`. (Python's `model_`, shape [s].) -/
 def model_ (m : OptimizedTheta) : IO Value := Runtime.attr m.model "model_"
 
 mojolearn_common OptimizedTheta "OptimizedTheta"
@@ -831,10 +831,10 @@ def forecast (m : DynamicTheta) (y : NDArray) (h : Arg := .unset) (level : Arg :
 /-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
 def y_ (m : DynamicTheta) : IO Value := Runtime.attrDense m.model "y_" 0
 
-/-- Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). (Python's `info_`, shape [s,8].) -/
+/-- Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict`. (Python's `info_`, shape [s,8].) -/
 def info_ (m : DynamicTheta) : IO Value := Runtime.attrDense m.model "info_" 0
 
-/-- The theta model used for each series. (Python's `model_`, shape [s].) -/
+/-- The theta model used for each series. Set by `predict`. (Python's `model_`, shape [s].) -/
 def model_ (m : DynamicTheta) : IO Value := Runtime.attr m.model "model_"
 
 mojolearn_common DynamicTheta "DynamicTheta"
@@ -888,10 +888,10 @@ def forecast (m : DynamicOptimizedTheta) (y : NDArray) (h : Arg := .unset) (leve
 /-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
 def y_ (m : DynamicOptimizedTheta) : IO Value := Runtime.attrDense m.model "y_" 0
 
-/-- Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). (Python's `info_`, shape [s,8].) -/
+/-- Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict`. (Python's `info_`, shape [s,8].) -/
 def info_ (m : DynamicOptimizedTheta) : IO Value := Runtime.attrDense m.model "info_" 0
 
-/-- The theta model used for each series. (Python's `model_`, shape [s].) -/
+/-- The theta model used for each series. Set by `predict`. (Python's `model_`, shape [s].) -/
 def model_ (m : DynamicOptimizedTheta) : IO Value := Runtime.attr m.model "model_"
 
 mojolearn_common DynamicOptimizedTheta "DynamicOptimizedTheta"
@@ -947,7 +947,7 @@ def forecast (m : ETS) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset)
 /-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
 def y_ (m : ETS) : IO Value := Runtime.attrDense m.model "y_" 0
 
-/-- Per-series fit summary. (Python's `info_`, shape [s,10].) -/
+/-- Per-series fit summary. Set by `predict`. (Python's `info_`, shape [s,10].) -/
 def info_ (m : ETS) : IO Value := Runtime.attrDense m.model "info_" 0
 
 /-- Final seasonal states, for seasonal models only. (Python's `seasonal_states_`, shape [s,m].) -/
@@ -1002,7 +1002,7 @@ def forecast (m : DampedETS) (y : NDArray) (h : Arg := .unset) (level : Arg := .
 /-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
 def y_ (m : DampedETS) : IO Value := Runtime.attrDense m.model "y_" 0
 
-/-- Per-series fit summary. (Python's `info_`, shape [s,10].) -/
+/-- Per-series fit summary. Set by `predict`. (Python's `info_`, shape [s,10].) -/
 def info_ (m : DampedETS) : IO Value := Runtime.attrDense m.model "info_" 0
 
 /-- Final seasonal states, for seasonal models only. (Python's `seasonal_states_`, shape [s,m].) -/
@@ -3252,7 +3252,7 @@ def logMarginalLikelihoodValue_ (m : GaussianProcessClassifier) : IO Value := Ru
 /-- Newton iterations run: one per binary fit. (Python's `n_iter_`, shape [m].) -/
 def nIter_ (m : GaussianProcessClassifier) : IO Value := Runtime.attrDense m.model "n_iter_" 3
 
-/-- The Cholesky panel width of a binary Laplace fit (an estimators_ item). (Python's `nb_`, shape scalar.) -/
+/-- The Cholesky panel width of a binary Laplace fit (an estimators_ item only: absent on the classifier itself). (Python's `nb_`, shape scalar.) -/
 def nb_ (m : GaussianProcessClassifier) : IO Value := Runtime.attr m.model "nb_"
 
 /-- Number of features seen during fit. (Python's `n_features_in_`, shape scalar.) -/

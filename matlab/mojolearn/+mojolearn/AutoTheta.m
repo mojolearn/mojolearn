@@ -20,8 +20,8 @@ classdef AutoTheta < mojolearn.Model
 
     properties (Dependent)
         y_  % The fitted series, one row per series.
-        info_  % Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
-        model_  % The theta model used for each series.
+        info_  % Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict`.
+        model_  % The theta model used for each series. Set by `predict`.
     end
 
     methods

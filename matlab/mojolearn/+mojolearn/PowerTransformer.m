@@ -21,7 +21,7 @@ classdef PowerTransformer < mojolearn.Model
         lambdas_  % Fitted lambda of each column.
         scaler_mean_  % Mean of each transformed column (standardize=True; empty otherwise).
         scaler_scale_  % Standard deviation of each transformed column (standardize=True; empty otherwise).
-        anchor_  % Per-column anchor of the power transform.
+        anchor_  % Per-column anchor of the power transform; empty when the fit keeps none.
         anchor_kind_  % Per-column anchor kind of the power transform.
     end
 

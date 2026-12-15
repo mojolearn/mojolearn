@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1115967144922765364;
+pub const SCHEMA_HASH: i64 = 309741267715422099;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -627,7 +627,7 @@ impl ComBat {
         #[doc = " Inverse-gamma scale of each site's scale prior (`[b]`, F64)."] ro b_prior_() -> Matrix<f64> = attribute_matrix(c"b_prior_");
         #[doc = " Positions of the harmonized feature columns in the table (`[d]`, I64)."] ro feature_columns_() -> Matrix<i64> = attribute_matrix(c"feature_columns_");
         #[doc = " The levels of each categorical covariate seen at fit, flat (`[l]`, F64)."] ro categorical_levels_() -> Matrix<f64> = attribute_matrix(c"categorical_levels_");
-        #[doc = " How many levels each categorical covariate has (`[c]`, I64)."] ro categorical_level_counts_() -> Matrix<i64> = attribute_matrix(c"categorical_level_counts_");
+        #[doc = " How many levels each categorical covariate has (`[k]`, I64)."] ro categorical_level_counts_() -> Matrix<i64> = attribute_matrix(c"categorical_level_counts_");
         #[doc = " The covariates' part of each training subject's fitted mean (estimates['mod.mean'], samples as rows) (`[n,d]`, F64)."] ro mod_mean_() -> Matrix<f64> = attribute_matrix(c"mod_mean_");
     }
 
@@ -3046,8 +3046,8 @@ impl LinearDiscriminantAnalysis {
         #[doc = " Class priors used (`[k]`, F32)."] ro priors_() -> Matrix<f32> = attribute_matrix(c"priors_");
         #[doc = " Overall mean (`[d]`, F32)."] ro xbar_() -> Matrix<f32> = attribute_matrix(c"xbar_");
         #[doc = " Projection directions (`[d,r]`, F32)."] ro scalings_() -> Matrix<f32> = attribute_matrix(c"scalings_");
-        #[doc = " Share of between-class variance explained by each component (`[c]`, F32)."] ro explained_variance_ratio_() -> Matrix<f32> = attribute_matrix(c"explained_variance_ratio_");
-        #[doc = " Pooled within-class covariance, when stored (`[d,d]`, F32)."] ro covariance_() -> Matrix<f32> = attribute_matrix(c"covariance_");
+        #[doc = " Share of between-class variance explained by each component (absent after an 'lsqr' fit) (`[c]`, F32)."] ro explained_variance_ratio_() -> Matrix<f32> = attribute_matrix(c"explained_variance_ratio_");
+        #[doc = " Pooled within-class covariance; empty when not stored (`[d,d]`, F32)."] ro covariance_() -> Matrix<f32> = attribute_matrix(c"covariance_");
         #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
         #[doc = " Number of output columns of transform (scikit-learn's private _max_components) (`scalar`, I64)."] ro _max_components() -> i64 = attribute_i64(c"_max_components");
@@ -3412,7 +3412,7 @@ impl GridSearchCV {
         #[doc = " `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_GRIDSEARCHCV__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRIDSEARCHCV__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `score` of the Python class: `X`, `y` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> f64 = call_scalar(M_GRIDSEARCHCV__SCORE.get()?, x.into(), y, None);
-        #[doc = " The class labels of best_estimator_ (a fit on labels) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " The class labels of best_estimator_ (a search over a classifier only) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " The per-candidate scores, ranks and parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro cv_results_() -> AttributeResult = attr_result(c"cv_results_");
         #[doc = " The best candidate's parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_params_() -> AttributeResult = attr_result(c"best_params_");
         #[doc = " Index of the best candidate in cv_results_: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_index_() -> AttributeResult = attr_result(c"best_index_");
@@ -3477,7 +3477,7 @@ impl RandomizedSearchCV {
         #[doc = " `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RANDOMIZEDSEARCHCV__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RANDOMIZEDSEARCHCV__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `score` of the Python class: `X`, `y` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> f64 = call_scalar(M_RANDOMIZEDSEARCHCV__SCORE.get()?, x.into(), y, None);
-        #[doc = " The class labels of best_estimator_ (a fit on labels) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " The class labels of best_estimator_ (a search over a classifier only) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " The per-candidate scores, ranks and parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro cv_results_() -> AttributeResult = attr_result(c"cv_results_");
         #[doc = " The best candidate's parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_params_() -> AttributeResult = attr_result(c"best_params_");
         #[doc = " Index of the best candidate in cv_results_: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_index_() -> AttributeResult = attr_result(c"best_index_");
@@ -3545,7 +3545,7 @@ impl HalvingGridSearchCV {
         #[doc = " `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HALVINGGRIDSEARCHCV__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGGRIDSEARCHCV__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `score` of the Python class: `X`, `y` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> f64 = call_scalar(M_HALVINGGRIDSEARCHCV__SCORE.get()?, x.into(), y, None);
-        #[doc = " The class labels of best_estimator_ (a fit on labels) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " The class labels of best_estimator_ (a search over a classifier only) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro cv_results_() -> AttributeResult = attr_result(c"cv_results_");
         #[doc = " The best candidate's parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_params_() -> AttributeResult = attr_result(c"best_params_");
         #[doc = " Index of the best candidate in cv_results_: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_index_() -> AttributeResult = attr_result(c"best_index_");
@@ -3622,7 +3622,7 @@ impl HalvingRandomSearchCV {
         #[doc = " `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HALVINGRANDOMSEARCHCV__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGRANDOMSEARCHCV__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `score` of the Python class: `X`, `y` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> f64 = call_scalar(M_HALVINGRANDOMSEARCHCV__SCORE.get()?, x.into(), y, None);
-        #[doc = " The class labels of best_estimator_ (a fit on labels) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " The class labels of best_estimator_ (a search over a classifier only) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro cv_results_() -> AttributeResult = attr_result(c"cv_results_");
         #[doc = " The best candidate's parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_params_() -> AttributeResult = attr_result(c"best_params_");
         #[doc = " Index of the best candidate in cv_results_: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_index_() -> AttributeResult = attr_result(c"best_index_");
@@ -4791,8 +4791,8 @@ impl AutoTheta {
         #[doc = " `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`]."] rw forecast['a](y: impl Into<Target<'a>>) -> Outputs = fit_result(M_AUTOTHETA__FORECAST.get()?, View::none(), Some(y.into()), None);
         #[doc = " [`Self::forecast`] with [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h` (int, default `None`): Forecast horizon.\n - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.\n - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError."] rw forecast_with['a](y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = fit_result(M_AUTOTHETA__FORECAST.get()?, View::none(), Some(y.into()), Some(options));
         #[doc = " The fitted series, one row per series (`[s,o]`, F32)."] ro y_() -> Matrix<f32> = attribute_matrix(c"y_");
-        #[doc = " Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\") (`[s,8]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
-        #[doc = " The theta model used for each series (`[s]`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
+        #[doc = " Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\"). Set by `predict` (`[s,8]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
+        #[doc = " The theta model used for each series. Set by `predict` (`[s]`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
     }
 
     crate::runtime::estimator_members!("AutoTheta", ["cpu", "gpu"], ["identical", "fast"]);
@@ -4834,8 +4834,8 @@ impl Theta {
         #[doc = " `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`]."] rw forecast['a](y: impl Into<Target<'a>>) -> Outputs = fit_result(M_THETA__FORECAST.get()?, View::none(), Some(y.into()), None);
         #[doc = " [`Self::forecast`] with [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h` (int, default `None`): Forecast horizon.\n - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.\n - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError."] rw forecast_with['a](y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = fit_result(M_THETA__FORECAST.get()?, View::none(), Some(y.into()), Some(options));
         #[doc = " The fitted series, one row per series (`[s,o]`, F32)."] ro y_() -> Matrix<f32> = attribute_matrix(c"y_");
-        #[doc = " Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\") (`[s,8]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
-        #[doc = " The theta model used for each series (`[s]`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
+        #[doc = " Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\"). Set by `predict` (`[s,8]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
+        #[doc = " The theta model used for each series. Set by `predict` (`[s]`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
     }
 
     crate::runtime::estimator_members!("Theta", ["cpu", "gpu"], ["identical", "fast"]);
@@ -4877,8 +4877,8 @@ impl OptimizedTheta {
         #[doc = " `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`]."] rw forecast['a](y: impl Into<Target<'a>>) -> Outputs = fit_result(M_OPTIMIZEDTHETA__FORECAST.get()?, View::none(), Some(y.into()), None);
         #[doc = " [`Self::forecast`] with [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h` (int, default `None`): Forecast horizon.\n - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.\n - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError."] rw forecast_with['a](y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = fit_result(M_OPTIMIZEDTHETA__FORECAST.get()?, View::none(), Some(y.into()), Some(options));
         #[doc = " The fitted series, one row per series (`[s,o]`, F32)."] ro y_() -> Matrix<f32> = attribute_matrix(c"y_");
-        #[doc = " Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\") (`[s,8]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
-        #[doc = " The theta model used for each series (`[s]`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
+        #[doc = " Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\"). Set by `predict` (`[s,8]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
+        #[doc = " The theta model used for each series. Set by `predict` (`[s]`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
     }
 
     crate::runtime::estimator_members!("OptimizedTheta", ["cpu", "gpu"], ["identical", "fast"]);
@@ -4920,8 +4920,8 @@ impl DynamicTheta {
         #[doc = " `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`]."] rw forecast['a](y: impl Into<Target<'a>>) -> Outputs = fit_result(M_DYNAMICTHETA__FORECAST.get()?, View::none(), Some(y.into()), None);
         #[doc = " [`Self::forecast`] with [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h` (int, default `None`): Forecast horizon.\n - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.\n - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError."] rw forecast_with['a](y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = fit_result(M_DYNAMICTHETA__FORECAST.get()?, View::none(), Some(y.into()), Some(options));
         #[doc = " The fitted series, one row per series (`[s,o]`, F32)."] ro y_() -> Matrix<f32> = attribute_matrix(c"y_");
-        #[doc = " Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\") (`[s,8]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
-        #[doc = " The theta model used for each series (`[s]`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
+        #[doc = " Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\"). Set by `predict` (`[s,8]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
+        #[doc = " The theta model used for each series. Set by `predict` (`[s]`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
     }
 
     crate::runtime::estimator_members!("DynamicTheta", ["cpu", "gpu"], ["identical", "fast"]);
@@ -4963,8 +4963,8 @@ impl DynamicOptimizedTheta {
         #[doc = " `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`]."] rw forecast['a](y: impl Into<Target<'a>>) -> Outputs = fit_result(M_DYNAMICOPTIMIZEDTHETA__FORECAST.get()?, View::none(), Some(y.into()), None);
         #[doc = " [`Self::forecast`] with [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h` (int, default `None`): Forecast horizon.\n - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.\n - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError."] rw forecast_with['a](y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = fit_result(M_DYNAMICOPTIMIZEDTHETA__FORECAST.get()?, View::none(), Some(y.into()), Some(options));
         #[doc = " The fitted series, one row per series (`[s,o]`, F32)."] ro y_() -> Matrix<f32> = attribute_matrix(c"y_");
-        #[doc = " Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\") (`[s,8]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
-        #[doc = " The theta model used for each series (`[s]`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
+        #[doc = " Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\"). Set by `predict` (`[s,8]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
+        #[doc = " The theta model used for each series. Set by `predict` (`[s]`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
     }
 
     crate::runtime::estimator_members!("DynamicOptimizedTheta", ["cpu", "gpu"], ["identical", "fast"]);
@@ -5007,7 +5007,7 @@ impl ETS {
         #[doc = " `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`]."] rw forecast['a](y: impl Into<Target<'a>>) -> Outputs = fit_result(M_ETS__FORECAST.get()?, View::none(), Some(y.into()), None);
         #[doc = " [`Self::forecast`] with [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h` (int, default `None`): Forecast horizon.\n - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.\n - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError."] rw forecast_with['a](y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = fit_result(M_ETS__FORECAST.get()?, View::none(), Some(y.into()), Some(options));
         #[doc = " The fitted series, one row per series (`[s,o]`, F32)."] ro y_() -> Matrix<f32> = attribute_matrix(c"y_");
-        #[doc = " Per-series fit summary (`[s,10]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
+        #[doc = " Per-series fit summary. Set by `predict` (`[s,10]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
         #[doc = " Final seasonal states, for seasonal models only (`[s,m]`, F32)."] ro seasonal_states_() -> Matrix<f32> = attribute_matrix(c"seasonal_states_");
     }
 
@@ -5049,7 +5049,7 @@ impl DampedETS {
         #[doc = " `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`]."] rw forecast['a](y: impl Into<Target<'a>>) -> Outputs = fit_result(M_DAMPEDETS__FORECAST.get()?, View::none(), Some(y.into()), None);
         #[doc = " [`Self::forecast`] with [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h` (int, default `None`): Forecast horizon.\n - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.\n - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError."] rw forecast_with['a](y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = fit_result(M_DAMPEDETS__FORECAST.get()?, View::none(), Some(y.into()), Some(options));
         #[doc = " The fitted series, one row per series (`[s,o]`, F32)."] ro y_() -> Matrix<f32> = attribute_matrix(c"y_");
-        #[doc = " Per-series fit summary (`[s,10]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
+        #[doc = " Per-series fit summary. Set by `predict` (`[s,10]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
         #[doc = " Final seasonal states, for seasonal models only (`[s,m]`, F32)."] ro seasonal_states_() -> Matrix<f32> = attribute_matrix(c"seasonal_states_");
     }
 
@@ -5740,7 +5740,7 @@ impl GradientBoosting {
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights, the method's keywords, `eval_set` by name, `group_id` by name, `subgroup_id` by name, `pairs` by name, `pairs_weight` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `eval_set` (tuple|list|None, default `None`): Held-out (X_eval, y_eval), or (X_eval, y_eval, eval_group_id) for a query-wise loss: test_loss_curve_, the overfitting detector and use_best_model.\n - `group_id` (array|list|None, default `None`): One query id per row (integers or strings); rows of a query are consecutive.\n - `subgroup_id` (array|list|None, default `None`): Not read by any loss; refused by name.\n - `pairs` (array|list|None, default `None`): PairLogit only: integer row-index pairs [winner, loser], each inside one group; requires group_id.\n - `pairs_weight` (array|list|None, default `None`): One weight per pair, default 1.0.\n - `eval_at` (int|None, default `None`): For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30)."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_GRADIENTBOOSTING__FIT.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `predict` of the Python class: `X` -> `F32[n,t]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_GRADIENTBOOSTING__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRADIENTBOOSTING__PREDICT.get()?, x.into(), dst, None);
-        #[doc = " `predict_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_GRADIENTBOOSTING__PREDICT_PROBA.get()?, x.into(), None);
+        #[doc = " `predict_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> NdArray = call_rows_any(M_GRADIENTBOOSTING__PREDICT_PROBA.get()?, x.into(), None);
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRADIENTBOOSTING__PREDICT_PROBA.get()?, x.into(), dst, None);
         #[doc = " `predict_classes` of the Python class: `X` -> `I64[n]`."] ro predict_classes['a](x: impl Into<View<'a>>) -> Matrix<i64> = call_rows(M_GRADIENTBOOSTING__PREDICT_CLASSES.get()?, x.into(), None);
         #[doc = " [`Self::predict_classes`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_classes_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRADIENTBOOSTING__PREDICT_CLASSES.get()?, x.into(), dst, None);
@@ -6172,7 +6172,7 @@ impl HostGBDT {
     crate::runtime::members! {
         #[doc = " `predict` of the Python class: `X` -> `F32[n,t]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HOSTGBDT__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HOSTGBDT__PREDICT.get()?, x.into(), dst, None);
-        #[doc = " `predict_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_HOSTGBDT__PREDICT_PROBA.get()?, x.into(), None);
+        #[doc = " `predict_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> NdArray = call_rows_any(M_HOSTGBDT__PREDICT_PROBA.get()?, x.into(), None);
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HOSTGBDT__PREDICT_PROBA.get()?, x.into(), dst, None);
         #[doc = " Number of input features (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Number of raw outputs per row (`scalar`, I64)."] ro approx_dim_() -> i64 = attribute_i64(c"approx_dim_");
@@ -6604,7 +6604,7 @@ impl GaussianProcessClassifier {
         #[doc = " The training inputs (`[n,d]`, F32)."] ro x_train_() -> Matrix<f32> = attribute_matrix(c"X_train_");
         #[doc = " The binary fit's log marginal likelihood, or the mean over the binary fits past two classes (`scalar`, F64)."] ro log_marginal_likelihood_value_() -> f64 = attribute_f64(c"log_marginal_likelihood_value_");
         #[doc = " Newton iterations run: one per binary fit (`[m]`, I64)."] ro n_iter_() -> Matrix<i64> = attribute_matrix(c"n_iter_");
-        #[doc = " The Cholesky panel width of a binary Laplace fit (an estimators_ item) (`scalar`, I64)."] ro nb_() -> i64 = attribute_i64(c"nb_");
+        #[doc = " The Cholesky panel width of a binary Laplace fit (an estimators_ item only: absent on the classifier itself) (`scalar`, I64)."] ro nb_() -> i64 = attribute_i64(c"nb_");
         #[doc = " Number of features seen during fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The binary model's training targets (0 / 1), two classes only (`[n]`, F32)."] ro y_train_() -> Matrix<f32> = attribute_matrix(c"y_train_");
         #[doc = " The binary model's lower Cholesky factor of B = I + W_sr K W_sr, two classes only (`[n,n]`, F32)."] ro l_() -> Matrix<f32> = attribute_matrix(c"L_");
@@ -7411,7 +7411,7 @@ impl SVC {
     crate::runtime::members! {
         #[doc = " `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_SVC__FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_SVC__FIT.get()?, x.into(), Some(y.into()), Some(options));
-        #[doc = " `decision_function` of the Python class: `X` -> `F32[n,c]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SVC__DECISION_FUNCTION.get()?, x.into(), None);
+        #[doc = " `decision_function` of the Python class: `X` -> `F32[n,c]`."] ro decision_function['a](x: impl Into<View<'a>>) -> NdArray = call_rows_any(M_SVC__DECISION_FUNCTION.get()?, x.into(), None);
         #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SVC__DECISION_FUNCTION.get()?, x.into(), dst, None);
         #[doc = " `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`])."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_SVC__PREDICT.get()?, x.into(), None);
         #[doc = " `predict_proba` of the Python class: `X` -> `F64[n,k]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_SVC__PREDICT_PROBA.get()?, x.into(), None);
@@ -21113,7 +21113,7 @@ impl PowerTransformer {
         #[doc = " Fitted lambda of each column (`[d]`, F32)."] ro lambdas_() -> Matrix<f32> = attribute_matrix(c"lambdas_");
         #[doc = " Mean of each transformed column (standardize=True; empty otherwise) (`[d]`, F32)."] ro scaler_mean_() -> Matrix<f32> = attribute_matrix(c"scaler_mean_");
         #[doc = " Standard deviation of each transformed column (standardize=True; empty otherwise) (`[d]`, F32)."] ro scaler_scale_() -> Matrix<f32> = attribute_matrix(c"scaler_scale_");
-        #[doc = " Per-column anchor of the power transform (`[d]`, F32)."] ro anchor_() -> Matrix<f32> = attribute_matrix(c"anchor_");
+        #[doc = " Per-column anchor of the power transform; empty when the fit keeps none (`[d]`, F32)."] ro anchor_() -> Matrix<f32> = attribute_matrix(c"anchor_");
         #[doc = " Per-column anchor kind of the power transform (`[d]`, F32)."] ro anchor_kind_() -> Matrix<f32> = attribute_matrix(c"anchor_kind_");
     }
 
@@ -21307,7 +21307,7 @@ impl OrdinalEncoder {
         #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Sorted categories of each column, float32, NaN last when present (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro categories_() -> FunctionOutput = attribute_nested(c"categories_");
         #[doc = " The infrequent grouping of each column's categories, flat (`[g]`, F32)."] ro infrequent_groups_() -> Matrix<f32> = attribute_matrix(c"infrequent_groups_");
-        #[doc = " Whether each column holds an infrequent category (`[d]`, F32)."] ro infrequent_flags_() -> Matrix<f32> = attribute_matrix(c"infrequent_flags_");
+        #[doc = " Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped) (`[w]`, F32)."] ro infrequent_flags_() -> Matrix<f32> = attribute_matrix(c"infrequent_flags_");
     }
 
     crate::runtime::estimator_members!("OrdinalEncoder", ["cpu", "gpu"], ["identical", "fast"]);
@@ -21358,7 +21358,7 @@ impl OneHotEncoder {
         #[doc = " Sorted categories of each column, float32, NaN last when present (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro categories_() -> FunctionOutput = attribute_nested(c"categories_");
         #[doc = " Index into ``categories_[j]`` of the dropped category of each column (None for no drop) (`[d]`, I64).\n\n An entry Python holds as None is None; an attribute that is None is None."] ro drop_idx_() -> Option<Vec<Option<i64>>> = attribute_optional(c"drop_idx_");
         #[doc = " The infrequent grouping of each column's categories, flat (`[g]`, F32)."] ro infrequent_groups_() -> Matrix<f32> = attribute_matrix(c"infrequent_groups_");
-        #[doc = " Whether each column holds an infrequent category (`[d]`, F32)."] ro infrequent_flags_() -> Matrix<f32> = attribute_matrix(c"infrequent_flags_");
+        #[doc = " Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped) (`[w]`, F32)."] ro infrequent_flags_() -> Matrix<f32> = attribute_matrix(c"infrequent_flags_");
     }
 
     crate::runtime::estimator_members!("OneHotEncoder", ["cpu", "gpu"], ["identical", "fast"]);
@@ -23581,9 +23581,9 @@ impl SpectralClustering {
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SPECTRALCLUSTERING__PREDICT.get()?, x.into(), dst, None);
         #[doc = " Cluster of each training row (`[n]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
         #[doc = " The spectral embedding of the training rows (`[n,c]`, F32)."] ro embedding_() -> Matrix<f32> = attribute_matrix(c"embedding_");
-        #[doc = " The training rows predict embeds new rows against (`[n,d]`, F32)."] ro _fit_x() -> Matrix<f32> = attribute_matrix(c"_fit_X");
+        #[doc = " The training rows predict embeds new rows against; empty when the fit keeps none (`[n,d]`, F32)."] ro _fit_x() -> Matrix<f32> = attribute_matrix(c"_fit_X");
         #[doc = " The eigenvalues of the spectral embedding (`[c]`, F32)."] ro eigenvalues_() -> Matrix<f32> = attribute_matrix(c"eigenvalues_");
-        #[doc = " The eigenvectors of the spectral embedding (`[n,c]`, F32)."] ro eigenvectors_() -> Matrix<f32> = attribute_matrix(c"eigenvectors_");
+        #[doc = " The eigenvectors of the spectral embedding; empty when the fit keeps none (`[n,c]`, F32)."] ro eigenvectors_() -> Matrix<f32> = attribute_matrix(c"eigenvectors_");
         #[doc = " The degree of each training row in the affinity graph (`[n]`, F32)."] ro degrees_() -> Matrix<f32> = attribute_matrix(c"degrees_");
         #[doc = " The cluster centers in the embedding (`[k,c]`, F32)."] ro centroids_() -> Matrix<f32> = attribute_matrix(c"centroids_");
         #[doc = " Number of eigenvectors used (`scalar`, I64)."] ro n_components_() -> i64 = attribute_i64(c"n_components_");

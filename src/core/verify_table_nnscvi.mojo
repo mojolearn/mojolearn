@@ -20,9 +20,8 @@ from core.verify_ask import verify_ask_at, verify_put_packed, verify_no_row, ver
 # reach: String("identity.cover2.scvi.load") String("latent_distribution") String("ln") String("loss_curve_")
 # reach: String("max_epochs") String("n_batch_") String("n_epochs_") String("n_epochs_kl_warmup")
 # reach: String("n_features_in_") String("n_genes_") String("n_hidden") String("n_labels_") String("n_latent")
-# reach: String("nb") String("none") String("overwrite") String("params_") String("random_state") String("result")
-# reach: String("save") String("train_size") String("use_batch_norm") String("use_layer_norm")
-# reach: String("use_observed_lib_size")
+# reach: String("nb") String("none") String("overwrite") String("params_") String("random_state") String("save")
+# reach: String("train_size") String("use_batch_norm") String("use_layer_norm") String("use_observed_lib_size")
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
 comptime VERIFY_NNSCVI_LANE_COUNT = 5
@@ -33,7 +32,7 @@ comptime _R0: StaticString = "i1587609804;s4:SCVIi0;s0:i0;i1;i0;i7;t0;i8;i0;i8;i
 comptime _R1: StaticString = "i1587609804;s20:identity.neural-scvii0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i3;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i7;t155;i8;i1;x3fe8000000000000i7;t169;i8;i2;i1;i7;t187;i8;i0;i2;i60;i1;i44;t66;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i44;t76;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t87;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t98;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t110;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t122;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t140;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;."
 comptime _R2: StaticString = "i1587609804;s29:identity.neural-scvi.nb_layeri0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i7;t209;i8;i3;s2:nbi7;t228;i8;i3;s4:bothi7;t246;i8;i3;s4:nonei60;i1;i44;t66;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i44;t76;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t87;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t98;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t110;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t122;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t140;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;."
 comptime _R3: StaticString = "i1587609804;s23:identity.neural-scvi.lni0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i7;t264;i8;i3;s2:lni7;t287;i8;i2;i0;i60;i1;i44;t66;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i44;t76;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t87;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t98;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t110;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t122;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t140;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;."
-comptime _R4: StaticString = "i1587609804;s25:identity.cover2.scvi.loadi0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i22;s4:savei2;t312;i3;i3;t323;i2;t351;i3;i2;i1;.i22;s0:i17;t363;i2;t312;i3;i3;t323;.i22;s25:get_latent_representationi9;i1;i7;s1:Xi0;i2;i12;i3;i1;i1;t375;i8;i1;.i23;i2;i44;s6:resulti45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i0;."
+comptime _R4: StaticString = "i1587609804;s25:identity.cover2.scvi.loadi0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i22;s4:savei2;t312;i3;i3;t323;i2;t351;i3;i2;i1;.i22;s0:i17;t363;i2;t312;i3;i3;t323;.i22;s25:get_latent_representationi9;i1;i7;s1:Xi0;i2;i12;i3;i1;i1;t375;i8;i1;.i23;i2;."
 
 
 def _rows_0(at: Int) raises -> PackedText:

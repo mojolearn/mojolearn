@@ -3255,7 +3255,7 @@ def scalerMean_ (m : PowerTransformer) : IO Value := Runtime.attrDense m.model "
 /-- Standard deviation of each transformed column (standardize=True; empty otherwise). (Python's `scaler_scale_`, shape [d].) -/
 def scalerScale_ (m : PowerTransformer) : IO Value := Runtime.attrDense m.model "scaler_scale_" 0
 
-/-- Per-column anchor of the power transform. (Python's `anchor_`, shape [d].) -/
+/-- Per-column anchor of the power transform; empty when the fit keeps none. (Python's `anchor_`, shape [d].) -/
 def anchor_ (m : PowerTransformer) : IO Value := Runtime.attrDense m.model "anchor_" 0
 
 /-- Per-column anchor kind of the power transform. (Python's `anchor_kind_`, shape [d].) -/
@@ -3531,7 +3531,7 @@ def categories_ (m : OrdinalEncoder) : IO Value := Runtime.attr m.model "categor
 /-- The infrequent grouping of each column's categories, flat. (Python's `infrequent_groups_`, shape [g].) -/
 def infrequentGroups_ (m : OrdinalEncoder) : IO Value := Runtime.attrDense m.model "infrequent_groups_" 0
 
-/-- Whether each column holds an infrequent category. (Python's `infrequent_flags_`, shape [d].) -/
+/-- Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped). (Python's `infrequent_flags_`, shape [w].) -/
 def infrequentFlags_ (m : OrdinalEncoder) : IO Value := Runtime.attrDense m.model "infrequent_flags_" 0
 
 mojolearn_common OrdinalEncoder "OrdinalEncoder"
@@ -3607,7 +3607,7 @@ def dropIdx_ (m : OneHotEncoder) : IO Value := Runtime.attr m.model "drop_idx_"
 /-- The infrequent grouping of each column's categories, flat. (Python's `infrequent_groups_`, shape [g].) -/
 def infrequentGroups_ (m : OneHotEncoder) : IO Value := Runtime.attrDense m.model "infrequent_groups_" 0
 
-/-- Whether each column holds an infrequent category. (Python's `infrequent_flags_`, shape [d].) -/
+/-- Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped). (Python's `infrequent_flags_`, shape [w].) -/
 def infrequentFlags_ (m : OneHotEncoder) : IO Value := Runtime.attrDense m.model "infrequent_flags_" 0
 
 mojolearn_common OneHotEncoder "OneHotEncoder"

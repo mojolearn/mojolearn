@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 1115967144922765364
+const schemaHash int64 = 309741267715422099
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -4616,12 +4616,12 @@ func (e *LinearDiscriminantAnalysis) Scalings() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "scalings_")
 }
 
-// ExplainedVarianceRatio returns the fitted attribute explained_variance_ratio_: Share of between-class variance explained by each component.
+// ExplainedVarianceRatio returns the fitted attribute explained_variance_ratio_: Share of between-class variance explained by each component (absent after an 'lsqr' fit).
 func (e *LinearDiscriminantAnalysis) ExplainedVarianceRatio() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "explained_variance_ratio_")
 }
 
-// Covariance returns the fitted attribute covariance_: Pooled within-class covariance, when stored.
+// Covariance returns the fitted attribute covariance_: Pooled within-class covariance; empty when not stored.
 func (e *LinearDiscriminantAnalysis) Covariance() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "covariance_")
 }
@@ -7283,12 +7283,12 @@ func (e *AutoTheta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
 // Y returns the fitted attribute y_: The fitted series, one row per series.
 func (e *AutoTheta) Y() (*Matrix[float32], error) { return attributeAs[float32](modelOf(e), "y_") }
 
-// Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
+// Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict`.
 func (e *AutoTheta) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "info_")
 }
 
-// ModelAttr returns the fitted attribute model_: The theta model used for each series.
+// ModelAttr returns the fitted attribute model_: The theta model used for each series. Set by `predict`.
 func (e *AutoTheta) ModelAttr() ([]string, error) { return attributeTexts(modelOf(e), "model_") }
 
 var autoThetaInfo = &estimatorInfo{name: "AutoTheta", params: paramsOf[AutoThetaParams], wrap: wrapAs[AutoTheta], fit: autoThetaFitMethod, methods: []*methodInfo{autoThetaFitMethod, autoThetaPredictMethod, autoThetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
@@ -7352,12 +7352,12 @@ func (e *Theta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
 // Y returns the fitted attribute y_: The fitted series, one row per series.
 func (e *Theta) Y() (*Matrix[float32], error) { return attributeAs[float32](modelOf(e), "y_") }
 
-// Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
+// Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict`.
 func (e *Theta) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "info_")
 }
 
-// ModelAttr returns the fitted attribute model_: The theta model used for each series.
+// ModelAttr returns the fitted attribute model_: The theta model used for each series. Set by `predict`.
 func (e *Theta) ModelAttr() ([]string, error) { return attributeTexts(modelOf(e), "model_") }
 
 var thetaInfo = &estimatorInfo{name: "Theta", params: paramsOf[ThetaParams], wrap: wrapAs[Theta], fit: thetaFitMethod, methods: []*methodInfo{thetaFitMethod, thetaPredictMethod, thetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
@@ -7423,12 +7423,12 @@ func (e *OptimizedTheta) Y() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "y_")
 }
 
-// Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
+// Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict`.
 func (e *OptimizedTheta) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "info_")
 }
 
-// ModelAttr returns the fitted attribute model_: The theta model used for each series.
+// ModelAttr returns the fitted attribute model_: The theta model used for each series. Set by `predict`.
 func (e *OptimizedTheta) ModelAttr() ([]string, error) {
 	return attributeTexts(modelOf(e), "model_")
 }
@@ -7496,12 +7496,12 @@ func (e *DynamicTheta) Y() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "y_")
 }
 
-// Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
+// Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict`.
 func (e *DynamicTheta) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "info_")
 }
 
-// ModelAttr returns the fitted attribute model_: The theta model used for each series.
+// ModelAttr returns the fitted attribute model_: The theta model used for each series. Set by `predict`.
 func (e *DynamicTheta) ModelAttr() ([]string, error) { return attributeTexts(modelOf(e), "model_") }
 
 var dynamicThetaInfo = &estimatorInfo{name: "DynamicTheta", params: paramsOf[DynamicThetaParams], wrap: wrapAs[DynamicTheta], fit: dynamicThetaFitMethod, methods: []*methodInfo{dynamicThetaFitMethod, dynamicThetaPredictMethod, dynamicThetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
@@ -7567,12 +7567,12 @@ func (e *DynamicOptimizedTheta) Y() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "y_")
 }
 
-// Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
+// Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). Set by `predict`.
 func (e *DynamicOptimizedTheta) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "info_")
 }
 
-// ModelAttr returns the fitted attribute model_: The theta model used for each series.
+// ModelAttr returns the fitted attribute model_: The theta model used for each series. Set by `predict`.
 func (e *DynamicOptimizedTheta) ModelAttr() ([]string, error) {
 	return attributeTexts(modelOf(e), "model_")
 }
@@ -7639,7 +7639,7 @@ func (e *ETS) Forecast(y Array, opts ...CallOption) (Outputs, error) {
 // Y returns the fitted attribute y_: The fitted series, one row per series.
 func (e *ETS) Y() (*Matrix[float32], error) { return attributeAs[float32](modelOf(e), "y_") }
 
-// Info returns the fitted attribute info_: Per-series fit summary.
+// Info returns the fitted attribute info_: Per-series fit summary. Set by `predict`.
 func (e *ETS) Info() (*Matrix[float32], error) { return attributeAs[float32](modelOf(e), "info_") }
 
 // SeasonalStates returns the fitted attribute seasonal_states_: Final seasonal states, for seasonal models only.
@@ -7707,7 +7707,7 @@ func (e *DampedETS) Forecast(y Array, opts ...CallOption) (Outputs, error) {
 // Y returns the fitted attribute y_: The fitted series, one row per series.
 func (e *DampedETS) Y() (*Matrix[float32], error) { return attributeAs[float32](modelOf(e), "y_") }
 
-// Info returns the fitted attribute info_: Per-series fit summary.
+// Info returns the fitted attribute info_: Per-series fit summary. Set by `predict`.
 func (e *DampedETS) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "info_")
 }
@@ -8850,7 +8850,7 @@ type GradientBoosting struct {
 	*Model
 	cloner[GradientBoosting]
 	predictor[*Matrix[float32]]
-	probaPredictor[*Matrix[float64]]
+	probaPredictor[Array]
 	nFeaturesInScalar[int64]
 	fitLoopAttr
 }
@@ -8919,7 +8919,7 @@ type GradientBoostingFitArgs struct {
 }
 
 func (e *GradientBoosting) bind(m *Model) {
-	*e = GradientBoosting{m, cloner[GradientBoosting]{m}, predictor[*Matrix[float32]]{m, gradientBoostingPredictMethod}, probaPredictor[*Matrix[float64]]{m, gradientBoostingPredictProbaMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = GradientBoosting{m, cloner[GradientBoosting]{m}, predictor[*Matrix[float32]]{m, gradientBoostingPredictMethod}, probaPredictor[Array]{m, gradientBoostingPredictProbaMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewGradientBoosting = newOf[GradientBoosting, GradientBoostingParams](gradientBoostingInfo)
@@ -9478,7 +9478,7 @@ type HostGBDT struct {
 	*Model
 	cloner[HostGBDT]
 	predictor[*Matrix[float32]]
-	probaPredictor[*Matrix[float64]]
+	probaPredictor[Array]
 	nFeaturesInScalar[int64]
 	nClassesScalar[int64]
 }
@@ -9491,7 +9491,7 @@ type HostGBDTParams struct {
 }
 
 func (e *HostGBDT) bind(m *Model) {
-	*e = HostGBDT{m, cloner[HostGBDT]{m}, predictor[*Matrix[float32]]{m, hostGBDTPredictMethod}, probaPredictor[*Matrix[float64]]{m, hostGBDTPredictProbaMethod}, nFeaturesInScalar[int64]{m}, nClassesScalar[int64]{m}}
+	*e = HostGBDT{m, cloner[HostGBDT]{m}, predictor[*Matrix[float32]]{m, hostGBDTPredictMethod}, probaPredictor[Array]{m, hostGBDTPredictProbaMethod}, nFeaturesInScalar[int64]{m}, nClassesScalar[int64]{m}}
 }
 
 // NewHostGBDT makes a HostGBDT from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -10327,7 +10327,7 @@ func (e *GaussianProcessClassifier) LogMarginalLikelihoodValue() (float64, error
 	return attributeScalar[float64](modelOf(e), "log_marginal_likelihood_value_")
 }
 
-// Nb returns the fitted attribute nb_: The Cholesky panel width of a binary Laplace fit (an estimators_ item).
+// Nb returns the fitted attribute nb_: The Cholesky panel width of a binary Laplace fit (an estimators_ item only: absent on the classifier itself).
 func (e *GaussianProcessClassifier) Nb() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "nb_")
 }
@@ -11463,7 +11463,7 @@ var kernelRidgeInfo = &estimatorInfo{name: "KernelRidge", params: paramsOf[Kerne
 type SVC struct {
 	*Model
 	cloner[SVC]
-	decider[*Matrix[float32]]
+	decider[Array]
 	predictor[Array]
 	probaPredictor[*Matrix[float64]]
 	logProbaPredictor[*Matrix[float64]]
@@ -11495,7 +11495,7 @@ type SVCParams struct {
 }
 
 func (e *SVC) bind(m *Model) {
-	*e = SVC{m, cloner[SVC]{m}, decider[*Matrix[float32]]{m, sVCDecisionFunctionMethod}, predictor[Array]{m, sVCPredictMethod}, probaPredictor[*Matrix[float64]]{m, sVCPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, sVCPredictLogProbaMethod}, scorerXY{m, sVCScoreMethod}, classesAttr{m}, interceptVector[float32]{m}, coefMatrix[float32]{m}, nIterVector[int32]{m}, nFeaturesInScalar[int64]{m}}
+	*e = SVC{m, cloner[SVC]{m}, decider[Array]{m, sVCDecisionFunctionMethod}, predictor[Array]{m, sVCPredictMethod}, probaPredictor[*Matrix[float64]]{m, sVCPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, sVCPredictLogProbaMethod}, scorerXY{m, sVCScoreMethod}, classesAttr{m}, interceptVector[float32]{m}, coefMatrix[float32]{m}, nIterVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSVC = newOf[SVC, SVCParams](sVCInfo)
@@ -33062,7 +33062,7 @@ func (e *PowerTransformer) ScalerScale() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "scaler_scale_")
 }
 
-// Anchor returns the fitted attribute anchor_: Per-column anchor of the power transform.
+// Anchor returns the fitted attribute anchor_: Per-column anchor of the power transform; empty when the fit keeps none.
 func (e *PowerTransformer) Anchor() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "anchor_")
 }
@@ -33338,7 +33338,7 @@ func (e *OrdinalEncoder) InfrequentGroups() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "infrequent_groups_")
 }
 
-// InfrequentFlags returns the fitted attribute infrequent_flags_: Whether each column holds an infrequent category.
+// InfrequentFlags returns the fitted attribute infrequent_flags_: Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped).
 func (e *OrdinalEncoder) InfrequentFlags() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "infrequent_flags_")
 }
@@ -33412,7 +33412,7 @@ func (e *OneHotEncoder) InfrequentGroups() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "infrequent_groups_")
 }
 
-// InfrequentFlags returns the fitted attribute infrequent_flags_: Whether each column holds an infrequent category.
+// InfrequentFlags returns the fitted attribute infrequent_flags_: Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped).
 func (e *OneHotEncoder) InfrequentFlags() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "infrequent_flags_")
 }
@@ -36821,7 +36821,7 @@ func (e *SpectralClustering) Embedding() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "embedding_")
 }
 
-// FitX returns the fitted attribute _fit_X: The training rows predict embeds new rows against.
+// FitX returns the fitted attribute _fit_X: The training rows predict embeds new rows against; empty when the fit keeps none.
 func (e *SpectralClustering) FitX() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_fit_X")
 }
@@ -36831,7 +36831,7 @@ func (e *SpectralClustering) Eigenvalues() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "eigenvalues_")
 }
 
-// Eigenvectors returns the fitted attribute eigenvectors_: The eigenvectors of the spectral embedding.
+// Eigenvectors returns the fitted attribute eigenvectors_: The eigenvectors of the spectral embedding; empty when the fit keeps none.
 func (e *SpectralClustering) Eigenvectors() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "eigenvectors_")
 }

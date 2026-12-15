@@ -21,7 +21,7 @@ classdef ETS < mojolearn.Model
 
     properties (Dependent)
         y_  % The fitted series, one row per series.
-        info_  % Per-series fit summary.
+        info_  % Per-series fit summary. Set by `predict`.
         seasonal_states_  % Final seasonal states, for seasonal models only.
     end
 
