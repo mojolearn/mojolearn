@@ -129,7 +129,7 @@ def cases_from_texts(member_json_text, function_json_text, member_case_docs=None
     """`cases_text` over the two files' texts and the member case files: `member_case_docs` a list of (lane, parsed
     document), else every capi/tests/member_cases_<lane>.json of the repository (`member_case_files`); `manifest` the
     parsed capi/mojolearn_api.json, else the repository's (read only when there is a member case to check).
-    `defaults` (gen_function_schema.py `default_presence` of every function, by path): the default-settings cases
+    `defaults` (gen_function_schema.py `call_presence` of every function at its defaults, by path): the default-settings cases
     (`default_records`, the lane "defaults") follow the hand-written ones, with `listed` (`read_listed`, the
     repository's capi/tests/default_cases_listed.json by default); DEFAULT_REPORT holds their problems and summary."""
     if member_case_docs is None:
@@ -1660,12 +1660,17 @@ def member_records(member_case_docs, manifest):
 #                small arrays of the declared dtype, rank and shape (SYNTH_EXTENTS) and required values of a plain
 #                kind (SYNTH_VALUES).
 #   expectations the call is not refused; each declared output present or absent as its `when` says at the defaults
-#                (a function's: gen_function_schema.py `default_presence`; a method's: its output's "when" on a param's
+#                (a function's: gen_function_schema.py `call_presence`; a method's: its output's "when" on a param's
 #                default), never checked where only the entry decides (entry_omits) or where the output is answered
 #                nested under other names; a present output's dtype and rank, and its extents where the inputs bind
-#                its shape symbols. Numerical expectations only from an independent source (DEFAULT_NUMERIC): the
-#                source case's own hand-written expectations when every setting it passed is the declared default,
-#                a predict_proba's rows summing to one, a classifier's predictions among the labels it was fitted on.
+#                its shape symbols; a floating output finite unless its schema's docs say it may hold NaN or an
+#                infinity. Numerical expectations only from an independent source (DEFAULT_NUMERIC): the source case's
+#                own hand-written expectations when every setting it passed is the declared default, and the
+#                properties the schema declares for the kind of output: probabilities (a method's "answer_kind")
+#                whose rows sum to one and lie in [0, 1], class codes among the labels the state was fitted on,
+#                cluster labels from -1, an int32 output (its "int_range") within int32.
+#                THE SAME READING (`function_call_expects`, `method_call_expects`, `call_presence`) gives every verify
+#                test the structure its own call implies (tools/ops/gen_verify_table.py `schema_expectations`).
 #   not made     an operation no case form can carry is listed with its reason in capi/tests/default_cases_listed.json
 #                (read here, so the list is checked): `default_records` reports every operation with neither a case nor
 #                a listed reason, and every listed name that is no public operation, and gen_function_schema.py fails.
@@ -1694,8 +1699,22 @@ NESTED_OUTPUT_KEYS = ("list", "fields_by_key", "per_item", "core_nested", "split
                       "container", "sparse", "python_nested")
 #: the kinds of a numerical expectation and their source (counted in the summary)
 DEFAULT_NUMERIC = {"carried": "the source case's own hand-written expectations (every setting it passed is the default)",
-                   "rows_sum": "a predict_proba's rows sum to one",
-                   "in_set": "a classifier's predictions are among the labels it was fitted on"}
+                   "rows_sum": "the rows of a method declared to answer probabilities sum to one",
+                   "in_set": "class codes are among the labels the state was fitted on",
+                   "range": "a declared range: probabilities in [0, 1], cluster labels from -1, an int32 output within "
+                            "int32"}
+#: the dtypes whose outputs are judged finite (every element neither NaN nor an infinity) unless the schema's docs say
+#: the output may hold such a value (`states_nonfinite`)
+FINITE_DTYPES = ("F32", "F64")
+#: the words by which a schema doc states that a value may be NaN or an infinity
+NONFINITE_RE = re.compile(r"\bnan\b|\binf\b|infinit", re.I)
+#: the range of an output whose "int_range" is int32 (core/schema/int_ranges/int_ranges.json: outside it is the core's
+#: defect) and the lowest cluster label (-1: noise, scikit-learn's word)
+INT32_RANGE = [-2147483648, 2147483647]
+CLUSTER_LABEL_RANGE = [-1, 2147483647]
+#: what a method declared to answer probabilities ("answer_kind": "probabilities") answers: each row sums to one within
+#: this tolerance (float32 rows of a few classes) and every element lies in [0, 1]
+PROBABILITY_ROW_TOLERANCE = 1e-5
 #: the E skips whose estimator the generic fit cannot run (gen_member_schema.py WHOLE_SKIPS)
 WHOLE_SKIPS = ("c_pending", "unrouted", "spec", "nested", "own_smoke")
 SHAPE_SYMBOLS_RE = re.compile(r"^\[([a-z0-9_]+(?:,[a-z0-9_]+)*)?\]$")
@@ -1878,12 +1897,32 @@ def _expected_shape(shape, dims):
     return [int(s) if s.isdigit() else dims.get(s, -1) for s in syms]
 
 
-def _output_expect(o, dims, function=True):
+def states_nonfinite(*texts):
+    """Whether one of the schema doc `texts` states that a value may be NaN or an infinity (NONFINITE_RE)."""
+    return any(isinstance(t, str) and NONFINITE_RE.search(t) for t in texts)
+
+
+def function_nonfinite(f):
+    """Whether manifest function `f`'s docs (its own, its params') state that a value may be NaN or an infinity: then
+    none of its outputs is judged finite (an output's own doc saying so is its manifest "nonfinite" mark)."""
+    return states_nonfinite(f.get("doc"), *[p.get("doc") for p in f.get("params") or [] if isinstance(p, dict)])
+
+
+def estimator_nonfinite(e, m):
+    """Whether manifest estimator `e`'s docs (its own, its params', method `m`'s) state that a value may be NaN or an
+    infinity: then none of `m`'s outputs is judged finite."""
+    return states_nonfinite(e.get("doc"), (m or {}).get("doc"),
+                            *[p.get("doc") for p in e.get("params") or [] if isinstance(p, dict)])
+
+
+def _output_expect(o, dims, function=True, nonfinite=False):
     """The structure expectation of one present output `o` (a manifest function output or method output): its dtype
-    where the schema fixes it, its extents where its shape is plain, else that it is answered; None for an output
-    answered under other names: a function's split parts, list items or container items as its first part "<name>.0"
-    (core/function_call.mojo `_nest_outputs` / `_contain_outputs`, the names nested_expect gives); fields named by the
-    data's keys, a sparse output's parts, or a method's nested output: the UNDECIDED word."""
+    where the schema fixes it, its extents where its shape is plain, else that it is answered; a floating output
+    (FINITE_DTYPES) finite unless `nonfinite` (its call's docs state NaN or an infinity) or its own "nonfinite" mark
+    says so; an int32 output's range; None for an output answered under other names: a function's split parts, list
+    items or container items as its first part "<name>.0" (core/function_call.mojo `_nest_outputs` /
+    `_contain_outputs`, the names nested_expect gives); fields named by the data's keys, a sparse output's parts, or a
+    method's nested output: the UNDECIDED word."""
     if o.get("fields_by_key"):
         return "keys"
     if o.get("sparse"):
@@ -1894,13 +1933,23 @@ def _output_expect(o, dims, function=True):
         return {"of": o["name"] + ".0", "answered": True}
     x = {"of": o["name"]}
     kind = o.get("kind")
+    finite = o.get("dtype") in FINITE_DTYPES and "text" not in o and not nonfinite and not o.get("nonfinite")
     if kind == "scalar" and function:
         x["shape"] = []  # (a function's scalar output: the values buffer's number, rank 0, member_cases_run.h)
+        if finite:
+            x["finite"] = True
         return x
     if kind in ("scalar", "state") or "text" in o:
         # (a method's scalar, a state handle, a text form of bytes: how the RESULT holds it is the core's)
-        x["answered"] = True
+        if kind == "scalar" and finite:
+            x["finite"] = True  # (by name, whatever its rank: its elements as float64)
+        else:
+            x["answered"] = True
         return x
+    if finite and kind in ("array", "data", None):
+        x["finite"] = True
+    if o.get("int_range") == "int32" and o.get("dtype") == "I64":
+        x["range"] = list(INT32_RANGE)
     dtype = o.get("dtype")
     if kind in ("array", "data", None) and "text" not in o and "dtype_follows" not in o and dtype in DTYPES:
         x["dtype"] = dtype
@@ -1922,7 +1971,7 @@ class _Tally:
 
     def __init__(self):
         self.ops = {"functions": {}, "methods": {}}  # kind -> {op: ("case", source) | ("listed", reason)}
-        self.expect = {"absent": 0, "present": 0, "dtype": 0, "shape": 0, "answered": 0}
+        self.expect = {"absent": 0, "present": 0, "dtype": 0, "shape": 0, "finite": 0, "answered": 0}
         self.undecided = {w: 0 for w in UNDECIDED}  # outputs not checked, by why (UNDECIDED)
         self.numeric = {k: 0 for k in DEFAULT_NUMERIC}
         self.problems = []
@@ -1936,9 +1985,9 @@ class _Tally:
             if x.get("absent"):
                 self.expect["absent"] += 1
                 continue
-            if any(k in x for k in ("dtype", "shape", "answered")):
+            if any(k in x for k in ("dtype", "shape", "finite", "answered")):
                 self.expect["present"] += 1
-            for k in ("dtype", "shape", "answered"):
+            for k in ("dtype", "shape", "finite", "answered"):
                 if k in x:
                     self.expect[k] += 1
         for w in meta.get("undecided") or ():
@@ -1949,11 +1998,12 @@ class _Tally:
             self.verify_joined.append("%s.%s: %s" % (DEFAULT_LANE, raw["name"], meta["verify"]))
 
 
-def _function_presence(defaults, path, given):
-    """{output name: True / False / None} of function `path` at its defaults, None where the `when` reads a value the
-    call gives (gen_function_schema.py `default_presence`)."""
+def function_presence(marks, given=()):
+    """{output name: True / False / an UNDECIDED word} of a function call from its presence marks (gen_function_schema.py
+    `call_presence`: at the defaults, or for the values a verify test passes); "given" also where the `when` reads a
+    param named in `given` that the marks were not read for (the default-settings cases' required values)."""
     out = {}
-    for name, mark in (defaults.get(path) or {}).items():
+    for name, mark in (marks or {}).items():
         present = mark.get("present") if isinstance(mark, dict) else None
         if present is None:
             present = (mark.get("why") if isinstance(mark, dict) else None) or "unknown"
@@ -1965,7 +2015,8 @@ def _function_presence(defaults, path, given):
 
 #: why an output is not checked (the summary counts each)
 UNDECIDED = {"entry": "the entry decides it (entry_omits)",
-             "given": "its `when` reads a value the call gives",
+             "given": "its `when` reads a value the call gives in a form this reading does not take (a reference, a "
+                      "list, a text)",
              "unknown": "its `when` reads an int no default of the schema states (a shape symbol's, a param's whose "
                         "default this reading does not know)",
              "keys": "its fields are named by the data's keys (fields_by_key)",
@@ -1973,10 +2024,11 @@ UNDECIDED = {"entry": "the entry decides it (entry_omits)",
              "form": "a method answer named by the data (a dict of outputs, nodes, steps)"}
 
 
-def _outputs_expects(outputs, presence, dims, function):
+def _outputs_expects(outputs, presence, dims, function, nonfinite=False):
     """The structure expectations of a call's declared `outputs` (`presence` {name: True / False / None, or the
     UNDECIDED word why not known}), and the UNDECIDED words of the outputs not checked. A layout output (another
-    output's lengths or families: split_lengths, layout_of) is no output of its own and is neither."""
+    output's lengths or families: split_lengths, layout_of) is no output of its own and is neither. `nonfinite`: the
+    call's docs state NaN or an infinity (`_output_expect`)."""
     out, undecided = [], []
     for o in outputs or []:
         name = o.get("name")
@@ -1986,7 +2038,7 @@ def _outputs_expects(outputs, presence, dims, function):
         if present is False:
             out.append({"of": name, "absent": True})
         elif present is True:
-            x = _output_expect(o, dims, function)
+            x = _output_expect(o, dims, function, nonfinite)
             if isinstance(x, str):
                 undecided.append(x)
             else:
@@ -2001,6 +2053,25 @@ def _function_specs(f):
     required = {n for n, p in params.items() if p.get("required") or "adapter_filled" in p}
     arrays = {a.get("name"): a for a in f.get("arrays") or [] if isinstance(a, dict)}
     return params, required, arrays
+
+
+def function_call_expects(f, presence, arrays):
+    """WHAT THE SCHEMA IMPLIES FOR ONE FUNCTION CALL (the default-settings cases and every verify test: the section
+    note): the structure expectations of manifest function `f` called with the case arrays `arrays` (their extents
+    bind its shape symbols), each output present or absent as `presence` says (`function_presence`), and the UNDECIDED
+    words of the outputs not checked. Reads the schema only: no answer of the library."""
+    dims = _bind({a.get("name"): a for a in f.get("arrays") or [] if isinstance(a, dict)}, arrays)
+    return _outputs_expects(f.get("outputs"), presence, dims, True, function_nonfinite(f))
+
+
+def method_call_expects(e, m, call, labels=None):
+    """WHAT THE SCHEMA IMPLIES FOR ONE METHOD CALL (the default-settings cases and every verify test): the
+    expectations of manifest method `m` of estimator `e` for case call `call` (its values, its arrays: their extents
+    bind the method's shape symbols), `labels` the labels its state was fitted on (class codes are among them):
+    (expectations, outputs left undecided, numerical kinds) as `_method_expects` gives them."""
+    _params, _required, specs = _method_specs(m)
+    dims = _bind(specs, call.get("arrays"))
+    return _method_expects(m, call, dims, labels, estimator_nonfinite(e, m))
 
 
 def _construct_list(construct):
@@ -2331,9 +2402,8 @@ def _function_candidates(world, f, entry, member_found, defaults):
         calls = copy.deepcopy(calls)
         last = calls[-1]
         given = {v.get("key") for v in last.get("values") or [] if isinstance(v, dict)}
-        presence = _function_presence(defaults, f["path"], given)
-        dims = _bind({a.get("name"): a for a in f.get("arrays") or []}, last.get("arrays"))
-        expects, undecided = _outputs_expects(f.get("outputs"), presence, dims, True)
+        presence = function_presence(defaults.get(f["path"]), given)
+        expects, undecided = function_call_expects(f, presence, last.get("arrays"))
         last["expect"] = expects + copy.deepcopy(list(carried))
         if "cpu" not in (f.get("devices") or ()):
             column = "gpu"
@@ -2458,10 +2528,27 @@ def _method_specs(m):
     return params, required, specs
 
 
+def _value_truth(v):
+    """The truth of case value `v` (the call form: a bool, an int, a float or None), or None when its form has no
+    plain truth here (a text, a list, a reference)."""
+    if not isinstance(v, dict) or any(k in v for k in ("ref", "refs", "from", "saved")):
+        return None
+    kind = v.get("kind")
+    if kind in ("bool", "int"):
+        return v.get("integer") not in (0, None, False)
+    if kind == "float":
+        return v.get("number") not in (0, 0.0, None)
+    if kind == "None":
+        return False
+    return None
+
+
 def _method_presence(m, given):
-    """{output name: True / False / an UNDECIDED word} of a method's outputs at its defaults: an output with "when"
-    {param, truthy} is present when the param's default is (or is not) truthy; "given" when the call gives that
-    param; "unknown" for a condition of another form."""
+    """{output name: True / False / an UNDECIDED word} of a method's outputs for a call that gives the values `given`
+    ({key: its truth, or None when its form has none: `_value_truth`}) and leaves every other setting at its default:
+    an output with "when" {param, truthy} is present when the param's value (given, else its default) is (or is not)
+    truthy; "given" when the call gives that param in a form of no plain truth; "unknown" for a condition of another
+    form."""
     params = {p.get("name"): p for p in m.get("params") or [] if isinstance(p, dict)}
     out = {}
     for o in m.get("outputs") or []:
@@ -2470,18 +2557,25 @@ def _method_presence(m, given):
             out[o.get("name")] = True
             continue
         p = params.get(when.get("param"))
-        if when.get("param") in given:
-            out[o.get("name")] = "given"
-        elif p is None or "default" not in p or "truthy" not in when:
+        if "truthy" not in when:
+            out[o.get("name")] = "unknown"
+        elif when.get("param") in given:
+            truth = given[when["param"]]
+            out[o.get("name")] = "given" if truth is None else bool(truth) == bool(when["truthy"])
+        elif p is None or "default" not in p:
             out[o.get("name")] = "unknown"
         else:
             out[o.get("name")] = bool(p["default"]) == bool(when["truthy"])
     return out
 
 
-def _method_expects(m, call, dims, labels=None):
+def _method_expects(m, call, dims, labels=None, nonfinite=False):
     """The structure (and independent numerical) expectations of method `m`'s call: (expectations, outputs left
-    undecided, numerical kinds). `labels`: the labels a classifier was fitted on (its predict answers among them)."""
+    undecided, numerical kinds). `labels`: the labels its state was fitted on (class codes answer among them).
+    `nonfinite`: its estimator's docs state NaN or an infinity (no output judged finite). The properties are the ones
+    the schema declares for the kind of output (never read from an estimator's or a method's name): a method
+    "answer_kind" "probabilities" (each row sums to one, every element in [0, 1]); an output role "class_codes"
+    (among the fitted labels) or "cluster_labels" (integers from -1)."""
     output = m.get("output") or {}
     form = output.get("form")
     out, undecided, numeric = [], [], []
@@ -2489,29 +2583,45 @@ def _method_expects(m, call, dims, labels=None):
         return [{"of": "dsts", "answered": True}], undecided, numeric  # (the call answers its dsts block only)
     if m.get("outputs"):
         # (its outputs by name, whatever its form: kneighbors' rows are its distances and indices)
-        presence = _method_presence(m, {v.get("key") for v in call.get("values") or [] if isinstance(v, dict)})
-        out, undecided = _outputs_expects(m["outputs"], presence, dims, False)
+        presence = _method_presence(m, {v.get("key"): _value_truth(v) for v in call.get("values") or []
+                                        if isinstance(v, dict)})
+        out, undecided = _outputs_expects(m["outputs"], presence, dims, False, nonfinite)
+        if any("range" in x for x in out):
+            numeric.append("range")
     elif form == "rows":
         x = {"of": ""}
-        if output.get("dtype") in DTYPES and output.get("role") != "class_codes":
+        role = output.get("role")
+        if output.get("dtype") in DTYPES and role != "class_codes":
             # (class codes come back as the caller's labels, in the labels' dtype: no dtype then)
             x["dtype"] = output["dtype"]
         shape = _expected_shape(output.get("shape"), dims)
         if shape is not None and -1 not in shape:
             # (a symbol the inputs do not bind, a target axis "t", may be absent from the answer: no extents then)
             x["shape"] = shape
-        if m.get("op") == "PREDICT_PROBA" and m.get("name") == "predict_proba":
+        if output.get("dtype") in FINITE_DTYPES and role == "values" and not nonfinite:
+            x["finite"] = True
+        probabilities = m.get("answer_kind") == "probabilities"
+        if probabilities:
             x["rows_sum"] = 1.0
-            x["tolerance"] = 1e-5
+            x["tolerance"] = PROBABILITY_ROW_TOLERANCE
             numeric.append("rows_sum")
         if len(x) == 1:
             x["answered"] = True
         out.append(x)
-        if m.get("name") == "predict" and labels:
+        if probabilities:
+            out.append({"of": "", "range": [0.0, 1.0]})
+            numeric.append("range")
+        if role == "class_codes" and labels:
             out.append({"of": "", "in_set": sorted({float(v) for v in labels})})
             numeric.append("in_set")
+        if role == "cluster_labels":
+            out.append({"of": "", "range": list(CLUSTER_LABEL_RANGE)})
+            numeric.append("range")
     elif form == "scalar":
-        out.append({"of": "", "answered": True})
+        if output.get("dtype") in FINITE_DTYPES and not nonfinite:
+            out.append({"of": "", "finite": True})
+        else:
+            out.append({"of": "", "answered": True})
     elif form == "tuple":
         out.append({"of": "0", "answered": True})  # (the core nests a tuple answer: its items "0", "1", ...)
     elif form == "pairs":
@@ -3266,10 +3376,8 @@ def _method_candidates(world, e, m, found):
             reasons.append(_NoCase("other", "%s's %s is of a form the generator does not read (%s: %s)" % (
                 e["name"], source, type(err).__name__, err)))
             continue
-        params, required, specs = _method_specs(m)
-        dims = _bind(specs, call.get("arrays"))
         labels = state.fixture["y_codes"] if state.codes and state.fixture else None
-        call["expect"], undecided, numeric = _method_expects(m, call, dims, labels)
+        call["expect"], undecided, numeric = method_call_expects(e, m, call, labels)
         if call.get("on") == "$self":
             call.pop("on")
         raw = dict(base, calls=calls + [call], column="gpu" if (world.e_records.get(e["name"]) or {}).get(
@@ -3292,6 +3400,8 @@ def _numeric_note(expects):
         words.append("each row of probabilities sums to one")
     if any("in_set" in x for x in expects):
         words.append("each prediction is one of the fitted labels")
+    if any("range" in x for x in expects):
+        words.append("each element in its declared range")
     return ("; " + ", ".join(words)) if words else ""
 
 
@@ -3302,8 +3412,7 @@ def _method_from_member(e, m, found):
     base, calls, carried, where = _from_member_case(found, required, params, specs)
     calls = copy.deepcopy(calls)
     call = calls[-1]
-    dims = _bind(specs, call.get("arrays"))
-    expects, undecided, numeric = _method_expects(m, call, dims)
+    expects, undecided, numeric = method_call_expects(e, m, call)
     call["expect"] = expects + copy.deepcopy(carried)
     raw = {"calls": calls, "column": "any",
            "fixture": "default settings of %s.%s: the inputs of %s up to the call, its settings omitted; expectations: "
