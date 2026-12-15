@@ -11,10 +11,10 @@ sessions over training/byte_lm.mojo), and nothing else of them:
 
 In the single library each is the direct name, inlined (@always_inline: the same function pointer the trainer named
 before, no call added). A split build stages capi/split/front/training/seam_byte_schedule.mojo over this file: the same
-names, each asking the neural stack unit (capi/split/unit_nnrt.mojo, SEAM_NNRT_ENTRY and
-SEAM_NNRT_BYTE_SCHEDULE_RELEASE) for the entry's address, so the meta unit compiles none of the sessions (hubs.tsv at
-684438c419: this edge put 214 files / 96,455 lines into it; the stack unit already compiles the GPU byte LM they run
-on).
+names, each asking the training stack unit (capi/split/unit_nntrain.mojo, SEAM_NNRT_ENTRY and
+SEAM_NNRT_BYTE_SCHEDULE_RELEASE; the nnrt unit until 2026-12-15) for the entry's address, so the meta unit compiles none
+of the sessions (hubs.tsv at 684438c419: this edge put 214 files / 96,455 lines into it; the stack unit already
+compiles the GPU byte LM they run on).
 
 COST. All three are asked ONCE per trainer construction (`cross_trainer_new`, GPU column only): the schedule entry is
 kept in the trainer's `NeuralDescriptorRecord` (as before: every OPEN, STEP, EXPORT and CLOSE is one indirect call

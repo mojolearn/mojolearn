@@ -428,9 +428,10 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
             why.append("%s is not the prior's bytes" % f)
     if nk.get("form") == "split":
         # AUDIT w80a-tools (2026-12-14): and THE SEAM REACH (`seam_reach`): the units whose code the lanes run through a
-        # seam (a stack unit: linalg, nnrt, prep, nbr; a function-only unit the front calls). The keys' "reaches" are
-        # the class reach only, and a caller's library compiles the callee's split form, never its code: a stack-only
-        # edit moved neither the caller's key nor its bytes, so the caller's stale record was taken
+        # seam (a stack unit: linalg, nnrt, nnseq, nnkern, nntrain, prep, nbr; a function-only unit the front calls).
+        # The keys' "reaches" are the class reach only, and a caller's library compiles the callee's split form, never
+        # its code: a stack-only edit moved neither the caller's key nor its bytes, so the caller's stale record was
+        # taken
         seam = set((now.get("seam_reach") or {}).get(unit) or [])
         for u in [unit] + sorted(set(nu.get("reaches") or []) | set(pu.get("reaches") or []) | seam - {unit}):
             a = ((nk.get("units") or {}).get(u) or {}).get("library_sha256")
