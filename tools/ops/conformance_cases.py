@@ -2195,8 +2195,11 @@ def _case_reading(m, expects, undecided):
             # all the same, which the entry decides. Absent by its "when" (a default call: max_norm None) is checked
             undecided.append("entry")
             continue
+        # (an absent output of the scalar's name is its other form, SCVI.get_elbo's per-cell elbo at return_mean=True:
+        # absent from the RESULT under its own name, never the value word; the fourth replay read "value: answered,
+        # expected absent")
         out.append(dict(x, of="value") if m.get("call") == "admit" and scalar is not None and x.get("of") == scalar
-                   else x)
+                   and not x.get("absent") else x)
     return out, undecided
 
 
@@ -3446,6 +3449,20 @@ def _method_x(world, state, m, spec, fit_x, fixture, calls):
     if (m.get("input_names") or {}).get("X") in ID_ARRAYS:
         # (w319: an X the method names ids (the byte models' train_step / logits / next_bytes, "[b,l]"): int32 ids,
         # small byte values, rows x cols of the fixture; floats were refused "ids must be an integer array")
+        sizes = _construct_sizes(calls)
+        if all(_is_int(sizes.get(k)) and sizes[k] > 0 for k in ("batch", "length", "vocab_size")):
+            # (2026-12-15: the model's own sizes, its configuration's batch, length and vocab_size (the recipe's
+            # ByteLanguageModelConfig): a step's ids are (batch, length + 1), its inputs and their next-token targets,
+            # a stack of one step for train_steps; the other methods' (batch, length); every id inside [0, vocab).
+            # The fourth replay read "Byte-LM ids requires finite shape (1, 5)", "train_steps ids requires shape
+            # (n_steps, 1, 5)", "token id outside [0, vocab)")
+            b, length, vocab = sizes["batch"], sizes["length"], sizes["vocab_size"]
+            width = length + 1 if m.get("name") in TARGET_IDS_METHODS else length
+            shape = [1, b, width] if len(_shape_symbols(spec.get("shape")) or []) == 3 else [b, width]
+            count = 1
+            for e in shape:
+                count *= e
+            return {"key": "X", "dtype": "I32", "shape": shape, "data": [(i * 3) % vocab for i in range(count)]}
         rows, cols = fixture["rows"], fixture["cols"]
         return {"key": "X", "dtype": "I32", "rows": rows, "cols": cols, "data": [(i * 7) % 11 for i in range(rows * cols)]}
     mine, fits = _shape_symbols(spec.get("shape")), _shape_symbols((fit_x or {}).get("shape"))
@@ -3503,6 +3520,21 @@ def _method_x(world, state, m, spec, fit_x, fixture, calls):
             calls.append({"method": "transform", "on": state.name, "arrays": [source], "as": name})
             return {"key": "X", "ref": name}
     raise _NoCase("other", "%s.%s's X (%s) takes no fixture form" % (state.cls, m.get("name"), spec.get("shape")))
+
+
+#: the byte models' methods whose ids carry their next-token targets, (batch, length + 1) (`_method_x`)
+TARGET_IDS_METHODS = ("train_step", "train_steps", "evaluate")
+
+
+def _construct_sizes(calls):
+    """{param: int value} of the int construct values of the case's make calls so far (a model's configuration)."""
+    out = {}
+    for c in calls or []:
+        mk = c.get("make") if isinstance(c, dict) else None
+        for v in (mk or {}).get("construct") or []:
+            if isinstance(v, dict) and v.get("kind") == "int" and _is_int(v.get("value")):
+                out.setdefault(v.get("param"), v["value"])
+    return out
 
 
 def _square_attribute(state, mine, fits):
