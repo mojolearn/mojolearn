@@ -655,12 +655,15 @@ class FrontRecord:
     def __init__(self, rows):
         self.program: dict[tuple[str, ...], list[tuple[float, float]]] = {}
         self.share: dict[str, list[tuple[float, int, float]]] = {}
-        self.newest: list[tuple[str, ...]] = []   # each recorded program's members, newest first (THE DEALING HOLDS)
+        order: list[tuple[str, ...]] = []
         for members, secs, peak in rows:
             _keep_recent(self.program.setdefault(members, []), (secs, peak))
             for m in members:
                 _keep_recent(self.share.setdefault(m, []), (secs, len(members), peak))
-            self.newest.insert(0, members)
+            order.append(members)
+        # each recorded program's members once, newest first (THE DEALING HOLDS); appended then reversed once (was an
+        # insert at the front per row, quadratic in a record of up to COSTS_COMPACT_BYTES, with every repeat kept)
+        self.newest: list[tuple[str, ...]] = list(dict.fromkeys(reversed(order)))
 
     def measured(self, m: str) -> bool:
         return m in self.share
