@@ -3453,6 +3453,9 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         return _refused(String(error))
 
 
+#| int64_t mojolearn_member_outputs(int64_t family, int64_t state, int64_t op, int64_t flags, int64_t rows,
+#|                                  int64_t features, int64_t targets, int64_t *out_rows, int64_t *out_cols,
+#|                                  int64_t *out_dtype);
 @export
 def mojolearn_member_outputs(family: Int, state: Int, op: Int, flags: Int, rows: Int, features: Int, targets: Int,
                              out_rows: Int, out_cols: Int, out_dtype: Int) abi("C") -> Int:
@@ -3529,6 +3532,8 @@ def _member_outputs_locked(family: Int, state: Int, op: Int, flags: Int, rows: I
         return _refused(String(error))
 
 
+#| int64_t mojolearn_member_output_form(int64_t family, int64_t state, int64_t op, int64_t flags, int64_t rows,
+#|                                      int64_t features, int64_t targets, int64_t y_dtype, int64_t *form);
 @export
 def mojolearn_member_output_form(family: Int, state: Int, op: Int, flags: Int, rows: Int, features: Int, targets: Int,
                                  y_dtype: Int, form: Int) abi("C") -> Int:
@@ -3607,6 +3612,14 @@ def _member_output_form_locked(family: Int, state: Int, op: Int, flags: Int, row
         return _refused(String(error))
 
 
+#| /* ABI 15 (lane caps2-core, same bump): THE y DTYPE WORD OF A TABLE y. A fit-output form (MOJOLEARN_SIZE_FIT_OUTPUT)
+#|  * reads the coming y's dtype word for the labels' dtype; a y given as a table of Arrow number columns
+#|  * (MOJOLEARN_X_TABLE in y_dtype) holds no dtype in its word. Ask this first with the same y and y_dtype: *word is the
+#|  * y dtype word the fit will keep (the columns' own label dtype where a classifier keeps it, bool / int8 / int16 /
+#|  * uint8 .. uint64 / float16, else float64, float32 or int64 as the core writes the table; MOJOLEARN_LAYOUT_Y_MATRIX
+#|  * for several columns), read from the table's piece words and Arrow formats only. Any other y_dtype is answered as
+#|  * given. The two form entries refuse a fit-output ask whose y_dtype still carries MOJOLEARN_X_TABLE. */
+#| int64_t mojolearn_member_y_word(const void *y, int64_t y_dtype, int64_t *word);
 @export
 def mojolearn_member_y_word(y: Int, y_dtype: Int, word: Int) abi("C") -> Int:
     """THE y DTYPE WORD OF A TABLE y (lane caps2-core; caps2-adapt's finding: a fit-output form read the
@@ -3632,6 +3645,8 @@ comptime _CAPI_FEATURES_VECTOR = -1
 # MOJOLEARN_X_FORM_WORDS mirror, so the header check ties the two)
 
 
+#| int64_t mojolearn_member_output_form_x(int64_t family, int64_t state, int64_t op, int64_t flags, const void *x,
+#|                                        int64_t x_dtype, int64_t targets, int64_t y_dtype, int64_t *form);
 @export
 def mojolearn_member_output_form_x(family: Int, state: Int, op: Int, flags: Int, x: Int, x_dtype: Int, targets: Int,
                                    y_dtype: Int, form: Int) abi("C") -> Int:
@@ -3731,6 +3746,29 @@ def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x
         return _refused(String(error))
 
 
+#| /* ABI 15 (lane behind-c-a, E2; unreleased, so added in the same bump): THE FORM OF THE COMING CALL, ASKED WITH THE
+#|  * CALL'S OWN ARGUMENTS. op, flags, x, rows, cols, x_dtype, y, y_rows, y_cols and y_dtype exactly as the coming
+#|  * mojolearn_member_call_named passes them (x a strided, table, sparse or text descriptor or a dense array; flags with its
+#|  * query field; MOJOLEARN_CALL_NOTICES and MOJOLEARN_CALL_CHECK_DST ignored), and n_keywords, the keyword count that call
+#|  * passes. form[MOJOLEARN_X_FORM_WORDS] as mojolearn_member_output_form_x (words 0 .. 7 mojolearn_member_output_form's,
+#|  * word 8 the answer's rank in X's terms, 9 .. 16 its extents; for an X that is no strided descriptor, word 3 and its
+#|  * three extents). The core makes the call's sizing ask itself: op MOJOLEARN_OP_FIT with a query field q (a fit output)
+#|  * is q's fit-output ask (MOJOLEARN_SIZE_FIT_OUTPUT), a FIT without one and a PARTIAL_FIT answer nothing to size and are
+#|  * refused in words; a strided X is read as the call reads it; a TABLE y's word is the one its fit keeps (the
+#|  * mojolearn_member_y_word rule: no second call), a strided y's element word beside MOJOLEARN_LAYOUT_STRIDED,
+#|  * MOJOLEARN_LAYOUT_Y_MATRIX as y_dtype carries it, y's columns the targets; X NULL with y given is sized by y's rows;
+#|  * MOJOLEARN_CALL_FORM_KEYWORDS asked with n_keywords > 0 answers MOJOLEARN_CALL_FORM_RESULT. Then: allocate the dst at
+#|  * words 8 .. 16 in dtype form[2] and call (MOJOLEARN_CALL_FORM_DST), or call with n_dst 0 and result
+#|  * (MOJOLEARN_CALL_FORM_RESULT), or ask mojolearn_member_list_counts (MOJOLEARN_CALL_FORM_LIST). One call (it replaces
+#|  * mojolearn_member_output_form / _output_form_x and, for a table y, mojolearn_member_y_word, which stay for C callers).
+#|  * Lane core-forms (B2, same bump): a FIT without a fit output whose schema states Python's RESULT OBJECT (STL.fit's
+#|  * DecomposeResult; the manifest's "result_object") answers MOJOLEARN_CALL_FORM_RESULT (every other word 0): call
+#|  * mojolearn_member_call_named with a result; its RESULT holds one field per result_object attribute (by its Python
+#|  * name, each as mojolearn_estimator_present writes it) and "@result_class" (TEXT rank 0, the Python class). Any other
+#|  * FIT without a fit output is refused as before. */
+#| int64_t mojolearn_member_call_form(int64_t family, int64_t state, int64_t op, int64_t flags, const void *x,
+#|                                    int64_t rows, int64_t cols, int64_t x_dtype, const void *y, int64_t y_rows,
+#|                                    int64_t y_cols, int64_t y_dtype, int64_t n_keywords, int64_t *form);
 @export
 def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int, cols: Int,
                                x_dtype: Int, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, n_keywords: Int,
@@ -3876,6 +3914,20 @@ def _named_column_rows(i: Int, kind: Int, numbers: Int, integers: Int, tuples: I
     return count // max(columns, 1)
 
 
+#| /* ABI 15 (lane core-asks, item 1; unreleased, so added in the same bump): THE FORM OF THE COMING CALL, ASKED WITH ITS
+#|  * KEYWORDS. As mojolearn_member_call_form, with the coming mojolearn_member_call_named's named values (n_keywords,
+#|  * keywords, kinds, numbers, integers, tuples exactly as that call passes them; texts and handles are not read) in place
+#|  * of its keyword count. An input given as its COLUMNS (the named values "X.0" .. "X.<k-1>" / "y.0" .. "y.<k-1>", each
+#|  * one vector as the language holds it: NonlinearMixedEffects.predict(ID=..., TIME=...)) is sized as the call stacks
+#|  * it: X rows x k float64 (a column's rows: a described column's extent 0, a dense one's integers[i] over numbers[i]),
+#|  * y a float64 matrix of its k columns (MOJOLEARN_LAYOUT_Y_MATRIX for a fit); x / y are then NULL. The KEYWORDS rule
+#|  * counts the call's own keywords, including its n_arrays array entries (not the columns, not the reserved "feature_names_in" / "feature_names_by_name"). A
+#|  * call given no column is answered exactly as mojolearn_member_call_form. One call; no element is read. */
+#| int64_t mojolearn_member_call_form_named(int64_t family, int64_t state, int64_t op, int64_t flags, const void *x,
+#|                                          int64_t rows, int64_t cols, int64_t x_dtype, const void *y, int64_t y_rows,
+#|                                          int64_t y_cols, int64_t y_dtype, int64_t n_keywords,
+#|                                          const char *const *keywords, const int64_t *kinds, const double *numbers,
+#|                                          const int64_t *integers, const double *const *tuples, int64_t n_arrays, int64_t *form);
 @export
 def mojolearn_member_call_form_named(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int, cols: Int,
                                      x_dtype: Int, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, n_keywords: Int,
@@ -3940,6 +3992,8 @@ def mojolearn_member_call_form_named(family: Int, state: Int, op: Int, flags: In
                              MEMBER_F64 | (MEMBER_Y_MATRIX if op == MEMBER_OP_FIT else 0), True, own, form)
 
 
+#| int64_t mojolearn_member_list_counts(int64_t family, int64_t state, int64_t op, int64_t flags, int64_t *counts,
+#|                                      int64_t cap, int64_t *t);
 @export
 def mojolearn_member_list_counts(family: Int, state: Int, op: Int, flags: Int, counts: Int, cap: Int,
                                  t: Int) abi("C") -> Int:
