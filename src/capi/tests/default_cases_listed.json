@@ -1,6 +1,6 @@
 {
  "source": "The public operations that have no default-settings case (tools/ops/conformance_cases.py `default_records`, the lane \"defaults\" of capi/tests/conformance.cases), each with the reason no case form carries its default call. The generator reads this file: an operation with neither a generated case nor an entry here fails it, and so does an entry that names no public operation.",
- "note": "Reasons read from the manifest (capi/mojolearn_api.json): a required file path, a state made by other calls, a list of names, a call that runs the whole verify or changes the process for every later case. estimator_skips: the reason for every method of an estimator whose generic conformance case is a whole skip (its E record's skip word) and that no hand-written member case calls.",
+ "note": "Reasons read from the manifest (capi/mojolearn_api.json): a required file path, a state made by other calls, a list of names, a call that runs the whole verify or changes the process for every later case. estimator_skips: the reason for every method of an estimator whose generic conformance case is a whole skip (its E record's skip word) and that no hand-written member case calls. refused: an operation its defaults refuse by design (scikit-learn's rule), with a phrase of the refusal (src/svm/kernel_svm_member.mojo, src/x_linear/sgd_member.mojo, src/neighbors/neighbors_local_run.mojo lof_check_novelty, src/cluster/xneighbors_member.mojo _kp_inverse): its case expects that refusal.",
  "estimator_skips": {
   "spec": "a specification the library makes by name and other calls read (a splitter, a kernel, a scorer): it has no fit the generic case can make, and no hand-written member case calls this method",
   "nested": "a meta-estimator made from nested estimator handles the generic case cannot make, and no hand-written member case calls this method",
@@ -42,5 +42,14 @@
   "verify_show_paths": "runs every verify lane to show its device paths: a verify run, not a case of the replay",
   "verify_tamper_test": "runs a verify lane until a tampered run differs: a verify run, not a case of the replay"
  },
- "methods": {}
+ "methods": {},
+ "refused": {
+  "SVC.predict_proba": "predict_proba is not available when probability=False",
+  "SVC.predict_log_proba": "predict_proba is not available when probability=False",
+  "SGDClassifier.predict_proba": "probability estimates are not available for this SGDClassifier's loss",
+  "LocalOutlierFactor.predict": "is not available when novelty=False",
+  "LocalOutlierFactor.decision_function": "is not available when novelty=False",
+  "LocalOutlierFactor.score_samples": "is not available when novelty=False",
+  "KernelPCA.inverse_transform": "The fit_inverse_transform parameter was not set to True"
+ }
 }

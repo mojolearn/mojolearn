@@ -1669,7 +1669,7 @@ def member_records(member_case_docs, manifest):
 
 DEFAULT_LANE = "defaults"
 DEFAULT_LISTED = TESTS_DIR / "default_cases_listed.json"
-DEFAULT_LISTED_KEYS = {"source", "note", "estimator_skips", "functions", "methods"}
+DEFAULT_LISTED_KEYS = {"source", "note", "estimator_skips", "functions", "methods", "refused"}
 #: the last default-settings generation: {"problems": [texts], "lines": [the summary], "verify_joined": [names]}
 DEFAULT_REPORT = {}
 #: the extent of a synthesized array's shape symbol (the same symbol, the same extent: "[n,n]" is square)
@@ -1699,18 +1699,21 @@ SHAPE_OR_RE = re.compile(r"^\[([a-z0-9_]+)\] or \[")
 
 def read_listed(path=None):
     """capi/tests/default_cases_listed.json: {"estimator_skips": {skip word: reason}, "functions": {path: reason},
-    "methods": {"Class.method": reason}} (each reason a nonempty text). Raises MemberCaseError on another form."""
+    "methods": {"Class.method": reason}, "refused": {path or "Class.method": a phrase of the refusal}} (each a
+    nonempty text). "refused": an operation that its defaults refuse by design (scikit-learn's rule: SVC's
+    predict_proba without probability=True): its case expects that refusal instead of an answer. Raises
+    MemberCaseError on another form."""
     path = Path(path or DEFAULT_LISTED)
     if not path.exists():
-        return {"estimator_skips": {}, "functions": {}, "methods": {}}
+        return {"estimator_skips": {}, "functions": {}, "methods": {}, "refused": {}}
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as err:
         raise MemberCaseError("%s: not JSON: %s" % (path.name, err))
     if not isinstance(doc, dict) or set(doc) - DEFAULT_LISTED_KEYS:
-        raise MemberCaseError("%s is {source, note, estimator_skips, functions, methods}" % path.name)
+        raise MemberCaseError("%s is {source, note, estimator_skips, functions, methods, refused}" % path.name)
     out = {}
-    for key in ("estimator_skips", "functions", "methods"):
+    for key in ("estimator_skips", "functions", "methods", "refused"):
         items = doc.get(key, {})
         if not isinstance(items, dict) or not all(isinstance(k, str) and isinstance(v, str) and v.strip()
                                                   for k, v in items.items()):
@@ -2423,7 +2426,9 @@ def _method_from_e(e, m, e_rec, fixture):
     if e_rec.get("before_fit_method"):
         calls.append({"method": e_rec["before_fit_method"]})
     is_fit = m.get("op") in ("FIT", "PARTIAL_FIT")
-    if not is_fit:
+    if not is_fit or m.get("op") == "PARTIAL_FIT":
+        # (a partial fit follows the fit, as a later batch: a first partial fit of a classifier must be given its
+        # classes, scikit-learn's rule, core/member_partial_classes.mojo)
         calls.append({"method": "fit", "arrays": copy.deepcopy(fit_arrays), "values": copy.deepcopy(keywords)})
     arrays = []
     inputs = {i.get("name"): i for i in m.get("inputs") or []}
@@ -2566,6 +2571,14 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
                    "%s: %s" % (kind[:-1], op, type(err).__name__, err)
         if not candidates:
             return None
+        refused = listed.get("refused", {}).get(op)
+        if refused is not None:
+            # (its defaults refuse it by design, as listed: the call expects that refusal, no answer)
+            for raw, meta in candidates:
+                raw["calls"][-1]["refusal"] = {"contains": refused}
+                raw["calls"][-1]["expect"] = []
+                meta["numeric"], meta["undecided"], meta["source"] = [], 0, meta["source"] + " (refused by design)"
+                raw["fixture"] += "; its defaults refuse it by design: the refusal is expected"
         if name in names:
             name = "%s_%d" % (name, len(records))
         names.add(name)
@@ -2660,6 +2673,8 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
         tally.problems.append("DEFAULT-CASE listed function %s is no public function: delete its entry" % path)
     for op in sorted(set(listed["methods"]) - methods):
         tally.problems.append("DEFAULT-CASE listed method %s is no public method: delete its entry" % op)
+    for op in sorted(set(listed.get("refused", {})) - functions - methods):
+        tally.problems.append("DEFAULT-CASE listed refusal %s is no public operation: delete its entry" % op)
     for skip in sorted(set(listed["estimator_skips"]) - set(WHOLE_SKIPS)):
         tally.problems.append("DEFAULT-CASE listed estimator skip %s is no skip word (%s)" % (skip, ", ".join(WHOLE_SKIPS)))
     lines = []
