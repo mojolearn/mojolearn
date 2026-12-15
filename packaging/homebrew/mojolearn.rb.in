@@ -6,7 +6,7 @@
 # GPUs and on Arm and x86-64 CPUs. The archive is the release's native archive: the library files of the release's
 # wheel, byte for byte, with the headers.
 class Mojolearn < Formula
-  desc "C library for machine learning that returns the same bits on every device"
+  desc "Machine learning C library returning the same bits on CPUs and supported GPUs"
   homepage "https://mojolearn.org"
   version "@VERSION@"
   license "Apache-2.0"
