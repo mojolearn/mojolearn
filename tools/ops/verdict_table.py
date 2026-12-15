@@ -370,7 +370,9 @@ FORMS_SHARED = ("src/capi/tests/stand_in/", "tools/ops/gen_stand_in.py", "tools/
                 "src/capi/capi_error.mojo", "src/core/result_store.mojo", "src/core/result_array.mojo",
                 "src/core/refusal_result.mojo", "src/core/refusal_fields.mojo", "src/core/last_error.mojo",
                 "src/core/float_text.mojo", "src/core/member_dtypes.mojo", "src/core/member_convert.mojo",
-                "src/core/shared_slot.mojo", "src/core/member_schema_hash.mojo")
+                "src/core/shared_slot.mojo", "src/core/member_schema_hash.mojo",
+                # (agent task w281: capi/result_c.mojo reads a field name through the core's one text rule)
+                "src/core/text_utf8.mojo")
 #: what runs the forms (its scheduler, the toolchain installs): in no key
 FORMS_MACHINERY = ("tools/ops/adapter_forms.sh", "tools/ops/adapter_toolchains.sh", "tools/ops/adapter_tests_job.sh")
 
