@@ -34,6 +34,18 @@ CRAN or set up on R-universe: both wait for Andrew's word.
   and where they are downloaded from. It is empty in a development checkout (`install_mojolearn()` then says to use
   `MOJOLEARN_LIB_DIR`) and written at the release by `tools/ops/native_archive.py r`.
 
+## The alternatives not taken
+
+- Linking the library at installation (the package's design until 2026-12-15: `configure` with three
+  `MOJOLEARN_*` variables, `-lmojolearn_core`): fails on CRAN's machines, which have no library, so the package would
+  not install there, nor on Windows.
+- The library inside the source tarball: "Source packages may not contain any form of binary executable code", and it
+  is far over the 10 MB a tarball should not exceed.
+- A download in `configure` (at installation): CRAN allows it "only as a last resort and with the agreement of the
+  CRAN team", it fails on machines without network and on Windows, and it downloads without the user asking.
+- The chosen design may still draw that same sentence from a reviewer, because `install_mojolearn()` downloads
+  compiled code; `r/mojolearn/cran-comments.md` explains it and asks for the team's agreement.
+
 ## The release steps (orchestrator; after the native archives exist, before the tag is final)
 
 1. Write the record from the release's archives, with the address they are published at (the release's GitHub
