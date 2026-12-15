@@ -1,7 +1,7 @@
 diff --git a/parallel/parallel_fn_entry.mojo b/parallel/parallel_fn_entry.mojo
 --- a/parallel/parallel_fn_entry.mojo
 +++ b/parallel/parallel_fn_entry.mojo
-@@ -222,7 +222,7 @@
+@@ -224,7 +224,7 @@
      try:
          var shape = member_host_shape(entry[].plan, entry[].state, entry[].record.mask, entry[].record.fitted_shape)
          if len(shape) > 0:
