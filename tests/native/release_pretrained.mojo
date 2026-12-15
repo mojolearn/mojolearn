@@ -83,12 +83,12 @@ def _ints_after(text: String, start: Int, key: String) raises -> List[Int]:
     var last = text.find("]", first)
     var body = String(text[byte=first:last])
     var parts = body.split(",")
-    var out = List[Int]()
+    var acc = List[Int]()
     for i in range(len(parts)):  # small-loop(a shape: four dimensions at most)
         var word = String(String(parts[i]).strip())
         if word.byte_length() > 0:
-            out.append(Int(atol(word)))
-    return out^
+            acc.append(Int(atol(word)))
+    return acc^
 
 
 struct PretrainedCase(Movable):

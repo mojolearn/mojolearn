@@ -51,13 +51,13 @@ def read_text(path: String) raises -> String:
 
 def text_lines(text: String) -> List[String]:
     """The lines of `text`, each stripped of spaces and a carriage return; empty lines dropped."""
-    var out = List[String]()
+    var acc = List[String]()
     var parts = text.split("\n")
     for i in range(len(parts)):  # small-loop(a fixture's lines)
         var line = String(String(parts[i]).strip())
         if line.byte_length() > 0:
-            out.append(line^)
-    return out^
+            acc.append(line^)
+    return acc^
 
 
 def column_is_cpu() raises -> Bool:

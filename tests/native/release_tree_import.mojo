@@ -38,16 +38,16 @@ def _json_numbers(text: String, lib: String, key: String) raises -> List[Float64
     require(end > start, String(TREE_CASES) + " case " + lib + ": " + key + " is not closed")
     var body = String(text[byte=start:end])
     var parts = body.split(",")
-    var out = List[Float64]()
+    var acc = List[Float64]()
     for i in range(len(parts)):  # small-loop(six values)
         var word = String(String(parts[i]).strip())
         if word.byte_length() == 0:
             continue
         if word == "null":
-            out.append(nan[DType.float64]())
+            acc.append(nan[DType.float64]())
         else:
-            out.append(atof(word))
-    return out^
+            acc.append(atof(word))
+    return acc^
 
 
 def _json_text(text: String, lib: String, key: String) raises -> String:

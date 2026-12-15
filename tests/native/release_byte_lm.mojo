@@ -6,11 +6,11 @@ SmallByteLanguageModelTrainer made by name (mojo_api):
 
   INPUTS (the old tool's `inputs`): the pinned corpus src/training/corpus/tinyshakespeare/input.txt, its SHA-256 the
     manifest's and the manifest's planned_steps 128; step s (zero-based) trains on rows b = 0, 1 reading 33 bytes at
-    ((2 s + b) x 32) mod (train_range end - 32); the held-out logits read the 2 x 32 bytes at the first
+    ((2 s + b) x 32) mod (train_range end - 32); the held-acc logits read the 2 x 32 bytes at the first
     validation_batch_starts; the 34,944 initial parameters are ((i x 73 + 19) mod 257 - 128) / 2048, exact dyadic
     values; data_schedule is {"corpus": <sha256>, "n_vocab": 256, "steps": 128}; step_result 'full'
   THE TRAJECTORY: 128 train_steps; after each, completed_steps is the step, and the SHA-256 of the float32 parameters,
-    AdamW's m and v, the exported pre-update gradient, the float64 loss and the held-out logits (2 x 32 x 256), each of
+    AdamW's m and v, the exported pre-update gradient, the float64 loss and the held-acc logits (2 x 32 x 256), each of
     its size and finite; the binary checkpoint written after steps 64 and 128 (its file's SHA-256)
   THE CONTINUATION: a trainer restored from the step-64 binary checkpoint trains steps 65 .. 128 to the same digests, row
     for row, as the uninterrupted run (the old tool restored ANOTHER GPU vendor's step-64 file: every column's step-64
@@ -67,13 +67,13 @@ def _json_first_ints(text: String, key: String, count: Int) raises -> List[Int]:
     var end = text.find("]", start)
     var body = String(text[byte=start:end])
     var parts = body.split(",")
-    var out = List[Int]()
+    var acc = List[Int]()
     for i in range(len(parts)):  # small-loop(a manifest array: a few integers)
         var word = String(String(parts[i]).strip())
-        if word.byte_length() > 0 and len(out) < count:
-            out.append(Int(atol(word)))
-    require(len(out) == count, String(LM_MANIFEST) + ": " + key + " holds fewer than " + String(count) + " integers")
-    return out^
+        if word.byte_length() > 0 and len(acc) < count:
+            acc.append(Int(atol(word)))
+    require(len(acc) == count, String(LM_MANIFEST) + ": " + key + " holds fewer than " + String(count) + " integers")
+    return acc^
 
 
 struct LmInputs(Movable):
@@ -98,7 +98,7 @@ struct LmInputs(Movable):
         var held_start = _json_first_ints(manifest, String("validation_batch_starts"), 1)[0]
         require(train_end > LM_CONTEXT + 1 and train_end <= len(corpus), "the manifest's train_range end is "
                 + String(train_end))
-        require(held_start + LM_BATCH * LM_CONTEXT <= len(corpus), "the held-out rows pass the corpus' end")
+        require(held_start + LM_BATCH * LM_CONTEXT <= len(corpus), "the held-acc rows pass the corpus' end")
         self.corpus = corpus^
         self.sha256 = sha256^
         self.train_end = train_end
@@ -114,7 +114,7 @@ struct LmInputs(Movable):
         return ids^
 
     def held(self) -> List[Int32]:
-        """The held-out ids, 2 x 32."""
+        """The held-acc ids, 2 x 32."""
         var ids = List[Int32](capacity=LM_BATCH * LM_CONTEXT)
         for i in range(LM_BATCH * LM_CONTEXT):  # small-loop(64 bytes)
             ids.append(Int32(self.corpus[self.held_start + i]))
@@ -128,10 +128,10 @@ struct LmInputs(Movable):
 
 def _initial_parameters() -> List[Float64]:
     """((i x 73 + 19) mod 257 - 128) / 2048 for i < 34,944: exact in float32, independent of any random library."""
-    var out = List[Float64](capacity=LM_SIZE)
+    var acc = List[Float64](capacity=LM_SIZE)
     for i in range(LM_SIZE):  # small-loop(the initial parameters, once)
-        out.append(Float64(Float32((i * 73 + 19) % 257 - 128) / Float32(2048.0)))
-    return out^
+        acc.append(Float64(Float32((i * 73 + 19) % 257 - 128) / Float32(2048.0)))
+    return acc^
 
 
 def _query(mut m: Member, query: Int, ids: List[Int32], rows: Int, cols: Int) raises -> NamedOutputs:
@@ -195,7 +195,7 @@ def _trajectory(mut t: SmallByteLanguageModelTrainer, inputs: LmInputs, first: I
         require(len(loss) == 1, tag + ": train_step answered " + String(len(loss)) + " losses")
         rows.put(tag + ".loss", _f64_digest(loss[0], tag + " loss"))
         rows.put(tag + ".logits", _f32_tensor(logits.bytes_of(String("logits")), LM_BATCH * LM_CONTEXT * LM_VOCAB,
-                                              tag + " held-out logits"))
+                                              tag + " held-acc logits"))
         if step == LM_HANDOFF or step == LM_STEPS:
             var path = file_prefix + tag + ".bin"
             _ = t.export_checkpoint_binary(path=Optional[String](path))
@@ -212,16 +212,16 @@ def _first_difference(a: Digests, b: Digests) -> String:
     return String("")
 
 
-def _tail(rows: Digests, first_step: Int) -> Digests:
+def _tail(rows: Digests, first_step: Int) raises -> Digests:
     """The rows of steps first_step + 1 .. 128."""
-    var out = Digests()
+    var acc = Digests()
     for i in range(len(rows.names)):  # small-loop(a trajectory's rows)
         var name = rows.names[i].copy()
         var dot = name.find(".")
         var step = Int(atol(String(name[byte=4:dot]))) if dot > 4 else 0
         if step > first_step:
-            out.put(name, rows.values[i])
-    return out^
+            acc.put(name, rows.values[i])
+    return acc^
 
 
 def check_byte_lm() raises:
@@ -254,7 +254,7 @@ def check_byte_lm() raises:
         # THE SAME BITS ON EVERY COLUMN
         compare_with_reference(String("byte_lm"), rows,
                                String("the 128-step byte LM (tests/native/release_byte_lm.mojo): per step the SHA-256 of "
-                                      + "parameters, m, v, gradient, loss and held-out logits; the step-64 and step-128 "
+                                      + "parameters, m, v, gradient, loss and held-acc logits; the step-64 and step-128 "
                                       + "binary checkpoints"))
     finally:
         drop_dir(directory)
