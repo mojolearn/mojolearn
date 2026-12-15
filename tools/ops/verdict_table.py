@@ -100,9 +100,10 @@ file, no second copy. `add-columns` joins the release's admitted device columns;
     last --table DIR --names FILE                     per check: the sha it last really ran at
     write --run DIR [--repo R]                        docs/tests/latest/ from a fetched job (tools/cpu_central.sh evidence)
     add-columns --sha S --column-report C=FILE ... [--repo R]   the release's admitted device columns join the table
-    gate --sha S [--columns cpu,metal,cuda,ptx,hip] [--install] [--repo R]   (--install: the publish gate)
+    gate --sha S [--columns cpu,metal,cuda,ptx,hip] [--install --install-artifacts SHA256SUMS] [--repo R]
+        (--install: the publish gate; the install rows must be of the wheels SHA256SUMS lists)
     forms [--run build/adapter_forms] [--repo R]       the laptop's forms run into verdicts-forms.tsv (THE FORMS ROWS)
-    install --run DIR [--repo R]                       the release's install checks into verdicts-install.tsv (THE
+    install --run DIR [--job J] [--repo R]             the release's install checks into verdicts-install.tsv (THE
                                                        INSTALL ROWS)
 
 THE RELEASE (tools/release_capi.py, `check <sha> release`) reads the same table: rows proven at an earlier sha with the
@@ -339,7 +340,8 @@ def adapter_reads(adapter: str, path: str) -> bool:
     """A file whose change can change ADAPTER's suite: its own files, its generator template (another adapter's
     template is not its input), what every adapter reads, the case file, the toolchain pin."""
     name = Path(path).name
-    if path in ADAPTER_MACHINERY:
+    if path in ADAPTER_MACHINERY or install_program(path):
+        # (an install-check program is its language's install row's input only: INSTALL_PROGRAMS)
         return False
     if path.startswith("tools/ops/adapter_templates/") and name in CT.TEMPLATE_ADAPTER:
         return CT.TEMPLATE_ADAPTER[name] == adapter
@@ -375,12 +377,23 @@ FORMS_SHARED = ("src/capi/tests/stand_in/", "tools/ops/gen_stand_in.py", "tools/
                 "src/core/text_utf8.mojo")
 #: what runs the forms (its scheduler, the toolchain installs): in no key
 FORMS_MACHINERY = ("tools/ops/adapter_forms.sh", "tools/ops/adapter_toolchains.sh", "tools/ops/adapter_tests_job.sh")
+#: each language's install-check program, kept beside its adapter (tools/ops/install_checks.sh runs it): an input of that
+#: language's INSTALL row only. No adapter's forms test, deliberate-mistake check or own suite builds or reads it (each
+#: sits outside the package its adapter builds: go/install_check/ beside the go/mojolearn module, rust/install_check/
+#: outside the workspace's members, r/install_check/ beside the r/mojolearn package, ...), so a change of it re-executes
+#: none of them (2026-12-15: adding the nine programs had moved every language's forms and deliberate-mistake key).
+INSTALL_PROGRAMS = {a: CT.ADAPTER_PATHS[a][0] + "install_check/" for a in CT.FORMS_ADAPTERS}
+
+
+def install_program(path: str) -> bool:
+    """PATH is one language's install-check program (INSTALL_PROGRAMS)."""
+    return CT._under(path, tuple(INSTALL_PROGRAMS.values()))
 
 
 def forms_reads(adapter: str, path: str) -> bool:
     """A file whose change can change ADAPTER's forms test (THE FORMS ROWS)."""
     name = Path(path).name
-    if path in FORMS_MACHINERY:
+    if path in FORMS_MACHINERY or install_program(path):
         return False
     if path.startswith("tools/ops/adapter_templates/") and name in CT.TEMPLATE_ADAPTER:
         return CT.TEMPLATE_ADAPTER[name] == adapter
@@ -410,7 +423,9 @@ def write_forms(repo: Path, run: Path) -> tuple[int, str]:
 # stand-in's sources and data, the headers) and the mistake tool with its list (SABOTAGE_TOOL), over the files AS ON
 # DISK (worktree_blobs: the local forms run is of the working tree). A row is reused (`--reuse`, adapter_forms.sh's
 # step 3) only when it passed at the key the files have now; a red row is recorded and never reused; the release
-# freeze runs every language (no --reuse).
+# freeze runs every language (no --reuse) ONCE per freeze: a freeze call that finds every language's row passed,
+# executed at the freeze's commit and at its key now (sabotage_gate) executes nothing (tools/release_capi.py
+# release_sabotage; before 2026-12-15 every call of the freeze, each poll of the pending release run, executed it).
 SABOTAGE_KIND = "sabotage"
 SABOTAGE_TOOL = ("tools/ops/stand_in_sabotage.py", "tools/ops/stand_in_sabotage.json")
 
@@ -452,35 +467,68 @@ def write_sabotage(repo: Path, results: dict) -> Path:
 
 
 # THE INSTALL ROWS (2026-12-14; AGENTS.md part 2: "One install check per language at the release"). Each language's
-# package, as the release ships it, installed and loaded once at the release: one row per language of
-# check_tiers.FORMS_ADAPTERS, kind `install`, in docs/tests/latest/verdicts-install.tsv with its logs in logs/install/
-# (`install --run DIR`, DIR holding rc/<language>, seconds/<language>, logs/<language>.log as the forms run does). The
-# publish gate (release_gate with install=True) wants every language's row passed and EXECUTED AT THE RELEASE'S
-# COMMIT: an install check is of that release's packages, never carried from an earlier commit. Its key holds what its
-# forms key holds (the adapter's files, the headers, the manifest, the generator), under kind `install`.
-# (No script runs the install checks yet: until one writes that directory the publish gate refuses, naming each
-# language.)
+# package, as the release ships it, installed into a fresh directory and its small program run over the real library
+# once at the release (tools/ops/install_checks.sh, run by the release's Linux build, tools/ops/capi_release_build_job.sh):
+# one row per language of check_tiers.FORMS_ADAPTERS, kind `install`, in docs/tests/latest/verdicts-install.tsv with
+# its logs in logs/install/ (`install --run DIR`, DIR holding rc/<language>, seconds/<language>, logs/<language>.log as
+# the forms run does, detail/<language> the library's version, schema hash and column the program printed, and
+# artifacts.sha256). The publish gate (release_gate with install=<the artifacts' digest>) wants every language's row
+# passed, EXECUTED AT THE RELEASE'S COMMIT (an install check is of that release's packages, never carried from an
+# earlier commit) and of THE RELEASE'S ARTIFACTS. Its key holds the adapter's files (its program beside it included),
+# the headers, the manifest and the generator (what its forms key holds but the stand-in), the install script
+# (INSTALL_TOOL: what a user does to install is what is checked) and THE ARTIFACTS: the sha256 of the SHA256SUMS of the
+# wheels it installed (artifacts.sha256), whose core wheel carries the library's bytes, so a row of another build of the
+# same commit is refused (the gate takes the digest of the release's own dist/linux/SHA256SUMS).
 INSTALL_TABLE = "verdicts-install.tsv"
 INSTALL_LOGS = "logs/install/"
+INSTALL_TOOL = ("tools/ops/install_checks.sh",)
 
 
-def install_key(blobs: dict, adapter: str) -> str:
-    files = {p: b for p, b in blobs.items() if forms_reads(adapter, p) and not CT._under(p, FORMS_SHARED)}
-    return key_of({"schema": KEY_SCHEMA, "kind": "install", "adapter": adapter, "files": files})
+def install_key(blobs: dict, adapter: str, artifacts: str) -> str:
+    # (its own program, INSTALL_PROGRAMS, is in this key and in no forms key)
+    files = {p: b for p, b in blobs.items()
+             if (forms_reads(adapter, p) and not CT._under(p, FORMS_SHARED)) or p in INSTALL_TOOL
+             or CT._under(p, (INSTALL_PROGRAMS[adapter],))}
+    return key_of({"schema": KEY_SCHEMA, "kind": "install", "adapter": adapter, "files": files,
+                   "artifacts": artifacts})
 
 
-def write_install(repo: Path, run: Path) -> tuple[int, str]:
+def install_artifacts(run: Path) -> str:
+    """The artifacts' digest an install run names (artifacts.sha256: the sha256 of the SHA256SUMS it installed from),
+    "" when it names none."""
+    path = Path(run) / "artifacts.sha256"
+    word = path.read_text().strip() if path.is_file() else ""
+    return word if re.fullmatch(r"[0-9a-f]{64}", word) else ""
+
+
+def write_install(repo: Path, run: Path, job: str = "laptop") -> tuple[int, str]:
     """docs/tests/latest/verdicts-install.tsv and logs/install/ from the release's install checks (THE INSTALL ROWS):
-    (0, what was written) or (1, why nothing was written); refused, every language named, as write_forms is."""
-    return write_language_rows(repo, run, "install", INSTALL_TABLE, INSTALL_LOGS, install_key,
-                               "the language's release package installed and loaded")
+    (0, what was written) or (1, why nothing was written); refused, every language named, as write_forms is, and when
+    the run names no artifacts (artifacts.sha256) or ran at another commit than the checkout's HEAD (commit: the
+    checkout the box read the programs and the adapters' sources from). JOB: the box job that ran them (the release
+    build's)."""
+    artifacts = install_artifacts(run)
+    if not artifacts:
+        return 1, (f"REFUSED: {run} names no artifacts (artifacts.sha256, the sha256 of the SHA256SUMS installed): not "
+                   "an install checks' directory of tools/ops/install_checks.sh")
+    commit_file = Path(run) / "commit"
+    ran = commit_file.read_text().strip() if commit_file.is_file() else ""
+    head = CT.git(Path(repo).resolve(), "rev-parse", "HEAD").strip()
+    if ran != head:
+        return 1, (f"REFUSED: {run} ran at {ran[:12] or 'no named commit (commit)'}, not the checkout's {head[:12]}: "
+                   "an install row is of the commit whose sources were installed")
+    return write_language_rows(repo, run, "install", INSTALL_TABLE, INSTALL_LOGS,
+                               lambda blobs, a: install_key(blobs, a, artifacts),
+                               "the language's release package installed and its program run over the real library",
+                               job=job)
 
 
-def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str, key_fn, detail: str
-                        ) -> tuple[int, str]:
+def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str, key_fn, detail: str,
+                        job: str = "laptop") -> tuple[int, str]:
     """The one writer of the per-language rows run on this machine (THE FORMS ROWS, THE INSTALL ROWS): TABLE and LOGS
     under docs/tests/latest/ from RUN, one row of KIND per language of check_tiers.FORMS_ADAPTERS, keyed by KEY_FN at
-    the checkout's HEAD; nothing written unless every language passed and the checkout is that commit."""
+    the checkout's HEAD; nothing written unless every language passed and the checkout is that commit. A row's detail is
+    RUN/detail/<language> when the run wrote one (the install checks: what the program printed), else DETAIL."""
     repo, run = Path(repo).resolve(), Path(run)
     sha = CT.git(repo, "rev-parse", "HEAD").strip()
     # every changed or untracked FILE outside the evidence directory and build/ (2026-12-14: plain `--porcelain` names
@@ -501,8 +549,12 @@ def write_language_rows(repo: Path, run: Path, kind: str, table: str, logs: str,
         if rc != "0":
             problems.append(f"{kind} {a}: {'skipped' if rc == 'skip' else 'not run' if rc == 'none' else 'rc ' + rc}")
             continue
+        own = run / "detail" / a
+        # (one line, no tab: a table field)
+        # (400: the install detail's version, schema hash, column and what it installed from)
+        text = " ".join(own.read_text(errors="replace").split())[:400] if own.is_file() else ""
         rows[(kind, a)] = dict(kind=kind, name=a, verdict="passed", key=key_fn(blobs, a), ran_sha=sha,
-                               ran_date=date, job="laptop", seconds=secs, log=f"{logs}{a}.log", detail=detail)
+                               ran_date=date, job=job, seconds=secs, log=f"{logs}{a}.log", detail=text or detail)
     if problems:
         return 1, f"REFUSED: {len(problems)} languages are not green (nothing written): " + "; ".join(problems)
     dest = repo / LATEST
@@ -1701,14 +1753,19 @@ def forms_gate(repo: Path, sha: str) -> list[str]:
     return problems
 
 
-INSTALL_HOW = ("each language's release package installed and loaded, then python3 tools/ops/verdict_table.py "
-               "install --run <dir> (rc/, seconds/, logs/ per language; no script runs the install checks yet)")
+INSTALL_HOW = ("the release's Linux build runs them (tools/ops/install_checks.sh in tools/ops/capi_release_build_job.sh), "
+               "tools/release_capi.py build-linux writes them (python3 tools/ops/verdict_table.py install --run "
+               "<the build's install-checks/>)")
 
 
-def install_gate(repo: Path, sha: str) -> list[str]:
-    """What is missing, red, stale or of another commit among the install rows (THE INSTALL ROWS) for the release of
-    SHA: every language of check_tiers.FORMS_ADAPTERS needs its row passed, executed at SHA (never carried) and at the
-    key its files have at the checkout's HEAD."""
+def install_gate(repo: Path, sha: str, artifacts: str) -> list[str]:
+    """What is missing, red, stale, of another commit or of other artifacts among the install rows (THE INSTALL ROWS)
+    for the release of SHA whose wheels' SHA256SUMS has the sha256 ARTIFACTS: every language of
+    check_tiers.FORMS_ADAPTERS needs its row passed, executed at SHA (never carried) and at the key its files have at
+    the checkout's HEAD with those artifacts. No ARTIFACTS ("") checks nothing and says so."""
+    if not re.fullmatch(r"[0-9a-f]{64}", artifacts or ""):
+        return ["install: the release's artifacts are not named (the sha256 of its dist/linux/SHA256SUMS): no install "
+                f"row can be checked for {sha[:12]}"]
     head, rows = read_table(Path(repo) / LATEST, INSTALL_TABLE)
     if head.get("format") != FORMAT or not rows:
         return [f"install: no install table ({LATEST}/{INSTALL_TABLE}): {INSTALL_HOW}"]
@@ -1725,19 +1782,48 @@ def install_gate(repo: Path, sha: str) -> list[str]:
             problems.append(f"install {x}: {row['verdict']}")
         elif row["ran_sha"] != sha:
             problems.append(f"install {x}: executed at {row['ran_sha'][:10]}, not the release's {sha[:10]}")
-        elif row["key"] != install_key(blobs, x):
-            problems.append(f"install {x}: stale (its inputs changed since it was executed)")
+        elif row["key"] != install_key(blobs, x, artifacts):
+            # (its files at HEAD, or the wheels it installed: another build of the same commit is another key)
+            problems.append(f"install {x}: stale (its inputs or the wheels it installed are not the release's "
+                            f"{artifacts[:12]})")
     return problems
 
 
-def release_gate(repo: Path, sha: str, columns=("cpu",), install: bool = False) -> tuple[bool, list[str]]:
+def sabotage_gate(repo: Path, sha: str) -> list[str]:
+    """What is missing, red, stale or of another commit among the deliberate-mistake rows (THE DELIBERATE-MISTAKE ROWS)
+    for the freeze of SHA: every language of check_tiers.FORMS_ADAPTERS needs its `sabotage` row passed, executed at SHA
+    and at the key its files have now. Empty: the freeze executes the check no more (it runs ONCE per freeze,
+    tools/release_capi.py release_sabotage). The key is over the files AS ON DISK (worktree_blobs), as the check itself
+    keys its rows (tools/ops/stand_in_sabotage.py): an untracked file of an adapter's tree is in both, so a row the check
+    just wrote is never read as stale."""
+    _head, rows = read_table(Path(repo) / LATEST, FORMS_TABLE)
+    try:
+        blobs = worktree_blobs(Path(repo))
+    except (subprocess.CalledProcessError, OSError, ValueError) as e:
+        return [f"{SABOTAGE_KIND}: the checkout's files could not be read ({e})"]
+    problems = []
+    for x in CT.FORMS_ADAPTERS:
+        row = rows.get((SABOTAGE_KIND, x))
+        if row is None:
+            problems.append(f"{SABOTAGE_KIND} {x}: no verdict in the forms table")
+        elif row["verdict"] != "passed":
+            problems.append(f"{SABOTAGE_KIND} {x}: {row['verdict']}")
+        elif row["ran_sha"] != sha:
+            problems.append(f"{SABOTAGE_KIND} {x}: executed at {row['ran_sha'][:10]}, not {sha[:10]}")
+        elif row["key"] != sabotage_key(blobs, x):
+            problems.append(f"{SABOTAGE_KIND} {x}: stale (its inputs changed since it was executed)")
+    return problems
+
+
+def release_gate(repo: Path, sha: str, columns=("cpu",), install=False) -> tuple[bool, list[str]]:
     """(ok, what is missing or failed) of docs/tests/latest/verdicts.tsv for EXACTLY SHA. Its writer checked every
     row's key against SHA; the gate wants every native check of the CPU column at the checkout passed (the Mojo check
     rows), the C program's replay of the conformance cases (`adapter c`, check_tiers.ADAPTERS) passed with every case,
     the nine languages' forms rows passed at their keys in the checkout (forms_gate), every unit's
     `verify cpu/<unit>` passed (never owed) when `cpu` is named, and each other named column's `verify <column>`
-    passed and admitted at SHA; INSTALL (the publish gate): every language's install row too (install_gate). There is
-    no per-language end-to-end row. No waiver."""
+    passed and admitted at SHA; INSTALL (the publish gate: the sha256 of the release's dist/linux/SHA256SUMS; True, a
+    gate that names no artifacts, is refused): every language's install row too (install_gate). There is no
+    per-language end-to-end row. No waiver."""
     import native_checks_report as ncr
     head, rows = read_table(Path(repo) / LATEST)
     redo = (f"tools/cpu_central.sh check {sha} release (or main), then tools/cpu_central.sh evidence <id> "
@@ -1767,8 +1853,9 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install: bool = False) 
              "passed without every conformance case replayed")
     # THE FORMS ROWS: every language's forms test passed at the key its files have in the checkout (forms_gate)
     problems += forms_gate(Path(repo), sha)
-    if install:
-        problems += install_gate(Path(repo), sha)
+    if install is not False and install is not None:
+        # (an empty digest asks for the rows too, and is refused: never a gate that skips them)
+        problems += install_gate(Path(repo), sha, install if isinstance(install, str) else "")
     for c in columns:
         if c == "cpu":
             units = unit_names(repo)
@@ -1785,7 +1872,11 @@ def release_gate(repo: Path, sha: str, columns=("cpu",), install: bool = False) 
 
 def cmd_gate(a) -> int:
     columns = tuple(c for c in a.columns.split(",") if c)
-    ok, problems = release_gate(Path(a.repo).resolve(), a.sha, columns, install=a.install)
+    install = a.install
+    if a.install and a.install_artifacts:
+        # the release's dist/linux/SHA256SUMS: its sha256 is the artifacts every install row must be of
+        install = hashlib.sha256(Path(a.install_artifacts).read_bytes()).hexdigest()
+    ok, problems = release_gate(Path(a.repo).resolve(), a.sha, columns, install=install)
     for line in problems:
         print(f"GATE {line}")
     print(f"verdict_table gate: {a.sha[:12]} {'PASSED' if ok else 'REFUSED (%d)' % len(problems)}: native checks, the "
@@ -1955,10 +2046,13 @@ def main(argv=None) -> int:
     s.add_argument("--sha", required=True)
     s.add_argument("--columns", default="cpu")
     s.add_argument("--install", action="store_true", help="the publish gate: every language's install row too")
+    s.add_argument("--install-artifacts", default="",
+                   help="the release's dist/linux/SHA256SUMS: the install rows must be of these wheels (with --install)")
     s = sub.add_parser("forms")
     s.add_argument("--run", default="build/adapter_forms", help="tools/ops/adapter_forms.sh's output directory")
     s = sub.add_parser("install")
     s.add_argument("--run", required=True, help="the release's install checks' directory (rc/, seconds/, logs/)")
+    s.add_argument("--job", default="laptop", help="the box job that ran them (the rows' job field)")
     a = p.parse_args(argv)
     return {"keys": cmd_keys, "plan": cmd_plan, "update": cmd_update, "last": cmd_last, "write": cmd_write,
             "add-columns": cmd_add_columns, "gate": cmd_gate, "merge": cmd_merge, "import": cmd_import,
@@ -1970,7 +2064,7 @@ def cmd_install(a) -> int:
     run = Path(a.run)
     if not run.is_absolute():
         run = Path(a.repo) / run
-    rc, line = write_install(Path(a.repo), run)
+    rc, line = write_install(Path(a.repo), run, job=a.job)
     print(f"verdict_table install: {line}")
     return rc
 

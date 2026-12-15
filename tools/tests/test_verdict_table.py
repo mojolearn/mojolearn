@@ -5,6 +5,7 @@ only all green for one sha, the release gate over it, and tools/cpu_central.sh c
 a git tree in tmp and fetched-run directories built here."""
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -828,48 +829,124 @@ def test_the_gate_refuses_a_missing_failed_skipped_stale_or_regenerated_forms_ro
         assert all("stale" in p for p in gate()), rel
 
 
-def test_the_publish_gate_needs_every_languages_install_check_executed_at_the_release(tmp_path):
-    """AGENTS.md part 2 "One install check per language at the release" (2026-12-14): the publish gate (install=True)
-    refuses (6) a missing install row of any language, a red, skipped or not-run one (never written), a row executed at
-    another commit (an install check is of the release's packages, never carried), and a stale or regenerated one. The
-    freeze's gate (install=False) does not ask for them: the packages are built after the freeze."""
+ARTIFACTS = "a" * 64   # the sha256 of a release's dist/linux/SHA256SUMS (install_checks.sh's artifacts.sha256)
+
+
+def _install_run(path: Path, rc=None, artifacts=ARTIFACTS, commit=None) -> Path:
+    """A tools/ops/install_checks.sh results directory: the forms run's rc/, seconds/, logs/ (rc {language: word}),
+    detail/ of every green language, artifacts.sha256 (ARTIFACTS; None: not written) and commit (COMMIT, the checkout
+    the box ran; None: not written)."""
+    run = _forms_run(path, rc)
+    for a in CT.FORMS_ADAPTERS:
+        (run / "detail").mkdir(parents=True, exist_ok=True)
+        if (rc or {}).get(a, "0") == "0":
+            (run / "detail" / a).write_text(f"version 0.9.2, schema hash 7, vendor cpu;\tcolumn cpu; 6 rows ({a})\n")
+    if artifacts is not None:
+        (run / "artifacts.sha256").write_text(artifacts + "\n")
+    if commit is not None:
+        (run / "commit").write_text(commit + "\n")
+    return run
+
+
+def test_the_publish_gate_needs_every_languages_install_check_executed_at_the_release(tmp_path, monkeypatch):
+    """AGENTS.md part 2 "One install check per language at the release" (2026-12-14): the publish gate (install=<the
+    sha256 of the release's dist/linux/SHA256SUMS>) refuses, naming the language, (1) a missing install row, (2) a red,
+    skipped or not-run one (never written), (3) a row executed at another commit (an install check is of the release's
+    packages, never carried), (4) a row of other wheels (another build of the commit), (5) a stale or regenerated one;
+    (6) a gate that names no artifacts, and a run that names none, are refused. The freeze's gate (install=False) does
+    not ask for them: the packages are built after the freeze."""
     repo = _gate_repo(tmp_path)
     head = _git(repo, "rev-parse", "HEAD")
     assert VT.release_gate(repo, SHA, ("cpu",)) == (True, [])
-    problems = VT.release_gate(repo, SHA, ("cpu",), install=True)[1]
+    problems = VT.release_gate(repo, SHA, ("cpu",), install=ARTIFACTS)[1]
     assert len(problems) == 1 and problems[0].startswith("install: no install table (docs/tests/latest/verdicts-install")
     assert VT.main(["--repo", str(repo), "gate", "--sha", SHA, "--install"]) == 1
-    # the writer: nothing written unless every language passed (a skip and a language not run are red)
-    red = _forms_run(tmp_path / "ired", {"go": "1", "lean": "skip"})
+    for word in (True, ""):                                                                                 # (6)
+        problems = VT.release_gate(repo, SHA, ("cpu",), install=word)[1]
+        assert problems == [f"install: the release's artifacts are not named (the sha256 of its dist/linux/SHA256SUMS): "
+                            f"no install row can be checked for {SHA[:12]}"]
+    rc, line = VT.write_install(repo, _install_run(tmp_path / "inone", artifacts=None, commit=head))
+    assert rc == 1 and "names no artifacts" in line
+    # a run of another commit than the checkout (the box read other sources), or naming none, writes nothing     (3)
+    for word in ("e" * 40, None):
+        rc, line = VT.write_install(repo, _install_run(tmp_path / f"icommit{word is None}", commit=word))
+        assert rc == 1 and f"not the checkout's {head[:12]}" in line, line
+    # the writer: nothing written unless every language passed (a skip and a language not run are red)       (2)
+    red = _install_run(tmp_path / "ired", {"go": "1", "lean": "skip"}, commit=head)
     (red / "rc" / "r").unlink()
     rc, line = VT.write_install(repo, red)
     assert rc == 1 and "install go: rc 1" in line and "install lean: skipped" in line and "install r: not run" in line
     assert not (repo / VT.LATEST / VT.INSTALL_TABLE).exists()
-    assert VT.main(["--repo", str(repo), "install", "--run", str(_forms_run(tmp_path / "igreen"))]) == 0
-    assert VT.install_gate(repo, head) == []
-    # executed at the checkout's commit, not at the release's SHA: every language named
-    problems = VT.release_gate(repo, SHA, ("cpu",), install=True)[1]
+    assert VT.main(["--repo", str(repo), "install", "--run", str(_install_run(tmp_path / "igreen", commit=head)),
+                    "--job", "cpc1-9"]) == 0
+    assert VT.install_gate(repo, head, ARTIFACTS) == []
+    rows = VT.read_table(repo / VT.LATEST, VT.INSTALL_TABLE)[1]
+    # each row carries what its program printed, on one line (no tab: a table field), and the box job that ran it
+    assert rows[("install", "go")]["detail"] == "version 0.9.2, schema hash 7, vendor cpu; column cpu; 6 rows (go)"
+    assert rows[("install", "go")]["job"] == "cpc1-9"
+    # the CLI gate hands the gate the sha256 of the release's SHA256SUMS (the wheels every row must be of), and with
+    # --install alone a gate that names no artifacts (refused above, never skipped)
+    sums = tmp_path / "SHA256SUMS"
+    sums.write_text("b" * 64 + "  mojolearn_core-0.9.2.whl\n")
+    seen = []
+    with monkeypatch.context() as m:
+        m.setattr(VT, "release_gate", lambda repo, sha, columns, install=False: seen.append(install) or (False, ["x"]))
+        assert VT.main(["--repo", str(repo), "gate", "--sha", SHA, "--install", "--install-artifacts", str(sums)]) == 1
+        assert VT.main(["--repo", str(repo), "gate", "--sha", SHA, "--install"]) == 1
+    assert seen == [hashlib.sha256(sums.read_bytes()).hexdigest(), True]
+    # executed at the checkout's commit, not at the release's SHA: every language named                      (3)
+    problems = VT.release_gate(repo, SHA, ("cpu",), install=ARTIFACTS)[1]
     assert sorted(p.split(":")[0] for p in problems) == sorted(f"install {a}" for a in CT.FORMS_ADAPTERS)
     assert all(f"not the release's {SHA[:10]}" in p for p in problems)
+    # of other wheels than the release's: every language named                                                (4)
+    problems = VT.install_gate(repo, head, "b" * 64)
+    assert sorted(p.split(":")[0] for p in problems) == sorted(f"install {a}" for a in CT.FORMS_ADAPTERS)
+    assert all("not the release's bbbbbbbbbbbb" in p for p in problems)
     # kept by the CPU column's write
     assert VT.write_latest(repo, _job(tmp_path, tier="release", name="g2"))[0] == 0
     assert (repo / VT.LATEST / VT.INSTALL_TABLE).is_file() and (repo / VT.LATEST / "logs/install/go.log").is_file()
     keep = VT.read_table(repo / VT.LATEST, VT.INSTALL_TABLE)[1]
-    _edit_rows(repo, VT.INSTALL_TABLE, lambda rows: rows.pop(("install", "matlab")))
-    assert VT.install_gate(repo, head) == ["install matlab: no verdict in the install table"]
+    _edit_rows(repo, VT.INSTALL_TABLE, lambda rows: rows.pop(("install", "matlab")))                      # (1)
+    assert VT.install_gate(repo, head, ARTIFACTS) == ["install matlab: no verdict in the install table"]
     for word in ("failed", "skipped"):
         def red(rows, word=word):
             rows.update(keep)
             rows[("install", "mojo")] = dict(keep[("install", "mojo")], verdict=word)
         _edit_rows(repo, VT.INSTALL_TABLE, red)
-        assert VT.install_gate(repo, head) == [f"install mojo: {word}"]
+        assert VT.install_gate(repo, head, ARTIFACTS) == [f"install mojo: {word}"]
     _edit_rows(repo, VT.INSTALL_TABLE, lambda rows: rows.update(keep))
-    assert VT.install_gate(repo, head) == []
-    _tree(repo, {"go/mojolearn/x.go": "package mojolearn // edited\n"})          # stale: the adapter's files changed
-    assert VT.install_gate(repo, head) == ["install go: stale (its inputs changed since it was executed)"]
+    assert VT.install_gate(repo, head, ARTIFACTS) == []
+    stale = f"stale (its inputs or the wheels it installed are not the release's {ARTIFACTS[:12]})"
+    assert VT.forms_gate(repo, head) == []
+    _tree(repo, {"go/install_check/main.go": "package main // edited\n"})       # (5) its own program: its row only
+    assert VT.install_gate(repo, head, ARTIFACTS) == [f"install go: {stale}"]
+    assert VT.forms_gate(repo, head) == []                                     # no forms key moved
+    _tree(repo, {"go/mojolearn/x.go": "package mojolearn // edited\n"})          # (5) the adapter's files changed
+    assert VT.install_gate(repo, head, ARTIFACTS) == [f"install go: {stale}"]
+    _tree(repo, {"tools/ops/install_checks.sh": "# another install\n"})        # the install script: every language
+    assert sorted(VT.install_gate(repo, head, ARTIFACTS)) == sorted(f"install {a}: {stale}" for a in CT.FORMS_ADAPTERS)
     _tree(repo, {"src/capi/mojolearn_core.h": "/* regenerated */\n"})             # the header: every language stale
-    assert sorted(VT.install_gate(repo, head)) == sorted(f"install {a}: stale (its inputs changed since it was "
-                                                         "executed)" for a in CT.FORMS_ADAPTERS)
+    assert sorted(VT.install_gate(repo, head, ARTIFACTS)) == sorted(f"install {a}: {stale}" for a in CT.FORMS_ADAPTERS)
+
+
+def test_an_install_check_program_is_an_input_of_its_install_row_only():
+    """The nine install-check programs sit in the adapters' trees (INSTALL_PROGRAMS, the real directories) but no
+    adapter builds them: a change of one moves its language's install key, and no forms key, deliberate-mistake key or
+    adapter-suite input (2026-12-15: adding them had moved every language's forms and deliberate-mistake key)."""
+    assert sorted(VT.INSTALL_PROGRAMS) == sorted(CT.FORMS_ADAPTERS)
+    for a, prefix in VT.INSTALL_PROGRAMS.items():
+        assert (ROOT / prefix).is_dir(), prefix
+    blobs = {"go/mojolearn/x.go": "1" * 40, "rust/mojolearn/src/lib.rs": "2" * 40,
+             "src/capi/mojolearn_core.h": "3" * 40}
+    blobs.update({prefix + "program": "4" * 40 for prefix in VT.INSTALL_PROGRAMS.values()})
+    for a, prefix in VT.INSTALL_PROGRAMS.items():
+        moved = dict(blobs, **{prefix + "program": "5" * 40})
+        for b in CT.FORMS_ADAPTERS:
+            assert VT.forms_key(moved, b) == VT.forms_key(blobs, b), (a, b)
+            assert VT.sabotage_key(moved, b) == VT.sabotage_key(blobs, b), (a, b)
+            assert not VT.adapter_reads(b, prefix + "program"), (a, b)
+            same = VT.install_key(moved, b, ARTIFACTS) == VT.install_key(blobs, b, ARTIFACTS)
+            assert same == (a != b), (a, b)
 
 
 def test_the_gate_refuses_a_missing_failed_skipped_or_partial_c_replay_row_by_name(tmp_path):

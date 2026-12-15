@@ -157,9 +157,14 @@ def fake_build(tmp_path, monkeypatch, verify_doc):
     import verify_smoke_dispatch as VS
     sent = []
     monkeypatch.setattr(VS, "dispatch", lambda wheel_dir, **kw: sent.append((Path(wheel_dir), kw)) or "tok123")
+    # THE INSTALL ROWS are written from the job's install-checks/ (release_installs, its own tests below): recorded here
+    installs = []
+    monkeypatch.setattr(RC.Release, "release_installs",
+                        lambda self, job, dest: installs.append(job) or "every language's install check green (stub)")
     r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=None, only="", redo="",
                                       plan=False, refreeze=False))
     r.sent = sent
+    r.installs = installs
     r.state["commit"] = COMMIT
     r.state["steps"]["build-linux"] = dict(status="owed", line="submitted", job="cpc1-1", tag="cpuchk-1")
     return r
@@ -169,6 +174,8 @@ def test_build_linux_takes_a_verified_cpu_column(tmp_path, monkeypatch):
     r = fake_build(tmp_path, monkeypatch, evidence("cpu"))
     line = r.step_build_linux()
     assert "green" in line and (r.rel / "reports" / "cpu.json").is_file()
+    # the job's install checks become the install rows before anything is dispatched
+    assert r.installs == ["cpc1-1"] and "install check green" in line
     # green: the release-only workflows are dispatched once, with the frozen sha and the version (lane w13-ci)
     assert r.sent == [(r.dist("linux"), {"commit": COMMIT, "release": VERSION})] and "tok123" in line
     assert "tok123" in r.step_build_linux() and len(r.sent) == 1   # the token kept: never a second dispatch
@@ -190,6 +197,7 @@ def test_a_measurement_build_dispatches_no_workflow(tmp_path, monkeypatch):
                                         redo="", plan=False, refreeze=False, version="", record_all=False))
     c.state["steps"]["build-linux"] = dict(status="owed", line="submitted", job="cpc1-1", tag="cpuchk-1")
     assert "green" in c.step_build_linux() and r.sent == []
+    assert r.installs == []   # a measurement build runs no install check and writes no install row
 
 
 class _Submitted(Exception):
@@ -358,6 +366,7 @@ def test_a_testpypi_run_does_not_mark_the_pypi_steps_done(tmp_path, monkeypatch)
 # deleted; the release is gated on THE EVIDENCE TABLE of the commit, tools/ops/verdict_table.py release_gate)
 def test_publish_refuses_on_a_failing_release_gate_over_every_column(tmp_path, monkeypatch):
     r = _publish_ready(tmp_path, monkeypatch, "pypi")
+    sums = put(r.dist("linux") / "SHA256SUMS", "%s  mojolearn_core-%s.whl\n" % ("a" * 64, VERSION))
     seen, calls = [], []
     monkeypatch.setattr(RC.VT, "release_gate",
                         lambda repo, sha, columns, install=False: seen.append((sha, columns, install))
@@ -365,8 +374,8 @@ def test_publish_refuses_on_a_failing_release_gate_over_every_column(tmp_path, m
     r.gh_run = lambda *a, **kw: calls.append(a)
     with pytest.raises(RC.Failed, match="release gate blocks publication .*install go: no verdict"):
         r.step_publish()
-    # every device column and the install rows; nothing dispatched
-    assert seen == [(COMMIT, tuple(RC.COLUMNS), True)] and calls == []
+    # every device column and the install rows OF THESE WHEELS (the digest of dist/linux/SHA256SUMS); nothing dispatched
+    assert seen == [(COMMIT, tuple(RC.COLUMNS), RC.sha256(sums))] and calls == []
 
 
 def _tier_repo(root):
@@ -406,10 +415,12 @@ _BLOBS = {"python_capi/mojolearn/__init__.py": "1" * 40, "go/mojolearn/mojolearn
           "src/capi/tests/stand_in/stand_in.mojo": "3" * 40}
 
 
-def _freezing(tmp_path, monkeypatch, summary_rcs, forms_red="", **run_kw):
+def _freezing(tmp_path, monkeypatch, summary_rcs, forms_red="", sabotage_rows=True, **run_kw):
     """A Release at the freeze over a tmp checkout (ROOT) whose box answers SUMMARY_RCS in turn and whose laptop forms
     run (tools/ops/adapter_forms.sh) leaves every language green but FORMS_RED. The checkout's files at COMMIT are
-    _BLOBS (the forms keys)."""
+    _BLOBS (the forms keys), on disk too (worktree_blobs: the deliberate-mistake rows' keys). The deliberate-mistake
+    check (tools/ops/stand_in_sabotage.py) writes its rows as the tool does (verdict_table.write_sabotage: every
+    language caught, keyed by the files on disk) unless SABOTAGE_ROWS is False (rc 0 and no row: a broken tool)."""
     monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
     monkeypatch.setattr(RC, "ROOT", _tier_repo(tmp_path / "repo"))
     monkeypatch.setattr(RC, "git", lambda *a, check=True: {"status": "", "rev-parse": COMMIT,
@@ -418,6 +429,7 @@ def _freezing(tmp_path, monkeypatch, summary_rcs, forms_red="", **run_kw):
     # the checkout's HEAD is COMMIT)
     monkeypatch.setattr(RC.VT, "tree_blobs",
                         lambda repo, sha="HEAD": dict(_BLOBS) if sha in ("HEAD", COMMIT) else {})
+    monkeypatch.setattr(RC.VT, "worktree_blobs", lambda repo: dict(_BLOBS))
     monkeypatch.setattr(RC.CT, "git", lambda repo, *a: {"rev-parse": COMMIT + "\n"}.get(a[0], ""))
     calls = []
 
@@ -437,7 +449,12 @@ def _freezing(tmp_path, monkeypatch, summary_rcs, forms_red="", **run_kw):
             log.write_text("forms\n")
             return 1 if forms_red else 0
         if cmd[:2] == ["python3", "tools/ops/stand_in_sabotage.py"]:
-            # the deliberate-mistake check beside the forms (release_sabotage): every mistake caught
+            # the deliberate-mistake check beside the forms (release_sabotage): every mistake caught, its rows written
+            # at HEAD over the files as on disk, as the tool writes them
+            if sabotage_rows:
+                blobs = RC.VT.worktree_blobs(RC.ROOT)
+                RC.VT.write_sabotage(RC.ROOT, {a: (True, RC.VT.sabotage_key(blobs, a), 60,
+                                                   "build/stand_in_sabotage/" + a) for a in RC.CT.FORMS_ADAPTERS})
             log.write_text("stand_in_sabotage: every kind of every language applied and caught\n")
             return 0
         if "check" in cmd:
@@ -478,19 +495,153 @@ def test_the_freeze_submits_the_release_run_once_then_reads_writes_and_gates_it(
     forms = [c for c in calls if c[:2] == ["bash", "tools/ops/adapter_forms.sh"]]
     assert len(forms) == 1 and calls.index(forms[0]) < [i for i, c in enumerate(calls) if "check" in c][0]
     fhead, frows = RC.VT.read_table(RC.ROOT / "docs/tests/latest", RC.VT.FORMS_TABLE)
-    assert fhead["sha"] == COMMIT and sorted(n for _, n in frows) == sorted(RC.CT.FORMS_ADAPTERS)
-    # THE DELIBERATE-MISTAKE CHECK (release_sabotage): executed by every freeze, right after the forms run on the first
-    # and before the box run is submitted; a mistake not caught would fail the freeze
+    assert fhead["sha"] == COMMIT and sorted(n for k, n in frows if k == "forms") == sorted(RC.CT.FORMS_ADAPTERS)
+    # THE DELIBERATE-MISTAKE CHECK (release_sabotage): executed ONCE per freeze, right after the forms run of the first
+    # call and before the box run is submitted (a mistake not caught would fail the freeze); the two polls of the
+    # pending release run that follow find its rows passed at this commit and key and execute it no more (before
+    # 2026-12-15 every call executed it: 3 here)
     sabotage = ["python3", "tools/ops/stand_in_sabotage.py", "--out", str(RC.ROOT / "build" / "stand_in_sabotage")]
     assert calls.index(sabotage) == calls.index(forms[0]) + 1
     assert calls.index(sabotage) < [i for i, c in enumerate(calls) if "check" in c][0]
-    assert sum(c == sabotage for c in calls) == 3                               # one per freeze call
-    # a later freeze of the same commit reads the record: nothing submitted, fetched, summarized or run again but the
-    # deliberate-mistake check (release_sabotage: the release runs it whole, without --reuse)
+    assert sum(c == sabotage for c in calls) == 1
+    assert RC.VT.sabotage_gate(RC.ROOT, COMMIT) == []
+    srows = RC.VT.read_table(RC.ROOT / "docs/tests/latest", RC.VT.FORMS_TABLE)[1]
+    assert sorted(n for k, n in srows if k == RC.VT.SABOTAGE_KIND) == sorted(RC.CT.FORMS_ADAPTERS)
+    # a later freeze of the same commit reads the records: nothing submitted, fetched, summarized or run again, the
+    # deliberate-mistake check included
     n = len(calls)
     r.state.pop("commit")
     r.step_freeze_commit()
-    assert calls[n:] == [sabotage]
+    assert calls[n:] == []
+
+
+def test_the_deliberate_mistake_check_runs_again_only_when_its_rows_are_not_of_this_commit_and_key(tmp_path,
+                                                                                                  monkeypatch):
+    """Once per freeze (release_sabotage, verdict_table.sabotage_gate): executed again when an adapter's file changed
+    (its key moved), when a row is red (never taken), when the rows are of another commit (a refreeze), and a run that
+    exits 0 without writing every language's row FAILS the freeze by name."""
+    r, calls = _freezing(tmp_path, monkeypatch, [0])
+    sabotage = ["python3", "tools/ops/stand_in_sabotage.py", "--out", str(RC.ROOT / "build" / "stand_in_sabotage")]
+    logs = r.dir / "logs"
+    r.release_sabotage(COMMIT, logs)
+    r.release_sabotage(COMMIT, logs)
+    assert sum(c == sabotage for c in calls) == 1
+    # (1) an adapter's file changed on disk: its key moved
+    changed = dict(_BLOBS, **{"go/mojolearn/mojolearn.go": "4" * 40})
+    monkeypatch.setattr(RC.VT, "worktree_blobs", lambda repo: dict(changed))
+    assert RC.VT.sabotage_gate(RC.ROOT, COMMIT) == ["sabotage go: stale (its inputs changed since it was executed)"]
+    r.release_sabotage(COMMIT, logs)
+    assert sum(c == sabotage for c in calls) == 2 and RC.VT.sabotage_gate(RC.ROOT, COMMIT) == []
+    # (2) a red row is never taken
+    latest = RC.ROOT / "docs/tests/latest"
+    head, rows = RC.VT.read_table(latest, RC.VT.FORMS_TABLE)
+    rows[(RC.VT.SABOTAGE_KIND, "lean")] = dict(rows[(RC.VT.SABOTAGE_KIND, "lean")], verdict="failed")
+    RC.VT.write_table(latest, rows, RC.VT.FORMS_TABLE, sha=COMMIT, column="forms")
+    assert RC.VT.sabotage_gate(RC.ROOT, COMMIT) == ["sabotage lean: failed"]
+    r.release_sabotage(COMMIT, logs)
+    assert sum(c == sabotage for c in calls) == 3
+    # (3) rows of another commit (the freeze of a refreeze's new commit)
+    assert all("not " + "e" * 10 in p for p in RC.VT.sabotage_gate(RC.ROOT, "e" * 40))
+    assert len(RC.VT.sabotage_gate(RC.ROOT, "e" * 40)) == len(RC.CT.FORMS_ADAPTERS)
+    # ... is executed again (never skipped): here the check writes its rows at the checkout's HEAD (COMMIT), not at the
+    # asked commit, so the freeze FAILS by name after the run rather than take rows of another commit
+    with pytest.raises(RC.Failed, match="deliberate-mistake rows of eeeeeeeeeeee after the check"):
+        r.release_sabotage("e" * 40, logs)
+    assert sum(c == sabotage for c in calls) == 4
+
+
+def _install_run(dest, artifacts, red="", commit=COMMIT):
+    """A fetched release build's install-checks/ as tools/ops/install_checks.sh leaves it: rc/, seconds/, logs/,
+    detail/ of every language (RED: rc 1, its toolchain missing, named in SUMMARY.md), artifacts.sha256, commit (the
+    checkout the box ran)."""
+    run = dest / "res" / "install-checks"
+    lines = []
+    for a in RC.CT.FORMS_ADAPTERS:
+        for part, text in (("rc", "1" if a == red else "0"), ("seconds", "40"),
+                           ("logs", "INSTALL_CHECK rows 6\n"), ("detail", "version %s, schema hash 7, vendor cpu; "
+                                                                "column device=cpu; 6 rows predicted (40s)" % VERSION)):
+            path = run / part / (a + ".log" if part == "logs" else a)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if not (part == "detail" and a == red):
+                path.write_text(text + "\n")
+        lines.append("- %s: %s" % (a, "red: rc 1: INSTALL_CHECK error: toolchain missing: cargo (logs/%s.log)" % a
+                                   if a == red else "green"))
+    put(run / "SUMMARY.md", "# install checks\n\nlanguages: 9\nresult: x\n\n" + "\n".join(lines) + "\n")
+    put(run / "artifacts.sha256", artifacts + "\n")
+    put(run / "commit", commit + "\n")
+    return dest
+
+
+def test_build_linux_writes_the_install_rows_of_the_frozen_commit_and_its_wheels(tmp_path, monkeypatch):
+    """THE INSTALL ROWS (release_installs): the release build's install checks become one row per language at the
+    frozen commit, keyed by the wheels they installed; the publish gate refuses (1) a missing row by name, (2) a red
+    row, (3) a row of another commit, (4) rows of other wheels; build-linux FAILS (5) on a red language, by name, with
+    the job summary's reason, writing nothing, (6) on install checks of other wheels than the release's, (7) when
+    the job left none and (8) on install checks the box ran at another commit."""
+    r, _calls = _freezing(tmp_path, monkeypatch, [0])
+    r.state["commit"] = COMMIT
+    sums = put(r.dist("linux") / "SHA256SUMS", "%s  mojolearn_core-%s.whl\n" % ("a" * 64, VERSION))
+    digest = RC.sha256(sums)
+    assert r.linux_artifacts() == digest
+    line = r.release_installs("cpc1-1", _install_run(tmp_path / "green", digest))
+    assert "every language's install check green" in line
+    latest = RC.ROOT / "docs/tests/latest"
+    head, rows = RC.VT.read_table(latest, RC.VT.INSTALL_TABLE)
+    assert head["sha"] == COMMIT and sorted(n for _, n in rows) == sorted(RC.CT.FORMS_ADAPTERS)
+    assert rows[("install", "go")]["detail"].startswith("version %s, schema hash 7" % VERSION)
+    assert rows[("install", "go")]["ran_sha"] == COMMIT and rows[("install", "go")]["job"] == "cpc1-1"
+    assert RC.VT.install_gate(RC.ROOT, COMMIT, digest) == []
+    keep = dict(rows)
+    rows.pop(("install", "julia"))                                                                        # (1)
+    RC.VT.write_table(latest, rows, RC.VT.INSTALL_TABLE, sha=COMMIT, column="install")
+    assert RC.VT.install_gate(RC.ROOT, COMMIT, digest) == ["install julia: no verdict in the install table"]
+    rows = {**keep, ("install", "r"): dict(keep[("install", "r")], verdict="failed")}                     # (2)
+    RC.VT.write_table(latest, rows, RC.VT.INSTALL_TABLE, sha=COMMIT, column="install")
+    assert RC.VT.install_gate(RC.ROOT, COMMIT, digest) == ["install r: failed"]
+    RC.VT.write_table(latest, keep, RC.VT.INSTALL_TABLE, sha=COMMIT, column="install")
+    other = RC.VT.install_gate(RC.ROOT, "e" * 40, digest)                                                 # (3)
+    assert len(other) == len(RC.CT.FORMS_ADAPTERS) and all("not the release's eeeeeeeeee" in p for p in other)
+    wheels = RC.VT.install_gate(RC.ROOT, COMMIT, "f" * 64)                                                # (4)
+    assert len(wheels) == len(RC.CT.FORMS_ADAPTERS) and all("not the release's ffffffffffff" in p for p in wheels)
+    assert RC.VT.install_gate(RC.ROOT, COMMIT, "")[0].startswith("install: the release's artifacts are not named")
+    (latest / RC.VT.INSTALL_TABLE).unlink()                                                               # (5)
+    with pytest.raises(RC.Failed, match=r"install checks of cpc1-1 .*install rust: rc 1 \| - rust: red: rc 1: "
+                                        r"INSTALL_CHECK error: toolchain missing: cargo"):
+        r.release_installs("cpc1-1", _install_run(tmp_path / "red", digest, red="rust"))
+    assert not (latest / RC.VT.INSTALL_TABLE).exists()
+    with pytest.raises(RC.Failed, match="installed other wheels"):                                        # (6)
+        r.release_installs("cpc1-1", _install_run(tmp_path / "other", "f" * 64))
+    with pytest.raises(RC.Failed, match="left no install checks"):                                        # (7)
+        r.release_installs("cpc1-1", tmp_path / "none")
+    with pytest.raises(RC.Failed, match=r"ran at eeeeeeeeeeee, not the checkout's %s" % COMMIT[:12]):     # (8)
+        r.release_installs("cpc1-1", _install_run(tmp_path / "commit", digest, commit="e" * 40))
+    assert not (latest / RC.VT.INSTALL_TABLE).exists()
+
+
+def test_the_release_build_runs_the_install_checks_once_over_its_packed_wheels():
+    """The release's Linux build (CAPI_VERIFY=full) runs tools/ops/install_checks.sh once, after the wheels are packed,
+    audited and smoked green, into install-checks/, pinned in the persisted bundle; a measurement build does not."""
+    job = (RC.ROOT / "tools" / "ops" / "capi_release_build_job.sh").read_text()
+    assert 'MOJOLEARN_RESULTS_DIR="$RES/install-checks" INSTALL_DIST="$RES/dist"' in job
+    assert job.count("bash tools/ops/install_checks.sh") == 1
+    assert '"${CAPI_VERIFY:-quick}" = full ] && echo 1 || echo 0' in job
+    assert "'install-checks/rc/*'" in job and "'install-checks/artifacts.sha256'" in job
+    script = (RC.ROOT / "tools" / "ops" / "install_checks.sh").read_text()
+    for lang in RC.CT.FORMS_ADAPTERS:
+        assert "unit_%s() {" % lang in script, lang
+    for program in ("python_capi/install_check/install_check.py", "go/install_check/main.go",
+                    "rust/install_check/main.rs", "cpp/install_check/install_check.cpp",
+                    "julia/install_check/install_check.jl", "r/install_check/install_check.R",
+                    "matlab/install_check/install_check.m", "lean/install_check/Main.lean",
+                    "src/mojo_api/install_check/install_check.mojo"):
+        assert (RC.ROOT / program).is_file() and program.split("/install_check/")[0] in script, program
+
+
+def test_a_deliberate_mistake_check_that_writes_no_rows_fails_the_freeze_by_name(tmp_path, monkeypatch):
+    r, calls = _freezing(tmp_path, monkeypatch, [0], sabotage_rows=False)
+    with pytest.raises(RC.Failed, match="deliberate-mistake rows of cccccccccccc after the check .*sabotage go: no "
+                                        "verdict in the forms table"):
+        r.release_sabotage(COMMIT, r.dir / "logs")
 
 
 @pytest.mark.parametrize("kw,named", [(dict(replay="red"), "adapter c: failed"),
