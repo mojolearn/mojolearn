@@ -9416,6 +9416,18 @@ def _set_bag_batched(slot: _SlotPtr, handles: List[Int64], name: String) raises:
                 + " features with " + String(Int(tw[4])) + " classes and " + String(Int(tw[3])) + " outputs; its "
                 + "member reads " + String(features) + " features with " + String(classes) + " classes and "
                 + String(outputs) + " outputs")
+        # the metadata words (ensemble/forest_member_run.mojo `_scalars`: [.., n_meta, meta...]; the RF layout's
+        # meta is [trees, outputs, fit notices], ensemble/mojolearn_rf_run.mojo:483): the same count, and every word
+        # equal to the forest's but the tree count (the rebuilt forest's, set below) and the fit-notice mask (a note
+        # about how the forest itself was fitted, which the rebuilt forest keeps: no model word)
+        var t_meta = Int(tw[5])
+        if t_meta != Int(scalars[5]) or ts.rows * ts.cols != 6 + t_meta:
+            raise Error("ValueError: " + name + ".estimators_[" + String(u) + "] holds " + String(t_meta)
+                + " model metadata words; its member's forest holds " + String(Int(scalars[5])))
+        for k in range(1, t_meta):  # small-loop(one tree's metadata words, at most XF_META_MAX)
+            if k != 2 and tw[6 + k] != scalars[6 + k]:
+                raise Error("ValueError: " + name + ".estimators_[" + String(u) + "]'s model metadata word " + String(k)
+                    + " is " + String(tw[6 + k]) + "; its member's forest holds " + String(scalars[6 + k]))
         nodes += Int(tw[2])
         if imp_all:
             try:
