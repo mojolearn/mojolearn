@@ -894,18 +894,9 @@ class Release:
             raise Failed("%s run %s did not pass (%s)" % (workflow, run_id, log.with_suffix(".watch.log")))
         return run_id
 
-    def byte_lm_receipt(self):
-        # Hold the frozen release for cross-machine evidence. A retry reads the same records.
-        receipt = self.rel / "byte-lm.json"
-        if git("rev-parse", "HEAD") != self.commit:
-            raise Owed("check byte-LM evidence on the frozen checkout")
-        rc = run([PY, "tools/ops/evidence.py", "gate", "--records", self.rel / "records",
-                  "--manifest", self.state["manifest_sha256"], "--receipt", receipt],
-                 self.rel / "logs" / "byte-lm-gate.log", check=False)
-        if rc:
-            raise Owed("byte-LM evidence is missing, stale or invalid. See verification/EVIDENCE.md "
-                       "and %s/logs/byte-lm-gate.log" % self.rel)
-        return receipt
+    # (byte_lm_receipt, the byte-LM evidence gate's receipt uploaded with the candidate, went 2026-12-15: the 128-step
+    # byte LM is the release check tests/native/release_byte_lm_check.mojo, a native check of the release tier, so
+    # VT.release_gate below requires it passed for the frozen commit with every other native check)
 
     def step_publish(self):
         target = self.args.publish
@@ -933,7 +924,7 @@ class Release:
         # its checkout's commit (the candidate tag's) before any upload, so a dispatch of that workflow by hand cannot
         # publish bytes whose release run did not pass (it checked only that the wheels were the candidate's)
         run(["gh", "release", "upload", self.candidate_tag, "--repo", REPO, "--clobber",
-             str(self.byte_lm_receipt()), str(ROOT / LATEST_DIR / "verdicts.tsv")], self.rel / "logs" / "publish-verdicts-upload.log")
+             str(ROOT / LATEST_DIR / "verdicts.tsv")], self.rel / "logs" / "publish-verdicts-upload.log")
         # TESTPYPI BEFORE PYPI (audit cicd-eval, 2026-12-10; restores v0.9.0's testpypi-rehearsal, which ran inside
         # `--publish pypi` before the first real upload: "everything that can be checked before the real publish is
         # checked before it", Andrew 2026-11-06). The same bytes (manifest) go to TestPyPI first, once: a TestPyPI
@@ -976,12 +967,8 @@ class Release:
         # the release run's logs and verdict table (docs/tests/latest/, written after the freeze: AGENTS.md "Test
         # results in the repository: the latest release run only"), committed with the evidence
         git("add", "-A", LATEST_DIR)
-        # Record exactly the admitted document, even if another run has since changed the working copy.
-        byte_path = Path("verification/records/byte_lm/latest/record.json")
-        approved = json.loads((self.rel / "byte-lm.json").read_text())["record"]
-        if json.loads((ROOT / byte_path).read_text()) != approved:
-            raise Failed("byte-LM record changed after admission")
-        git("add", "--sparse", str(byte_path))
+        # (the byte-LM record's re-check went 2026-12-15 with verification/records/byte_lm: its run is the release
+        # check release_byte_lm_check, a row of docs/tests/latest/ added above)
         git("commit", "-q", "-m", "Release evidence for %s" % self.version)
         git("push", "-q", "origin", "HEAD")
         git("tag", "v" + self.version, self.commit)

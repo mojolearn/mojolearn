@@ -345,7 +345,6 @@ def _publish_ready(tmp_path, monkeypatch, publish):
     r.ledger = lambda: (True, [])
     monkeypatch.setattr(RC.VT, "release_gate", lambda repo, sha, columns, install=False: (True, []))
     # (lane w22-tools: the verdict table's upload to the candidate, a gh call, recorded instead of run)
-    r.byte_lm_receipt = lambda: tmp_path / "byte-lm.json"
     r.uploads = []
     monkeypatch.setattr(RC, "run", lambda cmd, *a, **kw: r.uploads.append(cmd) or 0)
     return r
@@ -360,7 +359,8 @@ def test_the_gated_verdict_table_goes_with_the_candidate_before_any_publish(tmp_
     r.step_publish()
     up = [c for c in r.uploads if c[:3] == ["gh", "release", "upload"]]
     assert len(up) == 1 and up[0][3] == r.candidate_tag and up[0][-1].endswith("docs/tests/latest/verdicts.tsv")
-    assert up[0][-2].endswith("byte-lm.json")
+    # (the byte-LM receipt is no longer uploaded, 2026-12-15: the byte LM is the release check release_byte_lm_check)
+    assert not any(str(x).endswith("byte-lm.json") for x in up[0])
     assert order == [("dispatch", 1)]
 
 
