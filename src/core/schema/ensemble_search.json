@@ -181,26 +181,30 @@
           "op": "PREDICT",
           "inputs": ["X:F32[n,d]"],
           "output": "F32[n]",
-          "note": "best_estimator_'s predict (ensemble/ensemble_member.mojo `_forward_best`); a classifier search fitted on labels answers labels (the record's classes)."
+          "member_dtype": true,
+          "note": "best_estimator_'s predict (ensemble/ensemble_member.mojo `_forward_best`); a classifier search fitted on labels answers labels (the record's classes). 2026-12-15: its RESULT is in best_estimator_'s dtype (the first strict verify read 'has dtype 3, its case states 0' on the four searches over a classifier, dtype 2 over LDA); a dst caller gets F32 by the core's one conversion: member_dtype, as on the four forwarded answers of each search."
         },
         {
           "name": "predict_proba",
           "op": "PREDICT_PROBA",
           "answer_kind": "probability_parts",
           "inputs": ["X:F32[n,d]"],
-          "output": "F64[n,c]"
+          "output": "F64[n,c]",
+          "member_dtype": true
         },
         {
           "name": "decision_function",
           "op": "DECISION",
           "inputs": ["X:F32[n,d]"],
-          "output": "F64[n,c]"
+          "output": "F64[n,c]",
+          "member_dtype": true
         },
         {
           "name": "transform",
           "op": "TRANSFORM",
           "inputs": ["X:F32[n,d]"],
           "output": "F32[n,k]",
+          "member_dtype": true,
           "note": "best_estimator_'s transform: ensemble/ensemble_member.mojo `_operate` forwards it for a search (RESULT SHARED NEEDS 2)."
         },
         {
@@ -408,10 +412,10 @@
             }
           ]
         },
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
-        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "member_dtype": true},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "member_dtype": true},
         {
           "name": "score",
           "op": "SCORE",
@@ -643,10 +647,10 @@
             }
           ]
         },
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
-        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "member_dtype": true},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "member_dtype": true},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F64", "score": "member"}
       ],
       "attributes": [
@@ -887,10 +891,10 @@
             }
           ]
         },
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
-        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "member_dtype": true},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "member_dtype": true},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "member_dtype": true},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F64", "score": "member"}
       ],
       "attributes": [

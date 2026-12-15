@@ -799,6 +799,13 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # attribute's form for "each read answers its dtype" (one form, not a new one); the typed templates
                # (plan.method_plan "output_dtype_from_block") then return an any-dtype array
                "output_dtype_from_block",
+               # (2026-12-15) the method's ONE rows "output" is a member's own answer passed on (a search's
+               # best_estimator_, a pipeline's last step, RFE's and TransformedTargetRegressor's estimator, a stack's
+               # final estimator, a union's or multi-output's members side by side, a parallel copy's): its RESULT is in
+               # that member's dtype, a dst caller gets the declared dtype by the core's one conversion (THE CALLER'S
+               # OUTPUT DTYPE). Manifest only: a typed adapter keeps the declared dtype (its dst); the verify states no
+               # dtype for its RESULT (tools/ops/conformance_cases.py `method_call_expects`)
+               "member_dtype",
                # an input's Python argument name(s) ({"X": ["ID", "TIME"]}, {"y": "durations"}): the signature check reads
                # them as data, the manifest lets an adapter take the keyword (audit-p3-n-surv G-2)
                "input_names",
@@ -2946,6 +2953,9 @@ def check_method(e, m, where):
         # lane core-asks (AC-1): a real rows output only (the "outputs" form says "dtype": "entry" itself)
         problem(w, "output_dtype_from_block takes true, on a method whose one floating rows \"output\" is answered in "
                    "the model's own dtype (an \"outputs\" entry says \"dtype\": \"entry\")")
+    if "member_dtype" in m and (m["member_dtype"] is not True or not isinstance(m.get("output"), str)
+                                or not OUTPUT_RE.match(m["output"]) or not OUTPUT_RE.match(m["output"]).group(2)):
+        problem(w, "member_dtype takes true, on a method whose one rows \"output\" is a member's own answer passed on")
     if "size_square" in m and (m["size_square"] is not True or m.get("query") is None):
         problem(w, "size_square takes true, on a query method (its dst is d x d, d its op's OUTPUTS width)")
     if not isinstance(m.get("inputs"), list):
@@ -7389,6 +7399,8 @@ def manifest_method(m):
                 # (2026-12-15) a single-output fit's answer squeezed to (n,), a fit of several outputs' (n, outputs):
                 # the verify's reading of the answer's rank (tools/ops/gen_verify_table.py `_calls_expects`)
                 "squeeze_single_output",
+                # (2026-12-15) a member's own answer passed on, in its dtype (the method key above)
+                "member_dtype",
                 # (2026-12-15) the field form: the answer is X's leading axes plus one field's extents, not the
                 # declared rows x cols (tools/ops/conformance_cases.py `method_call_expects`)
                 "x_field_axes",

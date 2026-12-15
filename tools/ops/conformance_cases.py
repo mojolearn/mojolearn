@@ -2104,15 +2104,6 @@ def method_call_expects(e, m, call, labels=None):
     _params, _required, specs = _method_specs(m)
     dims = _bind(specs, call.get("arrays"))
     expects, undecided, numeric = _method_expects(m, call, dims, labels, estimator_nonfinite(e, m))
-    if (m.get("output") or {}).get("form") == "rows" and answers_members(e):
-        # (w315: a composite's one rows answer is its member's: GridSearchCV / RFE predict answers the best
-        # estimator's labels in their own dtype, MultiOutputRegressor / StackingRegressor / TransformedTargetRegressor
-        # the regressor's float32, FeatureUnion its transformers' (ensemble_search.json predict's note: "a classifier
-        # search fitted on labels answers labels"); the schema's one dtype is no statement about it. 20 verify tests
-        # (of the first 400 WRONG lines) read WRONG "has dtype N" at the first strict verify. Its shape, finiteness
-        # and properties stay judged)
-        expects = [x if set(x) - {"of"} else dict(x, answered=True)
-                   for x in ({k: v for k, v in x.items() if k != "dtype"} for x in expects)]
     if (m.get("output") or {}).get("form") == "rows" and any(m.get(k) for k in X_TERMS):
         # (w315: an answer laid out in X's terms, its leading axes then one field's extents (x_field_axes: the
         # spherical transforms answer (n, nlat, nlon), rank 3 or 4, where "F32[n,c]" says rank 2), X's shape
@@ -2125,14 +2116,6 @@ def method_call_expects(e, m, call, labels=None):
 #: the method marks of an answer laid out in X's terms (core/member_schema_types.mojo METHOD_X_FIELD*, capi
 #: `_x_answer_result`)
 X_TERMS = ("x_field_axes", "x_lead_rows", "x_any_rank", "x_vector_row", "x_vector_column")
-
-
-def answers_members(e):
-    """Whether manifest estimator `e` is a COMPOSITE whose answer is a member's: a param read as an estimator or a list
-    of estimators (manifest param "reading" "estimator" / "estimator_list": a search's estimator, a pipeline's steps,
-    a stack's estimators)."""
-    return any(isinstance(p, dict) and p.get("reading") in ("estimator", "estimator_list")
-               for p in (e or {}).get("params") or [])
 
 
 def _construct_list(construct):
@@ -2694,9 +2677,13 @@ def _method_expects(m, call, dims, labels=None, nonfinite=False):
     elif form == "rows":
         x = {"of": ""}
         role = output.get("role")
-        if output.get("dtype") in DTYPES and role != "class_codes" and not output.get("dtype_from_block"):
+        if (output.get("dtype") in DTYPES and role != "class_codes" and not output.get("dtype_from_block")
+                and not m.get("member_dtype")):
             # (class codes come back as the caller's labels, in the labels' dtype: no dtype then; an output in a loaded
-            # model's own dtype, "dtype_from_block", has none the schema fixes)
+            # model's own dtype, "dtype_from_block", has none the schema fixes; nor a member's own answer passed on,
+            # "member_dtype": a search's, a pipeline's, a stack's, RFE's (2026-12-15: the first strict verify read
+            # "has dtype N" on 20 such answers; a composite that computes its own answer, a vote, a bagging average,
+            # a boost, keeps its declared dtype judged)
             x["dtype"] = output["dtype"]
         shape = _expected_shape(output.get("shape"), dims)
         if shape is not None and -1 not in shape:
@@ -3738,8 +3725,6 @@ def _method_candidates(world, e, m, found):
             continue
         labels = state.fixture["y_codes"] if state.codes and state.fixture else None
         call["expect"], undecided, numeric = method_call_expects(e, m, call, labels)
-        if _is_wrapper(e):
-            call["expect"] = _without_dtype(call["expect"])
         if call.get("on") == "$self":
             call.pop("on")
         raw = dict(base, calls=calls + [call], column="gpu" if (world.e_records.get(e["name"]) or {}).get(
@@ -3774,23 +3759,9 @@ WRAPPER_PARAMS = ("estimator", "estimators", "base_estimator", "steps", "transfo
                   "classifier", "final_estimator", "model")
 
 
-def _is_wrapper(e):
-    """Does estimator `e` hold other models (a search, a pipeline, a union, a stack, a multi-output or target
-    wrapper)? Its answers' dtype is its inner model's (w313: GridSearchCV.predict, Pipeline.predict, FeatureUnion's
-    transform answered float32 or float64 as the inner model does, against the schema's one dtype, 13 cases)."""
-    return any(isinstance(p, dict) and (_takes_state(p) or p.get("name") in WRAPPER_PARAMS)
-               for p in e.get("params") or [])
-
-
-def _without_dtype(expects):
-    """The expectations with no dtype (an output answered at least by name)."""
-    out = []
-    for x in expects:
-        x = {k: v for k, v in x.items() if k != "dtype"}
-        if len(x) == 1:
-            x["answered"] = True
-        out.append(x)
-    return out
+# (2026-12-15: `_is_wrapper` / `_without_dtype`, which dropped every dtype of every answer of any class holding another
+# model, are gone: a member's own answer passed on is marked "member_dtype" in the schema and `_method_expects` states
+# no dtype for it, while a vote's, a bagging average's or a boost's own answer keeps its declared dtype judged)
 
 
 def _verify_call_at_defaults(vc, m):
@@ -3851,8 +3822,6 @@ def _method_from_member(world, e, m, found):
             carried = []  # (an earlier call on the state passed a setting, or is of no method this reading knows)
             break
     expects, undecided, numeric = method_call_expects(e, m, call)
-    if _is_wrapper(e):
-        expects = _without_dtype(expects)
     call["expect"] = expects + copy.deepcopy(carried)
     raw = {"calls": calls, "column": "any",
            "fixture": "default settings of %s.%s: the inputs of %s up to the call, the state made with its required "
