@@ -244,8 +244,8 @@ def test_the_r_record_names_each_archive_with_its_sha256_and_refuses_another_ver
 def test_the_lean4_package_is_the_committed_lean_tree_with_the_licence_and_refuses_what_is_not_the_release(
         tmp_path, monkeypatch):
     """The Lean 4 package's own repository (native_archive.py lean4; docs/release/LEAN4.md): the COMMITTED files of lean/
-    at the commit (an untracked file is not taken), without the forms test and the install-check program, with LICENSE
-    and NOTICE at its top; refused: a package version other than the release's, a lake-manifest.json with
+    at the commit (an untracked file is not taken), without the forms test and the install-check program, with LICENSE,
+    NOTICE and CITATION.cff at its top; refused: a package version other than the release's, a lake-manifest.json with
     dependencies, an output directory that is not empty."""
     import subprocess
     repo, out = tmp_path / "repo", tmp_path / "out"
@@ -264,6 +264,7 @@ def test_the_lean4_package_is_the_committed_lean_tree_with_the_licence_and_refus
         path.write_text(text)
     (repo / "LICENSE").write_text("Apache License\n")
     (repo / "NOTICE").write_text("Mojolearn\n")
+    (repo / "CITATION.cff").write_text("cff-version: 1.2.0\n")
     repo.joinpath("elsewhere.txt").write_text("not the package's\n")
     git("init", "-q")
     git("add", "-A")
@@ -272,7 +273,7 @@ def test_the_lean4_package_is_the_committed_lean_tree_with_the_licence_and_refus
     monkeypatch.setattr(NA, "ROOT", repo)
     assert NA.main(["lean4", "--commit", "HEAD", "--version", "9.9.9", "--out", str(out)]) == 0
     written = sorted(str(p.relative_to(out)) for p in out.rglob("*") if p.is_file())
-    assert written == sorted(list(NA.LEAN4_REQUIRED) + ["LICENSE", "NOTICE"])
+    assert written == sorted(list(NA.LEAN4_REQUIRED) + ["LICENSE", "NOTICE", "CITATION.cff"])
     assert (out / "LICENSE").read_text() == "Apache License\n"
     for argv, words in ((["--version", "9.9.8", "--out", str(tmp_path / "o2")], "of version 9.9.9, not 9.9.8"),
                         (["--version", "9.9.9", "--out", str(out)], "not a new or empty directory")):

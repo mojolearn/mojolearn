@@ -3,36 +3,86 @@
 Mojolearn's estimators, functions and constants from Lean 4, over the same compiled core every other Mojolearn
 language uses (`libmojolearn_core`). In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
+This package is an interface for calling Mojolearn from Lean 4. It is not a formal verification of Mojolearn: nothing
+about Mojolearn's numerical results is proved by calling it from Lean 4.
+
 The package is a thin layer: it loads the core library, lays your arguments out, calls the core and hands back what the
-core answers. Defaults, checks, error messages, labels and saved files are the core's, so a Lean program gets the same
-answers, refusals and model files as Python, R, Julia or C.
+core answers. Defaults, checks, error messages, labels and saved files are the core's, so a Lean 4 program gets the
+same answers, refusals and model files as Python, R, Julia or C.
 
 ## Install
 
-You need Lean 4 (Lake) **v4.29.1** (pinned in `lean-toolchain`; it is the version this package is built and tested
-with), a C compiler, and a built Mojolearn C library (`libmojolearn_core`, see `src/capi/README.md`). The package uses
-`Int64` and `FloatArray` as plain machine values across the foreign-function boundary, `@[extern]` functions with
-borrowed (`@&`) arguments, and Lake's custom `target` with `moreLinkObjs` (the replacement of the deprecated
-`extern_lib`); we believe it builds from v4.25 on, but only v4.29.1 is tested.
+You need Lean 4 **v4.29.1**, the version this package is built and tested with (its `lean-toolchain`; set your
+project's `lean-toolchain` to `leanprover/lean4:v4.29.1`), a C compiler (`cc`), and the Mojolearn library, which is
+installed apart from the package.
 
-Add it to your Lake package from a Mojolearn checkout:
+### 1. The Mojolearn library
+
+One of:
+
+| how | command |
+|---|---|
+| Homebrew | `brew install mojolearn/tap/mojolearn` |
+| the release's native archive in `/opt/mojolearn` | `sudo mkdir -p /opt/mojolearn && sudo tar -xzf mojolearn-<version>-<platform>.tar.gz -C /opt/mojolearn --strip-components=1` |
+| the same archive in a directory of your own (no root) | unpack it anywhere and set `MOJOLEARN_LIB_DIR=<that directory>/lib` when you build |
+
+The archives are files of each GitHub release (<https://github.com/mojolearn/mojolearn/releases>). They are built for
+macOS on Apple silicon (the CPU library and the Metal GPU library) and Linux on x86-64 (the CPU library; the NVIDIA and
+AMD GPU libraries are the `mojolearn-nvidia-...` and `mojolearn-amd-...` archives, unpacked over the core archive into
+the same directory). Other platforms (Windows, Linux on Arm, Intel macOS) have no Mojolearn library.
+
+### 2. The package
+
+In your `lakefile.lean`:
 
 ```lean
-require mojolearn from "<checkout>/lean"
+require mojolearn from git "https://github.com/mojolearn/mojolearn-lean4" @ "v<version>"
 ```
 
-Then `lake build`. Nothing links against the core at
-build time: the library is opened when your program first calls Mojolearn, from these environment variables:
+or in a `lakefile.toml`:
+
+```toml
+[[require]]
+name = "mojolearn"
+git = "https://github.com/mojolearn/mojolearn-lean4"
+rev = "v<version>"
+```
+
+`<version>` is the Mojolearn release (the library's version: the package checks that the two agree when the library
+loads). The same package is also in the Mojolearn repository itself, a much larger download:
+`require mojolearn from git "https://github.com/mojolearn/mojolearn" @ "v<version>" / "lean"`.
+
+On Linux, add to your own package (Lake gives a program its own package's link arguments, not a dependency's):
+
+```lean
+package «my-package» where
+  moreLinkArgs := #["-ldl", "-lpthread"]
+```
+
+Then `lake update mojolearn` and `lake build`.
+
+### Where the library is found
+
+When your program is built, the package looks for the library in this order and compiles the directory it found into
+the program: `MOJOLEARN_LIB_DIR`; the Homebrew formula (`$HOMEBREW_PREFIX/opt/mojolearn/lib`, else
+`/opt/homebrew/opt/mojolearn/lib` on macOS and `/home/linuxbrew/.linuxbrew/opt/mojolearn/lib` on Linux);
+`/opt/mojolearn/lib`. When none holds the library the build stops and says how to install it. The program then runs
+with no variable and no library path; nothing is downloaded at build time. Building the Lean 4 modules alone (`lake build`
+of the package itself) needs no library.
+
+The library is opened when your program first calls Mojolearn. These variables, all optional, change what is opened
+when the program runs:
 
 | variable | meaning |
 |---|---|
-| `MOJOLEARN_LIB_DIR` | the directory holding `libmojolearn_core` |
-| `MOJOLEARN_RUNTIME_LIB_DIR` | the directory of the Mojo runtime libraries (`libKGENCompilerRTShared`, `libAsyncRTMojoBindings`) |
-| `MOJOLEARN_LIB_NAME` | another column or mode: `mojolearn_core_<target>_identical` or `_fast` (default `mojolearn_core`, the CPU) |
+| `MOJOLEARN_LIB_DIR` | another directory holding `libmojolearn_core` (it comes before the directory found at build time) |
+| `MOJOLEARN_RUNTIME_LIB_DIR` | the directory of the Mojo runtime libraries (`libKGENCompilerRTShared`, `libAsyncRTMojoBindings`) when they are not beside the library |
+| `MOJOLEARN_LIB_NAME` | another column or mode: `mojolearn_core_<target>_identical` or `_fast` |
 
-The library is checked when it loads: its C interface version and its schema must be the ones the package was built
-for, or every call answers an error saying so. Call `Mojolearn.load` first to load it at once and also check it against
-the generated files' schema.
+With no `MOJOLEARN_LIB_NAME`, the `identical` GPU library whose device is present is opened when it is installed, else
+the CPU library. The library is checked when it loads: its C interface version and its schema must be the ones the
+package was built for, or every call answers an error saying so. Call `Mojolearn.load` first to load it at once and
+also check it against the generated files' schema.
 
 ## Example
 
@@ -51,7 +101,7 @@ def main : IO Unit := do
 
 ## Naming
 
-| Python | Lean |
+| Python | Lean 4 |
 |---|---|
 | class `Ridge` | structure `Mojolearn.Ridge`, made with `Ridge.new` |
 | parameter `fit_intercept=False` | field `fitIntercept := false` of `Ridge.Params` |
@@ -61,9 +111,9 @@ def main : IO Unit := do
 | module `models.config` | namespace `Mojolearn.Models.Config` |
 | constant `mojolearn.astro.GM_EARTH` | `Mojolearn.Astro.GM_EARTH` |
 
-Names take Lean's lowerCamelCase (leading and trailing underscores kept); types and namespaces UpperCamelCase;
-constants keep their Python names. A Lean keyword is written in guillemets (`«from»`). A module whose namespace would
-meet another name takes the suffix `Module` (`mojolearn.runtime` is `Mojolearn.RuntimeModule`). The few names Lean
+Names take Lean 4's lowerCamelCase (leading and trailing underscores kept); types and namespaces UpperCamelCase;
+constants keep their Python names. A Lean 4 keyword is written in guillemets (`«from»`). A module whose namespace would
+meet another name takes the suffix `Module` (`mojolearn.runtime` is `Mojolearn.RuntimeModule`). The few names Lean 4
 cannot give are listed, with the reason, at the top of `Mojolearn/Generated.lean`.
 
 ## Values and arrays
@@ -90,9 +140,9 @@ cannot give are listed, with the reason, at the top of `Mojolearn/Generated.lean
   refuses them with an error. The table is borrowed for the call; the library copies what a fitted model keeps.
 - A nested value (a param grid, a list of dicts) is a `Value.list` / `Value.map`; an array inside one given to a
   constructor goes to the core with it.
-- A function's `out=` is not an argument: a Lean array is a value, so the function returns its output.
+- A function's `out=` is not an argument: a Lean 4 array is a value, so the function returns its output.
 - `Mojolearn.digest v` takes any value (`Value.record "Class" fields` for an object) and answers its digest.
-- Where Python answers a tuple, a list, a dict or a sparse matrix, Lean answers `Value.tuple` / `Value.list` (items in
+- Where Python answers a tuple, a list, a dict or a sparse matrix, Lean 4 answers `Value.tuple` / `Value.list` (items in
   their Python types: `fit_loop_` is `(.int epochs, .float ms)`), a `Value.fields` by key (a dict of models such as
   `fitters_` keyed by `causes_`: each key as text, `"1"`), or a sparse `NDArray.csr`; a function output Python cuts into
   a list of arrays is a `Value.list` of them.
@@ -102,7 +152,7 @@ cannot give are listed, with the reason, at the top of `Mojolearn/Generated.lean
 - A function argument Python also takes as a record (`read_smiles`' result) has a `<name>Parts` argument: the record's
   arrays by name.
 - A Mamba or Transformer state's float32 pieces (`h`, `conv_window`) are copied once into an array the model keeps and
-  the core updates in place (a Lean value may be shared, so yours is never written); read them back as attributes.
+  the core updates in place (a Lean 4 value may be shared, so yours is never written); read them back as attributes.
 - A date-time parameter reads back as an `NDArray` of `datetimeNs`.
 
 ## Neural networks, sessions and tokenizers
@@ -134,7 +184,7 @@ meanwhile. Byte-level models take their text as `NDArray.ofUTF8 "..."`, and a ba
 - A refusal is an `IO` error whose text is the core's, beginning with Python's exception class
   (`ValueError: ...`). Warnings are written to standard error as `mojolearn: UserWarning: ...` (with Python's class:
   `DataConversionWarning`, `DeprecationWarning`, ... ), including a fit's and a loaded model file's.
-- A model is freed when its Lean value is dropped. Models may be used from several tasks; one model is used by one task
+- A model is freed when its Lean 4 value is dropped. Models may be used from several tasks; one model is used by one task
   at a time.
 - `Mojolearn.Estimator.make "Ridge" #[("alpha", 0.5)]` and `model.call "predict" X` reach any estimator by name.
 
@@ -148,7 +198,7 @@ covers.
 ## Tests
 
 The adapter's test is its forms test over a stub library (what it sends to and reads from the core, no estimator
-math), from the repository's top directory:
+math). It is run in the Mojolearn repository (<https://github.com/mojolearn/mojolearn>), from its top directory:
 
 ```
 bash tools/ops/adapter_forms.sh lean

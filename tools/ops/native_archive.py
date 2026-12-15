@@ -355,8 +355,9 @@ LEAN4_LEFT_OUT = ("StubForms.lean", "StubFormsTyped.lean", "install_check/")
 LEAN4_REQUIRED = ("lakefile.lean", "lean-toolchain", "lake-manifest.json", "README.md", "Mojolearn.lean",
                   "c/mojolearn_lean.c", "c/mojolearn_core.h", "c/mojolearn_lean_words.h",
                   "Mojolearn/Generated/Constants.lean")
-#: the repository's licence files, at the top of the package's repository (GitHub reads the licence from LICENSE)
-LEAN4_LICENCES = ("LICENSE", "NOTICE")
+#: the repository's licence files and citation file, at the top of the package's repository (GitHub reads the licence
+#: from LICENSE; the README's citation names CITATION.cff "at the top of the repository")
+LEAN4_LICENCES = ("LICENSE", "NOTICE", "CITATION.cff")
 
 
 def lean4_files(commit, version):
