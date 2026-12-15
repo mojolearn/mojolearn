@@ -21,6 +21,16 @@ def validate_forest_export_destinations(offsets: Int, columns: Int,
             raise Error("invalid fitted forest export destination pointer")
 
 
+def forest_export_counts_address(dst: List[Int]) raises -> Int:
+    """XF_EXPORT_INTO's optional sixth destination (each node's training row count, int32 per node), 0 when the
+    caller gave none (every caller before the node counts were kept). Once per export."""
+    if len(dst) < 6 or dst[5] == 0:
+        return 0
+    if dst[5] < 0 or dst[5] % 4 != 0:
+        raise Error("invalid fitted forest export destination pointer")
+    return dst[5]
+
+
 def copy_forest_export_leaves(values: List[Float32], address: Int,
                               offset: Int) raises:
     """One contiguous tree leaf-vector copy; no Float64/Python scalar detour."""

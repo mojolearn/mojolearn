@@ -62,7 +62,7 @@ from ensemble.host.rf_oracle import (
 )
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from ensemble.forest_export_run import ForestExportRegistry
-from ensemble.forest_export_binding_impl import validate_forest_export_destinations
+from ensemble.forest_export_binding_impl import validate_forest_export_destinations, forest_export_counts_address
 from ensemble.forest_fit_request import XF_CAP_SESSION
 from ensemble.forest_entry import ForestImage, forest_entry_dispatch, forest_entry_publish
 from ensemble.forest_entry_table import FOREST_TABLE_RF
@@ -401,6 +401,7 @@ def _rf_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outp
     var registry = RF_HOST_EXPORTS.get_or_create_ptr()
     registry[].validate(id, trees, nodes, outputs)
     validate_forest_export_destinations(dst[0], dst[1], dst[2], dst[3], dst[4])
+    var kp = forest_export_counts_address(dst)
     var op = i32_ptr(dst[0])
     var cp = i32_ptr(dst[1])
     var tp = f32_ptr(dst[2])
@@ -411,7 +412,7 @@ def _rf_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outp
     var failed = False
     var words = String("")
     try:
-        rf_host_export_into(entry.model, op, cp, tp, lp, dst[4])
+        rf_host_export_into(entry.model, op, cp, tp, lp, dst[4], kp)
     except problem:
         failed = True
         words = String(problem)

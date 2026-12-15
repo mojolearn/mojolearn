@@ -177,7 +177,7 @@ comptime WeightedClsObj = ClassificationObjectiveFunction[
 comptime RegObj = RegressionObjectiveFunction[DT, RLT, RegressionBin]
 comptime WeightedRegObj = RegressionObjectiveFunction[DT, RLT, WeightedRegressionBin]
 from ensemble.forest_export_run import ForestExportRegistry
-from ensemble.forest_export_binding_impl import validate_forest_export_destinations
+from ensemble.forest_export_binding_impl import validate_forest_export_destinations, forest_export_counts_address
 from ensemble.mojolearn_rf_impl import rf_export_trees_into, rf_flatten_trees
 
 
@@ -449,10 +449,11 @@ def _retain_rf_handle(var trees: RFExportTrees, notices: Int) raises -> Int:
 
 
 def _rf_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outputs: Int) raises:
-    """XF_EXPORT_INTO: the kept fit into the caller's five arrays."""
+    """XF_EXPORT_INTO: the kept fit into the caller's five arrays (and, given a sixth, each node's count)."""
     var registry = RF_EXPORTS.get_or_create_ptr()
     registry[].validate(id, trees, nodes, outputs)
     validate_forest_export_destinations(dst[0], dst[1], dst[2], dst[3], dst[4])
+    var kp = forest_export_counts_address(dst)
     var op = _i32_ptr(dst[0])
     var cp = _i32_ptr(dst[1])
     var tp = _f32_ptr(dst[2])
@@ -463,7 +464,7 @@ def _rf_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outp
     var failed = False
     var words = String("")
     try:
-        rf_export_trees_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs)
+        rf_export_trees_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp)
     except problem:
         failed = True
         words = String(problem)

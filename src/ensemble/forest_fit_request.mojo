@@ -30,9 +30,14 @@ published in `core/forest_entry_table.mojo`; descriptor shape of
                       (core/fit_loop_clock.mojo; the estimator's `fit_loop_`).
   XF_EXPORT_SIZES     addrs [handle, out (Int, 4 + XF_META_MAX)]: writes
                       [trees, nodes, outputs, n_meta, meta...].
-  XF_EXPORT_INTO      addrs [handle, offsets, colid, quesval, left, leaves];
-                      ints [trees, nodes, outputs]: the model into the
-                      caller's five arrays (int32/float32).
+  XF_EXPORT_INTO      addrs [handle, offsets, colid, quesval, left, leaves]
+                      and optionally a seventh, counts; ints [trees,
+                      nodes, outputs]: the model into the caller's five
+                      arrays (int32/float32) and, when given, each node's
+                      training row count into `counts` (int32 per node:
+                      the fitted tree's `InstanceCount`, copied from the
+                      kept fit as the other arrays are; no pass over the
+                      data).
   XF_EXPORT_VERIFY    addrs [handle, offsets, colid, quesval, left, leaves]:
                       the diagnostic lists of the same fit, cast to the
                       arrays' dtypes, against the arrays' bytes; returns 0

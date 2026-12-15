@@ -2,7 +2,7 @@
 """Typed loops of the RF host binding, moved word for word from
 bindings/_mojolearn_rf_host.mojo. The shell unpacks the Python arguments and
 calls these; the session structs are re-exported there under the same names."""
-from std.memory import ArcPointer
+from std.memory import ArcPointer, unsafe_memcpy
 from ensemble.forest_export_binding_impl import copy_forest_export_leaves
 from ensemble.host.rf_oracle import RfHostForest, RfHostParams, n_sampled_rows_host
 
@@ -211,8 +211,10 @@ def rf_host_export_into(
     tp: MutPointer[Float32, MutUntrackedOrigin],
     lp: MutPointer[Int32, MutUntrackedOrigin],
     leaves_addr: Int,
+    counts_addr: Int = 0,
 ) raises:
-    """The retained forest into the caller's five validated arrays."""
+    """The retained forest into the caller's five validated arrays; `counts_addr` (nonzero: int32 per node) each
+    node's training row count, the fit's kept `counts` copied once (no pass over the data)."""
     for t in range(len(model.offsets)):
         op[t] = model.offsets[t]
     for i in range(model.n_nodes()):
@@ -220,3 +222,8 @@ def rf_host_export_into(
         tp[i] = model.quesval[i]
         lp[i] = model.left_child[i]
     copy_forest_export_leaves(model.leaves, leaves_addr, 0)
+    if counts_addr != 0:
+        if len(model.counts) != model.n_nodes():
+            raise Error("fitted RF node counts differ from export dimensions")
+        unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr),
+                      src=model.counts.unsafe_ptr(), count=model.n_nodes())

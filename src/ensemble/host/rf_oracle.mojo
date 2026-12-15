@@ -2158,9 +2158,9 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False](
             forest.colid.append(tr.colid[node])
             forest.quesval.append(tr.quesval[node])
             forest.left_child.append(tr.left_child[node])
+            forest.counts.append(tr.counts[node])  # every fit (THE NODE COUNTS, `_rf_host_tree`)
             if retain_importance:
                 forest.metrics.append(tr.metrics[node])
-                forest.counts.append(tr.counts[node])
         for v in range(len(tr.leaves)):
             forest.leaves.append(tr.leaves[v])
         forest.offsets.append(Int32(len(forest.colid)))
@@ -2543,6 +2543,7 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
                     _dequantize(label_sum, label_scale) / weight.cast[DType.float32]()
                 )
 
-    if not retain_importance:
-        t_count.clear()
+    # THE NODE COUNTS (2026-12-15): every fit keeps them (the export's optional sixth array, the forest member's
+    # FM_BLOCK_NODE_COUNTS, TreeExplainer's path-dependent covers); was cleared here unless the importances asked
+    # for them. They are the split search's own counts (one Int32 a node, already written above): no extra pass.
     return _RfHostTree(t_colid^, t_quesval^, t_left^, vleaf^, t_metric^, t_count^)
