@@ -276,6 +276,18 @@
   "Session.optimizer_state_dict": "has no parameter groups",
   "AdamW.set_exp_avg": "an optimizer with parameter groups gives its state through state_dict()",
   "CSP.inverse_transform": "X must be 2D with X[1]=4",
-  "SPoC.inverse_transform": "X must be 2D with X[1]=4"
+  "SPoC.inverse_transform": "X must be 2D with X[1]=4",
+  "SGD.leave": "leave() without join()",
+  "Adam.leave": "leave() without join()",
+  "AdamW.leave": "leave() without join()",
+  "RMSprop.leave": "leave() without join()",
+  "Adagrad.leave": "leave() without join()",
+  "Lion.leave": "leave() without join()",
+  "Adafactor.leave": "leave() without join()",
+  "LAMB.leave": "leave() without join()",
+  "Adamax.leave": "leave() without join()",
+  "NAdam.leave": "leave() without join()",
+  "DistributedProgram.leave": "leave() without join()",
+  "Pipeline.inverse_transform": "member has no inverse_transform"
  }
 }
