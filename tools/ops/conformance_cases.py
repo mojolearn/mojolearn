@@ -3277,6 +3277,9 @@ def _method_call(world, state, m, calls, given=None):
         p = params.get(name)
         if name in inputs and p is None:
             continue  # (a required input array: below, a listed example's or the fixture's)
+        if (m.get("name"), name) in TENSOR_TUPLE_PARAMS and name not in examples:
+            raise _NoCase("case word", "%s's required %s is a tuple of several tensor ids, which the member case form "
+                                       "has no word for" % (op, name))
         if name in examples and "tensor" in examples[name]:
             # (2026-12-15: a listed example of a session op's tensor operand, {"tensor": a case array}: the tensor is
             # made first on the same session of that array and passed by its handle, as the op's form needs it,
@@ -3498,7 +3501,15 @@ MADE_BY_METHOD = {("*", "optimizer"): ("optimizer", "optimizer", "int"),
                   ("lm_alive", "rows"): ("lm_rows", "rows", "int"),
                   # (Sequential.apply_gradients takes one value per parameter in params_ order, what loss_and_grads
                   # answers: "apply_gradients takes a vector of 21 gradient values")
-                  ("apply_gradients", "grads"): ("loss_and_grads", "grads", "array")}
+                  ("apply_gradients", "grads"): ("loss_and_grads", "grads", "array"),
+                  # (the fifth replay: a custom op's id is what Session.custom_op answers; its forward and backward are
+                  # Programs Session.capture makes, so no case states it: "2 is not a custom operation")
+                  ("custom", "op"): ("custom_op", "op", "int")}
+#: a session op's operand that is a tuple of several tensor ids (core/schema/nn_session.json mesh_block: "the
+#: (features, src, dst) id triple"), which the member case form has no word for (a `from` names one answer; the C
+#: runner would need a list of several): the op has no case (`_method_call`). The fifth replay's synthesized list of
+#: floats was refused "mesh_block: grid2mesh must be a (features, src, dst) triple"
+TENSOR_TUPLE_PARAMS = {("mesh_block", "grid2mesh"), ("mesh_block", "mesh"), ("mesh_block", "mesh2grid")}
 
 
 def _made_by_method(state, m, name):
