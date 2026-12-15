@@ -120,6 +120,37 @@ def test_the_ledger_fails_on_a_document_changed_after_the_admission(tmp_path):
     assert not ok and any("not the bytes it admitted" in r for r in reasons)
 
 
+def test_a_wrong_answer_every_column_shares_is_not_admitted(tmp_path):
+    # 2026-12-14 (Andrew: "imagine every vendor returning exactly the same incorrect answer"): every column gives one
+    # digest per lane, and one lane's answer is WRONG on all of them: the digests agree, the release is not admitted
+    docs = {c: evidence(c) for c in ("cpu", "hip")}
+    for c in docs:
+        docs[c]["cells"][0]["answer"] = "WRONG"
+        docs[c]["cells"][0]["answer_text"] = "its answer 'score'[0] is 0.5, its case states 0.94860813704496788"
+        docs[c]["cells"][1]["answer"] = "CORRECT"
+    reports, admit = admitted(tmp_path, docs)
+    doc = json.loads(admit.read_text())
+    assert doc["exit"] == 1 and doc["verdict"] == "NOT ADMITTED" and not doc["disagree"]
+    assert sorted((w["lane"], w["column"]) for w in doc["wrong"]) == [("estimator:KMeans", "cpu"),
+                                                                     ("estimator:KMeans", "hip")]
+    assert doc["columns"]["cpu"]["answers"] == {"WRONG": 1, "CORRECT": 1}
+    ok, reasons = CC.ready(CC.ledger(VERSION, reports, admit, required=("cpu", "hip")))
+    assert not ok
+
+
+def test_an_unjudged_answer_of_a_lane_that_ran_is_not_admitted(tmp_path):
+    # 2026-12-15: a lane that gave its digest with its stated expectations left unjudged is no pass
+    # (core/verify_documents.mojo `answer_counted`); a lane not on a column is not judged there and is no failure
+    docs = {c: evidence(c) for c in ("cpu", "hip")}
+    for c in docs:
+        docs[c]["cells"][0]["answer"] = "UNJUDGED"
+        docs[c]["cells"][1]["answer"] = "CORRECT"
+    reports, admit = admitted(tmp_path, docs)
+    doc = json.loads(admit.read_text())
+    assert doc["exit"] == 1 and len(doc["wrong"]) == 2
+    assert all("not judged" in w["text"] for w in doc["wrong"])
+
+
 def test_the_ledger_fails_when_columns_disagree(tmp_path):
     docs = {c: evidence(c) for c in ("cpu", "hip")}
     docs["hip"]["cells"][1]["digest"] = "f" * 64

@@ -425,7 +425,8 @@ def test_an_update_records_only_the_rows_really_run_and_keeps_every_other(tmp_pa
     table = _table(tmp_path)
     keys = _keyset()
     run = _run(tmp_path / "cpuchk-new", {"c": "green (40s; cases all)"},
-               {"tl": 0}, "capi_smoke: verify 4 lanes: 4 matched, 0 differ, 0 owed, 0 refused, 0 not on this column\n")
+               {"tl": 0}, "capi_smoke: verify 4 lanes: 4 matched, 0 differ, 0 owed, 0 refused, 0 not on this column\n"
+               + ANSWERS)
     (run / "native/results/ta.txt").write_text("check: ta\nreused: " + OLD + " 2026-12-01\nrc: 0\n--- first error ---\n")
     n, total = VT.update(table, keys, run, SHA, "cpuchk-new", "linear")
     _, rows = VT.read_table(table)
@@ -449,7 +450,7 @@ def test_an_update_records_only_the_rows_really_run_and_keeps_every_other(tmp_pa
     assert (table / "logs/native/tl.txt").is_file() and (table / "logs/native/ta.txt").is_file()
     # an owed lane is RECORD OWED (a round never reds on it), a differing lane a failure
     run2 = _run(tmp_path / "cpuchk-n2", {"c": "green (40s; cases all)"}, {},
-                "capi_smoke: verify 4 lanes: 3 matched, 0 differ, 1 owed, 0 refused, 0 not on this column\n")
+                "capi_smoke: verify 4 lanes: 3 matched, 0 differ, 1 owed, 0 refused, 0 not on this column\n" + ANSWERS)
     VT.update(table, keys, run2, SHA, "cpuchk-n2", "all")
     _, rows = VT.read_table(table)
     assert rows[("verify", "cpu/cluster")]["verdict"] == "owed" and rows[("verify", "cpu/linear")]["verdict"] == "owed"
@@ -457,12 +458,40 @@ def test_an_update_records_only_the_rows_really_run_and_keeps_every_other(tmp_pa
     assert not (table / "logs/verify/cpu.cpuchk-new.log").exists() and (table / "logs/verify/cpu.cpuchk-n2.log").is_file()
 
 
+#: 2026-12-14: the C runner's answers lines (src/capi/tests/smoke_verify.h): every lane's outputs against its case's
+#: stated expectations, judged in the same fit as its digest
+ANSWERS = "capi_smoke: verify answers: 1 correct, 0 wrong, 3 state no expectation (digest only), 0 not judged\n"
+WRONG_ANSWERS = "capi_smoke: verify answers: 0 correct, 1 wrong, 3 state no expectation (digest only), 0 not judged\n"
+
+
+def test_a_wrong_answer_fails_the_verify_row_whatever_its_digests(tmp_path):
+    """2026-12-14 (Andrew: "imagine every vendor returning exactly the same incorrect answer"): every lane MATCHES its
+    reference, and one lane's answer is WRONG against its case's stated expectation: the row fails (never owed); a run
+    whose C runner printed no answers line judged none, and fails too."""
+    keys = _keyset()
+    matched = "capi_smoke: verify 4 lanes: 4 matched, 0 differ, 0 owed, 0 refused, 0 not on this column\n"
+
+    def verdict(tag, text):
+        table = _table(tmp_path / tag)
+        VT.update(table, keys, _run(tmp_path / tag / "run", {"c": "green (40s; cases all)"}, {}, text), SHA, tag,
+                  "linear")
+        _, rows = VT.read_table(table)
+        return rows[("verify", "cpu/linear")]
+
+    assert verdict("a", matched + ANSWERS)["verdict"] == "passed"
+    row = verdict("b", matched + WRONG_ANSWERS)
+    assert row["verdict"] == "failed" and "answers 0 correct, 1 wrong" in row["detail"]
+    row = verdict("c", matched)
+    assert row["verdict"] == "failed" and "no answers line" in row["detail"]
+
+
 def test_the_units_form_of_the_c_runners_verify_line_records_its_units(tmp_path):
     """Box job cpc1-0011: the main tier names its units, and the C runner then prints the units line, not the whole-run
     line. Lanes with no reference, and lanes the runner itself calls RECORD OWED, are owed; two digests or a refusal,
     or a differ the runner did not call RECORD OWED (the strict release verify), is a failure."""
     keys = _keyset()
-    line = "capi_smoke: verify units cluster,linear: exit 1, {m} matched, {d} differ, {o} owed, {r} refused, {u} unstable\n"
+    line = ("capi_smoke: verify units cluster,linear: exit 1, {m} matched, {d} differ, {o} owed, {r} refused, {u} unstable\n"
+            "capi_smoke: verify units cluster,linear answers: 1 correct, 0 wrong\n")
     owed_word = "capi_smoke: verify RECORD OWED: 2 lanes of units cluster,linear DIFFER from a stale reference (not a pass)\n"
 
     def verdicts(tag, text):
@@ -480,6 +509,10 @@ def test_the_units_form_of_the_c_runners_verify_line_records_its_units(tmp_path)
     assert verdicts("e", line.format(m=4, d=0, o=0, r=0, u=1))[0] == {"failed"}
     assert verdicts("f", line.format(m=4, d=0, o=0, r=1, u=0))[0] == {"failed"}
     assert verdicts("g", line.format(m=0, d=0, o=0, r=0, u=0))[0] == {"failed"}
+    # 2026-12-14: a wrong answer fails the units' rows in every tier (never RECORD OWED)
+    wrong = line.replace("1 correct, 0 wrong", "0 correct, 1 wrong")
+    assert verdicts("h", wrong.format(m=4, d=0, o=0, r=0, u=0))[0] == {"failed"}
+    assert verdicts("i", wrong.format(m=4, d=2, o=0, r=0, u=0) + owed_word)[0] == {"failed"}
 
 
 def test_the_verify_smoke_passes_only_when_verify_answered_refused_nothing_and_the_tamper_check_ran(tmp_path):
@@ -488,8 +521,12 @@ def test_the_verify_smoke_passes_only_when_verify_answered_refused_nothing_and_t
     call RECORD OWED, a missing tamper line or a failed check of the verify part (smoke_verify.h) do. No unit's
     verify row is written by a main job."""
     keys, _ = _smoke_keyset()
-    line = "capi_smoke: verify units {unit}: exit 5, {m} matched, {d} differ, {o} owed, {r} refused, {u} unstable\n"
-    tamper = "capi_smoke: verify tamper MinMaxScaler outcome owed (untampered owed)\n"
+    line = ("capi_smoke: verify units {unit}: exit 5, {m} matched, {d} differ, {o} owed, {r} refused, {u} unstable\n"
+            "capi_smoke: verify units {unit} answers: 1 correct, 0 wrong\n")
+    # (2026-12-14: and the answer tamper's line: a moved expectation answered wrong, the digest unchanged)
+    tamper = ("capi_smoke: verify tamper MinMaxScaler outcome owed (untampered owed)\n"
+              "capi_smoke: verify tamper answer metrics.r2_score: untampered correct, expectation moved wrong, digest "
+              "unchanged (ValueError: mojolearn core verify: metrics.r2_score: its answer 'score'[0] is 0.9486)\n")
     owed_word = "capi_smoke: verify RECORD OWED: 1 lanes of units linear DIFFER from a stale reference (not a pass)\n"
     fail = ("capi_smoke: FAIL src/capi/tests/smoke_verify.h:321: MinMaxScaler's lane with its X[0] one ULP away gave "
             "the untampered digest\n")
@@ -505,7 +542,7 @@ def test_the_verify_smoke_passes_only_when_verify_answered_refused_nothing_and_t
     row = smoke("a", line.format(unit="linear", m=0, d=0, o=3, r=0, u=0) + tamper)
     assert row["verdict"] == "passed" and row["key"] == "K-smoke" and row["ran_sha"] == SHA
     assert row["detail"] == ("unit linear: 3 lanes: 0 matched, 0 differ, 3 owed, 0 refused, 0 unstable; tamper owed "
-                             "(untampered owed)")
+                             "(untampered owed); answers 1 correct, 0 wrong; answer tamper caught on 1 lanes")
     assert row["log"] == "logs/verify/smoke.a.log"
     assert smoke("b", line.format(unit="linear", m=2, d=1, o=0, r=0, u=0) + owed_word + tamper)["verdict"] == "passed"
     assert smoke("c", line.format(unit="linear", m=2, d=1, o=0, r=0, u=0) + tamper)["verdict"] == "failed"
@@ -519,6 +556,13 @@ def test_the_verify_smoke_passes_only_when_verify_answered_refused_nothing_and_t
     assert smoke("i", "capi_smoke: verify scope none: no lane run (the tamper check below still runs)\n" + tamper,
                  units="none") is None
     assert smoke("j", line.format(unit="cluster", m=3, d=0, o=0, r=0, u=0) + tamper, units="cluster") is None
+    # 2026-12-14: a wrong answer, or an answer tamper that did not catch its moved expectation, fails the smoke
+    wrong = line.replace("1 correct, 0 wrong", "0 correct, 1 wrong")
+    assert smoke("k", wrong.format(unit="linear", m=3, d=0, o=0, r=0, u=0) + tamper)["verdict"] == "failed"
+    missed = tamper.replace("expectation moved wrong", "expectation moved correct")
+    assert smoke("l", line.format(unit="linear", m=3, d=0, o=0, r=0, u=0) + missed)["verdict"] == "failed"
+    moved_bits = tamper.replace("digest unchanged", "digest MOVED")
+    assert smoke("m", line.format(unit="linear", m=3, d=0, o=0, r=0, u=0) + moved_bits)["verdict"] == "failed"
 
 
 def test_a_passed_run_of_fewer_cases_with_its_own_file_unchanged_is_a_failure(tmp_path):

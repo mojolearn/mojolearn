@@ -2760,6 +2760,12 @@ int64_t mojolearn_result_digest(int64_t result, const char *name, char *buf, int
  * little-endian word + 1) and reports the lane DIFFERS unless its digest misses the change (compared with the reference,
  * or, while it is OWED, with this run's untampered digest).
  *
+ * THE ANSWER: in the same fit, a lane's outputs are judged against the expectations its conformance case
+ * states (values within a tolerance, a dtype, a text, extents, a refusal's words), beside its digest:
+ * MOJOLEARN_VERIFY_ANSWER_*. A WRONG answer fails the lane whatever its digest outcome.
+ * MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER moves each lane's first expectation instead of an input, so every lane
+ * that states one reports WRONG while its digest still matches.
+ *
  * THREADS: the verify makes, fits and frees its own states and calls functions; hold the process-wide adapter lock for
  * mojolearn_verify_run (as for any call of a kind without MOJOLEARN_GIL_FREE). Inside, the lanes of GIL_FREE kinds run
  * over the host's cores and every other lane on the calling thread; on a GPU column the core's device lock serializes the
@@ -2775,6 +2781,11 @@ int64_t mojolearn_result_digest(int64_t result, const char *name, char *buf, int
 #define MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN 4
 /* two runs of the lane on this column gave two digests (a selected run's repeats: the verify_lanes function) */
 #define MOJOLEARN_VERIFY_OUTCOME_UNSTABLE 5
+#define MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER 4
+#define MOJOLEARN_VERIFY_ANSWER_NONE 0      /* the lane states no expectation: digest only */
+#define MOJOLEARN_VERIFY_ANSWER_CORRECT 1   /* every expectation it states holds */
+#define MOJOLEARN_VERIFY_ANSWER_WRONG 2     /* an expectation does not hold: a FAIL, its words in "answer_text" */
+#define MOJOLEARN_VERIFY_ANSWER_UNJUDGED 3  /* not judged by this run (a tamper, a refusal, not on this column) */
 
 /* The number of lanes (estimator lanes 0 .. e - 1 first, then function lanes). */
 int64_t mojolearn_verify_count(void);
@@ -2787,7 +2798,8 @@ int64_t mojolearn_verify_name(int64_t lane, char *buf, int64_t cap, int64_t *len
 /* The lane named `name` into *lane; an unknown name is refused in words (return 1). name, lane may NOT be NULL. */
 int64_t mojolearn_verify_find(const char *name, int64_t *lane);
 
-/* RUN THE VERIFY: lane `lane` (MOJOLEARN_VERIFY_ALL: every lane) with `flags` 0 or MOJOLEARN_VERIFY_FLAG_TAMPER. The
+/* RUN THE VERIFY: lane `lane` (MOJOLEARN_VERIFY_ALL: every lane) with `flags` 0, MOJOLEARN_VERIFY_FLAG_TAMPER or
+ * MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER. The
  * report into *result, a RESULT handle (free it with mojolearn_result_free), ONE ROW PER LANE RUN, in lane order:
  *   "lane"      TEXT   the lane's name
  *   "kind"      int64  MOJOLEARN_VERIFY_KIND_*
@@ -2797,6 +2809,9 @@ int64_t mojolearn_verify_find(const char *name, int64_t *lane);
  *   "digest"    TEXT   the digest the lane got ("" none)
  *   "expected"  TEXT   the reference ("" OWED; under a tamper with no reference, this run's untampered digest)
  *   "text"      TEXT   the refusal's or the note's words ("" none)
+ *   "ns"        int64  the lane's wall time in nanoseconds
+ *   "answer"    int64  MOJOLEARN_VERIFY_ANSWER_*: the same fit's outputs against the lane's stated expectations
+ *   "answer_text" TEXT the first expectation that does not hold ("" none)
  * A lane's own refusal is its row (return 0); the run is refused (return 1) for a fast library, a verify table of another
  * schema than the library's, a lane outside 0 .. count - 1 or another flag. result may NOT be NULL. */
 int64_t mojolearn_verify_run(int64_t lane, int64_t flags, int64_t *result);

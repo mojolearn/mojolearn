@@ -25,13 +25,13 @@ from core.verify_ask import verify_ask_at, verify_put_packed, verify_no_row, ver
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
 comptime VERIFY_NNSCVI_LANE_COUNT = 5
 #: the rows' layout (core/verify_lane_decode.mojo VERIFY_LANE_LAYOUT: first in every row)
-comptime VERIFY_NNSCVI_LANE_LAYOUT = 251368559
+comptime VERIFY_NNSCVI_LANE_LAYOUT = 1116952977
 comptime _P0: StaticString = "s8:n_hiddens8:n_latents10:max_epochss10:batch_sizes12:random_states10:train_sizes14:early_stoppings18:n_epochs_kl_warmups15:gene_likelihoods14:use_layer_norms14:use_batch_norms19:latent_distributions21:use_observed_lib_sizes8:dir_paths24:{verify_dir}/cover2-scvis9:overwrites9:SCVI.loadh144:00000000000000000000803f0000803f0000000000000000000000000000803f00000000000000400000803f0000803f0000803f0000004000000000000000000000803f000000400000404000004040000080400000804000004040000040400000404000008040000040400000a0400000804000008040000080400000a0400000404000004040000080400000a040"
-comptime _R0: StaticString = "i251368559;s4:SCVIi0;s0:i0;i1;i0;i7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i51;i1;."
-comptime _R1: StaticString = "i251368559;s20:identity.neural-scvii0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i3;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i7;t66;i8;i1;x3fe8000000000000i7;t80;i8;i2;i1;i7;t98;i8;i0;i2;i51;i1;."
-comptime _R2: StaticString = "i251368559;s29:identity.neural-scvi.nb_layeri0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i7;t120;i8;i3;s2:nbi7;t139;i8;i3;s4:bothi7;t157;i8;i3;s4:nonei51;i1;."
-comptime _R3: StaticString = "i251368559;s23:identity.neural-scvi.lni0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i7;t175;i8;i3;s2:lni7;t198;i8;i2;i0;i51;i1;."
-comptime _R4: StaticString = "i251368559;s25:identity.cover2.scvi.loadi0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i22;s4:savei2;t223;i3;i3;t234;i2;t262;i3;i2;i1;.i22;s0:i17;t274;i2;t223;i3;i3;t234;.i22;s25:get_latent_representationi9;i1;i7;s1:Xi0;i2;i12;i3;i1;i1;t286;i8;i1;.i23;i2;."
+comptime _R0: StaticString = "i1116952977;s4:SCVIi0;s0:i0;i1;i0;i7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i59;i1;."
+comptime _R1: StaticString = "i1116952977;s20:identity.neural-scvii0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i3;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i7;t66;i8;i1;x3fe8000000000000i7;t80;i8;i2;i1;i7;t98;i8;i0;i2;i59;i1;."
+comptime _R2: StaticString = "i1116952977;s29:identity.neural-scvi.nb_layeri0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i7;t120;i8;i3;s2:nbi7;t139;i8;i3;s4:bothi7;t157;i8;i3;s4:nonei59;i1;."
+comptime _R3: StaticString = "i1116952977;s23:identity.neural-scvi.lni0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i7;t175;i8;i3;s2:lni7;t198;i8;i2;i0;i59;i1;."
+comptime _R4: StaticString = "i1116952977;s25:identity.cover2.scvi.loadi0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i22;s4:savei2;t223;i3;i3;t234;i2;t262;i3;i2;i1;.i22;s0:i17;t274;i2;t223;i3;i3;t234;.i22;s25:get_latent_representationi9;i1;i7;s1:Xi0;i2;i12;i3;i1;i1;t286;i8;i1;.i23;i2;."
 
 
 def _rows_0(at: Int) raises -> PackedText:

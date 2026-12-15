@@ -111,18 +111,55 @@ the first run says.
 3. The whole verify on the CPU, read by refusal text: a refusal that names a C entry is a lane whose values or
    arrays this change hands over wrongly.
 
-## Expected values in the same fit (designed, not built)
+## Expected values in the same fit (built 2026-12-14, agent task w310; not yet compiled or run)
 
 The goal (Andrew, 2026-12-14): a verify lane also asserts its conformance case's expected values and refusal texts
-in the same single fit, so the C runner's value checks and verify's digest are one run.
+in the same single fit, so the C runner's value checks and verify's digest are one run. "Imagine every vendor
+returning exactly the same incorrect answer. Your identity verification could pass."
 
-What exists: `VerifyLane.expect_values` / `expect_atol` and `_expect_check` (`src/core/verify_run.mojo`) compare the
-first numeric field of a lane's digested call with stated values, for the hand-written lanes that state them.
+What is built (each lane's report row carries its digest outcome AND its answer):
 
-Why it is not built here: the lane tables are generated (`tools/ops/gen_verify_table.py`), and their rows carry a
-layout stamp. New lane fields need the generator run and every table written again, which these lanes could not do.
+- Data: `VerifyLane` expect_names / expect_forms / expect_counts / expect_values / expect_tolerances / expect_texts /
+  expect_dtypes / expect_ranks / expect_extents (`src/core/verify_types.mojo`; `expect_atol` deleted: the oracle is one
+  entry, name "", form VERIFY_EXPECT_LEADING). Written by `tools/ops/gen_verify_table.py` `expectation_lines` from the
+  chosen conformance case's `expect` list (one source: `src/capi/tests/conformance.cases`), and `oracle_lines` for the
+  verify_lanes.json oracles; refusal lanes keep `expect_refusal`.
+- Check: `src/core/verify_run.mojo` THE ANSWER (`_answer_check`), by the C runner's rule (function_smoke.c
+  `replay_case`) plus the case's `shape`, in the same fit: a function lane right after its one call, on the visible
+  scalars and the RESULT's fields read in place before the RESULT is freed; a multi-call lane on its digested call's
+  kept fields; a refusal lane on its refusal's words. It only reads: no digest changes.
+- Report: VerifyOutcome.answer / answer_text; `mojolearn_verify_run`'s RESULT fields `answer` (MOJOLEARN_VERIFY_ANSWER_*:
+  NONE, CORRECT, WRONG, UNJUDGED) and `answer_text`; the evidence document's cells and counts; the verdict WRONG ANSWER
+  (exit 1); the C program's verify part fails on a WRONG answer in every mode.
+- It can fail: MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER moves each lane's first expectation and no input (the C program's
+  `verify_tamper_answer` on a values lane, an oracle lane and a refusal lane: WRONG with the digest unchanged; the
+  core's `verify_tamper_test` runs it for its lanes).
+- The listing: `src/core/verify_expectations.tsv` (generated): per lane what it judges (values, structure, refusal) or
+  none (digest only: the work list of the default-settings cases), how many of its expectations come from an outside
+  source or the method's definition (independent), state structure only, or come from a source that states neither
+  (unknown), and, for an estimator lane, the member cases joined or why none is its call.
+- Estimator lanes (2026-12-15): a member case (an M record) that makes the lane's estimator with the lane's
+  construction, fits it on the lane's fixture with the lane's fit keywords and calls the lane's method on the same
+  inputs IS the lane's call: its expectations of that call are the lane's (`tools/ops/gen_verify_table.py`
+  `member_join`, the same single source), judged in `_call_digest` on the RESULT read in place, by the C member
+  runner's rule (`mc_expect`) for the checks the core carries (values with a tolerance, text, contains, dtype, shape
+  with -1 any, finite, range, rows_sum, in_set, answered; an expectation of "" is the call's one public field). An
+  expectation with a selection, an apply, a relation, rtol or abs stays the C runner's alone, counted in the listing.
+  A case that differs from the lane only in the data the lane generates (its fixture) is counted apart: its
+  expectation has to be re-derived for the fixture independently, never copied from this library's output. A
+  default-settings case (lane/w311-default-cases, lane "defaults") of the same estimator, construction and inputs
+  joins the same way with no further code. A lane whose digest is its fitted state (no call) judges no output.
+- A lane that ran to a digest with its stated expectations unjudged counts WRONG (`answer_counted`: the verdict, the
+  printed lines, the release admission); UNJUDGED stays for a tamper run, a lane not on this column and a refused lane.
+- The generators, in this order (the verify table reads the function schema the case file was written for:
+  `gen_verify_table` before `gen_function_schema` refuses "conformance.cases ... and capi/mojolearn_api.json are of
+  different schemas"): `gen_member_schema`, `gen_core_header`, `gen_function_schema`, `gen_verify_table`,
+  `gen_adapters`.
 
-### Function lanes (the `X` records, 563 functions)
+What stays as designed below and is not built: refusal entries of the E and X records beyond the lanes' own
+expect_refusal (a refused call beside the fit), and the member cases that are no lane's call (a multi-call program).
+
+### Function lanes (the `X` records, 563 functions) (built as below, with the names of the code above)
 
 A function lane already calls its function with the values and arrays of one conformance case (the first case of
 its column that is no refusal). The case's `expect` list is `{name, values, tolerance}` per output.
@@ -136,8 +173,9 @@ its column that is no refusal). The case's `expect` list is `{name, values, tole
   compare by the C runner's rule (`src/capi/tests/function_smoke.c`): the count must be equal; a NaN expectation
   matches any NaN; tolerance 0 means the same float64 bits; an infinite expectation must be equal; otherwise
   `|got - want| <= tolerance`. A text expectation (`contains`) searches the field's text with its NULs read as
-  newlines. A failure refuses the lane in words naming the output, the index, both values and the tolerance.
-- Tamper runs skip the check, as `_expect_check` does today.
+  newlines. A failure makes the lane's ANSWER WRONG (not REFUSED: its digest is still reported) in words naming the
+  output, the index, both values and the tolerance.
+- Tamper runs skip the check (answer UNJUDGED), as `_expect_check` did.
 - Cost: one pass over a few values per lane; no second call.
 
 ### Refusals (the `refusal`, `unknown_keyword` and `device` entries of `E` and `X` records)
@@ -161,11 +199,13 @@ compares, stored bits, shapes, absent outputs, relations between outputs, row su
 into verify means a Mojo interpreter of that record form in the core, reading `conformance.cases` rows compiled into
 the lane tables.
 
-- Order of work: (1) function lanes' `expect`; (2) refusals; (3) the member-case interpreter, one expectation kind
-  at a time, starting with `values` with tolerance and rtol (`mc_close`), which covers most records; each kind lands
-  with the count of records it covers and the count left to the C runner.
-- Until (3) is complete the C runner keeps the member cases; a record verify covers is removed from the C runner's
-  list in the same change, so nothing is checked twice.
+- Order of work: (1) function lanes' `expect` (built); (2) refusals; (3) the member cases that are an estimator lane's
+  call (built 2026-12-15, above: no interpreter, the case's expectations of the lane's one call); the rest of the
+  member-case program form stays the C runner's.
+- The C runner keeps every case, those verify also judges included: it is the "C to Mojo" test of the C functions
+  from a C compiler's ABI, it calls each function twice for the same bits, and it checks what verify does not carry
+  (selections, relations, rtol, the cases of no lane). A case checked by both is listed by the generator (the
+  function lanes whose source case states `expect`; the estimator lanes' `join` column).
 
 ### What decides completion
 

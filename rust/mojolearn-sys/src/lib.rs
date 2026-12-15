@@ -1364,6 +1364,12 @@ pub const MOJOLEARN_DLPACK_INFO_WORDS: i64 = 4;
 /// little-endian word + 1) and reports the lane DIFFERS unless its digest misses the change (compared with the reference,
 /// or, while it is OWED, with this run's untampered digest).
 ///
+/// THE ANSWER: in the same fit, a lane's outputs are judged against the expectations its conformance case
+/// states (values within a tolerance, a dtype, a text, extents, a refusal's words), beside its digest:
+/// MOJOLEARN_VERIFY_ANSWER_*. A WRONG answer fails the lane whatever its digest outcome.
+/// MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER moves each lane's first expectation instead of an input, so every lane
+/// that states one reports WRONG while its digest still matches.
+///
 /// THREADS: the verify makes, fits and frees its own states and calls functions; hold the process-wide adapter lock for
 /// mojolearn_verify_run (as for any call of a kind without MOJOLEARN_GIL_FREE). Inside, the lanes of GIL_FREE kinds run
 /// over the host's cores and every other lane on the calling thread; on a GPU column the core's device lock serializes the
@@ -1387,10 +1393,20 @@ pub const MOJOLEARN_VERIFY_OUTCOME_REFUSED: i64 = 3;
 pub const MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN: i64 = 4;
 /// two runs of the lane on this column gave two digests (a selected run's repeats: the verify_lanes function)
 pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
+/// `#define MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER` of the header.
+pub const MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER: i64 = 4;
+/// `#define MOJOLEARN_VERIFY_ANSWER_NONE` of the header.
+pub const MOJOLEARN_VERIFY_ANSWER_NONE: i64 = 0;
+/// the lane states no expectation: digest only
+pub const MOJOLEARN_VERIFY_ANSWER_CORRECT: i64 = 1;
+/// every expectation it states holds
+pub const MOJOLEARN_VERIFY_ANSWER_WRONG: i64 = 2;
+/// an expectation does not hold: a FAIL, its words in "answer_text"
+pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 444;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 29061333106913504;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 922563758947700941;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -7816,7 +7832,8 @@ extern "C" {
     pub fn mojolearn_verify_name(lane: i64, buf: *mut c_char, cap: i64, length: *mut i64, kind: *mut i64) -> i64;
     /// The lane named `name` into *lane; an unknown name is refused in words (return 1). name, lane may NOT be NULL.
     pub fn mojolearn_verify_find(name: *const c_char, lane: *mut i64) -> i64;
-    /// RUN THE VERIFY: lane `lane` (MOJOLEARN_VERIFY_ALL: every lane) with `flags` 0 or MOJOLEARN_VERIFY_FLAG_TAMPER. The
+    /// RUN THE VERIFY: lane `lane` (MOJOLEARN_VERIFY_ALL: every lane) with `flags` 0, MOJOLEARN_VERIFY_FLAG_TAMPER or
+    /// MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER. The
     /// report into *result, a RESULT handle (free it with mojolearn_result_free), ONE ROW PER LANE RUN, in lane order:
     /// "lane"      TEXT   the lane's name
     /// "kind"      int64  MOJOLEARN_VERIFY_KIND_*
@@ -7826,6 +7843,9 @@ extern "C" {
     /// "digest"    TEXT   the digest the lane got ("" none)
     /// "expected"  TEXT   the reference ("" OWED; under a tamper with no reference, this run's untampered digest)
     /// "text"      TEXT   the refusal's or the note's words ("" none)
+    /// "ns"        int64  the lane's wall time in nanoseconds
+    /// "answer"    int64  MOJOLEARN_VERIFY_ANSWER_*: the same fit's outputs against the lane's stated expectations
+    /// "answer_text" TEXT the first expectation that does not hold ("" none)
     /// A lane's own refusal is its row (return 0); the run is refused (return 1) for a fast library, a verify table of another
     /// schema than the library's, a lane outside 0 .. count - 1 or another flag. result may NOT be NULL.
     pub fn mojolearn_verify_run(lane: i64, flags: i64, result: *mut i64) -> i64;

@@ -1,0 +1,12 @@
+diff --git a/core/verify_run.mojo b/core/verify_run.mojo
+--- a/core/verify_run.mojo
++++ b/core/verify_run.mojo
+@@ -2188,7 +2188,7 @@ def _same_value(got: Float64, want: Float64, tol: Float64) -> Bool:
+     if isnan(want):
+         return isnan(got)
+     if tol == 0.0:
+-        return bitcast[DType.uint64](got) == bitcast[DType.uint64](want)
++        return got == want  # SABOTAGE faults-verify-answer-bits (2026-12-14): a tolerance-0 expectation compared by value, not by its float64 bits (-0.0 passes for 0.0)
+     if isinf(want):
+         return got == want
+     return abs(got - want) <= tol

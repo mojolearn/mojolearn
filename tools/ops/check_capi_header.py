@@ -364,7 +364,9 @@ MANIFEST_TABLES = {"value_kinds": "MOJOLEARN_VALUE_", "value_flags": "MOJOLEARN_
                    # ABI 12 (lane CORE-VERIFY): the manifest's verify words (tools/ops/gen_member_schema.py
                    # `manifest_verify`), which every generated adapter's verify() reads
                    "verify_kinds": "MOJOLEARN_VERIFY_KIND_", "verify_outcomes": "MOJOLEARN_VERIFY_OUTCOME_",
-                   "verify_flags": "MOJOLEARN_VERIFY_FLAG_"}
+                   "verify_flags": "MOJOLEARN_VERIFY_FLAG_",
+                   # 2026-12-14: a verify test's answer beside its outcome (core/verify_types.mojo VERIFY_ANSWER_*)
+                   "verify_answers": "MOJOLEARN_VERIFY_ANSWER_"}
 MANIFEST_SPELLINGS = {("value_kinds", "str"): "TEXT", ("value_kinds", "None"): "NONE",
                       ("value_kinds", "tuple"): "NUMBERS", ("value_kinds", "list"): "NUMBERS",
                       ("inputs", "sample_weight"): "WEIGHTS"}

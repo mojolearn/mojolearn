@@ -15510,10 +15510,11 @@ def verify_show_paths(lanes=_FD_F_verify_show_paths[0], *, out=_FD_F_verify_show
 from ._runtime import _verify_columns, _verify_lane  # noqa: E402
 
 _VERIFY_ALL = -1
-_VERIFY_REPORT = (('lane', 'text'), ('kind', 'int64'), ('outcome', 'int64'), ('digest', 'text'), ('expected', 'text'), ('text', 'text'))
+_VERIFY_REPORT = (('lane', 'text'), ('kind', 'int64'), ('outcome', 'int64'), ('digest', 'text'), ('expected', 'text'), ('text', 'text'), ('answer', 'int64'), ('answer_text', 'text'))
 _VERIFY_COVERAGE = (('name', 'text'), ('kind', 'int64'), ('lane', 'int64'), ('fixture', 'int64'), ('digest', 'int64'), ('reference', 'int64'), ('why', 'text'), ('covered', 'int64'), ('covered_by', 'text'))
 _VERIFY_OUTCOMES = {0: 'matched', 1: 'differs', 2: 'owed', 3: 'refused', 4: 'not_on_column', 5: 'unstable'}
 _VERIFY_KINDS = {0: 'estimator', 1: 'function'}
+_VERIFY_ANSWERS = {0: 'none', 1: 'correct', 2: 'wrong', 3: 'unjudged'}
 _VERIFY_TAMPER = 1
 
 
@@ -15528,6 +15529,8 @@ def _verify_rows(columns, fields, flags):
                 value = _VERIFY_OUTCOMES.get(int(value), int(value))
             elif name == "kind":
                 value = _VERIFY_KINDS.get(int(value), int(value))
+            elif name == "answer" and not flags:
+                value = _VERIFY_ANSWERS.get(int(value), int(value))
             elif kind == "int64":
                 value = bool(int(value)) if flags else int(value)
             else:
@@ -15555,13 +15558,17 @@ def verify(*, tamper=False, test=None):
     list of dict
         One row per lane: 'lane' (the estimator's class name or the function's path), 'kind' ('estimator' or
         'function'), 'outcome' ('matched', 'differs', 'owed', 'refused', 'not_on_column' or 'unstable'), 'digest' (the
-        digest got), 'expected' (the recorded reference) and 'text' (a refusal's words). Only 'matched' is
-        a pass: an 'owed' lane has no recorded reference yet, so it is not verified.
+        digest got), 'expected' (the recorded reference), 'text' (a refusal's words), 'answer' (the lane's
+        outputs against the expected answer its test states, in the same fit: 'correct', 'wrong', 'none' when
+        it states none, 'unjudged') and 'answer_text' (the first expectation that does not hold). A lane
+        passes when its outcome is 'matched' and its answer is 'correct' or 'none': an 'owed' lane has no
+        recorded reference yet, so it is not verified, and a 'wrong' answer fails whatever the digest says.
 
     Examples
     --------
     >>> import mojolearn
-    >>> not_verified = [r for r in mojolearn.verify() if r['outcome'] != 'matched']
+    >>> not_verified = [r for r in mojolearn.verify()
+    ...                 if r['outcome'] != 'matched' or r['answer'] not in ('correct', 'none')]
     """
     lane = _VERIFY_ALL if test is None else _verify_lane(test)
     return _verify_rows(_verify_columns(False, _VERIFY_TAMPER if tamper else 0, [n for n, _ in _VERIFY_REPORT],

@@ -22,6 +22,8 @@ structure VerifyRow where
   digest : String
   expected : String
   text : String
+  answer : Int64
+  answerText : String
   deriving Repr
 
 /-- One row of the coverage listing. -/
@@ -49,7 +51,9 @@ def verify (tamper : Bool := false) (test : Option String := none) : IO (Array V
   let digest := Runtime.columnTexts v "digest"
   let expected := Runtime.columnTexts v "expected"
   let text := Runtime.columnTexts v "text"
-  return (Array.range lane.size).map fun i => ({ lane := lane.getD i "", kind := verifyWord verifyKindWords (kind.getD i 0), outcome := verifyWord verifyOutcomeWords (outcome.getD i 0), digest := digest.getD i "", expected := expected.getD i "", text := text.getD i "" } : VerifyRow)
+  let answer := Runtime.columnInts v "answer"
+  let answerText := Runtime.columnTexts v "answer_text"
+  return (Array.range lane.size).map fun i => ({ lane := lane.getD i "", kind := verifyWord verifyKindWords (kind.getD i 0), outcome := verifyWord verifyOutcomeWords (outcome.getD i 0), digest := digest.getD i "", expected := expected.getD i "", text := text.getD i "", answer := answer.getD i 0, answerText := answerText.getD i "" } : VerifyRow)
 
 /-- Which estimators and functions the verify covers: whether each has a lane, a fixture, a digest and a recorded reference, and why it has no lane. -/
 def verifyCoverage : IO (Array CoverageRow) := do

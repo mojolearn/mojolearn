@@ -71,6 +71,12 @@ from core.verify_table import (
     VERIFY_TABLE_SCHEMA_HASH, VERIFY_LANE_COUNT, VERIFY_ESTIMATOR_LANES, verify_lane_expected,
 )
 from core.verify_profiles import outcome_word
+# 2026-12-14: a lane's answer beside its digest outcome, and the answer tamper's run (`verify_tamper_test`)
+from core.verify_profiles import answer_word
+from core.verify_types import (
+    VERIFY_ANSWER_NONE, VERIFY_ANSWER_CORRECT, VERIFY_ANSWER_WRONG, VERIFY_FLAG_TAMPER_ANSWER,
+    VERIFY_ANSWER_UNJUDGED,
+)
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_hash import SCHEMA_HASH  # generated; the table's word (split-verify W6)
@@ -235,6 +241,12 @@ struct _Counts(Copyable, Movable):
     var refused: Int
     var not_on_column: Int
     var unstable: Int
+    # 2026-12-14: THE ANSWER beside the digest (VERIFY_ANSWER_*): the lanes whose stated expectations hold, do not
+    # hold, that state none (digest only), and that this run did not judge
+    var correct: Int
+    var wrong: Int
+    var no_expectation: Int
+    var unjudged: Int
 
     def __init__(out self):
         self.matched = 0
@@ -243,6 +255,10 @@ struct _Counts(Copyable, Movable):
         self.refused = 0
         self.not_on_column = 0
         self.unstable = 0
+        self.correct = 0
+        self.wrong = 0
+        self.no_expectation = 0
+        self.unjudged = 0
 
     def add(mut self, outcome: Int):
         if outcome == VERIFY_OUTCOME_MATCHED:
@@ -258,12 +274,26 @@ struct _Counts(Copyable, Movable):
         else:
             self.unstable += 1
 
+    def add_answer(mut self, answer: Int):
+        if answer == VERIFY_ANSWER_CORRECT:
+            self.correct += 1
+        elif answer == VERIFY_ANSWER_WRONG:
+            self.wrong += 1
+        elif answer == VERIFY_ANSWER_NONE:
+            self.no_expectation += 1
+        else:
+            self.unjudged += 1
+
 
 def verdict_of(c: _Counts) -> Tuple[String, Int]:
-    """The run's verdict and exit code: a lane that DIFFERS or is UNSTABLE is a mismatch (1); a REFUSED lane could not
-    run (4); an OWED lane has no reference yet (5); else VERIFIED (0). NOT_ON_COLUMN lanes are no failure."""
+    """The run's verdict and exit code: a lane that DIFFERS or is UNSTABLE is a mismatch (1); a lane whose ANSWER is
+    WRONG (its outputs against its case's stated expectations, judged in the same fit) is a mismatch too, whatever its
+    digest says (1, "WRONG ANSWER"); a REFUSED lane could not run (4); an OWED lane has no reference yet (5); else
+    VERIFIED (0). NOT_ON_COLUMN lanes are no failure."""
     if c.differs + c.unstable > 0:
         return (String("MISMATCH"), EXIT_MISMATCH)
+    if c.wrong > 0:
+        return (String("WRONG ANSWER"), EXIT_MISMATCH)
     if c.refused > 0:
         return (String("CANNOT RUN"), EXIT_CANNOT_RUN)
     if c.owed > 0:
@@ -320,10 +350,24 @@ def run_selection_units(lanes_text: String, units_text: String, profile: String,
     return r^
 
 
+def answer_counted(o: VerifyOutcome, tamper: Bool) -> Int:
+    """The answer a lane's row counts as (2026-12-15): its own, except that an UNTAMPERED lane that ran to a digest
+    (MATCHED, DIFFERS, OWED, UNSTABLE) with its stated expectations UNJUDGED counts as WRONG: a check that did not run
+    is never a pass (the run makes such a lane WRONG already, core/verify_run.mojo `_outcome_run`; this keeps every
+    reader of a row to the same rule). UNJUDGED stays UNJUDGED for a tamper run (judged by its digest alone), a lane
+    not on this column and a refused lane (each is no pass by its outcome)."""
+    if o.answer != VERIFY_ANSWER_UNJUDGED or tamper:
+        return o.answer
+    if o.outcome == VERIFY_OUTCOME_NOT_ON_COLUMN or o.outcome == VERIFY_OUTCOME_REFUSED:
+        return o.answer
+    return VERIFY_ANSWER_WRONG
+
+
 def _counts_of(r: VerifyRun) -> _Counts:
     var c = _Counts()
     for i in range(len(r.outcomes)):  # small-loop(the run's lanes)
         c.add(r.outcomes[i].outcome)
+        c.add_answer(answer_counted(r.outcomes[i], r.tamper))
     return c^
 
 
@@ -335,6 +379,10 @@ def _counts_node(mut doc: JsonDoc, c: _Counts) -> Int:
     json_put(doc, node, String("refused"), json_add_int(doc, c.refused))
     json_put(doc, node, String("not_on_column"), json_add_int(doc, c.not_on_column))
     json_put(doc, node, String("unstable"), json_add_int(doc, c.unstable))
+    json_put(doc, node, String("answer_correct"), json_add_int(doc, c.correct))
+    json_put(doc, node, String("answer_wrong"), json_add_int(doc, c.wrong))
+    json_put(doc, node, String("answer_none"), json_add_int(doc, c.no_expectation))
+    json_put(doc, node, String("answer_unjudged"), json_add_int(doc, c.unjudged))
     return node
 
 
@@ -371,6 +419,10 @@ def evidence_document(r: VerifyRun) raises -> String:
         json_put(doc, cell, String("digest"), json_add_string(doc, r.outcomes[i].digest))
         json_put(doc, cell, String("expected"), json_add_string(doc, r.outcomes[i].expected))
         json_put(doc, cell, String("text"), json_add_string(doc, r.outcomes[i].text))
+        # 2026-12-14: THE ANSWER beside the digest outcome (its word and the first expectation that does not hold);
+        # not in the commitment (`commitment_of` names its fields: a commitment binds the digests), nor in a comparison
+        json_put(doc, cell, String("answer"), json_add_string(doc, answer_word(r.outcomes[i].answer)))
+        json_put(doc, cell, String("answer_text"), json_add_string(doc, r.outcomes[i].answer_text))
         # lane fixtures-fast round 2: the lane's wall time (VerifyOutcome.ns); never in the commitment (`commitment_of`
         # names its fields) nor in a comparison
         json_put(doc, cell, String("ns"), json_add_int(doc, r.outcomes[i].ns))
@@ -416,7 +468,8 @@ def _run_lines(r: VerifyRun, smoke: Bool) raises -> List[String]:
     var lane_names = verify_lane_names()  # the table split once (audit-move-b: was once per lane)
     for i in range(len(r.lanes)):  # small-loop(the run's lanes)
         var o = r.outcomes[i].outcome
-        if o == VERIFY_OUTCOME_MATCHED:
+        var wrong = answer_counted(r.outcomes[i], r.tamper) == VERIFY_ANSWER_WRONG  # (an unjudged check: wrong)
+        if o == VERIFY_OUTCOME_MATCHED and not wrong:
             continue
         var line = outcome_word(o) + "  " + lane_names[r.lanes[i]]
         if r.outcomes[i].digest.byte_length() > 0:
@@ -425,6 +478,12 @@ def _run_lines(r: VerifyRun, smoke: Bool) raises -> List[String]:
             line += "  reference " + r.outcomes[i].expected
         if r.outcomes[i].text.byte_length() > 0:
             line += "  " + r.outcomes[i].text
+        if wrong:
+            # 2026-12-14: the answer, judged in the same fit (a wrong answer fails the lane whatever its digest)
+            var why = String("its stated expectations were not judged in its run")
+            if r.outcomes[i].answer == VERIFY_ANSWER_WRONG:
+                why = r.outcomes[i].answer_text.copy()
+            line += "  answer WRONG: " + why
         line += "  ms " + _ms_text(r.outcomes[i].ns)  # lane fixtures-fast round 2 (additive, last)
         lines.append(line^)
     var c = _counts_of(r)
@@ -432,6 +491,9 @@ def _run_lines(r: VerifyRun, smoke: Bool) raises -> List[String]:
     counts += String(c.differs) + ", owed " + String(c.owed) + ", refused " + String(c.refused)
     counts += ", not on this column " + String(c.not_on_column) + ", unstable " + String(c.unstable)
     lines.append(counts^)
+    # 2026-12-14: the answers beside the digests
+    lines.append(String("answers: correct ") + String(c.correct) + ", wrong " + String(c.wrong)
+        + ", no expectation (digest only) " + String(c.no_expectation) + ", not judged " + String(c.unjudged))
     # lane fixtures-fast round 2: the lanes' summed wall time and the slowest lane (each lane's own clock)
     var total = 0
     var slowest = -1
@@ -541,7 +603,11 @@ def verify_show_paths(lanes_text: String, out_path: String, from_path: String, a
 def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
     """The old --tamper-test: the lanes named (default: the first lane) run untouched, then with their first input word
     moved one unit in its last place; passes (exit 0) only if every untouched run MATCHES (or gives its digest while
-    its reference is OWED) and every tampered run DIFFERS; else exit 1."""
+    its reference is OWED) and every tampered run DIFFERS; else exit 1.
+    THE ANSWER (2026-12-14): a third run moves each lane's first EXPECTATION instead of an input
+    (VERIFY_FLAG_TAMPER_ANSWER); a lane that states expectations passes only if its untouched answer is CORRECT and its
+    moved answer WRONG with the same digest as untouched (the answer is judged apart from the bits). A lane that states
+    none (answer NONE) is judged by its digest alone, as before."""
     try:
         var names = _csv(lanes_text)
         if len(names) == 0:
@@ -553,6 +619,7 @@ def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
             joined += names[k]
         var plain = run_selection(joined, String(""), False, 1, False)
         var moved = run_selection(joined, String(""), False, 1, True)
+        var answered = verify_outcomes_selected(plain.lanes, VERIFY_FLAG_TAMPER_ANSWER, 1, 1)
         var ok = True
         var lines = List[String]()
         lines.append(_env_line())
@@ -568,23 +635,37 @@ def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
             var untouched_ok = first == VERIFY_OUTCOME_MATCHED or (first == VERIFY_OUTCOME_OWED
                                                                      and plain.outcomes[i].digest.byte_length() > 0)
             var caught = second == VERIFY_OUTCOME_DIFFERS
-            if not (untouched_ok and caught):
+            # THE ANSWER: a lane that states expectations is right untouched and wrong with its expectation moved
+            # (its digest the untouched one: the answer tamper moves no input)
+            var plain_answer = plain.outcomes[i].answer
+            var moved_answer = answered[i].answer
+            var answer_ok = plain_answer == VERIFY_ANSWER_NONE or (
+                plain_answer == VERIFY_ANSWER_CORRECT and moved_answer == VERIFY_ANSWER_WRONG
+                and answered[i].digest == plain.outcomes[i].digest)
+            if not (untouched_ok and caught and answer_ok):
                 ok = False
             var name = lane_names[plain.lanes[i]].copy()
-            lines.append(name + ": untouched " + outcome_word(first) + ", tampered " + outcome_word(second)
-                + (String(" -> caught") if untouched_ok and caught else String(" -> NOT CAUGHT")))
+            var line = name + ": untouched " + outcome_word(first) + ", tampered " + outcome_word(second)
+            if plain_answer != VERIFY_ANSWER_NONE:
+                line += ", answer " + answer_word(plain_answer) + ", answer moved " + answer_word(moved_answer)
+            line += String(" -> caught") if untouched_ok and caught and answer_ok else String(" -> NOT CAUGHT")
+            lines.append(line^)
             var row = json_add_object(doc)
             json_put(doc, row, String("lane"), json_add_string(doc, name))
             json_put(doc, row, String("untouched"), json_add_string(doc, outcome_word(first)))
             json_put(doc, row, String("tampered"), json_add_string(doc, outcome_word(second)))
             json_put(doc, row, String("digest"), json_add_string(doc, plain.outcomes[i].digest))
             json_put(doc, row, String("tampered_digest"), json_add_string(doc, moved.outcomes[i].digest))
-            json_put(doc, row, String("caught"), json_add_bool(doc, untouched_ok and caught))
+            json_put(doc, row, String("answer"), json_add_string(doc, answer_word(plain_answer)))
+            json_put(doc, row, String("answer_moved"), json_add_string(doc, answer_word(moved_answer)))
+            json_put(doc, row, String("answer_moved_digest"), json_add_string(doc, answered[i].digest))
+            json_put(doc, row, String("caught"), json_add_bool(doc, untouched_ok and caught and answer_ok))
             json_push(doc, rows, row)
         json_put(doc, root, String("lanes"), rows)
         json_put(doc, root, String("passed"), json_add_bool(doc, ok))
         var text = _doc_text(doc, root)
-        lines.append(String("TAMPER TEST: ") + (String("PASSED (the verify sees a one-ULP change of its input)") if ok
+        lines.append(String("TAMPER TEST: ") + (String("PASSED (the verify sees a one-ULP change of its input, and a "
+                                                        + "moved expectation of its answer)") if ok
                                                  else String("FAILED")))
         if as_json:
             lines = List[String]()

@@ -1,7 +1,7 @@
 {
 "generated":"tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
 "abi_version":15,
-"schema_hash":29061333106913504,
+"schema_hash":922563758947700941,
 "package_version":"0.9.1",
 "value_kinds":{
 "int":0,
@@ -1194,7 +1194,8 @@
 "verify_all":-1,
 "verify_test":"test",
 "verify_flags":{
-"tamper":1
+"tamper":1,
+"tamper_answer":4
 },
 "verify_kinds":{
 "estimator":0,
@@ -1208,13 +1209,21 @@
 "not_on_column":4,
 "unstable":5
 },
+"verify_answers":{
+"none":0,
+"correct":1,
+"wrong":2,
+"unjudged":3
+},
 "verify_report":[
 ["lane","text"],
 ["kind","int64"],
 ["outcome","int64"],
 ["digest","text"],
 ["expected","text"],
-["text","text"]
+["text","text"],
+["answer","int64"],
+["answer_text","text"]
 ],
 "verify_coverage":[
 ["name","text"],

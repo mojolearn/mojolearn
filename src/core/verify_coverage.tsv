@@ -122,7 +122,7 @@ OrdinaryKriging	estimator	1	4	OrdinaryKriging[fit,roundtrip]; identity.fn-geosta
 UniversalKriging	estimator	1	2	UniversalKriging[fit,roundtrip]; identity.fn-geostat-kriging.uk-regional-linear[fit,call:execute,roundtrip]		-
 OrdinaryKriging3D	estimator	1	3	OrdinaryKriging3D[fit,roundtrip]; identity.fn-geostat-kriging.ok3d[fit,call:execute,roundtrip]; identity.fn-geostat-local.ok3d[fit,call:execute,roundtrip]		-
 GaussianProcessRegressor	estimator	1	18	GaussianProcessRegressor[fit,roundtrip]; ConstantKernel[fit]; WhiteKernel[fit]; RBF[fit]; Matern[fit]; TanimotoKernel[fit]; MinMaxKernel[fit]; Sum[fit]; Product[fit]; identity.gp[fit,call:predict_std,batch]; identity.gp-normalize-y[fit,call:predict_std,batch]; identity.gp-score[fit,call:score]; identity.gp-lml-theta[fit,call:log_marginal_likelihood]; identity.x-neighbors-gp-cov[fit,call:predict_cov]; identity.x-neighbors-gp-cov.fixed[fit,call:predict_cov]; doors.gp-tanimoto-uint8-words[call:predict]; parallel_classical.fit_gaussian_process[gpu]; parallel_classical.predict_gaussian_process[gpu]		-
-GaussianProcessClassifier	estimator	1	10	GaussianProcessClassifier[fit,roundtrip]; identity.gpc-multiclass[fit]; identity.gpc-methods[fit,call:score]; identity.gpc-methods.latent[fit,call:latent_mean_and_variance,batch]; identity.gpc-methods.lml[fit,call:log_marginal_likelihood]; identity.gp-fingerprint[fit,call:predict_proba,batch]; identity.api.GaussianProcessClassifier.latent_mean_and_variance[fit,call:latent_mean_and_variance,roundtrip,batch]; identity.api.GaussianProcessClassifier.log_marginal_likelihood[fit,call:log_marginal_likelihood,roundtrip]; parallel_gaussian_process.fit_gaussian_process_classifier[]; parallel_gaussian_process.predict_gaussian_process_classifier[]		-
+GaussianProcessClassifier	estimator	1	10	GaussianProcessClassifier[fit,roundtrip]; identity.gpc-multiclass[fit]; identity.gpc-methods[fit,call:score]; identity.gpc-methods.latent[fit,call:latent_mean_and_variance,batch]; identity.gpc-methods.lml[fit,call:log_marginal_likelihood]; identity.gp-fingerprint[fit,call:predict_proba,batch]; identity.api.GaussianProcessClassifier.latent_mean_and_variance[fit,call:latent_mean_and_variance,roundtrip,batch,answer]; identity.api.GaussianProcessClassifier.log_marginal_likelihood[fit,call:log_marginal_likelihood,roundtrip]; parallel_gaussian_process.fit_gaussian_process_classifier[]; parallel_gaussian_process.predict_gaussian_process_classifier[]		-
 ConstantKernel	estimator	1	12	ConstantKernel[fit]; Product[fit]; identity.gp[fit,call:predict_std,batch]; identity.gpc-multiclass[fit]; identity.gp-normalize-y[fit,call:predict_std,batch]; identity.gp-score[fit,call:score]; identity.gpc-methods[fit,call:score]; identity.gpc-methods.latent[fit,call:latent_mean_and_variance,batch]; identity.gpc-methods.lml[fit,call:log_marginal_likelihood]; identity.gp-lml-theta[fit,call:log_marginal_likelihood]; identity.x-neighbors-gp-cov[fit,call:predict_cov]; identity.x-neighbors-gp-cov.fixed[fit,call:predict_cov]		-
 WhiteKernel	estimator	1	11	ConstantKernel[fit]; WhiteKernel[fit]; TanimotoKernel[fit]; MinMaxKernel[fit]; Sum[fit]; identity.gp[fit,call:predict_std,batch]; identity.gp-normalize-y[fit,call:predict_std,batch]; identity.gp-score[fit,call:score]; identity.gp-lml-theta[fit,call:log_marginal_likelihood]; identity.x-neighbors-gp-cov[fit,call:predict_cov]; identity.x-neighbors-gp-cov.fixed[fit,call:predict_cov]		-
 RBF	estimator	1	12	RBF[fit]; Sum[fit]; Product[fit]; identity.gp[fit,call:predict_std,batch]; identity.gp-normalize-y[fit,call:predict_std,batch]; identity.gp-score[fit,call:score]; identity.gpc-methods[fit,call:score]; identity.gpc-methods.latent[fit,call:latent_mean_and_variance,batch]; identity.gpc-methods.lml[fit,call:log_marginal_likelihood]; identity.gp-lml-theta[fit,call:log_marginal_likelihood]; identity.x-neighbors-gp-cov[fit,call:predict_cov]; identity.x-neighbors-gp-cov.fixed[fit,call:predict_cov]		-
@@ -246,7 +246,7 @@ ConvTranspose2d	estimator	0	1	identity.sequence-composed-layer-objects[call:resh
 ConvTranspose3d	estimator	0	1	identity.sequence-composed-conv-transpose3d[call:reshape,call:add,call:relu,call:conv_transpose3d,call:flatten,call:linear,call:compile,call:train_step,call:state_dict,tamper]		A specification is read only by Sequential.add, whose model must be built by its layer methods and compiled before a fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a adds one.
 Upsample	estimator	0	1	identity.sequence-composed-upsample3d[call:reshape,call:add,call:conv3d,call:upsample3d,call:flatten,call:linear,call:compile,call:train_step,call:state_dict,tamper]		A specification is read only by Sequential.add, whose model must be built by its layer methods and compiled before a fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a adds one.
 AFNO2D	estimator	0	1	identity.sequence-composed-afno2d[call:reshape,call:afno2d,call:add,call:flatten,call:linear,call:compile,call:train_step,call:state_dict,tamper]		A specification is read only by Sequential.add, whose model must be built by its layer methods and compiled before a fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a adds one.
-LayerNorm	estimator	1	2	LayerNorm[call:forward,batch]; identity.sequence-layernorm[call:forward,call:backward]		-
+LayerNorm	estimator	1	2	LayerNorm[call:forward,batch,answer]; identity.sequence-layernorm[call:forward,call:backward]		-
 SGD	estimator	1	13	SGD[call:bind_params,call:step,call:state_dict]; distributed.optimizer_host[call:bind_params,call:step_all_reduce,call:state_dict,tamper]; distributed.optimizer_resident[call:bind_params,call:params_to_device,call:step_all_reduce,call:params_to_host,call:state_dict,tamper,same_as,gpu]; identity.optim-sgd[call:bind_params,call:step,call:state_dict]; identity.optim-sgd.dampening[call:bind_params,call:step,call:state_dict]; identity.optim-maximize.sgd[call:bind_params,call:step,call:state_dict]; identity.optim-resume.SGD.uninterrupted[call:bind_params,call:step,tamper]; identity.optim-resume.SGD.resumed[call:bind_params,call:step,call:state_dict,call:load_state_dict,tamper,same_as]; identity.optim-zero-grad.SGD[call:bind_params,call:zero_grad,call:step,tamper]; identity.optim-step-accumulated.SGD[call:bind_params,call:step_accumulated,tamper]; identity.training-param-groups.SGD-plain[call:bind_params,call:step,tamper]; identity.training-param-groups.SGD-two-equal-groups[call:bind_params,call:step,tamper,same_as]; identity.training-param-groups.SGD-two-groups[call:bind_params,call:step,tamper]	identity.training-param-groups.SGD-groups-step-accumulated-refused; identity.training-param-groups.SGD-empty-params-refused	-
 Adam	estimator	1	7	Adam[call:bind_params,call:step,call:state_dict]; identity.optim-adam-clip[call:bind_params,call:step,call:state_dict]; identity.optim-maximize.adam[call:bind_params,call:step,call:state_dict]; identity.optim-resume.Adam.uninterrupted[call:bind_params,call:step,tamper]; identity.optim-resume.Adam.resumed[call:bind_params,call:step,call:state_dict,call:load_state_dict,tamper,same_as]; identity.optim-zero-grad.Adam[call:bind_params,call:zero_grad,call:step,tamper]; identity.optim-set-moments.Adam[call:bind_params,call:set_exp_avg,call:set_exp_avg_sq,call:step,tamper]		-
 AdamW	estimator	1	9	AdamW[call:bind_params,call:step,call:state_dict]; identity.optim-maximize.adamw[call:bind_params,call:step,call:state_dict]; identity.optim-resume.AdamW.uninterrupted[call:bind_params,call:step,tamper]; identity.optim-resume.AdamW.resumed[call:bind_params,call:step,call:state_dict,call:load_state_dict,tamper,same_as]; identity.optim-zero-grad.AdamW[call:bind_params,call:zero_grad,call:step,tamper]; identity.training-param-groups.AdamW-plain[call:bind_params,call:step,tamper]; identity.training-param-groups.AdamW-two-equal-groups[call:bind_params,call:step,tamper,same_as]; identity.training-param-groups.AdamW-two-groups[call:bind_params,call:step,tamper]; identity.optim-io-capability.gpu-round-trip[call:bind_params,call:params_to_device,call:params_to_host,tamper,gpu]	identity.training-param-groups.AdamW-groups-set-exp-avg-refused; identity.optim-io-capability.cpu-refused	-
@@ -446,178 +446,178 @@ LabelPropagation	estimator	1	4	LabelPropagation[fit,roundtrip]; identity.x-neigh
 LabelSpreading	estimator	1	4	LabelSpreading[fit,roundtrip]; identity.x-neighbors-label-spreading-score[fit,call:score,roundtrip]; identity.x-neighbors-label-spreading[fit]; identity.x-neighbors-label-spreading.knn[fit]		-
 KNNImputer	estimator	1	6	KNNImputer[fit,roundtrip]; identity.feature-names.KNNImputer[fit,call:transform,call:get_feature_names_out]; identity.x-neighbors-knn-imputer-fit-transform[fit:fit_transform]; identity.x-neighbors-knn-imputer-fit-transform.distance[fit:fit_transform]; identity.x-neighbors-knn-imputer[call:transform]; identity.x-neighbors-knn-imputer.distance[call:transform]		-
 SVGP	estimator	1	4	SVGP[fit,roundtrip]; identity.x-neighbors-svgp-score[fit,call:score,roundtrip]; identity.x-neighbors-svgp[fit,call:predict_y,roundtrip,batch]; identity.nested-meta.voting-lent-inducing-points[fit,call:predict,batch]		-
-refine	function	1	4	refine[]; identity.fn-refine[]; identity.x-ann-refine[]; identity.x-ann-refine-euclidean[]		-
-knn_graph	function	1	4	knn_graph[]; identity.x-ann-knn-graph[]; identity.x-ann-knn-graph-ivf[]; identity.x-ann-knn-graph-ivf-all[]		-
-neighbors_graph	function	1	4	neighbors_graph[]; identity.umap-neighbors-graph[]; identity.umap-neighbors-graph.mixed[]; identity.umap-neighbors-graph-ivf[]		-
-astro.quaternion_multiply	function	1	2	astro.quaternion_multiply[]; identity.fn-astro-attitude.multiply-scalar-first[]		-
-astro.quaternion_rotate	function	1	2	astro.quaternion_rotate[]; identity.fn-astro-attitude.rotate-inverse[]		-
-astro.quaternion_slerp	function	1	2	astro.quaternion_slerp[]; identity.fn-astro-attitude.slerp-flip[]		-
-astro.quaternion_to_matrix	function	1	1	astro.quaternion_to_matrix[]		-
-astro.matrix_to_quaternion	function	1	2	astro.matrix_to_quaternion[]; identity.fn-astro-attitude.from-matrix-branches[]		-
-astro.quaternion_to_euler	function	1	2	astro.quaternion_to_euler[]; identity.fn-astro-attitude.to-euler-zxz-degrees[]		-
-astro.euler_to_quaternion	function	1	2	astro.euler_to_quaternion[]; identity.fn-astro-attitude.from-euler-two-axes[]		-
-astro.geodetic2ecef	function	1	2	astro.geodetic2ecef[]; identity.fn-astro-frames.geodetic-radians[]		-
-astro.ecef2geodetic	function	1	1	astro.ecef2geodetic[]		-
-astro.ecef2enu	function	1	1	astro.ecef2enu[]		-
-astro.ecef2ned	function	1	1	astro.ecef2ned[]		-
-astro.geodetic2enu	function	1	1	astro.geodetic2enu[]		-
-astro.geodetic2ned	function	1	1	astro.geodetic2ned[]		-
-astro.enu2ecef	function	1	1	astro.enu2ecef[]		-
-astro.ned2ecef	function	1	1	astro.ned2ecef[]		-
-astro.enu2geodetic	function	1	1	astro.enu2geodetic[]		-
-astro.ned2geodetic	function	1	1	astro.ned2geodetic[]		-
-astro.eci_to_ecef	function	1	1	astro.eci_to_ecef[]		-
-astro.ecef_to_eci	function	1	1	astro.ecef_to_eci[]		-
-astro.earth_rotation_angle	function	1	1	astro.earth_rotation_angle[]		-
-astro.haversine_distance	function	1	1	astro.haversine_distance[]		-
-astro.vincenty_inverse	function	1	2	astro.vincenty_inverse[]; identity.fn-astro-geodesy.vincenty-special-pairs[]		-
-astro.vincenty_direct	function	1	2	astro.vincenty_direct[]; identity.fn-astro-geodesy.direct-radians[]		-
-astro.kepler_to_state	function	1	1	astro.kepler_to_state[]		-
-astro.state_to_kepler	function	1	1	astro.state_to_kepler[]		-
-astro.kepler_propagate	function	1	1	astro.kepler_propagate[]		-
-astro.propagate_orbits	function	1	6	astro.propagate_orbits[]; identity.fn-astro-orbits.rk45-two-body[]; identity.fn-astro-orbits.rk45-j2-drag[]; identity.fn-astro-orbits.leapfrog-j2[]; identity.fn-astro-orbits.yoshida4[]; identity.fn-astro-orbits.rk4-j2[]		-
+refine	function	1	4	refine[answer]; identity.fn-refine[]; identity.x-ann-refine[]; identity.x-ann-refine-euclidean[]		-
+knn_graph	function	1	4	knn_graph[answer]; identity.x-ann-knn-graph[]; identity.x-ann-knn-graph-ivf[]; identity.x-ann-knn-graph-ivf-all[]		-
+neighbors_graph	function	1	4	neighbors_graph[answer]; identity.umap-neighbors-graph[]; identity.umap-neighbors-graph.mixed[]; identity.umap-neighbors-graph-ivf[]		-
+astro.quaternion_multiply	function	1	2	astro.quaternion_multiply[answer]; identity.fn-astro-attitude.multiply-scalar-first[]		-
+astro.quaternion_rotate	function	1	2	astro.quaternion_rotate[answer]; identity.fn-astro-attitude.rotate-inverse[]		-
+astro.quaternion_slerp	function	1	2	astro.quaternion_slerp[answer]; identity.fn-astro-attitude.slerp-flip[]		-
+astro.quaternion_to_matrix	function	1	1	astro.quaternion_to_matrix[answer]		-
+astro.matrix_to_quaternion	function	1	2	astro.matrix_to_quaternion[answer]; identity.fn-astro-attitude.from-matrix-branches[]		-
+astro.quaternion_to_euler	function	1	2	astro.quaternion_to_euler[answer]; identity.fn-astro-attitude.to-euler-zxz-degrees[]		-
+astro.euler_to_quaternion	function	1	2	astro.euler_to_quaternion[answer]; identity.fn-astro-attitude.from-euler-two-axes[]		-
+astro.geodetic2ecef	function	1	2	astro.geodetic2ecef[answer]; identity.fn-astro-frames.geodetic-radians[]		-
+astro.ecef2geodetic	function	1	1	astro.ecef2geodetic[answer]		-
+astro.ecef2enu	function	1	1	astro.ecef2enu[answer]		-
+astro.ecef2ned	function	1	1	astro.ecef2ned[answer]		-
+astro.geodetic2enu	function	1	1	astro.geodetic2enu[answer]		-
+astro.geodetic2ned	function	1	1	astro.geodetic2ned[answer]		-
+astro.enu2ecef	function	1	1	astro.enu2ecef[answer]		-
+astro.ned2ecef	function	1	1	astro.ned2ecef[answer]		-
+astro.enu2geodetic	function	1	1	astro.enu2geodetic[answer]		-
+astro.ned2geodetic	function	1	1	astro.ned2geodetic[answer]		-
+astro.eci_to_ecef	function	1	1	astro.eci_to_ecef[answer]		-
+astro.ecef_to_eci	function	1	1	astro.ecef_to_eci[answer]		-
+astro.earth_rotation_angle	function	1	1	astro.earth_rotation_angle[answer]		-
+astro.haversine_distance	function	1	1	astro.haversine_distance[answer]		-
+astro.vincenty_inverse	function	1	2	astro.vincenty_inverse[answer]; identity.fn-astro-geodesy.vincenty-special-pairs[]		-
+astro.vincenty_direct	function	1	2	astro.vincenty_direct[answer]; identity.fn-astro-geodesy.direct-radians[]		-
+astro.kepler_to_state	function	1	1	astro.kepler_to_state[answer]		-
+astro.state_to_kepler	function	1	1	astro.state_to_kepler[answer]		-
+astro.kepler_propagate	function	1	1	astro.kepler_propagate[answer]		-
+astro.propagate_orbits	function	1	6	astro.propagate_orbits[answer]; identity.fn-astro-orbits.rk45-two-body[]; identity.fn-astro-orbits.rk45-j2-drag[]; identity.fn-astro-orbits.leapfrog-j2[]; identity.fn-astro-orbits.yoshida4[]; identity.fn-astro-orbits.rk4-j2[]		-
 astro.ballistic_trajectory	function	1	1	astro.ballistic_trajectory[]		-
-bayes.rhat	function	1	5	bayes.rhat[]; identity.bayes-diagnostics.rhat-rank[]; identity.bayes-diagnostics.rhat-split[]; identity.bayes-diagnostics.rhat-folded[]; identity.bayes-diagnostics.rhat-z-scale[]		-
-bayes.ess	function	1	11	bayes.ess[]; identity.bayes-diagnostics.ess-bulk[]; identity.bayes-diagnostics.ess-tail-pair[]; identity.bayes-diagnostics.ess-quantile[]; identity.bayes-diagnostics.ess-local-relative[]; identity.bayes-diagnostics.ess-mean[]; identity.bayes-diagnostics.ess-sd[]; identity.bayes-diagnostics.ess-median[]; identity.bayes-diagnostics.ess-mad[]; identity.bayes-diagnostics.ess-z-scale[]; identity.bayes-diagnostics.ess-folded[]		-
-bayes.mcse	function	1	2	bayes.mcse[]; identity.bayes-diagnostics.mcse-sd[]		-
-bayes.summary	function	1	1	bayes.summary[]		-
+bayes.rhat	function	1	5	bayes.rhat[answer]; identity.bayes-diagnostics.rhat-rank[]; identity.bayes-diagnostics.rhat-split[]; identity.bayes-diagnostics.rhat-folded[]; identity.bayes-diagnostics.rhat-z-scale[]		-
+bayes.ess	function	1	11	bayes.ess[answer]; identity.bayes-diagnostics.ess-bulk[]; identity.bayes-diagnostics.ess-tail-pair[]; identity.bayes-diagnostics.ess-quantile[]; identity.bayes-diagnostics.ess-local-relative[]; identity.bayes-diagnostics.ess-mean[]; identity.bayes-diagnostics.ess-sd[]; identity.bayes-diagnostics.ess-median[]; identity.bayes-diagnostics.ess-mad[]; identity.bayes-diagnostics.ess-z-scale[]; identity.bayes-diagnostics.ess-folded[]		-
+bayes.mcse	function	1	2	bayes.mcse[answer]; identity.bayes-diagnostics.mcse-sd[]		-
+bayes.summary	function	1	1	bayes.summary[answer]		-
 ecg.pan_tompkins_detect	function	1	1	ecg.pan_tompkins_detect[]		-
 ecg.correct_peaks	function	1	1	ecg.correct_peaks[]		-
-ecg.compare_annotations	function	1	1	ecg.compare_annotations[]		-
-ecg.calc_rr	function	1	1	ecg.calc_rr[]		-
-ecg.calc_mean_hr	function	1	1	ecg.calc_mean_hr[]		-
-ecg.hrv_time_domain	function	1	1	ecg.hrv_time_domain[]		-
-survival.to_long_format	function	1	1	survival.to_long_format[]		-
+ecg.compare_annotations	function	1	1	ecg.compare_annotations[answer]		-
+ecg.calc_rr	function	1	1	ecg.calc_rr[answer]		-
+ecg.calc_mean_hr	function	1	1	ecg.calc_mean_hr[answer]		-
+ecg.hrv_time_domain	function	1	1	ecg.hrv_time_domain[answer]		-
+survival.to_long_format	function	1	1	survival.to_long_format[answer]		-
 survival.add_covariate_to_timeline	function	1	1	survival.add_covariate_to_timeline[]		-
 survival.schoenfeld_residuals	function	1	1	survival.schoenfeld_residuals[]		-
 survival.proportional_hazard_test	function	1	1	survival.proportional_hazard_test[]		-
 survival.survival_along_path	function	1	1	survival.survival_along_path[]		-
-survival.concordance_index_time_varying	function	1	1	survival.concordance_index_time_varying[]		-
+survival.concordance_index_time_varying	function	1	1	survival.concordance_index_time_varying[answer]		-
 survival.cox_elastic_net_path	function	1	1	survival.cox_elastic_net_path[]		-
-causal.compute_propensity_score	function	1	1	causal.compute_propensity_score[]		-
-causal.trim_propensity	function	1	2	causal.trim_propensity[]; identity.fn-causal-ipw.trim-crump[]		-
-causal.overlap_diagnostics	function	1	1	causal.overlap_diagnostics[]		-
-causal.uplift_curve	function	1	1	causal.uplift_curve[]		-
-causal.qini_curve	function	1	1	causal.qini_curve[]		-
-causal.perfect_uplift_curve	function	1	1	causal.perfect_uplift_curve[]		-
-causal.perfect_qini_curve	function	1	2	causal.perfect_qini_curve[]; identity.fn-causal-uplift.perfect-qini-positive[]		-
-causal.uplift_auc_score	function	1	1	causal.uplift_auc_score[]		-
-causal.qini_auc_score	function	1	2	causal.qini_auc_score[]; identity.fn-causal-uplift.qini-positive[]		-
-compute_propensity_score	function	1	1	compute_propensity_score[]		-
-trim_propensity	function	1	1	trim_propensity[]		-
-overlap_diagnostics	function	1	1	overlap_diagnostics[]		-
-uplift_curve	function	1	1	uplift_curve[]		-
-qini_curve	function	1	1	qini_curve[]		-
-perfect_uplift_curve	function	1	1	perfect_uplift_curve[]		-
-perfect_qini_curve	function	1	1	perfect_qini_curve[]		-
-uplift_auc_score	function	1	1	uplift_auc_score[]		-
-qini_auc_score	function	1	1	qini_auc_score[]		-
+causal.compute_propensity_score	function	1	1	causal.compute_propensity_score[answer]		-
+causal.trim_propensity	function	1	2	causal.trim_propensity[answer]; identity.fn-causal-ipw.trim-crump[]		-
+causal.overlap_diagnostics	function	1	1	causal.overlap_diagnostics[answer]		-
+causal.uplift_curve	function	1	1	causal.uplift_curve[answer]		-
+causal.qini_curve	function	1	1	causal.qini_curve[answer]		-
+causal.perfect_uplift_curve	function	1	1	causal.perfect_uplift_curve[answer]		-
+causal.perfect_qini_curve	function	1	2	causal.perfect_qini_curve[answer]; identity.fn-causal-uplift.perfect-qini-positive[]		-
+causal.uplift_auc_score	function	1	1	causal.uplift_auc_score[answer]		-
+causal.qini_auc_score	function	1	2	causal.qini_auc_score[answer]; identity.fn-causal-uplift.qini-positive[]		-
+compute_propensity_score	function	1	1	compute_propensity_score[answer]		-
+trim_propensity	function	1	1	trim_propensity[answer]		-
+overlap_diagnostics	function	1	1	overlap_diagnostics[answer]		-
+uplift_curve	function	1	1	uplift_curve[answer]		-
+qini_curve	function	1	1	qini_curve[answer]		-
+perfect_uplift_curve	function	1	1	perfect_uplift_curve[answer]		-
+perfect_qini_curve	function	1	1	perfect_qini_curve[answer]		-
+uplift_auc_score	function	1	1	uplift_auc_score[answer]		-
+qini_auc_score	function	1	1	qini_auc_score[answer]		-
 check	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 recipe	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 verify_check_model	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-chem.read_smiles	function	1	2	chem.read_smiles[]; identity.chem-read[]		-
+chem.read_smiles	function	1	2	chem.read_smiles[answer]; identity.chem-read[]		-
 chem.morgan_fingerprint	function	1	2	chem.morgan_fingerprint[]; identity.chem-morgan[]		-
 chem.path_fingerprint	function	1	2	chem.path_fingerprint[]; identity.chem-paths[]		-
-chem.molecular_descriptors	function	1	2	chem.molecular_descriptors[]; identity.chem-descriptors[]		-
-chem.butina_clustering	function	1	2	chem.butina_clustering[]; identity.chem-select[]		-
-chem.maxmin_pick	function	1	1	chem.maxmin_pick[]		-
-conformal.split_conformal_interval	function	1	4	conformal.split_conformal_interval[]; identity.fn-conformal-split-regression.normalized[]; identity.fn-conformal-split-regression.infinite[]; identity.fn-conformal-split-regression.clipped[]		-
-conformal.split_conformal_set	function	1	6	conformal.split_conformal_set[]; identity.fn-conformal-split-classification.aps[]; identity.fn-conformal-split-classification.aps-no-last[]; identity.fn-conformal-split-classification.aps-randomized[]; identity.fn-conformal-split-classification.raps-given-k[]; identity.fn-conformal-split-classification.raps-estimated-k[]		-
-conformal.regression_coverage_score	function	1	1	conformal.regression_coverage_score[]		-
-conformal.regression_mean_width_score	function	1	1	conformal.regression_mean_width_score[]		-
-conformal.classification_coverage_score	function	1	1	conformal.classification_coverage_score[]		-
-conformal.classification_mean_width_score	function	1	1	conformal.classification_mean_width_score[]		-
-conformal.conformal_folds	function	1	1	conformal.conformal_folds[]		-
-conformal.cross_conformal_interval	function	1	4	conformal.cross_conformal_interval[]; identity.fn-conformal-cross.minmax[]; identity.fn-conformal-cross.base[]; identity.fn-conformal-cross.infinite[]		-
-conformal.conformalized_quantile_interval	function	1	3	conformal.conformalized_quantile_interval[]; identity.fn-conformal-cqr.tails[]; identity.fn-conformal-cqr.infinite[]		-
-conformal.adaptive_conformal_interval	function	1	4	conformal.adaptive_conformal_interval[]; identity.fn-conformal-aci.window[]; identity.fn-conformal-aci.fixed[]; identity.fn-conformal-aci.wild[]		-
-covariance.empirical_covariance	function	1	1	covariance.empirical_covariance[]		-
-covariance.shrunk_covariance	function	1	1	covariance.shrunk_covariance[]		-
-covariance.ledoit_wolf	function	1	1	covariance.ledoit_wolf[]		-
-covariance.ledoit_wolf_shrinkage	function	1	1	covariance.ledoit_wolf_shrinkage[]		-
-covariance.oas	function	1	1	covariance.oas[]		-
-covariance.log_likelihood	function	1	1	covariance.log_likelihood[]		-
-cross_vendor.ordered_fold	function	1	1	cross_vendor.ordered_fold[]		-
-cross_vendor.fold_pair	function	1	1	cross_vendor.fold_pair[]		-
-cross_vendor.state_hash	function	1	1	cross_vendor.state_hash[]		-
+chem.molecular_descriptors	function	1	2	chem.molecular_descriptors[answer]; identity.chem-descriptors[]		-
+chem.butina_clustering	function	1	2	chem.butina_clustering[answer]; identity.chem-select[]		-
+chem.maxmin_pick	function	1	1	chem.maxmin_pick[answer]		-
+conformal.split_conformal_interval	function	1	4	conformal.split_conformal_interval[answer]; identity.fn-conformal-split-regression.normalized[]; identity.fn-conformal-split-regression.infinite[]; identity.fn-conformal-split-regression.clipped[]		-
+conformal.split_conformal_set	function	1	6	conformal.split_conformal_set[answer]; identity.fn-conformal-split-classification.aps[]; identity.fn-conformal-split-classification.aps-no-last[]; identity.fn-conformal-split-classification.aps-randomized[]; identity.fn-conformal-split-classification.raps-given-k[]; identity.fn-conformal-split-classification.raps-estimated-k[]		-
+conformal.regression_coverage_score	function	1	1	conformal.regression_coverage_score[answer]		-
+conformal.regression_mean_width_score	function	1	1	conformal.regression_mean_width_score[answer]		-
+conformal.classification_coverage_score	function	1	1	conformal.classification_coverage_score[answer]		-
+conformal.classification_mean_width_score	function	1	1	conformal.classification_mean_width_score[answer]		-
+conformal.conformal_folds	function	1	1	conformal.conformal_folds[answer]		-
+conformal.cross_conformal_interval	function	1	4	conformal.cross_conformal_interval[answer]; identity.fn-conformal-cross.minmax[]; identity.fn-conformal-cross.base[]; identity.fn-conformal-cross.infinite[]		-
+conformal.conformalized_quantile_interval	function	1	3	conformal.conformalized_quantile_interval[answer]; identity.fn-conformal-cqr.tails[]; identity.fn-conformal-cqr.infinite[]		-
+conformal.adaptive_conformal_interval	function	1	4	conformal.adaptive_conformal_interval[answer]; identity.fn-conformal-aci.window[]; identity.fn-conformal-aci.fixed[]; identity.fn-conformal-aci.wild[]		-
+covariance.empirical_covariance	function	1	1	covariance.empirical_covariance[answer]		-
+covariance.shrunk_covariance	function	1	1	covariance.shrunk_covariance[answer]		-
+covariance.ledoit_wolf	function	1	1	covariance.ledoit_wolf[answer]		-
+covariance.ledoit_wolf_shrinkage	function	1	1	covariance.ledoit_wolf_shrinkage[answer]		-
+covariance.oas	function	1	1	covariance.oas[answer]		-
+covariance.log_likelihood	function	1	1	covariance.log_likelihood[answer]		-
+cross_vendor.ordered_fold	function	1	1	cross_vendor.ordered_fold[answer]		-
+cross_vendor.fold_pair	function	1	1	cross_vendor.fold_pair[answer]		-
+cross_vendor.state_hash	function	1	1	cross_vendor.state_hash[answer]		-
 cross_vendor.trainer_state_hash	function	0	1	cross_vendor.trainer_state_hash.replica[call:train_step,fn:cross_vendor.trainer_state_hash,tamper,gpu]		Its one argument is a ParallelByteLanguageModelTrainer, whose construction borrows a second state (a LanguageModelTrainer) that a function's verify make cannot reference (makes take no refs) and whose session exists on a GPU column only; the same export and digest are covered by the trainer's own lane (core/schema/cross_vendor.json ParallelByteLanguageModelTrainer conformance_verify, its fault arm core/sabotage/p1c2_trainer_lr_double.patch) and by state_hash's cases and fault arm (core/sabotage/p1c_state_hash_order.patch), the digest body this function calls.
-lu_factor	function	1	1	lu_factor[]		-
-lu_solve	function	1	2	lu_solve[]; identity.fn-lu-solve[]		-
-solve	function	1	2	solve[]; identity.fn-solve[]		-
-lstsq	function	1	2	lstsq[]; identity.fn-lstsq[]		-
-randomized_svd	function	1	4	randomized_svd[]; identity.x-decomp-rsvd-rank-deficient.function[]; identity.fn-randomized-svd[]; identity.x-decomp-lstsq-rsvd[]		-
-sparse_encode	function	1	4	sparse_encode[]; identity.public-sparse-encode.lasso_cd[]; identity.public-sparse-encode.omp[]; identity.fn-sparse-encode[]		-
-johnson_lindenstrauss_min_dim	function	1	1	johnson_lindenstrauss_min_dim[]		-
-ensemble.catboost_auto_learning_rate	function	1	2	ensemble.catboost_auto_learning_rate[]; identity.fn-catboost-auto-learning-rate[]		-
-fft.fft	function	1	2	fft.fft[]; identity.fn-fft-c2c[]		-
-fft.ifft	function	1	1	fft.ifft[]		-
-fft.rfft	function	1	1	fft.rfft[]		-
-fft.irfft	function	1	2	fft.irfft[]; identity.fn-fft-real[]		-
-fft.hfft	function	1	1	fft.hfft[]		-
-fft.ihfft	function	1	1	fft.ihfft[]		-
-fft.fftn	function	1	1	fft.fftn[]		-
-fft.ifftn	function	1	1	fft.ifftn[]		-
-fft.rfftn	function	1	2	fft.rfftn[]; identity.fn-fft-nd[]		-
-fft.irfftn	function	1	1	fft.irfftn[]		-
-fft.fft2	function	1	1	fft.fft2[]		-
-fft.ifft2	function	1	1	fft.ifft2[]		-
-fft.rfft2	function	1	1	fft.rfft2[]		-
-fft.irfft2	function	1	1	fft.irfft2[]		-
-fft.fftfreq	function	1	1	fft.fftfreq[]		-
-fft.rfftfreq	function	1	1	fft.rfftfreq[]		-
-fft.fftshift	function	1	1	fft.fftshift[]		-
-fft.ifftshift	function	1	2	fft.ifftshift[]; identity.fn-fft-helpers[]		-
-vario_estimate	function	1	4	vario_estimate[]; identity.fn-geostat-variogram.cressie[]; identity.fn-geostat-variogram.direction[]; identity.fn-geostat-variogram.angles[]		-
-standard_bins	function	1	1	standard_bins[]		-
-connected_components	function	1	3	connected_components[]; identity.fn-connected-components[]; identity.x-neighbors-connected-components[]		-
-shared_neighbors_graph	function	1	3	shared_neighbors_graph[]; identity.x-neighbors-snn[]; identity.x-neighbors-snn.prune0[]		-
-tanimoto_similarity	function	1	4	tanimoto_similarity[]; identity.x-neighbors-fingerprint[]; identity.x-neighbors-fingerprint.words64[]; identity.x-neighbors-fingerprint.words32-xy[]		-
-minmax_similarity	function	1	2	minmax_similarity[]; identity.x-neighbors-fingerprint.minmax[]		-
-fingerprint_distances	function	1	3	fingerprint_distances[]; identity.x-neighbors-fingerprint.distances-xy[]; identity.x-neighbors-fingerprint.distances-minmax[]		-
-fingerprint_kneighbors	function	1	3	fingerprint_kneighbors[]; identity.x-neighbors-fingerprint.kneighbors-xy[]; identity.x-neighbors-fingerprint.kneighbors-minmax[]		-
-fingerprint_radius_neighbors_graph	function	1	3	fingerprint_radius_neighbors_graph[]; identity.x-neighbors-fingerprint.radius-self[]; identity.x-neighbors-fingerprint.radius-xy[]		-
-spatial_neighbors	function	1	16	spatial_neighbors[]; identity.x-neighbors-spatial-neighbors[]; identity.x-neighbors-spatial-neighbors.grid-delaunay[]; identity.x-neighbors-spatial-neighbors.collinear[]; identity.x-neighbors-spatial-neighbors.knn-spectral[]; identity.x-neighbors-spatial-neighbors.radius-diag[]; identity.x-neighbors-spatial-neighbors.delaunay-interval[]; identity.x-neighbors-spatial-neighbors.hex-grid[]; identity.x-neighbors-spatial-neighbors.hex-rings[]; identity.x-neighbors-spatial-neighbors.square-rings-spectral[]; identity.x-neighbors-spatial-neighbors.cosine[]; identity.x-neighbors-spatial-neighbors.cosine-delaunay[]; identity.x-neighbors-spatial-neighbors.knn-3d[]; identity.x-neighbors-spatial-neighbors.radius-3d[]; identity.x-neighbors-spatial-neighbors.delaunay-3d[]; identity.x-neighbors-spatial-neighbors.delaunay-3d-rings[]		-
-spatial_autocorr	function	1	4	spatial_autocorr[]; identity.x-neighbors-spatial-autocorr[]; identity.x-neighbors-spatial-autocorr.geary[]; identity.x-neighbors-spatial-autocorr.raw[]		-
-ripley	function	1	8	ripley[]; identity.x-neighbors-spatial-ripley[]; identity.x-neighbors-spatial-ripley.G[]; identity.x-neighbors-spatial-ripley.L[]; identity.x-neighbors-spatial-ripley.K-border[]; identity.x-neighbors-spatial-ripley.L-isotropic[]; identity.x-neighbors-spatial-ripley.K-translation[]; identity.x-neighbors-spatial-ripley.G-halves[]		-
-nhood_enrichment	function	1	3	nhood_enrichment[]; identity.x-neighbors-spatial-nhood[]; identity.x-neighbors-spatial-nhood.libraries[]		-
-co_occurrence	function	1	3	co_occurrence[]; identity.x-neighbors-spatial-nhood.co-occurrence[]; identity.x-neighbors-spatial-nhood.co-occurrence-given[]		-
+lu_factor	function	1	1	lu_factor[answer]		-
+lu_solve	function	1	2	lu_solve[answer]; identity.fn-lu-solve[]		-
+solve	function	1	2	solve[answer]; identity.fn-solve[]		-
+lstsq	function	1	2	lstsq[answer]; identity.fn-lstsq[]		-
+randomized_svd	function	1	4	randomized_svd[answer]; identity.x-decomp-rsvd-rank-deficient.function[]; identity.fn-randomized-svd[]; identity.x-decomp-lstsq-rsvd[]		-
+sparse_encode	function	1	4	sparse_encode[answer]; identity.public-sparse-encode.lasso_cd[]; identity.public-sparse-encode.omp[]; identity.fn-sparse-encode[]		-
+johnson_lindenstrauss_min_dim	function	1	1	johnson_lindenstrauss_min_dim[answer]		-
+ensemble.catboost_auto_learning_rate	function	1	2	ensemble.catboost_auto_learning_rate[answer]; identity.fn-catboost-auto-learning-rate[]		-
+fft.fft	function	1	2	fft.fft[answer]; identity.fn-fft-c2c[]		-
+fft.ifft	function	1	1	fft.ifft[answer]		-
+fft.rfft	function	1	1	fft.rfft[answer]		-
+fft.irfft	function	1	2	fft.irfft[answer]; identity.fn-fft-real[]		-
+fft.hfft	function	1	1	fft.hfft[answer]		-
+fft.ihfft	function	1	1	fft.ihfft[answer]		-
+fft.fftn	function	1	1	fft.fftn[answer]		-
+fft.ifftn	function	1	1	fft.ifftn[answer]		-
+fft.rfftn	function	1	2	fft.rfftn[answer]; identity.fn-fft-nd[]		-
+fft.irfftn	function	1	1	fft.irfftn[answer]		-
+fft.fft2	function	1	1	fft.fft2[answer]		-
+fft.ifft2	function	1	1	fft.ifft2[answer]		-
+fft.rfft2	function	1	1	fft.rfft2[answer]		-
+fft.irfft2	function	1	1	fft.irfft2[answer]		-
+fft.fftfreq	function	1	1	fft.fftfreq[answer]		-
+fft.rfftfreq	function	1	1	fft.rfftfreq[answer]		-
+fft.fftshift	function	1	1	fft.fftshift[answer]		-
+fft.ifftshift	function	1	2	fft.ifftshift[answer]; identity.fn-fft-helpers[]		-
+vario_estimate	function	1	4	vario_estimate[answer]; identity.fn-geostat-variogram.cressie[]; identity.fn-geostat-variogram.direction[]; identity.fn-geostat-variogram.angles[]		-
+standard_bins	function	1	1	standard_bins[answer]		-
+connected_components	function	1	3	connected_components[answer]; identity.fn-connected-components[]; identity.x-neighbors-connected-components[]		-
+shared_neighbors_graph	function	1	3	shared_neighbors_graph[answer]; identity.x-neighbors-snn[]; identity.x-neighbors-snn.prune0[]		-
+tanimoto_similarity	function	1	4	tanimoto_similarity[answer]; identity.x-neighbors-fingerprint[]; identity.x-neighbors-fingerprint.words64[]; identity.x-neighbors-fingerprint.words32-xy[]		-
+minmax_similarity	function	1	2	minmax_similarity[answer]; identity.x-neighbors-fingerprint.minmax[]		-
+fingerprint_distances	function	1	3	fingerprint_distances[answer]; identity.x-neighbors-fingerprint.distances-xy[]; identity.x-neighbors-fingerprint.distances-minmax[]		-
+fingerprint_kneighbors	function	1	3	fingerprint_kneighbors[answer]; identity.x-neighbors-fingerprint.kneighbors-xy[]; identity.x-neighbors-fingerprint.kneighbors-minmax[]		-
+fingerprint_radius_neighbors_graph	function	1	3	fingerprint_radius_neighbors_graph[answer]; identity.x-neighbors-fingerprint.radius-self[]; identity.x-neighbors-fingerprint.radius-xy[]		-
+spatial_neighbors	function	1	16	spatial_neighbors[answer]; identity.x-neighbors-spatial-neighbors[]; identity.x-neighbors-spatial-neighbors.grid-delaunay[]; identity.x-neighbors-spatial-neighbors.collinear[]; identity.x-neighbors-spatial-neighbors.knn-spectral[]; identity.x-neighbors-spatial-neighbors.radius-diag[]; identity.x-neighbors-spatial-neighbors.delaunay-interval[]; identity.x-neighbors-spatial-neighbors.hex-grid[]; identity.x-neighbors-spatial-neighbors.hex-rings[]; identity.x-neighbors-spatial-neighbors.square-rings-spectral[]; identity.x-neighbors-spatial-neighbors.cosine[]; identity.x-neighbors-spatial-neighbors.cosine-delaunay[]; identity.x-neighbors-spatial-neighbors.knn-3d[]; identity.x-neighbors-spatial-neighbors.radius-3d[]; identity.x-neighbors-spatial-neighbors.delaunay-3d[]; identity.x-neighbors-spatial-neighbors.delaunay-3d-rings[]		-
+spatial_autocorr	function	1	4	spatial_autocorr[answer]; identity.x-neighbors-spatial-autocorr[]; identity.x-neighbors-spatial-autocorr.geary[]; identity.x-neighbors-spatial-autocorr.raw[]		-
+ripley	function	1	8	ripley[answer]; identity.x-neighbors-spatial-ripley[]; identity.x-neighbors-spatial-ripley.G[]; identity.x-neighbors-spatial-ripley.L[]; identity.x-neighbors-spatial-ripley.K-border[]; identity.x-neighbors-spatial-ripley.L-isotropic[]; identity.x-neighbors-spatial-ripley.K-translation[]; identity.x-neighbors-spatial-ripley.G-halves[]		-
+nhood_enrichment	function	1	3	nhood_enrichment[answer]; identity.x-neighbors-spatial-nhood[]; identity.x-neighbors-spatial-nhood.libraries[]		-
+co_occurrence	function	1	3	co_occurrence[answer]; identity.x-neighbors-spatial-nhood.co-occurrence[]; identity.x-neighbors-spatial-nhood.co-occurrence-given[]		-
 adapters.h5ad.read_h5ad	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 host_model	function	0	0			Its answer is a state handle, a number that differs from run to run; host_predict's lane loads a saved file through the same load body and digests the loaded model's predictions.
 host_predict	function	1	1	host_predict[]		-
 host_predict_proba	function	1	1	host_predict_proba[]		-
-image.resize	function	1	3	image.resize[]; identity.fn-image-resample.skimage_aa[]; identity.fn-image-resample.pil[]		-
+image.resize	function	1	3	image.resize[answer]; identity.fn-image-resample.skimage_aa[]; identity.fn-image-resample.pil[]		-
 image.rescale	function	1	1	image.rescale[]		-
-image.zoom	function	1	1	image.zoom[]		-
-image.map_coordinates	function	1	1	image.map_coordinates[]		-
-image.spline_filter	function	1	1	image.spline_filter[]		-
-image.spline_filter1d	function	1	1	image.spline_filter1d[]		-
-image.resample_to_spacing	function	1	1	image.resample_to_spacing[]		-
-linalg.matmul	function	1	3	linalg.matmul[]; identity.gemm-transposed.tn[]; identity.fn-linalg-matmul[]		-
-linalg.numeric_mode	function	1	1	linalg.numeric_mode[]		-
+image.zoom	function	1	1	image.zoom[answer]		-
+image.map_coordinates	function	1	1	image.map_coordinates[answer]		-
+image.spline_filter	function	1	1	image.spline_filter[answer]		-
+image.spline_filter1d	function	1	1	image.spline_filter1d[answer]		-
+image.resample_to_spacing	function	1	1	image.resample_to_spacing[answer]		-
+linalg.matmul	function	1	3	linalg.matmul[answer]; identity.gemm-transposed.tn[]; identity.fn-linalg-matmul[]		-
+linalg.numeric_mode	function	1	1	linalg.numeric_mode[answer]		-
 linalg.profile	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
 linalg.require_identical	function	0	0			it has no outputs to digest
-linalg.to_bf16	function	1	1	linalg.to_bf16[]		-
-linalg.from_bf16	function	1	1	linalg.from_bf16[]		-
-linalg.quantize_int8	function	1	1	linalg.quantize_int8[]		-
-linalg.dequantize_int8	function	1	1	linalg.dequantize_int8[]		-
-linalg.matmul_bf16	function	1	3	linalg.matmul_bf16[]; identity.gemm-bf16[]; identity.fn-linalg-matmul-bf16[]		-
-linalg.matmul_int8	function	1	1	linalg.matmul_int8[]		-
-linalg.quantize_int15	function	1	1	linalg.quantize_int15[]		-
-linalg.dequantize_int15	function	1	1	linalg.dequantize_int15[]		-
-linalg.matmul_int15	function	1	1	linalg.matmul_int15[]		-
-linalg.qr	function	1	5	linalg.qr[]; identity.linalg-qr.two_slice[]; identity.linalg-qr.rank_deficient[]; identity.fn-linalg-qr[]; identity.x-decomp-lu.qr_raw[]		-
-linalg.eigh	function	1	8	linalg.eigh[]; identity.linalg-eigh.gram[]; identity.linalg-eigh.repeated[]; identity.x-decomp-eigh-wide-linalg.n72[]; identity.x-decomp-eigh-wide-linalg.n65[]; identity.x-decomp-eigh-wide-linalg.repeated[]; identity.fn-linalg-eigh[]; identity.x-decomp-lu[]		-
-linalg.svdvals	function	1	3	linalg.svdvals[]; identity.linalg-svdvals.rank_deficient[]; identity.linalg-svdvals.constant_columns[]		-
-linalg.svd	function	1	3	linalg.svd[]; identity.fn-linalg-svd[]; identity.x-decomp-lu.svd_dup[]		-
-linalg.expm	function	1	1	linalg.expm[]		-
-linalg.expm_multiply	function	1	1	linalg.expm_multiply[]		-
+linalg.to_bf16	function	1	1	linalg.to_bf16[answer]		-
+linalg.from_bf16	function	1	1	linalg.from_bf16[answer]		-
+linalg.quantize_int8	function	1	1	linalg.quantize_int8[answer]		-
+linalg.dequantize_int8	function	1	1	linalg.dequantize_int8[answer]		-
+linalg.matmul_bf16	function	1	3	linalg.matmul_bf16[answer]; identity.gemm-bf16[]; identity.fn-linalg-matmul-bf16[]		-
+linalg.matmul_int8	function	1	1	linalg.matmul_int8[answer]		-
+linalg.quantize_int15	function	1	1	linalg.quantize_int15[answer]		-
+linalg.dequantize_int15	function	1	1	linalg.dequantize_int15[answer]		-
+linalg.matmul_int15	function	1	1	linalg.matmul_int15[answer]		-
+linalg.qr	function	1	5	linalg.qr[answer]; identity.linalg-qr.two_slice[]; identity.linalg-qr.rank_deficient[]; identity.fn-linalg-qr[]; identity.x-decomp-lu.qr_raw[]		-
+linalg.eigh	function	1	8	linalg.eigh[answer]; identity.linalg-eigh.gram[]; identity.linalg-eigh.repeated[]; identity.x-decomp-eigh-wide-linalg.n72[]; identity.x-decomp-eigh-wide-linalg.n65[]; identity.x-decomp-eigh-wide-linalg.repeated[]; identity.fn-linalg-eigh[]; identity.x-decomp-lu[]		-
+linalg.svdvals	function	1	3	linalg.svdvals[answer]; identity.linalg-svdvals.rank_deficient[]; identity.linalg-svdvals.constant_columns[]		-
+linalg.svd	function	1	3	linalg.svd[answer]; identity.fn-linalg-svd[]; identity.x-decomp-lu.svd_dup[]		-
+linalg.expm	function	1	1	linalg.expm[answer]		-
+linalg.expm_multiply	function	1	1	linalg.expm_multiply[answer]		-
 linalg_fast.matmul_fused	function	0	0			Its kernel is the Apple fast simdgroup GEMM of a build with the fused-epilogue arm, with no identity claim; every identical library refuses it, and the core verify runs identical libraries only, so it has no lane.
 linalg_fast.has_fused	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
 linalg_fast.has_bf16	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
 linalg_fast.to_bf16	function	0	0			A fast-only Apple GPU kernel with no identity claim (modes ['fast']), and the core verify runs identical libraries only, so it has no lane.
 linalg_fast.from_bf16	function	0	0			A fast-only Apple GPU kernel with no identity claim (modes ['fast']), and the core verify runs identical libraries only, so it has no lane.
 linalg_fast.matmul_bf16	function	0	0			A fast-only Apple GPU BF16 kernel with no identity claim (modes ['fast']), and the core verify runs identical libraries only, so it has no lane.
-matmul	function	1	1	matmul[]		-
+matmul	function	1	1	matmul[answer]		-
 SmallByteLanguageModelTrainer.parameter_registry	function	1	1	SmallByteLanguageModelTrainer.parameter_registry[]		-
 LanguageModelTrainer.parameter_registry	function	0	0			The alias of SmallByteLanguageModelTrainer.parameter_registry (C9: the same class): the same entry and operation, whose lane is that function's.
 lm_corpus.prepare	function	0	4	TokenizedCorpus[call:batches,call:ids,files]; TokenBatches[call:batches,call:prefetch,files]; property.psd-byte-lm-corpus.from[call:batches,call:train_step_from,call:state_dict,files,same_as,gpu]; identity.lm-corpus-prepare.rank-file[call:batches,call:ids,files]		its case cannot be stated here: lm_corpus.prepare: keyword merges's value [[116, 104, 256], [104, 101, 257]] has no construct form
@@ -626,143 +626,143 @@ lm_corpus.tokenizer_for	function	1	1	lm_corpus.tokenizer_for[]		-
 models.plan_for	function	1	1	models.plan_for[]		-
 models.catalog	function	1	1	models.catalog[]		-
 models.verify_catalog_entry	function	0	0			It imports and runs an exported ONNX artifact the core verify's light fixtures do not hold (the catalog models are megabytes): capi/tests/function_conformance_lm3.json holds its refusal case (a verified model with no source, the door's TypeError words), and the C smoke of an artifact is RUN OWED where one is at hand.
-models.tokenizer.pattern_name	function	1	1	models.tokenizer.pattern_name[]		-
-models.tokenizer.pretokenize	function	1	3	models.tokenizer.pretokenize[]; identity.hf-tokenizer.llama3[]; identity.hf-tokenizer.qwen2[]		-
-lowbit.pack	function	1	9	identity.transformer-bf16w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.transformer-int8w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba1-bf16w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba1-int8w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba2-bf16w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba2-int8w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba3-bf16w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba3-int8w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; lowbit.pack[]		-
-lowbit.unpack	function	1	9	identity.transformer-bf16w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.transformer-int8w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba1-bf16w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba1-int8w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba2-bf16w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba2-int8w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba3-bf16w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba3-int8w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; lowbit.unpack[]		-
-lowbit.materialize	function	1	1	lowbit.materialize[]		-
-lowbit.format_of	function	1	1	lowbit.format_of[]		-
-lowbit.is_packed	function	1	1	lowbit.is_packed[]		-
-lowbit.pack_one	function	1	1	lowbit.pack_one[]		-
-lowbit.materialize_one	function	1	1	lowbit.materialize_one[]		-
-lowbit.widen_bf16	function	1	1	lowbit.widen_bf16[]		-
-lowbit.BF16Weight	function	1	1	lowbit.BF16Weight[]		-
+models.tokenizer.pattern_name	function	1	1	models.tokenizer.pattern_name[answer]		-
+models.tokenizer.pretokenize	function	1	3	models.tokenizer.pretokenize[answer]; identity.hf-tokenizer.llama3[]; identity.hf-tokenizer.qwen2[]		-
+lowbit.pack	function	1	9	identity.transformer-bf16w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.transformer-int8w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba1-bf16w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba1-int8w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba2-bf16w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba2-int8w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba3-bf16w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba3-int8w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; lowbit.pack[answer]		-
+lowbit.unpack	function	1	9	identity.transformer-bf16w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.transformer-int8w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba1-bf16w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba1-int8w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba2-bf16w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba2-int8w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba3-bf16w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; identity.mamba3-int8w[fn:lowbit.pack,fn:lowbit.unpack,call:load_state_dict,call:forward]; lowbit.unpack[answer]		-
+lowbit.materialize	function	1	1	lowbit.materialize[answer]		-
+lowbit.format_of	function	1	1	lowbit.format_of[answer]		-
+lowbit.is_packed	function	1	1	lowbit.is_packed[answer]		-
+lowbit.pack_one	function	1	1	lowbit.pack_one[answer]		-
+lowbit.materialize_one	function	1	1	lowbit.materialize_one[answer]		-
+lowbit.widen_bf16	function	1	1	lowbit.widen_bf16[answer]		-
+lowbit.BF16Weight	function	1	1	lowbit.BF16Weight[answer]		-
 lowbit.Int8Weight	function	1	1	lowbit.Int8Weight[]		-
 manifold.spectral_embedding	function	1	3	manifold.spectral_embedding[]; identity.spectral-embedding.unnormalized[]; identity.fn-spectral-embedding[]		-
 manifold.diffusion_pseudotime	function	1	1	manifold.diffusion_pseudotime[]		-
-mcrisk.black_scholes	function	1	1	mcrisk.black_scholes[]		-
-mcrisk.black_scholes_merton	function	1	2	mcrisk.black_scholes_merton[]; identity.fn-mcrisk-bs.bsm-puts[]		-
-mcrisk.delta	function	1	1	mcrisk.delta[]		-
-mcrisk.gamma	function	1	1	mcrisk.gamma[]		-
-mcrisk.vega	function	1	1	mcrisk.vega[]		-
-mcrisk.theta	function	1	2	mcrisk.theta[]; identity.fn-mcrisk-bs.theta-puts[]		-
-mcrisk.rho	function	1	1	mcrisk.rho[]		-
-mcrisk.implied_volatility	function	1	4	mcrisk.implied_volatility[]; identity.fn-mcrisk-iv.round-trip[]; identity.fn-mcrisk-iv.bounds[]; identity.fn-mcrisk-iv.tight[]		-
-mcrisk.simulate_gbm	function	1	3	mcrisk.simulate_gbm[]; identity.fn-mcrisk-sde.gbm-milstein[]; identity.fn-mcrisk-sde.gbm-exact[]		-
-mcrisk.simulate_ou	function	1	2	mcrisk.simulate_ou[]; identity.fn-mcrisk-sde.ou-exact[]		-
-mcrisk.simulate_heston	function	1	2	mcrisk.simulate_heston[]; identity.fn-mcrisk-sde.heston-milstein[]		-
-mcrisk.mc_european	function	1	2	mcrisk.mc_european[]; identity.fn-mcrisk-price.european-antithetic[]		-
-mcrisk.mc_asian	function	1	3	mcrisk.mc_asian[]; identity.fn-mcrisk-price.asian-geometric[]; identity.fn-mcrisk-price.asian-arithmetic[]		-
+mcrisk.black_scholes	function	1	1	mcrisk.black_scholes[answer]		-
+mcrisk.black_scholes_merton	function	1	2	mcrisk.black_scholes_merton[answer]; identity.fn-mcrisk-bs.bsm-puts[]		-
+mcrisk.delta	function	1	1	mcrisk.delta[answer]		-
+mcrisk.gamma	function	1	1	mcrisk.gamma[answer]		-
+mcrisk.vega	function	1	1	mcrisk.vega[answer]		-
+mcrisk.theta	function	1	2	mcrisk.theta[answer]; identity.fn-mcrisk-bs.theta-puts[]		-
+mcrisk.rho	function	1	1	mcrisk.rho[answer]		-
+mcrisk.implied_volatility	function	1	4	mcrisk.implied_volatility[answer]; identity.fn-mcrisk-iv.round-trip[]; identity.fn-mcrisk-iv.bounds[]; identity.fn-mcrisk-iv.tight[]		-
+mcrisk.simulate_gbm	function	1	3	mcrisk.simulate_gbm[answer]; identity.fn-mcrisk-sde.gbm-milstein[]; identity.fn-mcrisk-sde.gbm-exact[]		-
+mcrisk.simulate_ou	function	1	2	mcrisk.simulate_ou[answer]; identity.fn-mcrisk-sde.ou-exact[]		-
+mcrisk.simulate_heston	function	1	2	mcrisk.simulate_heston[answer]; identity.fn-mcrisk-sde.heston-milstein[]		-
+mcrisk.mc_european	function	1	2	mcrisk.mc_european[answer]; identity.fn-mcrisk-price.european-antithetic[]		-
+mcrisk.mc_asian	function	1	3	mcrisk.mc_asian[answer]; identity.fn-mcrisk-price.asian-geometric[]; identity.fn-mcrisk-price.asian-arithmetic[]		-
 mcrisk.mc_barrier	function	1	5	mcrisk.mc_barrier[]; identity.fn-mcrisk-price.barrier-up-and-in[]; identity.fn-mcrisk-price.barrier-down-and-out[]; identity.fn-mcrisk-price.barrier-down-and-in[]; identity.fn-mcrisk-price.barrier-up-and-out[]		-
 mcrisk.mc_american	function	1	4	mcrisk.mc_american[]; identity.fn-mcrisk-american.put-antithetic[]; identity.fn-mcrisk-american.call-dividend[]; identity.fn-mcrisk-american.deep-itm-put[]		-
-mcrisk.var_es	function	1	2	mcrisk.var_es[]; identity.fn-mcrisk-var.ties[]		-
-mcrisk.value_at_risk	function	1	1	mcrisk.value_at_risk[]		-
-mcrisk.expected_shortfall	function	1	1	mcrisk.expected_shortfall[]		-
+mcrisk.var_es	function	1	2	mcrisk.var_es[answer]; identity.fn-mcrisk-var.ties[]		-
+mcrisk.value_at_risk	function	1	1	mcrisk.value_at_risk[answer]		-
+mcrisk.expected_shortfall	function	1	1	mcrisk.expected_shortfall[answer]		-
 mcrisk.monte_carlo_var	function	1	3	mcrisk.monte_carlo_var[]; identity.fn-mcrisk-mcvar.student-t[]; identity.fn-mcrisk-mcvar.normal-3f[]		-
-mcrisk.stress_test	function	1	1	mcrisk.stress_test[]		-
+mcrisk.stress_test	function	1	1	mcrisk.stress_test[answer]		-
 adapters.medimage.read_image	function	0	1	identity.cover2.medimage.read-image[fn:adapters.medimage.read_image,files]		reads or writes process state (two equal calls may differ by design): no fixed reference
 adapters.medimage.read_mask	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-adapters.medimage.one_hot	function	1	1	adapters.medimage.one_hot[]		-
+adapters.medimage.one_hot	function	1	1	adapters.medimage.one_hot[answer]		-
 adapters.medimage.read_pairs	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 adapters.medimage.write_nifti	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 adapters.medimage.write_dicom	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 adapters.medimage.write_mask	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-medimg.compute_dice	function	1	2	medimg.compute_dice[]; identity.fn-medimg-seg-metrics.dice-empty-rules[]		-
-medimg.compute_iou	function	1	1	medimg.compute_iou[]		-
-medimg.get_confusion_matrix	function	1	1	medimg.get_confusion_matrix[]		-
-medimg.compute_confusion_matrix_metric	function	1	17	medimg.compute_confusion_matrix_metric[]; identity.fn-medimg-seg-metrics.rate-mcc[]; identity.fn-medimg-seg-metrics.rate-prevalence-threshold[]; identity.fn-medimg-seg-metrics.rate-specificity[]; identity.fn-medimg-seg-metrics.rate-precision[]; identity.fn-medimg-seg-metrics.rate-npv[]; identity.fn-medimg-seg-metrics.rate-miss-rate[]; identity.fn-medimg-seg-metrics.rate-fall-out[]; identity.fn-medimg-seg-metrics.rate-fdr[]; identity.fn-medimg-seg-metrics.rate-for[]; identity.fn-medimg-seg-metrics.rate-threat-score[]; identity.fn-medimg-seg-metrics.rate-accuracy[]; identity.fn-medimg-seg-metrics.rate-balanced-accuracy[]; identity.fn-medimg-seg-metrics.rate-f1[]; identity.fn-medimg-seg-metrics.rate-fowlkes-mallows[]; identity.fn-medimg-seg-metrics.rate-informedness[]; identity.fn-medimg-seg-metrics.rate-markedness[]		-
-medimg.compute_volume_similarity	function	1	1	medimg.compute_volume_similarity[]		-
-medimg.compute_hausdorff_distance	function	1	5	medimg.compute_hausdorff_distance[]; identity.fn-medimg-seg-metrics.hausdorff-p95-spacing[]; identity.fn-medimg-seg-metrics.hausdorff-directed-p40[]; identity.fn-medimg-seg-metrics.hausdorff-stair-p40[]; identity.fn-medimg-seg-metrics.empty-masks[]		-
-medimg.compute_average_surface_distance	function	1	2	medimg.compute_average_surface_distance[]; identity.fn-medimg-seg-metrics.asd-symmetric[]		-
-medimg.label	function	1	4	medimg.label[]; identity.fn-medimg-regions.label-background[]; identity.fn-medimg-regions.label-3d-full[]; identity.fn-medimg-regions.label-3d-edges[]		-
-medimg.region_sizes	function	1	1	medimg.region_sizes[]		-
-medimg.get_largest_connected_component_mask	function	1	3	medimg.get_largest_connected_component_mask[]; identity.fn-medimg-regions.largest-two[]; identity.fn-medimg-regions.largest-connectivity1[]		-
-medimg.binary_fill_holes	function	1	2	medimg.binary_fill_holes[]; identity.fn-medimg-regions.fill-ring-full[]		-
-medimg.binary_erosion	function	1	2	medimg.binary_erosion[]; identity.fn-medimg-regions.erode-border1[]		-
-medimg.binary_dilation	function	1	2	medimg.binary_dilation[]; identity.fn-medimg-regions.dilate-twice[]		-
-medimg.binary_opening	function	1	2	medimg.binary_opening[]; identity.fn-medimg-regions.open-cross3[]		-
+medimg.compute_dice	function	1	2	medimg.compute_dice[answer]; identity.fn-medimg-seg-metrics.dice-empty-rules[]		-
+medimg.compute_iou	function	1	1	medimg.compute_iou[answer]		-
+medimg.get_confusion_matrix	function	1	1	medimg.get_confusion_matrix[answer]		-
+medimg.compute_confusion_matrix_metric	function	1	17	medimg.compute_confusion_matrix_metric[answer]; identity.fn-medimg-seg-metrics.rate-mcc[]; identity.fn-medimg-seg-metrics.rate-prevalence-threshold[]; identity.fn-medimg-seg-metrics.rate-specificity[]; identity.fn-medimg-seg-metrics.rate-precision[]; identity.fn-medimg-seg-metrics.rate-npv[]; identity.fn-medimg-seg-metrics.rate-miss-rate[]; identity.fn-medimg-seg-metrics.rate-fall-out[]; identity.fn-medimg-seg-metrics.rate-fdr[]; identity.fn-medimg-seg-metrics.rate-for[]; identity.fn-medimg-seg-metrics.rate-threat-score[]; identity.fn-medimg-seg-metrics.rate-accuracy[]; identity.fn-medimg-seg-metrics.rate-balanced-accuracy[]; identity.fn-medimg-seg-metrics.rate-f1[]; identity.fn-medimg-seg-metrics.rate-fowlkes-mallows[]; identity.fn-medimg-seg-metrics.rate-informedness[]; identity.fn-medimg-seg-metrics.rate-markedness[]		-
+medimg.compute_volume_similarity	function	1	1	medimg.compute_volume_similarity[answer]		-
+medimg.compute_hausdorff_distance	function	1	5	medimg.compute_hausdorff_distance[answer]; identity.fn-medimg-seg-metrics.hausdorff-p95-spacing[]; identity.fn-medimg-seg-metrics.hausdorff-directed-p40[]; identity.fn-medimg-seg-metrics.hausdorff-stair-p40[]; identity.fn-medimg-seg-metrics.empty-masks[]		-
+medimg.compute_average_surface_distance	function	1	2	medimg.compute_average_surface_distance[answer]; identity.fn-medimg-seg-metrics.asd-symmetric[]		-
+medimg.label	function	1	4	medimg.label[answer]; identity.fn-medimg-regions.label-background[]; identity.fn-medimg-regions.label-3d-full[]; identity.fn-medimg-regions.label-3d-edges[]		-
+medimg.region_sizes	function	1	1	medimg.region_sizes[answer]		-
+medimg.get_largest_connected_component_mask	function	1	3	medimg.get_largest_connected_component_mask[answer]; identity.fn-medimg-regions.largest-two[]; identity.fn-medimg-regions.largest-connectivity1[]		-
+medimg.binary_fill_holes	function	1	2	medimg.binary_fill_holes[answer]; identity.fn-medimg-regions.fill-ring-full[]		-
+medimg.binary_erosion	function	1	2	medimg.binary_erosion[answer]; identity.fn-medimg-regions.erode-border1[]		-
+medimg.binary_dilation	function	1	2	medimg.binary_dilation[answer]; identity.fn-medimg-regions.dilate-twice[]		-
+medimg.binary_opening	function	1	2	medimg.binary_opening[answer]; identity.fn-medimg-regions.open-cross3[]		-
 medimg.binary_closing	function	1	2	medimg.binary_closing[]; identity.fn-medimg-regions.close-until-stable[]		-
 medimg.register_rigid	function	1	5	medimg.register_rigid[]; identity.fn-medimg-registration.rigid-pyramid[]; identity.fn-medimg-registration.rigid-correlation[]; identity.fn-medimg-registration.rigid-1d[]; identity.fn-medimg-registration.rigid-3d[]		-
 medimg.register_affine	function	1	2	medimg.register_affine[]; identity.fn-medimg-registration.affine-3d-correlation[]		-
 medimg.demons_registration	function	1	3	medimg.demons_registration[]; identity.fn-medimg-registration.demons-smoothed[]; identity.fn-medimg-registration.demons-initial-field[]		-
-medimg.affine_transform	function	1	4	medimg.affine_transform[]; identity.fn-medimg-registration.affine-cubic-nearest[]; identity.fn-medimg-registration.affine-output-shape-cval[]; identity.fn-medimg-registration.affine-order2-no-prefilter[]		-
-medimg.warp	function	1	4	medimg.warp[]; identity.fn-medimg-registration.warp-nearest-reflect[]; identity.fn-medimg-registration.warp-mirror[]; identity.fn-medimg-registration.warp-wrap-cval[]		-
-medimg.compose_displacement_fields	function	1	1	medimg.compose_displacement_fields[]		-
-metrics.r2_score	function	1	4	metrics.r2_score[]; identity.fn-metrics-r2-score[]; identity.x-metrics-regression[]; identity.resident-scope.metric-regression[resident,same_as]		-
-metrics.mean_squared_error	function	1	2	metrics.mean_squared_error[]; identity.fn-metrics-mean-squared-error[]		-
-metrics.mean_absolute_error	function	1	2	metrics.mean_absolute_error[]; identity.fn-metrics-mean-absolute-error[]		-
-metrics.root_mean_squared_error	function	1	2	metrics.root_mean_squared_error[]; identity.fn-metrics-root-mean-squared-error[]		-
-metrics.mean_squared_log_error	function	1	2	metrics.mean_squared_log_error[]; identity.fn-metrics-mean-squared-log-error[]		-
-metrics.root_mean_squared_log_error	function	1	2	metrics.root_mean_squared_log_error[]; identity.fn-metrics-root-mean-squared-log-error[]		-
-metrics.mean_absolute_percentage_error	function	1	2	metrics.mean_absolute_percentage_error[]; identity.fn-metrics-mean-absolute-percentage-error[]		-
-metrics.median_absolute_error	function	1	2	metrics.median_absolute_error[]; identity.fn-metrics-median-absolute-error[]		-
-metrics.explained_variance_score	function	1	2	metrics.explained_variance_score[]; identity.fn-metrics-explained-variance-score[]		-
+medimg.affine_transform	function	1	4	medimg.affine_transform[answer]; identity.fn-medimg-registration.affine-cubic-nearest[]; identity.fn-medimg-registration.affine-output-shape-cval[]; identity.fn-medimg-registration.affine-order2-no-prefilter[]		-
+medimg.warp	function	1	4	medimg.warp[answer]; identity.fn-medimg-registration.warp-nearest-reflect[]; identity.fn-medimg-registration.warp-mirror[]; identity.fn-medimg-registration.warp-wrap-cval[]		-
+medimg.compose_displacement_fields	function	1	1	medimg.compose_displacement_fields[answer]		-
+metrics.r2_score	function	1	4	metrics.r2_score[answer]; identity.fn-metrics-r2-score[]; identity.x-metrics-regression[]; identity.resident-scope.metric-regression[resident,same_as]		-
+metrics.mean_squared_error	function	1	2	metrics.mean_squared_error[answer]; identity.fn-metrics-mean-squared-error[]		-
+metrics.mean_absolute_error	function	1	2	metrics.mean_absolute_error[answer]; identity.fn-metrics-mean-absolute-error[]		-
+metrics.root_mean_squared_error	function	1	2	metrics.root_mean_squared_error[answer]; identity.fn-metrics-root-mean-squared-error[]		-
+metrics.mean_squared_log_error	function	1	2	metrics.mean_squared_log_error[answer]; identity.fn-metrics-mean-squared-log-error[]		-
+metrics.root_mean_squared_log_error	function	1	2	metrics.root_mean_squared_log_error[answer]; identity.fn-metrics-root-mean-squared-log-error[]		-
+metrics.mean_absolute_percentage_error	function	1	2	metrics.mean_absolute_percentage_error[answer]; identity.fn-metrics-mean-absolute-percentage-error[]		-
+metrics.median_absolute_error	function	1	2	metrics.median_absolute_error[answer]; identity.fn-metrics-median-absolute-error[]		-
+metrics.explained_variance_score	function	1	2	metrics.explained_variance_score[answer]; identity.fn-metrics-explained-variance-score[]		-
 metrics.regression_report	function	0	1	identity.cover2.metrics-regression-report[]		no succeeding conformance case (owes a case)
-metrics.max_error	function	1	1	metrics.max_error[]		-
-metrics.mean_poisson_deviance	function	1	2	metrics.mean_poisson_deviance[]; identity.fn-metrics-mean-poisson-deviance[]		-
-metrics.mean_gamma_deviance	function	1	2	metrics.mean_gamma_deviance[]; identity.fn-metrics-mean-gamma-deviance[]		-
-metrics.d2_absolute_error_score	function	1	2	metrics.d2_absolute_error_score[]; identity.fn-metrics-d2-absolute-error-score[]		-
-metrics.mean_pinball_loss	function	1	2	metrics.mean_pinball_loss[]; identity.fn-metrics-mean-pinball-loss[]		-
-metrics.mean_tweedie_deviance	function	1	2	metrics.mean_tweedie_deviance[]; identity.fn-metrics-mean-tweedie-deviance[]		-
-metrics.d2_tweedie_score	function	1	2	metrics.d2_tweedie_score[]; identity.fn-metrics-d2-tweedie-score[]		-
-metrics.d2_pinball_score	function	1	2	metrics.d2_pinball_score[]; identity.fn-metrics-d2-pinball-score[]		-
-metrics.dcg_score	function	1	2	metrics.dcg_score[]; identity.fn-metrics-dcg-score[]		-
-metrics.ndcg_score	function	1	2	metrics.ndcg_score[]; identity.fn-metrics-ndcg-score[]		-
-metrics.coverage_error	function	1	2	metrics.coverage_error[]; identity.fn-metrics-coverage-error[]		-
-metrics.label_ranking_average_precision_score	function	1	2	metrics.label_ranking_average_precision_score[]; identity.fn-metrics-label-ranking-average-precision-score[]		-
-metrics.label_ranking_loss	function	1	2	metrics.label_ranking_loss[]; identity.fn-metrics-label-ranking-loss[]		-
-metrics.auc	function	1	1	metrics.auc[]		-
-metrics.roc_curve	function	1	2	metrics.roc_curve[]; identity.fn-metrics-roc-curve[]		-
-metrics.det_curve	function	1	2	metrics.det_curve[]; identity.fn-metrics-det-curve[]		-
+metrics.max_error	function	1	1	metrics.max_error[answer]		-
+metrics.mean_poisson_deviance	function	1	2	metrics.mean_poisson_deviance[answer]; identity.fn-metrics-mean-poisson-deviance[]		-
+metrics.mean_gamma_deviance	function	1	2	metrics.mean_gamma_deviance[answer]; identity.fn-metrics-mean-gamma-deviance[]		-
+metrics.d2_absolute_error_score	function	1	2	metrics.d2_absolute_error_score[answer]; identity.fn-metrics-d2-absolute-error-score[]		-
+metrics.mean_pinball_loss	function	1	2	metrics.mean_pinball_loss[answer]; identity.fn-metrics-mean-pinball-loss[]		-
+metrics.mean_tweedie_deviance	function	1	2	metrics.mean_tweedie_deviance[answer]; identity.fn-metrics-mean-tweedie-deviance[]		-
+metrics.d2_tweedie_score	function	1	2	metrics.d2_tweedie_score[answer]; identity.fn-metrics-d2-tweedie-score[]		-
+metrics.d2_pinball_score	function	1	2	metrics.d2_pinball_score[answer]; identity.fn-metrics-d2-pinball-score[]		-
+metrics.dcg_score	function	1	2	metrics.dcg_score[answer]; identity.fn-metrics-dcg-score[]		-
+metrics.ndcg_score	function	1	2	metrics.ndcg_score[answer]; identity.fn-metrics-ndcg-score[]		-
+metrics.coverage_error	function	1	2	metrics.coverage_error[answer]; identity.fn-metrics-coverage-error[]		-
+metrics.label_ranking_average_precision_score	function	1	2	metrics.label_ranking_average_precision_score[answer]; identity.fn-metrics-label-ranking-average-precision-score[]		-
+metrics.label_ranking_loss	function	1	2	metrics.label_ranking_loss[answer]; identity.fn-metrics-label-ranking-loss[]		-
+metrics.auc	function	1	1	metrics.auc[answer]		-
+metrics.roc_curve	function	1	2	metrics.roc_curve[answer]; identity.fn-metrics-roc-curve[]		-
+metrics.det_curve	function	1	2	metrics.det_curve[answer]; identity.fn-metrics-det-curve[]		-
 metrics.ranking_report	function	0	1	identity.cover2.metrics-ranking-report[]		no succeeding conformance case (owes a case)
-metrics.log_loss	function	1	3	metrics.log_loss[]; identity.metrics-classification.log_loss.sum[]; identity.fn-metrics-log-loss[]		-
-metrics.accuracy_score	function	1	2	metrics.accuracy_score[]; identity.fn-metrics-accuracy-score[]		-
-metrics.confusion_matrix	function	1	2	metrics.confusion_matrix[]; identity.fn-metrics-confusion-matrix[]		-
-metrics.precision_score	function	1	6	metrics.precision_score[]; identity.metrics-classification.precision_score.micro[]; identity.metrics-classification.precision_score.weighted[]; identity.metrics-classification.precision_score.none[]; identity.metrics-classification.precision_score.binary[]; identity.fn-metrics-precision-score[]		-
-metrics.recall_score	function	1	6	metrics.recall_score[]; identity.metrics-classification.recall_score.micro[]; identity.metrics-classification.recall_score.weighted[]; identity.metrics-classification.recall_score.none[]; identity.metrics-classification.recall_score.binary[]; identity.fn-metrics-recall-score[]		-
-metrics.f1_score	function	1	6	metrics.f1_score[]; identity.metrics-classification.f1_score.micro[]; identity.metrics-classification.f1_score.weighted[]; identity.metrics-classification.f1_score.none[]; identity.metrics-classification.f1_score.binary[]; identity.fn-metrics-f1-score[]		-
-metrics.roc_auc_score	function	1	3	metrics.roc_auc_score[]; identity.fn-metrics-roc-auc-score[]; identity.x-metrics-ranking[]		-
-metrics.precision_recall_curve	function	1	2	metrics.precision_recall_curve[]; identity.fn-metrics-precision-recall-curve[]		-
-metrics.adjusted_rand_score	function	1	1	metrics.adjusted_rand_score[]		-
-metrics.completeness_score	function	1	1	metrics.completeness_score[]		-
-metrics.entropy	function	1	3	metrics.entropy[]; identity.metrics-classification.entropy.base2[]; identity.fn-metrics-entropy[]		-
-metrics.fowlkes_mallows_score	function	1	1	metrics.fowlkes_mallows_score[]		-
-metrics.homogeneity_completeness_v_measure	function	1	4	metrics.homogeneity_completeness_v_measure[]; identity.metrics-homogeneity-completeness.beta0_5[]; identity.metrics-homogeneity-completeness.beta2[]; identity.fn-metrics-homogeneity-completeness-v-measure[]		-
-metrics.homogeneity_score	function	1	1	metrics.homogeneity_score[]		-
-metrics.kl_divergence	function	1	1	metrics.kl_divergence[]		-
-metrics.mutual_info_score	function	1	1	metrics.mutual_info_score[]		-
-metrics.rand_score	function	1	1	metrics.rand_score[]		-
-metrics.silhouette_samples	function	1	1	metrics.silhouette_samples[]		-
-metrics.silhouette_score	function	1	1	metrics.silhouette_score[]		-
-metrics.trustworthiness	function	1	1	metrics.trustworthiness[]		-
-metrics.v_measure_score	function	1	3	metrics.v_measure_score[]; identity.metrics-classification.v_measure.beta2[]; identity.fn-metrics-v-measure-score[]		-
-metrics.balanced_accuracy_score	function	1	2	metrics.balanced_accuracy_score[]; identity.fn-metrics-balanced-accuracy-score[]		-
-metrics.class_likelihood_ratios	function	1	2	metrics.class_likelihood_ratios[]; identity.fn-metrics-class-likelihood-ratios[]		-
-metrics.classification_report	function	1	4	metrics.classification_report[]; identity.x-metrics-classification-report.text[]; identity.x-metrics-classification-report.weighted[]; identity.fn-metrics-classification-report[]		-
-metrics.cohen_kappa_score	function	1	4	metrics.cohen_kappa_score[]; identity.fn-metrics-cohen-kappa-score[]; identity.x-metrics-classification[]; identity.resident-scope.metric-classification[resident,same_as]		-
-metrics.fbeta_score	function	1	2	metrics.fbeta_score[]; identity.fn-metrics-fbeta-score[]		-
-metrics.hamming_loss	function	1	2	metrics.hamming_loss[]; identity.fn-metrics-hamming-loss[]		-
-metrics.jaccard_score	function	1	2	metrics.jaccard_score[]; identity.fn-metrics-jaccard-score[]		-
-metrics.matthews_corrcoef	function	1	2	metrics.matthews_corrcoef[]; identity.fn-metrics-matthews-corrcoef[]		-
-metrics.multilabel_confusion_matrix	function	1	2	metrics.multilabel_confusion_matrix[]; identity.fn-metrics-multilabel-confusion-matrix[]		-
-metrics.precision_recall_fscore_support	function	1	2	metrics.precision_recall_fscore_support[]; identity.fn-metrics-precision-recall-fscore-support[]		-
-metrics.zero_one_loss	function	1	2	metrics.zero_one_loss[]; identity.fn-metrics-zero-one-loss[]		-
-metrics.average_precision_score	function	1	2	metrics.average_precision_score[]; identity.fn-metrics-average-precision-score[]		-
-metrics.top_k_accuracy_score	function	1	2	metrics.top_k_accuracy_score[]; identity.fn-metrics-top-k-accuracy-score[]		-
-metrics.brier_score_loss	function	1	2	metrics.brier_score_loss[]; identity.fn-metrics-brier-score-loss[]		-
-metrics.d2_brier_score	function	1	2	metrics.d2_brier_score[]; identity.fn-metrics-d2-brier-score[]		-
-metrics.d2_log_loss_score	function	1	2	metrics.d2_log_loss_score[]; identity.fn-metrics-d2-log-loss-score[]		-
-metrics.hinge_loss	function	1	2	metrics.hinge_loss[]; identity.fn-metrics-hinge-loss[]		-
-metrics.adjusted_mutual_info_score	function	1	3	metrics.adjusted_mutual_info_score[]; identity.fn-metrics-adjusted-mutual-info-score[]; identity.x-metrics-cluster[]		-
-metrics.calinski_harabasz_score	function	1	1	metrics.calinski_harabasz_score[]		-
-metrics.contingency_matrix	function	1	2	metrics.contingency_matrix[]; identity.fn-metrics-contingency-matrix[]		-
-metrics.davies_bouldin_score	function	1	1	metrics.davies_bouldin_score[]		-
-metrics.normalized_mutual_info_score	function	1	2	metrics.normalized_mutual_info_score[]; identity.fn-metrics-normalized-mutual-info-score[]		-
-metrics.pair_confusion_matrix	function	1	1	metrics.pair_confusion_matrix[]		-
+metrics.log_loss	function	1	3	metrics.log_loss[answer]; identity.metrics-classification.log_loss.sum[]; identity.fn-metrics-log-loss[]		-
+metrics.accuracy_score	function	1	2	metrics.accuracy_score[answer]; identity.fn-metrics-accuracy-score[]		-
+metrics.confusion_matrix	function	1	2	metrics.confusion_matrix[answer]; identity.fn-metrics-confusion-matrix[]		-
+metrics.precision_score	function	1	6	metrics.precision_score[answer]; identity.metrics-classification.precision_score.micro[]; identity.metrics-classification.precision_score.weighted[]; identity.metrics-classification.precision_score.none[]; identity.metrics-classification.precision_score.binary[]; identity.fn-metrics-precision-score[]		-
+metrics.recall_score	function	1	6	metrics.recall_score[answer]; identity.metrics-classification.recall_score.micro[]; identity.metrics-classification.recall_score.weighted[]; identity.metrics-classification.recall_score.none[]; identity.metrics-classification.recall_score.binary[]; identity.fn-metrics-recall-score[]		-
+metrics.f1_score	function	1	6	metrics.f1_score[answer]; identity.metrics-classification.f1_score.micro[]; identity.metrics-classification.f1_score.weighted[]; identity.metrics-classification.f1_score.none[]; identity.metrics-classification.f1_score.binary[]; identity.fn-metrics-f1-score[]		-
+metrics.roc_auc_score	function	1	3	metrics.roc_auc_score[answer]; identity.fn-metrics-roc-auc-score[]; identity.x-metrics-ranking[]		-
+metrics.precision_recall_curve	function	1	2	metrics.precision_recall_curve[answer]; identity.fn-metrics-precision-recall-curve[]		-
+metrics.adjusted_rand_score	function	1	1	metrics.adjusted_rand_score[answer]		-
+metrics.completeness_score	function	1	1	metrics.completeness_score[answer]		-
+metrics.entropy	function	1	3	metrics.entropy[answer]; identity.metrics-classification.entropy.base2[]; identity.fn-metrics-entropy[]		-
+metrics.fowlkes_mallows_score	function	1	1	metrics.fowlkes_mallows_score[answer]		-
+metrics.homogeneity_completeness_v_measure	function	1	4	metrics.homogeneity_completeness_v_measure[answer]; identity.metrics-homogeneity-completeness.beta0_5[]; identity.metrics-homogeneity-completeness.beta2[]; identity.fn-metrics-homogeneity-completeness-v-measure[]		-
+metrics.homogeneity_score	function	1	1	metrics.homogeneity_score[answer]		-
+metrics.kl_divergence	function	1	1	metrics.kl_divergence[answer]		-
+metrics.mutual_info_score	function	1	1	metrics.mutual_info_score[answer]		-
+metrics.rand_score	function	1	1	metrics.rand_score[answer]		-
+metrics.silhouette_samples	function	1	1	metrics.silhouette_samples[answer]		-
+metrics.silhouette_score	function	1	1	metrics.silhouette_score[answer]		-
+metrics.trustworthiness	function	1	1	metrics.trustworthiness[answer]		-
+metrics.v_measure_score	function	1	3	metrics.v_measure_score[answer]; identity.metrics-classification.v_measure.beta2[]; identity.fn-metrics-v-measure-score[]		-
+metrics.balanced_accuracy_score	function	1	2	metrics.balanced_accuracy_score[answer]; identity.fn-metrics-balanced-accuracy-score[]		-
+metrics.class_likelihood_ratios	function	1	2	metrics.class_likelihood_ratios[answer]; identity.fn-metrics-class-likelihood-ratios[]		-
+metrics.classification_report	function	1	4	metrics.classification_report[answer]; identity.x-metrics-classification-report.text[]; identity.x-metrics-classification-report.weighted[]; identity.fn-metrics-classification-report[]		-
+metrics.cohen_kappa_score	function	1	4	metrics.cohen_kappa_score[answer]; identity.fn-metrics-cohen-kappa-score[]; identity.x-metrics-classification[]; identity.resident-scope.metric-classification[resident,same_as]		-
+metrics.fbeta_score	function	1	2	metrics.fbeta_score[answer]; identity.fn-metrics-fbeta-score[]		-
+metrics.hamming_loss	function	1	2	metrics.hamming_loss[answer]; identity.fn-metrics-hamming-loss[]		-
+metrics.jaccard_score	function	1	2	metrics.jaccard_score[answer]; identity.fn-metrics-jaccard-score[]		-
+metrics.matthews_corrcoef	function	1	2	metrics.matthews_corrcoef[answer]; identity.fn-metrics-matthews-corrcoef[]		-
+metrics.multilabel_confusion_matrix	function	1	2	metrics.multilabel_confusion_matrix[answer]; identity.fn-metrics-multilabel-confusion-matrix[]		-
+metrics.precision_recall_fscore_support	function	1	2	metrics.precision_recall_fscore_support[answer]; identity.fn-metrics-precision-recall-fscore-support[]		-
+metrics.zero_one_loss	function	1	2	metrics.zero_one_loss[answer]; identity.fn-metrics-zero-one-loss[]		-
+metrics.average_precision_score	function	1	2	metrics.average_precision_score[answer]; identity.fn-metrics-average-precision-score[]		-
+metrics.top_k_accuracy_score	function	1	2	metrics.top_k_accuracy_score[answer]; identity.fn-metrics-top-k-accuracy-score[]		-
+metrics.brier_score_loss	function	1	2	metrics.brier_score_loss[answer]; identity.fn-metrics-brier-score-loss[]		-
+metrics.d2_brier_score	function	1	2	metrics.d2_brier_score[answer]; identity.fn-metrics-d2-brier-score[]		-
+metrics.d2_log_loss_score	function	1	2	metrics.d2_log_loss_score[answer]; identity.fn-metrics-d2-log-loss-score[]		-
+metrics.hinge_loss	function	1	2	metrics.hinge_loss[answer]; identity.fn-metrics-hinge-loss[]		-
+metrics.adjusted_mutual_info_score	function	1	3	metrics.adjusted_mutual_info_score[answer]; identity.fn-metrics-adjusted-mutual-info-score[]; identity.x-metrics-cluster[]		-
+metrics.calinski_harabasz_score	function	1	1	metrics.calinski_harabasz_score[answer]		-
+metrics.contingency_matrix	function	1	2	metrics.contingency_matrix[answer]; identity.fn-metrics-contingency-matrix[]		-
+metrics.davies_bouldin_score	function	1	1	metrics.davies_bouldin_score[answer]		-
+metrics.normalized_mutual_info_score	function	1	2	metrics.normalized_mutual_info_score[answer]; identity.fn-metrics-normalized-mutual-info-score[]		-
+metrics.pair_confusion_matrix	function	1	1	metrics.pair_confusion_matrix[answer]		-
 model_selection.split_descriptor	function	1	1	model_selection.split_descriptor[]		-
-model_selection.default_folds	function	1	2	model_selection.default_folds[]; identity.fn-msel-default-folds[]		-
+model_selection.default_folds	function	1	2	model_selection.default_folds[answer]; identity.fn-msel-default-folds[]		-
 model_selection.check_cv	function	1	1	model_selection.check_cv[call:split]		-
-model_selection.train_test_split	function	1	2	model_selection.train_test_split[]; identity.fn-msel-train-test-split[]		-
+model_selection.train_test_split	function	1	2	model_selection.train_test_split[answer]; identity.fn-msel-train-test-split[]		-
 model_selection.get_scorer_names	function	1	1	model_selection.get_scorer_names[]		-
 model_selection.get_scorer	function	0	0			Its answer is a make_scorer specification handle, a number that differs from run to run, and a specification has no method of its own to digest; make_scorer's lane (a GridSearchCV that reads one) covers the specification it makes.
 model_selection.scorer_call	function	1	3	model_selection.scorer_call[]; identity.fn-msel-scorers[]; identity.fn-msel-scorers.pinball[]		-
@@ -773,49 +773,49 @@ model_selection.learning_curve	function	1	1	model_selection.learning_curve[]		-
 model_selection.permutation_test_score	function	1	1	model_selection.permutation_test_score[]		-
 cross_val_score	function	1	2	cross_val_score[]; identity.cross-val[]		-
 verify_model	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-neuralops.gcn_conv	function	1	1	neuralops.gcn_conv[]		-
-neuralops.gcn_conv_backward	function	1	1	neuralops.gcn_conv_backward[]		-
-neuralops.sage_conv	function	1	1	neuralops.sage_conv[]		-
+neuralops.gcn_conv	function	1	1	neuralops.gcn_conv[answer]		-
+neuralops.gcn_conv_backward	function	1	1	neuralops.gcn_conv_backward[answer]		-
+neuralops.sage_conv	function	1	1	neuralops.sage_conv[answer]		-
 neuralops.sage_conv_backward	function	1	1	neuralops.sage_conv_backward[]		-
 neuralops.gat_conv	function	1	1	neuralops.gat_conv[]		-
 neuralops.gat_conv_backward	function	1	1	neuralops.gat_conv_backward[]		-
-neuralops.gin_conv	function	1	1	neuralops.gin_conv[]		-
+neuralops.gin_conv	function	1	1	neuralops.gin_conv[answer]		-
 neuralops.gin_conv_backward	function	1	1	neuralops.gin_conv_backward[]		-
 neuralops.mpnn	function	1	1	neuralops.mpnn[]		-
 neuralops.mpnn_backward	function	1	1	neuralops.mpnn_backward[]		-
-neuralops.spectral_conv1d	function	1	1	neuralops.spectral_conv1d[]		-
+neuralops.spectral_conv1d	function	1	1	neuralops.spectral_conv1d[answer]		-
 neuralops.spectral_conv1d_backward	function	1	1	neuralops.spectral_conv1d_backward[]		-
 neuralops.spectral_conv2d	function	1	1	neuralops.spectral_conv2d[]		-
 neuralops.spectral_conv2d_backward	function	1	1	neuralops.spectral_conv2d_backward[]		-
-neuralops.deeponet	function	1	1	neuralops.deeponet[]		-
-neuralops.deeponet_backward	function	1	1	neuralops.deeponet_backward[]		-
+neuralops.deeponet	function	1	1	neuralops.deeponet[answer]		-
+neuralops.deeponet_backward	function	1	1	neuralops.deeponet_backward[answer]		-
 exporters.onnx.write	function	0	2	identity.onnx-port.sequential-write-read[call:linear,call:relu,call:compile,call:loss_and_grads,call:apply_gradients,fn:exporters.onnx.write,fn:importers.onnx.read,fn:import_model,call:run,tamper]; identity.onnx-ext.forest.write-load[call:fit,fn:exporters.onnx.write,load:RandomForestClassifier,call:predict,call:predict_proba,tamper,same_as]		It writes a file, which a function conformance case cannot read back; the verify lanes of core/schema/verify_lanes.d/onnx_port.json write and read back in one lane: identity.onnx-port.sequential-write-read (a trained Sequential through importers.onnx.read and import_model, run digested) and identity.onnx-ext.forest.write-load (a RandomForestClassifier loaded by the model load, its predictions equal to the forest's own: same_as); the write-then-load bit identity of every classical class it writes is the native check checks/native_tests/onnx_ml_roundtrip.mojo.
 import_model	function	0	12	identity.sequence-onnx-import.mlp[call:run,files]; identity.sequence-onnx-import-named.declared-order[call:run,files]; identity.sequence-onnx-import-named.by-name-reordered[call:run,files,same_as]; identity.sequence-onnx-import-ops.pools[call:run,files]; identity.sequence-onnx-import-ops.conv[call:run,files]; identity.sequence-onnx-import-ops.slice-tile-topk[call:run,files]; identity.sequence-onnx-import-ops.einsum-range-scatter[call:run,files]; identity.sequence-onnx-import-readers.nonzero-nms[call:run,files]; identity.sequence-onnx-import-readers.pools-dilated-ceil[call:run,files]; identity.models-catalog.mnist-12-run[call:run,files,tamper]; identity.cover2.onnx-read.import[call:run,files]; identity.onnx-port.sequential-write-read[call:linear,call:relu,call:compile,call:loss_and_grads,call:apply_gradients,fn:exporters.onnx.write,fn:importers.onnx.read,fn:import_model,call:run,tamper]		It imports an ONNX artifact from a file, which a function conformance case cannot state; capi/tests/function_conformance_nn2b2.json holds its refusals (a missing file in Python's FileNotFoundError words).
-importers.supported_ops	function	1	1	importers.supported_ops[]		-
+importers.supported_ops	function	1	1	importers.supported_ops[answer]		-
 importers.onnx.read	function	0	2	identity.cover2.onnx-read.import[call:run,files]; identity.onnx-port.sequential-write-read[call:linear,call:relu,call:compile,call:loss_and_grads,call:apply_gradients,fn:exporters.onnx.write,fn:importers.onnx.read,fn:import_model,call:run,tamper]		It reads an ONNX file, which a function conformance case cannot state; capi/tests/function_conformance_nn2b2.json holds its refusal (a missing file).
 ops.gradcheck	function	1	1	ops.gradcheck[call:tensor,call:mul,call:capture,call:scale]		-
 ops.BatchSource.seal	function	0	0			Its one input is a directory of batch shards on disk, which a function conformance case cannot state.
-training.linear_forward	function	1	1	training.linear_forward[]		-
-training.linear_backward	function	1	1	training.linear_backward[]		-
-training.rms_norm_forward	function	1	1	training.rms_norm_forward[]		-
+training.linear_forward	function	1	1	training.linear_forward[answer]		-
+training.linear_backward	function	1	1	training.linear_backward[answer]		-
+training.rms_norm_forward	function	1	1	training.rms_norm_forward[answer]		-
 training.rms_norm_backward	function	1	1	training.rms_norm_backward[]		-
-training.embedding_forward	function	1	1	training.embedding_forward[]		-
-training.embedding_backward	function	1	1	training.embedding_backward[]		-
-training.accumulation_is_aligned	function	1	1	training.accumulation_is_aligned[]		-
-training.accumulate_grads	function	1	2	training.accumulate_grads[]; identity.fn-training-accumulate-grads[]		-
-training.chunked_lm_head_loss	function	1	3	training.chunked_lm_head_loss[]; identity.training-chunked-lm-head[]; identity.fn-training-chunked-lm-head-loss[]		-
-training.mlp_inference_sessions	function	1	1	training.mlp_inference_sessions[]		-
-training.residual_dropout	function	1	3	training.residual_dropout[]; identity.public-residual-dropout[]; identity.fn-training-residual-dropout[]		-
-training.residual_dropout_backward	function	1	3	training.residual_dropout_backward[]; identity.public-residual-dropout.backward[]; identity.fn-training-residual-dropout-backward[]		-
+training.embedding_forward	function	1	1	training.embedding_forward[answer]		-
+training.embedding_backward	function	1	1	training.embedding_backward[answer]		-
+training.accumulation_is_aligned	function	1	1	training.accumulation_is_aligned[answer]		-
+training.accumulate_grads	function	1	2	training.accumulate_grads[answer]; identity.fn-training-accumulate-grads[]		-
+training.chunked_lm_head_loss	function	1	3	training.chunked_lm_head_loss[answer]; identity.training-chunked-lm-head[]; identity.fn-training-chunked-lm-head-loss[]		-
+training.mlp_inference_sessions	function	1	1	training.mlp_inference_sessions[answer]		-
+training.residual_dropout	function	1	3	training.residual_dropout[answer]; identity.public-residual-dropout[]; identity.fn-training-residual-dropout[]		-
+training.residual_dropout_backward	function	1	3	training.residual_dropout_backward[answer]; identity.public-residual-dropout.backward[]; identity.fn-training-residual-dropout-backward[]		-
 training.numeric_mode_used	function	0	0			The answer names this library's own numeric mode, which differs by design between an identical and a fast library.
 training.vendor_used	function	0	0			The answer names this library's own vendor, which differs by design from column to column.
-clip_grad_norm_	function	1	2	clip_grad_norm_[]; identity.fn-training-clip-grad-norm[]		-
-cross_entropy	function	1	7	cross_entropy[]; identity.cross-entropy-arms.none[]; identity.cross-entropy-arms.sum[]; identity.cross-entropy-arms.smooth[]; identity.cross-entropy-arms.masked[]; identity.training-device-cross-entropy[]; identity.fn-training-cross-entropy[]		-
-layer_norm_forward	function	1	3	layer_norm_forward[]; identity.fn-layer-norm-forward[]; identity.sequence-layernorm.functional[]		-
-layer_norm_backward	function	1	2	layer_norm_backward[]; identity.sequence-layernorm-backward[]		-
-optimize.solve_qp	function	1	8	optimize.solve_qp[]; identity.fn-optimize-qp.batch-q[]; identity.fn-optimize-qp.batched-all[]; identity.fn-optimize-qp.unconstrained[]; identity.fn-optimize-qp.plain[]; identity.fn-optimize-qp.primal-infeasible[]; identity.fn-optimize-qp.non-convex[]; identity.fn-optimize-qp.max-iter[]		-
-optimize.linprog	function	1	7	optimize.linprog[]; identity.fn-optimize-lp-pdlp.feasible[]; identity.fn-optimize-lp-simplex.beale[]; identity.fn-optimize-lp-simplex.kinds[]; identity.fn-optimize-lp-simplex.batch[]; identity.fn-optimize-lp-simplex.infeasible[]; identity.fn-optimize-lp-simplex.unbounded[]		-
-optimize.minimize	function	1	12	identity.usermodel-optimize.lbfgsb[call:full,call:tensor,call:sub,call:mul,call:sum,call:capture,call:save,make:UserObjective,fn:optimize.minimize,tamper]; identity.usermodel-optimize.lbfgsb.fun-state[call:full,call:tensor,call:sub,call:mul,call:sum,call:capture,call:save,make:UserObjective,fn:optimize.minimize,tamper,same_as]; identity.usermodel-optimize.nelder-mead[call:full,call:tensor,call:sub,call:mul,call:sum,call:capture,call:save,make:UserObjective,fn:optimize.minimize,tamper]; optimize.minimize[]; identity.fn-optimize-minimize.rosen-lbfgs-batch[]; identity.fn-optimize-minimize.rosen-nelder-mead[]; identity.fn-optimize-minimize.quadratic[]; identity.fn-optimize-minimize.least-squares-batch[]; identity.fn-optimize-minimize.logistic-l2[]; identity.fn-optimize-minimize.logistic-nelder-mead[]; identity.fn-optimize-minimize-slsqp.rosen-bounds[]; identity.fn-optimize-minimize-slsqp.quadratic-box[]		-
+clip_grad_norm_	function	1	2	clip_grad_norm_[answer]; identity.fn-training-clip-grad-norm[]		-
+cross_entropy	function	1	7	cross_entropy[answer]; identity.cross-entropy-arms.none[]; identity.cross-entropy-arms.sum[]; identity.cross-entropy-arms.smooth[]; identity.cross-entropy-arms.masked[]; identity.training-device-cross-entropy[]; identity.fn-training-cross-entropy[]		-
+layer_norm_forward	function	1	3	layer_norm_forward[answer]; identity.fn-layer-norm-forward[]; identity.sequence-layernorm.functional[]		-
+layer_norm_backward	function	1	2	layer_norm_backward[answer]; identity.sequence-layernorm-backward[]		-
+optimize.solve_qp	function	1	8	optimize.solve_qp[answer]; identity.fn-optimize-qp.batch-q[]; identity.fn-optimize-qp.batched-all[]; identity.fn-optimize-qp.unconstrained[]; identity.fn-optimize-qp.plain[]; identity.fn-optimize-qp.primal-infeasible[]; identity.fn-optimize-qp.non-convex[]; identity.fn-optimize-qp.max-iter[]		-
+optimize.linprog	function	1	7	optimize.linprog[answer]; identity.fn-optimize-lp-pdlp.feasible[]; identity.fn-optimize-lp-simplex.beale[]; identity.fn-optimize-lp-simplex.kinds[]; identity.fn-optimize-lp-simplex.batch[]; identity.fn-optimize-lp-simplex.infeasible[]; identity.fn-optimize-lp-simplex.unbounded[]		-
+optimize.minimize	function	1	12	identity.usermodel-optimize.lbfgsb[call:full,call:tensor,call:sub,call:mul,call:sum,call:capture,call:save,make:UserObjective,fn:optimize.minimize,tamper]; identity.usermodel-optimize.lbfgsb.fun-state[call:full,call:tensor,call:sub,call:mul,call:sum,call:capture,call:save,make:UserObjective,fn:optimize.minimize,tamper,same_as]; identity.usermodel-optimize.nelder-mead[call:full,call:tensor,call:sub,call:mul,call:sum,call:capture,call:save,make:UserObjective,fn:optimize.minimize,tamper]; optimize.minimize[answer]; identity.fn-optimize-minimize.rosen-lbfgs-batch[]; identity.fn-optimize-minimize.rosen-nelder-mead[]; identity.fn-optimize-minimize.quadratic[]; identity.fn-optimize-minimize.least-squares-batch[]; identity.fn-optimize-minimize.logistic-l2[]; identity.fn-optimize-minimize.logistic-nelder-mead[]; identity.fn-optimize-minimize-slsqp.rosen-bounds[]; identity.fn-optimize-minimize-slsqp.quadratic-box[]		-
 parallel_classical.fit_logistic	function	1	1	parallel_classical.fit_logistic[gpu]		-
 parallel_classical.fit_exponential_smoothing	function	1	1	parallel_classical.fit_exponential_smoothing[]		-
 parallel_classical.fit_gram_estimator	function	1	2	parallel_classical.fit_gram_estimator[gpu]; identity.psd-gram-pca[gpu]		-
@@ -829,9 +829,9 @@ parallel_classical.predict_gaussian_process	function	1	1	parallel_classical.pred
 parallel_classical.fit_dbscan	function	1	1	parallel_classical.fit_dbscan[gpu]		-
 parallel_classical.fit_gaussian_mixture	function	1	1	parallel_classical.fit_gaussian_mixture[gpu]		-
 parallel_classical.predict_gaussian_mixture	function	1	1	parallel_classical.predict_gaussian_mixture[gpu]		-
-parallel_classical.bootstrap	function	1	1	parallel_classical.bootstrap[]		-
-parallel_classical.permutation_test	function	1	1	parallel_classical.permutation_test[]		-
-parallel_classical.monte_carlo_integrate	function	1	1	parallel_classical.monte_carlo_integrate[]		-
+parallel_classical.bootstrap	function	1	1	parallel_classical.bootstrap[answer]		-
+parallel_classical.permutation_test	function	1	1	parallel_classical.permutation_test[answer]		-
+parallel_classical.monte_carlo_integrate	function	1	1	parallel_classical.monte_carlo_integrate[answer]		-
 parallel_classical.fit_hdbscan	function	1	1	parallel_classical.fit_hdbscan[gpu]		-
 parallel_classical.fit_cholesky	function	1	1	parallel_classical.fit_cholesky[gpu]		-
 parallel_classical.solve_cholesky	function	1	1	parallel_classical.solve_cholesky[gpu]		-
@@ -856,46 +856,46 @@ parallel_graph.transform_umap	function	1	1	parallel_graph.transform_umap[gpu]		-
 parallel_model_selection.cross_val_score	function	1	1	parallel_model_selection.cross_val_score[]		-
 parallel_preprocessing.fit_scaler	function	1	1	parallel_preprocessing.fit_scaler[]		-
 parallel_preprocessing.transform_scaler	function	1	1	parallel_preprocessing.transform_scaler[]		-
-parallel_training.ordered_sum_gradients	function	1	2	parallel_training.ordered_sum_gradients[]; identity.ordered-gradient-sum[]		-
-pde.heat	function	1	7	pde.heat[]; identity.fn-pde-heat.explicit-dirichlet-2d[]; identity.fn-pde-heat.jacobi-neumann[]; identity.fn-pde-heat.jacobi-dirichlet[]; identity.fn-pde-heat.cg-dirichlet[]; identity.fn-pde-heat.cg-neumann-3d[]; identity.fn-pde-heat.cg-two-levels[]		-
-pde.advection	function	1	5	pde.advection[]; identity.fn-pde-transport.upwind-negative-2d[]; identity.fn-pde-transport.upwind-neumann[]; identity.fn-pde-transport.lax-wendroff-2d[]; identity.fn-pde-transport.lax-wendroff-3d-neumann[]		-
-pde.wave	function	1	4	pde.wave[]; identity.fn-pde-transport.wave-rest-dirichlet[]; identity.fn-pde-transport.wave-neumann[]; identity.fn-pde-transport.wave-velocity-2d[]		-
-pde.shallow_water	function	1	4	pde.shallow_water[]; identity.fn-pde-shallow-water.fixed-periodic[]; identity.fn-pde-shallow-water.adaptive-wall[]; identity.fn-pde-shallow-water.adaptive-extrap-two-levels[]		-
-pde.spectral_poisson	function	1	5	pde.spectral_poisson[]; identity.fn-pde-spectral.poisson-bluestein[]; identity.fn-pde-spectral.poisson-2d-lengths[]; identity.fn-pde-spectral.asym-poisson[]; identity.fn-pde-spectral.asym-poisson-2d[]		-
-pde.spectral_heat	function	1	3	pde.spectral_heat[]; identity.fn-pde-spectral.heat-3d[]; identity.fn-pde-spectral.asym-heat[]		-
-pde.spectral_burgers	function	1	3	pde.spectral_burgers[]; identity.fn-pde-spectral.burgers-16[]; identity.fn-pde-spectral.burgers-bluestein[]		-
-pharmacometrics.simulate	function	1	5	pharmacometrics.simulate[]; identity.fn-pkpd-simulate-analytic[]; identity.fn-pkpd-simulate-expm[]; identity.fn-pkpd-simulate-rk45[]; identity.fn-pkpd-simulate-bdf[]		-
-pharmacometrics.vpc	function	1	3	pharmacometrics.vpc[]; identity.pmx-vpc.strata-equal-count[]; identity.pmx-vpc-pc-blq.edges-pc-blq[]		-
-pharmacometrics.npde	function	1	3	pharmacometrics.npde[]; identity.pmx-npde.cholesky[]; identity.pmx-npde-inverse.inverse-lloq[]		-
-pharmacometrics.expm	function	1	2	pharmacometrics.expm[]; identity.fn-pkpd-expm[]		-
-pharmacometrics.expm_multiply	function	1	2	pharmacometrics.expm_multiply[]; identity.fn-pkpd-expm-multiply[]		-
+parallel_training.ordered_sum_gradients	function	1	2	parallel_training.ordered_sum_gradients[answer]; identity.ordered-gradient-sum[]		-
+pde.heat	function	1	7	pde.heat[answer]; identity.fn-pde-heat.explicit-dirichlet-2d[]; identity.fn-pde-heat.jacobi-neumann[]; identity.fn-pde-heat.jacobi-dirichlet[]; identity.fn-pde-heat.cg-dirichlet[]; identity.fn-pde-heat.cg-neumann-3d[]; identity.fn-pde-heat.cg-two-levels[]		-
+pde.advection	function	1	5	pde.advection[answer]; identity.fn-pde-transport.upwind-negative-2d[]; identity.fn-pde-transport.upwind-neumann[]; identity.fn-pde-transport.lax-wendroff-2d[]; identity.fn-pde-transport.lax-wendroff-3d-neumann[]		-
+pde.wave	function	1	4	pde.wave[answer]; identity.fn-pde-transport.wave-rest-dirichlet[]; identity.fn-pde-transport.wave-neumann[]; identity.fn-pde-transport.wave-velocity-2d[]		-
+pde.shallow_water	function	1	4	pde.shallow_water[answer]; identity.fn-pde-shallow-water.fixed-periodic[]; identity.fn-pde-shallow-water.adaptive-wall[]; identity.fn-pde-shallow-water.adaptive-extrap-two-levels[]		-
+pde.spectral_poisson	function	1	5	pde.spectral_poisson[answer]; identity.fn-pde-spectral.poisson-bluestein[]; identity.fn-pde-spectral.poisson-2d-lengths[]; identity.fn-pde-spectral.asym-poisson[]; identity.fn-pde-spectral.asym-poisson-2d[]		-
+pde.spectral_heat	function	1	3	pde.spectral_heat[answer]; identity.fn-pde-spectral.heat-3d[]; identity.fn-pde-spectral.asym-heat[]		-
+pde.spectral_burgers	function	1	3	pde.spectral_burgers[answer]; identity.fn-pde-spectral.burgers-16[]; identity.fn-pde-spectral.burgers-bluestein[]		-
+pharmacometrics.simulate	function	1	5	pharmacometrics.simulate[answer]; identity.fn-pkpd-simulate-analytic[]; identity.fn-pkpd-simulate-expm[]; identity.fn-pkpd-simulate-rk45[]; identity.fn-pkpd-simulate-bdf[]		-
+pharmacometrics.vpc	function	1	3	pharmacometrics.vpc[answer]; identity.pmx-vpc.strata-equal-count[]; identity.pmx-vpc-pc-blq.edges-pc-blq[]		-
+pharmacometrics.npde	function	1	3	pharmacometrics.npde[answer]; identity.pmx-npde.cholesky[]; identity.pmx-npde-inverse.inverse-lloq[]		-
+pharmacometrics.expm	function	1	2	pharmacometrics.expm[answer]; identity.fn-pkpd-expm[]		-
+pharmacometrics.expm_multiply	function	1	2	pharmacometrics.expm_multiply[answer]; identity.fn-pkpd-expm-multiply[]		-
 pharmacometrics.read_nmtran	function	1	2	pharmacometrics.read_nmtran[]; identity.nlme-nmtran.read[]		-
-pharmadev.nca	function	1	3	pharmadev.nca[]; identity.fn-pharmadev-nca.linear-last-tmax[]; identity.fn-pharmadev-nca.iv-infusion[]		-
-pharmadev.bioequivalence	function	1	3	pharmadev.bioequivalence[]; identity.fn-pharmadev-bioequivalence.paired[]; identity.fn-pharmadev-bioequivalence.parallel[]		-
-pharmadev.drm	function	1	5	pharmadev.drm[]; identity.fn-pharmadev-drm.ll4-weighted[]; identity.fn-pharmadev-drm.ll5-start[]; identity.fn-pharmadev-drm.emax[]; identity.fn-pharmadev-drm.sigemax[]		-
-pharmadev.pbpk_simulate	function	1	4	pharmadev.pbpk_simulate[]; identity.fn-pharmadev-pbpk.bdf-saturable[]; identity.fn-pharmadev-pbpk.expm-linear[]; identity.fn-pharmadev-pbpk.rk45-first[]		-
-portfolio.min_variance	function	1	5	portfolio.min_variance[]; identity.fn-portfolio-qp.minvar-batch-long-short[]; identity.fn-portfolio-qp.minvar-box[]; identity.fn-portfolio-qp.invalid-bounds[]; identity.fn-portfolio-qp.limit[]		-
-portfolio.mean_variance	function	1	3	portfolio.mean_variance[]; identity.fn-portfolio-qp.utility-scenarios[]; identity.fn-portfolio-qp.frontier[]		-
-portfolio.max_sharpe	function	1	5	portfolio.max_sharpe[]; identity.fn-portfolio-qp.sharpe-scenarios[]; identity.fn-portfolio-qp.sharpe-box-budget[]; identity.fn-portfolio-qp.sharpe-short[]; identity.fn-portfolio-qp.sharpe-negative[]		-
-portfolio.risk_parity	function	1	6	portfolio.risk_parity[]; identity.fn-portfolio-risk-parity.equal-mu[]; identity.fn-portfolio-risk-parity.budgets-batch[]; identity.fn-portfolio-risk-parity.shared-budget[]; identity.fn-portfolio-risk-parity.invalid-zero-variance[]; identity.fn-portfolio-risk-parity.limit[]		-
-portfolio.min_cvar	function	1	1	portfolio.min_cvar[]		-
-portfolio.cvar_efficient_return	function	1	1	portfolio.cvar_efficient_return[]		-
-portfolio.cvar_efficient_risk	function	1	1	portfolio.cvar_efficient_risk[]		-
-portfolio.cvar_efficient_frontier	function	1	1	portfolio.cvar_efficient_frontier[]		-
-f_classif	function	1	1	f_classif[]		-
-chi2	function	1	1	chi2[]		-
-f_regression	function	1	3	f_regression[]; identity.fn-f-regression[]; identity.x-prep-score-edges[]		-
-r_regression	function	1	2	r_regression[]; identity.fn-r-regression[]		-
+pharmadev.nca	function	1	3	pharmadev.nca[answer]; identity.fn-pharmadev-nca.linear-last-tmax[]; identity.fn-pharmadev-nca.iv-infusion[]		-
+pharmadev.bioequivalence	function	1	3	pharmadev.bioequivalence[answer]; identity.fn-pharmadev-bioequivalence.paired[]; identity.fn-pharmadev-bioequivalence.parallel[]		-
+pharmadev.drm	function	1	5	pharmadev.drm[answer]; identity.fn-pharmadev-drm.ll4-weighted[]; identity.fn-pharmadev-drm.ll5-start[]; identity.fn-pharmadev-drm.emax[]; identity.fn-pharmadev-drm.sigemax[]		-
+pharmadev.pbpk_simulate	function	1	4	pharmadev.pbpk_simulate[answer]; identity.fn-pharmadev-pbpk.bdf-saturable[]; identity.fn-pharmadev-pbpk.expm-linear[]; identity.fn-pharmadev-pbpk.rk45-first[]		-
+portfolio.min_variance	function	1	5	portfolio.min_variance[answer]; identity.fn-portfolio-qp.minvar-batch-long-short[]; identity.fn-portfolio-qp.minvar-box[]; identity.fn-portfolio-qp.invalid-bounds[]; identity.fn-portfolio-qp.limit[]		-
+portfolio.mean_variance	function	1	3	portfolio.mean_variance[answer]; identity.fn-portfolio-qp.utility-scenarios[]; identity.fn-portfolio-qp.frontier[]		-
+portfolio.max_sharpe	function	1	5	portfolio.max_sharpe[answer]; identity.fn-portfolio-qp.sharpe-scenarios[]; identity.fn-portfolio-qp.sharpe-box-budget[]; identity.fn-portfolio-qp.sharpe-short[]; identity.fn-portfolio-qp.sharpe-negative[]		-
+portfolio.risk_parity	function	1	6	portfolio.risk_parity[answer]; identity.fn-portfolio-risk-parity.equal-mu[]; identity.fn-portfolio-risk-parity.budgets-batch[]; identity.fn-portfolio-risk-parity.shared-budget[]; identity.fn-portfolio-risk-parity.invalid-zero-variance[]; identity.fn-portfolio-risk-parity.limit[]		-
+portfolio.min_cvar	function	1	1	portfolio.min_cvar[answer]		-
+portfolio.cvar_efficient_return	function	1	1	portfolio.cvar_efficient_return[answer]		-
+portfolio.cvar_efficient_risk	function	1	1	portfolio.cvar_efficient_risk[answer]		-
+portfolio.cvar_efficient_frontier	function	1	1	portfolio.cvar_efficient_frontier[answer]		-
+f_classif	function	1	1	f_classif[answer]		-
+chi2	function	1	1	chi2[answer]		-
+f_regression	function	1	3	f_regression[answer]; identity.fn-f-regression[]; identity.x-prep-score-edges[]		-
+r_regression	function	1	2	r_regression[answer]; identity.fn-r-regression[]		-
 mutual_info_classif	function	1	2	mutual_info_classif[]; identity.x-prep-mi-discrete[]		-
 mutual_info_regression	function	1	2	mutual_info_regression[]; identity.fn-mutual-info-regression[]		-
-rankdata	function	1	2	rankdata[]; identity.fn-rankdata[]		-
-rank_genes_groups	function	1	2	rank_genes_groups[]; identity.fn-rank-genes-groups[]		-
+rankdata	function	1	2	rankdata[answer]; identity.fn-rankdata[]		-
+rank_genes_groups	function	1	2	rank_genes_groups[answer]; identity.fn-rank-genes-groups[]		-
 verify_recipe	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-resample.bootstrap	function	1	10	resample.bootstrap[]; identity.bootstrap.std_basic[]; identity.bootstrap.quantile_less[]; identity.bootstrap.trimmed_greater[]; identity.bootstrap.pearson[]; identity.bootstrap.diff_means_basic[]; identity.bootstrap.r_first[]; identity.fn-resample-bootstrap[]; identity.resample-bca[]; identity.resample-unpaired[]		-
-resample.permutation_test	function	1	5	resample.permutation_test[]; identity.permutation-test.less[]; identity.permutation-test.greater[]; identity.fn-resample-permutation-test[]; identity.resample-perm-samples[]		-
-resample.monte_carlo_integrate	function	1	2	resample.monte_carlo_integrate[]; identity.fn-resample-monte-carlo[]		-
+resample.bootstrap	function	1	10	resample.bootstrap[answer]; identity.bootstrap.std_basic[]; identity.bootstrap.quantile_less[]; identity.bootstrap.trimmed_greater[]; identity.bootstrap.pearson[]; identity.bootstrap.diff_means_basic[]; identity.bootstrap.r_first[]; identity.fn-resample-bootstrap[]; identity.resample-bca[]; identity.resample-unpaired[]		-
+resample.permutation_test	function	1	5	resample.permutation_test[answer]; identity.permutation-test.less[]; identity.permutation-test.greater[]; identity.fn-resample-permutation-test[]; identity.resample-perm-samples[]		-
+resample.monte_carlo_integrate	function	1	2	resample.monte_carlo_integrate[answer]; identity.fn-resample-monte-carlo[]		-
 resample.resample_indices	function	1	2	resample.resample_indices[]; identity.fn-resample-indices[]		-
-resample.resample	function	1	5	resample.resample[]; identity.fn-resample-resample[]; identity.resample-utils[]; doors.resample-uint8[]; doors.resample-rank3-bool[]		-
+resample.resample	function	1	5	resample.resample[answer]; identity.fn-resample-resample[]; identity.resample-utils[]; doors.resample-uint8[]; doors.resample-rank3-bool[]		-
 numeric_mode	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
 vendor	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
 gpu_arch	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
@@ -918,77 +918,77 @@ resident_stats	function	0	0			reads or writes process state (two equal calls may
 array_reduce	function	0	5	identity.array-reduce.sum-f32[]; identity.array-reduce.sum-i64[]; identity.array-reduce.max-f64[]; identity.array-reduce.argmax-i32[]; identity.array-reduce.min-u8[]	identity.array-reduce.what-refused	describes the library (its column, mode, vendor, host or activity): differs by column by design
 array_astype	function	0	2	identity.array-astype.f64-to-i32[]; identity.array-astype.i64-to-f32[]	identity.array-astype.range-refused	describes the library (its column, mode, vendor, host or activity): differs by column by design
 models.safetensors.widen_f16	function	0	1	identity.safetensors-widen-f16[]		every conformance case is a refusal
-woe_binning	function	1	2	woe_binning[]; identity.fn-woe-binning[]		-
-woe_transform	function	1	1	woe_transform[]		-
-select_features_by_iv	function	1	2	select_features_by_iv[]; identity.fn-select-features-by-iv[]		-
-scorecard_points	function	1	1	scorecard_points[]		-
-scorecard_score	function	1	1	scorecard_score[]		-
-population_stability_index	function	1	2	population_stability_index[]; identity.fn-stability-index[]		-
-characteristic_stability_index	function	1	1	characteristic_stability_index[]		-
-ks_2samp	function	1	2	ks_2samp[]; identity.fn-ks-2samp[]		-
-scorecard_ks	function	1	1	scorecard_ks[]		-
+woe_binning	function	1	2	woe_binning[answer]; identity.fn-woe-binning[]		-
+woe_transform	function	1	1	woe_transform[answer]		-
+select_features_by_iv	function	1	2	select_features_by_iv[answer]; identity.fn-select-features-by-iv[]		-
+scorecard_points	function	1	1	scorecard_points[answer]		-
+scorecard_score	function	1	1	scorecard_score[answer]		-
+population_stability_index	function	1	2	population_stability_index[answer]; identity.fn-stability-index[]		-
+characteristic_stability_index	function	1	1	characteristic_stability_index[answer]		-
+ks_2samp	function	1	2	ks_2samp[answer]; identity.fn-ks-2samp[]		-
+scorecard_ks	function	1	1	scorecard_ks[answer]		-
 logistic_inference	function	1	1	logistic_inference[]		-
-logistic_conf_int	function	1	1	logistic_conf_int[]		-
-signal.lfilter	function	1	7	signal.lfilter[]; identity.fn-signal-lfilter.fir[]; identity.fn-signal-lfilter.fir-zi[]; identity.fn-signal-lfilter.iir[]; identity.fn-signal-lfilter.iir-zi[]; identity.fn-signal-lfilter.a0[]; identity.fn-signal-lfilter.inner[]		-
-signal.sosfilt	function	1	5	signal.sosfilt[]; identity.fn-signal-sos.low[]; identity.fn-signal-sos.band[]; identity.fn-signal-sos.low-zi[]; identity.fn-signal-sos.axis0[]		-
-signal.filtfilt	function	1	5	signal.filtfilt[]; identity.fn-signal-filtfilt.odd[]; identity.fn-signal-filtfilt.even[]; identity.fn-signal-filtfilt.constant[]; identity.fn-signal-filtfilt.nopad[]		-
+logistic_conf_int	function	1	1	logistic_conf_int[answer]		-
+signal.lfilter	function	1	7	signal.lfilter[answer]; identity.fn-signal-lfilter.fir[]; identity.fn-signal-lfilter.fir-zi[]; identity.fn-signal-lfilter.iir[]; identity.fn-signal-lfilter.iir-zi[]; identity.fn-signal-lfilter.a0[]; identity.fn-signal-lfilter.inner[]		-
+signal.sosfilt	function	1	5	signal.sosfilt[answer]; identity.fn-signal-sos.low[]; identity.fn-signal-sos.band[]; identity.fn-signal-sos.low-zi[]; identity.fn-signal-sos.axis0[]		-
+signal.filtfilt	function	1	5	signal.filtfilt[answer]; identity.fn-signal-filtfilt.odd[]; identity.fn-signal-filtfilt.even[]; identity.fn-signal-filtfilt.constant[]; identity.fn-signal-filtfilt.nopad[]		-
 signal.sosfiltfilt	function	1	4	signal.sosfiltfilt[]; identity.fn-signal-filtfilt.sos-odd[]; identity.fn-signal-filtfilt.sos-even[]; identity.fn-signal-filtfilt.sos-axis0[]		-
-signal.upfirdn	function	1	4	signal.upfirdn[]; identity.fn-signal-resample.up[]; identity.fn-signal-resample.down[]; identity.fn-signal-resample.both[]		-
-signal.resample_poly	function	1	5	signal.resample_poly[]; identity.fn-signal-resample.poly[]; identity.fn-signal-resample.hann[]; identity.fn-signal-resample.taps[]; identity.fn-signal-resample.axis0[]		-
-signal.get_window	function	1	42	signal.get_window[]; identity.fn-signal-design.window-hann[]; identity.fn-signal-design.window-hann-sym[]; identity.fn-signal-design.window-hamming[]; identity.fn-signal-design.window-hamming-sym[]; identity.fn-signal-design.window-blackman[]; identity.fn-signal-design.window-blackman-sym[]; identity.fn-signal-design.window-blackmanharris[]; identity.fn-signal-design.window-blackmanharris-sym[]; identity.fn-signal-design.window-nuttall[]; identity.fn-signal-design.window-nuttall-sym[]; identity.fn-signal-design.window-flattop[]; identity.fn-signal-design.window-flattop-sym[]; identity.fn-signal-design.window-bartlett[]; identity.fn-signal-design.window-bartlett-sym[]; identity.fn-signal-design.window-triang[]; identity.fn-signal-design.window-triang-sym[]; identity.fn-signal-design.window-parzen[]; identity.fn-signal-design.window-parzen-sym[]; identity.fn-signal-design.window-bohman[]; identity.fn-signal-design.window-bohman-sym[]; identity.fn-signal-design.window-barthann[]; identity.fn-signal-design.window-barthann-sym[]; identity.fn-signal-design.window-cosine[]; identity.fn-signal-design.window-cosine-sym[]; identity.fn-signal-design.window-boxcar-sym[]; identity.fn-signal-design.window-lanczos[]; identity.fn-signal-design.window-lanczos-sym[]; identity.fn-signal-design.window-tukey[]; identity.fn-signal-design.window-tukey-sym[]; identity.fn-signal-design.window-kaiser[]; identity.fn-signal-design.window-kaiser-sym[]; identity.fn-signal-design.window-gaussian[]; identity.fn-signal-design.window-gaussian-sym[]; identity.fn-signal-design.window-general-gaussian[]; identity.fn-signal-design.window-general-gaussian-sym[]; identity.fn-signal-design.window-general-hamming[]; identity.fn-signal-design.window-general-hamming-sym[]; identity.fn-signal-design.window-tukey-alpha[]; identity.fn-signal-design.window-tukey-alpha-sym[]; identity.fn-signal-design.window-exponential[]; identity.fn-signal-design.window-exponential-sym[]		-
-signal.firwin	function	1	5	signal.firwin[]; identity.fn-signal-design.firwin[]; identity.fn-signal-design.firwin-bandpass[]; identity.fn-signal-design.firwin-kaiser[]; identity.fn-signal-design.firwin-highpass[]		-
-signal.butter	function	1	4	signal.butter[]; identity.fn-signal-design.butter-ba[]; identity.fn-signal-design.butter-sos[]; identity.fn-signal-design.analog[]		-
+signal.upfirdn	function	1	4	signal.upfirdn[answer]; identity.fn-signal-resample.up[]; identity.fn-signal-resample.down[]; identity.fn-signal-resample.both[]		-
+signal.resample_poly	function	1	5	signal.resample_poly[answer]; identity.fn-signal-resample.poly[]; identity.fn-signal-resample.hann[]; identity.fn-signal-resample.taps[]; identity.fn-signal-resample.axis0[]		-
+signal.get_window	function	1	42	signal.get_window[answer]; identity.fn-signal-design.window-hann[]; identity.fn-signal-design.window-hann-sym[]; identity.fn-signal-design.window-hamming[]; identity.fn-signal-design.window-hamming-sym[]; identity.fn-signal-design.window-blackman[]; identity.fn-signal-design.window-blackman-sym[]; identity.fn-signal-design.window-blackmanharris[]; identity.fn-signal-design.window-blackmanharris-sym[]; identity.fn-signal-design.window-nuttall[]; identity.fn-signal-design.window-nuttall-sym[]; identity.fn-signal-design.window-flattop[]; identity.fn-signal-design.window-flattop-sym[]; identity.fn-signal-design.window-bartlett[]; identity.fn-signal-design.window-bartlett-sym[]; identity.fn-signal-design.window-triang[]; identity.fn-signal-design.window-triang-sym[]; identity.fn-signal-design.window-parzen[]; identity.fn-signal-design.window-parzen-sym[]; identity.fn-signal-design.window-bohman[]; identity.fn-signal-design.window-bohman-sym[]; identity.fn-signal-design.window-barthann[]; identity.fn-signal-design.window-barthann-sym[]; identity.fn-signal-design.window-cosine[]; identity.fn-signal-design.window-cosine-sym[]; identity.fn-signal-design.window-boxcar-sym[]; identity.fn-signal-design.window-lanczos[]; identity.fn-signal-design.window-lanczos-sym[]; identity.fn-signal-design.window-tukey[]; identity.fn-signal-design.window-tukey-sym[]; identity.fn-signal-design.window-kaiser[]; identity.fn-signal-design.window-kaiser-sym[]; identity.fn-signal-design.window-gaussian[]; identity.fn-signal-design.window-gaussian-sym[]; identity.fn-signal-design.window-general-gaussian[]; identity.fn-signal-design.window-general-gaussian-sym[]; identity.fn-signal-design.window-general-hamming[]; identity.fn-signal-design.window-general-hamming-sym[]; identity.fn-signal-design.window-tukey-alpha[]; identity.fn-signal-design.window-tukey-alpha-sym[]; identity.fn-signal-design.window-exponential[]; identity.fn-signal-design.window-exponential-sym[]		-
+signal.firwin	function	1	5	signal.firwin[answer]; identity.fn-signal-design.firwin[]; identity.fn-signal-design.firwin-bandpass[]; identity.fn-signal-design.firwin-kaiser[]; identity.fn-signal-design.firwin-highpass[]		-
+signal.butter	function	1	4	signal.butter[answer]; identity.fn-signal-design.butter-ba[]; identity.fn-signal-design.butter-sos[]; identity.fn-signal-design.analog[]		-
 signal.cheby1	function	1	3	signal.cheby1[]; identity.fn-signal-design.cheby1-zpk[]; identity.fn-signal-design.cheby1-highpass[]		-
 signal.cheby2	function	1	3	signal.cheby2[]; identity.fn-signal-design.cheby2-sos[]; identity.fn-signal-design.cheby2-ba[]		-
-signal.lfilter_zi	function	1	2	signal.lfilter_zi[]; identity.fn-signal-design.lfilter-zi[]		-
-signal.sosfilt_zi	function	1	2	signal.sosfilt_zi[]; identity.fn-signal-design.sosfilt-zi[]		-
-signal.welch	function	1	6	signal.welch[]; identity.fn-signal-spectral.welch[]; identity.fn-signal-spectral.linear[]; identity.fn-signal-spectral.twosided[]; identity.fn-signal-spectral.values[]; identity.fn-signal-spectral.axis0[]		-
-signal.periodogram	function	1	4	signal.periodogram[]; identity.fn-signal-spectral.periodogram[]; identity.fn-signal-spectral.padded[]; identity.fn-signal-spectral.cropped[]		-
-signal.stft	function	1	3	signal.stft[]; identity.fn-signal-stft.stft[]; identity.fn-signal-stft.odd[]		-
+signal.lfilter_zi	function	1	2	signal.lfilter_zi[answer]; identity.fn-signal-design.lfilter-zi[]		-
+signal.sosfilt_zi	function	1	2	signal.sosfilt_zi[answer]; identity.fn-signal-design.sosfilt-zi[]		-
+signal.welch	function	1	6	signal.welch[answer]; identity.fn-signal-spectral.welch[]; identity.fn-signal-spectral.linear[]; identity.fn-signal-spectral.twosided[]; identity.fn-signal-spectral.values[]; identity.fn-signal-spectral.axis0[]		-
+signal.periodogram	function	1	4	signal.periodogram[answer]; identity.fn-signal-spectral.periodogram[]; identity.fn-signal-spectral.padded[]; identity.fn-signal-spectral.cropped[]		-
+signal.stft	function	1	3	signal.stft[answer]; identity.fn-signal-stft.stft[]; identity.fn-signal-stft.odd[]		-
 signal.istft	function	1	2	signal.istft[]; identity.fn-signal-stft.istft[]		-
 signal.spectrogram	function	1	3	signal.spectrogram[]; identity.fn-signal-stft.spectrogram[]; identity.fn-signal-stft.spectrogram-linear[]		-
-signal.csd	function	1	3	signal.csd[]; identity.fn-signal-stft.csd[]; identity.fn-signal-stft.csd-twosided[]		-
-signal.dwt	function	1	5	signal.dwt[]; identity.fn-signal-wavelet.haar[]; identity.fn-signal-wavelet.db4[]; identity.fn-signal-wavelet.sym3-periodic[]; identity.fn-signal-wavelet.db8-zero-axis0[]		-
-signal.idwt	function	1	2	signal.idwt[]; identity.fn-signal-wavelet.idwt[]		-
-signal.wavedec	function	1	2	signal.wavedec[]; identity.fn-signal-wavelet.wavedec[]		-
-signal.waverec	function	1	2	signal.waverec[]; identity.fn-signal-wavelet.waverec[]		-
-signal.cwt	function	1	3	signal.cwt[]; identity.fn-signal-wavelet.cwt-morl[]; identity.fn-signal-wavelet.cwt-mexh[]		-
-signal.cusum	function	1	2	signal.cusum[]; identity.fn-signal-wavelet.cusum[]		-
+signal.csd	function	1	3	signal.csd[answer]; identity.fn-signal-stft.csd[]; identity.fn-signal-stft.csd-twosided[]		-
+signal.dwt	function	1	5	signal.dwt[answer]; identity.fn-signal-wavelet.haar[]; identity.fn-signal-wavelet.db4[]; identity.fn-signal-wavelet.sym3-periodic[]; identity.fn-signal-wavelet.db8-zero-axis0[]		-
+signal.idwt	function	1	2	signal.idwt[answer]; identity.fn-signal-wavelet.idwt[]		-
+signal.wavedec	function	1	2	signal.wavedec[answer]; identity.fn-signal-wavelet.wavedec[]		-
+signal.waverec	function	1	2	signal.waverec[answer]; identity.fn-signal-wavelet.waverec[]		-
+signal.cwt	function	1	3	signal.cwt[answer]; identity.fn-signal-wavelet.cwt-morl[]; identity.fn-signal-wavelet.cwt-mexh[]		-
+signal.cusum	function	1	2	signal.cusum[answer]; identity.fn-signal-wavelet.cusum[]		-
 signal.online_changepoint_detection	function	1	2	signal.online_changepoint_detection[]; identity.fn-signal-changepoint.bocpd[]		-
 signal.csd_array_multitaper	function	1	1	signal.csd_array_multitaper[]		-
-signal.coherence_multitaper	function	1	1	signal.coherence_multitaper[]		-
+signal.coherence_multitaper	function	1	1	signal.coherence_multitaper[answer]		-
 signal.tfr_array_multitaper	function	1	1	signal.tfr_array_multitaper[]		-
 signal.multitaper_jackknife	function	1	1	signal.multitaper_jackknife[]		-
-signal.covariances	function	1	1	signal.covariances[]		-
-signal.dpss	function	1	1	signal.dpss[]		-
-signal.lombscargle	function	1	1	signal.lombscargle[]		-
-signal.lombscargle_model	function	1	1	signal.lombscargle_model[]		-
-signal.lombscargle_false_alarm_probability	function	1	1	signal.lombscargle_false_alarm_probability[]		-
+signal.covariances	function	1	1	signal.covariances[answer]		-
+signal.dpss	function	1	1	signal.dpss[answer]		-
+signal.lombscargle	function	1	1	signal.lombscargle[answer]		-
+signal.lombscargle_model	function	1	1	signal.lombscargle_model[answer]		-
+signal.lombscargle_false_alarm_probability	function	1	1	signal.lombscargle_false_alarm_probability[answer]		-
 signal.psd_array_multitaper	function	1	1	signal.psd_array_multitaper[]		-
 signal.multitaper_ftest	function	1	1	signal.multitaper_ftest[]		-
 adapters.single_cell.single_cell_plan	function	0	7	identity.extras-single-cell-plan.pca[]; identity.extras-single-cell-plan.umap-inherit[]; identity.extras-single-cell-plan.spatial-neighbors[]; identity.extras-single-cell-plan.rank-genes[]; identity.extras-single-cell-plan.mudata-joint[]; identity.extras-single-cell-plan.sce-umap[]; identity.extras-single-cell-plan.sce-pca[]		no succeeding conformance case (owes a case)
 adapters.single_cell.name_positions	function	0	1	identity.extras-name-positions.mask[]		no succeeding conformance case (owes a case)
 adapters.single_cell.intersect_names	function	0	1	identity.extras-intersect-names.three[]		no succeeding conformance case (owes a case)
 adapters.single_cell.long_frame	function	0	1	identity.extras-long-frame.ripley[]		every conformance case is a refusal
-mannwhitneyu	function	1	3	mannwhitneyu[]; identity.fn-stats-rank[]; identity.cover2.mannwhitneyu.permutation[]		-
-ranksums	function	1	1	ranksums[]		-
-wilcoxon	function	1	2	wilcoxon[]; identity.cover2.wilcoxon.permutation[]		-
-ttest_ind	function	1	4	ttest_ind[]; identity.fn-stats-ttest[]; identity.cover2.ttest-ind.permutation[]; identity.cover2.ttest-ind.monte-carlo[]		-
-ttest_rel	function	1	1	ttest_rel[]		-
-ttest_1samp	function	1	1	ttest_1samp[]		-
-false_discovery_control	function	1	2	false_discovery_control[]; identity.fn-stats-fdr[]		-
-multipletests	function	1	1	multipletests[]		-
+mannwhitneyu	function	1	3	mannwhitneyu[answer]; identity.fn-stats-rank[]; identity.cover2.mannwhitneyu.permutation[]		-
+ranksums	function	1	1	ranksums[answer]		-
+wilcoxon	function	1	2	wilcoxon[answer]; identity.cover2.wilcoxon.permutation[]		-
+ttest_ind	function	1	4	ttest_ind[answer]; identity.fn-stats-ttest[]; identity.cover2.ttest-ind.permutation[]; identity.cover2.ttest-ind.monte-carlo[]		-
+ttest_rel	function	1	1	ttest_rel[answer]		-
+ttest_1samp	function	1	1	ttest_1samp[answer]		-
+false_discovery_control	function	1	2	false_discovery_control[answer]; identity.fn-stats-fdr[]		-
+multipletests	function	1	1	multipletests[answer]		-
 ttest_confidence_interval	function	0	1	identity.cover2.ttest-confidence-interval[]		no succeeding conformance case (owes a case)
-logrank_test	function	1	1	logrank_test[]		-
-multivariate_logrank_test	function	1	2	multivariate_logrank_test[]; identity.fn-survival-logrank[]		-
-concordance_index	function	1	1	concordance_index[]		-
-concordance_index_censored	function	1	1	concordance_index_censored[]		-
-concordance_index_ipcw	function	1	2	concordance_index_ipcw[]; identity.fn-survival-metrics[]		-
-cumulative_dynamic_auc	function	1	1	cumulative_dynamic_auc[]		-
-brier_score	function	1	1	brier_score[]		-
-integrated_brier_score	function	1	1	integrated_brier_score[]		-
-kpss_test	function	1	3	kpss_test[]; identity.kpss.seasonal[]; identity.fn-kpss-test[]		-
-select_d	function	1	4	select_d[]; identity.select-d[]; identity.select-d.seasonal[]; identity.fn-select-d[]		-
+logrank_test	function	1	1	logrank_test[answer]		-
+multivariate_logrank_test	function	1	2	multivariate_logrank_test[answer]; identity.fn-survival-logrank[]		-
+concordance_index	function	1	1	concordance_index[answer]		-
+concordance_index_censored	function	1	1	concordance_index_censored[answer]		-
+concordance_index_ipcw	function	1	2	concordance_index_ipcw[answer]; identity.fn-survival-metrics[]		-
+cumulative_dynamic_auc	function	1	1	cumulative_dynamic_auc[answer]		-
+brier_score	function	1	1	brier_score[answer]		-
+integrated_brier_score	function	1	1	integrated_brier_score[answer]		-
+kpss_test	function	1	3	kpss_test[answer]; identity.kpss.seasonal[]; identity.fn-kpss-test[]		-
+select_d	function	1	4	select_d[answer]; identity.select-d[]; identity.select-d.seasonal[]; identity.fn-select-d[]		-
 verify_lanes	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 verify_tamper_test	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 verify_cross_check	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference

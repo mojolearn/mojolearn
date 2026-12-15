@@ -50,6 +50,8 @@ struct VerifyRow(Copyable, Movable):
     var digest: String
     var expected: String
     var text: String
+    var answer: Int64
+    var answer_text: String
 
     def __init__(out self):
         self.lane = String("")
@@ -58,6 +60,8 @@ struct VerifyRow(Copyable, Movable):
         self.digest = String("")
         self.expected = String("")
         self.text = String("")
+        self.answer = Int64(0)
+        self.answer_text = String("")
 
 
 def verify(tamper: Bool = False, test: String = String("")) raises -> List[VerifyRow]:
@@ -77,6 +81,8 @@ def verify(tamper: Bool = False, test: String = String("")) raises -> List[Verif
         var c3 = _verify_texts(handle, String("digest"))
         var c4 = _verify_texts(handle, String("expected"))
         var c5 = _verify_texts(handle, String("text"))
+        var c6 = _verify_ints(handle, String("answer"))
+        var c7 = _verify_texts(handle, String("answer_text"))
         for i in range(len(c0)):  # small-loop(the report's rows)
             var row = VerifyRow()
             row.lane = c0[i].copy() if i < len(c0) else String("")
@@ -85,6 +91,8 @@ def verify(tamper: Bool = False, test: String = String("")) raises -> List[Verif
             row.digest = c3[i].copy() if i < len(c3) else String("")
             row.expected = c4[i].copy() if i < len(c4) else String("")
             row.text = c5[i].copy() if i < len(c5) else String("")
+            row.answer = c6[i] if i < len(c6) else Int64(0)
+            row.answer_text = c7[i].copy() if i < len(c7) else String("")
             rows.append(row^)
     except error:
         result_free(handle)

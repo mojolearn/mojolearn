@@ -9089,9 +9089,11 @@ def mojolearn_verify_find(name: Int, lane: Int) abi("C") -> Int:
 @export
 def mojolearn_verify_run(lane: Int, flags: Int, result: Int) abi("C") -> Int:
     """THE VERIFY: lane `lane` (MOJOLEARN_VERIFY_ALL: every lane, the independent lanes over the host's cores) with
-    `flags` 0 or MOJOLEARN_VERIFY_FLAG_TAMPER; the report into *result, a RESULT handle (free it with
-    mojolearn_result_free), one row per lane run: "lane" (TEXT), "kind", "outcome" (MOJOLEARN_VERIFY_OUTCOME_*),
-    "digest", "expected", "text" (TEXT). A lane's own refusal is its row's outcome REFUSED with its words (return 0);
+    `flags` 0, MOJOLEARN_VERIFY_FLAG_TAMPER or MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER; the report into *result, a RESULT
+    handle (free it with mojolearn_result_free), one row per lane run: "lane" (TEXT), "kind", "outcome"
+    (MOJOLEARN_VERIFY_OUTCOME_*), "digest", "expected", "text" (TEXT), "ns", "answer" (MOJOLEARN_VERIFY_ANSWER_*: the
+    same fit's outputs against the lane's stated expectations), "answer_text" (TEXT). A lane's own refusal is its row's
+    outcome REFUSED with its words (return 0);
     the run itself is refused (return 1) for a fast library, a table of another schema, an unknown lane or flag."""
     if result == 0:
         return _arguments("mojolearn_verify_run: result must not be NULL")

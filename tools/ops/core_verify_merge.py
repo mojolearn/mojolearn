@@ -16,7 +16,8 @@ it as before:
   cells                  every unit's cells, unit by unit in the index's table order (each lane is in one unit)
   counts                 the sum of the units' counts
   verdict, exit          THE CORE'S RULE over the summed counts (core/verify_documents.mojo `verdict_of`, copied
-                         here word for word: a DIFFERS or UNSTABLE lane is MISMATCH 1; a REFUSED lane CANNOT RUN 4;
+                         here word for word: a DIFFERS or UNSTABLE lane is MISMATCH 1; a lane whose answer is WRONG
+                         is WRONG ANSWER 1 (2026-12-14); a REFUSED lane CANNOT RUN 4;
                          an OWED lane NO REFERENCE 5; else VERIFIED 0), and a unit that crashed, timed out or wrote
                          no document is CANNOT RUN (4) unless a mismatch is already there: a failed part never passes;
                          so is a COVERAGE fault (audit verify-parts): a unit whose exit is not its document's, a unit
@@ -40,7 +41,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"  # the Mojo import root (2026-12-09): the generated verify tables
 EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
-COUNT_KEYS = ("matched", "differs", "owed", "refused", "not_on_column", "unstable")
+COUNT_KEYS = ("matched", "differs", "owed", "refused", "not_on_column", "unstable",
+              # 2026-12-14: the answers (core/verify_documents.mojo `_counts_node`): a unit document of a library
+              # before the answer has none (0)
+              "answer_correct", "answer_wrong", "answer_none", "answer_unjudged")
 EXIT_VERIFIED, EXIT_MISMATCH, EXIT_CANNOT_RUN, EXIT_NO_REFERENCE = 0, 1, 4, 5
 #: `timeout`'s exit when it stopped the unit (GNU coreutils), and with --kill-after's KILL
 TIMED_OUT = (124, 137)
@@ -50,6 +54,8 @@ def verdict_of(c):
     """core/verify_documents.mojo `verdict_of`, word for word (module note)."""
     if c["differs"] + c["unstable"] > 0:
         return "MISMATCH", EXIT_MISMATCH
+    if c.get("answer_wrong", 0) > 0:
+        return "WRONG ANSWER", EXIT_MISMATCH  # 2026-12-14: a lane's answer WRONG, whatever its digest
     if c["refused"] > 0:
         return "CANNOT RUN", EXIT_CANNOT_RUN
     if c["owed"] > 0:
@@ -206,6 +212,8 @@ def merge(out, units):
     lines.append("lanes %d: matched %d, differs %d, owed %d, refused %d, not on this column %d, unstable %d" % (
         len(cells), counts["matched"], counts["differs"], counts["owed"], counts["refused"], counts["not_on_column"],
         counts["unstable"]))
+    lines.append("answers: correct %d, wrong %d, no expectation (digest only) %d, not judged %d" % (
+        counts["answer_correct"], counts["answer_wrong"], counts["answer_none"], counts["answer_unjudged"]))
     if failed:
         lines.append("FAILED UNITS (crashed, timed out or no document; the others finished): " + ", ".join(failed))
     for p in problems:
