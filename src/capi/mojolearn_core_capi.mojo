@@ -281,7 +281,7 @@ from core.result_store import ResultNesting
 # exports the same calls)
 from capi.result_c import (
     result_c_get, result_c_shape, result_c_count, result_c_name, result_c_form, result_c_fields, result_c_read,
-    result_c_notice,
+    result_c_notice, result_c_key,
 )
 from core.result_store import RESULT_NOTICES, RESULT_NOTICE_CATEGORIES  # lane core-forms (B3): a call's notices kept
 from core.meta_nested_device import meta_nested_device_check  # lane final-core: the old member device rule
@@ -9089,6 +9089,15 @@ def mojolearn_result_notice(result: Int, index: Int, category: Int, buf: Int, ca
     the end (or a RESULT with no warning): *category -1, *length 0, return 0 (the adapter's loop end). One read
     (capi/result_c.mojo `result_c_notice`)."""
     return result_c_notice(result, index, category, buf, cap, length)
+
+
+@export
+def mojolearn_result_key(segment: Int, length: Int, kind: Int, integer: Int, buf: Int, cap: Int,
+                         out_length: Int) abi("C") -> Int:
+    """THE KEY A PATH SEGMENT ENCODES, decoded once for every adapter (core/result_keys.mojo; capi/result_c.mojo
+    `result_c_key`): its value kind, the integer of an int or bool key, and its text by the text buffer protocol
+    (*out_length, the header's `len`; never `out` in Mojo, AGENTS.md part 6). Any thread; no allocation."""
+    return result_c_key(segment, length, kind, integer, buf, cap, out_length)
 
 
 @export

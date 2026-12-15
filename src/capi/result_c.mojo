@@ -18,6 +18,7 @@ from core.member_dtypes import MEMBER_COLS_ZERO_WIDTH
 from capi.capi_abi import CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS
 from capi.capi_error import capi_error_set
 from core.text_utf8 import text_admitted  # the core's one text rule where a caller's text enters (as the C root's `_c_text`)
+from core.result_keys import result_key_kind, result_key_integer, result_key_text  # THE KEY SEGMENTS' one decoder
 
 comptime _RANK_MAX = 8  # core/function_call.mojo FUNCTION_RANK_MAX: the axes a RESULT field's shape answers
 comptime _RESULT_FIELD_WORDS = 15  # capi/mojolearn_core.h MOJOLEARN_RESULT_FIELD_WORDS (lane w8-core: 14 -> 15, the unit)
@@ -314,3 +315,27 @@ def result_c_notice(result: Int, index: Int, category: Int, buf: Int, cap: Int, 
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+def result_c_key(segment: Int, length: Int, kind: Int, integer: Int, buf: Int, cap: Int, out_length: Int) -> Int:
+    """THE KEY A PATH SEGMENT ENCODES (capi/mojolearn_core.h mojolearn_result_key; core/result_keys.mojo, the one
+    decoder): the `length` bytes at `segment` (one segment of a RESULT field's dotted name, a SHARED_TABLE key) as
+    *kind (MOJOLEARN_VALUE_TEXT, _INT, _FLOAT, _BOOL, _NONE), *integer (an int key's value, a bool key's 1 / 0, else
+    0) and its text into buf by the text buffer protocol (*out_length first, always; buf NULL asks the length alone; a
+    buffer too short for the text and its NUL refused, nothing written to it; `length` + 4 bytes always hold it). kind,
+    integer, out_length may be NULL. Reads the segment in place, writes no store and allocates nothing: any thread."""
+    if length < 0 or (length > 0 and segment == 0):
+        return _arguments("mojolearn_result_key: segment is NULL with length " + String(length))
+    var which = result_key_kind(segment, length)
+    var n = result_key_text(segment, length, which, 0)
+    _put_or_skip(out_length, n)  # first: a refused buffer still answers the length
+    _put_or_skip(kind, which)
+    _put_or_skip(integer, result_key_integer(segment, length, which))
+    if buf == 0:
+        return CAPI_OK
+    if cap <= n:
+        return _arguments("mojolearn_result_key: the key needs " + String(n + 1) + " bytes, the buffer holds "
+            + String(cap))
+    _ = result_key_text(segment, length, which, buf)
+    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=buf)[n] = 0
+    return CAPI_OK

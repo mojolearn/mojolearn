@@ -48,7 +48,7 @@ from core.member_schema_hash import SCHEMA_HASH
 from capi.capi_abi import CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS
 from capi.result_c import (
     result_c_get, result_c_shape, result_c_count, result_c_name, result_c_form, result_c_fields, result_c_read,
-    result_c_notice,
+    result_c_notice, result_c_key,
 )
 # the C root's small pointer and text helpers (capi/result_c.mojo), not copies of them
 from capi.result_c import _put, _put_or_skip as _put_if, _c_text
