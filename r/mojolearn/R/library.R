@@ -191,8 +191,18 @@ mojolearn_library <- function() {
 #' Download and install the Mojolearn library
 #'
 #' @return the directory installed into, invisibly; FALSE when the user declined.
-install_mojolearn <- function(gpu = c("none", "nvidia", "amd"), from = NULL, ask = interactive()) {
+install_mojolearn <- function(gpu = c("none", "nvidia", "amd"), from = NULL, ask = TRUE) {
   gpu <- match.arg(gpu)
+  if (!is.logical(ask) || length(ask) != 1L || is.na(ask)) {
+    stop("mojolearn: ask is TRUE or FALSE", call. = FALSE)
+  }
+  # CRAN's policy allows writing to the user's file space only with the user's confirmation in an interactive
+  # session: asked by default, and refused in a non-interactive session unless the caller said ask = FALSE
+  if (ask && !interactive()) {
+    stop(paste0("mojolearn: install_mojolearn() asks before it writes into ", .ml_user_lib_dir(), "; in a ",
+                "non-interactive session call install_mojolearn(ask = FALSE) to install without asking"),
+         call. = FALSE)
+  }
   plat <- .ml_platform()
   if (is.na(plat)) stop(.ml_sentence_absent(), call. = FALSE)
   if (gpu != "none" && plat != "linux-x86_64") {
@@ -221,7 +231,7 @@ install_mojolearn <- function(gpu = c("none", "nvidia", "amd"), from = NULL, ask
          call. = FALSE)
   }
   target <- .ml_user_lib_dir()
-  if (isTRUE(ask)) {
+  if (ask) {
     answer <- utils::askYesNo(sprintf("Install the Mojolearn library %s (%s) from %s into %s?", .ml_package_version,
                                       paste(files, collapse = ", "), base, target))
     if (!isTRUE(answer)) {
@@ -252,6 +262,18 @@ install_mojolearn <- function(gpu = c("none", "nvidia", "amd"), from = NULL, ask
     if (!identical(got, tolower(sums[[k]]))) {
       stop(sprintf("mojolearn: %s has sha256 %s, not the release's %s: nothing was installed", files[[k]], got,
                    sums[[k]]), call. = FALSE)
+    }
+    # every member under mojolearn-<version>/, none absolute and none with a `..` part, before anything is unpacked
+    # (R's untar writes where a member's name says; the release's archives hold only regular files and directories)
+    members <- utils::untar(path, list = TRUE, tar = "internal")
+    top_name <- paste0("mojolearn-", .ml_package_version)
+    parts <- strsplit(members, "[/\\\\]")
+    unsafe <- grepl("^([/\\\\]|[A-Za-z]:)", members) |
+      vapply(parts, function(p) any(p == ".."), logical(1)) |
+      vapply(parts, function(p) length(p) == 0L || p[[1L]] != top_name, logical(1))
+    if (length(members) == 0L || any(unsafe)) {
+      stop(sprintf("mojolearn: %s holds a member outside %s/ (%s): nothing was installed", files[[k]], top_name,
+                   if (any(unsafe)) members[unsafe][[1L]] else "no member"), call. = FALSE)
     }
     rc <- utils::untar(path, exdir = staging, tar = "internal")
     if (!is.null(rc) && !identical(as.integer(rc), 0L)) {

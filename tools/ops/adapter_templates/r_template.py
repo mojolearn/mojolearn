@@ -1776,14 +1776,16 @@ RUNTIME_DOCS = [
      "Downloads the release archive of the Mojolearn library of this package's version for this platform (Linux "
      "x86-64 or macOS arm64; on Linux, optionally the NVIDIA or AMD GPU library too) over https, checks its SHA-256 "
      "against the value recorded in the package, and unpacks it into tools::R_user_dir(\"mojolearn\", \"data\"), "
-     "replacing the library of any other version there. Nothing else is written. In an interactive session it asks "
-     "first. The library is loaded at once when none was loaded. uninstall_mojolearn() removes it. Nothing is "
-     "downloaded when the package is installed or loaded: only this function downloads.",
-     [("install_mojolearn", None, "gpu = c(\"none\", \"nvidia\", \"amd\"), from = NULL, ask = interactive()")],
+     "replacing the library of any other version there. Nothing else is written. It asks first; in a "
+     "non-interactive session it installs only when called with ask = FALSE. The library is loaded at once when none "
+     "was loaded. uninstall_mojolearn() removes it. Nothing is downloaded when the package is installed or loaded: "
+     "only this function downloads.",
+     [("install_mojolearn", None, "gpu = c(\"none\", \"nvidia\", \"amd\"), from = NULL, ask = TRUE")],
      [("gpu", "also install the GPU library of this vendor (Linux x86-64 only): \"none\", \"nvidia\" or \"amd\"."),
       ("from", "NULL for the release's download address; else an https:// or file:// address, or a directory, "
                "holding the release's archives under their own names."),
-      ("ask", "ask for confirmation before writing anything (the default in an interactive session).")],
+      ("ask", "TRUE (the default) to ask for confirmation before writing anything, which needs an interactive "
+              "session; FALSE to install without asking.")],
      "the directory the library was installed into, invisibly; FALSE, invisibly, when the answer was no."),
     ("uninstall_mojolearn", "Remove the Mojolearn library install_mojolearn() installed",
      "Removes the directory tools::R_user_dir(\"mojolearn\", \"data\") and everything install_mojolearn() put "
