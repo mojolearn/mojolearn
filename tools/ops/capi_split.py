@@ -1386,6 +1386,165 @@ def _pin_bytes(rel, data):
     return b"\n".join(keep)
 
 
+# THE BUILD STEPS ARE KEYED WITHOUT THEIR COMMENTS (2026-12-15; tools/ops measurement of the 2026-12-14 CPU checks: a
+# two-line comment edit of capi_build.sh moved all 26 library keys, check cpc1-0027 rebuilt every unit; capi_split.py
+# and capi_build.sh took 36 edits in a week, most of them comments). A keyed tool file is read as `key_file_bytes`
+# reads it: what can change what the tool does, and nothing else.
+#   Python (`_python_code_bytes`, the stdlib tokenizer): every COMMENT token is cut from its line (with the blanks
+#   before it), and a line that holds no token but comments, blank space and line ends is dropped. Strings and
+#   docstrings stay (a docstring edit still moves the key: wider, never wrong). Kept whole: a `#!` or coding line in
+#   the first two lines (the coding line decides how the file is read) and every line right after a line that ends in
+#   a backslash. A file the tokenizer refuses is keyed raw.
+#   Shell (`_shell_code_bytes`): a line is dropped only when it is blank (spaces and tabs) or its first non-blank
+#   character is `#`, and it is outside a here-document body, outside a quoted string that runs across lines, and not
+#   right after a line that ends in a backslash; a `#!` first line stays. An inline `#` is never touched (it can be
+#   inside a string). The line scan follows quotes (`'`, `"`, `$'`), `${...}`, backslashes, here-documents
+#   (`<<WORD`, `<<-WORD`, quoted or backslashed words) and the comment that `#` starts at a word's start; a backtick,
+#   a here-document word it cannot read, or a file that ends inside a quote, a `${` or a here-document makes the whole
+#   file keyed raw.
+# Every other line is kept byte for byte, so any edit of a flag, a path or code moves the key
+# (tools/tests/test_capi_split.py: a comment-only edit keeps it, a one-character code edit moves it).
+_KEY_CODE_FORM = b"mojolearn.key-code.v1 "
+_CODING_RE = re.compile(r"^[ \t\f]*#.*?coding[:=]")
+_HEREDOC_RE = re.compile(r"<<(-?)[ \t]*(\\?)(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\3")
+_WORD_ENDS = " \t;&|()<>"
+
+
+def key_file_bytes(rel, data):
+    """The bytes every key reads of a KEY_TOOLCHAIN or KEY_BUILD file (THE BUILD STEPS ARE KEYED WITHOUT THEIR COMMENTS,
+    above): pixi.toml without its task tables (`_pin_bytes`), a Python step through `_python_code_bytes`, a shell step
+    through `_shell_code_bytes`, any other file (pixi.lock, the C sources and header) whole."""
+    if rel in KEY_TOOLCHAIN:
+        return _pin_bytes(rel, data)
+    if rel.endswith(".py"):
+        return _python_code_bytes(data)
+    if rel.endswith(".sh"):
+        return _shell_code_bytes(data)
+    return data
+
+
+def key_file_digests(rels, repo=None):
+    """{repo-relative file: sha256 digest of its `key_file_bytes`, b"-" when it is missing}, each file read once (the
+    library build key, tools/ops/core_reach.py build_common, and `verify_keys` read the same)."""
+    root = Path(repo) if repo is not None else REPO
+    out = {}
+    for rel in rels:
+        p = root / rel
+        out[rel] = hashlib.sha256(key_file_bytes(rel, p.read_bytes())).digest() if p.is_file() else b"-"
+    return out
+
+
+def _python_code_bytes(data):
+    """A Python file's code (above): its lines without comments, blank lines dropped; the raw bytes when the tokenizer
+    refuses it."""
+    import io
+    import tokenize
+    try:
+        tokens = list(tokenize.tokenize(io.BytesIO(data).readline))
+        encoding = tokens[0].string if tokens and tokens[0].type == tokenize.ENCODING else "utf-8"
+        text = data.decode(encoding)
+    except (tokenize.TokenError, SyntaxError, UnicodeDecodeError, LookupError, ValueError):
+        return data
+    lines = text.split("\n")
+    skip = {tokenize.COMMENT, tokenize.NL, tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER,
+            tokenize.ENCODING}
+    code, cut = set(), {}
+    for tok in tokens:
+        if tok.type == tokenize.COMMENT:
+            cut[tok.start[0]] = min(tok.start[1], cut.get(tok.start[0], tok.start[1]))
+        elif tok.type not in skip:
+            code.update(range(tok.start[0], tok.end[0] + 1))
+    kept = []
+    for row, line in enumerate(lines, 1):
+        after_backslash = row > 1 and lines[row - 2].rstrip("\r").endswith("\\")
+        if row <= 2 and (line.startswith("#!") or _CODING_RE.match(line)) or after_backslash and row not in code:
+            kept.append(line)
+        elif row in code:
+            kept.append(line[:cut[row]].rstrip(" \t\f") if row in cut else line)
+    return _KEY_CODE_FORM + b"python\n" + "\n".join(kept).encode("utf-8")
+
+
+def _shell_scan(line, quote, depth):
+    """One line of a shell file read from the state the line before left (`quote`: "", "'", '"' or "$'"; `depth`: the
+    `${` still open): (quote, depth, the here-documents it opens as (word, tabs stripped), whether it ends in a
+    backslash), or None for a construct this scan does not read (`_shell_code_bytes` then keys the file raw)."""
+    i, n, opens, continues = 0, len(line), [], False
+    while i < n:
+        c = line[i]
+        if quote == "'":
+            quote = "" if c == "'" else quote
+            i += 1
+            continue
+        if quote == "$'":
+            if c == "\\":
+                i += 2
+                continue
+            quote = "" if c == "'" else quote
+            i += 1
+            continue
+        if c == "\\":
+            continues = i == n - 1
+            i += 2
+            continue
+        if c == "`":
+            return None
+        if c == "$" and line.startswith("${", i):
+            depth += 1
+            i += 2
+            continue
+        if c == "}" and depth:
+            depth -= 1
+        elif quote == '"':
+            quote = "" if c == '"' else quote
+        elif c in "'\"":
+            quote = c
+        elif c == "$" and line.startswith("$'", i):
+            quote = "$'"
+            i += 2
+            continue
+        elif c == "#" and depth == 0 and (i == 0 or line[i - 1] in _WORD_ENDS):
+            break  # a comment to the end of the line
+        elif c == "<" and line.startswith("<<", i) and not line.startswith("<<<", i) and (i == 0 or line[i - 1] != "<"):
+            m = _HEREDOC_RE.match(line, i)
+            if not m or (m.end() < n and line[m.end()] not in _WORD_ENDS):
+                return None
+            opens.append((m.group(4), m.group(1) == "-"))
+            i = m.end()
+            continue
+        i += 1
+    return quote, depth, opens, continues
+
+
+def _shell_code_bytes(data):
+    """A shell file's code (above): its whole-line comments and blank lines dropped where they are not data; the raw
+    bytes when the line scan cannot follow the file."""
+    try:
+        lines = data.decode("utf-8").split("\n")
+    except UnicodeDecodeError:
+        return data
+    kept, bodies, quote, depth, continued = [], [], "", 0, False
+    for row, line in enumerate(lines, 1):
+        if bodies:  # a here-document's body: data, kept whole; its word ends it exactly as bash compares it
+            kept.append(line)
+            word, tabs = bodies[0]
+            if (line.lstrip("\t") if tabs else line) == word:
+                bodies.pop(0)
+            continue
+        bare = line.lstrip(" \t")
+        if not quote and not depth and not continued and (
+                bare == "" or bare.startswith("#") and not (row == 1 and line.startswith("#!"))):
+            continue
+        kept.append(line)
+        state = _shell_scan(line, quote, depth)
+        if state is None:
+            return data
+        quote, depth, opens, continued = state
+        bodies.extend(opens)
+    if bodies or quote or depth:
+        return data
+    return _KEY_CODE_FORM + b"shell\n" + "\n".join(kept).encode("utf-8")
+
+
 def _closure_digest(tree, rel, skip=()):
     """sha256 over the staged modules `rel` reaches (path and raw bytes, in path order), less `skip`."""
     order, _missing = closure(tree, rel)
@@ -1446,10 +1605,9 @@ def verify_keys(m, target, mode, flags=None):
         # compiler.
         source_common = hashlib.sha256()
         source_common.update(b"front\0" + front_digest.encode())
+        tools = key_file_digests(KEY_TOOLCHAIN + KEY_BUILD)  # each read once (THE BUILD STEPS ... WITHOUT THEIR COMMENTS)
         for rel in KEY_TOOLCHAIN + KEY_BUILD:
-            p = REPO / rel
-            source_common.update(b"file\0" + rel.encode() + b"\0" + (
-                hashlib.sha256(_pin_bytes(rel, p.read_bytes())).digest() if p.is_file() else b"-"))
+            source_common.update(b"file\0" + rel.encode() + b"\0" + tools[rel])
         common = hashlib.sha256()
         common.update(b"front\0" + front_digest.encode())
         common.update(b"column\0" + target.encode() + b"\0" + mode.encode())
@@ -1458,13 +1616,9 @@ def verify_keys(m, target, mode, flags=None):
             common.update(b"env\0" + env_name.encode() + b"\0" + os.environ.get(env_name, "-").encode())
         common.update(b"cc\0" + _cc_identity().encode())
         for rel in KEY_TOOLCHAIN:
-            p = REPO / rel
-            common.update(rel.encode() + b"\0" + (hashlib.sha256(_pin_bytes(rel, p.read_bytes())).digest()
-                                                  if p.is_file() else b"-"))
+            common.update(rel.encode() + b"\0" + tools[rel])
         for rel in KEY_BUILD:
-            p = REPO / rel
-            common.update(b"build\0" + rel.encode() + b"\0"
-                          + (hashlib.sha256(p.read_bytes()).digest() if p.is_file() else b"-"))
+            common.update(b"build\0" + rel.encode() + b"\0" + tools[rel])
         digests = {name: walked[name] for name, _root in roots if name != "front"}
         class_unit = _class_units(m)
         # audit changed-only (2026-12-10): a lane reaches another unit through a FUNCTION it calls by path too (a call's

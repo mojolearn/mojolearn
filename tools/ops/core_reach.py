@@ -48,7 +48,8 @@ nothing else: its closure in the stage (the union of this graph's walk and capi_
 either), for a unit also its SEAM with the front (capi_split.seam_digests, the digest `build --units` checks a kept
 unit against, so a unit whose key held is never refused as stale beside a rebuilt front), the target and mode, the
 column's flags, the build environment (capi_split.KEY_ENV), the C compiler, the toolchain pin (capi_split.KEY_TOOLCHAIN)
-and the build steps that rewrite or admit a library's bytes (capi_split.KEY_BUILD less LIBRARY_FREE_STEPS). Not the
+and the build steps that rewrite or admit a library's bytes (capi_split.KEY_BUILD less LIBRARY_FREE_STEPS, read
+without their comments: capi_split.key_file_bytes), MOJOLEARN_COMPILE_JOBS unset read as "1" (BUILD_ENV_DEFAULTS). Not the
 front's closure in a unit's key, not the verify index, references or reached units (the verify's reuse needs those;
 compiling a unit does not), not the selector or the wheel packer (built or run on every build, after the units).
 
@@ -279,21 +280,30 @@ def key_walk(tree: Path, roots: list[tuple[str, str]], workers: int) -> dict[str
 
 # ---------------------------------------------------------------- THE LIBRARY BUILD KEY
 
+#: build environment values the build reads the same as unset: MOJOLEARN_COMPILE_JOBS unset is "1" (capi_split.py build
+#: `os.environ.get(..., "1")`, capi_build.sh `${MOJOLEARN_COMPILE_JOBS:-1}`). The release job and check_tiers build with
+#: it set to 1 and the GPU job with it unset (tools/ops/unit_store.py THE KEY, where this rule was, for the store key
+#: only): keyed as written, one library's key differed between the evidence keys, check_tiers' record and the store.
+#: Moved here (2026-12-15) so every library build key reads it alike; each key's value moved once.
+BUILD_ENV_DEFAULTS = {"MOJOLEARN_COMPILE_JOBS": "1"}
+
+
 def build_common(target: str, mode: str, flags=None) -> bytes:
-    """The column part of every library's build key (module note THE LIBRARY BUILD KEY)."""
+    """The column part of every library's build key (module note THE LIBRARY BUILD KEY). The build steps are read
+    without their comments (capi_split.key_file_bytes: THE BUILD STEPS ARE KEYED WITHOUT THEIR COMMENTS)."""
     h = hashlib.sha256()
     h.update(BUILD_KEY_SCHEMA.encode() + b"\0" + target.encode() + b"\0" + mode.encode())
     h.update(b"flags\0" + " ".join(flags if flags is not None else capi_split.target_flags(target, mode)).encode())
     for env_name in capi_split.KEY_ENV:
-        h.update(b"env\0" + env_name.encode() + b"\0" + os.environ.get(env_name, "-").encode())
+        value = os.environ.get(env_name)
+        value = BUILD_ENV_DEFAULTS.get(env_name, "-") if value is None else value
+        h.update(b"env\0" + env_name.encode() + b"\0" + value.encode())
     h.update(b"cc\0" + capi_split._cc_identity().encode())
+    tools = capi_split.key_file_digests(capi_split.KEY_TOOLCHAIN + build_steps(), REPO)
     for rel in capi_split.KEY_TOOLCHAIN:
-        p = REPO / rel
-        h.update(b"pin\0" + rel.encode() + b"\0" + (
-            hashlib.sha256(capi_split._pin_bytes(rel, p.read_bytes())).digest() if p.is_file() else b"-"))
+        h.update(b"pin\0" + rel.encode() + b"\0" + tools[rel])
     for rel in build_steps():
-        p = REPO / rel
-        h.update(b"build\0" + rel.encode() + b"\0" + (hashlib.sha256(p.read_bytes()).digest() if p.is_file() else b"-"))
+        h.update(b"build\0" + rel.encode() + b"\0" + tools[rel])
     return h.digest()
 
 
@@ -305,6 +315,14 @@ def keys_from_tree(tree: Path, roots: list[tuple[str, str]], common: bytes, work
                    adj: dict | None = None) -> dict[str, dict]:
     """{library: {"key", "files"}} over a staged `tree` (module note THE LIBRARY BUILD KEY): "front" and every unit of
     `roots`. A unit's key also holds its seam with the front (when the front is a root)."""
+    return tree_facts(tree, roots, common, workers, adj)[0]
+
+
+def tree_facts(tree: Path, roots: list[tuple[str, str]], common: bytes, workers: int,
+               adj: dict | None = None) -> tuple[dict[str, dict], dict[str, set[str]], dict[str, str]]:
+    """(keys_from_tree's keys, key_walk's closures, capi_split.seam_digests's seams) of one staged `tree` from ONE walk
+    of each: the keys are made of the other two, so a caller that needs the closures (THE SEAM REACH,
+    tools/ops/check_tiers.py) or the seams (the unit store's Keys, tools/ops/unit_store.py) walks nothing again."""
     tree = Path(tree).resolve()
     adj = adj if adj is not None else import_graph(tree, [r for _, r in roots], workers)
     ours = dict(pool_map(_closure_only, roots, adj, {}, workers))
@@ -326,7 +344,7 @@ def keys_from_tree(tree: Path, roots: list[tuple[str, str]], common: bytes, work
         if name != "front":
             h.update(b"seam\0" + seams.get(name, "-").encode())
         out[name] = {"key": h.hexdigest(), "files": len(files[name])}
-    return out
+    return out, theirs, seams
 
 
 def library_build_keys(m, target: str, mode: str, flags=None, workers: int | None = None) -> dict[str, str]:
