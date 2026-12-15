@@ -1546,12 +1546,29 @@ def _calls_expects(lane, src, e, by_class, fixtures):
         labels = _fitted_labels(lane, src, e, fx) if on == -1 else None
         expects, und, _numeric = cc.method_call_expects(cls, m, {"values": values, "arrays": arrays}, labels)
         outputs = _fit_outputs(src.get("calls") or [], k) if on == -1 else 1
-        if outputs > 1 and m.get("split_by_attribute"):
-            # (w315: a fit of several outputs answers one field per output, "<output>.<j>" (core/member_host_door.mojo
-            # THE LIST-OF-ARRAYS RESULT FORM, `member_result_list_by`), never one field "": 13 trees-multi verify tests
-            # read WRONG "no output named ''"; those fields' names are the core's, so not stated here)
-            expects = [x for x in expects if x.get("of") != ""]
-            und = und + ["form"]
+        if outputs > 1 and m.get("split_by_attribute") and not m.get("outputs"):
+            # (w315: a fit of several outputs answers one field per output, never one field "": 13 trees-multi verify
+            # tests read WRONG "no output named ''". 2026-12-15: the fields are "<method>.<j>", j < the fit's output
+            # count (core/member_host_door.mojo THE LIST-OF-ARRAYS RESULT FORM: `member_result_list_by` cuts the
+            # rows field, named for the method when it declares no "outputs"; core/member_result.mojo "<name>.<j>"),
+            # so each part keeps what the "" entries stated but the extents (its columns are its output's class
+            # count), the range [0, 1] included; and probability PARTS, each one output's probabilities, sum to one
+            # in every row once the cut delimits them)
+            parts = []
+            for j in range(outputs):
+                for x in expects:
+                    if x.get("of") != "":
+                        continue
+                    part = {key: v for key, v in x.items() if key != "shape"}
+                    part["of"] = "%s.%d" % (call["method"], j)
+                    if m.get("answer_kind") == "probability_parts" and "range" not in part:
+                        part["rows_sum"] = 1.0
+                        part["tolerance"] = cc.PROBABILITY_ROW_TOLERANCE
+                        part.pop("answered", None)
+                    if len(part) == 1:
+                        part["answered"] = True
+                    parts.append(part)
+            expects = [x for x in expects if x.get("of") != ""] + parts
         elif outputs > 1 and m.get("squeeze_single_output"):
             # (w315: a single-output fit's answer is (n,), a fit of several outputs' (n, outputs): 3 trees-multi verify
             # tests read WRONG "'predict' has rank 2, its case states 1")
