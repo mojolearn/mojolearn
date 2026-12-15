@@ -3867,14 +3867,18 @@ def _verify_array(a, fixture, outputs):
         count = 1
         for e in shape if isinstance(shape, list) else []:
             count = count * e if _is_int(e) else -1
-        if kind == "x" and isinstance(shape, list) and count == rows * cols:
-            # (2026-12-15: the fixture's x laid out as the verify call states it, (steps, batch, features) or
-            # (B, L, d_model): the shape was dropped before, "Sequential.train_steps: X has rank 2")
-            return {"key": key, "dtype": "F32", "shape": list(shape), "data": list(fixture["x"])}
+        # (the fixture column laid out as the verify call states it, (steps, batch, features) or (B, L, d_model), and
+        # repeated along the leading axis when the shape holds k times its values, as the verify's own table reads it
+        # (tools/ops/gen_verify_table.py `fixture_array`: Sequential.train_steps' [3, 12, 3] is the 12 x 3 rows three
+        # times); the fifth replay read "X has rank 2; it takes rank 3 .. 8" where only a count equal to the column's
+        # kept the shape)
+        if kind == "x" and isinstance(shape, list) and count > 0 and count % (rows * cols) == 0:
+            return {"key": key, "dtype": "F32", "shape": list(shape),
+                    "data": list(fixture["x"]) * (count // (rows * cols))}
         if kind == "x":
             return {"key": key, "dtype": "F32", "rows": rows, "cols": cols, "data": list(fixture["x"])}
-        if kind == "y" and isinstance(shape, list) and count == rows:
-            return {"key": key, "dtype": "F32", "shape": list(shape), "data": list(fixture["y"])}
+        if kind == "y" and isinstance(shape, list) and count > 0 and count % rows == 0:
+            return {"key": key, "dtype": "F32", "shape": list(shape), "data": list(fixture["y"]) * (count // rows)}
         if kind == "y":
             return {"key": key, "dtype": "F32", "rows": rows, "cols": 0, "data": list(fixture["y"])}
         if kind == "codes":
