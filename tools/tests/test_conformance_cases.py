@@ -837,6 +837,16 @@ def test_nan_for_a_constant_feature_is_judged_by_the_call_s_own_x():
     assert cc.constant_feature(specs, [dict(near, data=[1.0, 1.5])]) is False
     assert cc.constant_feature(specs, [dict(near, data=[1.0, float("nan")])]) is None
     assert cc.constant_feature(specs, [dict(near, data=[1.0, 1e300])]) is None
+    # (f_regression: NaN for a constant feature or target, the target its y)
+    assert cc.nonfinite_mark("p-value; with force_finite=False NaN for a constant feature or target, as scikit-learn's.") \
+        == "constant_feature"
+    assert cc.nonfinite_mark("F; with force_finite=False a constant feature or target gives NaN, a perfect one inf.") \
+        is True
+    xy = [{"name": "X", "role": "x"}, {"name": "y", "role": "y"}]
+    two = {"key": "X", "dtype": "F64", "rows": 3, "cols": 1, "data": [1.0, 2.0, 4.0]}
+    assert cc.constant_feature(xy, [two, {"key": "y", "rows": 3, "cols": 0, "data": [1.0, 0.5, 3.0]}]) is False
+    assert cc.constant_feature(xy, [two, {"key": "y", "rows": 3, "cols": 0, "data": [2.0, 2.0, 2.0]}]) is True
+    assert cc.constant_feature(xy, [two, {"key": "y", "rows": 3, "cols": 0, "fill": {"rule": "arange"}}]) is None
     o = {"name": "I", "kind": "data", "dtype": "F32", "nonfinite": "constant_feature"}
     assert cc._output_expect(o, {}, constant=False)["finite"] is True
     assert "finite" not in cc._output_expect(o, {}, constant=True)

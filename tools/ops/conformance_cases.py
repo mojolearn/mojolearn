@@ -1963,14 +1963,16 @@ def states_nonfinite(*texts):
 
 #: an output's manifest "nonfinite" mark (`nonfinite_mark`) when its doc states NaN only for a constant feature (a
 #: tested column of the call's X holding one value: spatial_autocorr's statistic, p-values and variances "NaN for a
-#: constant feature ... as squidpy's", f_classif's p_values): judged finite on a call whose X shows its values and
-#: holds no constant tested column (`constant_feature`), else not judged finite. 2026-12-15: read as "never finite",
-#: the mark had taken the finite checks of the verify tests whose tested columns are not constant
+#: constant feature ... as squidpy's"; f_regression's p_values "NaN for a constant feature or target", the target its
+#: y): judged finite on a call whose X (and y, where the call has one) shows its values and holds no constant tested
+#: column and no constant target (`constant_feature`), else not judged finite. 2026-12-15: read as "never finite", the
+#: mark had taken the finite checks of the verify tests whose tested columns are not constant
 #: (identity.x-neighbors-spatial-autocorr.raw, function test spatial_autocorr)
 NONFINITE_CONSTANT = "constant_feature"
 #: the doc's statement of that condition, with the parenthesis that explains it ("(zero variance)", "(its statistic is
-#: NaN)", "(its kurtosis is 0 / 0)")
-NONFINITE_CONSTANT_RE = re.compile(r"\bnan for a constant feature\b(?:\s*\([^()]*\))?", re.I)
+#: NaN)", "(its kurtosis is 0 / 0)"); "or target" when a constant y gives NaN too (x_prep/stats.mojo
+#: `f_regression_unit`: NaN when either sum of squares is 0, force_finite off)
+NONFINITE_CONSTANT_RE = re.compile(r"\bnan for a constant feature(?: or target)?\b(?:\s*\([^()]*\))?", re.I)
 #: a doc's "NaN where <output> is" (a corrected p-value keeps its source's NaN): that output's condition
 NONFINITE_WHERE_RE = re.compile(r"\bnan where (\w+) is\b", re.I)
 
@@ -1988,20 +1990,36 @@ def nonfinite_mark(doc, siblings=None):
     return True if states_nonfinite(NONFINITE_WHERE_RE.sub("", rest)) else NONFINITE_CONSTANT
 
 
+def _float32_words(data):
+    """`data` as the float32 values a function reads (its "cast": "F32"), or None when a value is no number, not
+    finite or out of float32's range (not judged)."""
+    if not isinstance(data, list) or not all(_is_num(v) and math.isfinite(v) for v in data):
+        return None
+    try:
+        return [struct.unpack("<f", struct.pack("<f", float(v)))[0] for v in data]
+    except (OverflowError, struct.error):
+        return None
+
+
 def constant_feature(specs, arrays):
-    """Whether a tested feature of a call's X is constant (one value in every row): True, False, or None when the call
-    does not show X's values (a fill, a reference, a fixture by name). X is the declared array of role "x" (`specs`: the
-    manifest's arrays); the tested features its columns the given array of role "columns" names (spatial_autocorr's
-    genes, "Columns of X to test"), else every column."""
+    """Whether a tested feature of a call's X is constant (one value in every row), or its target y is (the given
+    array of role "y", where the call declares one): True, False, or None when the call does not show those values (a
+    fill, a reference, a fixture by name). X is the declared array of role "x" (`specs`: the manifest's arrays); the
+    tested features its columns the given array of role "columns" names (spatial_autocorr's genes, "Columns of X to
+    test"), else every column."""
     roles = {s.get("role"): s.get("name") for s in specs or [] if isinstance(s, dict) and s.get("role")}
     given = {a.get("key"): a for a in arrays or [] if isinstance(a, dict)}
     x = given.get(roles.get("x")) if roles.get("x") else None
     shape = _given_shape(x) if x is not None else None
-    data = x.get("data") if x is not None else None
-    if shape is None or len(shape) not in (1, 2) or not isinstance(data, list) or not all(_is_num(v) for v in data):
+    # (2026-12-15 audit: compared as the function reads them, float32 ("cast": "F32", spatial_autocorr's and
+    # f_regression's X and y): two values that differ only below float32 precision are one value there, and the column
+    # is constant. Rounding can only make more columns constant, so a finite check is never asserted where the call
+    # sees a constant column)
+    words = _float32_words(x.get("data")) if x is not None else None
+    if shape is None or len(shape) not in (1, 2) or words is None:
         return None
     rows, cols = shape[0], (shape[1] if len(shape) == 2 else 1)
-    if rows < 1 or rows * cols != len(data):
+    if rows < 1 or rows * cols != len(words):
         return None
     picked = given.get(roles["columns"]) if roles.get("columns") else None
     if picked is not None:
@@ -2010,17 +2028,16 @@ def constant_feature(specs, arrays):
             return None
     else:
         tested = range(cols)
-    # (2026-12-15 audit: compared as the function reads them, float32 ("cast": "F32", spatial_autocorr's and
-    # f_regression's X): two values that differ only below float32 precision are one value there, and the column is
-    # constant. Rounding can only make more columns constant, so a finite check is never asserted where the call sees
-    # a constant column. A non-finite or out-of-range value: not judged)
-    try:
-        if not all(math.isfinite(v) for v in data):
+    if any(len({words[i * cols + j] for i in range(rows)}) == 1 for j in tested):
+        return True
+    if roles.get("y"):
+        # (2026-12-15 audit: a constant target gives NaN too, f_regression's with force_finite off (x_prep/stats.mojo
+        # `f_regression_unit`: NaN when either sum of squares is 0); a y the call does not show: not judged)
+        target = _float32_words((given.get(roles["y"]) or {}).get("data"))
+        if target is None or not target:
             return None
-        words = [struct.unpack("<f", struct.pack("<f", float(v)))[0] for v in data]
-    except (OverflowError, struct.error):
-        return None
-    return any(len({words[i * cols + j] for i in range(rows)}) == 1 for j in tested)
+        return len(set(target)) == 1
+    return False
 
 
 def function_nonfinite(f):
