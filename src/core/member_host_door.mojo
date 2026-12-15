@@ -1622,10 +1622,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # language but Python, whose wrapper passes each keyword) packed no option words, so a member that reads its fit
     # option words refused the default call (Sequential.fit "packed 0 option words, not 16", 25 cases): the fit
     # method's option words are packed at their declared defaults, as the Python call packs them. Once per fit without
-    # keywords of a state made by name whose fit method has option words; nothing for any other fit.
+    # keywords of a state made by name whose fit method has option words; nothing for any other fit. The fit method
+    # is found once (`fd`) and read again by the missing-keyword check below, which found it a second time before
     var fit_defaults = False
+    var fd = -1
     if not keywords and named >= 0:
-        var fd = _fit_keyword_method_at(e, partial, call.fit_output if call.fit_output != 0 else call.keyword_output)
+        fd = _fit_keyword_method_at(e, partial, call.fit_output if call.fit_output != 0 else call.keyword_output)
         if fd >= 0 and e.methods[fd].options > 0:
             fit_at = schema_method_view_ref(named, fd)
             fit_read = schema_given(fit_at[], own_keys, own_values)  # (both empty: every keyword at its default)
@@ -1651,14 +1653,14 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # lane w6-core (w5-jrm J10): a fit given NO keywords whose method requires one (econml's fit(Y, T): T) is
         # refused in Python's binding words here, after the missing y and before any stage or body check (Y's shape
         # check answered first). A fit given keywords made this check above (`schema_check_missing`). Once per fit
-        # without keywords: the method's kept view (read in place) and one pass over its parameters
-        var fm = _fit_keyword_method_at(e, partial, call.fit_output if call.fit_output != 0 else call.keyword_output)
-        if fm >= 0:
+        # without keywords: the method's kept view (read in place) and one pass over its parameters (the method
+        # `fd`, found once above)
+        if fd >= 0:
             var any_required = False
-            for k in range(len(e.methods[fm].params)):  # small-loop(the fit method's keywords, once per fit)
-                any_required = any_required or e.methods[fm].params[k].required
+            for k in range(len(e.methods[fd].params)):  # small-loop(the fit method's keywords, once per fit)
+                any_required = any_required or e.methods[fd].params[k].required
             if any_required:
-                schema_check_missing_none(schema_method_view_ref(named, fm)[])
+                schema_check_missing_none(schema_method_view_ref(named, fd)[])
     # what each stage knows of the data (core/member_schema.mojo SchemaAt): y given, then X's shape (fit_x), the
     # class count (fit_data), the fitted rows (the call stage)
     var at = SchemaAt()
