@@ -1660,7 +1660,7 @@ def _gpc_latent_query(slot: _Slot, call: _Call) raises:
     if call[].block != GP_QUERY_LATENT:
         raise Error("member ABI: a Gp classifier has no family query " + String(call[].block))
     if slot[].members != 1:
-        raise Error("Returning the mean and variance of the latent function f is only supported for binary "
+        raise Error("ValueError: Returning the mean and variance of the latent function f is only supported for binary "
                     + "classification, received " + String(slot[].classes) + " classes.")
     _whole(call)
     _dense(call[].x, MEMBER_F32, "X")
