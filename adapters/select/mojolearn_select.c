@@ -32,12 +32,14 @@
  *          a Linux x86-64 CPU without x86-64-v3 is refused before anything is chosen)
  *       2: `out` holds the ROCm two-runtime refusal (an AMD library chosen while another HIP / HSA copy is loaded)
  *   Before it answers an AMD library it also loads the HIP / HSA runtimes by the bare names the Mojo runtime uses
- *   (the single-runtime step, below), so every adapter that opens the core at run time gets both steps from here.
+ *   (the single-runtime step, below), so every adapter that opens the core at run time gets that step from here.
  *   a program (built with -DMOJOLEARN_SELECT_MAIN) for the adapters that link the core when they are built (Rust
- *   build.rs, Go's environment script, C++'s CMake):
+ *   build.rs, Go's environment script, C++'s CMake, the Mojo language package's link line):
  *     mojolearn_select <libdir> [explicit name]   prints the name and exits 0, or prints the error and exits 1
- *   The explicit name may also come from MOJOLEARN_LIB_NAME in both forms (an empty argument reads it). The program
- *   form answers the CPU library where rule 2 chose an AMD library by default (THE PROGRAM FORM'S AMD RULE, at main).
+ *   The explicit name may also come from MOJOLEARN_LIB_NAME in both forms (an empty argument reads it). Both forms
+ *   give the same answer: the rule above, on AMD as on NVIDIA. Nothing here prepares the process for the library it
+ *   names: the AMD library bounds MAX's device memory manager itself, at its first use (src/core/process_setup.mojo),
+ *   in a linked program and in one that opens it at run time alike.
  *
  * Build: cc -O2 -shared -fPIC -o libmojolearn_select.so mojolearn_select.c -ldl   (macOS: -dynamiclib, .dylib)
  *        cc -O2 -DMOJOLEARN_SELECT_MAIN -o mojolearn_select mojolearn_select.c -ldl
@@ -131,11 +133,14 @@ static int sel_cuda_capability(char *seen, size_t cap) {
 #endif
 }
 
-/* AMD: the gfx name of the first GPU node of the kernel driver's topology ("" when none) */
+/* AMD: the gfx name of the first GPU node of the kernel driver's topology ("" when none). MOJOLEARN_SELECT_KFD_ROOT
+ * names another directory of the same layout (<root>/<n>/properties): the install checks' test of the AMD rule on a
+ * machine with no AMD GPU (tools/ops/install_checks.sh). */
 static void sel_hip_arch(char *arch, size_t acap, char *seen, size_t cap) {
     arch[0] = 0;
 #if defined(__linux__)
-    const char *root = "/sys/class/kfd/kfd/topology/nodes";
+    const char *root = getenv("MOJOLEARN_SELECT_KFD_ROOT");
+    if (!root || !root[0]) root = "/sys/class/kfd/kfd/topology/nodes";
     DIR *d = opendir(root);
     if (!d) { snprintf(seen, cap, "hip: no kernel driver topology (%s)", root); return; }
     struct dirent *e;
@@ -276,23 +281,15 @@ static int64_t sel_choose(const char *libdir, const char *explicit_name, char *o
     return 1;
 }
 
-/* THE PROCESS SETUP BEFORE THE CORE IS OPENED (audit of lane lost-mechanisms, 2026-12-09). The old Python package set
- * MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1 GiB (os.environ.setdefault, Linux with /dev/kfd) first in select(),
- * BEFORE any compiled module or Mojo runtime library was loaded (e8b04101e1^:bindings/mojolearn/_backend.py:2196,
- * 2319): MAX's default reserves 90 % of free VRAM per process (a fresh process 5.9 s instead of 0.78 s; a second
- * process on the GPU segfaulted in libamdhip64). Every adapter that opens the core at run time asks this file which
- * library to open before it opens the runtime and the core (Python, Julia, MATLAB, Lean), so this is the one place
- * that keeps the old order: when the answer is an AMD library and the caller has not set the variable, set it here.
- * The core's handshake (core/process_setup.mojo) only checks it afterwards and says so when it was missing. */
-static int sel_process_setup(const char *libdir, const char *name) {
+/* Is `name` an AMD library of libdir's columns.json (the single-runtime step below is for those only). The bound of
+ * MAX's device memory manager (MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE), which this file set here until 2026-12-16,
+ * is set by the AMD library itself at its first use (src/core/process_setup.mojo). */
+static int sel_is_hip(const char *libdir, const char *name) {
     sel_column cols[SEL_MAX];
     char err[256];
     int n = sel_read(libdir, cols, err, sizeof err);
     for (int i = 0; i < n; i++)
-        if (!strcmp(cols[i].library, name) && !strcmp(cols[i].vendor, "hip")) {
-            setenv("MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE", "1073741824", 0); /* 1 << 30; the caller's wins */
-            return 1;
-        }
+        if (!strcmp(cols[i].library, name) && !strcmp(cols[i].vendor, "hip")) return 1;
     return 0;
 }
 
@@ -452,7 +449,7 @@ int64_t mojolearn_select_library(const char *libdir, const char *explicit_name, 
     out[0] = 0;
     if (sel_host_check(out, (size_t)cap)) return 1;
     int64_t rc = sel_choose(libdir, explicit_name, out, cap);
-    if (rc == 0 && sel_process_setup(libdir, out)) {
+    if (rc == 0 && sel_is_hip(libdir, out)) {
         char refusal[4096];
         refusal[0] = 0;
         if (sel_rocm_single_runtime(refusal, sizeof refusal)) {
@@ -464,53 +461,18 @@ int64_t mojolearn_select_library(const char *libdir, const char *explicit_name, 
 }
 
 #ifdef MOJOLEARN_SELECT_MAIN
-/* THE PROGRAM FORM'S AMD RULE (2026-12-15). The program form serves only the adapters that LINK the core when a
- * program is built (Go's environment script, Rust's build.rs, C++'s CMake, the Mojo adapter's link line). Such a
- * program loads the Mojo runtime and the core with its own process, so the AMD process setup above (sel_process_setup:
- * MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE, which must be set BEFORE the AMD library is opened, mojolearn_core.h;
- * and the ROCm single-runtime step) happens in THIS program's process, never in the linked one. An AMD library linked
- * by default would run under MAX's default memory manager: 90 % of free VRAM per process, a slow start, and a second
- * process on the same GPU failing its allocations and crashing in libamdhip64 (docs/MODULAR_ASKS.md, 2026-10-16). So,
- * when no name is given and the rule chose an AMD library, the program form answers the CPU library and says on stderr
- * how to link the AMD one: name it (MOJOLEARN_LIB_NAME) and start the program with the variable set. A named library
- * is answered as named. The library form (run-time adapters) is unchanged: it sets the variable before the core is
- * opened. */
-static int sel_linked_amd_default(const char *libdir, const char *given, char *out, size_t cap) {
-    const char *env_name = getenv("MOJOLEARN_LIB_NAME");
-    if ((given && given[0]) || (env_name && env_name[0])) return 0;
-    sel_column cols[SEL_MAX];
-    char err[256], amd[SEL_TEXT];
-    int n = sel_read(libdir, cols, err, sizeof err);
-    int hip = 0;
-    for (int i = 0; i < n; i++)
-        if (!strcmp(cols[i].library, out) && !strcmp(cols[i].vendor, "hip")) hip = 1;
-    if (!hip) return 0;
-    snprintf(amd, sizeof amd, "%s", out);
-    for (int i = 0; i < n; i++)
-        if (!strcmp(cols[i].vendor, "cpu")) {
-            snprintf(out, cap, "%s", cols[i].library);
-            fprintf(stderr, "mojolearn: linking the CPU library %s, not the AMD library %s present here: a program that "
-                    "links the core when it is built must be started with MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE="
-                    "1073741824 on AMD. To link it, build with MOJOLEARN_LIB_NAME=%s and run the program with that "
-                    "variable set.\n", out, amd, amd);
-            return 0;
-        }
-    snprintf(out, cap, "mojolearn: the AMD library %s is the only library here that this machine can run; a program "
-             "that links the core when it is built links an AMD library only when it is named: build with "
-             "MOJOLEARN_LIB_NAME=%s and run the program with MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824",
-             amd, amd);
-    return 1;
-}
-
+/* The program form: the host check and the rule, nothing else. It names the library a program will LINK; that program
+ * runs in another process, so the single-runtime step (which is about what the calling process has loaded) is not
+ * done here. On an AMD machine the answer is the AMD library, as on NVIDIA: the library does its own process setup
+ * at its first use (src/core/process_setup.mojo). */
 int main(int argc, char **argv) {
     char out[4096];
     if (argc < 2) {
         fprintf(stderr, "usage: mojolearn_select <libdir> [explicit library name]\n");
         return 2;
     }
-    const char *given = argc > 2 ? argv[2] : NULL;
-    int64_t rc = mojolearn_select_library(argv[1], given, out, sizeof out);
-    if (rc == 0) rc = sel_linked_amd_default(argv[1], given, out, sizeof out);
+    out[0] = 0;
+    int64_t rc = sel_host_check(out, sizeof out) ? 1 : sel_choose(argv[1], argc > 2 ? argv[2] : NULL, out, sizeof out);
     fprintf(rc ? stderr : stdout, "%s\n", out);
     return rc ? 1 : 0;
 }
