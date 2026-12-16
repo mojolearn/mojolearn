@@ -195,6 +195,11 @@ class Sources:
         self.memo: dict[Path, tuple[frozenset, tuple, frozenset]] = {}
         self.key_memo: dict[Path, tuple[frozenset, tuple]] = {}
         self.gen_memo: dict[Path, frozenset] = {}
+        # per file, once per Sources (each check's closure holds thousands of the same files: the path arithmetic and
+        # the generated inputs' directory listings were done again for every check, 2026-12-16)
+        self.rel_memo: dict[Path, str] = {}
+        self.name_memo: dict[Path, str] = {}
+        self.input_memo: dict[str, frozenset] = {}
 
     def _dotted(self, module: str, importer: Path) -> str | None:
         """MODULE as an absolute dotted name under src/ (a relative `.c` taken from IMPORTER's directory)."""
@@ -270,29 +275,51 @@ class Sources:
             files, unresolved, generated = self._walk(root)
             out = set()
             for path in files:
-                # a file of the import root by its src/-form name (the check tree's copy of a generated file is keyed by
-                # its inputs as the checkout's is), any other by its repository-relative path
-                rel = ("src/" + path.relative_to(self.src).as_posix() if path.is_relative_to(self.src)
-                       else str(path.relative_to(self.repo)) if path.is_relative_to(self.repo) else "")
-                if rel in self.generated:
-                    generated |= {rel}
+                if self._src_rel(path) in self.generated:
+                    generated |= {self._src_rel(path)}
                 else:
                     out.add(path)
             for rel in generated:
                 for item in self.generated[rel]:
-                    p = (self.repo / item).resolve()
-                    if p.is_dir():
-                        out |= {f for f in p.rglob("*") if f.is_file() and "__pycache__" not in f.parts}
-                    elif p.is_file():
-                        out.add(p)
+                    out |= self._input_files(item)
             self.key_memo[root] = (frozenset(out), unresolved)
         return self.key_memo[root]
+
+    def _src_rel(self, path: Path) -> str:
+        """A file of the import root by its src/-form name (the check tree's copy of a generated file is keyed by its
+        inputs as the checkout's is), any other by its repository-relative path; "" outside both. Once per file."""
+        rel = self.rel_memo.get(path)
+        if rel is None:
+            rel = ("src/" + path.relative_to(self.src).as_posix() if path.is_relative_to(self.src)
+                   else str(path.relative_to(self.repo)) if path.is_relative_to(self.repo) else "")
+            self.rel_memo[path] = rel
+        return rel
+
+    def _input_files(self, item: str) -> frozenset:
+        """The files of one tracked input of a generated file (a directory: every file under it, no __pycache__).
+        Listed once per Sources (the tree does not change under one key computation)."""
+        if item not in self.input_memo:
+            p = (self.repo / item).resolve()
+            if p.is_dir():
+                got = frozenset(f for f in p.rglob("*") if f.is_file() and "__pycache__" not in f.parts)
+            elif p.is_file():
+                got = frozenset((p,))
+            else:
+                got = frozenset()
+            self.input_memo[item] = got
+        return self.input_memo[item]
+
+    def _name(self, p: Path) -> str:
+        name = self.name_memo.get(p)
+        if name is None:
+            name = str(p.relative_to(self.src) if p.is_relative_to(self.src) else p.relative_to(self.repo))
+            self.name_memo[p] = name
+        return name
 
     def hashes(self, files) -> dict[str, str]:
         files = sorted(files)
         self.graph.hash_files(files)
-        return {str(p.relative_to(self.src) if p.is_relative_to(self.src) else p.relative_to(self.repo)): self.graph.hashes[p]
-                for p in files}
+        return {self._name(p): self.graph.hashes[p] for p in files}
 
     def tree(self) -> str:
         return key_of(self.hashes(Path(p).resolve() for p in bincache.tree_sources(self.src)))
@@ -486,6 +513,7 @@ class DataIndex:
                 self.names.setdefault(form, set()).add(rel)
         self.literal_memo: dict[Path, frozenset] = {}
         self.lit_memo: dict[str, frozenset] = {}
+        self.file_memo: dict[Path, frozenset] = {}
 
     @staticmethod
     def forms(rel: str) -> list[str]:
@@ -506,11 +534,14 @@ class DataIndex:
         return self.literal_memo[path]
 
     def named(self, files) -> set[str]:
-        """The data files the literals of `files` name."""
+        """The data files the literals of `files` name (each file's answer kept: a file is in many checks' closures)."""
         out: set[str] = set()
         for f in files:
-            for lit in self.literals(f):
-                out |= self.of_literal(lit)
+            hit = self.file_memo.get(f)
+            if hit is None:
+                hit = frozenset().union(*(self.of_literal(lit) for lit in self.literals(f)))
+                self.file_memo[f] = hit
+            out |= hit
         return out
 
     def of_literal(self, lit: str) -> frozenset:
@@ -525,14 +556,53 @@ class DataIndex:
         return self.lit_memo[lit]
 
 
+#: checks (or keys) per worker below which `fork_map` does not fork: a pool costs more than a few checks
+FORK_MIN_PER_WORKER = 8
+#: (function, items) of the running fork_map, read by its forked workers (set only while the pool runs)
+_FORK_WORK = None
+
+
+def _fork_part(bounds):
+    fn, items = _FORK_WORK
+    lo, hi = bounds
+    return [fn(items[i]) for i in range(lo, hi)]
+
+
+def fork_map(fn, items, workers=None):
+    """[fn(item) for item in items], in order, split over WORKERS forked processes (default: the allocation's cores,
+    check_sources.planner_workers, at most one per FORK_MIN_PER_WORKER items). A forked worker starts with this
+    process's memory, so FN and ITEMS are never sent (FN may be a closure; the parsed import graphs, the hashes and every
+    memo of the caller are there already); only the answers come back, merged in the items' order, so the result is the
+    serial one whatever the worker count. An exception in a worker is raised here as it was raised there (its type and
+    words). Serial for one worker, or where the platform cannot fork."""
+    global _FORK_WORK
+    import multiprocessing
+    items = list(items)
+    if workers is None:
+        workers = min(check_sources.planner_workers(), len(items) // FORK_MIN_PER_WORKER)
+    workers = max(1, min(int(workers), len(items)))
+    if workers <= 1 or "fork" not in multiprocessing.get_all_start_methods():
+        return [fn(item) for item in items]
+    from concurrent.futures import ProcessPoolExecutor
+    size = -(-len(items) // (4 * workers))   # four parts a worker: a slow part does not hold the others
+    bounds = [(lo, min(lo + size, len(items))) for lo in range(0, len(items), size)]
+    _FORK_WORK = (fn, items)
+    try:
+        with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("fork")) as pool:
+            return [answer for part in pool.map(_fork_part, bounds) for answer in part]
+    finally:
+        _FORK_WORK = None
+
+
 def check_fields(repo: Path, column: str, names: list[str], flags: list[str], timeout: str = "900",
                  environ=None, library: str | None = None, units: str | None = None,
-                 check_tree: Path | None = None) -> list[tuple[str, dict]]:
+                 check_tree: Path | None = None, workers: int | None = None) -> list[tuple[str, dict]]:
     """[(name, fields)] of the verdict key of every named check (module note THE VERDICT KEY); [] when the build
     must not use the cache. A linked check is keyed only with LIBRARY (the library key); without it, and for a name
     that is not a check, it is left out (it runs). UNITS: the key of the built units a unit-front check opens (default
     LIBRARY). CHECK_TREE: the check tree (tools/ops/check_overlay.py stage_tree) a unit-front check's source is read
-    in; without one it is read in the checkout (a superset of what its program compiles)."""
+    in; without one it is read in the checkout (a superset of what its program compiles). WORKERS: the processes the
+    checks are split over (fork_map; default the allocation's cores): the rows are the same for any count."""
     ctx = key_context(repo, column, flags, environ)
     if ctx is None:
         return []
@@ -545,6 +615,7 @@ def check_fields(repo: Path, column: str, names: list[str], flags: list[str], ti
     sources = Sources(repo, [paths[n] for n in keyed])
     targets = {(repo / "src" / t).resolve() for t in overlay_targets(repo)}
     whole_core = (os.environ if environ is None else environ).get("NC_TS_FORM", "front") == "core"
+    linked = {n: is_linked(paths[n]) for n in keyed}   # each check file read once for it
     # THE UNIT-FRONT CHECKS' OWN SOURCES (lane w53-core-reach, 2026-12-13): such a check's program compiles its closure
     # in the CHECK TREE (tools/ops/check_overlay.py: the front's light resolver and seams, never every family), and the
     # families it reaches run in the built units (`units`). Its verdict held its CHECKOUT closure instead, which through
@@ -552,73 +623,96 @@ def check_fields(repo: Path, column: str, names: list[str], flags: list[str], ti
     # its program and the units it opens did not change. Now its `source`, `data` and `unresolved` are read in the
     # check tree, exactly the program's compile inputs (native_testsuite_cache.unit_fields keys the program the same
     # way). The caller stages the tree once (tools/ops/verdict_table.py cmd_keys).
-    front_names = [] if whole_core or units is None or check_tree is None else [
-        n for n in keyed if not is_linked(paths[n]) and sources.key_closure(paths[n])[0] & targets]
+    # A front check is one whose checkout closure holds a target (_check_row decides it, in the worker); the tree's
+    # Sources is parsed from every check that can be one (not linked): parsing more roots adds files to the graph and
+    # changes no root's closure.
     front = None
-    if front_names:
-        import check_overlay
-        tree = Path(check_tree).resolve()
-        files = {n: check_overlay.tree_path(tree, paths[n], repo / "src") for n in front_names}
-        front = (tree, files, Sources(repo, list(files.values()), src=tree))
-    return _check_rows(repo, common, paths, keyed, sources, targets, whole_core, library, units, front, timeout, ntg)
+    if not (whole_core or units is None or check_tree is None):
+        candidates = [n for n in keyed if not linked[n]]
+        if candidates:
+            import check_overlay
+            tree = Path(check_tree).resolve()
+            files = {n: check_overlay.tree_path(tree, paths[n], repo / "src") for n in candidates}
+            front = (tree, files, Sources(repo, list(files.values()), src=tree))
+    # every file the walks can reach hashed once here, across threads, before the checks are split: a forked worker
+    # finds the hashes and hashes nothing again (the graphs hold exactly the files reachable from the roots)
+    for walk in (sources,) + ((front[2],) if front is not None else ()):
+        walk.graph.hash_files(walk.graph.nodes)
+    state = _RowState(repo, common, paths, linked, sources, targets, whole_core, library, units, front, timeout, ntg)
+    rows = fork_map(state.row, keyed, workers)
+    return [row for row in rows if row is not None]
 
 
-def _check_rows(repo, common, paths, keyed, sources, targets, whole_core, library, units, front, timeout, ntg):
-    """check_fields' rows (FRONT: (check tree, {name: its file there}, Sources over the tree) or None)."""
+class _RowState:
+    """What every check's row reads (check_fields), and the memos one process fills: the data index, the data files'
+    hashes, the tree-hash fallback."""
+
+    def __init__(self, repo, common, paths, linked, sources, targets, whole_core, library, units, front, timeout, ntg):
+        self.repo, self.common, self.paths, self.linked = repo, common, paths, linked
+        self.sources, self.targets, self.whole_core = sources, targets, whole_core
+        self.library, self.units, self.front, self.timeout, self.ntg = library, units, front, timeout, ntg
+        self.data = DataIndex(repo, tracked_data(repo))
+        self.data_sha: dict[str, str] = {}
+        self.trees: dict[int, str] = {}
+
+    def row(self, name):
+        return _check_row(self, name)
+
+
+def _check_row(st, name):
+    """One check's (name, fields), or None when it gets no key (check_fields; ST: _RowState)."""
     # THE UNIT FRONT FOR CHECKS (tools/ops/check_overlay.py): a core check whose closure holds a module the split stage
     # replaces with the front's form (the resolver, the function dispatch, a seam) runs that part of the product in the
     # built unit libraries, from the front's code, so its verdict also holds the UNITS' KEY (`units`: the built units'
     # build keys, tools/ops/verdict_table.py units_build_key; the verify keys' library key without them). Its own source
     # closure is the program's: read in the check tree (check_fields, lane w53-core-reach). A check that holds no such
     # module compiles the same code in both forms and is keyed by its checkout closure.
-    data = DataIndex(repo, tracked_data(repo))
-    data_sha: dict[str, str] = {}
-    trees: dict[int, str] = {}
-    out = []
-    for name in keyed:
-        walk = sources
-        closure, unresolved = sources.key_closure(paths[name])
-        on_front = front is not None and name in front[1]
-        if on_front:
-            walk = front[2]
-            closure, unresolved = walk.key_closure(front[1][name])
-        refs = sorted(data.named(f for f in closure if f.suffix == ".mojo"))
-        for rel in refs:
-            if rel not in data_sha:
-                data_sha[rel] = sha256_file(repo / rel) if (repo / rel).is_file() else None
-        linked = is_linked(paths[name])
-        fields = dict(common, kind="check", members=[name], source=walk.hashes(closure),
-                      unresolved=sorted(unresolved), data={rel: data_sha[rel] for rel in refs},
-                      copy=None if linked else member_copy_sha(ntg, paths[name]), timeout=str(timeout))
-        if linked:
-            fields.update(kind="linked-check", library=library)
-        elif on_front:
-            # EVERY UNIT, NOT A PER-CHECK SET (lane w48-finish, w46-plan doubt 1, decided by reading): the units a front
-            # program opens are chosen at run time, not by its imports. The front's resolver and dispatch route by the
-            # family number of the state in hand (core/split_unit.mojo), and that state is minted from a class or
-            # function NAME the check passes at run time: parity_c_common2.method_call reads the class from the
-            # handle's schema row (schema_estimator_ref), meta and compose checks name member estimators in strings,
-            # and fixture-driven checks read them from data files. A set read from the closure (capi_split's
-            # _class_units / _function_units over the check's literals) would miss names built or read at run time,
-            # and a missed unit would carry a pass over a change to that unit. So the key holds every unit's key.
-            # `form` tells this source (the check tree's) from the checkout's.
-            fields.update(form="unit-front", units=units)
-        elif closure & targets and whole_core:
-            # NC_TS_FORM=core (tools/ops/native_testsuite.sh): every family compiled into the program from its own
-            # closure, no unit opened; said in the key so a pass in one form is never carried into the other
-            fields["form"] = "whole-core"
-        elif closure & targets:
-            if units is None:
-                # it runs part of its answer in the built units: without their key it gets none and always runs (as a
-                # linked check does), never a key that a carried pass at another library would match (lane w46-plan)
-                continue
-            # no check tree given: its checkout closure (a superset of the families it can reach) and every unit's key
-            fields["units"] = units
-        if unresolved:
-            trees[id(walk)] = trees.get(id(walk)) or walk.tree()   # once per call and tree, not once per check
-            fields["tree"] = trees[id(walk)]
-        out.append((name, fields))
-    return out
+    repo, paths, front, data, data_sha = st.repo, st.paths, st.front, st.data, st.data_sha
+    library, units, targets, whole_core, timeout = st.library, st.units, st.targets, st.whole_core, st.timeout
+    # (the whole body is the loop body it was; each check's row reads only its own name and the shared state)
+    walk = st.sources
+    closure, unresolved = st.sources.key_closure(paths[name])
+    linked = st.linked[name]
+    on_front = front is not None and not linked and bool(closure & targets)
+    if on_front:
+        walk = front[2]
+        closure, unresolved = walk.key_closure(front[1][name])
+    refs = sorted(data.named(f for f in closure if f.suffix == ".mojo"))
+    for rel in refs:
+        if rel not in data_sha:
+            data_sha[rel] = sha256_file(repo / rel) if (repo / rel).is_file() else None
+    fields = dict(st.common, kind="check", members=[name], source=walk.hashes(closure),
+                  unresolved=sorted(unresolved), data={rel: data_sha[rel] for rel in refs},
+                  copy=None if linked else member_copy_sha(st.ntg, paths[name]), timeout=str(timeout))
+    if linked:
+        fields.update(kind="linked-check", library=library)
+    elif on_front:
+        # EVERY UNIT, NOT A PER-CHECK SET (lane w48-finish, w46-plan doubt 1, decided by reading): the units a front
+        # program opens are chosen at run time, not by its imports. The front's resolver and dispatch route by the
+        # family number of the state in hand (core/split_unit.mojo), and that state is minted from a class or
+        # function NAME the check passes at run time: parity_c_common2.method_call reads the class from the
+        # handle's schema row (schema_estimator_ref), meta and compose checks name member estimators in strings,
+        # and fixture-driven checks read them from data files. A set read from the closure (capi_split's
+        # _class_units / _function_units over the check's literals) would miss names built or read at run time,
+        # and a missed unit would carry a pass over a change to that unit. So the key holds every unit's key.
+        # `form` tells this source (the check tree's) from the checkout's.
+        fields.update(form="unit-front", units=units)
+    elif closure & targets and whole_core:
+        # NC_TS_FORM=core (tools/ops/native_testsuite.sh): every family compiled into the program from its own
+        # closure, no unit opened; said in the key so a pass in one form is never carried into the other
+        fields["form"] = "whole-core"
+    elif closure & targets:
+        if units is None:
+            # it runs part of its answer in the built units: without their key it gets none and always runs (as a
+            # linked check does), never a key that a carried pass at another library would match (lane w46-plan)
+            return None
+        # no check tree given: its checkout closure (a superset of the families it can reach) and every unit's key
+        fields["units"] = units
+    if unresolved:
+        # once per process and tree, not once per check (a forked worker makes its own, the same value)
+        st.trees[id(walk)] = st.trees.get(id(walk)) or walk.tree()
+        fields["tree"] = st.trees[id(walk)]
+    return name, fields
 
 
 def unit_keys(repo: Path, column: str, gen: Path, flags: list[str], environ=None) -> list[tuple[str, str, str]]:
