@@ -78,11 +78,12 @@ from core.device_fold import device_exclusive_scan_total_from
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from x_decomp.mcd import MCD_LOCKSTEP, MCD_LOCKSTEP_WIDE
 from x_decomp.mcd import Est, _key, _F32_EPS, _FLT_MIN, _neg_inf, _order_by_det, _pos_inf, _write, argsort_values, smallest_sorted
-from x_decomp.mcd_fast import MCD_DEVICE_CSTEPS, fast_mcd_fast
+from x_decomp.fast_gates import DECOMP_FAST_DICT_DEV, MCD_DEVICE_CSTEPS
+# (`fast_mcd_fast`, x_decomp/mcd_fast.mojo, and `dict_update_dev`, x_decomp/dict_fast.mojo, are fast-only: each is
+# imported inside the `comptime if` branch that calls it, never here)
 from x_decomp.resident import pool_buffer, _pool_buf_view, _ptr, pool_alloc, pool_free
 from x_decomp.moves import MOVE_FILL0, MOVE_TAKE_COLS, MOVE_TRANSPOSE
 from x_decomp.cells import LARS_ROW_EXTRA
-from x_decomp.dict_fast import DECOMP_FAST_DICT_DEV, dict_update_dev
 from x_decomp.moves_device import launch_move
 from x_decomp.select_dev import enqueue_sel_reduce, order_small_kernel
 from x_decomp.select_ops import SEL_ORDER_MAX, order_rank
@@ -908,6 +909,7 @@ struct DKit(Movable):
         unused atom is resampled from Y's rows on the device (its per-row std
         `ystd`, `code`'s column zeroed, the resample count word `counter`)."""
         comptime if DECOMP_FAST_DICT_DEV:
+            from x_decomp.dict_fast import dict_update_dev
             if D.n() == 0:
                 return False
             Dn = DMat(D.r, D.c)
@@ -2053,6 +2055,7 @@ def fast_mcd_dev(
     # C-steps together on the device (lane/apple-fast-robust; M3 A/B min-cov-det
     # taxi 79,925 -> 215 ms, M2 robust-ee-taxi-x 64,578 -> 267.5 ms)
     comptime if MCD_DEVICE_CSTEPS:
+        from x_decomp.mcd_fast import fast_mcd_fast
         if fast_mcd_fast(X, p, loc_out, cov_out, sup_out, dist_out):
             return McdSteps(0, 0)
     var n = p[0]

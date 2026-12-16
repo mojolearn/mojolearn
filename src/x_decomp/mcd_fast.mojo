@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MCD_BATCH_COMPAT (2026-10-04; its opt-in define was deleted 2026-11-08, it is now on exactly with MCD_BATCH_MMA) is a repair:
 compact support before legacy scalar 4096-term folds, FMA covariance/distance/LU cells,
@@ -109,9 +110,9 @@ from x_decomp.jacobi2 import dev_barrier
 # fitted-state / .99 support gates (small: covariance rel 4.4e-8, masks exact).
 # TOMBSTONE: MOJOLEARN_MCD_BATCH_MMA_OFF (old path: main's per-candidate route; EXP:2281; the scalar mf_dist / mf_cov_part / mf_cov kernels went with it) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at 715cd1cdfd.
 # Restore: git apply experiments/removed/MOJOLEARN_MCD_BATCH_MMA_OFF.patch; record in docs/TOMBSTONES.md.
-# lane fast-3-classical (2026-12-02): `or CF_MCD_BATCH` makes this route the NVIDIA/AMD fast default too (Andrew,
-# no A/B); off Apple its batched products run on x_decomp/mcd_bgemm.mojo's portable tile kernel.
-comptime MCD_BATCH_MMA = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and DECOMP_FAST_GEMM_MMA) or CF_MCD_BATCH
+# (MCD_BATCH_MMA, MCD_BATCH_COMPAT and MCD_DEVICE_CSTEPS are defined in the shared x_decomp/fast_gates.mojo, which
+# every build reads; this module is fast-only and imports them from there.)
+from x_decomp.fast_gates import MCD_BATCH_MMA, MCD_BATCH_COMPAT, MCD_DEVICE_CSTEPS
 
 # HOLD-quality applies to the explicit legacy COMPAT-only arm, not to the
 # separately accepted default MCD_BATCH_MMA route also sharing this gate.
@@ -121,7 +122,6 @@ comptime MCD_BATCH_MMA = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APP
 # TOMBSTONE: MOJOLEARN_MCD_BATCH_COMPAT (HOLD-quality: the COMPAT-only opt-in arm) deleted 2026-11-08 by
 # ca0d1c0c53; code recoverable at 41ffcec665. The shared code stays under the MCD_BATCH_MMA default.
 # Restore: git apply experiments/removed/MOJOLEARN_MCD_BATCH_COMPAT.patch
-comptime MCD_BATCH_COMPAT = MCD_BATCH_MMA
 
 # DROP-quality: mcdq4 (M2 taxi 100k), flagged-mask Jaccard vs OFF
 # .8805 MCD / .9645 EE fails .99; location/covariance shift 14%/18%.
@@ -133,7 +133,6 @@ comptime MCD_BATCH_COMPAT = MCD_BATCH_MMA
 # TOMBSTONE: MOJOLEARN_MCD_DEVICE_CSTEPS (DROPPED-quality) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
 # Tried: the legacy device C-step route switched on by its own define, without MCD_BATCH_COMPAT's repairs; flagged-mask Jaccard vs OFF .8805 MinCovDet / .9645 EllipticEnvelope (bar .99). The route stays as the MCD_BATCH_COMPAT / MCD_BATCH_MMA path.
 # Restore: git apply experiments/removed/MOJOLEARN_MCD_DEVICE_CSTEPS.patch; record in docs/TOMBSTONES.md.
-comptime MCD_DEVICE_CSTEPS = MCD_BATCH_COMPAT
 
 # DEFAULT (FAST + Apple, on top of MCD_BATCH_MMA; lane/apple-fast-w2-mcd2):
 # each of the three per-candidate GEMM loops is ONE launch over the phase's

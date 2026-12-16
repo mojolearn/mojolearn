@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """lane/apple-fast-w2-linalg (2026-10-04): LU_FAST_MMA (FAST+Apple default),
 the blocked LU with delayed trailing updates on the Apple matrix unit (FAST
@@ -59,15 +60,11 @@ from checks.kernel_matrix import COLUMN_APPLE, lib_smem_page_fits_for
 from checks.numerics import ftz, identical_mul_add
 from gemm.afn_apple_fast import AFN_GEMM_APPLE, AFN_GEMM_KB, _afn_gload, _afn_load_t, _afn_mma, _afn_stage
 from x_decomp.cells import F32Ptr, I32Ptr, lu_swap_elem
-from x_decomp.lu_fast import LFS_TPB, LU_FAST_STEP1, lfs_blocks, lu_fast_panel
+from x_decomp.lu_fast import LFS_TPB, LU_FAST_MMA, LU_FAST_STEP1, lfs_blocks, lu_fast_panel
 
-#: DEFAULT in FAST + Apple (lane/apple-fast-w2-linalg). M3, one run per arm:
-#: lu-factor synthetic 971.7 -> 849.3 ms, lu-solve synthetic 971.9 -> 852.1 ms;
-#: w2-lumma-quality PASS (factor/solve residual gates, info equal, finite).
-#: Still needs LU_FAST_STEP1 and AFN_GEMM_APPLE.
+# (LU_FAST_MMA, with its measurements, is defined in the shared x_decomp/lu_fast.mojo; imported above.)
 # TOMBSTONE: MOJOLEARN_LU_FAST_MMA_OFF (old path: main's per-32-column scalar trailing updates beside the FAST Apple default; EXP:1401 READY-AB, no A/B recorded) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at 53eb025cc0.
 # Restore: git apply experiments/removed/MOJOLEARN_LU_FAST_MMA_OFF.patch; record in docs/TOMBSTONES.md.
-comptime LU_FAST_MMA = LU_FAST_STEP1 and AFN_GEMM_APPLE
 #: The outer block (the big GEMM's k). A multiple of the 32-column panel.
 # TOMBSTONE: MOJOLEARN_LU_FAST_MMA_NB (width knob: other outer-block widths, no A/B recorded; 256 kept) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at d5d5200eb1.
 # Restore: git apply experiments/removed/MOJOLEARN_LU_FAST_MMA_NB.patch; record in docs/TOMBSTONES.md.

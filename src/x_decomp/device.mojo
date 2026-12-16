@@ -33,7 +33,9 @@ from x_decomp.lu_fast import LU_FAST_STEP1, lfs_blocks, lu_fast_panel
 # TOMBSTONE: MOJOLEARN_IDN_LU_NB128 (DELETE-slower: grid g50ebe26a5 lu-solve synthetic NV L40S 352.1 -> 541.4 ms, AMD MI325X
 # 331.3 -> 697.0 ms, avg 1.80x) deleted 2026-10-11 by lane/grid-act-16; code recoverable at 885c23dc7.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LU_NB128.patch; record in docs/TOMBSTONES.md.
-from x_decomp.lu_fast_mma import LU_FAST_MMA, lu_fast_mma_factor
+from x_decomp.lu_fast import LU_FAST_MMA
+# (`lu_fast_mma_factor`, x_decomp/lu_fast_mma.mojo, is fast-only: `_lu_fast_mma_factor` below imports it inside its
+# `comptime if LU_FAST_MMA`)
 # TOMBSTONE: MOJOLEARN_IDN_LU_DELAYED_UPDATE (loser: noise, lu-factor NV 1.02x / AMD 1.01x, bits changed) deleted 2026-10-11 by aaf94d8a9; code recoverable at aaf94d8a9^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LU_DELAYED_UPDATE.patch
 from x_decomp.lasso_grp import DECOMP_FAST_LASSO_GRP, LG_MAXK, LG_TPB, lasso_grp_kernel
@@ -2304,6 +2306,20 @@ def orth_on_device_diag(
     _ = r_buf^
 
 
+@always_inline
+def _lu_fast_mma_factor(
+    ctx: DeviceContext, a: F32Ptr, piv: I32Ptr, info: F32Ptr, act: F32Ptr,
+    p0: F32Ptr, p1: F32Ptr, pa: F32Ptr, pb: F32Ptr, n: Int, maxb: Int,
+) raises:
+    """Forwards to `lu_fast_mma_factor` (x_decomp/lu_fast_mma.mojo, fast-only) with the same arguments. It exists
+    because `launch_lu` calls it inside `if nb > 0:`, where an import cannot be written: the import of the fast-only
+    module sits here, directly under this function's `comptime if LU_FAST_MMA`. Inlined; `launch_lu` calls it once
+    per factorization and only inside its own `comptime if LU_FAST_MMA`; nothing in any other build."""
+    comptime if LU_FAST_MMA:
+        from x_decomp.lu_fast_mma import lu_fast_mma_factor
+        lu_fast_mma_factor(ctx, a, piv, info, act, p0, p1, pa, pb, n, maxb)
+
+
 def launch_lu(
     ctx: DeviceContext, a: F32Ptr, piv: I32Ptr, info: F32Ptr, scal: F32Ptr, act: F32Ptr, n: Int, precise: Bool = False
 ) raises:
@@ -2359,7 +2375,7 @@ def launch_lu(
         # columns instead of per 32). Off: main's loop below.
         comptime if LU_FAST_MMA:
             if not precise and nb == LU_PANEL_NB:
-                lu_fast_mma_factor(
+                _lu_fast_mma_factor(
                     ctx, a, piv, info, act, _p(lfs_p0), _p(lfs_p1), _p(lfs_pa), _p(lfs_pb), n, lfs_mb
                 )
                 k0 = n

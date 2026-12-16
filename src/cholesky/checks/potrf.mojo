@@ -297,7 +297,9 @@ The one thing in the RAPIDS trees that IS portable source and IS implemented her
 
 from core.classical_fast_nvamd import CF_IDN_CHOL_ONE_WAIT
 from cholesky.checks.fast_trsm import FTP_MAX_NB, FTS_BLOCK, fast_trsm_panel_kernel, fast_gemm_nt_sub_lower, fast_panel_solve_inv
-from cholesky.checks.chol_fast_tall import CHOL_FAST_TALL, CTL_NB, chol_fast_tall_panel
+from cholesky.checks.chol_fast_tall_gate import CHOL_FAST_TALL, CTL_NB
+# (`chol_fast_tall_panel`, cholesky/checks/chol_fast_tall.mojo, is fast-only: `_chol_fast_tall_panel` below imports
+# it inside its `comptime if CHOL_FAST_TALL`)
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.primitives.warp import shuffle_xor
 from max.gpu.primitives.block import prefix_sum
@@ -1971,6 +1973,25 @@ def _potrf_lower_strips(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_NB128.patch
 
 
+@always_inline
+def _chol_fast_tall_panel(
+    ctx: DeviceContext,
+    mut a: DeviceBuffer[DType.float32],
+    mut dinfo: DeviceBuffer[DType.int32],
+    mut linv: DeviceBuffer[DType.float32],
+    n: Int,
+    j0: Int,
+    w: Int,
+) raises:
+    """Forwards to `chol_fast_tall_panel` (cholesky/checks/chol_fast_tall.mojo, fast-only) with the same arguments.
+    It exists because `potrf_lower` calls it inside its panel loop, where an import cannot be written: the import of
+    the fast-only module sits here, directly under this function's `comptime if CHOL_FAST_TALL`. Inlined; called
+    only inside `potrf_lower`'s own `comptime if CHOL_FAST_TALL`; nothing in any other build."""
+    comptime if CHOL_FAST_TALL:
+        from cholesky.checks.chol_fast_tall import chol_fast_tall_panel
+        chol_fast_tall_panel(ctx, a, dinfo, linv, n, j0, w)
+
+
 def potrf_lower(
     ctx: DeviceContext,
     mut a: DeviceBuffer[DType.float32],
@@ -2179,7 +2200,7 @@ def potrf_lower(
         var tall_done = False
         comptime if CHOL_FAST_TALL:
             if fast_defer:
-                chol_fast_tall_panel(ctx, a, dinfo, tall_linv, n, j0, w)
+                _chol_fast_tall_panel(ctx, a, dinfo, tall_linv, n, j0, w)
                 tall_done = True
         if tall_done:
             pass

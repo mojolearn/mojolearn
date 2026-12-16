@@ -13,7 +13,9 @@ from x_decomp.kit import (
 )
 from x_decomp.kit_device import DKit, DMat, lda_online_pass_dev
 from x_decomp.lda_fit import LDA_F64_EPS, LDA_FLT_MIN, LdaArgs, _OP_LGAMMA
-from x_decomp.lda_fast import LDA_FUSED_SS, LFS_BLOCKS, LFS_DPB, LFS_K_CAP, LFS_V_CAP, launch_lda_fused_ss
+from x_decomp.fast_gates import LDA_FUSED_SS
+# (the fused E-step, x_decomp/lda_fast.mojo, is fast-only: imported inside `_e_ss_dev`'s `comptime if LDA_FUSED_SS`
+# branch, never here)
 from x_decomp.resident import _ptr, pool_alloc, pool_free
 
 
@@ -31,6 +33,7 @@ def _e_ss_dev(mut k: DKit, X: DMat, ED: DMat, mut Dt: DMat, mut Et: DMat, a: Lda
     """`_fused_estep_ss`: the FAST Apple fused E-step and statistics, or
     False (main's chain) past its caps or in any other build."""
     comptime if LDA_FUSED_SS:
+        from x_decomp.lda_fast import LFS_BLOCKS, LFS_DPB, LFS_K_CAP, LFS_V_CAP, launch_lda_fused_ss
         var n = X.r
         var nc = ED.r
         var v = ED.c
