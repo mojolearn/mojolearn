@@ -47,8 +47,7 @@ from ensemble.decisiontree.batched_levelalgo.multi_output_objective import (
     multi_output_scales,
     multi_output_reg_scales,
 )
-from core.abs_sum_blocked import device_abs_sum_blocked
-from ensemble.forest_multi_output import MULTI_OUTPUT_PLANES_MAX, rf_multi_reg_scales
+from ensemble.forest_multi_output import MULTI_OUTPUT_PLANES_MAX
 from ensemble.randomforest import RandomForestMetaData, fit_forest
 from ensemble.mojolearn_rf_run import (
     DT,
@@ -66,6 +65,8 @@ from ensemble.mojolearn_rf_run import (
     _rf_drop_zero_weight_rows,
     _rf_weights_into,
     _rf_params_from,
+    rf_device_label_scale,
+    rf_tree_rows,
 )
 
 comptime MultiClsObj = MultiOutputClassificationObjective[DT, CLT, ClassificationBin]
@@ -305,7 +306,7 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
     ctx.enqueue_function[rf_multi_row_ids_kernel](
         dy.unsafe_ptr(), Int32(n_rows), grid_dim=ceildiv(n_rows, _PACK_TPB), block_dim=_PACK_TPB,
     )
-    # each output's sum of magnitudes over its column (a column-major copy, made and dropped here)
+    # the targets as columns (a column-major copy, dropped once each output's label scale is chosen below)
     var dcols = ctx.enqueue_create_buffer[DT](n_rows * n_outputs)
     var targets_view = dmo.create_sub_buffer[DT](n_outputs, n_rows * n_outputs)
     log_launch_ctx(ctx, "rf_multi_reg_columns")
@@ -313,12 +314,6 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
         targets_view.unsafe_ptr(), dcols.unsafe_ptr(), Int32(n_rows), Int32(n_outputs),
         grid_dim=ceildiv(n_rows * n_outputs, _PACK_TPB), block_dim=_PACK_TPB,
     )
-    var mag = List[Float64](capacity=n_outputs)
-    for o in range(n_outputs):  # driver-loop: over outputs (one blocked device sum each, one word read back)
-        var column = dcols.create_sub_buffer[DT](o * n_rows, n_rows)
-        mag.append(device_abs_sum_blocked(ctx, column, n_rows))
-    _ = dcols^  # the sums above are synchronous (one word read back each)
-    _ = targets_view^
     var dsw = ctx.enqueue_create_buffer[DT](max(1, n_rows if weighted else 0))
     comptime if FOREST_DEVICE_FINITE:
         var fscan = ForestFiniteScan(ctx)
@@ -345,7 +340,16 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
         if wscan.all_unit:
             use_w = False
     var weighted_obj = use_w and not rf_params.bootstrap
-    var label_scales = rf_multi_reg_scales(mag, n_rows, weighted_obj, weight_max)
+    # each output's fixed-point label scale: the single-output regressor's rule over its column of the `n_rows`
+    # original rows (after the weights are read: a bootstrap that draws rows by weight bounds the drawn total by them;
+    # such a fit drops no row, so `dsw` is aligned with the columns)
+    var how = rf_tree_rows(rf_params, n_rows, use_w, weight_total, weight_max)
+    var label_scales = List[Float32](capacity=n_outputs)
+    for o in range(n_outputs):  # driver-loop: over outputs (one blocked device sum each, in one drain)
+        var column = dcols.create_sub_buffer[DT](o * n_rows, n_rows)
+        label_scales.append(Float32(rf_device_label_scale(ctx, column, dsw, n_rows, how)))
+    _ = dcols^  # the sums above are synchronous
+    _ = targets_view^
     ctx.enqueue_copy(dst_buf=dmo.create_sub_buffer[DT](0, n_outputs), src_ptr=label_scales.unsafe_ptr())
     ctx.synchronize()
     var codes_addr = Int(dmo.unsafe_ptr())

@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""A random forest regressor's fixed-point label scale (`BinScales.label_scale`), one rule for the single-output and
+the multi-output fit (per output), the host column and every device. `RegressionBin.label_sum` and
+`WeightedRegressionBin.label_sum` are Int32 (ensemble/decisiontree/batched_levelalgo/bins.mojo); every sum a fit forms
+in them (a histogram cell, its scan over the bins, a sibling by subtraction, a leaf) is over rows of ONE tree, so it
+is bounded by what one tree's rows sum to:
+
+- no bootstrap: each row once, `choose_scale` of the sum over all rows;
+- no bootstrap, row weights (the weighted objective sums `y * w`): `choose_scale` of `sum |y| * max w`;
+- a bootstrap drawn uniformly: `choose_scale_drawn`;
+- a bootstrap drawn by the row weights (a drawn row then counts once): `choose_scale_weight_drawn`.
+
+The device's is ensemble/mojolearn_rf_run.mojo `rf_device_label_scale`. Once per fit and output."""
+from checks.fixed_point import choose_scale, choose_scale_drawn, choose_scale_weight_drawn
+from xtrees.common.label_bounds_host import MagnitudeBounds, host_label_bounds, host_weight_drawn_bounds
+
+
+@fieldwise_init
+struct TreeRows(Copyable, Movable):
+    """How a tree's rows come from the fit's rows."""
+
+    var draws: Int
+    """The rows a tree's bootstrap draws; 0 without one."""
+    var by_weight: Bool
+    """The bootstrap draws rows in proportion to their weights."""
+    var weight_total: Float64
+    """The weights' sum (read when `by_weight`)."""
+    var weighted_objective: Bool
+    """No bootstrap, and the row weights enter the bins."""
+    var weight_max: Float64
+    """The largest weight (read when `weighted_objective`)."""
+
+
+def rf_label_scale(bounds: MagnitudeBounds, rows: Int, how: TreeRows) raises -> Float64:
+    """The scale from a target's magnitudes over the fit's `rows` rows: `bounds.total` the sum of |y| (of |w y| when
+    the bootstrap draws by weight), `bounds.largest` the largest |y| (read with a bootstrap only)."""
+    if how.weighted_objective:
+        return choose_scale(bounds.total * max(how.weight_max, Float64(0)), rows)
+    if how.by_weight:
+        return choose_scale_weight_drawn(bounds.total, how.weight_total, how.draws, bounds.largest)
+    return choose_scale_drawn(bounds.total, rows, how.draws, bounds.largest)
+
+
+def rf_host_label_scale(y: Int, weights: Int, rows: Int, how: TreeRows) raises -> Float64:
+    """`rf_label_scale` for the `rows` Float32 targets at `y` and weights at `weights` (read when `how.by_weight`)."""
+    if how.by_weight:
+        return rf_label_scale(host_weight_drawn_bounds(y, weights, rows), rows, how)
+    return rf_label_scale(host_label_bounds(y, rows, how.draws > 0), rows, how)

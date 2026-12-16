@@ -60,11 +60,9 @@ from ensemble.decisiontree.batched_levelalgo.bins import (
     WeightedRegressionBin,
 )
 from checks.fixed_point import choose_scale
-from core.abs_sum_blocked import (
-    device_abs_sum_blocked,
-    device_any_index_out_of_range,
-)
-from xtrees.common.weight_scan_device import device_scan_weights
+from core.abs_sum_blocked import device_any_index_out_of_range
+from ensemble.label_scale import TreeRows, rf_label_scale
+from xtrees.common.weight_scan_device import device_label_bounds, device_scan_weights, device_weight_drawn_bounds
 from xtrees.common.weight_compact_device import (
     device_gather_rows,
     device_gather_rows_colmajor,
@@ -314,6 +312,36 @@ def _rf_min_weight_fraction(params: ForestFitArgs) raises -> Float64:
             " range [0.0, 0.5]. Got " + String(f) + " instead."
         )
     return f
+
+
+def rf_tree_rows(
+    rf_params: RF_params, n_rows: Int, weighted: Bool = False, weight_total: Float64 = 0.0,
+    weight_max: Float64 = 0.0,
+) -> TreeRows:
+    """How this fit's trees take their rows (ensemble/label_scale.mojo).
+    `weighted`: row weights that are not all 1 reach the fit; they steer a
+    bootstrap's draw, or enter the bins without one."""
+    var draws = 0
+    if rf_params.bootstrap:
+        draws = n_sampled_rows_for(True, rf_params.max_samples, n_rows)
+    return TreeRows(
+        draws, weighted and rf_params.bootstrap, weight_total,
+        weighted and not rf_params.bootstrap, weight_max,
+    )
+
+
+def rf_device_label_scale(
+    ctx: DeviceContext, mut dy: DeviceBuffer[DType.float32], mut dsw: DeviceBuffer[DType.float32], n_rows: Int,
+    how: TreeRows,
+) raises -> Float64:
+    """`rf_label_scale` (ensemble/label_scale.mojo) for the `n_rows` targets
+    `dy` (weights `dsw`, read when the bootstrap draws by them) on the
+    device: one blocked sum and its one drain in every case; a bootstrap
+    adds the largest |y|'s launch ahead of it, one drawn by weight also the
+    |w y| launch. The host column's is `rf_host_label_scale`."""
+    if how.by_weight:
+        return rf_label_scale(device_weight_drawn_bounds(ctx, dy, dsw, n_rows), n_rows, how)
+    return rf_label_scale(device_label_bounds(ctx, dy, n_rows, how.draws > 0), n_rows, how)
 
 
 def _rf_fold_min_weight_count(
@@ -1326,9 +1354,10 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
     # count, which is exact.
     # cpu2-l6-bindings: the label magnitude on the device, in the fixed
     # blocked order the host column restates (`core/abs_sum_blocked`)
-    var mag = device_abs_sum_blocked(ctx, dy, n_fit)
-    var scales = BinScales(
-        Float32(choose_scale(mag, n_fit)), Float32(1.0)
+    # A bootstrap repeats rows (and, with row weights, draws the heavy ones
+    # most): its scale bounds the drawn total (ensemble/label_scale.mojo).
+    var lscale = rf_device_label_scale(
+        ctx, dy, dsw, n_fit, rf_tree_rows(rf_params, n_fit, use_w, weight_total, weight_max)
     )
     # `n_unique_labels` is 1 for regression, exactly what
     # `rf_regressor_fit`'s cuML counterpart passes.
@@ -1338,7 +1367,6 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
         # label * weight, so its scale bounds sum |y| * max w, which is
         # >= sum |y * w| for non-negative weights; the weight plane takes
         # the classifier's scale from the weight total.
-        var lscale = choose_scale(mag * max(weight_max, Float64(0)), n_fit)
         var wscale = choose_scale(weight_total, n_fit)
         if wscale < Float64(1.1754943508222875e-38) or wscale > Float64(3.4028234663852886e38):
             raise Error("sample weights exceed Float32 fixed-point scale range")
@@ -1353,7 +1381,8 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
     else:
         _rf_fold_min_weight_count(rf_params, mw_frac, n_fit)
         forest = fit_forest[RegObj](
-            ctx, dx, dy, dsw, n_fit, n_cols, 1, rf_params, scales,
+            ctx, dx, dy, dsw, n_fit, n_cols, 1, rf_params,
+            BinScales(Float32(lscale), Float32(1.0)),
             weights_on_device=use_w,
             host_x_addr=host_x, tree_start=tree_start, oob_score=oob_addr != 0, feature_importances=importance_addr != 0,
             tree_importances=params.tree_importance,
@@ -1451,9 +1480,8 @@ def _rf_dart_member_forest(
         _ = tall^
     var dsw = ctx.enqueue_create_buffer[DT](1)
     # the label scale, as `_rf_regressor_fit` chooses it, on the device
-    var mag = device_abs_sum_blocked(ctx, dy, n_rows)
     var scales = BinScales(
-        Float32(choose_scale(mag, n_rows)), Float32(1.0)
+        Float32(rf_device_label_scale(ctx, dy, dsw, n_rows, rf_tree_rows(rf_params, n_rows))), Float32(1.0)
     )
     var prep = List[ForestPrep]()
     forest = fit_forest_prepared[RegObj](
@@ -1512,9 +1540,8 @@ def _rf_session_rows_forest(
     )
     # cpu2-l6-bindings: the label magnitude on the device, in the fixed
     # blocked order the host column restates (`core/abs_sum_blocked`)
-    var mag = device_abs_sum_blocked(ctx, dy, n_rows)
     var scales = BinScales(
-        Float32(choose_scale(mag, n_rows)), Float32(1.0)
+        Float32(rf_device_label_scale(ctx, dy, dsw, n_rows, rf_tree_rows(rf_params, n_rows))), Float32(1.0)
     )
     forest = fit_forest[RegObj](
         ctx, dxg, dy, dsw, n_rows, n_cols, 1, rf_params, scales,
@@ -1626,8 +1653,9 @@ def _rf_ada_regressor_round(
     launch_dart_member_y(ctx, dvals, drows, dy, n_rows)
     var dsw = ctx.enqueue_create_buffer[DT](1)
     # the label scale, as `_rf_regressor_fit` chooses it, on the device
-    var mag = device_abs_sum_blocked(ctx, dy, n_rows)
-    var scales = BinScales(Float32(choose_scale(mag, n_rows)), Float32(1.0))
+    var scales = BinScales(
+        Float32(rf_device_label_scale(ctx, dy, dsw, n_rows, rf_tree_rows(rf_params, n_rows))), Float32(1.0)
+    )
     forest = fit_forest[RegObj](
         ctx, dxg, dy, dsw, n_rows, n_cols, 1, rf_params, scales,
         notices_to_stderr=False,
