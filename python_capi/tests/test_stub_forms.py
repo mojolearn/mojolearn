@@ -2397,6 +2397,32 @@ def test_a_json_text_answer_is_its_python_value_and_a_new_one_per_call():
     assert tuple(ml.lowbit.FORMATS) == ("float32", "bfloat16", "int8")
 
 
+def test_gpu_plugins_writes_the_install_commands():
+    # (old test_boundary_returned_objects.py, as it was: the package's own gpu_plugins module, no core call)
+    gp = ml.gpu_plugins
+    assert gp.vendors() == ("cuda", "hip")
+    assert gp.plugin("cuda")["distribution"] == "mojolearn-nvidia" and gp.by_profile("amd") == "hip"
+    assert gp.install_command("mojolearn-nvidia", "1.0.0") == 'pip install "mojolearn-nvidia==1.0.0"'
+    assert gp.reinstall_command("1.0.0") == 'pip install --force-reinstall "mojolearn-core==1.0.0"'
+    assert gp.meta_requirements("1.0.0") == ["mojolearn-core==1.0.0", "mojolearn-nvidia==1.0.0",
+                                             "mojolearn-amd==1.0.0"]
+    assert gp.core_requirements("1.0.0") == []
+
+
+@pytest.mark.parametrize("name", ["ks_2samp", "mannwhitneyu"])
+def test_a_test_result_unpacks_and_reads_by_name(name):
+    # (old test_boundary_returned_objects.py: the result object unpacks to (statistic, pvalue) and reads them by name;
+    # that a one-dimensional sample's statistic is one Python float is the core's form of the answer)
+    x = np.array([0.1, 0.5, 0.9, 1.3, 2.0, 2.2], dtype=np.float32)
+    y = np.array([0.3, 1.1, 1.9, 2.5, 3.0, 3.4], dtype=np.float32)
+    res = getattr(ml, name)(x, y)
+    statistic, pvalue = res
+    assert np.array_equal(np.asarray(statistic), np.asarray(res.statistic))
+    assert np.array_equal(np.asarray(pvalue), np.asarray(res.pvalue))
+    if hasattr(res, "_asdict"):
+        assert list(res._asdict())[:2] == ["statistic", "pvalue"]
+
+
 def test_a_str_where_a_list_of_texts_is_taken_is_refused_here():
     # (old test_boundary_returned_objects.py test_chem_fingerprints_and_descriptors_return_their_dtypes: names="TPSA",
     # a str where a list of str is taken, is no array: refused in Python's words before any C call; the descriptors'
