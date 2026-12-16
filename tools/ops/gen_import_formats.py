@@ -772,6 +772,13 @@ def doc_text(data):
             "pattern is one of these (`mojolearn.models.tokenizer.pattern_name` names the pattern of a regex):", ""]
     out += ["- `%s`: %s" % (r["name"], ", ".join("`%s`" % s for s in r["spellings"]))
             for r in data["tokenizers"]["patterns"]]
+    out += ["",
+            "The cut is the `pre_tokenizer`'s `ByteLevel` step (the `gpt2` pattern) or a `Split` step with one of",
+            "these patterns, in a `Sequence` that may start with a `Digits` step (each number alone, or runs of",
+            "numbers, as SmolLM2 and StarCoder use). Added tokens are matched before the cut, the longest first;",
+            "those marked `\"special\": false` (GPT-NeoX's runs of spaces) are matched in every text, the special",
+            "ones when `allow_special=True`. Token ids are the file's own, wherever the added tokens sit in the",
+            "vocabulary. The normalizer is none or NFC."]
     out += ["", "## Mojolearn's byte-level checkpoints", "",
             'A directory whose `config.json` has `"format": "%s"` loads with `mojolearn.models.CausalLM.load` as a'
             % bl["format"],

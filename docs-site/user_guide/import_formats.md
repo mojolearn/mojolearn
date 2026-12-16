@@ -164,6 +164,13 @@ pattern is one of these (`mojolearn.models.tokenizer.pattern_name` names the pat
 - `llama3`: `(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+`
 - `qwen2`: `(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+`
 
+The cut is the `pre_tokenizer`'s `ByteLevel` step (the `gpt2` pattern) or a `Split` step with one of
+these patterns, in a `Sequence` that may start with a `Digits` step (each number alone, or runs of
+numbers, as SmolLM2 and StarCoder use). Added tokens are matched before the cut, the longest first;
+those marked `"special": false` (GPT-NeoX's runs of spaces) are matched in every text, the special
+ones when `allow_special=True`. Token ids are the file's own, wherever the added tokens sit in the
+vocabulary. The normalizer is none or NFC.
+
 ## Mojolearn's byte-level checkpoints
 
 A directory whose `config.json` has `"format": "mojolearn.byte-lm"` loads with `mojolearn.models.CausalLM.load` as a
