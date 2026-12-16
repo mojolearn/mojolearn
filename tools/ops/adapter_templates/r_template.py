@@ -242,7 +242,7 @@ R_BASE_NAMES = _attached_names()
 #: core/schema/int_ranges/int_ranges.json: its "r_int32" list (R ONLY, decided 2026-12-16: a position is R's integer,
 #: because R indexes by integers and a bit64::integer64 index selects nothing), added to the manifest's "int32_names"
 #: as R's `.ml_int32_names`. Read here and nowhere else: the manifest and every other language keep these names int64.
-R_INT_RANGES_PATH = Path(__file__).resolve().parents[2] / "src" / "core" / "schema" / "int_ranges" / "int_ranges.json"
+R_INT_RANGES_PATH = Path(__file__).resolve().parents[3] / "src" / "core" / "schema" / "int_ranges" / "int_ranges.json"
 
 
 def _r_position_names(path=R_INT_RANGES_PATH):
