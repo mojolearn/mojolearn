@@ -24,7 +24,9 @@ from core.admission_array import (
     ADMIT_ACCEPT_CORE_REALS, ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1, ADMIT_RANK_2, ADMIT_RANK_1_OR_2, ADMIT_DTYPE_BOOL,
     ADMIT_DTYPE_DATETIME, ADMIT_UNIT_S, ADMIT_UNIT_M, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_STRIDED_WORDS,
     ADMIT_DTYPE_DATETIME_F64, ADMIT_UNIT_NS, ADMIT_UNIT_MS, ADMIT_STRIDED_EPOCH_RATA_DIE, ADMIT_STRIDED_INT_NA,
+    ADMIT_STRIDED_SWAP,
 )
+from std.memory import bitcast
 from core.admission_words import admission_device_word, ADMIT_DEVICE_GPU, ADMIT_DEVICE_CPU, ADMIT_DEVICE_DEFAULT
 from core.admission_feature_names import (
     feature_names_kept, feature_names_order, feature_names_reorder, FEATURE_NAMES_EXACT, FEATURE_NAMES_BY_NAME,
@@ -126,6 +128,33 @@ def test_negative_stride() raises:
     _ = d
     _ = held
     _ = v
+
+
+def test_byte_swapped() raises:
+    # python_capi/tests/test_runtime.py (git history) test_every_layout_predicts_as_the_array's big-endian X (numpy's
+    # astype('>f8') on a little-endian host: the Python adapter describes it with ADMIT_STRIDED_SWAP in word 4,
+    # test_stub_forms.py test_every_array_is_one_descriptor_of_the_callers_memory): never taken by pointer; copied in
+    # the native byte order, the same values in C order
+    var want: List[Float64] = [1.5, -2.0, 0.25, 8.0]  # [[1.5, -2.0], [0.25, 8.0]]
+    var other = List[UInt8](length=32, fill=UInt8(0))
+    for i in range(4):  # small-loop(the four elements of the fixture)
+        var w = bitcast[DType.uint64](want[i])
+        for b in range(8):  # small-loop(the bytes of one element, written in the other order)
+            other[i * 8 + 7 - b] = UInt8(Int((w >> UInt64(8 * b)) & UInt64(255)))
+    var shape: List[Int] = [2, 2]
+    var strides: List[Int] = [16, 8]
+    var held = List[UInt64]()
+    var d = _desc(Int(other.unsafe_ptr()), MEMBER_F64, shape, strides)
+    d[4] = Int64(ADMIT_STRIDED_SWAP)
+    var got = admission_array(Int(d.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, String("X"), False, False,
+                              held)
+    _require(got.copied and got.address != Int(other.unsafe_ptr()), "a byte-swapped array is copied, never by pointer")
+    _require(got.dtype == MEMBER_F64 and got.rows == 2 and got.cols == 2, "float64, 2 x 2")
+    var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=got.address)
+    _require(p[0] == 1.5 and p[1] == -2.0 and p[2] == 0.25 and p[3] == 8.0, "the values in the native byte order")
+    _ = d
+    _ = held
+    _ = other
 
 
 def test_bool_to_float() raises:

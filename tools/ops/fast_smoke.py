@@ -356,7 +356,8 @@ def _(ml, d):
 def _(ml, d):
     # training/byte_lm_config.mojo ByteConfig.validate under BYTE_LM_FAST_APPLE (an Apple fast build only; off Apple
     # the fast set runs chunked head v2). The text has no class word: the adapter raises MojolearnError. The light
-    # shape of capi/tests/smoke_p3lm2.h (python_capi/tests/test_parallel_byte_trainer.py _make).
+    # shape of capi/tests/smoke_p3lm2.h (the trainer of the member cases py_parallel_byte_* in
+    # capi/tests/member_cases_old_python.json).
     import numpy as np
     shape = ml.ByteLanguageModelConfig(batch=1, length=4, d_model=4, n_heads=2, n_kv=1, head_dim=2, intermediate=4,
                                        n_layers=1, vocab_size=8, chunked_lm_head_v2=True)

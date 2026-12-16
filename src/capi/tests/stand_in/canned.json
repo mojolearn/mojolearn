@@ -96,7 +96,61 @@
      "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "values",
      "outputs": [{"name": "array", "dtype": "F32", "rank": 2}]},
     {"name": "capture", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3012,
-     "output": "MOJOLEARN_OUTPUT_RESULT", "answer": "state:Program"}
+     "output": "MOJOLEARN_OUTPUT_RESULT", "answer": "state:Program"},
+    {"doc": "MCMC's RESULT methods: the draws by site and the extra fields, each the canned group whole (one site, one field: the core answers only those the model and the run have, the others absent)",
+     "name": "get_samples", "class": "MCMC", "op": "MOJOLEARN_OP_PREDICT", "query": 3013,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
+     "group": "mcmc_samples"},
+    {"name": "get_extra_fields", "class": "MCMC", "op": "MOJOLEARN_OP_PREDICT", "query": 3014,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
+     "group": "mcmc_extra_fields"},
+    {"doc": "A CLASS'S FIT OUTPUT (a manifold's or KernelPCA's fit_transform): op FIT with a query word, so the stand-in answers its fit output word as query + 1 (stand_in.mojo mojolearn_estimator_method) and sizes the fit's dst by this row: n x 2 float32, written 1, 2, .. as every dst; no answer word, the generic rule",
+     "name": "fit_transform", "class": "ClassicalMDS", "op": "MOJOLEARN_OP_FIT", "inputs": ["MOJOLEARN_INPUT_X", "MOJOLEARN_INPUT_Y_OPTIONAL"],
+     "output": "MOJOLEARN_OUTPUT_ROWS", "rank": 2, "query": 3015, "width": "2", "call_dtype": "F32"},
+    {"name": "fit_transform", "class": "Isomap", "op": "MOJOLEARN_OP_FIT", "inputs": ["MOJOLEARN_INPUT_X", "MOJOLEARN_INPUT_Y_OPTIONAL"],
+     "output": "MOJOLEARN_OUTPUT_ROWS", "rank": 2, "query": 3015, "width": "2", "call_dtype": "F32"},
+    {"name": "fit_transform", "class": "LocallyLinearEmbedding", "op": "MOJOLEARN_OP_FIT", "inputs": ["MOJOLEARN_INPUT_X", "MOJOLEARN_INPUT_Y_OPTIONAL"],
+     "output": "MOJOLEARN_OUTPUT_ROWS", "rank": 2, "query": 3015, "width": "2", "call_dtype": "F32"},
+    {"name": "fit_transform", "class": "MDS", "op": "MOJOLEARN_OP_FIT", "inputs": ["MOJOLEARN_INPUT_X", "MOJOLEARN_INPUT_Y_OPTIONAL"],
+     "output": "MOJOLEARN_OUTPUT_ROWS", "rank": 2, "query": 3015, "width": "2", "call_dtype": "F32"},
+    {"name": "fit_transform", "class": "TSNE", "op": "MOJOLEARN_OP_FIT", "inputs": ["MOJOLEARN_INPUT_X", "MOJOLEARN_INPUT_Y_OPTIONAL"],
+     "output": "MOJOLEARN_OUTPUT_ROWS", "rank": 2, "query": 3015, "width": "2", "call_dtype": "F32"},
+    {"name": "fit_transform", "class": "KernelPCA", "op": "MOJOLEARN_OP_FIT", "inputs": ["MOJOLEARN_INPUT_X", "MOJOLEARN_INPUT_Y_OPTIONAL"],
+     "output": "MOJOLEARN_OUTPUT_ROWS", "rank": 2, "query": 3015, "width": "2", "call_dtype": "F32"},
+    {"doc": "Isomap's scalar method: its canned number in *value",
+     "name": "reconstruction_error", "class": "Isomap", "op": "MOJOLEARN_OP_SCORE", "query": 3016,
+     "output": "MOJOLEARN_OUTPUT_SCALAR", "answer": "scalar", "scalar": 0.25},
+    {"doc": "Sequential's layer methods and add (each appends a layer in the core: answered nothing here, so a call's record is what the adapter sent)",
+     "name": "linear", "class": "Sequential", "op": "MOJOLEARN_OP_PREDICT", "query": 3017, "output": "MOJOLEARN_OUTPUT_SELF",
+     "answer": "none"},
+    {"name": "relu", "class": "Sequential", "op": "MOJOLEARN_OP_PREDICT", "query": 3018, "output": "MOJOLEARN_OUTPUT_SELF",
+     "answer": "none"},
+    {"name": "add", "class": "Sequential", "op": "MOJOLEARN_OP_PREDICT", "query": 3019, "output": "MOJOLEARN_OUTPUT_SELF",
+     "answer": "none"},
+    {"doc": "MLPRegressor's partial step (op PARTIAL_FIT): recorded, the state fitted, as a fit",
+     "name": "partial_fit", "class": "MLPRegressor", "op": "MOJOLEARN_OP_PARTIAL_FIT",
+     "inputs": ["MOJOLEARN_INPUT_X", "MOJOLEARN_INPUT_Y", "MOJOLEARN_INPUT_WEIGHTS"], "output": "MOJOLEARN_OUTPUT_SELF"},
+    {"name": "partial_fit", "class": "GaussianNB", "op": "MOJOLEARN_OP_PARTIAL_FIT",
+     "inputs": ["MOJOLEARN_INPUT_X", "MOJOLEARN_INPUT_Y", "MOJOLEARN_INPUT_WEIGHTS", "MOJOLEARN_INPUT_CLASSES"], "output": "MOJOLEARN_OUTPUT_SELF"},
+    {"doc": "StandardScaler's fit output, sized by each call's own X (width cols)",
+     "name": "fit_transform", "class": "StandardScaler", "op": "MOJOLEARN_OP_FIT", "inputs": ["MOJOLEARN_INPUT_X", "MOJOLEARN_INPUT_Y_OPTIONAL"],
+     "output": "MOJOLEARN_OUTPUT_ROWS", "rank": 2, "query": 3015, "width": "cols", "call_dtype": "F64"},
+    {"doc": "a RESULT method of names (PCA's get_feature_names_out), the splitter's folds and count (KFold's split and get_n_splits), a grid's protocols (ParameterGrid's __len__ a scalar, __iter__ and __getitem__ canned candidates) and HDBSCAN's approximate_predict, each its canned group",
+     "name": "get_feature_names_out", "class": "PCA", "op": "MOJOLEARN_OP_NAMES", "query": 3020,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned", "group": "pca_names"},
+    {"name": "split", "class": "KFold", "op": "MOJOLEARN_OP_PREDICT", "query": 3021,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned", "group": "kfold_split"},
+    {"name": "get_n_splits", "class": "KFold", "op": "MOJOLEARN_OP_PREDICT", "query": 3022,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned", "group": "kfold_n_splits"},
+    {"name": "__len__", "class": "ParameterGrid", "op": "MOJOLEARN_OP_SCORE", "query": 3023,
+     "output": "MOJOLEARN_OUTPUT_SCALAR", "answer": "scalar", "scalar": 6},
+    {"name": "__iter__", "class": "ParameterGrid", "op": "MOJOLEARN_OP_TRANSFORM", "query": 3024,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned", "group": "grid_iter"},
+    {"name": "__getitem__", "class": "ParameterGrid", "op": "MOJOLEARN_OP_TRANSFORM", "query": 3025,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned", "group": "grid_item"},
+    {"name": "approximate_predict", "class": "HDBSCAN", "op": "MOJOLEARN_OP_PREDICT", "query": 3026, "inputs": ["MOJOLEARN_INPUT_X"],
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
+     "group": "hdbscan_approximate"}
   ],
   "functions": [
     {"path": "stub.echo", "arrays": [{"name": "a", "optional": true}, {"name": "b", "optional": true}],
@@ -225,6 +279,24 @@
        {"name": "passed", "dtype": "BOOL", "shape": [], "values": [0]},
        {"name": "report", "dtype": "TEXT", "shape": [], "texts": ["{\"passed\": false, \"mismatches\": [{\"input\": 0, \"difference\": 0.5, \"tolerance\": 0.01}]}"]}
      ]},
+    {"doc": "A SCHEMA FUNCTION THE SCHEMA ANSWER DOES NOT COVER (its arrays a list, its outputs per item): train_test_split's train and test lists, each item an array of the caller's (canned: X's and y's shapes), as the core nests them ('<output>.<i>', the output a LIST)",
+     "path": "model_selection.train_test_split", "answer": "canned",
+     "arrays": [{"name": "arrays", "optional": false}, {"name": "stratify", "optional": true}],
+     "outputs": [{"name": "train", "kind": "data", "dtype": "F64"}, {"name": "test", "kind": "data", "dtype": "F64"}],
+     "fields": [
+       {"name": "train.0", "dtype": "F64", "shape": [3, 2], "values": [0, 1, 2, 3, 4, 5]},
+       {"name": "train.1", "dtype": "F64", "shape": [3], "values": [0, 1, 2]},
+       {"name": "test.0", "dtype": "F64", "shape": [1, 2], "values": [6, 7]},
+       {"name": "test.1", "dtype": "F64", "shape": [1], "values": [3]},
+       {"name": "@nesting", "dtype": "TEXT", "shape": [2], "texts": ["train", "test"]},
+       {"name": "@nesting_forms", "dtype": "I64", "shape": [2], "values": ["MOJOLEARN_NESTING_LIST", "MOJOLEARN_NESTING_LIST"]},
+       {"name": "@nesting_counts", "dtype": "I64", "shape": [2], "values": [2, 2]}
+     ]},
+    {"doc": "A SCHEMA FUNCTION THE SCHEMA ANSWER DOES NOT COVER (it takes an estimator and a scorer handle): a scorer's call, scorer(estimator, X, y), answered its canned score 1.0",
+     "path": "model_selection.scorer_call", "answer": "canned",
+     "arrays": [{"name": "X", "optional": false}, {"name": "y", "optional": false}, {"name": "sample_weight", "optional": true}],
+     "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "scalar": "1.0"}],
+     "fields": []},
     {"doc": "A SCHEMA FUNCTION THE SCHEMA ANSWER DOES NOT COVER (its output success carries the text form bool), canned in its declared outputs at the ranks the core answers them: OptimizeResult's fields, its digests 64 hex digits",
      "path": "optimize.linprog", "answer": "canned",
      "arrays": [{"name": "c", "optional": false}, {"name": "A_ub", "optional": true}, {"name": "b_ub", "optional": true},
@@ -277,6 +349,62 @@
     "session_optimizer_state": [
       {"name": "state", "dtype": "TEXT", "shape": [], "texts": ["{\"step\": 1}"]}
     ],
+    "mcmc_samples": [
+      {"name": "x", "dtype": "F32", "shape": [4, 2], "values": [0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 3.5, -3.5]}
+    ],
+    "mcmc_extra_fields": [
+      {"name": "diverging", "dtype": "I64", "shape": [4], "values": [0, 1, 0, 0]}
+    ],
+    "attribute:fit_loop_": [
+      {"name": "0", "dtype": "I64", "shape": [], "values": [3]},
+      {"name": "1", "dtype": "F64", "shape": [], "values": [1.5]},
+      {"name": "@nesting", "dtype": "TEXT", "shape": [1], "texts": [""]},
+      {"name": "@nesting_forms", "dtype": "I64", "shape": [1], "values": ["MOJOLEARN_NESTING_TUPLE"]},
+      {"name": "@nesting_counts", "dtype": "I64", "shape": [1], "values": [2]}
+    ],
+    "pca_names": [
+      {"name": "names", "dtype": "TEXT", "shape": [2], "texts": ["pca0", "pca1"]}
+    ],
+    "kfold_split": [
+      {"name": "0.0", "dtype": "I64", "shape": [4], "values": [4, 5, 6, 7]},
+      {"name": "0.1", "dtype": "I64", "shape": [4], "values": [0, 1, 2, 3]},
+      {"name": "1.0", "dtype": "I64", "shape": [4], "values": [0, 1, 2, 3]},
+      {"name": "1.1", "dtype": "I64", "shape": [4], "values": [4, 5, 6, 7]},
+      {"name": "@nesting", "dtype": "TEXT", "shape": [3], "texts": ["", "0", "1"]},
+      {"name": "@nesting_forms", "dtype": "I64", "shape": [3], "values": ["MOJOLEARN_NESTING_LIST", "MOJOLEARN_NESTING_TUPLE", "MOJOLEARN_NESTING_TUPLE"]},
+      {"name": "@nesting_counts", "dtype": "I64", "shape": [3], "values": [2, 2, 2]}
+    ],
+    "kfold_n_splits": [
+      {"name": "n_splits", "dtype": "I64", "shape": [], "values": [2]}
+    ],
+    "grid_iter": [
+      {"name": "0.a", "dtype": "I64", "shape": [], "values": [1]},
+      {"name": "0.b", "dtype": "TEXT", "shape": [], "texts": ["x"]},
+      {"name": "1.a", "dtype": "I64", "shape": [], "values": [1]},
+      {"name": "1.b", "dtype": "TEXT", "shape": [], "texts": ["y"]},
+      {"name": "@nesting", "dtype": "TEXT", "shape": [1], "texts": [""]},
+      {"name": "@nesting_forms", "dtype": "I64", "shape": [1], "values": ["MOJOLEARN_NESTING_LIST"]},
+      {"name": "@nesting_counts", "dtype": "I64", "shape": [1], "values": [2]}
+    ],
+    "grid_item": [
+      {"name": "a", "dtype": "I64", "shape": [], "values": [2]},
+      {"name": "b", "dtype": "TEXT", "shape": [], "texts": ["z"]}
+    ],
+    "hdbscan_approximate": [
+      {"name": "labels", "dtype": "I32", "shape": [4], "values": [0, 0, 1, -1]},
+      {"name": "probabilities", "dtype": "F32", "shape": [4], "values": [1.0, 0.5, 0.75, 0.0]}
+    ],
+    "attribute:scores_": [
+      {"name": "%s@form", "dtype": "F64", "shape": [2, 3], "values": [0.5, 0.5, 1.0, 1.0, 0.5, 1.0]},
+      {"name": "a%2Eb", "dtype": "NONE", "shape": []},
+      {"name": "%snotices", "dtype": "NONE", "shape": []},
+      {"name": "@form", "dtype": "I64", "shape": [], "values": ["MOJOLEARN_RESULT_FORM_SHARED_TABLE"]}
+    ],
+    "attribute:last_state": [
+      {"name": "z", "dtype": "F32", "shape": [2, 2], "values": [0.5, -0.5, 1.5, -1.5]},
+      {"name": "step_size", "dtype": "F32", "shape": [2], "values": [0.25, 0.125]},
+      {"name": "inverse_mass_matrix", "dtype": "F32", "shape": [2, 2], "values": [1.0, 2.0, 1.0, 2.0]}
+    ],
     "attributes": [
       {"name": "cluster_centers_", "dtype": "F64", "shape": [2, 2], "values": [0.5, 1.5, 2.5, 3.5]},
       {"name": "n_iter_", "dtype": "I64", "shape": [], "values": [3]},
@@ -291,7 +419,8 @@
       {"name": "random_weights_", "dtype": "F32", "shape": [2, 3], "values": [1, 2, 3, 4, 5, 6]},
       {"name": "running_mean_", "dtype": "F32", "shape": [2], "values": [0.0, 0.0]},
       {"name": "labels_", "dtype": "I32", "shape": [3], "values": [0, 1, -1]},
-      {"name": "mean_", "dtype": "F32", "shape": [2], "values": [0.5, 0.25]}
+      {"name": "mean_", "dtype": "F32", "shape": [2], "values": [0.5, 0.25]},
+      {"name": "covariances_", "dtype": "F64", "shape": [2, 2, 2], "values": [1.0, 0.0, 0.0, 1.0, 2.0, 0.5, 0.5, 2.0]}
     ],
     "verify_run": [
       {"name": "lane", "dtype": "TEXT", "shape": [2], "texts": ["StubEstimator", "stub.function"]},

@@ -41,6 +41,11 @@ core's. Old tests: archive/python-tests-disaster-20261209 python_capi/tests/test
        is refused at fit "does not fit the member's int64 word", for a plain number param (RandomForestClassifier
        random_state, core/member_schema.mojo `_number`) and a union's number form (NMF n_components, `_union`, which
        packed it into the int64 word before)
+    14 python_capi/tests/test_boundary_threads_warnings.py (git history) `test_a_weighted_bagging_without_bootstrap_warns_
+       in_scikit_learns_words`: BaggingClassifier(n_estimators=2, bootstrap=False, random_state=0) fitted with sample
+       weights leaves scikit-learn's UserWarning "When fitting BaggingClassifier with sample_weight it is recommended
+       to use bootstrap=True, got False." among its notices (core/member_notices.mojo `member_bag_bootstrap_warning`);
+       raising it as Python's UserWarning is the Python adapter's (test_stub_forms.py)
 """
 from std.collections import Optional
 from std.math import nan, inf
@@ -48,9 +53,10 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (
     expect_words, expect_none, one_key, one_value, new_refusal, call, call_refusal, blobs_x, blobs_codes, blobs_codes3,
-    line_y, same_f32, same_i32,
+    line_y, same_f32, same_i32, fit_w,
 )
 from mojo_api.member import Member, named_text, named_int, named_bool, named_float, named_array, f32_matrix
+from mojo_api.member import notice_category_name
 from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import StandardScaler, SimpleImputer, CalibratedClassifierCV, GaussianNB
 from mojo_api.values import MemberMatrix, SchemaValue
@@ -59,7 +65,7 @@ from mojo_api.capi_extern import ADMIT_STRIDED_WORDS, MEMBER_LAYOUT_STRIDED, MEM
 from mojo_api.capi_extern import mojolearn_estimator_attribute_form, mojolearn_estimator_attribute
 from mojo_api.capi_pack import capi_check, c_text
 
-comptime PARITY_REFUSALS_CASES = 14
+comptime PARITY_REFUSALS_CASES = 15
 
 
 def _kriging_values() -> Tuple[List[String], List[SchemaValue]]:
@@ -390,6 +396,26 @@ def _float_past_int64() raises:
     expect_words(_fit_refusal(nmf, blobs_x(), 12, 2, List[Float64]()), words, "NMF(n_components=2.0**64).fit")
 
 
+def _bagging_weighted_no_bootstrap_notice() raises:
+    var keys: List[String] = ["n_estimators", "bootstrap", "random_state"]
+    var values = List[SchemaValue]()
+    values.append(named_int(2))
+    values.append(named_bool(False))
+    values.append(named_int(0))
+    var bag = Member(String("BaggingClassifier"), keys^, values^)
+    var w = List[Float32](length=12, fill=1.0)
+    fit_w(bag, blobs_x(), 12, 2, _codes_f64(blobs_codes()), w)
+    var want = String("When fitting BaggingClassifier with sample_weight it is recommended to use bootstrap=True, "
+                      + "got False.")
+    var found = bag.notices()
+    var seen = False
+    for k in range(found.count()):  # small-loop(the fit's notices: a few)
+        if found.texts[k] == want and notice_category_name(found.categories[k]) == "UserWarning":
+            seen = True
+    require(seen, "BaggingClassifier(bootstrap=False).fit with sample_weight left no UserWarning '" + want + "' ("
+            + String(found.count()) + " notices)")
+
+
 def refusals_case(unit: Int) raises:
     if unit == 0:
         _kriging()
@@ -417,8 +443,10 @@ def refusals_case(unit: Int) raises:
         _scaler_vector_x()
     elif unit == 12:
         _forest_bool32_classes()
-    else:
+    elif unit == 13:
         _float_past_int64()
+    else:
+        _bagging_weighted_no_bootstrap_notice()
 
 
 def run_checks() raises:
