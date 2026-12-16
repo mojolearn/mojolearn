@@ -885,9 +885,13 @@ def test_the_mojo_forms_unit_precompiles_the_whole_package_first():
     mojo = text[text.index("        mojo)"):text.index("        *) echo \"SKIP unknown")]
     code = "\n".join(line for line in mojo.splitlines() if not line.lstrip().startswith("#"))
     pixi, bare = code.split("elif have mojo", 1)
-    assert pixi.index("python3 tools/ops/native_archive.py mojo --out") < pixi.index("pixi run mojo build -j 1")
-    assert bare.index("python3 tools/ops/native_archive.py mojo --out") < bare.index("mojo build -j 1")
+    archive = "bash tools/compile_slot.sh python3 -B tools/ops/native_archive.py mojo --out"
+    assert pixi.index(archive) < pixi.index("pixi run mojo build -j 1")
+    assert bare.index(archive) < bare.index("mojo build -j 1")
     assert "--mojo mojo" in bare and "--mojo" not in pixi
+    # every Mojo compile of the unit holds a compile slot (the laptop's rule for every Mojo compile)
+    for branch in (pixi, bare):
+        assert branch.count("mojo build -j 1") == branch.count("bash tools/compile_slot.sh") - 1 == 2
 
 
 def test_the_julia_forms_run_in_a_fresh_environment_of_their_own():
