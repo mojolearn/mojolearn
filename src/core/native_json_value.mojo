@@ -32,6 +32,9 @@ comptime JSON_STRING = 4
 comptime JSON_ARRAY = 5
 comptime JSON_OBJECT = 6
 comptime _JSON_DEPTH = 128
+comptime _JSON_INDEX_AT = 32
+"""Members of one object from which the parser finds a repeated name through
+an index: below it a scan of the few names costs less than the index."""
 
 
 struct JsonDoc(Movable):
@@ -505,6 +508,7 @@ def _json_value(mut doc: JsonDoc, raw: List[UInt8], mut reader: JsonReader, dept
         if _json_peek(raw, reader) == closer:
             reader.at += 1
             return node
+        var place = Optional[Dict[String, Int]]()  # a large object's members by name, made when it grows past a few
         while True:  # driver-loop: over the members of one manifest container
             if mapping:
                 _json_ws(raw, reader)
@@ -519,7 +523,24 @@ def _json_value(mut doc: JsonDoc, raw: List[UInt8], mut reader: JsonReader, dept
                     # the door's words (bindings/native_json_door.mojo): one compare per member, unique readers only
                     raise Error("JSON: duplicate object key at " + String(reader.at))
                 var member = _json_value(doc, raw, reader, depth + 1)
-                json_put(doc, node, name, member)
+                var held = len(doc.names[node])
+                if held < _JSON_INDEX_AT:
+                    json_put(doc, node, name, member)
+                else:
+                    # `json_put`'s rule through an index: its scan would read every earlier member per member (a
+                    # vocabulary object has hundreds of thousands)
+                    if not place:
+                        var index = Dict[String, Int]()
+                        for i in range(held):  # small-loop(the first members, once per large object)
+                            index[doc.names[node][i].copy()] = i
+                        place = index^
+                    var at = place.value().get(name)
+                    if at:
+                        doc.kids[node][at.value()] = member
+                    else:
+                        place.value()[name.copy()] = held
+                        doc.names[node].append(name.copy())
+                        doc.kids[node].append(member)
             else:
                 var element = _json_value(doc, raw, reader, depth + 1)
                 json_push(doc, node, element)
