@@ -1539,9 +1539,9 @@ def _raising_mojolearn_estimator_attribute(estimator: Int, state: Int, attribute
         if dst_bytes < len(c.data):
             return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn_estimator_attribute: dst holds " + String(dst_bytes)
                 + " bytes, the attribute needs " + String(len(c.data)))
-        var out = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst)
+        var dst_bytes_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst)
         for b in range(len(c.data)):  # small-loop(the bytes of one canned attribute)
-            out[b] = c.data[b]
+            dst_bytes_at[b] = c.data[b]
         return CAPI_OK
     if dst_bytes < r * k * _item(dst_dtype):
         return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn_estimator_attribute: dst holds " + String(dst_bytes)
@@ -1826,6 +1826,28 @@ def _width(m: _Method, cols: Int) -> Int:
     return 1
 
 
+# the kept word's fields, as the core packs them (src/capi/mojolearn_core_capi.mojo `_KEPT_DTYPE_SHIFT`,
+# `_KEPT_RANK_SHIFT`, `_KEPT_FIELDS`): the presented dtype in bits 49 .. 56, the rank in 57 .. 58
+comptime _KEPT_DTYPE_SHIFT = 49
+comptime _KEPT_RANK_SHIFT = 57
+comptime _KEPT_FIELDS = (1023 << _KEPT_DTYPE_SHIFT) | H_CALL_KEEP_FORM
+
+
+def _plain_kept_op(op: Int) -> Bool:
+    """The operations whose form the core lets a caller keep (src/capi/mojolearn_core_capi.mojo `_plain_kept_op`)."""
+    return (op == H_OP_PREDICT or op == H_OP_PREDICT_PROBA or op == H_OP_DECISION or op == H_OP_TRANSFORM
+            or op == H_OP_INVERSE_TRANSFORM or op == H_OP_PREDICT_STD or op == H_OP_SCORE_SAMPLES)
+
+
+def _kept_word(rows: Int, width: Int, dtype: Int, rank: Int) -> Int:
+    """The kept word of a dst form of `rows` x `width`, `dtype`, `rank`, by the core's rule (`_kept_form_word`): 0 when
+    the form may not be kept (no rows, no width, a dtype outside 0 .. 255, a rank other than 1 or 2, a rank-1 form
+    wider than one)."""
+    if rows <= 0 or width <= 0 or dtype < 0 or dtype > 255 or (rank != 1 and rank != 2) or (rank == 1 and width != 1):
+        return 0
+    return H_CALL_CHECK_DST | H_CALL_KEEP_FORM | (dtype << _KEPT_DTYPE_SHIFT) | (rank << _KEPT_RANK_SHIFT)
+
+
 @export
 def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int, cols: Int,
                                x_dtype: Int, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, n_keywords: Int,
@@ -1868,10 +1890,10 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
         words[8] = Int64(m.rank)
         words[9] = Int64(n)
         words[10] = Int64(width if m.rank == 2 else 0)
-        if (flags & H_CALL_KEEP_FORM) != 0 and x != 0:
-            # a plain call's form may be kept (MOJOLEARN_CALL_KEEP_FORM): word 16 negative, its negation the flag the
-            # kept call passes, here the dst check (a kept dst is checked against the call, `mojolearn_member_call_named`)
-            words[16] = Int64(-H_CALL_CHECK_DST)
+        if (flags & H_CALL_KEEP_FORM) != 0 and (flags & H_QUERY_MASK) == 0 and _plain_kept_op(op):
+            # a plain call's form may be kept (MOJOLEARN_CALL_KEEP_FORM): word 16 the negated kept word, the core's rule
+            # (src/capi/mojolearn_core_capi.mojo `_kept_form_word`: a dst form of positive extents, rank 1 or 2; 0 none)
+            words[16] = Int64(-_kept_word(n, width, m.call_dtype, m.rank))
         return CAPI_OK
     except error:
         return _fail(CAPI_REFUSED, String(error))
@@ -1920,12 +1942,38 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
     try:
         if not _live(state):
             return _dead_state(state)
-        if ((flags & H_CALL_CHECK_DST) != 0 and x != 0 and n_dst >= 1 and dst_ranks != 0 and dst_shapes != 0
-                and _word(dst_ranks, 0) >= 1 and _word(dst_shapes, 0) != 0 and _word(_word(dst_shapes, 0), 0) != rows):
-            # the core's check of a dst it did not size in this call (MOJOLEARN_CALL_CHECK_DST): rows compared, refused
-            # before anything is written with the status that asks for a fresh sizing (MOJOLEARN_FORM_STALE)
-            return _fail(H_FORM_STALE, "ValueError: mojolearn core C API: mojolearn_member_call: dst has "
-                + String(_word(_word(dst_shapes, 0), 0)) + " rows, the call answers " + String(rows))
+        if flags >= 0 and (flags & H_CALL_KEEP_FORM) != 0:
+            # a call made with a KEPT form's word (MOJOLEARN_CALL_KEEP_FORM), refused as the core refuses it
+            # (src/capi/mojolearn_core_capi.mojo mojolearn_member_call_named and `_dst_extents_refuse`): a word without
+            # the dst check, a query, an operation that keeps no form, other than one dst, keywords, arrays, no X, a y,
+            # or a table, sparse or TEXT X in the core's argument words; a dst whose extents or form are not the call's
+            # with MOJOLEARN_FORM_STALE, before anything is written. (A plain MOJOLEARN_CALL_CHECK_DST without a kept
+            # word is the core's extent check of an adapter's own dst: the stand-in sizes nothing and leaves it to the C
+            # program's cases.)
+            var kept = flags & (_KEPT_FIELDS | H_CALL_CHECK_DST)
+            var fields = flags & ~H_CALL_NOTICES & ~H_CALL_CHECK_DST & ~_KEPT_FIELDS
+            if ((flags & H_CALL_CHECK_DST) == 0 or (fields & H_QUERY_MASK) != 0 or not _plain_kept_op(op) or n_dst != 1
+                    or n_keywords != 0 or n_arrays != 0 or x == 0 or y != 0
+                    or (x_dtype & (H_X_TABLE | H_LAYOUT_SPARSE)) != 0 or (x_dtype & 255) == H_DTYPE_TEXT):
+                return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn core C API: a cached form requires one plain output, "
+                    + "dense X, and no y or keywords")
+            if dsts == 0 or _word(dsts, 0) == 0:
+                return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn core C API: a cached form requires a nonempty "
+                    + "destination")
+            var kept_slot = _stand_in()
+            var km = _method_for_call(kept_slot, op, fields)
+            var stale = km < 0 or kept_slot[].table.methods[km].output != H_OUTPUT_ROWS
+            if not stale:
+                ref m = kept_slot[].table.methods[km]
+                var width = _width(m, cols)
+                var dst_rank = _word(dst_ranks, 0) if dst_ranks != 0 else 0
+                var dst_shape = _word(dst_shapes, 0) if dst_shapes != 0 else 0
+                var dst_rows = _word(dst_shape, 0) if dst_shape != 0 and dst_rank >= 1 else 0
+                var dst_cols = _word(dst_shape, 1) if dst_shape != 0 and dst_rank >= 2 else 1
+                stale = (m.call_form != H_CALL_FORM_DST or _kept_word(rows, width, m.call_dtype, m.rank) != kept
+                         or dst_rows != rows or max(dst_cols, 1) != max(width, 1))
+            if stale:
+                return _fail(H_FORM_STALE, "ValueError: mojolearn core C API: the cached output form changed")
         if (n_dst >= 1 and dsts != 0 and _word(dsts, 0) != 0 and dst_ranks != 0 and dst_shapes != 0 and dst_dtypes != 0
                 and (_word(dst_dtypes, 0) & H_LAYOUT_STRIDED) == 0):
             var count = 1
