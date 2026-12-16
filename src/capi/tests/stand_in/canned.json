@@ -96,7 +96,14 @@
      "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "values",
      "outputs": [{"name": "array", "dtype": "F32", "rank": 2}]},
     {"name": "capture", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3012,
-     "output": "MOJOLEARN_OUTPUT_RESULT", "answer": "state:Program"}
+     "output": "MOJOLEARN_OUTPUT_RESULT", "answer": "state:Program"},
+    {"doc": "MCMC's RESULT methods: the draws by site and the extra fields, each the canned group whole (one site, one field: the core answers only those the model and the run have, the others absent)",
+     "name": "get_samples", "class": "MCMC", "op": "MOJOLEARN_OP_PREDICT", "query": 3013,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
+     "group": "mcmc_samples"},
+    {"name": "get_extra_fields", "class": "MCMC", "op": "MOJOLEARN_OP_PREDICT", "query": 3014,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
+     "group": "mcmc_extra_fields"}
   ],
   "functions": [
     {"path": "stub.echo", "arrays": [{"name": "a", "optional": true}, {"name": "b", "optional": true}],
@@ -276,6 +283,24 @@
     ],
     "session_optimizer_state": [
       {"name": "state", "dtype": "TEXT", "shape": [], "texts": ["{\"step\": 1}"]}
+    ],
+    "mcmc_samples": [
+      {"name": "x", "dtype": "F32", "shape": [4, 2], "values": [0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 3.5, -3.5]}
+    ],
+    "mcmc_extra_fields": [
+      {"name": "diverging", "dtype": "I64", "shape": [4], "values": [0, 1, 0, 0]}
+    ],
+    "attribute:fit_loop_": [
+      {"name": "0", "dtype": "I64", "shape": [], "values": [3]},
+      {"name": "1", "dtype": "F64", "shape": [], "values": [1.5]},
+      {"name": "@nesting", "dtype": "TEXT", "shape": [1], "texts": [""]},
+      {"name": "@nesting_forms", "dtype": "I64", "shape": [1], "values": ["MOJOLEARN_NESTING_TUPLE"]},
+      {"name": "@nesting_counts", "dtype": "I64", "shape": [1], "values": [2]}
+    ],
+    "attribute:last_state": [
+      {"name": "z", "dtype": "F32", "shape": [2, 2], "values": [0.5, -0.5, 1.5, -1.5]},
+      {"name": "step_size", "dtype": "F32", "shape": [2], "values": [0.25, 0.125]},
+      {"name": "inverse_mass_matrix", "dtype": "F32", "shape": [2, 2], "values": [1.0, 2.0, 1.0, 2.0]}
     ],
     "attributes": [
       {"name": "cluster_centers_", "dtype": "F64", "shape": [2, 2], "values": [0.5, 1.5, 2.5, 3.5]},

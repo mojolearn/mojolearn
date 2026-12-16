@@ -22,8 +22,9 @@ What is written here is the generic engine only:
     layout, by the core's converter core/member_convert.mojo), the scalars, the canned RESULT fields, the method
     table (a class's own methods by their answer word: a Session's ids minted and kept with the shape they were made
     from, `_method_answer`), the fitted attributes of a fitted state (canned.json group "attributes", read by name; an
-    assignment recorded and accepted for the canned "assignable" names), the model bytes, the device word, the text
-    buffer protocol, and DLPack / Arrow in and out (a tensor described by copying its fields, a caller's array lent
+    assignment recorded and accepted for the canned "assignable" names; an attribute the core answers as a RESULT, a
+    container's items, its group "attribute:<name>" whole, `_result_attribute`), the model bytes, the device word, the
+    text buffer protocol, and DLPack / Arrow in and out (a tensor described by copying its fields, a caller's array lent
     over its own bytes and its release counted).
 What it reuses from the core, unchanged: the RESULT store (core/result_store.mojo: every RESULT here is minted, read,
 converted and freed by it), the RESULT readers (capi/result_c.mojo, the C library's own bodies), the refusal-as-RESULT
@@ -1582,11 +1583,61 @@ def _attribute_canned(state: Int, attribute: Int) raises -> _Canned:
     raise Error(_words("no_attribute").replace("{class}", cls).replace("{name}", name))
 
 
+def _result_attribute(state: Int, name: String) raises -> Int:
+    """The canned group of a RESULT ATTRIBUTE (an attribute the core answers as a RESULT, a container's items:
+    fit_loop_'s tuple, MCMC.last_state's named arrays): the index of group "attribute:<name>" (canned.json), or -1 for
+    an attribute read plainly. Asked of a live, fitted state only, refused as `_attribute_canned` refuses (the same
+    words)."""
+    var slot = _stand_in()
+    var word = _lock_word(slot)
+    shared_slot_lock(word)
+    var s = _state_live(slot, state)
+    var fitted = s >= 0 and slot[].states[s].fitted
+    var cls = slot[].states[s].cls.copy() if s >= 0 else String("")
+    shared_slot_unlock(word)
+    var key = String("attribute:") + name
+    var at = -1
+    # (the tables are read only once filled: no lock, as `_group`)
+    for g in range(len(slot[].table.group_names)):  # small-loop(the canned groups: a couple of dozen)
+        if slot[].table.group_names[g] == key:
+            at = g
+    if at < 0:
+        return -1
+    if s < 0:
+        raise Error("ValueError: mojolearn core C API: state " + String(state) + " is not a live state of this library")
+    if not fitted:
+        raise Error(_words("not_fitted").replace("{class}", cls))
+    return at
+
+
+def _raising_mojolearn_estimator_result(state: Int, name: Int, result: Int) raises -> Int:
+    """A RESULT ATTRIBUTE's answer (mojolearn_estimator_result): the canned group "attribute:<name>" whole, as the core
+    writes a container's items (core/member_container_result.mojo: a tuple's fields "0" .. "n-1" under the nesting
+    root "", a named container's fields by their keys); a name with no such group refused in the canned "no_attribute"
+    words. Nothing is computed."""
+    _put_if(result, 0)
+    if name == 0 or result == 0:
+        return _fail(CAPI_ARGUMENTS, "mojolearn_estimator_result: name and result must not be NULL")
+    var text = _c_text(name)
+    if _result_attribute(state, text) < 0:
+        raise Error(_words("no_attribute").replace("{class}", _state_class(state)).replace("{name}", text))
+    _put(result, result_mint(-1, _group(String("attribute:") + text)))
+    return CAPI_OK
+
+
 def _raising_mojolearn_estimator_attribute_form(estimator: Int, state: Int, attribute: Int, form: Int) raises -> Int:
     """THE PRESENTED FORM of a canned attribute: form[0] its kind (a rank-0 field a scalar, a TEXT field texts, a NONE
-    field none, else an array), form[1] its rank, form[2 .. 4] its extents (the unused 0), form[5] its stored dtype."""
+    field none, else an array), form[1] its rank, form[2 .. 4] its extents (the unused 0), form[5] its stored dtype. A
+    RESULT ATTRIBUTE (`_result_attribute`) is MOJOLEARN_PRESENT_RESULT, rank 0, no extents, dtype -1: the adapter reads
+    it through mojolearn_estimator_result."""
     if estimator == 0 or attribute == 0 or form == 0:
         return _fail(CAPI_ARGUMENTS, "mojolearn_estimator_attribute_form: estimator, attribute and form must not be NULL")
+    if _result_attribute(state, _c_text(attribute)) >= 0:
+        _put(form, H_PRESENT_RESULT)
+        for j in range(4):  # small-loop(the rank and three extent words)
+            _put(form + 8 * (1 + j), 0)
+        _put(form + 40, -1)
+        return CAPI_OK
     var c = _attribute_canned(state, attribute)
     var rank = len(c.shape)
     var kind = H_PRESENT_SCALAR if rank == 0 else H_PRESENT_ARRAY
@@ -2108,7 +2159,9 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
             return _fail(CAPI_ARGUMENTS, "mojolearn_member_call_named: kinds must not be NULL with n_keywords "
                 + String(n_keywords))
         var record = "member op=" + String(op) + "\n"
-        if x != 0 and (op == H_OP_FIT or op == H_OP_PARTIAL_FIT):
+        # every fit leaves the state fitted, a fit with no X too (MCMC.run, a sampler's fit: the core's fit takes no X
+        # there); its features 1 when no X gave its columns
+        if op == H_OP_FIT or op == H_OP_PARTIAL_FIT:
             var fit_slot = _stand_in()
             var fit_word = _lock_word(fit_slot)
             shared_slot_lock(fit_word)
