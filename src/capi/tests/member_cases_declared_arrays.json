@@ -134,6 +134,44 @@
    "calls": [
     {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0, 2.0, 1.0, 3.0, 2.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.5, 1.0, 1.5, 2.0]}, {"key": "lengths", "dtype": "F32", "shape": [4], "data": [1, 1, 1, 1]}],
      "refusal": {"text": "TypeError: MLPRegressor.partial_fit() got an unexpected keyword argument 'lengths'"}}
+   ]},
+  {"name": "sequence_labels_text_lstm",
+   "fixture": "LSTMClassifier(hidden_size=3, output='sequence', max_epochs=1, random_state=0) fitted from ARRAYS on one TEXT label a step (2026-12-16; was refused 'a LSTMClassifier member fits one target column'): X (4, 3, 1), y (4, 3) of 'a', 'b', 'c'. classes_ the three texts; predict answers one label a step (12 values), predict_proba (4, 3, 3); score on the same y an accuracy in [0, 1]; a partial_fit step on the same arrays is taken (the first call's classes kept)",
+   "estimator": "LSTMClassifier",
+   "construct": [{"param": "hidden_size", "kind": "int", "value": 3}, {"param": "output", "kind": "str", "value": "sequence"}, {"param": "max_epochs", "kind": "int", "value": 1}, {"param": "random_state", "kind": "int", "value": 0}],
+   "calls": [
+    {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}, {"key": "y", "dtype": "TEXT", "shape": [4, 3], "data": ["a", "b", "a", "b", "b", "a", "c", "a", "b", "a", "c", "c"]}]},
+    {"attribute": "classes_", "expect": [{"dtype": "TEXT", "text": "a", "contains": "a\nb\nc\n"}]},
+    {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}], "expect": [{"count": 12}]},
+    {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}], "expect": [{"shape": [4, 3, 3]}]},
+    {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}, {"key": "y", "dtype": "TEXT", "shape": [4, 3], "data": ["a", "b", "a", "b", "b", "a", "c", "a", "b", "a", "c", "c"]}], "expect": [{"of": "value", "finite": true, "range": [0, 1]}]},
+    {"method": "partial_fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}, {"key": "y", "dtype": "TEXT", "shape": [4, 3], "data": ["a", "b", "a", "b", "b", "a", "c", "a", "b", "a", "c", "c"]}]},
+    {"attribute": "classes_", "expect": [{"dtype": "TEXT", "text": "a", "contains": "a\nb\nc\n"}]}
+   ]},
+  {"name": "sequence_labels_padded_gru",
+   "fixture": "GRUClassifier(hidden_size=3, output='sequence', max_epochs=1, random_state=0) fitted from ARRAYS on one int64 label a step with lengths 2, 3, 2, 3: the label 9 sits only at padded steps, so it is never read and is no class (classes_ [0, 1]); score with the same lengths an accuracy in [0, 1]",
+   "estimator": "GRUClassifier",
+   "construct": [{"param": "hidden_size", "kind": "int", "value": 3}, {"param": "output", "kind": "str", "value": "sequence"}, {"param": "max_epochs", "kind": "int", "value": 1}, {"param": "random_state", "kind": "int", "value": 0}],
+   "calls": [
+    {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}, {"key": "y", "dtype": "I64", "shape": [4, 3], "data": [0, 1, 9, 1, 0, 1, 0, 0, 9, 1, 1, 0]}, {"key": "lengths", "dtype": "F32", "shape": [4], "data": [2, 3, 2, 3]}]},
+    {"attribute": "classes_", "expect": [{"dtype": "I64", "values": [0, 1]}]},
+    {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}], "expect": [{"shape": [4, 3]}, {"in_set": [0, 1]}]}
+   ]},
+  {"name": "sequence_labels_shape_refused",
+   "fixture": "RNNClassifier(output='sequence') given y (4, 2) for X of four sequences of three steps: refused in the recurrent member's words",
+   "estimator": "RNNClassifier",
+   "construct": [{"param": "hidden_size", "kind": "int", "value": 3}, {"param": "output", "kind": "str", "value": "sequence"}, {"param": "max_epochs", "kind": "int", "value": 1}, {"param": "random_state", "kind": "int", "value": 0}],
+   "calls": [
+    {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}, {"key": "y", "dtype": "I64", "shape": [4, 2], "data": [0, 1, 1, 0, 0, 0, 1, 1]}],
+     "refusal": {"text": "ValueError: y must have shape (n_samples, n_timesteps): one label per step"}}
+   ]},
+  {"name": "sequence_labels_final_keeps_one_column",
+   "fixture": "LSTMClassifier() (output='final') given y (4, 3): one label a sequence, the 1-D rule and its words kept",
+   "estimator": "LSTMClassifier",
+   "construct": [{"param": "max_epochs", "kind": "int", "value": 1}, {"param": "random_state", "kind": "int", "value": 0}],
+   "calls": [
+    {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}, {"key": "y", "dtype": "I64", "shape": [4, 3], "data": [0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 1, 0]}],
+     "refusal": {"contains": "fits one target column"}}
    ]}
  ]
 }
