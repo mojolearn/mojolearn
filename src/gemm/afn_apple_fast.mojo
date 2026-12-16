@@ -69,8 +69,6 @@ from gemm.contract import OP_NN, OP_NT, OP_TN
 # here for the kernels below and so that a fast-only importer of this module still finds them under this name.
 from gemm.afn_apple_gate import (
     AFN_GEMM_APPLE,
-    AFN_GEMM_BF16_MMA,
-    AFN_GEMM_FAST_RAGGED_K,
     AFN_GEMM_KB,
     AFN_EPI_NONE,
     AFN_TILE_SQUARE,
