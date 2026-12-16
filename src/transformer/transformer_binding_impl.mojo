@@ -38,7 +38,7 @@ from gemm.checks.gemm_int15_epilogue import INT15_EPILOGUE_SABOTAGE
 from std.os import abort
 
 from max.gpu.host import DeviceBuffer, DeviceContext
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import bitcast
 from std.os import getenv
 from std.time import perf_counter_ns
 from checks.kernel_matrix import COLUMN_NVIDIA, TARGET_COLUMN
@@ -137,36 +137,22 @@ def _download_addr[wait: Bool = True](
 ) raises:
     """Copy the first `n` elements into a live caller buffer.
 
-    IDENTICAL avoids pinned staging and its memcpy. With wait=False, the
+    Every build copies straight into the caller's memory, with no pinned staging. With wait=False, the
     caller must retain both full-buffer owners until a final completion wait.
-    Temporary views and legacy staging always finish before their owners die.
+    A temporary view always finishes before its owner dies.
     """
     var p = _f32_ptr(addr)
     # TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_CALLER_TRANSFER (DELETE-OLD-PATH: no A/B recorded) deleted 2026-11-15 by lane/expdel2-33-neural; code recoverable at c3d1c7865f.
     # Restore: git apply experiments/removed/MOJOLEARN_TRANSFORMER_LEGACY_CALLER_TRANSFER.patch
-    comptime if GLOBAL_NUMERIC_MODE <= NUMERIC_IDENTICAL:
-        if n == len(buf):
-            ctx.enqueue_copy(dst_ptr=p, src_buf=buf)
-            comptime if wait:
-                ctx.synchronize()
-        else:
-            var direct_view = buf.create_sub_buffer[DType.float32](0, n)
-            ctx.enqueue_copy(dst_ptr=p, src_buf=direct_view)
-            ctx.synchronize()
-            _ = direct_view^
-        return
-    var host = ctx.enqueue_create_host_buffer[DType.float32](n)
-    ctx.synchronize()
     if n == len(buf):
-        ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=buf)
+        ctx.enqueue_copy(dst_ptr=p, src_buf=buf)
+        comptime if wait:
+            ctx.synchronize()
     else:
-        var view = buf.create_sub_buffer[DType.float32](0, n)
-        ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=view)
+        var direct_view = buf.create_sub_buffer[DType.float32](0, n)
+        ctx.enqueue_copy(dst_ptr=p, src_buf=direct_view)
         ctx.synchronize()
-        _ = view^
-    ctx.synchronize()
-    unsafe_memcpy(dest=p, src=host.unsafe_ptr(), count=n)
-    _ = host^
+        _ = direct_view^
 
 
 def _btick(on: Bool, mut t: Int, name: String):
@@ -194,7 +180,7 @@ def _load_transformer_weights[wait: Bool = True](
     ctx: DeviceContext, dims: LlamaDims, a: List[Int],
     opts: BlockOptions = BlockOptions(), tail: List[Int] = List[Int](),
 ) raises -> LlamaDeviceWeights:
-    """One-call uploads; IDENTICAL skips intermediate host weight Lists.
+    """One-call uploads, with no intermediate host weight Lists.
     Mutable caller arrays are reread and refused on every call as before.
 
     lane/block-options: `opts` and `tail` (the eleven optional addresses,
@@ -219,32 +205,18 @@ def _load_transformer_weights[wait: Bool = True](
             )
         # TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_WEIGHT_COPY (DELETE-OLD-PATH: no A/B recorded) deleted 2026-11-15 by lane/expdel2-33-neural; code recoverable at c3d1c7865f.
         # Restore: git apply experiments/removed/MOJOLEARN_TRANSFORMER_LEGACY_WEIGHT_COPY.patch
-        comptime if GLOBAL_NUMERIC_MODE <= NUMERIC_IDENTICAL:
-            return LlamaDeviceWeights(
-                ctx, dims, RMS_EPS,
-                _upload_addr[wait](ctx, a[1], dm),
-                _upload_addr[wait](ctx, a[2], dm),
-                _upload_addr[wait](ctx, a[3], qw * dm),
-                _upload_addr[wait](ctx, a[4], kw * dm),
-                _upload_addr[wait](ctx, a[5], kw * dm),
-                _upload_addr[wait](ctx, a[6], dm * qw),
-                _upload_addr[wait](ctx, a[7], it * dm),
-                _upload_addr[wait](ctx, a[8], it * dm),
-                _upload_addr[wait](ctx, a[9], dm * it),
-            )
-        else:
-            return LlamaDeviceWeights(
-                ctx, dims, RMS_EPS,
-                _read_f32(a[1], dm),
-                _read_f32(a[2], dm),
-                _read_f32(a[3], qw * dm),
-                _read_f32(a[4], kw * dm),
-                _read_f32(a[5], kw * dm),
-                _read_f32(a[6], dm * qw),
-                _read_f32(a[7], it * dm),
-                _read_f32(a[8], it * dm),
-                _read_f32(a[9], dm * it),
-            )
+        return LlamaDeviceWeights(
+            ctx, dims, RMS_EPS,
+            _upload_addr[wait](ctx, a[1], dm),
+            _upload_addr[wait](ctx, a[2], dm),
+            _upload_addr[wait](ctx, a[3], qw * dm),
+            _upload_addr[wait](ctx, a[4], kw * dm),
+            _upload_addr[wait](ctx, a[5], kw * dm),
+            _upload_addr[wait](ctx, a[6], dm * qw),
+            _upload_addr[wait](ctx, a[7], it * dm),
+            _upload_addr[wait](ctx, a[8], it * dm),
+            _upload_addr[wait](ctx, a[9], dm * it),
+        )
     # The options constructor. `opts.validate` fires inside it by name.
     var what = String("transformer options")
     var t = tail.copy()

@@ -51,206 +51,24 @@ fit's setup except the tape's own slots (reused step after step), no read back, 
 one pointer.
 """
 from std.sys.compile import is_defined
-from std.memory import bitcast
-from layout import TileTensor
-from layout.tile_layout import row_major
-from linalg.matmul import matmul
-from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer  # amp-fix: a training session's resident AMP buffers (AmpSession)
 
 from sequence.exec_trait import Exec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP, Args, dummy_ptr
 from autograd.tape import Tape, Tensor
-from autograd.amp_ops import AMP_OFF, AMP_FLOAT16, AMP_BFLOAT16, OP_AMP_ROUND, amp_round_bits
+from autograd.amp_ops import AMP_OFF, OP_AMP_ROUND
+from autograd.amp_half_words import (
+    amp_half_kind_here, AMP_HALF_TAG, AMP_HALF_BIAS, AMP_HALF_RELU, AMP_HALF_OUT, AMP_HALF_IN, AMP_HALF_XGRAD,
+    AMP_HALF_ALIGN, _TPB, amp_halves_words,
+)
 from gemm.fast_matrix_units import GEMM_FAST_MATRIX_UNITS
-from checks.kernel_matrix import COLUMN_AMD, TARGET_COLUMN
 
 comptime _AMP_HALF_OFF_DEFINED = is_defined["MOJOLEARN_NN_FAST_AMP_HALF_OFF"]()
 
 #: The half-precision kernels inside autocast: a GPU executor of a build with the matrix-units route (NVIDIA, AMD,
 #: `fast`), unless the B arm asks for the first lane's float32-word path. Read with `E.IS_DEVICE`.
 comptime AMP_HALF_KERNELS = GEMM_FAST_MATRIX_UNITS and not _AMP_HALF_OFF_DEFINED
-
-#: The bfloat16 half product is not built on the AMD column: MAX 26.7's `linalg.matmul` over bfloat16 operands
-#: instantiates a gemv whose dot (`llvm.amdgcn.fdot2.f32.bf16`) the gfx942 back end cannot select (the compiler
-#: aborts: "Cannot select: intrinsic %llvm.amdgcn.fdot2.f32.bf16", release build cpc1-0019, 2026-12-16). Until
-#: Modular's kernel builds there, autocast='bfloat16' on AMD takes the first lane's path (autograd/amp.mojo: the
-#: same rounded values in float32 words on the float32 kernels); float16 keeps the half kernels.
-comptime AMP_HALF_BF16 = TARGET_COLUMN != COLUMN_AMD
-
-
-@always_inline
-def amp_half_kind_here(kind: Int) -> Bool:
-    """True when autocast dtype `kind` runs on the half kernels of this build (AMP_HALF_BF16)."""
-    comptime if AMP_HALF_BF16:
-        return kind != AMP_OFF
-    else:
-        return kind != AMP_OFF and kind != AMP_BFLOAT16
-
-#: the custom tape tag of a half Linear (beside autograd/amp.mojo AMP_ROUND_TAG 0x414D50)
-comptime AMP_HALF_TAG = 0x414D51
-
-#: saved.i4's bits (the node's form)
-comptime AMP_HALF_BIAS = 1
-comptime AMP_HALF_RELU = 2
-comptime AMP_HALF_OUT = 4      # the output is a 16-bit image
-comptime AMP_HALF_IN = 8       # the input is a 16-bit image (a half producer's output)
-comptime AMP_HALF_XGRAD = 16   # the input wants a gradient
-
-#: a weight image starts on a 256-byte boundary (128 halves): the matrix unit's operand loads are aligned
-comptime AMP_HALF_ALIGN = 128
-
-comptime _TPB = 256
-comptime _F32P = MutPointer[Float32, MutAnyOrigin]
-comptime _U16P = MutPointer[UInt16, MutAnyOrigin]
-
-
-@always_inline
-def amp_half_bits(v: Float32, kind: Int) -> UInt16:
-    """The 16-bit encoding of v rounded to autocast's dtype `kind` (amp_round_bits' rounding)."""
-    var r = amp_round_bits(bitcast[DType.uint32](v), kind)
-    if kind == AMP_BFLOAT16:
-        return UInt16(r >> UInt32(16))
-    # r holds a binary16 value exactly: its conversion is exact
-    return bitcast[DType.uint16](bitcast[DType.float32](r).cast[DType.float16]())
-
-
-@always_inline
-def amp_half_value(b: UInt16, kind: Int) -> Float32:
-    """The float32 value of 16-bit encoding b of dtype `kind` (exact)."""
-    if kind == AMP_BFLOAT16:
-        return bitcast[DType.float32](UInt32(b) << UInt32(16))
-    return bitcast[DType.float16](b).cast[DType.float32]()
-
-
-@always_inline
-def amp_halves_words(halves: Int) -> Int:
-    """float32 words holding `halves` 16-bit values (at least one)."""
-    return max((halves + 1) // 2, 1)
-
-
-# ---------------------------------------------------------------- the kernels (one element a thread)
-def _amp_narrow_kernel(dst: _U16P, src: _F32P, count: Int64, kind: Int64):
-    """dst[i] = the 16-bit encoding of src[i] rounded to the dtype."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= Int(count):
-        return
-    dst.unsafe_store(i, amp_half_bits(src.unsafe_load(i), Int(kind)))
-
-
-def _amp_epilogue_kernel(dst16: _U16P, dst32: _F32P, c: _F32P, bias: _F32P, n: Int64, count: Int64, kind: Int64,
-                         flags: Int64):
-    """The product's follower: v = c[i] (+ the bias rounded to the dtype), ReLU, rounded once to the dtype, stored as
-    a 16-bit image (AMP_HALF_OUT) or as its float32 value. c may be dst32 (read before the store)."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= Int(count):
-        return
-    var k = Int(kind)
-    var f = Int(flags)
-    var v = c.unsafe_load(i)
-    if (f & AMP_HALF_BIAS) != 0:
-        v = v + amp_half_value(amp_half_bits(bias.unsafe_load(i % Int(n)), k), k)
-    if (f & AMP_HALF_RELU) != 0 and v < Float32(0.0):
-        v = Float32(0.0)
-    var b = amp_half_bits(v, k)
-    if (f & AMP_HALF_OUT) != 0:
-        dst16.unsafe_store(i, b)
-    else:
-        dst32.unsafe_store(i, amp_half_value(b, k))
-
-
-def _amp_dz_kernel(dz: _U16P, up: _F32P, y16: _U16P, y32: _F32P, count: Int64, kind: Int64, flags: Int64):
-    """dz[i] = the upstream gradient, zero where the fused ReLU's output is not positive (torch's threshold_backward),
-    rounded to the dtype (a half tensor's gradient), as a 16-bit image."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= Int(count):
-        return
-    var k = Int(kind)
-    var f = Int(flags)
-    var g = up.unsafe_load(i)
-    if (f & AMP_HALF_RELU) != 0:
-        var y = amp_half_value(y16.unsafe_load(i), k) if (f & AMP_HALF_OUT) != 0 else y32.unsafe_load(i)
-        if not (y > Float32(0.0)):
-            g = Float32(0.0)
-    dz.unsafe_store(i, amp_half_bits(g, k))
-
-
-def _amp_colsum_kernel(db: _F32P, dz: _U16P, rows: Int64, n: Int64, kind: Int64):
-    """db[j] = the float32 sum of dZ's column j (rows ascending), rounded to the dtype: the bias gradient. One thread
-    a column (adjacent threads read adjacent words)."""
-    var j = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if j >= Int(n):
-        return
-    var k = Int(kind)
-    var s = Float32(0.0)
-    for r in range(Int(rows)):  # the column's fold, one thread a column
-        s = s + amp_half_value(dz.unsafe_load(r * Int(n) + j), k)
-    db.unsafe_store(j, amp_half_value(amp_half_bits(s, k), k))
-
-
-def _amp_transpose_kernel(dst: _U16P, src: _U16P, rows: Int64, cols: Int64):
-    """dst (cols x rows) = src (rows x cols) transposed, 16-bit words, one destination word a thread (data movement:
-    `linalg.matmul` has no transpose_a)."""
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var r_n = Int(rows)
-    if t >= r_n * Int(cols):
-        return
-    var c = t // r_n
-    var r = t - c * r_n
-    dst.unsafe_store(t, src.unsafe_load(r * Int(cols) + c))
-
-
-# ---------------------------------------------------------------- the launches (a GPU executor only)
-@always_inline
-def _u16(p: FP) -> _U16P:
-    return _U16P(unsafe_from_address=Int(p))
-
-
-@always_inline
-def _f32(p: FP) -> _F32P:
-    return _F32P(unsafe_from_address=Int(p))
-
-
-@always_inline
-def _blocks(count: Int) -> Int:
-    return max((count + _TPB - 1) // _TPB, 1)
-
-
-def _amp_narrow(ex: DeviceExec, dst: FP, src: FP, count: Int, kind: Int) raises:
-    ex.ctx.enqueue_function[_amp_narrow_kernel](
-        _u16(dst), _f32(src), Int64(count), Int64(kind),
-        grid_dim=(_blocks(count), 1, 1), block_dim=(_TPB, 1, 1),
-    )
-
-
-def _amp_half_product_t[D: DType](ex: DeviceExec, c: FP, a: FP, b: FP, m: Int, n: Int, k: Int,
-                                  b_transposed: Bool) raises:
-    """C (m x n, float32, dense, overwritten) = A (m x k, 16-bit row-major) . B (k x n row-major, or n x k when
-    `b_transposed`), float32 accumulation on the matrix unit: one asynchronous launch (fast_bf16_resident's call)."""
-    var pc = _f32(c)
-    var pa = _u16(a).bitcast[Scalar[D]]()
-    var pb = _u16(b).bitcast[Scalar[D]]()
-    var tc = TileTensor(ptr=pc, layout=row_major(m, n))
-    var ta = TileTensor(ptr=pa, layout=row_major(m, k))
-    if b_transposed:
-        var tbt = TileTensor(ptr=pb, layout=row_major(n, k))
-        matmul[transpose_b=True, target="gpu"](tc, ta, tbt, ex.ctx)
-    else:
-        var tb = TileTensor(ptr=pb, layout=row_major(k, n))
-        matmul[transpose_b=False, target="gpu"](tc, ta, tb, ex.ctx)
-
-
-def _amp_half_product(ex: DeviceExec, kind: Int, c: FP, a: FP, b: FP, m: Int, n: Int, k: Int,
-                      b_transposed: Bool) raises:
-    comptime if AMP_HALF_BF16:
-        if kind == AMP_BFLOAT16:
-            _amp_half_product_t[DType.bfloat16](ex, c, a, b, m, n, k, b_transposed)
-            return
-    else:
-        if kind == AMP_BFLOAT16:
-            raise Error("autocast='bfloat16' has no half-precision product on this GPU column")
-    _amp_half_product_t[DType.float16](ex, c, a, b, m, n, k, b_transposed)
 
 
 # ---------------------------------------------------------------- the plan
@@ -586,6 +404,7 @@ def amp_half_refresh[E: Exec](plan: AmpHalfPlan, mut ex: E, P: FP) raises:
     """The weight images from the float32 master weights P: one narrow launch a half Linear. Called at the fit's
     start and after each optimizer step, never per layer call."""
     comptime if E.IS_DEVICE and AMP_HALF_KERNELS:
+        from autograd.amp_half_fast import _amp_narrow
         if not plan.on:
             return
         for i in range(len(plan.use)):  # driver-loop: over layers (once an optimizer step)
@@ -615,6 +434,7 @@ def amp_half_linear[E: Exec](
     """Half Linear i of the plan (fused ReLU included) on x: the (rows, fo) output, a 16-bit image or float32 words
     of the rounded values (module note), recorded as one AMP_HALF_TAG node over [x, w(, b)]."""
     comptime if E.IS_DEVICE and AMP_HALF_KERNELS:
+        from autograd.amp_half_fast import _amp_epilogue_kernel, _amp_half_product, _amp_narrow, _blocks, _f32, _u16
         var plan = _PlanRef(unsafe_from_address=plan_addr)
         var kind = plan[].kind
         var fi = plan[].fi[i]
@@ -691,6 +511,9 @@ def amp_half_backward[E: Exec](
 ) raises:
     """The VJP of a half Linear node (module note): every destination overwritten (dX only when x wants it)."""
     comptime if E.IS_DEVICE and AMP_HALF_KERNELS:
+        from autograd.amp_half_fast import (
+            _amp_colsum_kernel, _amp_dz_kernel, _amp_half_product, _amp_transpose_kernel, _blocks, _f32, _u16,
+        )
         var rows = saved.i0
         var fi = saved.i1
         var fo = saved.i2

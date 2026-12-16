@@ -1135,7 +1135,7 @@ checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_bf16_tie_up.patch
 # mixed_precision_fast_skip, the float16 overflow case (grad_scaler_state_ scale 2^121 after five skipped steps) catches it in a fast library
 checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_backoff_grows.patch
 # ---- lane mixed-precision2 (2026-12-07): the half kernels, the scaler over every optimizer, nn.GradScaler
-# faults-amp-half-bf16-shift: autograd/amp_half.mojo:96 amp_half_bits stores bfloat16 one bit off (the 16-bit image every
+# faults-amp-half-bf16-shift: autograd/amp_half_words.mojo:46 amp_half_bits stores bfloat16 one bit off (the 16-bit image every
 # half Linear reads on a fast GPU). Caught by amp_ops test_half_encodings (1.0 -> 0x3F80).
 checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_half_bf16_shift.patch
 # faults-amp-radam-prepare-swap: autograd/amp_ops.mojo:255 OP_AMP_PREPARE64 writes RAdam's rectified word as its step scale

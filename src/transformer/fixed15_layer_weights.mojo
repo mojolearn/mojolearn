@@ -13,9 +13,7 @@ The address layout `a` is the fixed15 block entry's (13 base slots, the
 11-address options tail, then 21 plane addresses, three per projection in
 the order q, k, v, o, gate, up, down: `hi`, `lo`, `exponents`).
 """
-from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, i8_ptr, i32_ptr
 from transformer.numeric_profile_parts import np_part_name, np_part_on
 from transformer.numeric_profile_parts_sabotage import np_entry_parts
@@ -58,9 +56,9 @@ def _upload_addr[wait: Bool = True](
 ) raises -> DeviceBuffer[DType.float32]:
     """Copy a live caller buffer, synchronizing before its borrow ends.
 
-    IDENTICAL uses DeviceContext's ordinary host-pointer transfer directly.
-    Other modes retain pinned staging.
-    `wait=False` (lane/neural-apple, 2026-09-28; the direct path only) leaves
+    Every build uses DeviceContext's ordinary host-pointer transfer directly,
+    with no pinned staging; an empty tensor (n = 0) gets its one-element
+    buffer and no copy. `wait=False` leaves
     the copy in flight: the caller's array outlives the call, every reader
     is enqueued after it on the same in-order `ctx`, and the caller waits
     before it returns.
@@ -72,19 +70,10 @@ def _upload_addr[wait: Bool = True](
     var dev = ctx.enqueue_create_buffer[DType.float32](n_buf)
     # TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_CALLER_TRANSFER (DELETE-OLD-PATH: no A/B recorded) deleted 2026-11-15 by lane/expdel2-33-neural; code recoverable at c3d1c7865f.
     # Restore: git apply experiments/removed/MOJOLEARN_TRANSFORMER_LEGACY_CALLER_TRANSFER.patch
-    comptime if GLOBAL_NUMERIC_MODE <= NUMERIC_IDENTICAL:
-        if n > 0:
-            ctx.enqueue_copy(dst_buf=dev, src_ptr=p)
-            comptime if wait:
-                ctx.synchronize()
-            return dev^
-    var host = ctx.enqueue_create_host_buffer[DType.float32](n_buf)
-    ctx.synchronize()
     if n > 0:
-        unsafe_memcpy(dest=host.unsafe_ptr(), src=p, count=n)
-    ctx.enqueue_copy(dst_buf=dev, src_ptr=host.unsafe_ptr())
-    ctx.synchronize()
-    _ = host^
+        ctx.enqueue_copy(dst_buf=dev, src_ptr=p)
+        comptime if wait:
+            ctx.synchronize()
     return dev^
 
 
