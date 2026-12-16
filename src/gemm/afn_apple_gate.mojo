@@ -1,15 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The define table of the Apple `fast` GEMM (gemm/afn_apple_fast.mojo): the compile-time constants every build
-reads to choose a branch, and the two entries of deleted arms that only return False. A leaf: no kernel and no
-launch is here. The kernels and the live entries are in
-gemm/afn_apple_fast.mojo, which is fast-only and is imported only inside a branch on one of these constants.
-Every constant that selects a route has the term `AFN_GEMM_APPLE` (`GLOBAL_NUMERIC_MODE == NUMERIC_FAST`), so it is
-False in every identical build; the plain numbers (window, epilogue and tile codes) select nothing."""
+reads to choose a branch. A leaf: no kernel and no launch is here. The kernels are in gemm/afn_apple_fast.mojo and
+the live entries in gemm/afn_apple_entries.mojo; the fast file is imported only inside a branch on one of these
+constants. Every constant that selects a route has the term `AFN_GEMM_APPLE` (`GLOBAL_NUMERIC_MODE == NUMERIC_FAST`),
+so it is False in every identical build; the plain numbers (window, epilogue and tile codes) select nothing."""
 
 from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
@@ -40,9 +38,12 @@ comptime AFN_GEMM_APPLE = (
 # full-board result or qualification of all targets. Other builds pending.
 # No dimension-dependent selection.
 comptime AFN_GEMM_BF16_MMA = AFN_GEMM_APPLE
-#: Imported names of deleted arms, kept as their folded constants.
-comptime AFN_GEMM_EPILOGUE = False
-comptime AFN_GEMM_FP32_MMA = False
+# TOMBSTONE: MOJOLEARN_AFN_GEMM_EPILOGUE (never measured Apple fast opt-in arm; the define was removed 2026-12-03) and
+# the fp32 arm's name: the folded constants AFN_GEMM_EPILOGUE and AFN_GEMM_FP32_MMA (False in every build), the
+# entries afn_gemm_fused_into and afn_gemm_fp32_into (only returned False), the epilogue codes 1-6 and the public
+# linalg_fast.matmul_fused / has_fused that only refused deleted 2026-12-16; code recoverable at 83a4028f3c.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_EPILOGUE.purge-classical.patch, then
+# git show 83a4028f3c for the public functions; see docs/TOMBSTONES.md.
 #: lane/identical-gemm-ktail (2026-10-15), FAST default (was A/B define
 #: `-D MOJOLEARN_GEMM_FAST_RAGGED_K`). FAST Apple fp32 GEMMs whose `k` is not
 #: a whole number of this kernel's windows (`k % AFN_GEMM_KB != 0`) run on
@@ -76,69 +77,13 @@ comptime AFN_GEMM_CORES = 80
 comptime AFN_GEMM_SPLIT_MAX = 16
 comptime AFN_GEMM_SPLIT_MIN_STEPS = 256
 
-#: Epilogues (`afn_gemm_fused_into`).
+#: The epilogue code every live launch passes (the kernels' `EPI` parameter): a plain store. The fused codes 1-6
+#: (bias, bias + residual, bias + SiLU, bias + GELU, residual, SwiGLU backward) had no live caller and were deleted
+#: 2026-12-16 (see the TOMBSTONE above).
 comptime AFN_EPI_NONE = 0
-comptime AFN_EPI_BIAS = 1
-comptime AFN_EPI_BIAS_RESID = 2
-comptime AFN_EPI_BIAS_SILU = 3
-comptime AFN_EPI_BIAS_GELU = 4
-#: w2-gemm2 (2026-10-03, for the w2-lmgrad lane): `C = A.B + resid[i, j]`,
-#: no bias (the residual-gradient fan-in add). `c == resid` is safe: each
-#: cell is read and written by the one thread that owns it.
-comptime AFN_EPI_RESID = 5
-#: w2-gemm2: the SwiGLU backward on the GEMM's output `a = d_gated[i, j]`
-#: (`dY . W_down^T`), with `gate = bias` and `up = resid` (both `m x n`,
-#: the forward's gate_proj and up_proj outputs) and a second output `aux`:
-#:     d   = exp(-g) + 1;  sg = 1 / d;  s = g / d        (silu = s)
-#:     aux[i, j] = d_up   = a * s
-#:     dsi                = a * u
-#:     c[i, j]   = d_gate = dsi * (sg * (1 + g * (1 - sg)))
-#: the VJP of transformer/checks/transformer_backward.mojo's
-#: bwd_mul2_silu_backward_kernel (S21 products) + bwd_silu_backward_kernel
-#: (S20: r1 = 1 - sg, r2 = g r1, r3 = 1 + r2, r4 = sg r3, dg = dsi r4, the
-#: sigmoid recomputed from `g`, never from silu), in f32, same operation
-#: order, `std.math.exp` (FAST: no ftz, contraction allowed).
-comptime AFN_EPI_SWIGLU_BWD = 6
 
 #: Tiles (`afn_gemm_tile`).
 comptime AFN_TILE_SQUARE = 0  # 64x64: 2x2 simdgroups, 4x4 fragments
 comptime AFN_TILE_SMALL = 1  # 32x32: 2x2 simdgroups, 2x2 fragments
 comptime AFN_TILE_TALL = 2  # 128x32: 4x1 simdgroups, 4x4 fragments
 comptime AFN_TILE_WIDE = 3  # 32x128: 1x4 simdgroups, 4x4 fragments
-
-
-# The two entries of deleted arms. They launch nothing and only return False, so they stay with the constants:
-# their callers name them outside any fast branch (AFN_GEMM_FP32_MMA and AFN_GEMM_EPILOGUE are False everywhere).
-
-
-def afn_gemm_fp32_into(
-    ctx: DeviceContext,
-    mut c: DeviceBuffer[DType.float32],
-    mut a: DeviceBuffer[DType.float32],
-    mut b: DeviceBuffer[DType.float32],
-    m: Int,
-    n: Int,
-    k: Int,
-    op: Int,
-) raises -> Bool:
-    """Imported name of the deleted fp32 arms: never serves (False); the
-    caller keeps its own route."""
-    return False
-
-
-def afn_gemm_fused_into(
-    ctx: DeviceContext,
-    mut c: DeviceBuffer[DType.float32],
-    mut a: DeviceBuffer[DType.float32],
-    mut b: DeviceBuffer[DType.float32],
-    mut bias: DeviceBuffer[DType.float32],
-    mut resid: DeviceBuffer[DType.float32],
-    m: Int,
-    n: Int,
-    k: Int,
-    op: Int,
-    epi: Int,
-) raises -> Bool:
-    """Imported name of the deleted epilogue arm: never serves (False); the
-    caller keeps its own route."""
-    return False
