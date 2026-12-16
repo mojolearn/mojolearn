@@ -11,7 +11,8 @@ python_capi/tests/test_boundary_threads_warnings.py, in git history, moved here:
 threads, and the forms test's thread case, test_stub_forms.py test_calls_from_threads_keep_their_own_records, shows
 only the adapter's records): searches and cross-validations repeated 12 times and run by 4 threads at once give the
 first call's scores; two threads' partial_fit on one MLPRegressor either both train or one is refused "already
-training", and the state equals that many serial calls. A failure prints `INSTALL_CHECK error: ...` (the reason
+training", and the state equals that many serial calls; on a GPU column, two threads on the one GPU (old
+test_boundary_device.py) each get what its call answers alone. A failure prints `INSTALL_CHECK error: ...` (the reason
 install_checks.sh shows) and exits 1. Four threads at most, a few seconds."""
 import json
 import sys
@@ -160,10 +161,66 @@ def _overlapping_partial_fit_keeps_every_accepted_epoch():
                         % (accepted, accepted + 1))
 
 
+# ---- two Python threads on one GPU (old python_capi/tests/test_boundary_device.py, in git history: a GPU column only,
+# as the old test skipped on the CPU column): each thread's calls answer what the same call answers alone
+
+_ROUNDS = 6
+_GX = np.array([[((7 * i + 3 * j) % 97) / 97.0 for j in range(16)] for i in range(4096)], dtype=np.float32)
+_GW = np.linspace(-1.0, 1.0, 16).astype(np.float32)
+_GY = (_GX @ _GW + 1.0).astype(np.float32)  # fixture data, not an expected value
+_GLABELS = (_GX[:, 0] + _GX[:, 1] > 1.0).astype(np.int32)
+
+
+def _ridge():
+    return np.asarray(ml.Ridge(alpha=1.0).fit(_GX, _GY).predict(_GX))
+
+
+def _logistic():
+    return np.asarray(ml.LogisticRegression(max_iter=50).fit(_GX, _GLABELS).predict_proba(_GX))
+
+
+def _kmeans():
+    return np.asarray(ml.KMeans(n_clusters=3, n_init=1, random_state=0).fit(_GX).predict(_GX))
+
+
+def _two_threads_on_one_gpu_give_one_calls_answers(pair):
+    alone = [call() for call in pair]
+    barrier = threading.Barrier(len(pair))
+    results, errors = [None] * len(pair), []
+
+    def worker(i):
+        try:
+            barrier.wait()
+            results[i] = [pair[i]() for _ in range(_ROUNDS)]
+        except BaseException as error:  # reported below
+            errors.append(error)
+
+    workers = [threading.Thread(target=worker, args=(i,)) for i in range(len(pair))]
+    for t in workers:
+        t.start()
+    names = "+".join(call.__name__ for call in pair)
+    for t in workers:
+        t.join(timeout=300)
+        if t.is_alive():
+            failures.append("%s: a thread did not finish within 300 s (deadlock on the device lock?)" % names)
+            return
+    if errors:
+        failures.append("%s: a thread raised %r" % (names, errors[0]))
+        return
+    for i, rows in enumerate(results):
+        for r, got in enumerate(rows):
+            if got.tobytes() != alone[i].tobytes():
+                failures.append("%s: %s round %d differs from its call alone" % (names, pair[i].__name__, r))
+                return
+
+
 for _call in CALLS:
     _repeated_calls_give_the_first_calls_scores(_call)
     _concurrent_calls_give_one_calls_scores(_call)
 _overlapping_partial_fit_keeps_every_accepted_epoch()
+if ml.column()["device"] != "cpu":
+    for _pair in [(_ridge, _kmeans), (_logistic, _ridge), (_ridge, _ridge), (_kmeans, _logistic)]:
+        _two_threads_on_one_gpu_give_one_calls_answers(_pair)
 for _failure in failures:
     print("INSTALL_CHECK error: threads: " + _failure)
 if not failures:
