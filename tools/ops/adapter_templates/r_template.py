@@ -388,8 +388,18 @@ def column_doc(e, p):
     return ""
 
 
+#: (2026-12-16) said on the man page of every parameter or array the manifest marks "positions": R gives them as R
+#: counts and the core takes the 1 (src/core/index_base.mojo `index_base_given_ok`)
+POSITION_DOC = " A position, counted from 1 as R counts (0 and negative values are refused)."
+
+
+def position_doc(p):
+    """POSITION_DOC for a parameter or array the manifest marks "positions", else nothing."""
+    return POSITION_DOC if p.get("positions") else ""
+
+
 def param_doc(e, p):
-    return "%s%s" % (doc_line(p["doc"]), column_doc(e, p))
+    return "%s%s%s" % (doc_line(p["doc"]), position_doc(p), column_doc(e, p))
 
 
 def default_doc(p):
@@ -1405,10 +1415,11 @@ def function_pages(plans):
                                 "vector, NULL, a list of those, arrays inside it)." % kinds),
                     ("...", "the function's other parameters, by name.")]
         else:
-            args = [(a["name"], "an array (%s)%s." % ("/".join(a.get("dtypes") or []),
-                                                      ", or a list of them" if a.get("list") else ""))
+            args = [(a["name"], "an array (%s)%s.%s" % ("/".join(a.get("dtypes") or []),
+                                                        ", or a list of them" if a.get("list") else "", position_doc(a)))
                     for a in signature_arrays(f)]
-            args += [(p["name"], "%s (%s)." % (doc_line(p["doc"]).rstrip("."), default_doc(p))) for p in f["params"]]
+            args += [(p["name"], "%s (%s).%s" % (doc_line(p["doc"]).rstrip("."), default_doc(p), position_doc(p)))
+                     for p in f["params"]]
             args.append(("...", "nothing positional: the parameters after it are given by name."))
         # (lane adapter-names: the page of a renamed function says its core name)
         rname = r_function_name(f["name"], f["module"])

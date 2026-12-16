@@ -112,6 +112,12 @@ def test_positions_params_and_keyword_inputs():
     assert 'exog = "array"' not in data
     assert 'position_params = c("node")' in data
     assert r_template.r_method_reason(m) is None
+    # (2026-12-16) a parameter or array marked positions says on its man page that R counts it from 1; others do not
+    e = {"devices": ["cpu"], "modes": ["identical"]}
+    root = {"name": "root", "doc": "The root.", "positions": True}
+    assert "counted from 1 as R counts" in r_template.param_doc(e, root)
+    assert "counted from 1" not in r_template.param_doc(e, {"name": "alpha", "doc": "The penalty."})
+    assert r_template.position_doc({"name": "permutation", "positions": True}) == r_template.POSITION_DOC
 
 
 def test_none_compose_model_file_and_public_names():

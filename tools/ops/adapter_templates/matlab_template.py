@@ -652,6 +652,9 @@ def param_doc(devices, modes, p):
         # lane forms-b (plan "named_value": MultiLabelBinarizer classes): the gateway sends the value as MATLAB holds
         # it, by its "array" type: a cell of texts as TEXTS, an integer-class array as INTEGERS (exact), numbers as ARRAY
         extra += " A cell of texts, an integer array (kept exact) or numbers."
+    if p.get("positions"):
+        # (2026-12-16) the core takes MATLAB's 1 from a position it is given (src/core/index_base.mojo)
+        extra += " A position, counted from 1 as MATLAB counts (0 and negative values are refused)."
     return "%s (%s, %s).%s" % (doc_line(p["doc"]).rstrip("."), p["value"], default, extra)
 
 
