@@ -2379,6 +2379,24 @@ def test_an_imported_models_file_text_and_mixed_rows_reach_the_core():
         assert "kind=BOOL" in line(record, "value output_margin") and "kind=BOOL" in line(record, "value strict_shape")
 
 
+def test_a_json_text_answer_is_its_python_value_and_a_new_one_per_call():
+    # (old test_runtime_functions.py, the Python half: runtime_report, numeric_mode, vendor, gpu_arch, numeric_profiles
+    # and numeric_profile_measured answer the JSON text of their Python value, decoded here once per call, so changing
+    # one answer changes no later one; a TEXT answer of one value is its str. The values are the C program's:
+    # function_conformance_f9.json and member_cases_old_python.json py_runtime_report_*, py_numeric_profiles_*)
+    text = '{"vendor": "cpu", "numeric_mode": "identical", "cpu_only": true, "gpu_arch": null, "fallbacks": []}'
+    first, second = rt._decode_text(text, "json"), rt._decode_text(text, "json")
+    assert first == {"vendor": "cpu", "numeric_mode": "identical", "cpu_only": True, "gpu_arch": None, "fallbacks": []}
+    assert first is not second
+    first["vendor"] = "changed"
+    assert second["vendor"] == "cpu"
+    assert rt._decode_text('"identical"', "json") == "identical" and rt._decode_text("null", "json") is None
+    assert rt._decode_text("{}", "json") == {}
+    assert rt._decode_text(np.array(["fp32_v1"], dtype=object), "utf8") == "fp32_v1"
+    # lowbit.FORMATS is the package's tuple of exactly the formats lowbit.pack takes
+    assert tuple(ml.lowbit.FORMATS) == ("float32", "bfloat16", "int8")
+
+
 def test_a_str_where_a_list_of_texts_is_taken_is_refused_here():
     # (old test_boundary_returned_objects.py test_chem_fingerprints_and_descriptors_return_their_dtypes: names="TPSA",
     # a str where a list of str is taken, is no array: refused in Python's words before any C call; the descriptors'
