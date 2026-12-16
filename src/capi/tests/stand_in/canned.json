@@ -126,7 +126,10 @@
     {"name": "relu", "class": "Sequential", "op": "MOJOLEARN_OP_PREDICT", "query": 3018, "output": "MOJOLEARN_OUTPUT_SELF",
      "answer": "none"},
     {"name": "add", "class": "Sequential", "op": "MOJOLEARN_OP_PREDICT", "query": 3019, "output": "MOJOLEARN_OUTPUT_SELF",
-     "answer": "none"}
+     "answer": "none"},
+    {"doc": "MLPRegressor's partial step (op PARTIAL_FIT): recorded, the state fitted, as a fit",
+     "name": "partial_fit", "class": "MLPRegressor", "op": "MOJOLEARN_OP_PARTIAL_FIT",
+     "inputs": ["MOJOLEARN_INPUT_X", "MOJOLEARN_INPUT_Y", "MOJOLEARN_INPUT_WEIGHTS"], "output": "MOJOLEARN_OUTPUT_SELF"}
   ],
   "functions": [
     {"path": "stub.echo", "arrays": [{"name": "a", "optional": true}, {"name": "b", "optional": true}],
