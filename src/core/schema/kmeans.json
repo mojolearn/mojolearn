@@ -292,6 +292,7 @@
         {
           "name": "predict",
           "op": "PREDICT",
+          "doc": "The cluster of each row of `X`: the index of its nearest centre in cluster_centers_, an int32 array of length n_samples. Raises an error before fit.",
           "inputs": [
             "X:F32[n,d]"
           ],
@@ -312,6 +313,7 @@
         {
           "name": "transform",
           "op": "TRANSFORM",
+          "doc": "The distance from each row of `X` to every cluster centre: float32 of shape (n_samples, n_clusters), columns in the order of cluster_centers_. The distance is the model's metric: squared Euclidean for 'euclidean' and 'l2_expanded', Euclidean for 'l2_sqrt_expanded'. Raises an error before fit.",
           "inputs": [
             "X:F32[n,d]"
           ],
@@ -330,13 +332,14 @@
         {
           "name": "score",
           "op": "SCORE",
+          "doc": "Minus the inertia of `X` on the fitted centres: the sum over the rows of the distance to the nearest centre (in the model's metric), each row weighted by sample_weight when given, negated so that a higher score is better. Returns a float. Raises an error before fit.",
           "inputs": [
             "X:F32[n,d]",
             "sample_weight:F32[n]?"
           ],
           "output": "F64"
         },
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "cluster_centers_", "axis": 0}, "note": "decision (a) (audit-p3-m-xcl 6, wired by W1C-GEN): `kmeans<i>` for i below cluster_centers_.shape[0] (old mojolearn.cluster)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "doc": "The names of the columns transform returns: 'kmeans0', 'kmeans1', and so on, one per cluster centre, as an array of str. input_features is checked against the fitted features and otherwise unused. Raises an error before fit.", "inputs": [], "names": {"attribute": "cluster_centers_", "axis": 0}, "note": "decision (a) (audit-p3-m-xcl 6, wired by W1C-GEN): `kmeans<i>` for i below cluster_centers_.shape[0] (old mojolearn.cluster)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {
