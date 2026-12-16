@@ -10,8 +10,9 @@ every text the core keeps, and therefore every text it answers, is valid and no 
         refused in words naming the label (`text_utf8_first_invalid`): replacing would merge distinct labels
   a table's text cell (core/admission_table.mojo `_cells`)
         read as TABLE_CELL_BAD_TEXT, refused in that cell's words, as Python's str that cannot be encoded
-  a model file's names (sequence/model_file_dispatch.mojo `_file_text`, core/packed_rows.mojo `_text_here`)
-        refused in words: the file is not one the core wrote
+  a model file's path and source tensor names (sequence/model_file_dispatch.mojo `_file_text`)
+        refused in words (core/packed_rows.mojo `_text_here` reads the library's own compiled-in tables, which are
+        valid by construction, and is not checked)
   a file read as text (`text_of_file`: a tree model's JSON or text, a control stream, a rank table, config.json)
         refused in words naming the file and the byte: one read of the file's bytes where the file enters
   a JSON document's strings and member names (core/native_json_value.mojo `_json_text`: a safetensors header, a
