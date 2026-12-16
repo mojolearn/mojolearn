@@ -837,8 +837,9 @@ def _heavy_row_bootstrap(classifier: Bool) raises:
     <= 1,073,741,823 gives s = 16 (32 fails that and the probability bound both). A tree that drew row 0 k times and
     59 others 60 - k times has the root cover 16 (1,000,000 k + 60 - k) = 960 + 15,999,984 k, exactly, and its two
     children sum to it. The check asks that some tree drew row 0 at least three times: one tree does with
-    probability .08, so 512 trees miss it for fewer than one seed in 10^18. The targets are in [0, 2] and the codes' shares in [0, 1], so the weighted means are too; and the explainer
-    without data is additive to the prediction."""
+    probability .08, so 512 trees miss it for fewer than one seed in 10^18. The targets are in [0, 2] and the
+    codes' shares in [0, 1], so the weighted means are too; and the explainer without data is additive to the
+    prediction."""
     var x = _gx(60, 3, 2)
     var w = List[Float32](length=60, fill=Float32(1.0))
     w[0] = Float32(1000000.0)
