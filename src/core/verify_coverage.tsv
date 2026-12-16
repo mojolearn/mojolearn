@@ -611,8 +611,6 @@ linalg.svdvals	function	1	3	linalg.svdvals[answer]; identity.linalg-svdvals.rank
 linalg.svd	function	1	3	linalg.svd[answer]; identity.fn-linalg-svd[answer]; identity.x-decomp-lu.svd_dup[answer]		-
 linalg.expm	function	1	1	linalg.expm[answer]		-
 linalg.expm_multiply	function	1	1	linalg.expm_multiply[answer]		-
-linalg_fast.matmul_fused	function	0	0			Its kernel is the Apple fast simdgroup GEMM of a build with the fused-epilogue arm, with no identity claim; every identical library refuses it, and the core verify runs identical libraries only, so it has no lane.
-linalg_fast.has_fused	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
 linalg_fast.has_bf16	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
 linalg_fast.to_bf16	function	0	0			A fast-only Apple GPU kernel with no identity claim (modes ['fast']), and the core verify runs identical libraries only, so it has no lane.
 linalg_fast.from_bf16	function	0	0			A fast-only Apple GPU kernel with no identity claim (modes ['fast']), and the core verify runs identical libraries only, so it has no lane.

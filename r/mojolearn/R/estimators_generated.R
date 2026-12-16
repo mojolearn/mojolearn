@@ -79,11 +79,6 @@
 #   linalg.eigh.a: LEFT: BF16: R has no bfloat16 type; the other dtypes of a are passed
 #   linalg.svdvals.a: LEFT: BF16: R has no bfloat16 type; the other dtypes of a are passed
 #   linalg.svd.a: LEFT: BF16: R has no bfloat16 type; the other dtypes of a are passed
-#   linalg_fast.matmul_fused.out: LEFT: out= (out): R writes no caller's array in place; the output product is returned
-#   linalg_fast.matmul_fused.a: LEFT: BF16: R has no bfloat16 type; the other dtypes of a are passed
-#   linalg_fast.matmul_fused.b: LEFT: BF16: R has no bfloat16 type; the other dtypes of b are passed
-#   linalg_fast.matmul_fused.bias: LEFT: BF16: R has no bfloat16 type; the other dtypes of bias are passed
-#   linalg_fast.matmul_fused.residual: LEFT: BF16: R has no bfloat16 type; the other dtypes of residual are passed
 #   linalg_fast.to_bf16.x: LEFT: BF16: R has no bfloat16 type; the other dtypes of x are passed
 #   linalg_fast.from_bf16.bits: LEFT: BF16: R has no bfloat16 type; the other dtypes of bits are passed
 #   linalg_fast.matmul_bf16.out: LEFT: out= (out): R writes no caller's array in place; the output product is returned
@@ -718,7 +713,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "499745115985306924"
+.ml_schema_hash <- "581606989311056256"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -7557,8 +7552,6 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "linalg.svd" = list(arrays = c("a"), outputs = c(U = "data", S = "data", Vh = "data")),
   "linalg.expm" = list(arrays = c("A"), outputs = c(expm = "data")),
   "linalg.expm_multiply" = list(arrays = c("A", "B", "u"), outputs = c(values = "data")),
-  "linalg_fast.matmul_fused" = list(arrays = c("a", "b", "bias", "residual"), outputs = c(product = "array")),
-  "linalg_fast.has_fused" = list(arrays = c(), outputs = c(available = "scalar")),
   "linalg_fast.has_bf16" = list(arrays = c(), outputs = c(available = "scalar")),
   "linalg_fast.to_bf16" = list(arrays = c("x"), outputs = c(bits = "data")),
   "linalg_fast.from_bf16" = list(arrays = c("bits"), outputs = c(values = "data")),
@@ -8501,12 +8494,6 @@ linalg$expm <- function(A, ..., numeric_mode = NULL, device = NULL) .ml_function
 
 # The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
 linalg$expm_multiply <- function(A, B, start = NULL, stop = NULL, num = NULL, endpoint = NULL, traceA = NULL, ..., t = NULL, u = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("linalg.expm_multiply", list(A = A, B = B, u = u), list(start = start, stop = stop, num = num, endpoint = endpoint, traceA = traceA, t = t, numeric_mode = numeric_mode, device = device)[c(!missing(start), !missing(stop), !missing(num), !missing(endpoint), !missing(traceA), !missing(t), !missing(numeric_mode), !missing(device))], list(...))
-
-# C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm).
-linalg_fast$matmul_fused <- function(a, b, ..., bias = NULL, residual = NULL, activation = NULL, transpose_a = FALSE, transpose_b = FALSE, device = NULL) .ml_function_call("linalg_fast.matmul_fused", list(a = a, b = b, bias = bias, residual = residual), list(activation = activation, transpose_a = transpose_a, transpose_b = transpose_b, device = device)[c(!missing(activation), !missing(transpose_a), !missing(transpose_b), !missing(device))], list(...))
-
-# Whether this library carries the fused-epilogue GEMM (matmul_fused).
-linalg_fast$has_fused <- function(...) .ml_function_call("linalg_fast.has_fused", list(), list(), list(...))
 
 # Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
 linalg_fast$has_bf16 <- function(...) .ml_function_call("linalg_fast.has_bf16", list(), list(), list(...))
@@ -9716,7 +9703,6 @@ linalg$PROFILE_BF16 <- "mojolearn.identical.gemm.bf16f32.v1"  # The bfloat16-wei
 linalg$PROFILE_INT8 <- "mojolearn.identical.gemm.int8i32.v1"  # The int8-weight low-bit profile.
 linalg$PROFILE_INT15 <- "mojolearn.identical.gemm.int15i64.v1"  # The fifteen-bit profile.
 linalg$INT15_MAX_K <- 65536L  # The largest contracted extent the fifteen-bit profile accepts.
-linalg_fast$EPILOGUES <- list(list(NULL, 0L), list("bias", 1L), list("bias_residual", 2L), list("bias_silu", 3L), list("bias_gelu", 4L))  # The fused GEMM epilogues and their codes (None: no epilogue).
 lowbit$FORMATS <- c("float32", "bfloat16", "int8")  # The weight formats a low-bit weight is stored in.
 ensemble$LOSSES <- c("MultiClass", "MultiClassOneVsAll", "RMSE", "Logloss", "CrossEntropy", "Quantile", "MAE", "LogLinQuantile", "MAPE", "Poisson", "Lq", "Expectile", "Tweedie", "Huber", "QueryRMSE", "PairLogit", "YetiRank", "MultiRMSE", "lambdarank", "rank_xendcg", "QuerySoftMax")  # The loss names the gradient-boosting estimators accept.
 ensemble$MULTI_OUTPUT_LOSSES <- c("MultiClass", "MultiClassOneVsAll")  # The losses with one output per class.

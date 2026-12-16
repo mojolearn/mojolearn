@@ -17,7 +17,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(499745115985306924LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(581606989311056256LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -4070,45 +4070,6 @@ inline AnyArray expm_multiply(const Input &A, const Input &B, const Input &u = I
 }
 
 } // namespace linalg
-
-namespace linalg_fast {
-
-/// The parameters of matmul_fused (Python's names); a field left unset is not sent: the core's default applies.
-struct matmul_fused_params {
-    std::optional<Value> activation;  ///< str or None, default None: None, 'silu' or 'gelu' (the exact erf GELU), applied after the bias.
-    std::optional<Value> transpose_a;  ///< bool, default False: The stored a is the transpose of the left operand.
-    std::optional<Value> transpose_b;  ///< bool, default False: The stored b is the transpose of the right operand; both flags together are refused.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<matmul_fused_params>(*this, false, {{"activation", &matmul_fused_params::activation}, {"transpose_a", &matmul_fused_params::transpose_a}, {"transpose_b", &matmul_fused_params::transpose_b}, {"device", &matmul_fused_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm).
-/// Python: matmul_fused(a, b, *, bias=None, residual=None, activation=None, transpose_a=False, transpose_b=False, out=None, device=None). Returns the array product (F32 [m,n]) (given out=, it is written there and the array returned is empty).
-inline AnyArray matmul_fused(const Input &a, const Input &b, const Input &bias = Input(), const Input &residual = Input(), const matmul_fused_params &params = matmul_fused_params(), const Output *out = nullptr, const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("linalg_fast.matmul_fused");  // found once per process
-    static const char *const names[] = {"a", "b", "bias", "residual"};
-    const Input arrays[] = {a, b, bias, residual};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 4, values, {{"product", out}});
-    return answer.take(0);
-}
-
-} // namespace linalg_fast
-
-namespace linalg_fast {
-
-/// Whether this library carries the fused-epilogue GEMM (matmul_fused).
-/// Python: has_fused(). Returns the number available.
-inline double has_fused(const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("linalg_fast.has_fused");  // found once per process
-    detail::Pack values;
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.scalar(std::size_t{0});
-}
-
-} // namespace linalg_fast
 
 namespace linalg_fast {
 

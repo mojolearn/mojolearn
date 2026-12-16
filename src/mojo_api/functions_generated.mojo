@@ -11,7 +11,6 @@ NOT OFFERED IN THIS PASS:
   resample.METHODS: a table (tuple / dict) has no comptime form here
   resample.ALTERNATIVES: a table (tuple / dict) has no comptime form here
   resample.INTEGRANDS: a table (tuple / dict) has no comptime form here
-  linalg_fast.EPILOGUES: a table (tuple / dict) has no comptime form here
   lowbit.FORMATS: a table (tuple / dict) has no comptime form here
   ensemble.LOSSES: a table (tuple / dict) has no comptime form here
   ensemble.MULTI_OUTPUT_LOSSES: a table (tuple / dict) has no comptime form here
@@ -377,11 +376,6 @@ comptime FN_LINALG_SVD = "linalg.svd"
 comptime FN_LINALG_EXPM = "linalg.expm"
 #: The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
 comptime FN_LINALG_EXPM_MULTIPLY = "linalg.expm_multiply"
-#: C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm).
-comptime FN_LINALG_FAST_MATMUL_FUSED = "linalg_fast.matmul_fused"
-#: Whether this library carries the fused-epilogue GEMM (matmul_fused).
-comptime FN_LINALG_FAST_HAS_FUSED = "linalg_fast.has_fused"
-#: linalg_fast.has_fused's available is Python's bool: FunctionOutputs.flag("available").
 #: Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
 comptime FN_LINALG_FAST_HAS_BF16 = "linalg_fast.has_bf16"
 #: linalg_fast.has_bf16's available is Python's bool: FunctionOutputs.flag("available").

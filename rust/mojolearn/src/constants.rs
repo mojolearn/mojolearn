@@ -69,13 +69,6 @@ pub mod linalg {
 
 }
 
-/// The public module `linalg_fast`.
-pub mod linalg_fast {
-    /// The fused GEMM epilogues and their codes (None: no epilogue).
-    pub const EPILOGUES: &[(Option<&str>, i64)] = &[(None, 0), (Some("bias"), 1), (Some("bias_residual"), 2), (Some("bias_silu"), 3), (Some("bias_gelu"), 4)];
-
-}
-
 /// The public module `lowbit`.
 pub mod lowbit {
     /// The weight formats a low-bit weight is stored in.

@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 563
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 499745115985306924LL
+#define MOJOLEARN_FUNCTION_COUNT 561
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 581606989311056256LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -2246,27 +2246,6 @@
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output values               data   F32 
- */
-
-#define MOJOLEARN_FN_LINALG_FAST_MATMUL_FUSED "linalg_fast.matmul_fused"
-/* linalg_fast.matmul_fused: C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm).
- *   devices cpu, gpu, modes identical, fast
- *   array  a                    x          F32/I32/I64/BF16/I8 [ra,ca]
- *   array  b                    x          F32/I32/I64/BF16/I8 [rb,cb]
- *   array  bias                 weights    F32/I32/I64/BF16/I8 [nb] (optional)
- *   array  residual             x          F32/I32/I64/BF16/I8 [rr,cr] (optional)
- *   value  activation           union                  fit_data  default null
- *   value  transpose_a          truthy                 construct default false
- *   value  transpose_b          truthy                 construct default false
- *   value  out                  refuse_unless_default  fit_data  default null
- *   value  device               device                 construct default null
- *   output product              array  F32 [m,n]
- */
-
-#define MOJOLEARN_FN_LINALG_FAST_HAS_FUSED "linalg_fast.has_fused"
-/* linalg_fast.has_fused: Whether this library carries the fused-epilogue GEMM (matmul_fused).
- *   devices cpu, gpu, modes identical, fast
- *   output available            scalar I64 
  */
 
 #define MOJOLEARN_FN_LINALG_FAST_HAS_BF16 "linalg_fast.has_bf16"

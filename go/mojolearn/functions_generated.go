@@ -4605,45 +4605,6 @@ func LinalgExpmMultiplyDevice(v string) Option { return With("device", Str(v)) }
 // LinalgExpmMultiplyDeviceNone sets device to None.
 func LinalgExpmMultiplyDeviceNone() Option { return With("device", None()) }
 
-var fnLinalgFastMatmulFused = &function{path: "linalg_fast.matmul_fused"}
-
-// LinalgFastMatmulFused is linalg_fast.matmul_fused: C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm).
-// Its arrays: a (F32/I32/I64/BF16/I8); b (F32/I32/I64/BF16/I8); bias (F32/I32/I64/BF16/I8, nil: not given); residual (F32/I32/I64/BF16/I8, nil: not given).
-// Its options: LinalgFastMatmulFusedActivation, LinalgFastMatmulFusedTransposeA, LinalgFastMatmulFusedTransposeB, LinalgFastMatmulFusedOut, LinalgFastMatmulFusedDevice.
-// It returns the function's outputs by name: product (array).
-func LinalgFastMatmulFused(a Array, b Array, bias Array, residual Array, opts ...Option) (Outputs, error) {
-	return fnLinalgFastMatmulFused.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"bias", bias, rankAsGiven}, {"residual", residual, rankAsGiven}}, opts)
-}
-
-// LinalgFastMatmulFusedActivation sets activation: None, 'silu' or 'gelu' (the exact erf GELU), applied after the bias. One of 'silu', 'gelu'. Default: None.
-func LinalgFastMatmulFusedActivation(v string) Option { return With("activation", Str(v)) }
-
-// LinalgFastMatmulFusedActivationNone sets activation to None.
-func LinalgFastMatmulFusedActivationNone() Option { return With("activation", None()) }
-
-// LinalgFastMatmulFusedTransposeA sets transpose_a: The stored a is the transpose of the left operand. Default: False.
-func LinalgFastMatmulFusedTransposeA(v bool) Option { return With("transpose_a", Bool(v)) }
-
-// LinalgFastMatmulFusedTransposeB sets transpose_b: The stored b is the transpose of the right operand; both flags together are refused. Default: False.
-func LinalgFastMatmulFusedTransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
-
-// LinalgFastMatmulFusedOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's element count is the output's; it is written in a's dtype). The destination buffer the product is written into. Default: None.
-func LinalgFastMatmulFusedOut(a Array) Option { return Dst("product", a) }
-
-// LinalgFastMatmulFusedDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgFastMatmulFusedDevice(v string) Option { return With("device", Str(v)) }
-
-// LinalgFastMatmulFusedDeviceNone sets device to None.
-func LinalgFastMatmulFusedDeviceNone() Option { return With("device", None()) }
-
-var fnLinalgFastHasFused = &function{path: "linalg_fast.has_fused"}
-
-// LinalgFastHasFused is linalg_fast.has_fused: Whether this library carries the fused-epilogue GEMM (matmul_fused).
-// It returns the function's outputs by name: available (scalar).
-func LinalgFastHasFused(opts ...Option) (Outputs, error) {
-	return fnLinalgFastHasFused.call(nil, opts)
-}
-
 var fnLinalgFastHasBf16 = &function{path: "linalg_fast.has_bf16"}
 
 // LinalgFastHasBf16 is linalg_fast.has_bf16: Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
