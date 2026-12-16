@@ -38,7 +38,7 @@
      ]},
 
     {"name": "embedding_device_without_session",
-     "fixture": "capi/tests/smoke_p3nngraph2.h ng2_embedding_case: forward(ids, device=True, session=None) is refused on every column in the same words: device=True needs session= (the CPU library takes a session's host tensors since 2026-12-16)",
+     "fixture": "capi/tests/smoke_p3nngraph2.h:206-226 ng2_embedding_case: forward(ids, device=True, session=None) is refused on every column, in other words per column: the CPU library has no device I/O (refused before the session is read), a GPU library needs session=",
      "estimator": "Embedding",
      "construct": [{"param": "num_embeddings", "kind": "int", "value": 4}, {"param": "embedding_dim", "kind": "int", "value": 3},
                    {"param": "padding_idx", "kind": "int", "value": 1},
@@ -46,7 +46,7 @@
      "calls": [
        {"method": "forward", "values": [{"key": "device", "kind": "bool", "integer": 1}, {"key": "session", "kind": "None"}],
         "arrays": [{"key": "ids", "dtype": "I64", "rows": 5, "cols": 0, "data": [0, 2, 2, 3, 1]}],
-        "refusal": {"contains": "requires session="}}
+        "refusal": [{"contains": "has no device I/O entries", "column": "cpu"}, {"contains": "requires session=", "column": "gpu"}]}
      ]},
 
     {"name": "ridge_without_intercept",

@@ -35,34 +35,30 @@
                    {"param": "hidden_act", "kind": "str", "value": "gelu"}],
      "refusal": {"text": "NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented"}},
 
-    {"name": "p3nngraph2_embedding_case_to_device",
-     "fixture": "capi/tests/smoke_p3nngraph2.h ng2_embedding_case: Embedding(4, 3, padding_idx=1, weight).to_device(ones (5, 3), session=Session(record=False)) answers a tensor of the session on every column (on the CPU library its words are host words, sequence/nn_graph_layer_member.mojo `_to_device`); read back with Session.numpy it holds the fifteen ones, shape (5, 3)",
+    {"name": "p3nngraph2_embedding_case_to_device_cpu",
+     "fixture": "capi/tests/smoke_p3nngraph2.h:241-244 ng2_embedding_case: Embedding(4, 3, padding_idx=1, weight).to_device(ones (5, 3), session=Session(record=False)) is refused on the CPU library in Python's CPU-build words (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "Embedding",
      "construct": [{"param": "num_embeddings", "kind": "int", "value": 4}, {"param": "embedding_dim", "kind": "int", "value": 3},
                    {"param": "padding_idx", "kind": "int", "value": 1},
                    {"param": "weight", "kind": "array", "cols": 3, "value": [[0.5, -1.0, 0.25], [1.5, 0.0, -0.5], [-0.75, 2.0, 1.0], [0.125, -0.25, 0.75]]}],
      "calls": [
        {"make": {"estimator": "Session", "construct": [{"param": "record", "kind": "bool", "value": false}]}, "as": "$session"},
-       {"method": "to_device", "as": "$t", "values": [{"key": "session", "ref": "$session"}],
-        "arrays": [{"key": "a", "dtype": "F32", "rows": 5, "cols": 3, "data": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}]},
-       {"method": "numpy", "on": "$session", "values": [{"key": "h", "from": "$t.tensor", "kind": "int"}],
-        "expect": [{"of": "array", "values": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "shape": [5, 3]}]}
+       {"method": "to_device", "values": [{"key": "session", "ref": "$session"}],
+        "arrays": [{"key": "a", "dtype": "F32", "rows": 5, "cols": 3, "data": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"contains": "RuntimeError: mojolearn Embedding: this binding has no device I/O entries", "column": "cpu"}}
      ]},
 
-    {"name": "p3nngraph2_embedding_case_device",
-     "fixture": "capi/tests/smoke_p3nngraph2.h ng2_embedding_case: Embedding(4, 3, padding_idx=1, weight).forward(ids [0, 2, 2, 3, 1], device=True, session=Session(record=False)) answers a tensor of the session on every column (the CPU library runs the host forward into its host words, sequence/nn_graph_layer_member.mojo `_embedding_forward_tensor`); read back with Session.numpy it holds the host forward's y bit for bit",
+    {"name": "p3nngraph2_embedding_case_device_cpu",
+     "fixture": "capi/tests/smoke_p3nngraph2.h:193-197 ng2_embedding_case: Embedding(4, 3, padding_idx=1, weight).forward(ids [0, 2, 2, 3, 1], device=True, session=Session(record=False)) is refused on the CPU library, before the session is read (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "Embedding",
      "construct": [{"param": "num_embeddings", "kind": "int", "value": 4}, {"param": "embedding_dim", "kind": "int", "value": 3},
                    {"param": "padding_idx", "kind": "int", "value": 1},
                    {"param": "weight", "kind": "array", "cols": 3, "value": [[0.5, -1.0, 0.25], [1.5, 0.0, -0.5], [-0.75, 2.0, 1.0], [0.125, -0.25, 0.75]]}],
      "calls": [
        {"make": {"estimator": "Session", "construct": [{"param": "record", "kind": "bool", "value": false}]}, "as": "$session"},
-       {"method": "forward", "as": "$yh", "values": [{"key": "device", "kind": "bool", "integer": 0}],
-        "arrays": [{"key": "ids", "dtype": "I64", "rows": 5, "cols": 0, "data": [0, 2, 2, 3, 1]}]},
-       {"method": "forward", "as": "$yd", "values": [{"key": "device", "kind": "bool", "integer": 1}, {"key": "session", "ref": "$session"}],
-        "arrays": [{"key": "ids", "dtype": "I64", "rows": 5, "cols": 0, "data": [0, 2, 2, 3, 1]}]},
-       {"method": "numpy", "on": "$session", "values": [{"key": "h", "from": "$yd.tensor", "kind": "int"}],
-        "expect": [{"of": "array", "same_as": "$yh.y"}]}
+       {"method": "forward", "values": [{"key": "device", "kind": "bool", "integer": 1}, {"key": "session", "ref": "$session"}],
+        "arrays": [{"key": "ids", "dtype": "I64", "rows": 5, "cols": 0, "data": [0, 2, 2, 3, 1]}],
+        "refusal": {"contains": "has no device I/O entries; use host arrays (device=False)", "column": "cpu"}}
      ]},
 
     {"name": "p3nnscvi_fit_case_digests",
@@ -1728,18 +1724,17 @@
        {"attribute": "inverse_components_", "refusal": {"text": "AttributeError: 'GaussianRandomProjection' object has no attribute 'inverse_components_'"}}
      ]},
 
-    {"name": "p3nngraph2_moe_case_to_device",
-     "fixture": "capi/tests/smoke_p3nngraph2.h ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) answers a tensor of the session on every column (on the CPU library its words are host words, sequence/nn_graph_layer_member.mojo `_to_device`); read back with Session.numpy it holds X, shape (12, 3)",
+    {"name": "p3nngraph2_moe_case_to_device_cpu",
+     "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "MoEBlock",
      "construct": [{"param": "hidden_size", "kind": "int", "value": 3}, {"param": "intermediate_size", "kind": "int", "value": 4},
                    {"param": "num_experts", "kind": "int", "value": 4}, {"param": "top_k", "kind": "int", "value": 2}],
      "calls": [
        {"make": {"estimator": "Session", "construct": [{"param": "record", "kind": "bool", "value": false}]}, "as": "$session"},
        {"method": "forward", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
-       {"method": "to_device", "as": "$t", "values": [{"key": "session", "ref": "$session"}],
-        "arrays": [{"key": "a", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
-       {"method": "numpy", "on": "$session", "values": [{"key": "h", "from": "$t.tensor", "kind": "int"}],
-        "expect": [{"of": "array", "shape": [12, 3], "values": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]}
+       {"method": "to_device", "values": [{"key": "session", "ref": "$session"}],
+        "arrays": [{"key": "a", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"contains": "RuntimeError: this native sequence binding has no device tensors", "column": "cpu"}}
      ]},
 
     {"name": "p3nngraph2_moe_case_set_weights",
