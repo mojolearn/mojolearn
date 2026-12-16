@@ -416,8 +416,9 @@ struct FunctionArraySpec(Copyable, Movable):
     var fold_tail: Bool
     # (2026-12-16) "positions": the array holds ROW POSITIONS the caller gives (fit_ordered_rmse's permutation): a call
     # made with an index base (R, Julia, MATLAB: "__index_base__") gives them in that base, and the core takes them to
-    # its 0 once before admission (capi `_function_arrays_from_base`; -1, no position, kept), as it takes a position
-    # param's values. Last field: the packed rows number fields by their place in this struct
+    # its 0 once, after the contents are admitted and before the entry reads them (`_arrays_from_base`; an element
+    # below the base refused in words), as capi takes a position param's values. Last field: the packed rows number
+    # fields by their place in this struct
     var positions: Bool
 
     def __init__(out self, var name: String, dtypes: Int, cast: Int, rank: Int, slot: Int):
@@ -1848,10 +1849,11 @@ def _arrays_from_base(plan: FunctionPlan, view_of: List[Int], arrays: List[Funct
                       base: Int) raises:
     """(2026-12-16, Andrew: row positions a user GIVES follow the same index base as the ones they receive) Each
     array the schema marks "positions" (FunctionArraySpec.positions: fit_ordered_rmse's permutation), as admitted
-    (int32 or int64, the caller's or a held cast), copied ONCE into a held buffer of the same dtype with `base` taken
-    from every element but -1 (no position, in every base), as capi `_positions_from_base_of` takes a position
-    param's values; the entry and its checks (the bijection) read the 0-based copy. Never the caller's buffer.
-    Only a call given a base (R, Julia, MATLAB) pays it: one pass over the elements of each such array."""
+    (int32 or int64, the caller's or a held cast), written ONCE into a held buffer of the same dtype with `base` taken
+    from every element (core/index_base.mojo `index_base_take`: one pass, split over the host's cores); the entry and
+    its checks (the bijection) read the 0-based copy. Never the caller's buffer. An element below the caller's base (a
+    1-based caller's 0 or a negative, -1 included: a positions array has no "none") is refused in words naming the
+    array, never turned into -1 or the last row. Only a call given a base (R, Julia, MATLAB) pays it."""
     ref lay = plan.layout
     for i in range(len(lay.arrays)):  # small-loop(the function's arrays, once per call)
         if not lay.arrays[i].positions or view_of[i] < 0 or held.address[i] == 0:
@@ -1863,11 +1865,11 @@ def _arrays_from_base(plan: FunctionPlan, view_of: List[Int], arrays: List[Funct
         var width = 8 if code == MEMBER_I64 else 4
         var buffer = List[UInt8](length=max(n * width, 8), fill=UInt8(0))
         var dst = Int(buffer.unsafe_ptr())
-        if n > 0:
-            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
-                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=held.address[i]),
-                          count=n * width)
-            index_base_take(dst, n, code, base)  # (core/index_base.mojo: -1 kept, every other element less base)
+        var bad = index_base_take(held.address[i], dst, n, code, base, False)
+        if bad >= 0:
+            raise Error("ValueError: " + plan.params.name + ": " + lay.arrays[i].name + " holds positions counted from "
+                + String(base) + " in this language; its element " + String(bad + base) + " is below " + String(base)
+                + " (0 and negative values name no position here)")
         held.address[i] = dst
         held.buffers.append(buffer^)
 

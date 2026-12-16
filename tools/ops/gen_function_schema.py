@@ -1343,7 +1343,7 @@ def check_array(gen, f, a, w, req):
             gen.problem(w, "an inplace array is never cast from C128 (no complex write-back): drop C128 from cast_from")
     if "positions" in a:
         # (2026-12-16) an integer array of row positions the caller gives: a 1-based caller's are taken to 0 by the core
-        # (capi `_function_arrays_from_base`), which reads int32 / int64 elements only
+        # (core/function_call.mojo `_arrays_from_base`), which reads int32 / int64 elements only
         if a["positions"] is not True:
             gen.problem(w, "positions takes true (the caller's row positions, in its index base)")
         elif (not set(a.get("dtypes") or []) <= {"I32", "I64"} or not set(a.get("cast_from") or []) <= {"I32", "I64"}
