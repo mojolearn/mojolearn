@@ -673,6 +673,7 @@ build)
     # total every minute)
     $PY tools/ops/native_testsuite_groups.py compile --gen "$gen" --cores "$cores" --workers "$jobs" --state "$TS_STATE" \
         | tee "$out/logs/testsuite-units-$column.txt"
+    sched_rc=${PIPESTATUS[0]}  # (the scheduler's own error, not a compile's: the build ends red, below)
     # a group that did not compile: its files compiled one at a time IN THE SAME PASS, queued the moment the group failed
     # (native_testsuite_groups.py cmd_compile, w34-tools 2026-12-12: the second pass after the whole first one left the
     # box at 25 falling to 1 busy core of 32 for an hour in job cpc1-0101), so each failing file has its own red row.
@@ -709,6 +710,7 @@ build)
     compiles=$(cat "$units_f" "$regroup_f" | grep -c ' rc=')
     uploads=$(cat "$out"/logs/build-ts-*.log 2> /dev/null | grep -c '^native_testsuite_cache: R2 uploaded')
     echo "testsuite cache: column=$column units=$(( ng + ns )) keyed=$keyed hits=$(( hl + hr )) local=$hl r2=$hr misses=$(( keyed - hl - hr )) compiles=$compiles uploads=$uploads"
+    [ "$sched_rc" = 0 ] || { echo "testsuite: the compile scheduler stopped (rc $sched_rc): this build is red"; exit 1; }
     exit 0 ;;
 place)
     # (header) the run directories of programs built elsewhere; seconds: one hard link and a few symbolic links each

@@ -1034,11 +1034,17 @@ class LibraryFirst:
     def locked(self):
         return self.ledger.locked()
 
-    def publish(self, gib):
+    def publish(self, gib, compiles=None):
+        # (no count: BoxLedger's count is the LIBRARY builds' share of the cores, which the check compiles, at a lower
+        # priority, do not take from)
         self.ledger.publish(gib)
 
     def room_gib(self):
         return self.ledger.room_gib() - claimed_gib(self.ledger.home)
+
+    def core_free(self, mine):
+        """Always: --workers caps the check compiles at the cores, and their lower priority gives a library's first."""
+        return True
 
 
 def cmd_compile(a) -> int:
@@ -1126,7 +1132,18 @@ def cmd_compile(a) -> int:
             refused_kb = unit[3]
         return None
 
+    crashed = []  # a worker's own error (not a compile's): the step must never end green with units not compiled
+
     def worker():
+        try:
+            compile_units()
+        except BaseException as err:  # noqa: BLE001 -- reported below, the step ends red
+            with cond:
+                crashed.append(f"{type(err).__name__}: {err}")
+                cond.notify_all()
+            raise
+
+    def compile_units():
         while True:
             with cond:
                 unit = take()
@@ -1190,6 +1207,11 @@ def cmd_compile(a) -> int:
             t.join()
     finally:
         stop.set()
+    if crashed or pending or state["done"] != state["total"]:
+        print(f"testsuite compile: REFUSED: {state['done']} of {state['total']} units compiled, {len(pending)} never "
+              f"started; {len(crashed)} workers stopped by an error of the scheduler itself: "
+              f"{crashed[0] if crashed else 'none named'}", flush=True)
+        return 1
     return 0
 
 

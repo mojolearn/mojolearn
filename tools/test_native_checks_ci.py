@@ -1021,6 +1021,12 @@ def test_check_compiles_leave_the_memory_a_library_build_still_claims(tmp_path):
     assert g.claimed_gib(home) == 0.0 and view.room_gib() == 96          # 3 claimed, 4 in its entry: nothing beyond
     claim.close()
     assert not (home / "claim" / "job-lib-cpu").exists() and g.claimed_gib(home) == 0.0
+    # through the gate the compiles use, a second unit beside the first (2026-12-16, cpc1-0003: the view had no
+    # `core_free` and no count in `publish`, every worker stopped there and the step ended green with nothing compiled)
+    gate = cs.MemoryGate(0.0, read=lambda: 90.0, ledger=view)
+    assert gate.admit(2.0) and gate.admit(2.0) and gate.n == 2
+    gate.finish(2.0)
+    assert gate.n == 1 and not (home / "compiles").exists()
 
 
 def test_compile_publishes_its_running_count_for_the_box_job(tmp_path):

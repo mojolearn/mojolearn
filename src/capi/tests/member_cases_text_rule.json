@@ -2,12 +2,12 @@
   "source": "the text rule for what enters from a file or as bytes (src/core/text_utf8.mojo: a text is checked as valid UTF-8 once, where it enters the core, and refused in words) and the two generic input words these cases need (tools/ops/conformance_cases.py V2_WORDS text_hex, int_na; src/capi/tests/member_cases_run.h mc_text_hex, mc_strided_word). Every expected refusal is the text the code raises, read from the source named in the case; none was taken from an execution. A file is written into {case_dir} from its hex, so it can hold the byte ff, which begins no UTF-8 sequence.",
   "cases": [
     {"name": "text_rule_labels_given_as_bytes_not_utf8",
-     "fixture": "src/core/member_labels.mojo `_text_table` (the labels checked once at fit): BernoulliNB().fit on four rows with the TEXT labels 'egg', the one byte ff, 'egg', 'ham' given as bytes (text_hex 656767 / ff / 656767 / 68616d): label 1 (counted from 0) is not UTF-8 at its byte 0; refused, never replaced (a replacement could merge two labels)",
+     "fixture": "src/core/member_labels.mojo `_text_table` (the labels checked once at fit): BernoulliNB().fit on four rows with the TEXT labels 'egg', the two bytes 61 ff, 'egg', 'ham' given as bytes (text_hex 656767 / 61ff / 656767 / 68616d; a lone ff is the missing label's mark, refused in other words): label 1 (counted from 0) is not UTF-8 at its byte 1; refused, never replaced (a replacement could merge two labels)",
      "estimator": "BernoulliNB",
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 0, 1]},
-                                    {"key": "y", "dtype": "TEXT", "shape": [4], "text_hex": ["656767", "ff", "656767", "68616d"]}],
-        "refusal": {"contains": "text label 1 is not valid UTF-8 (its byte 0)"}}
+                                    {"key": "y", "dtype": "TEXT", "shape": [4], "text_hex": ["656767", "61ff", "656767", "68616d"]}],
+        "refusal": {"contains": "text label 1 is not valid UTF-8 (its byte 1)"}}
      ]},
     {"name": "text_rule_labels_given_as_bytes_served",
      "fixture": "the same fit with every label valid UTF-8 given as bytes (text_hex 656767 'egg', c3a9 the two bytes of U+00E9, 656767, c3a9): served, classes_ the two labels in code point order ('egg' before U+00E9): the bytes reach the core as a caller's texts do",
