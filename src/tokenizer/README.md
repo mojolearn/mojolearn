@@ -95,13 +95,15 @@ trained vocabulary (`checks/native_tests/bpe_gpu_identity.mojo`,
 | normalizer `Nmt` | none | `nmt_accents.mojo` |
 | normalizer `StripAccents` | none | `nmt_accents.mojo` |
 
-Refused: `Metaspace` with `add_prefix_space` false beside `prepend_scheme` `always` (Hugging Face refuses the file
-too), and a text with an unknown character for a `Unigram` model whose `unk_id` is null (Hugging Face's encode fails
-there).
+Refused: `Metaspace` with `add_prefix_space` false beside any `prepend_scheme` but `never`, the default `always`
+included, and with a null `prepend_scheme` (Hugging Face refuses the file too), and a text with an unknown character
+for a `Unigram` model whose `unk_id` is null (Hugging Face's encode fails there).
 
 The Unigram search adds Float64 scores and runs on the host's cores in every library, CPU and GPU: some GPUs have no
-Float64, and the rounding of the sums decides ties. `impl/unicode_ranges.mojo` holds the Unicode 16.0.0 properties
-Python's `unicodedata` does not give. `checks/native_tests/unigram_steps_check.mojo` checks all of it.
+Float64, and the rounding of the sums decides ties. `impl/unicode_ranges.mojo` holds the properties Python's
+`unicodedata` does not give: the grapheme cluster tables at Unicode 16.0.0 (the library's unicode-segmentation
+1.12.0), and General_Category Mark at Unicode 9.0.0 for `StripAccents` (the library's
+unicode-normalization-alignments 0.1.12). `checks/native_tests/unigram_steps_check.mojo` checks all of it.
 
 ## The trainer (2026-09-16)
 
