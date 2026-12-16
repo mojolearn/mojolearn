@@ -17,7 +17,7 @@ THE STEP (`bert_normalize`), each part over the whole text, in this order:
                         (`drop_nonspacing_marks_bytes`)
 
 "Other" and "nonspacing mark" are the lists of the Rust crate the format calls (unicode_categories 0.1.1: its Cc, Cf
-and Co lists, which hold no Cn and of the private use areas only the six range ends; its Mn list), kept in
+and Co lists, which hold no Cn and no Cs, with the three private use areas whole; its Mn list), kept in
 tokenizer/impl/bert_classes_table.mojo (tools/tokenizer/gen_bert_classes.py), not the pinned Unicode database's
 categories, which differ from them for characters assigned since.
   lowercase             every character replaced by its full lowercase, each alone (StepTables `append_lower`)
