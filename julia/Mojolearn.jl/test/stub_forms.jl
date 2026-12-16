@@ -217,7 +217,7 @@ end
         # (src/core/index_base.mojo), so Julia shifts nothing: the stub's record shows the 1-based values sent
         m = ML.OrderedRMSE()
         ML.fit!(m, reshape(collect(1.0:10.0), 5, 2), collect(1.0:5.0); permutation = [3, 1, 5, 2, 4])
-        @test occursin("sum=15", line(stubcall("stub.last"), "value permutation"))  # 3 + 1 + 5 + 2 + 4, not 10
+        @test occursin("items=3,1,5,2,4", line(stubcall("stub.last"), "value permutation"))  # as given, from 1
         close(m)
     end
 
