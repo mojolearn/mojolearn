@@ -654,6 +654,7 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     if R - m < 1:
         raise Error("var_fit: too few observations for the lag order (need n - p > k_trend + K p)")
     comptime if TSA2_VAR:
+        from sequence.ops_impl_fast import _var_fit_queued
         return _var_fit_queued(ex, addrs, n, K, p, kt, R, m)
     var y = ex.alloc(n * K)
     ex.upload(y, fptr(addrs[0], "y"), n * K)
@@ -721,129 +722,8 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     return 0
 
 
-def _var_gemm_coop[E: Exec](
-    mut ex: E, A: FP, B: FP, C: FP, M: Int, N: Int, K: Int,
-    sam: Int, sak: Int, sbk: Int, sbn: Int, ldc: Int,
-) raises:
-    """`gemm` (no accumulate) as one OP_GEMM launch flagged i11 = 1 for the
-    coop route (SEQ_FAST_VAR_COOP); op_gemm itself never reads i11."""
-    var a = Args()
-    a.p0 = A
-    a.p1 = B
-    a.p2 = C
-    a.i0 = M
-    a.i1 = N
-    a.i2 = K
-    a.i3 = sam
-    a.i4 = sak
-    a.i5 = sbk
-    a.i6 = sbn
-    a.i7 = 0
-    a.i8 = ldc
-    a.i11 = 1
-    ex.launch[OP_GEMM](a, M * N)
-
-
-def _var_fit_queued[E: Exec](
-    mut ex: E, addrs: List[Int], n: Int, K: Int, p: Int, kt: Int, R: Int, m: Int,
-) raises -> Int:
-    """`var_fit_impl` under -D MOJOLEARN_TSA2_VAR (FAST + Apple): one upload (no
-    zero fill), one workspace (one fill for nine), eight launches queued
-    with nothing between them, four downloads sharing ONE wait. Main's fit
-    waits after the Cholesky to read the status word before it queues the
-    residual products; here the products are queued regardless and the
-    status word comes down with the outputs: on a non-positive pivot the
-    code is returned and the Python layer raises without reading the
-    arrays (which then hold the unsolved products, finite words, not
-    main's untouched zeros). The residual and sigma_u products fuse their
-    epilogues (`op_var_resid`, `op_var_sigma`: the same chains)."""
-    var y = ex.bind(fptr(addrs[0], "y"), n * K)
-    var ws = ex.alloc(R * m + R * K + m + m * m + m * K + R * K + K * K + 1)
-    var Z = ws
-    var Ys = Z + R * m
-    var sc = Ys + R * K
-    var G = sc + m
-    var Bm = G + m * m
-    var Rs = Bm + m * K
-    var S = Rs + R * K
-    var status = S + K * K
-    var a = Args()
-    a.p0 = y
-    a.p1 = Z
-    a.p2 = Ys
-    a.i0 = K
-    a.i1 = p
-    a.i2 = kt
-    a.i3 = m
-    ex.launch[OP_VAR_DESIGN](a, R * m)
-    var b = Args()
-    b.p0 = Z
-    b.p1 = sc
-    b.i0 = R
-    b.i1 = m
-    ex.launch[OP_COLSCALE](b, m)
-    # MOJOLEARN_SEQ_FAST_VAR_COOP (sequence/ops.mojo; holds wherever TSA2_VAR,
-    # the only build that reaches this function): the two R-long
-    # normal-equation products as coop cells (Args.i11 = 1 asks
-    # DeviceExec.launch for coop_kernel[OP_GEMM]; the same chain). A K
-    # long enough for gemm's FAST split keeps the split.
-    # TOMBSTONE: MOJOLEARN_SEQ_FAST_VAR_COOP_OFF (superseded: the coop default) deleted 2026-11-15 by
-    # lane/expdel-04-neural; code recoverable at 72b582962f.
-    # Restore: git apply experiments/removed/MOJOLEARN_SEQ_FAST_VAR_COOP_OFF.patch
-    if R < 32768:
-        _var_gemm_coop(ex, Z, Z, G, m, m, R, 1, m, m, 1, m)
-        _var_gemm_coop(ex, Z, Ys, Bm, m, K, R, 1, m, K, 1, K)
-    else:
-        gemm(ex, Z, Z, G, m, m, R, 1, m, m, 1, False, m)
-        gemm(ex, Z, Ys, Bm, m, K, R, 1, m, K, 1, False, K)
-    var c = Args()
-    c.p0 = G
-    c.p1 = Bm
-    c.p2 = status
-    c.i0 = m
-    c.i1 = K
-    ex.launch[OP_CHOLSOLVE](c, 1)
-    var d = Args()
-    d.p0 = Z
-    d.p1 = Bm
-    d.p2 = Ys
-    d.p3 = Rs
-    d.i0 = K
-    d.i1 = m
-    ex.launch[OP_VAR_RESID](d, R * K)
-    var e = Args()
-    e.p0 = Rs
-    e.p1 = S
-    e.i0 = K
-    e.i1 = R
-    e.f0 = Float32(1.0) / Float32(R - m)
-    ex.launch[OP_VAR_SIGMA](e, K * K)
-    var f = Args()
-    f.p0 = Bm
-    f.p1 = sc
-    f.i1 = K
-    ex.launch[OP_ROWSCALE](f, m * K)
-    comptime if SEQ_FAST_VAR_ONECOPY:
-        # lane/apple-fast-gap-tsa: params | resid | sigma_u | status lie in one
-        # span of the workspace: one device-to-host copy replaces four
-        var span = m * K + R * K + K * K + 1
-        var tmp = List[Float32](length=span, fill=Float32(0.0))
-        var tp = FP(unsafe_from_address=Int(tmp.unsafe_ptr()))
-        ex.download_async(tp, Bm, span)
-        ex.sync()
-        unsafe_memcpy(dest=fptr(addrs[1], "params"), src=tp, count=m * K)
-        unsafe_memcpy(dest=fptr(addrs[3], "resid"), src=tp + m * K, count=R * K)
-        unsafe_memcpy(dest=fptr(addrs[2], "sigma_u"), src=tp + m * K + R * K, count=K * K)
-        var code = Int(tp.unsafe_load(m * K + R * K + K * K))
-        _ = tmp^
-        return code
-    var st = List[Float32](length=1, fill=Float32(0.0))
-    ex.download_async(FP(unsafe_from_address=Int(st.unsafe_ptr())), status, 1)
-    ex.download_async(fptr(addrs[1], "params"), Bm, m * K)
-    ex.download_async(fptr(addrs[2], "sigma_u"), S, K * K)
-    ex.download_async(fptr(addrs[3], "resid"), Rs, R * K)
-    ex.sync()
-    return Int(st[0])
+# `_var_fit_queued` and its `_var_gemm_coop` (`var_fit_impl` on Apple `fast`, TSA2_VAR) are in
+# sequence/ops_impl_fast.mojo (fast-only), imported inside `var_fit_impl`'s `comptime if TSA2_VAR` branch.
 
 
 def var_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
@@ -1480,7 +1360,7 @@ comptime PROPHET_FAST_MIN_N = 16384
 
 
 # PROPHET_LB_CHUNK (the evaluations between two reads of the running-series word) is with the fast long-series fit,
-# in sequence/prophet_fit_fast.mojo (fast-only).
+# in sequence/ops_impl_fast.mojo (fast-only).
 
 
 # TOMBSTONE: _prophet_fg_dev + lbfgs_prophet_host (FAST Prophet's host L-BFGS driver: theta uploaded and gradient + sse downloaded with a sync per evaluation, one series at a time) deleted 2026-11-09 by b70c3eda7c; code recoverable at b70c3eda7c^.
@@ -1517,8 +1397,8 @@ def prophet_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Li
     if K > 0:
         ex.upload(Sg, fptr(addrs[6], "prior scales"), K)
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        # FAST (apple2), a long series: the fast-only body (sequence/prophet_fit_fast.mojo), named only here
-        from sequence.prophet_fit_fast import prophet_fit_long_fast
+        # FAST (apple2), a long series: the fast-only body (sequence/ops_impl_fast.mojo), named only here
+        from sequence.ops_impl_fast import prophet_fit_long_fast
         if N >= PROPHET_FAST_MIN_N:
             return prophet_fit_long_fast(ex, addrs, ip, fp, B, N, K, S, P, X, Y, T, C_, Sg)
     var Pm = ex.alloc(B * P)
