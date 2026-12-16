@@ -10,7 +10,7 @@ are the former GIL-released block, unchanged (lane rs-decomposition,
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from gemm.linalg_native import _DEVCTX_SLOT, _dev_f32
-from gemm.afn_apple_fast import AFN_EPI_BIAS_GELU, AFN_EPI_BIAS_RESID, AFN_EPI_NONE, AFN_GEMM_EPILOGUE, afn_gemm_fused_into
+from gemm.afn_apple_gate import AFN_EPI_BIAS_GELU, AFN_EPI_BIAS_RESID, AFN_EPI_NONE, AFN_GEMM_EPILOGUE, afn_gemm_fused_into
 from gemm.contract import OP_NN, OP_NT, OP_TN
 
 

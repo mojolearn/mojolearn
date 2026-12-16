@@ -73,6 +73,13 @@ def svd_rotation_significant(app: Float32, aqq: Float32) -> Bool:
 
 comptime F32Ptr = MutPointer[Float32, MutAnyOrigin]
 
+# The split-K policy of the Apple fast matrix-unit GEMM launcher (x_decomp/device_fast.mojo `_launch_gemm_mma`) and of
+# the batched MCD launchers that copy it (x_decomp/mcd_bgemm.mojo, mcd_bmma.mojo). Two numbers, moved here from
+# x_decomp/device.mojo (which still exports them) so that the fast-only launcher does not import the module it was
+# cut from; the reasoning is beside DECOMP_FAST_GEMM_MMA in x_decomp/device.mojo.
+comptime DFG_BLOCK_TARGET = 640
+comptime DFG_MIN_SPLIT_STEPS = 512
+
 
 @always_inline
 def eo_flush_item(d: F32Ptr, e: F32Ptr, dd: F32Ptr, ee: F32Ptr, i: Int, n: Int):

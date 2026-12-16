@@ -28,7 +28,7 @@ from x_decomp.resident_train import (
     dev_lu_gesv_run,
 )
 from x_decomp.s_linalg_fast import LU_RESIDENT_ENTRIES, dev_lu_factor_in_run, dev_lu_solve_in_run
-from x_decomp.qfix import LU_QFIX, TSVD_QFIX, lu_resid_run
+from x_decomp.qfix import LU_QFIX, TSVD_QFIX
 from x_decomp.s_linalg_fast import s_flags_run
 from x_decomp.descriptor_ops import xd_address_op, xd_is_address_op, xd_f32, xd_float, xd_i32
 from x_decomp.descriptor_schema import (
@@ -51,7 +51,7 @@ from x_decomp.pca_randomized_dev import DevRDev
 from x_decomp.decomp_owner_dev import DevDecomp
 from x_decomp.descriptor_mani_device import xd_mani_device_op
 from x_decomp.descriptor_mani_schema import xd_is_mani_op, XD_CAP_DEV_LU, XD_CAP_DEV_EIGH, XD_CAP_LLE_ORDERED
-from gemm.afn_apple_fast import AFN_GEMM_APPLE
+from gemm.afn_apple_gate import AFN_GEMM_APPLE
 from core.shared_slot import SharedSlot
 
 

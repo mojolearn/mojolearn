@@ -40,6 +40,7 @@ from max.gpu.host import DeviceContext
 from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_mul_add
 from x_decomp.cells import F32Ptr, I32Ptr, div0
+from gemm.afn_apple_gate import AFN_GEMM_APPLE
 
 #: The FAST + Apple default since 2026-10-03 (M3 A/B, one run per arm:
 #: lu-factor synthetic 1,369 -> 977 ms, lu-solve 1,422 -> 971 ms, relative
@@ -58,6 +59,13 @@ comptime LU_FAST_STEP1 = (
     (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU)
     or GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 ) or CF_LU_FAST_STEP1
+#: The switch of x_decomp/lu_fast_mma.mojo (fast-only; moved here from that module so that x_decomp/device.mojo reads
+#: the switch without reading the module). DEFAULT in FAST + Apple (lane/apple-fast-w2-linalg). M3, one run per arm:
+#: lu-factor synthetic 971.7 -> 849.3 ms, lu-solve synthetic 971.9 -> 852.1 ms;
+#: w2-lumma-quality PASS (factor/solve residual gates, info equal, finite).
+#: Still needs LU_FAST_STEP1 and AFN_GEMM_APPLE. False in every identical build: AFN_GEMM_APPLE has the term
+#: `GLOBAL_NUMERIC_MODE == NUMERIC_FAST` (gemm/afn_apple_gate.mojo).
+comptime LU_FAST_MMA = LU_FAST_STEP1 and AFN_GEMM_APPLE
 #: IDENTICAL: the pivot search skips a NaN exactly as `lu_pivot`'s strict
 #: compare does (x_decomp/cells.mojo: a NaN below the diagonal never wins, a
 #: NaN on the diagonal keeps row k). A NaN candidate is "none" in the

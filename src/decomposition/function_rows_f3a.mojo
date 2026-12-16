@@ -26,7 +26,7 @@ from gemm.linalg_fn_entry import (
     LINALG_FN_CAPS, LINALG_FN_CAP_BF16, LINALG_FN_CAP_FUSED,
 )
 from gemm.linalg_fast_fn_entry import linalg_fast_fn_entry_v1, LINALG_FAST_FN_ABI, LINALG_FAST_FN_OPERATION_COUNT
-from gemm.afn_apple_fast import AFN_GEMM_BF16_MMA, AFN_GEMM_EPILOGUE
+from gemm.afn_apple_gate import AFN_GEMM_BF16_MMA, AFN_GEMM_EPILOGUE
 # the column's linalg table and x_decomp table: the linalg stack's coarse entries (x_decomp/seam_linalg.mojo, sub-lane
 # split-stack-linalg: once per function plan; a split build asks the linalg unit)
 from x_decomp.seam_linalg import seam_linalg_native, seam_xd_table

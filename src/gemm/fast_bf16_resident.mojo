@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """BF16 MATRIX-UNIT PRODUCTS OVER RESIDENT BF16 OPERANDS (lane inv-bf16-kernel, 2026-11-20).
 

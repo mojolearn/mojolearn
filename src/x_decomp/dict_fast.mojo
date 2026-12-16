@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The dictionary update of (MiniBatch)DictionaryLearning on resident
 matrices, FAST on Apple (lane/apple-fast-gap-clus3, 2026-10-03). Switch:
@@ -33,7 +34,7 @@ from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_div, identical_mul_add, identical_sqrt
+from checks.numerics import ftz, identical_div, identical_mul_add, identical_sqrt
 from x_decomp.cells import F32Ptr
 from x_decomp.device import xd_ctx
 from x_decomp.resident import _ptr, pool_alloc, pool_free, pool_buffer
@@ -41,7 +42,9 @@ from x_decomp.dictl_resample import enqueue_dict_resample
 
 # TOMBSTONE: MOJOLEARN_DECOMP_FAST_DICT_DEV_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-02-decomposition-series; code recoverable at 539ab9e04b.
 # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_DICT_DEV_OFF.patch; record in docs/TOMBSTONES.md.
-comptime DECOMP_FAST_DICT_DEV = GLOBAL_NUMERIC_MODE == NUMERIC_FAST
+# (DECOMP_FAST_DICT_DEV is defined in the shared x_decomp/fast_gates.mojo, which every build reads; this module is
+# fast-only and imports it from there.)
+from x_decomp.fast_gates import DECOMP_FAST_DICT_DEV
 # FAST + Apple default since the M3 A/B clus3-mbdl-dictdev-istella (n=1):
 # mb-dict-learning istella 6832 -> 5193 ms (-24%), sparsity .08636 and
 # reconstruction error .6483 identical.

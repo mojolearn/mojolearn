@@ -21,7 +21,9 @@ from x_decomp.resident_train import (
     dev_lu_gesv_run,
 )
 from x_decomp.s_linalg_fast import LU_RESIDENT_ENTRIES, dev_lu_factor_in_run, dev_lu_solve_in_run
-from x_decomp.qfix import LU_QFIX, TSVD_QFIX, lu_resid_run
+from x_decomp.qfix import LU_QFIX, TSVD_QFIX
+# (`lu_resid_run`, x_decomp/qfix_fast.mojo, is fast-only: `_lu_resid_run` below imports it inside its
+# `comptime if LU_QFIX`)
 from x_decomp.s_linalg_fast import s_flags_run
 from x_decomp.descriptor_ops import xd_f32, xd_float, xd_i32
 from x_decomp.descriptor_schema import (
@@ -82,6 +84,19 @@ def xd_iso_gather_min(d: Int, im: Int, sq: Int, q: Int, dc: Int, nn: Int, one: I
             pool_free(cand)
             g = folded
     return g
+
+
+@always_inline
+def _lu_resid_run(pa: F32Ptr, px: F32Ptr, pb: F32Ptr, pr: F32Ptr, n: Int, nrhs: Int) raises -> Int:
+    """Forwards to `lu_resid_run` (x_decomp/qfix_fast.mojo, fast-only) with the same arguments. It exists because
+    `xd_resident_op` calls it inside `if op == XD_LU_RESID:`, where an import cannot be written: the import of the
+    fast-only module sits here, directly under this function's `comptime if LU_QFIX`. Inlined; once per XD_LU_RESID
+    call and only inside `xd_resident_op`'s own `comptime if LU_QFIX`, so the refusal below is that branch's own text
+    and is reached in no build."""
+    comptime if LU_QFIX:
+        from x_decomp.qfix_fast import lu_resid_run
+        return lu_resid_run(pa, px, pb, pr, n, nrhs)
+    raise Error("x_decomp native ABI: this binding has no x_decomp_lu_resid")
 
 
 def xd_resident_op(op: Int, p: List[Int], floats: Int, a: List[Int]) raises -> Int:
@@ -215,7 +230,7 @@ def xd_resident_op(op: Int, p: List[Int], floats: Int, a: List[Int]) raises -> I
     if op == XD_LU_RESID:
         # lu_resid_py: n and nrhs unchecked, as the door read them
         comptime if LU_QFIX:
-            return lu_resid_run(xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_f32(a[3]), p[0], p[1])
+            return _lu_resid_run(xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_f32(a[3]), p[0], p[1])
         raise Error("x_decomp native ABI: this binding has no x_decomp_lu_resid")
     if op == XD_S_FLAGS:
         return s_flags_run()

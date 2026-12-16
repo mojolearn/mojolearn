@@ -22,15 +22,11 @@ from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
 # TOMBSTONE: MOJOLEARN_DECOMP_FAST_MATRIX_UNITS (NOISE, A/B abf2 NVIDIA L40S: pca, tsvd, svd 8 cells 0.93-1.00, median 1.00)
 # deleted 2026-11-20 by lane/fx-verdicts6; code recoverable at 06d1e8ff34.
 # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_MATRIX_UNITS.patch
-from gemm.afn_apple_fast import (
+from gemm.afn_apple_gate import (
     AFN_EPI_NONE,
     AFN_GEMM_APPLE,
     AFN_GEMM_KB,
     AFN_TILE_SQUARE,
-    AFN_ZERO_TPB,
-    afn_launch_tile,
-    afn_strides,
-    afn_zero_kernel,
 )
 # TOMBSTONE: MOJOLEARN_SCOPED_GEMM_AUDIT (never measured, deleted) deleted 2026-11-09 by 0a1dfdf971; code recoverable at
 # f59d913b0b. Same commit: the whole scoped G1/G2 adapter family (MOJOLEARN_SCOPED_GEMM_G1_TALL, _G1_DENSE, _G1_GRAM,
@@ -140,6 +136,8 @@ def compute_covariance(
     # TOMBSTONE: MOJOLEARN_CLASSICAL_PCA_COV=4 (arm c04, slower) deleted 2026-10-10 by lane/grid-act-6; code recoverable at 328b0ae58.
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_PCA_COV-arm4.patch; record in docs/TOMBSTONES.md.
     comptime if PCA_FAST_GRAM_MMA:
+        # the Apple fast matrix-unit kernels: fast-only module, named in this branch only
+        from gemm.afn_apple_fast import AFN_ZERO_TPB, afn_launch_tile, afn_strides, afn_zero_kernel
         if not gram_splitk_applies(n_cols, n_cols, n_rows):
             ctx.enqueue_function[shift_columns_kernel](
                 x.unsafe_ptr(),

@@ -6,7 +6,8 @@ host stores and allocates the output, keeps every host owner alive through the c
 asynchronously), and releases the GIL around one of these calls. One process-lifetime device context per binding
 (`process_ctx["MojolearnAppleFastBf16PublicContextV3"]`, the name the door used: the same context, compiled into the
 same binding, bindings/_mojolearn_linalg.mojo)."""
-from gemm.afn_apple_fast import AFN_GEMM_BF16_MMA, afn_gemm_bf16_bits_into, afn_gemm_bf16_into
+from gemm.afn_apple_gate import AFN_GEMM_BF16_MMA
+from gemm.afn_apple_entries import afn_gemm_bf16_bits_into, afn_gemm_bf16_into
 from gemm.checks.gemm_lowbit import bf16_narrow, bf16_widen
 from core.hostptr import f32_ptr, u16_ptr
 from core.neural_context import process_ctx

@@ -27,7 +27,9 @@ from kernel_methods.krr_resident import (
 from core.py2mojo_linear import py2mojo_linear_flags
 from svm.impl.scale_gamma_device import scale_gamma_limbs_device
 from kernel_methods.estimator import _family_ctx
-from kernel_methods.rbf_resident import KM_FAST_RBF_RESIDENT, rbf_sampler_fit_transform_into
+from kernel_methods.rbf_resident_gate import KM_FAST_RBF_RESIDENT
+# (`rbf_sampler_fit_transform_into`, kernel_methods/rbf_resident.mojo, is fast-only: `_rbf_sampler_fit_transform_into`
+# below imports it inside its `comptime if KM_FAST_RBF_RESIDENT`)
 
 from kernel_methods.descriptor_schema import KERNEL_METHOD_ABI, KERNEL_METHOD_OPERATIONS
 from core.shared_slot import SharedSlot
@@ -515,6 +517,21 @@ def km_native_rbf_sampler_transform(a: List[Int], p: List[Int], f: List[Float64]
         _rbf_sampler_transform_run(model, x, m, op)
     return 0
 
+
+@always_inline
+def _rbf_sampler_fit_transform_into(
+    d: Int, q: Int, gamma: Float64, seed_word: Int, m: Int,
+    wa: Int, ba: Int, sa: Int, xa: Int, za: Int,
+) raises:
+    """Forwards to `rbf_sampler_fit_transform_into` (kernel_methods/rbf_resident.mojo, fast-only) with the same
+    arguments. It exists because `km_native_operation` calls it inside `if operation == 17:`, where an import cannot
+    be written: the import of the fast-only module sits here, directly under this function's
+    `comptime if KM_FAST_RBF_RESIDENT`. Inlined; once per fit_transform call; nothing in any other build."""
+    comptime if KM_FAST_RBF_RESIDENT:
+        from kernel_methods.rbf_resident import rbf_sampler_fit_transform_into
+        rbf_sampler_fit_transform_into(d, q, gamma, seed_word, m, wa, ba, sa, xa, za)
+
+
 def km_native_operation(operation: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     if operation == 0:
         return km_native_kernel_ridge_fit(a, p, f)
@@ -565,7 +582,7 @@ def km_native_operation(operation: Int, a: List[Int], p: List[Int], f: List[Floa
         comptime if KM_FAST_RBF_RESIDENT:
             if len(a) != 5 or len(p) != 5:
                 raise Error("rbf_sampler_fit_transform: 5 addresses and 5 values")
-            rbf_sampler_fit_transform_into(p[0], p[1], f[2], p[3], p[4], a[0], a[1], a[2], a[3], a[4])
+            _rbf_sampler_fit_transform_into(p[0], p[1], f[2], p[3], p[4], a[0], a[1], a[2], a[3], a[4])
             return 0
         raise Error("kernel methods provider: rbf_sampler_fit_transform_resident is not in this build")
     raise Error("kernel methods provider: unknown operation")

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """lane/apple-fast-w3-linalg (2026-10-04): CHOL_FAST_TALL (FAST+Apple
 DEFAULT, rollback `-D MOJOLEARN_CHOL_FAST_TALL_OFF`), the Apple FAST Cholesky column panel as one
@@ -44,20 +45,15 @@ compile main's route unchanged (CHOL_FAST_TALL is False there).
 from max.gpu import block_idx, thread_idx
 from std.math import sqrt
 from std.memory import stack_allocation
-from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.kernel_matrix import COLUMN_APPLE, lib_smem_page_fits_for
-from gemm.afn_apple_fast import AFN_GEMM_APPLE, AFN_GEMM_KB, _afn_gload, _afn_load_t, _afn_mma, _afn_stage
+from gemm.afn_apple_fast import AFN_GEMM_KB, _afn_gload, _afn_load_t, _afn_mma, _afn_stage
 
-#: FAST+Apple DEFAULT (rollback `-D MOJOLEARN_CHOL_FAST_TALL_OFF`; gated on
-#: AFN_GEMM_APPLE). M3, source 3e5b8fc59, one run per arm: cholesky synthetic
-#: 275.9 -> 260.8 ms; w2-cholt-quality PASS (tools/chol_fast_tall_pair.py).
-comptime CHOL_FAST_TALL = AFN_GEMM_APPLE and not is_defined["MOJOLEARN_CHOL_FAST_TALL_OFF"]()
-#: The inner step (columns per diagonal block). At most the tile width, so
-#: the in-place solve has one output tile per row band.
-comptime CTL_NB = 64
+# (CHOL_FAST_TALL and CTL_NB, with the measurement, are defined in the shared leaf
+# cholesky/checks/chol_fast_tall_gate.mojo, which every build reads; this module is fast-only.)
+from cholesky.checks.chol_fast_tall_gate import CHOL_FAST_TALL, CTL_NB
 comptime CTL_SST = CTL_NB + 1
 comptime CTL_DIAG_TPB = 256
 
