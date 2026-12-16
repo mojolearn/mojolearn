@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 444
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 17765129782656616LL
+#define MOJOLEARN_SCHEMA_HASH 63601473735294250LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -4939,8 +4939,8 @@
  *   source                     ignored                construct default "<tokens>"
  *   device                     device                 construct default null
  * Tokenizer methods:
- *   encode             MOJOLEARN_OP_PREDICT query 0 admit (data[], *, text=null, *, add_special_tokens=true, *, allow_special=false) -> (ids I64)
- *   encode_bytes       MOJOLEARN_OP_PREDICT query 1 admit (data[], *, text=null, *, allow_special=false) -> (ids I64)
+ *   encode             MOJOLEARN_OP_PREDICT query 0 admit (data[], *, text=null, *, add_special_tokens=true, *, allow_special=true) -> (ids I64)
+ *   encode_bytes       MOJOLEARN_OP_PREDICT query 1 admit (data[], *, text=null, *, allow_special=true) -> (ids I64)
  *   decode             MOJOLEARN_OP_PREDICT query 2 admit (ids[], *, errors="replace") -> (text U8)
  *   decode_bytes       MOJOLEARN_OP_PREDICT query 3 admit (ids[]) -> (data U8)
  *   pretokenize        MOJOLEARN_OP_PREDICT query 4 admit (data[], *, text=null) -> (bytes U8)

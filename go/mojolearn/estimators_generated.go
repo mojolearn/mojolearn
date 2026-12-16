@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 17765129782656616
+const schemaHash int64 = 63601473735294250
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -13780,11 +13780,11 @@ type TokenizerParams struct {
 }
 type TokenizerEncodeArgs struct {
 	AddSpecialTokens Opt[bool] `ml:"add_special_tokens"` // The template's BOS / EOS ids around the text. Default: True.
-	AllowSpecial     Opt[bool] `ml:"allow_special"`      // Recognize added tokens in the text. Default: False.
+	AllowSpecial     Opt[bool] `ml:"allow_special"`      // Match the special added tokens in the text (default True, as Hugging Face's encode does: '<|im_start|>' in the text is its id); False reads their characters as ordinary text, for untrusted text. Added tokens the file marks not special are matched always. Default: True.
 }
 type TokenizerEncodeBytesArgs struct {
 	Text         Opt[string] `ml:"text"`          // A text given as str is taken as its UTF-8 bytes (Python's encode_bytes takes bytes); the `data` array is the bytes. Default: None.
-	AllowSpecial Opt[bool]   `ml:"allow_special"` // Recognize added tokens. Default: False.
+	AllowSpecial Opt[bool]   `ml:"allow_special"` // Match the special added tokens in the bytes (default True, as Hugging Face does); False reads them as ordinary bytes. Added tokens the file marks not special are matched always. Default: True.
 }
 type TokenizerDecodeArgs struct {
 	Errors Opt[string] `ml:"errors"` // The UTF-8 error policy (CPython's: strict, replace, ignore, backslashreplace). Default: 'replace'.
