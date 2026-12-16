@@ -377,8 +377,8 @@ def test_the_library_build_key_moves_with_a_code_edit_of_a_build_step_and_not_wi
 
 
 def test_the_architecture_is_read_from_both_forms_of_the_amd_triple_and_from_the_ptx_target(tmp_path, monkeypatch):
-    # the host ISA baseline (objdump over real code) is not under test here
-    monkeypatch.setattr(cs.sys, "platform", "darwin")
+    # neither platform's host ISA baseline (a disassembler over real code) is under test here
+    monkeypatch.setattr(cs.sys, "platform", "none")
 
     def problems(data, target):
         path = tmp_path / "unit.so"
