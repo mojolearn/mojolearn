@@ -140,12 +140,12 @@
    "estimator": "LSTMClassifier",
    "construct": [{"param": "hidden_size", "kind": "int", "value": 3}, {"param": "output", "kind": "str", "value": "sequence"}, {"param": "max_epochs", "kind": "int", "value": 1}, {"param": "random_state", "kind": "int", "value": 0}],
    "calls": [
-    {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}, {"key": "y", "dtype": "TEXT", "shape": [4, 3], "data": ["a", "b", "a", "b", "b", "a", "c", "a", "b", "a", "c", "c"]}]},
+    {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}, {"key": "y", "dtype": "TEXT", "shape": [12], "data": ["a", "b", "a", "b", "b", "a", "c", "a", "b", "a", "c", "c"]}]},
     {"attribute": "classes_", "expect": [{"dtype": "TEXT", "text": "a", "contains": "a\nb\nc\n"}]},
     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}], "expect": [{"count": 12}]},
     {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}], "expect": [{"shape": [4, 3, 3]}]},
-    {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}, {"key": "y", "dtype": "TEXT", "shape": [4, 3], "data": ["a", "b", "a", "b", "b", "a", "c", "a", "b", "a", "c", "c"]}], "expect": [{"of": "value", "finite": true, "range": [0, 1]}]},
-    {"method": "partial_fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}, {"key": "y", "dtype": "TEXT", "shape": [4, 3], "data": ["a", "b", "a", "b", "b", "a", "c", "a", "b", "a", "c", "c"]}]},
+    {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}, {"key": "y", "dtype": "TEXT", "shape": [12], "data": ["a", "b", "a", "b", "b", "a", "c", "a", "b", "a", "c", "c"]}], "expect": [{"of": "value", "finite": true, "range": [0, 1]}]},
+    {"method": "partial_fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3, 1], "data": [-0.5, 0.25, 1.0, 0.75, -0.25, 0.5, 1.5, -1.0, 0.0, -0.75, 1.25, 0.5]}, {"key": "y", "dtype": "TEXT", "shape": [12], "data": ["a", "b", "a", "b", "b", "a", "c", "a", "b", "a", "c", "c"]}]},
     {"attribute": "classes_", "expect": [{"dtype": "TEXT", "text": "a", "contains": "a\nb\nc\n"}]}
    ]},
   {"name": "sequence_labels_padded_gru",
