@@ -416,6 +416,9 @@ def _unknown_cases(label: String) raises:
     _ids(bytes, w, String("axya"), [1, 0, 1], label + " a byte without a token")
     var plain = _model(json + "}")
     _ids(plain, w, String("axéa"), [1, 0, 1], label + " byte_fallback absent")
+    # the unknown token's own text matched in the text joins the run beside it (model.rs encode_optimized: the
+    # backtrack joins every node whose id is unk_id): "<unk>" (0) then x unknown (-14) is one run, one id
+    _ids(plain, w, String("a<unk>xa"), [1, 0, 1], label + " the unknown token's text joins a run")
 
 
 # ---------------------------------------------------------------- JSON

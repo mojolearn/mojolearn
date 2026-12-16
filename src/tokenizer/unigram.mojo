@@ -10,14 +10,19 @@ that score); `unk_id` (or null); `byte_fallback` (false when absent). The
 format has no key for joining unknown characters: the library always joins
 them (its `fuse_unk`), and so does this module.
 
-THE SEARCH (`unigram_encode_piece`), one piece at a time. best[0] = 0; for
+THE SEARCH (`unigram_encode_piece`), one piece at a time: the library's
+`encode_optimized` (tokenizers 0.22.2 models/unigram/model.rs:240), the form
+every loaded model uses (`is_optimized` is set true at model.rs:126 and no
+key of the format changes it; `fuse_unk` likewise at :125). best[0] = 0; for
 every character start p from left to right, every token that the text at p
 begins with, shortest first, gives best[p] + its score to its end; when no
 token is exactly the one character at p, the unknown token gives best[p] +
 (the lowest score of the vocabulary - 10) to the character's end. An end takes
 a candidate only when it has none yet or the candidate is STRICTLY larger, so
 of equal sums the one from the earliest start stays. Back from the end, a run
-of unknown characters is one text: the vocabulary's id for that whole text
+of unknown characters is one text (a match of the unknown token's own text
+joins it too: the library joins every step whose id is unk_id): the
+vocabulary's id for that whole text
 when it has one, else with `byte_fallback` the ids of `<0xXX>` for its bytes
 when every one is in the vocabulary, else `unk_id`. A piece that needs the
 unknown token of a model without one is refused, as the library refuses it.
