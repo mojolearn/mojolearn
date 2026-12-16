@@ -200,12 +200,25 @@ disk_prune() {  # the trees of finished, persisted jobs; the library stores but 
     fi
     say "disk: $n trees pruned, $(disk_free_gib) GiB free now"
 }
+# THE UNIT STORE IN THE DISK REPORT (2026-12-16). The box's unit store ($BASE/unit-store unless MOJOLEARN_UNIT_STORE
+# names another: every front and unit any job built, by store key, tools/ops/unit_store.py) grows with every changed
+# unit and is a cache: never pruned (AGENTS.md "Keep caches"). Nothing looked at it. Its size is now said where the
+# free disk is judged low (the prune line, the red line) and once in SUMMARY.md, so a box filling up names it; the
+# decision to move or clear it is a person's, never this job's. `du` over a few hundred large files; not on every tick.
+unit_store_note() {
+    local s=${MOJOLEARN_UNIT_STORE-$BASE/unit-store} kb
+    [ -n "$s" ] || { echo "no unit store on this box"; return 0; }
+    [ -d "$s" ] || { echo "the unit store $s is empty"; return 0; }
+    kb=$(du -sk "$s" 2> /dev/null | awk 'NR == 1 {print $1}')
+    if [[ "$kb" =~ ^[0-9]+$ ]]; then echo "the unit store $s holds $(( kb / 1048576 )) GiB (a cache: never pruned)"
+    else echo "the unit store $s could not be measured (a cache: never pruned)"; fi
+}
 disk_guard() {  # <stage>: 0 when the free disk is at least the floor (pruning first when it is under DISK_PRUNE_GIB)
     local free
     free=$(disk_free_gib); [[ "$free" =~ ^[0-9]+$ ]] || return 0   # df unreadable: nothing to judge
-    [ "$free" -ge "$DISK_PRUNE_GIB" ] || { say "disk: $free GiB free at $1, under $DISK_PRUNE_GIB GiB: pruning"; disk_prune; free=$(disk_free_gib); }
+    [ "$free" -ge "$DISK_PRUNE_GIB" ] || { say "disk: $free GiB free at $1, under $DISK_PRUNE_GIB GiB: pruning ($(unit_store_note))"; disk_prune; free=$(disk_free_gib); }
     [ "$free" -ge "$DISK_FLOOR_GIB" ] && return 0
-    DISK_RED="disk: $free GiB free at $1, under the floor of $DISK_FLOOR_GIB GiB (CPU_CHECKS_DISK_FLOOR_GIB) after pruning every finished job's trees"
+    DISK_RED="disk: $free GiB free at $1, under the floor of $DISK_FLOOR_GIB GiB (CPU_CHECKS_DISK_FLOOR_GIB) after pruning every finished job's trees; $(unit_store_note)"
     say "$DISK_RED"
     return 1
 }
@@ -942,6 +955,7 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
     fi
     cat "$RES/tool-notes.txt"
     echo "- busy cores of $CORES: $BUSY (sampled every 60 s); wall ${WALL}s"
+    echo "- disk: $(disk_free_gib) GiB free at the end; $(unit_store_note)"
     echo "- parallel plan: units admitted by memory (budget $(( BUDGET_KB / GIB )) GiB of $(( TOTAL_KB / GIB )), one ledger shared by every job on the box; a unit waits for memory, never skipped), estimates from measured peaks ($BASE/peaks.tsv; this job's in peaks.tsv)"
     # the CPU model beside the box (AGENTS.md part 3 "Times are compared only on the same box": the jobs' times are read
     # side by side; before, only tools/cpu_central.sh up's log named the model), and the RunPod flavor the box was rented
