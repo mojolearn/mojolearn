@@ -15,7 +15,6 @@ between languages and machines.
 | Language | Package | Requires |
 |---|---|---|
 | Python | `pip install mojolearn` | Python 3.10 or later |
-| Python over the C library | `python_capi/` (`import mojolearn_capi`) | Python 3.10 or later, no other dependency |
 | C | `src/capi/mojolearn_core.h` and `libmojolearn_core` | a C compiler |
 | C++ | `cpp/` (header-only, `mojolearn::cpp` CMake target) | C++17 |
 | R | `r/mojolearn` (`R CMD INSTALL`) | R 4.0 or later |

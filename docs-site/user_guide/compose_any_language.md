@@ -58,7 +58,7 @@ verify_recipe("fit.json", against = "first.json")        # on the second, in any
 ```
 
 ```python
-import mojolearn_capi as ml
+import mojolearn as ml
 ml.verify_recipe("fit.json", against="first.json")
 ```
 

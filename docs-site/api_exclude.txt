@@ -19,7 +19,6 @@ ParallelQueries	multi-GPU: physical qualification pending
 ReferenceShardedNeighbors	multi-GPU: physical qualification pending
 ExperimentalTwoLevelFeatureFreq	name marks it experimental (unfinished)
 OrderedRMSE	needs installed-artifact qualification (unverified)
-GPT2Tokenizer	deprecated alias of BpeTokenizer; its page renders blank
 # Members (Class.member or module.member): skipped by conf.py's autodoc-skip-member hook.
 KernelPCA.inverse_transform	not implemented: needs the pre-image map of fit_inverse_transform=True, which is not implemented
 KernelDensity.sample	unverified: drawing from the fitted density (gaussian and tophat kernels) is new and has not yet run on any column

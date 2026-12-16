@@ -25,7 +25,7 @@ copied when the form already fits.
 
 | Language | Sparse matrix |
 |---|---|
-| Python over the C library (`mojolearn_capi`) | any object with `format` (`"csr"`, `"csc"` or `"coo"`), `shape`, `nnz`, `data` and its index arrays, such as a SciPy sparse matrix |
+| Python | any object with `format` (`"csr"`, `"csc"` or `"coo"`), `shape`, `nnz`, `data` and its index arrays, such as a SciPy sparse matrix |
 | R | the Matrix package's `dgCMatrix`, `dgRMatrix` and `dgTMatrix` and their pattern forms, read in place |
 | Julia | `SparseMatrixCSC` from SparseArrays (and its transpose, as CSR) |
 | C++ | `mojolearn::SparseMatrix` over your own arrays |
