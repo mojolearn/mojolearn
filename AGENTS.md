@@ -1155,8 +1155,9 @@ them when writing Mojo; lanes do not compile, so the compiler will not catch
 them for you.
 
 - Never name a parameter or a local variable `out`. It is a reserved word (an argument
-  convention), and the compiler reports "expected argument name". Use `dst`
-  or `y_out` (2026-12-15: `var out` in `tests/native/release_*.mojo`, renamed before the compile in 8ae94f7b4e).
+  convention): as a parameter the compiler reports "expected argument name"; a local `out` is refused by the name
+  lint (`tools/mojo_name_lint.py`) before any compile. Use `dst` or `y_out` (2026-12-15: `var out` in
+  `tests/native/release_*.mojo`, found by the name lint and renamed before the compile in 8ae94f7b4e).
 - A String has no `len()`: the compiler refuses it ("Mojo strings are UTF-8 encoded, so a single length is
   ambiguous"). Use `.byte_length()` for its bytes (2026-12-15: `src/mojo_api/capi_pack.mojo`, found by the whole
   adapter's `mojo precompile`, fixed in 6714915945).
@@ -1165,8 +1166,9 @@ them for you.
   with an Int literal default, `p: Optional[Float64] = 2`, and `__contains__` methods of other than one operand;
   found only by `mojo precompile` of the whole package; template fixed in 7593e7a71f). A library or adapter package is
   therefore checked whole: `mojo precompile` of it (`tools/ops/native_archive.py mojo`, which the Mojo forms unit of
-  `tools/ops/adapter_forms.sh` runs before its programs and the release's archive step runs again). Write a float
-  default as a float literal (`= 2.0`).
+  `tools/ops/adapter_forms.sh` runs before its programs, through `tools/compile_slot.sh` like every Mojo compile on
+  the laptop and into its own work directory, never the checkout; the release's archive step runs it again). Write a
+  float default as a float literal (`= 2.0`).
 - Never name a parameter or a local `read` (2026-12-06). It was an argument convention and the parser still
   claims the word: "'read' was removed; use 'imm'", then "expected argument name". Use `attr`, `src` or `view`.
 - Never name a local, a field or a parameter `fn`. It is a removed keyword: the compiler reports "'fn' has been
