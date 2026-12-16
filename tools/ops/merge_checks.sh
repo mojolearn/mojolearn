@@ -82,7 +82,18 @@
 #             docs/apple-fast/EXPERIMENTS.md that still holds a fill-in token of a prepared A/B outcome: <DATE>, <TAG>,
 #             <SHA>, <GEOMEAN>, <NOISE>, <VERDICT>, <R>, <NONE OR LIST>, "<N> cases", <JOB..., <HOST...; a promotion
 #             or a retirement is merged only with the measured numbers written in; 2026-12-15)
+#   stage     git grep (no script; this file)   count = STAGE lines (a text a user reads that states a maturity stage:
+#             "is beta", "in alpha", "(beta)" after a package or language name, "alpha release", "Development
+#             Status", "pre-release software" and the like, in stage_paths below: READMEs, docs-site/, docs/release/,
+#             the citation and package metadata, the Homebrew and R-universe packaging, the schema and the adapter
+#             templates. A parameter, a method or a distribution (`alpha=`, `beta_loss`, `conf_int(alpha)`, "(alpha)
+#             must be", a Beta distribution) is never matched; CHANGELOG.md's past entries are history and not
+#             scanned. AGENTS.md part 7, 2026-12-16; tools/tests/test_merge_checks_stage.py)
 set -u
+
+# the stage check's pattern (git grep -i -E) and the paths it scans; tools/tests/test_merge_checks_stage.py reads both
+stage_re='(^|[^a-z0-9_])((is|are|still|remains|stays) (still )?(in )?(an? )?(alpha|beta)([.,;:!)]|$)|in (alpha|beta)([.,;:!)]|$)|(alpha|beta)[ -](release|software|stage|quality|status|preview|channel|tester|api)s?([^a-z0-9_]|$)|(mojolearn|package|library|adapter|toolbox|module|crate|formula|python|rust|go|julia|c\+\+|matlab|lean|mojo|r) \((alpha|beta)\)|development status|pre-?release (software|stage|quality|status|product|package|library)|(is|still) (in )?(an? )?pre-?release([.,;:!)]|$))'
+stage_paths=('*README.md' '*README' docs-site docs/release 'CITATION.*' '*pyproject.toml' '*Cargo.toml' '*Project.toml' '*DESCRIPTION' '*CMakeLists.txt' '*go.mod' 'lean/lakefile*' go/mojolearn/doc.go julia/Mojolearn.jl/src/Mojolearn.jl python_capi/mojolearn_capi/__init__.py matlab/package_toolbox.m matlab/mojolearn_getting_started.m packaging/homebrew packaging/r-universe src/core/schema tools/ops/adapter_templates)
 
 if [ $# -ne 1 ]; then
     echo "usage: bash tools/ops/merge_checks.sh LOGDIR" >&2
@@ -93,7 +104,7 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards pipes srconly unicode mathlint budget cprov placeh)
+names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards pipes srconly unicode mathlint budget cprov placeh stage)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -117,6 +128,7 @@ script_of() {
         budget) echo tools/ops/core_reach.py ;;
         cprov) echo tools/ops/check_c_provenance.py ;;
         placeh) echo tools/ops/merge_checks.sh ;;
+        stage) echo tools/ops/merge_checks.sh ;;
     esac
 }
 imports_base=tools/ops/check_imports_defined.base.txt
@@ -152,6 +164,11 @@ run_one() {
                 prc=$?
                 sed 's/^/PLACEHOLDER /' "$logdir/placeh.hits"
                 [ "$prc" = 1 ] ;;
+        # the same: passes only when git grep finds nothing (rc 1)
+        stage) git grep -n -I -i -E -e "$stage_re" -- "${stage_paths[@]}" > "$logdir/stage.hits"
+               grc=$?
+               sed 's/^/STAGE /' "$logdir/stage.hits"
+               [ "$grc" = 1 ] ;;
     esac > "$log" 2>&1
     rc=$?
     echo "$rc" > "$logdir/$name.rc"
@@ -204,6 +221,7 @@ for name in "${names[@]}"; do
         budget) count=$(grep -c '^BUDGET ' "$log") ;;
         cprov) count=$(grep -c '^C_PROVENANCE ' "$log") ;;
         placeh) count=$(grep -c '^PLACEHOLDER ' "$log") ;;
+        stage) count=$(grep -c '^STAGE ' "$log") ;;
         # a SKIP (no Python with the pinned unicodedata) is shown, never read as a pass
         unicode) if grep '^SKIP ' "$log" > /dev/null; then extra=" SKIPPED(nothing-compared)"; fi ;;
     esac
