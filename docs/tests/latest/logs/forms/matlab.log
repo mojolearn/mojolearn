@@ -11,7 +11,7 @@ warning: called from
     ml_warn at line 20 column 5
     call_function_all at line 746 column 13
     run_stub_forms>stub_call at line 64 column 2
-    run_stub_forms>t_state_warnings_errors at line 216 column 1
+    run_stub_forms>t_state_warnings_errors at line 229 column 1
     run_stub_forms at line 41 column 9
 
 warning: stub warning two
@@ -19,7 +19,7 @@ warning: called from
     ml_warn at line 20 column 5
     call_function_all at line 746 column 13
     run_stub_forms>stub_call at line 64 column 2
-    run_stub_forms>t_state_warnings_errors at line 216 column 1
+    run_stub_forms>t_state_warnings_errors at line 229 column 1
     run_stub_forms at line 41 column 9
 
 PASS t_state_warnings_errors

@@ -85,7 +85,10 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     to the frozen source): tools/release_core_columns.py job: the candidate's Linux wheels unpacked
                     (SHA256SUMS, columns.json) and tools/ops/core_verify_column.sh on sm_89 (cuda) and sm_80 (ptx), then
                     tools/ops/capi_gpu_gate_job.sh smokes the installed wheels (quick verify, the library choice, the
-                    fast libraries imported); submitted, then read on a rerun
+                    fast libraries imported) and runs the install checks of the languages that link the core when a
+                    program is built (tools/ops/install_checks.sh with INSTALL_EXPECT_AUTO: go, rust, cpp and mojo
+                    must take the GPU library with no library named; rows <language>-<vendor>; on AMD the row
+                    bound-hip, the device memory a linked program holds); submitted, then read on a rerun
   gate-amd          the AMD droplet (tools/do_amd_steward.sh up by the orchestrator): the same for gfx942 (hip)
   admit             THE RELEASE'S ONE VERIFICATION: the core verify evidence of every column (cpu from build-linux's
                     box, metal from smoke-macos, cuda and ptx from gate-nvidia, hip from gate-amd) admitted by
@@ -187,6 +190,10 @@ GATE_COLUMNS = {
                "mojolearn_core_sm_89_fast", "mojolearn_core_sm_80_fast"),
     "amd": ("mojolearn_core_gfx942_identical", "mojolearn_core_gfx942_fast"),
 }
+#: the linked languages' install checks on a GPU gate (tools/ops/capi_gpu_gate_job.sh CAPI_INSTALL_LINKED): the
+#: directory of their results under the job's, and the languages whose rows (<language>-<vendor>) the gate step wants
+LINKED_DIR = "install-linked"
+LINKED_LANGUAGES = ("go", "rust", "cpp", "mojo")
 STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "build-linux", "build-macos", "audit",
          "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit", "publish", "published", "crates", "record")
 #: the Rust crates (rust/), in publication order: mojolearn requires exactly its release's mojolearn-sys
@@ -951,6 +958,26 @@ class Release:
         elif dst.is_file():
             dst.unlink()   # never a record of other bytes beside this release's report
 
+    @staticmethod
+    def linked_installs(dest):
+        """What is wrong with the linked languages' install checks of a fetched gate job (DEST/.../install-linked/,
+        tools/ops/capi_gpu_gate_job.sh CAPI_INSTALL_LINKED), "" when they ran and every row is green: the checks did
+        not run, their result line is not green (with the red rows' lines: on AMD the row bound-hip is the
+        measurement that decides the linked default, adapters/select/mojolearn_select.c SEL_LINKED_AMD), or a row
+        of go, rust, cpp or mojo has no exit word 0. Nothing is executed here."""
+        found = sorted(Path(dest).rglob(LINKED_DIR + "/SUMMARY.md"))
+        if not found:
+            return "no %s/SUMMARY.md in the job's results (the box job did not run tools/ops/install_checks.sh)" % LINKED_DIR
+        text = found[-1].read_text(errors="replace")
+        result = re.search(r"^result: (.*)$", text, re.M)
+        if not result or result.group(1) != "green":
+            red = [ln for ln in text.splitlines() if ln.startswith("- ") and ": red:" in ln]
+            return "%s%s" % (result.group(1) if result else "no result line", (" | " + " | ".join(red[:5])[:900]) if red else "")
+        rows = {p.name: p.read_text().strip() for p in (found[-1].parent / "rc").glob("*")}
+        missing = [lang for lang in LINKED_LANGUAGES
+                   if not any(name.startswith(lang + "-") and word == "0" for name, word in rows.items())]
+        return ("no green row of %s (rc/: %s)" % (", ".join(missing), ", ".join(sorted(rows)) or "empty")) if missing else ""
+
     def gate(self, vendor):
         step = "gate-" + vendor
         if not self.done("candidate"):
@@ -969,7 +996,13 @@ class Release:
         env = ["CAPI_CANDIDATE_TAG=" + self.candidate_tag, "CAPI_COLUMNS=" + ",".join(GATE_COLUMNS[vendor]),
                "CAPI_REPO=" + REPO, "CORE_COLUMNS=" + ",".join(cols), "CORE_THEN_GATE=1",
                # the library choice with no MOJOLEARN_LIB_NAME: the held NVIDIA pod is an L40S (sm_89), AMD an MI300X
-               "CAPI_EXPECT_AUTO=" + GATE_COLUMNS[vendor][0]]
+               "CAPI_EXPECT_AUTO=" + GATE_COLUMNS[vendor][0],
+               # THE LINKED LANGUAGES ON THE GPU (tools/ops/capi_gpu_gate_job.sh CAPI_INSTALL_LINKED): after the smoke,
+               # tools/ops/install_checks.sh with INSTALL_EXPECT_AUTO = that library over the candidate's wheels and
+               # native archives: go, rust, cpp and mojo must take the GPU library with no library named (rows
+               # <language>-<vendor>: never the Linux build's install rows) and, on AMD, the row bound-hip measures
+               # the device memory a linked program holds (the linked default's deciding measurement); read below
+               "CAPI_INSTALL_LINKED=1"]
         if self.record_all:
             env.append("CORE_RECORD_ALL=1")   # lane changed-only: every unit of the columns runs
         elif self.state.get("keys_bundle_sha256"):
@@ -999,12 +1032,17 @@ class Release:
         dest = self.rel / step
         rc = run([PY, "tools/box_persist.py", "fetch", "--tag", st["tag"], "--dest", dest, "--extract"],
                  logs / (step + "-fetch.log"), check=False)
-        summary = sorted(dest.rglob("SUMMARY.md"))
+        # (the job's own SUMMARY.md: the linked languages' install checks keep theirs in install-linked/, read after)
+        summary = sorted(p for p in dest.rglob("SUMMARY.md") if p.parent.name != LINKED_DIR)
         if rc != 0 or not summary:
             raise Owed("no final results of %s yet" % st["tag"])
         result = re.search(r"^result: (.*)$", summary[-1].read_text(), re.M)
+        linked = self.linked_installs(dest)
         if not result or result.group(1) != "green":
-            raise Failed("%s: %s" % (step, result.group(1) if result else "no result line"))
+            raise Failed("%s: %s%s" % (step, result.group(1) if result else "no result line",
+                                       (" | the linked languages: " + linked) if linked else ""))
+        if linked:
+            raise Failed("%s: the linked languages on the GPU: %s" % (step, linked))
         for c in cols:
             # the column's evidence document (tools/ops/core_verify_column.sh core-verify.json), whose library the
             # job checked against the candidate's columns.json (core-verify/columns.json)

@@ -1,7 +1,8 @@
-2386304 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a4d80000000, nodemask=2)
+1900420 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x537f40000000, nodemask=1)
+1900743 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7bdc40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_prep_scaler_options.mojo 
-    PASS [ 17.564 ] test_scaler_options
+    PASS [ 5.865 ] test_scaler_options
 --------
-Summary [ 17.564 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.865 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

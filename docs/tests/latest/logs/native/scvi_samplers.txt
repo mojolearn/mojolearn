@@ -5,20 +5,20 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24576
+maxrss_kb: 26624
 --- first error ---
-2391610 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3bbc80000000, nodemask=2)
+1917853 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x187880000000, nodemask=2)
+SCVI_SAMPLERS 0 13673962517172715054
+SCVI_SAMPLERS 3 4900377860070517920
+SCVI_SAMPLERS 4 4660633519087171659
 SCVI_SAMPLERS 5 5574013600701094443
 SCVI_SAMPLERS 6 9208468563983926145
 SCVI_SAMPLERS 2 6580079453996461891
-SCVI_SAMPLERS 4 4660633519087171659
-SCVI_SAMPLERS 3 4900377860070517920
-SCVI_SAMPLERS 0 13673962517172715054
 SCVI_SAMPLERS 1 10489575105855639387
 PASS SCVI_SAMPLERS units 7
 
 Running 1 tests for bin/tsgen/ts_scvi_samplers.mojo 
-    PASS [ 19.363 ] test_scvi_samplers
+    PASS [ 5.605 ] test_scvi_samplers
 --------
-Summary [ 19.363 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 5.605 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -81,9 +81,11 @@ from x_linear.tops import upper_cell, fold_fa, chain_cfmad, chain_fmad
 from x_linear.logcv_grid import logcv_fit_grid, lcv_fold_ids_device
 from x_linear.logcv import lcv_caller_folds
 from x_linear.huber_grid import huber_fit_grid
-from x_linear.huber_fast import HUBER_DEVICE_LBFGS, huber_fit_fast
+# `huber_fit_fast` (x_linear/huber_fast.mojo) and `enetcv_fast` (x_linear/enetcv_fast.mojo) are fast-only and are
+# NOT imported at module scope: each import is function-local, inside the fast branch of `fit_device` that
+# calls it. The Huber switch is read from its own module, which every build reads.
+from x_linear.huber_fast_switch import HUBER_DEVICE_LBFGS
 from x_linear.dispatch import ALGO_HUBER, ALGO_ENETCV
-from x_linear.enetcv_fast import enetcv_fast
 from x_linear.fast_gram import fast_gram_into, XL_RIDGE_FAST_GRAM
 from x_linear.sgdoc_tail import sgdoc_centered
 from x_linear.cls1_fast import (
@@ -5439,6 +5441,7 @@ def fit_device(
         # (the weighted fit, ip[7] = 1, takes the grid's weighted arm)
         # TOMBSTONE: MOJOLEARN_X_LINEAR_ENETCV_FAST (unmeasured run-time off-switch of the FAST Apple ElasticNetCV grid route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
         # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_ENETCV_FAST.patch
+        from x_linear.enetcv_fast import enetcv_fast
         if (algo == ALGO_ENETCV and n > 0
                 and not (len(ip) > 7 and Int(ip[7]) != 0)):
             if enetcv_fast(ctx, x, n_x, y, n_y, n, d, ip, fp, n_out, res):
@@ -5450,6 +5453,7 @@ def fit_device(
     # (x_linear/huber_fast.mojo, lane/apple-fast-robust recovered):
     # FAST + Apple only
     comptime if HUBER_DEVICE_LBFGS:
+        from x_linear.huber_fast import huber_fit_fast
         if algo == ALGO_HUBER and n > 0:
             huber_fit_fast(ctx, x, n_x, y, n_y, n, d, ip, fp, n_out, res)
             return

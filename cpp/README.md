@@ -68,16 +68,14 @@ says which device, vendor and numeric mode). It is chosen when the project is co
 configures it, by the library choice program the package keeps beside the libraries (`lib/mojolearn_select`, the rule
 every adapter uses): the `identical` library of the GPU present there when that library is installed, else the CPU
 library. For a GPU on Linux, unpack the release's NVIDIA archive (`mojolearn-nvidia-<version>-<platform>.tar.gz`) or
-AMD archive into the same directory as the core one, with the same `--strip-components=1`; nothing else is set for
-NVIDIA. AMD is linked only when named: a program that links the core must be started with
-`MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824` on AMD (the languages that open the core at run time set it
-for you), so with no name the configure links the CPU library there and says so in a warning; configure with
-`MOJOLEARN_LIB_NAME=mojolearn_core_gfx942_identical` and run the program with that variable set. On a
+AMD archive into the same directory as the core one, with the same `--strip-components=1`; nothing else is set. On a
 Mac the archive and the formula hold the Metal libraries. A project configured on a machine with no GPU links the CPU
-library; after adding a GPU archive, configure a new build directory. `MOJOLEARN_LIB_NAME` (in the environment)
-names another library and wins: `mojolearn_core` for the CPU, `mojolearn_core_<target>_identical` or `_fast` for a
-GPU. `MOJOLEARN_CAPI_DIR`, `MOJOLEARN_LIB_DIR` and `MOJOLEARN_RUNTIME_LIB_DIR`, when set, take the place of the
-package's own directories.
+library; after adding a GPU archive, run the configure step again. Each configure prints the library it takes and
+why (`mojolearn C++: core library ...`). `MOJOLEARN_LIB_NAME` names another library and wins: `mojolearn_core` for the
+CPU, `mojolearn_core_<target>_identical` or `_fast` for a GPU. Give it as `-DMOJOLEARN_LIB_NAME=...` on the CMake
+command line, which stays with the build directory like every `-D` (remove it with `-UMOJOLEARN_LIB_NAME`), or in the
+environment, which is read at each configure when no `-D` was given. `MOJOLEARN_CAPI_DIR`, `MOJOLEARN_LIB_DIR` and
+`MOJOLEARN_RUNTIME_LIB_DIR`, when set, take the place of the package's own directories.
 
 ## Building from a checkout
 

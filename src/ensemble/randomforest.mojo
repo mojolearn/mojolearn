@@ -45,8 +45,8 @@ from ensemble.decisiontree.batched_levelalgo.quantiles import (
     QuantileResult,
     Quantiles,
 )
-# lane fast-4-trees (2026-12-03): `fast` builds take their own fused quantile route (fast-only file).
-from ensemble.decisiontree.batched_levelalgo.quantiles_fast import compute_quantiles_fast
+# lane fast-4-trees (2026-12-03): `fast` builds take their own fused quantile route (fast-only file). It is NOT
+# imported at module scope: the import is function-local, inside the fast branch of `_compute_quantiles_fast_arm`.
 from ensemble.decisiontree.batched_levelalgo.random_utils import (
     fnv1a32_hash_seed_tree,
 )
@@ -2770,6 +2770,29 @@ struct ForestPrep(Movable):
         self.bins_row_major = bins_row_major
 
 
+@always_inline
+def _compute_quantiles_fast_arm(
+    ctx: DeviceContext,
+    mut data: DeviceBuffer[DType.float32],
+    max_n_bins: Int,
+    n_rows: Int,
+    n_cols: Int,
+    oversampling_factor: Int,
+    seed: UInt64,
+    row_major: Bool,
+) raises -> QuantileResult:
+    """`compute_quantiles_fast` with the same arguments, named only inside the fast branch: the import is
+    function-local so that no identical build reads quantiles_fast.mojo. `fit_forest_prepared` calls it only
+    in the branch an identical build does not compile."""
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        raise Error("compute_quantiles_fast is compiled in a fast build only")
+    else:
+        from ensemble.decisiontree.batched_levelalgo.quantiles_fast import compute_quantiles_fast
+        return compute_quantiles_fast(
+            ctx, data, max_n_bins, n_rows, n_cols, oversampling_factor, seed, row_major,
+        )
+
+
 def fit_forest[
     O: ObjectiveLike, oob_sabotage: Int = 0
 ](
@@ -3054,7 +3077,7 @@ def fit_forest_prepared[
                 row_major,
             )
         else:
-            qr_new = compute_quantiles_fast(
+            qr_new = _compute_quantiles_fast_arm(
                 ctx,
                 x,
                 Int(rf_params.tree_params.max_n_bins),

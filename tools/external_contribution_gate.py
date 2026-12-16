@@ -34,6 +34,7 @@ EXACT_OPTIMIZATIONS = {
     "src/neighbors/impl/detail/knn_brute_force.mojo": "knn",
     "src/neighbors/impl/detail/fused_l2_knn.mojo": "knn",
     "src/umap/optimizer.mojo": "umap", "src/umap/optimizer_fast.mojo": "umap",
+    "src/umap/optimizer_mix.mojo": "umap", "src/umap/sparse_optimizer_fast.mojo": "umap",
     "src/spectral/umap_spectral_init.mojo": "umap", "src/umap/spectral_init_dense.mojo": "umap", "src/umap/transform.mojo": "umap",
 }
 IMPLEMENTATION_PREFIXES = {"src/mamba/impl/": "mamba", "src/transformer/impl/": "transformer"}

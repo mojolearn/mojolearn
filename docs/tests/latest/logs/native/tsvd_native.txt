@@ -1,16 +1,16 @@
 check: tsvd_native
 own_sha256: 8c317bbf3602c8660556729d556f3d211819a5b891630b6bdd57c02fe78f91a6
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 24576
 --- first error ---
-2377663 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b2600000000, nodemask=2)
+1908230 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x790540000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_tsvd_native.mojo 
-    PASS [ 1.217 ] test_tsvd_native
+    PASS [ 1.872 ] test_tsvd_native
 --------
-Summary [ 1.217 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.872 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

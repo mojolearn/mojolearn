@@ -1,17 +1,17 @@
 check: lock_device_stats_check
 own_sha256: 8666bf55cad74f181b131e513288ba3ca1ddef7f24911ef843b1f997105b6cf1
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 24576
 --- first error ---
-2619021 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b1680000000, nodemask=2)
+2512717 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a8b40000000, nodemask=2)
 
 Running 2 tests for bin/tslink-inc/native/lock_device_stats_check.mojo 
-    PASS [ 6.259 ] test_kaplan_meier_threads
-    PASS [ 2.335 ] test_pelt_threads
+    PASS [ 5.827 ] test_kaplan_meier_threads
+    PASS [ 4.007 ] test_pelt_threads
 --------
-Summary [ 8.594 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 9.835 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

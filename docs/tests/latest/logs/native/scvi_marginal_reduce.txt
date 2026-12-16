@@ -5,12 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 26624
 --- first error ---
-2386634 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x32bbc0000000, nodemask=1)
+1914606 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x584740000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_scvi_marginal_reduce.mojo 
-    PASS [ 0.372 ] test_marginal_reduce
+    PASS [ 3.438 ] test_marginal_reduce
 --------
-Summary [ 0.372 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.438 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

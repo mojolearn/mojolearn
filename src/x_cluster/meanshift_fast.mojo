@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MeanShift, FAST on Apple: every shift of every seed on the whole GPU
 (lane/apple-fast-cluster, 2026-10-02). Switch: `MEANSHIFT_FAST_GRID` below,
@@ -40,14 +41,9 @@ from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_div, identical_mul, identical_sqrt
 from x_cluster.bodies import FPtr, IPtr
 
-# Default in FAST on Apple since the M3 A/B (lane/apple-fast-cluster aaef7b261,
-# n=1, Istella): meanshift 52.1 -> 34.9 ms, n_clusters 12 and silhouette
-# .4035 unchanged.
-# TOMBSTONE: MOJOLEARN_X_CLUSTER_FAST_MEANSHIFT_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-01-cluster; code recoverable at 2255b408f8.
-# Restore: git apply experiments/removed/MOJOLEARN_X_CLUSTER_FAST_MEANSHIFT_OFF.patch; record in docs/TOMBSTONES.md.
-# lane fast-2-classical (2026-12-02): `or CF_MEANSHIFT_FAST_GRID` opens this Apple-measured route on the NVIDIA and AMD fast set
-# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
-comptime MEANSHIFT_FAST_GRID = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_MEANSHIFT_FAST_GRID
+# MEANSHIFT_FAST_GRID, its A/B note and its TOMBSTONE (MOJOLEARN_X_CLUSTER_FAST_MEANSHIFT_OFF) moved to
+# x_cluster/meanshift_fast_gate.mojo, a leaf every build reads (the caller tests it before naming this module).
+from x_cluster.meanshift_fast_gate import MEANSHIFT_FAST_GRID
 comptime MSG_TPB = 256
 # TOMBSTONE: MOJOLEARN_AFCL_G12 (never-run Apple FAST programme card: two row passes per block, MSG_T 512) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at ddae80bfe0.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G12.patch; record in docs/TOMBSTONES.md.

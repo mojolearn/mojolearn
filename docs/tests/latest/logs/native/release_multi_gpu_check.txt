@@ -1,0 +1,25 @@
+check: release_multi_gpu_check
+own_sha256: f683d0e54272f51a193ef48ce20218d7395bf59923f2838969d567ae60dc74cd
+rc: 0
+seconds: 7
+cases: 1
+failed_cases: 0
+skipped: 0
+maxrss_kb: 28672
+not_asserted: NOT ASSERTED on this build: the device counts above 1 and one GPU per worker (this machine shows 1 device(s)); the release runs this check on one two-GPU machine
+--- first error ---
+2518849 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79a0c0000000, nodemask=2)
+release multi-gpu: 1 device(s) on this machine, processes 2
+NOT ASSERTED on this build: the device counts above 1 and one GPU per worker (this machine shows 1 device(s)); the release runs this check on one two-GPU machine
+2518849 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x322100000000, nodemask=1)
+release multi-gpu: devices PASS
+release multi-gpu: profiles PASS
+release multi-gpu: optimizer_1 PASS
+release multi-gpu: processes_os PASS
+NOT ASSERTED on this build: the cases this library's column cannot run (devices distributed.optimizer_resident: SKIPPED: its kernels exist on a GPU column only; profiles distributed_program: MATCH (its cases not on this library's column: optimizer_resident); optimizer_1 distributed.optimizer_resident: SKIPPED: its kernels exist on a GPU column only (device-resident parameters), and this library is the CPU column)
+
+Running 1 tests for bin/tslink-inc/native/release_multi_gpu_check.mojo 
+    PASS [ 7264.310 ] test_multi_gpu
+--------
+Summary [ 7264.310 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+

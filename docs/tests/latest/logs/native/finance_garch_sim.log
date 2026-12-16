@@ -1,11 +1,10 @@
-2391717 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x50aac0000000, nodemask=1)
-2391717 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3afcc0000000, nodemask=2)
+1910967 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x523f80000000, nodemask=1)
 
 Running 4 tests for bin/tsgen/ts_finance_garch_sim.mojo 
-    PASS [ 114.242 ] test_normal_moments
-    PASS [ 256.073 ] test_student_t_moments
-    PASS [ 18.118 ] test_forecast_mode
-    PASS [ 0.148 ] test_seed
+    PASS [ 145.618 ] test_normal_moments
+    PASS [ 185.289 ] test_student_t_moments
+    PASS [ 26.720 ] test_forecast_mode
+    PASS [ 0.109 ] test_seed
 --------
-Summary [ 388.583 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 357.737 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

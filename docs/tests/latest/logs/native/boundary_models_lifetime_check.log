@@ -1,15 +1,15 @@
-2613895 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5af900000000, nodemask=2)
-2614089 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x538500000000, nodemask=1)
+2509004 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a7ec0000000, nodemask=2)
+2509004 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x739f40000000, nodemask=1)
 
 Running 8 tests for bin/tslink-inc/native/boundary_models_lifetime_check.mojo 
-    PASS [ 3.352 ] test_replaced_centers_answer_the_next_query_and_are_detached
-    PASS [ 22.942 ] test_a_replacement_of_the_same_values_keeps_the_answers
-    PASS [ 2.259 ] test_module_functions_leave_their_inputs
-    PASS [ 0.084 ] test_an_assigned_projection_answers_the_next_transform
-    PASS [ 3.215 ] test_assigned_fitted_arrays_are_the_models
-    PASS [ 851.181 ] test_a_copy_outlives_the_original
-    PASS [ 861.362 ] test_inputs_may_change_after_fit
-    PASS [ 758.551 ] test_calls_leave_their_inputs
+    PASS [ 2.350 ] test_replaced_centers_answer_the_next_query_and_are_detached
+    PASS [ 12.651 ] test_a_replacement_of_the_same_values_keeps_the_answers
+    PASS [ 2.583 ] test_module_functions_leave_their_inputs
+    PASS [ 0.169 ] test_an_assigned_projection_answers_the_next_transform
+    PASS [ 3.327 ] test_assigned_fitted_arrays_are_the_models
+    PASS [ 668.687 ] test_a_copy_outlives_the_original
+    PASS [ 659.657 ] test_inputs_may_change_after_fit
+    PASS [ 599.016 ] test_calls_leave_their_inputs
 --------
-Summary [ 2502.949 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 1948.442 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

@@ -1,24 +1,24 @@
 check: prep_iterative_imputer
 own_sha256: 7ef8e1ef201189d80364b4637bc8d5ad482e2baf88e37d70e36615976a60ad4a
 rc: 0
-seconds: 2
+seconds: 3
 cases: 12
 failed_cases: 0
 skipped: 0
 maxrss_kb: 24576
 --- first error ---
-    PASS [ 24.092 ] test_iterative
-    PASS [ 4.772 ] test_iterative_single_feature
-    PASS [ 11.189 ] test_iterative_empty_kept
-    PASS [ 247.339 ] test_iterative_class_labels
-    PASS [ 4.965 ] test_iterative_classifier
-    PASS [ 272.751 ] test_iterative_logistic_classifier
-    PASS [ 615.421 ] test_iterative_indicator
-    PASS [ 61.508 ] test_iterative_random
-    PASS [ 73.641 ] test_iterative_posterior
-    PASS [ 21.144 ] test_iterative_estimator
-    PASS [ 21.484 ] test_iterative_estimator_transform
-    PASS [ 47.128 ] test_iterative_estimator_posterior
+    PASS [ 49.594 ] test_iterative
+    PASS [ 6.455 ] test_iterative_single_feature
+    PASS [ 28.161 ] test_iterative_empty_kept
+    PASS [ 385.046 ] test_iterative_class_labels
+    PASS [ 4.581 ] test_iterative_classifier
+    PASS [ 414.615 ] test_iterative_logistic_classifier
+    PASS [ 807.207 ] test_iterative_indicator
+    PASS [ 72.436 ] test_iterative_random
+    PASS [ 159.513 ] test_iterative_posterior
+    PASS [ 43.181 ] test_iterative_estimator
+    PASS [ 45.812 ] test_iterative_estimator_transform
+    PASS [ 100.027 ] test_iterative_estimator_posterior
 --------
-Summary [ 1405.441 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 2116.634 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

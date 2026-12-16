@@ -1,9 +1,9 @@
-2377544 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b0200000000, nodemask=2)
-2377544 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13b100000000, nodemask=1)
-2377544 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b0240000000, nodemask=2)
+1912169 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x381d00000000, nodemask=2)
+1912169 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x721f40000000, nodemask=1)
+1912169 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x721f80000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_generator_threads_check.mojo 
-    PASS [ 4438.367 ] test_twelve_outside_threads
+    PASS [ 3493.471 ] test_twelve_outside_threads
 --------
-Summary [ 4438.367 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3493.471 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

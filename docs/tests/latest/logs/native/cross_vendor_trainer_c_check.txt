@@ -1,16 +1,16 @@
 check: cross_vendor_trainer_c_check
 own_sha256: b9be96824ca502335bbfdced88108b5e93710882fedf701c05a1807ee61b9eb1
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 24576
 --- first error ---
-2371987 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1bb900000000, nodemask=2)
+1898981 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b80c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_cross_vendor_trainer_c_check.mojo 
-    PASS [ 1.865 ] test_cross_vendor_trainer_c
+    PASS [ 2.207 ] test_cross_vendor_trainer_c
 --------
-Summary [ 1.865 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.207 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

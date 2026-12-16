@@ -111,7 +111,9 @@ struct NnLayerSlot(Copyable, Movable, Defaultable):
     var t_on: Bool                  # the last forward took a device tensor
     var t_session: Int              # its session (the C handle)
     var t_x: Int                    # x's tensor id (borrowed: the caller keeps it until the next backward)
-    var t_mean: Int                 # the kept statistics: tensors of the session, freed at the next forward / FREE
+    # the kept statistics: the addresses of two buffers the layer allocated on the session's executor (its own, not
+    # tensors of the session: `_ln_tensor_drop`), returned to it at the next forward / FREE
+    var t_mean: Int
     var t_rstd: Int
     var t_dims: List[Int]
     # care-neural (2026-12-08): the weight and bias kept on the device as two tensors of the session the device
@@ -358,15 +360,32 @@ def _ln_export(slot: _SlotP, call: _CallP) raises:
 # door: the D-float weight and bias stay on the device as two tensors of the session and go up only after a write
 # (care-neural, 2026-12-08: the door uploaded them per call); the D-float dweight and dbias come down at a backward
 # into the slot's reused lists (the door's host weight_grad / bias_grad, one wait, as the door's).
-# The forward keeps the row mean and rstd as tensors of the session (the door's kept `_stats`), read by the next
-# backward, freed at the next forward or at FREE. On the CPU library a session's tensors are host words and the
-# same generic bodies run on HostExec (Python's CPU build returns the array itself from to_device: the host words of
-# a host session are its C form), as lane nn-graph2 serves MoEBlock / Embedding.
+# The forward keeps the row mean and rstd in two buffers of its own on the session's executor (the door's kept
+# `_stats`), read by the next backward, returned to the executor at the next forward or at FREE (`_ln_tensor_drop`).
+# On the CPU library a session's tensors are host words and the same generic bodies run on HostExec (Python's CPU
+# build returns the array itself from to_device: the host words of a host session are its C form), as lane nn-graph2
+# serves MoEBlock / Embedding.
 
 
 def _ln_tensor_drop(slot: _SlotP):
-    """A device forward's kept statistics freed in their session (best effort: a closed or reset session freed them
-    already); the borrowed x forgotten."""
+    """The kept statistics of a forward of a session tensor returned to their session's executor; the borrowed x
+    forgotten.
+
+    THEY ARE EXECUTOR BUFFERS, NOT SESSION TENSORS. A tensor of a session is a leaf on the session's tape, and
+    `OpsSession.free` only retires its storage until `Session.reset()` or `close()` (autograd/ops_api.mojo
+    `_retire`): the tape's node names the storage until the tape resets (a recorded graph may read it, and
+    autograd/tape.mojo `_refuse_overlap` compares every later destination with it). The statistics were two such
+    tensors a forward, so a loop of forwards in one session kept two more buffers every call until the caller reset
+    it. Nothing outside this layer names them (no id is answered, no operation of the session reads them), so they
+    are allocated on the session's executor directly (`_ln_forward_tensor_on`) and freed here with the executor's own
+    `free`: at once on the CPU library, and on a GPU column at the executor's next wait, after every queued kernel
+    (sequence/exec_device.mojo `free`, `sync`): no wait is added to any call.
+
+    NO OTHER SESSION'S STORAGE CAN BE FREED. `t_session` is the session's C handle, resolved again here: a state
+    handle carries its slot's generation, which every mint of the slot raises (core/member_state_table.mojo), so the
+    handle of a released session never names a later one, and a closed session stays closed for its handle's life
+    (autograd/session_member.mojo): both are refused here and nothing is freed (the executor's end returned its
+    buffers). While the session is open its executor holds these two buffers and only this function frees them."""
     if not slot[].t_on:
         return
     slot[].t_on = False
@@ -375,21 +394,21 @@ def _ln_tensor_drop(slot: _SlotP):
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var s = session_at[HostExec](sess)
             try:
-                s[].free(slot[].t_mean)
+                s[].ex.free(FP(unsafe_from_address=slot[].t_mean))
             except:
                 pass
             try:
-                s[].free(slot[].t_rstd)
+                s[].ex.free(FP(unsafe_from_address=slot[].t_rstd))
             except:
                 pass
         else:
             var s = session_at[DeviceExec](sess)
             try:
-                s[].free(slot[].t_mean)
+                s[].ex.free(FP(unsafe_from_address=slot[].t_mean))
             except:
                 pass
             try:
-                s[].free(slot[].t_rstd)
+                s[].ex.free(FP(unsafe_from_address=slot[].t_rstd))
             except:
                 pass
     except:
@@ -585,24 +604,37 @@ def _ln_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, sess: In
     var d = slot[].d
     var x = session_tensor_words[E](s, x_id, m * d, "x")
     _ln_tensor_drop(slot)
-    var made = List[Int]()
+    var y_id = 0
+    # the kept statistics: the layer's own buffers on the session's executor (zero-filled by `alloc`, as a new
+    # tensor's storage is), not tensors of the session (`_ln_tensor_drop`)
+    var mean_at = 0
+    var rstd_at = 0
     var params = _ln_params_on[E](s, slot, handle, sess)
     try:
         var y = session_tensor_new[E](s, dims)
-        made.append(y[0])
-        var mean = session_tensor_new[E](s, [m])
-        made.append(mean[0])
-        var rstd = session_tensor_new[E](s, [m])
-        made.append(rstd[0])
+        y_id = y[0]
+        var mean = s[].ex.alloc(m)
+        mean_at = Int(mean)
+        var rstd = s[].ex.alloc(m)
+        rstd_at = Int(rstd)
         # the session's own executor: one queue with the tensors it made, no drain (session_tensor_io ORDER)
         layer_norm_fwd_core(s[].ex, FP(unsafe_from_address=x), params[0], params[1], FP(unsafe_from_address=y[1]),
-                            FP(unsafe_from_address=mean[1]), FP(unsafe_from_address=rstd[1]), m, d,
-                            slot[].has_weight, slot[].has_bias, Float32(slot[].eps))
+                            mean, rstd, m, d, slot[].has_weight, slot[].has_bias, Float32(slot[].eps))
     except error:
         _ln_params_free[E](s[].ex, slot, params[0], params[1])
-        for j in range(len(made)):  # small-loop(the three new tensors)
+        if rstd_at != 0:
             try:
-                s[].free(made[j])
+                s[].ex.free(FP(unsafe_from_address=rstd_at))
+            except:
+                pass
+        if mean_at != 0:
+            try:
+                s[].ex.free(FP(unsafe_from_address=mean_at))
+            except:
+                pass
+        if y_id != 0:
+            try:
+                s[].free(y_id)
             except:
                 pass
         raise error^
@@ -610,11 +642,11 @@ def _ln_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, sess: In
     slot[].t_on = True
     slot[].t_session = handle
     slot[].t_x = x_id
-    slot[].t_mean = made[1]
-    slot[].t_rstd = made[2]
+    slot[].t_mean = mean_at
+    slot[].t_rstd = rstd_at
     slot[].t_dims = dims^
     slot[].has_x = False
-    return made[0]
+    return y_id
 
 
 def _ln_forward_tensor(slot: _SlotP, call: _CallP) raises:
@@ -643,8 +675,9 @@ def _ln_backward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
         count *= dims[k]
     var m = count // d
     var x = session_tensor_words[E](s, slot[].t_x, count, "x")
-    var mean = session_tensor_words[E](s, slot[].t_mean, m, "the kept mean")
-    var rstd = session_tensor_words[E](s, slot[].t_rstd, m, "the kept rstd")
+    # the kept statistics: the layer's two buffers on this session's executor (`_ln_tensor_drop`: held while `t_on`)
+    var mean = slot[].t_mean
+    var rstd = slot[].t_rstd
     var dy = 0
     var temp = 0
     if dy_id != 0:

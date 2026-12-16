@@ -1,12 +1,12 @@
-2625643 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x798580000000, nodemask=2)
-2625643 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x734ac0000000, nodemask=1)
+2516715 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x39ae80000000, nodemask=2)
+2516715 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x329700000000, nodemask=1)
 
 Running 5 tests for bin/tslink-inc/native/parity_b_names2_check.mojo 
-    PASS [ 667.012 ] test_one_name_per_output_column
-    PASS [ 7.840 ] test_one_hot_names
-    PASS [ 2.980 ] test_target_encoder_names
-    PASS [ 5.172 ] test_voting_names
-    PASS [ 1.195 ] test_trees_embedding_names
+    PASS [ 556.888 ] test_one_name_per_output_column
+    PASS [ 3.857 ] test_one_hot_names
+    PASS [ 5.055 ] test_target_encoder_names
+    PASS [ 3.194 ] test_voting_names
+    PASS [ 1.253 ] test_trees_embedding_names
 --------
-Summary [ 684.202 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 570.249 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

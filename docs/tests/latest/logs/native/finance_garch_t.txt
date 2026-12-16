@@ -1,19 +1,18 @@
 check: finance_garch_t
 own_sha256: f579a38cf3b4e1c096d7884b5a3e3ac1d081d1bb57ba223e6fc52d7ac754672c
 rc: 0
-seconds: 0
+seconds: 1
 cases: 3
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 26624
 --- first error ---
-2361569 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x316c40000000, nodemask=1)
-2361569 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7a6b00000000, nodemask=2)
+1912491 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13e3c0000000, nodemask=1)
 
 Running 3 tests for bin/tsgen/ts_finance_garch_t.mojo 
-    PASS [ 0.423 ] test_term
-    PASS [ 0.018 ] test_nu_start
-    PASS [ 106.093 ] test_host_t_fit
+    PASS [ 6.478 ] test_term
+    PASS [ 0.021 ] test_nu_start
+    PASS [ 260.594 ] test_host_t_fit
 --------
-Summary [ 106.535 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 267.094 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

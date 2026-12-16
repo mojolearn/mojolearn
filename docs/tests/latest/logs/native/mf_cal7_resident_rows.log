@@ -1,8 +1,7 @@
-2396863 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x109a40000000, nodemask=1)
-2396863 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x79e600000000, nodemask=2)
+1911396 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x193e40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_mf_cal7_resident_rows.mojo 
-    PASS [ 15.624 ] test_mf_cal7_resident_rows
+    PASS [ 18.468 ] test_mf_cal7_resident_rows
 --------
-Summary [ 15.624 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.468 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,8 +1,9 @@
-2367720 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a9740000000, nodemask=2)
+1890270 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x185f80000000, nodemask=2)
+1890357 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x53b300000000, nodemask=1)
 
 Running 2 tests for bin/tsgen/ts_nn_graph_layer_check.mojo 
-    PASS [ 0.114 ] test_nn_graph_layers
-    PASS [ 13.993 ] test_moe_model_file_keeps_numeric_mode_none
+    PASS [ 0.116 ] test_nn_graph_layers
+    PASS [ 18.916 ] test_moe_model_file_keeps_numeric_mode_none
 --------
-Summary [ 14.108 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 19.032 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

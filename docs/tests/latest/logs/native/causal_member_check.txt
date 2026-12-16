@@ -5,18 +5,18 @@ seconds: 1
 cases: 7
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22528
+maxrss_kb: 24472
 --- first error ---
-2373846 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x590d80000000, nodemask=2)
+1887346 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a0140000000, nodemask=2)
 
 Running 7 tests for bin/tsgen/ts_causal_member_check.mojo 
-    PASS [ 3.707 ] test_propensity_intercept
-    PASS [ 0.297 ] test_ipw_horvitz_thompson
-    PASS [ 3.686 ] test_dr_intercept_without_x
-    PASS [ 0.163 ] test_match_pairs
-    PASS [ 2.470 ] test_s_learner_coef_row
-    PASS [ 0.527 ] test_t_learner_effect
-    PASS [ 0.828 ] test_x_learner_coef_rows
+    PASS [ 3.558 ] test_propensity_intercept
+    PASS [ 0.299 ] test_ipw_horvitz_thompson
+    PASS [ 2.924 ] test_dr_intercept_without_x
+    PASS [ 0.189 ] test_match_pairs
+    PASS [ 0.908 ] test_s_learner_coef_row
+    PASS [ 0.426 ] test_t_learner_effect
+    PASS [ 0.941 ] test_x_learner_coef_rows
 --------
-Summary [ 11.680 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 9.248 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

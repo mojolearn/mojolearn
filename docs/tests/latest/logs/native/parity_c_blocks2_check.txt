@@ -1,24 +1,24 @@
 check: parity_c_blocks2_check
 own_sha256: 585367ea2d066d4d861a43c36764974a631b1cb2747d410d55eae1e7eb250ea3
 rc: 0
-seconds: 2
+seconds: 3
 cases: 10
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 26624
 --- first error ---
 
 Running 10 tests for bin/tslink-inc/native/parity_c_blocks2_check.mojo 
-    PASS [ 145.709 ] test_mamba23
-    PASS [ 26.858 ] test_mamba2_step
-    PASS [ 11.685 ] test_dropout_backward
-    PASS [ 14.479 ] test_recurrent_options
-    PASS [ 2.594 ] test_moe
-    PASS [ 0.510 ] test_ring_keys
-    PASS [ 5.558 ] test_reference
-    PASS [ 9.872 ] test_window
-    PASS [ 2061.600 ] test_backward
-    PASS [ 25.712 ] test_autoarima
+    PASS [ 118.860 ] test_mamba23
+    PASS [ 12.164 ] test_mamba2_step
+    PASS [ 7.863 ] test_dropout_backward
+    PASS [ 5.511 ] test_recurrent_options
+    PASS [ 1.246 ] test_moe
+    PASS [ 0.244 ] test_ring_keys
+    PASS [ 4.448 ] test_reference
+    PASS [ 3.104 ] test_window
+    PASS [ 2340.576 ] test_backward
+    PASS [ 24.365 ] test_autoarima
 --------
-Summary [ 2304.581 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
+Summary [ 2518.385 ] 10 tests run: 10 passed , 0 failed , 0 skipped 
 

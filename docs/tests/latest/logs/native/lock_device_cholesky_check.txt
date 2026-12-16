@@ -7,11 +7,10 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 24576
 --- first error ---
-2615363 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3a1580000000, nodemask=2)
-2615685 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x31ff80000000, nodemask=1)
+2509778 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x59f200000000, nodemask=2)
 
 Running 1 tests for bin/tslink-inc/native/lock_device_cholesky_check.mojo 
-    PASS [ 15.271 ] test_cholesky_threads
+    PASS [ 7.932 ] test_cholesky_threads
 --------
-Summary [ 15.271 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 7.932 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

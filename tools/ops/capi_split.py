@@ -815,10 +815,11 @@ def print_plan(rows, seams, budget):
 # ---------------------------------------------------------------- build
 
 
-# the device code's own markers (audit of lane lost-mechanisms; capi_build.sh reads the same): the PTX `.target sm_NN`
-# line and the AMD code object's `amdgcn-amd-amdhsa--gfxNNN` triple. A bare `sm_` / `gfx` word is not device code: the
-# core's refusal texts name sm_80, sm_89 and gfx942 in every library.
-_ARCH = re.compile(rb"\.target[ \t]+(sm_[0-9]+[a-z]*)|amdgcn-amd-amdhsa-[a-z]*-(gfx[0-9a-f]+)")
+# the device code's own markers (capi_build.sh reads the same): the PTX `.target sm_NN` line and the AMD code object's
+# triple, `amdgpu9.42-amd-amdhsa-unknown-gfx942` from Mojo 1.2.0 (measured 2026-12-16: release build cpc1-0021 was
+# refused although 22 of its 29 units carried gfx942 code) or the older `amdgcn-amd-amdhsa--gfxNNN`. A bare `sm_` /
+# `gfx` word is not device code: the core's refusal texts name sm_80, sm_89 and gfx942 in every library.
+_ARCH = re.compile(rb"\.target[ \t]+(sm_[0-9]+[a-z]*)|amd(?:gcn|gpu[0-9a-f.]*)-amd-amdhsa-[a-z]*-(gfx[0-9a-f]+)")
 #: path -> the architectures read back from it (library_target_problems), for the build's whole-split check
 ARCHS_READ = {}
 

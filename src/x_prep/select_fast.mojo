@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """FAST + Apple feature-selection folds (lane/apple-fast-select, 2026-10-02).
 
@@ -61,18 +62,17 @@ from x_prep.stats import f_sf, pos_inf, F32_MAX
 #: 131.4 -> 17.5 ms, -87%, n_selected same) (-D MOJOLEARN_SELECT_FCLS is harmless).
 # lane fast-2-classical (2026-12-02): `or CF_SELECT_FAST_APPLE` opens this Apple-measured route on the NVIDIA and AMD fast set
 # (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
-comptime SELECT_FAST_APPLE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SELECT_FAST_APPLE
+# The switches (`SELECT_FAST_APPLE`, `SELECT_FREG`, `SELECT_FCLS`) and the op codes `OP_F_CLASSIF` /
+# `OP_F_REGRESSION` are in x_prep/select_fast_switch.mojo, which every build reads; this module is read only
+# inside the branches they select.
+from x_prep.select_fast_switch import SELECT_FAST_APPLE, SELECT_FREG, SELECT_FCLS, OP_F_CLASSIF, OP_F_REGRESSION
 # TOMBSTONE: MOJOLEARN_SELECT_FREG_OFF (old path, EXP:368 KEEP; promoted on Apple (M3) only; NVIDIA/AMD A/B owed) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_SELECT_FREG_OFF.patch; record in docs/TOMBSTONES.md.
-comptime SELECT_FREG = SELECT_FAST_APPLE
 # TOMBSTONE: MOJOLEARN_SELECT_FCLS_OFF (old path, EXP:367 KEEP; promoted on Apple (M3) only; NVIDIA/AMD A/B owed) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_SELECT_FCLS_OFF.patch; record in docs/TOMBSTONES.md.
-comptime SELECT_FCLS = SELECT_FAST_APPLE
 
 #: the ops (bindings/mojolearn/_expansion_prep.py `_OPS`)
 comptime OP_SEL_CLASS_STATS = 16
-comptime OP_F_CLASSIF = 63
-comptime OP_F_REGRESSION = 64
 
 comptime RUP = MutPointer[UInt32, MutAnyOrigin]
 

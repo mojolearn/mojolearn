@@ -1,27 +1,27 @@
-2630449 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x12f240000000, nodemask=1)
-2630449 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x798d40000000, nodemask=2)
+2516331 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a1c00000000, nodemask=2)
+2516331 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x523b00000000, nodemask=1)
 
 Running 20 tests for bin/tslink-inc/native/parity_b_survival2_check.mojo 
-    PASS [ 3.587 ] test_cox_attributes
-    PASS [ 1.024 ] test_cox_predictions
-    PASS [ 1.464 ] test_cox_options
-    PASS [ 0.632 ] test_cox_refusals
-    PASS [ 0.701 ] test_cox_entry_strata
-    PASS [ 0.034 ] test_cox_devices
-    PASS [ 0.904 ] test_aj_attributes
-    PASS [ 0.091 ] test_aj_no_variance
-    PASS [ 0.292 ] test_aj_refusals
-    PASS [ 2.801 ] test_cause_specific
-    PASS [ 0.479 ] test_finegray_fit_predict
-    PASS [ 0.161 ] test_finegray_refusals
-    PASS [ 1.518 ] test_aft_attributes
-    PASS [ 0.402 ] test_aft_refusals
-    PASS [ 2.237 ] test_rsf_shapes
-    PASS [ 0.207 ] test_rsf_params
-    PASS [ 8.490 ] test_rsf_refit_device
-    PASS [ 1.475 ] test_rsf_refused_data
-    PASS [ 0.328 ] test_rsf_refused_settings
-    PASS [ 11.229 ] test_rsf_refit_and_clone
+    PASS [ 3.892 ] test_cox_attributes
+    PASS [ 1.606 ] test_cox_predictions
+    PASS [ 1.178 ] test_cox_options
+    PASS [ 0.485 ] test_cox_refusals
+    PASS [ 0.582 ] test_cox_entry_strata
+    PASS [ 0.030 ] test_cox_devices
+    PASS [ 1.056 ] test_aj_attributes
+    PASS [ 0.085 ] test_aj_no_variance
+    PASS [ 0.876 ] test_aj_refusals
+    PASS [ 1.009 ] test_cause_specific
+    PASS [ 0.651 ] test_finegray_fit_predict
+    PASS [ 0.167 ] test_finegray_refusals
+    PASS [ 1.628 ] test_aft_attributes
+    PASS [ 0.412 ] test_aft_refusals
+    PASS [ 2.986 ] test_rsf_shapes
+    PASS [ 0.239 ] test_rsf_params
+    PASS [ 10.987 ] test_rsf_refit_device
+    PASS [ 3.350 ] test_rsf_refused_data
+    PASS [ 0.297 ] test_rsf_refused_settings
+    PASS [ 10.299 ] test_rsf_refit_and_clone
 --------
-Summary [ 38.066 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
+Summary [ 41.825 ] 20 tests run: 20 passed , 0 failed , 0 skipped 
 

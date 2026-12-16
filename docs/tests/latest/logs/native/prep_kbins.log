@@ -1,11 +1,10 @@
-2391764 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x10be00000000, nodemask=1)
-2391764 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x789140000000, nodemask=2)
+1912794 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x192f80000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_prep_kbins.mojo 
-    PASS [ 34.259 ] test_strategies
-    PASS [ 12.936 ] test_onehot
-    PASS [ 15.892 ] test_kbins_quantile_methods
-    PASS [ 14.942 ] test_kbins_sample_weight
+    PASS [ 20.391 ] test_strategies
+    PASS [ 5.106 ] test_onehot
+    PASS [ 13.232 ] test_kbins_quantile_methods
+    PASS [ 21.512 ] test_kbins_sample_weight
 --------
-Summary [ 78.030 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 60.242 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

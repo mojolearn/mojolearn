@@ -5,16 +5,15 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 24576
 --- first error ---
-2390553 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3006c0000000, nodemask=1)
-2390819 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x791640000000, nodemask=2)
+2141662 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x793ec0000000, nodemask=2)
 
 Running 4 tests for bin/tsgen/ts_prep_discriminant.mojo 
-    PASS [ 35.102 ] test_lda
-    PASS [ 25.334 ] test_qda
-    PASS [ 10.513 ] test_priors
-    PASS [ 98.336 ] test_solvers_and_shrinkage
+    PASS [ 8.598 ] test_lda
+    PASS [ 5.507 ] test_qda
+    PASS [ 1.848 ] test_priors
+    PASS [ 17.904 ] test_solvers_and_shrinkage
 --------
-Summary [ 169.286 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 33.858 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

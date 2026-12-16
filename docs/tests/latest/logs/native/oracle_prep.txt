@@ -7,11 +7,11 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 24576
 --- first error ---
-2385511 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x18ec40000000, nodemask=2)
-2385511 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x134740000000, nodemask=1)
+1900185 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a1280000000, nodemask=2)
+1900185 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x526440000000, nodemask=1)
 
 Running 1 tests for bin/tsgen/ts_oracle_prep.mojo 
-    PASS [ 115.437 ] test_prep_oracle
+    PASS [ 30.657 ] test_prep_oracle
 --------
-Summary [ 115.437 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 30.657 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -49,6 +49,7 @@
 # digest fold in a fixed order, or one weight transfer; none loops over
 # independent units.
 from core.native_descriptor_call import native_descriptor_words
+from core.text_utf8 import text_utf8_first_invalid  # the text rule: a path or tensor name checked where it enters
 from autograd.arg_words import fptr_word
 from autograd.model import parse_model
 from autograd.model_execution import model_counts_native, model_float_words
@@ -86,6 +87,10 @@ def _file_text(address: Int, count: Int) raises -> String:
     var bytes = List[UInt8](capacity=count)
     for i in range(count):  # driver-loop: over the bytes of one path or name
         bytes.append(source[i])
+    # THE TEXT RULE (core/text_utf8.mojo): a path or a source tensor name is checked as UTF-8 once, here; refused,
+    # never repaired (two different tensor names must not become one)
+    if text_utf8_first_invalid(address, count) >= 0:
+        raise Error("native model file: a path or tensor name is not valid UTF-8 text")
     return String(StringSlice(unsafe_from_utf8=Span(bytes)))
 
 

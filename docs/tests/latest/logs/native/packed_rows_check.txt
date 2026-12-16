@@ -5,16 +5,17 @@ seconds: 1
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 28436
 --- first error ---
-2390532 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13f800000000, nodemask=1)
+1913959 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x517f40000000, nodemask=1)
+1913959 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bc040000000, nodemask=2)
 
 Running 5 tests for bin/tsgen/ts_packed_rows_check.mojo 
-    PASS [ 0.022 ] test_cells_are_taken_in_order
-    PASS [ 0.026 ] test_malformed_rows_are_refused
-    PASS [ 0.022 ] test_a_row_of_another_decoder_is_refused
-    PASS [ 82.512 ] test_every_estimator_decodes_from_its_row
-    PASS [ 0.063 ] test_one_estimator_in_depth
+    PASS [ 0.020 ] test_cells_are_taken_in_order
+    PASS [ 0.023 ] test_malformed_rows_are_refused
+    PASS [ 0.024 ] test_a_row_of_another_decoder_is_refused
+    PASS [ 110.879 ] test_every_estimator_decodes_from_its_row
+    PASS [ 0.073 ] test_one_estimator_in_depth
 --------
-Summary [ 82.648 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 111.020 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

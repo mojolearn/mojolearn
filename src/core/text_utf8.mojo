@@ -10,8 +10,28 @@ every text the core keeps, and therefore every text it answers, is valid and no 
         refused in words naming the label (`text_utf8_first_invalid`): replacing would merge distinct labels
   a table's text cell (core/admission_table.mojo `_cells`)
         read as TABLE_CELL_BAD_TEXT, refused in that cell's words, as Python's str that cannot be encoded
-  a model file's names (sequence/model_file_dispatch.mojo `_file_text`, core/packed_rows.mojo `_text_here`)
-        refused in words: the file is not one the core wrote
+  a model file's path and source tensor names (sequence/model_file_dispatch.mojo `_file_text`)
+        refused in words (core/packed_rows.mojo `_text_here` reads the library's own compiled-in tables, which are
+        valid by construction, and is not checked)
+  a file kept whole as text, or whose every byte the reader parses (`text_of_file`: config.json, which the model
+  keeps and answers; a rank table, whose every line is a number and hex digits)
+        refused in words naming the file and the byte: one read of the file's bytes where the file enters
+  a file of which the reader keeps only some texts and discards the rest (`text_of_file_replaced`: a tree model's
+  JSON or text, of which the objective, the feature names and the class labels are kept; a control stream, whose
+  comments may be in any encoding)
+        never refused for a byte the reader discards: each maximal invalid subpart replaced by U+FFFD, as a caller's
+        text is, so the text is valid; the texts kept from a file that held such a byte are then refused when one of
+        them holds a replaced byte (xtrees/tree_import.mojo `_kept_texts_check`: a replacement could merge two
+        labels), and a control stream's bytes outside a comment must be ASCII by the reader's own refusal
+  a JSON document's strings and member names (core/native_json_value.mojo `_json_text`: a safetensors header, a
+  tokenizer's JSON, a weights index)
+        refused at the string's place in the document; a string of ASCII bytes is not read a second time
+  a file's text elements answered as a TEXT field (formats/hdf5_data.mojo `h5_text_bytes`), a generation
+  checkpoint's text (transformer/causal_lm_core.mojo `text`)
+        refused in words naming the file and the element, or the field
+  already checked by their own reader: ONNX strings (core/onnx_proto.mojo, strict or replaced), and every text made
+  with the standard library's checking constructor `String(from_utf8=...)` (HDF5 and NetCDF names and attributes,
+  the archive readers, the transport header)
 
 A text the core creates (its words, a number's spelling, a name of its own) is valid by construction. A byte string
 (MOJOLEARN_TREE_BYTES, a BYTES value) is bytes, never checked as text. Was: every TEXT field of every RESULT scanned at
@@ -96,6 +116,46 @@ def text_utf8_valid(mut data: List[UInt8]):
             i -= step
     _ = len(data)  # read through `src` above
     data = fixed^
+
+
+def text_of_file(bytes: List[UInt8], path: String, what: String) raises -> String:
+    """A file's bytes as the text the core keeps: checked as valid UTF-8 once, here, where the file enters, and refused
+    in words naming the file (`path`), what it is (`what`: "the model file") and the first byte that is not text.
+    One read of the bytes and one copy (the String); the refusal's words are built only on the refusal."""
+    var n = len(bytes)
+    var bad = text_utf8_first_invalid(Int(bytes.unsafe_ptr()), n)
+    if bad >= 0:
+        raise Error("ValueError: " + path + ": " + what + " is not valid UTF-8 text (its byte " + String(bad) + ")")
+    var result = String(StringSlice(unsafe_from_utf8=Span(bytes)))
+    _ = len(bytes)  # named again after the copy (AGENTS.md part 6)
+    return result^
+
+
+def text_of_file_replaced(var bytes: List[UInt8], mut first_bad: Int) -> String:
+    """A file's bytes as text, for a reader that keeps only some of the file's texts: never refused here. `first_bad`
+    becomes the offset, in the file, of its first byte that is not UTF-8 text, -1 when the file is valid (then the
+    bytes are kept as they stand: one read and one copy, as `text_of_file`). Only a file that holds such a byte is
+    read a second time, each maximal invalid subpart replaced by U+FFFD (`text_utf8_valid`); the reader then refuses
+    the texts it keeps that hold a replaced byte (`text_holds_replacement`), once, after its parse."""
+    first_bad = text_utf8_first_invalid(Int(bytes.unsafe_ptr()), len(bytes))
+    if first_bad >= 0:
+        text_utf8_valid(bytes)
+    var result = String(StringSlice(unsafe_from_utf8=Span(bytes)))
+    _ = len(bytes)  # named again after the copy (AGENTS.md part 6)
+    return result^
+
+
+def text_holds_replacement(text: String) -> Bool:
+    """Whether `text` holds U+FFFD (the bytes EF BF BD). Asked only of the few texts kept from a file that
+    `text_of_file_replaced` found a byte that is not text in; never asked for a valid file."""
+    var view = text.as_bytes()
+    var n = len(view)
+    var i = 0
+    while i + 2 < n:  # small-loop(one kept text's bytes)
+        if view[i] == UInt8(0xEF) and view[i + 1] == UInt8(0xBF) and view[i + 2] == UInt8(0xBD):
+            return True
+        i += 1
+    return False
 
 
 def text_admitted(var bytes: List[UInt8]) -> String:

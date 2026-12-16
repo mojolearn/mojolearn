@@ -5,15 +5,16 @@ seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 22528
 --- first error ---
-2369454 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3b4340000000, nodemask=2)
+1890570 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b9b80000000, nodemask=2)
+1890768 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x301900000000, nodemask=1)
 
 Running 4 tests for bin/tsgen/ts_oracle_model_selection.mojo 
-    PASS [ 7.973 ] test_model_selection_oracle
-    PASS [ 0.344 ] test_shuffled_kfold_invariants
-    PASS [ 0.434 ] test_shuffled_stratified_invariants
-    PASS [ 0.069 ] test_shuffle_split_invariants
+    PASS [ 16.293 ] test_model_selection_oracle
+    PASS [ 0.405 ] test_shuffled_kfold_invariants
+    PASS [ 0.394 ] test_shuffled_stratified_invariants
+    PASS [ 0.047 ] test_shuffle_split_invariants
 --------
-Summary [ 8.822 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 17.140 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

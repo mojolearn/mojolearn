@@ -921,6 +921,54 @@ def category_keys_from_arrow_indices(
             fp[unit] = UInt8(1)
 
     host_parallelize(gather, units)
-    _arrow_refusal(flags, units, "mojolearn: an Arrow dictionary array holds an index outside its dictionary;"
-                   + " the array is corrupt")
+    _arrow_refusal(flags, units, category_arrow_index_refusal())
+    _ = flags^
+
+
+def category_arrow_index_refusal() -> String:
+    """The refusal of an Arrow dictionary array whose index is outside its dictionary: one text for every reader of
+    a dictionary (text keys above, numbers below, core/arrow_table_plan.mojo's table given as an array)."""
+    return "mojolearn: an Arrow dictionary array holds an index outside its dictionary; the array is corrupt"
+
+
+def category_values_from_arrow_indices(
+    validity: Int, indices: Int, itemsize: Int, signed: Bool, offset: Int, n: Int,
+    table: CategoryF32Ptr, k: Int, dst: Int, stride: Int, keys: Int,
+) raises:
+    """`dst[r * stride] = table[index r]` (float32 at address `dst`) for a dictionary-encoded Arrow array whose `k`
+    dictionary values are numbers in `table` (a null dictionary value is already NaN there); a null index is NaN.
+    When `keys` != 0, `keys[r]` is the key of the value written (`category_key_f32`, the key a plain number column
+    of the same values gets). Rows split across the workers; an index outside 0 .. k-1 is refused."""
+    if itemsize != 1 and itemsize != 2 and itemsize != 4 and itemsize != 8:
+        raise Error("mojolearn: an Arrow dictionary's indices are not 1, 2, 4 or 8-byte integers")
+    if n <= 0:
+        return
+    var units = max(1, host_predict_task_count_work(n, n * 2))
+    var chunk = host_predict_chunk(n, units)
+    var flags = List[UInt8](length=units, fill=UInt8(0))
+    var fp = _FlagPtr(unsafe_from_address=Int(flags.unsafe_ptr()))
+    var missing = bitcast[DType.float32](UInt32(0x7FC00000))
+    var dp = CategoryF32Ptr(unsafe_from_address=dst)
+    var kp = CategoryKeyPtr(unsafe_from_address=keys)
+    var keyed = keys != 0
+
+    def gather(unit: Int) {imm chunk, imm n, imm validity, imm indices, imm itemsize, imm signed, imm offset, imm table, imm k, imm dp, imm stride, imm kp, imm keyed, imm fp, imm missing}:
+        var bad = False
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):
+            var i = offset + r
+            var v = missing
+            if _arrow_valid(validity, i):
+                var code = _arrow_index_at(indices, itemsize, signed, i)
+                if code >= 0 and code < k:
+                    v = table[code]
+                else:
+                    bad = True
+            dp[r * stride] = v
+            if keyed:
+                kp[r] = category_key_f32(v)
+        if bad:
+            fp[unit] = UInt8(1)
+
+    host_parallelize(gather, units)
+    _arrow_refusal(flags, units, category_arrow_index_refusal())
     _ = flags^

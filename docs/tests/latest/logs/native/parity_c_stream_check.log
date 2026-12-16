@@ -1,14 +1,14 @@
-2628125 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x794440000000, nodemask=2)
-2628341 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x73d000000000, nodemask=1)
+2518377 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x535dc0000000, nodemask=1)
+2518377 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5a1880000000, nodemask=2)
 
 Running 7 tests for bin/tslink-inc/native/parity_c_stream_check.mojo 
-    PASS [ 61.857 ] test_sequential_fields
-    PASS [ 12.079 ] test_sequential_refusals
-    PASS [ 112.772 ] test_sequential_resume
-    PASS [ 33.700 ] test_sequential_validation
-    PASS [ 31.580 ] test_recurrent_fit
-    PASS [ 68.561 ] test_recurrent_weights
-    PASS [ 22.023 ] test_recurrent_validation
+    PASS [ 52.536 ] test_sequential_fields
+    PASS [ 7.567 ] test_sequential_refusals
+    PASS [ 65.999 ] test_sequential_resume
+    PASS [ 23.851 ] test_sequential_validation
+    PASS [ 21.187 ] test_recurrent_fit
+    PASS [ 47.193 ] test_recurrent_weights
+    PASS [ 21.236 ] test_recurrent_validation
 --------
-Summary [ 342.575 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
+Summary [ 239.572 ] 7 tests run: 7 passed , 0 failed , 0 skipped 
 

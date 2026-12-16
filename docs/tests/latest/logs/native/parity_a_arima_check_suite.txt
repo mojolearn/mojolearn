@@ -1,17 +1,17 @@
 check: parity_a_arima_check_suite
 own_sha256: 160cbac966b3ee2aa00f515b9a453d0f936e9ea6a168e09615c4745f04be60e1
 rc: 0
-seconds: 5
+seconds: 4
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 24576
 --- first error ---
-2621023 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x504b40000000, nodemask=1)
-2621023 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x78aa00000000, nodemask=2)
+2513877 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b8840000000, nodemask=2)
+2514105 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x300640000000, nodemask=1)
 
 Running 1 tests for bin/tslink-inc/native/parity_a_arima_check_suite.mojo 
-    PASS [ 5011.735 ] test_arima
+    PASS [ 4047.010 ] test_arima
 --------
-Summary [ 5011.735 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4047.010 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

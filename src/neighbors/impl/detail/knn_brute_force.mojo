@@ -298,11 +298,9 @@ from neighbors.impl.detail.certified_mma_knn import (
     scatter_rows_u32_kernel,
 )
 from checks.kernel_matrix import COLUMN_APPLE
-from neighbors.impl.detail.fast_topk_knn import (
-    FAST_TOPK_KNN_ENABLED,
-    fast_topk_knn,
-    fast_topk_knn_applies,
-)
+# the fused top-k arm (fast_topk_knn.mojo) is fast-only: only its gate is read here; the arm is imported inside
+# `comptime if FAST_TOPK_KNN_ENABLED` in brute_force_knn_impl
+from neighbors.impl.detail.fast_topk_knn_gate import FAST_TOPK_KNN_ENABLED
 from neighbors.impl.distance.detail.distance_ops import (
     COSINE_NORM_TPB,
     DIST_COSINE_EXPANDED,
@@ -2098,6 +2096,7 @@ def brute_force_knn_impl(
     # FAST on Apple: fused distance + top-k, no distance tile
     # (neighbors/impl/detail/fast_topk_knn.mojo).
     comptime if FAST_TOPK_KNN_ENABLED:
+        from neighbors.impl.detail.fast_topk_knn import fast_topk_knn, fast_topk_knn_applies
         var l2 = (
             mtr == DIST_L2_UNEXPANDED
             or mtr == DIST_L2_SQRT_UNEXPANDED

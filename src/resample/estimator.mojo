@@ -43,10 +43,10 @@ from core.transfer import (
     transfer_upload_list,
 )
 from resample.gather_fast import GATHER_COLS, GATHER_ROWS, gather_rows_f32_kernel, gather_rows_tiled_f32_kernel, permutation_positions_kernel, permutation_merge_kernel
-from resample.fast_apple import (
-    RESAMPLE_FAST_APPLE,
-    perm_select_fast,
-)
+# `perm_select_fast` (resample/fast_apple.mojo, fast-only) is NOT imported at module scope: its import is
+# function-local, inside `comptime if RESAMPLE_FAST_PERM_SELECT` in `permutation_test_host_into`. The switch
+# is read from its own module, which every build reads.
+from resample.fast_apple_switch import RESAMPLE_FAST_APPLE
 from std.math import ceildiv
 from std.os import getenv
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -1892,6 +1892,7 @@ def permutation_test_host_into(
     # (Owners > 1 is IDENTICAL only, resample/multi_gpu.mojo::resample_device_count.)
     var selected = False
     comptime if RESAMPLE_FAST_PERM_SELECT:
+        from resample.fast_apple import perm_select_fast
         selected = perm_select_fast(
             ctx, null_buf, dpool, key, r_first, n_resamples, n_pooled, n_x,
             statistic,

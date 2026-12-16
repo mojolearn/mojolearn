@@ -1,9 +1,9 @@
-2630463 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x19d100000000, nodemask=2)
-2630541 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x322ec0000000, nodemask=1)
+2511310 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x70ca40000000, nodemask=1)
+2511310 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1a9e80000000, nodemask=2)
 
 Running 2 tests for bin/tslink-inc/native/parity_a_lm_check_suite.mojo 
-    PASS [ 320.786 ] test_language_models_and_checkpoint_files
-    PASS [ 0.048 ] test_check_codec_known_vectors
+    PASS [ 547.776 ] test_language_models_and_checkpoint_files
+    PASS [ 0.058 ] test_check_codec_known_vectors
 --------
-Summary [ 320.834 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 547.834 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

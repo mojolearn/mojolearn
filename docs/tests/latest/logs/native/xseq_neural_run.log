@@ -1,9 +1,9 @@
-2392945 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x186cc0000000, nodemask=2)
+1909773 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x790fc0000000, nodemask=2)
 
 Running 3 tests for bin/tsgen/ts_xseq_neural_run.mojo 
-    PASS [ 0.261 ] test_saved_mlp_shuffle_order_requires_every_row_once
+    PASS [ 0.251 ] test_saved_mlp_shuffle_order_requires_every_row_once
     PASS [ 0.001 ] test_saved_mlp_counters_leave_room_for_the_next_schedule_step
-    PASS [ 4.826 ] test_cases
+    PASS [ 5.739 ] test_cases
 --------
-Summary [ 5.089 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
+Summary [ 5.992 ] 3 tests run: 3 passed , 0 failed , 0 skipped 
 

@@ -5,13 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 24356
+maxrss_kb: 28672
 --- first error ---
-2386313 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x7b7600000000, nodemask=2)
-2386313 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5156c0000000, nodemask=1)
+1902659 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x1953c0000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_member_class_weight.mojo 
-    PASS [ 26.829 ] test_member_class_weight
+    PASS [ 21.462 ] test_member_class_weight
 --------
-Summary [ 26.829 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 21.462 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

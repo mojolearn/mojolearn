@@ -7,10 +7,10 @@ failed_cases: 0
 skipped: 0
 maxrss_kb: 24576
 --- first error ---
-2374168 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bae40000000, nodemask=2)
+1891818 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x784b40000000, nodemask=2)
 
 Running 1 tests for bin/tsgen/ts_training_autograd_model.mojo 
-    PASS [ 117.609 ] test_autograd_model
+    PASS [ 67.567 ] test_autograd_model
 --------
-Summary [ 117.609 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 67.567 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

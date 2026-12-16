@@ -1,20 +1,20 @@
 check: archive_linear
 own_sha256: a9039e07d7ef0b7b88756885dd70d1c2c99125a333a73b1d11ac558234b92636
 rc: 0
-seconds: 0
+seconds: 1
 cases: 4
 failed_cases: 0
 skipped: 0
-maxrss_kb: 28672
+maxrss_kb: 24576
 --- first error ---
-2630464 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x5bcd40000000, nodemask=2)
-2630593 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x13e8c0000000, nodemask=1)
+1901395 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x3addc0000000, nodemask=2)
+1901395 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x31d880000000, nodemask=1)
 
 Running 4 tests for bin/tsgen/ts_archive_linear.mojo 
-    PASS [ 2.101 ] test_plan
-    PASS [ 1.311 ] test_refusal
-    PASS [ 1.226 ] test_scalar
-    PASS [ 0.173 ] test_bytes_repr
+    PASS [ 8.878 ] test_plan
+    PASS [ 13.909 ] test_refusal
+    PASS [ 11.999 ] test_scalar
+    PASS [ 3.595 ] test_bytes_repr
 --------
-Summary [ 4.813 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 38.383 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

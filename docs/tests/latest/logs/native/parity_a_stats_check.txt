@@ -1,21 +1,20 @@
 check: parity_a_stats_check
 own_sha256: b7df88636fc09f1894e9dfc5c25cc3ca8f743d1ad6a8d0f0da90e51307c32f54
 rc: 0
-seconds: 1
+seconds: 2
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 26624
+maxrss_kb: 28672
 --- first error ---
-2384198 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x785fc0000000, nodemask=2)
-2384198 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x11eb40000000, nodemask=1)
+1907520 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x520580000000, nodemask=1)
 
 Running 5 tests for bin/tsgen/ts_parity_a_stats_check.mojo 
-    PASS [ 10.620 ] test_mwu_sizes
-    PASS [ 1.440 ] test_wilcoxon_sizes
-    PASS [ 3.938 ] test_multitest_words
-    PASS [ 0.010 ] test_trim_sizes
-    PASS [ 1.785 ] test_t_interval
+    PASS [ 12.156 ] test_mwu_sizes
+    PASS [ 4.188 ] test_wilcoxon_sizes
+    PASS [ 3.998 ] test_multitest_words
+    PASS [ 0.008 ] test_trim_sizes
+    PASS [ 3.773 ] test_t_interval
 --------
-Summary [ 17.796 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 24.124 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -1,21 +1,21 @@
 check: nn_gaps2_check
 own_sha256: 30ed01d3015f26d622f7ebfc9cbe11793383747583ed6d8e775d700f8aacdea0
 rc: 0
-seconds: 1
+seconds: 0
 cases: 6
 failed_cases: 0
 skipped: 0
-maxrss_kb: 22324
+maxrss_kb: 26092
 --- first error ---
-2386507 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x196a00000000, nodemask=2)
+1919203 external/tcmalloc+/tcmalloc/internal/system_allocator.h:713] Warning: Unable to mbind memory (errno=1, base=0x303b80000000, nodemask=1)
 
 Running 6 tests for bin/tsgen/ts_nn_gaps2_check.mojo 
-    PASS [ 0.156 ] test_state_layers_profile_and_counters
-    PASS [ 1.314 ] test_param_group_keys_in_the_old_words
-    PASS [ 5.953 ] test_optimizer_keywords_in_the_old_words
-    PASS [ 0.013 ] test_grouped_short_gradient_list
+    PASS [ 0.142 ] test_state_layers_profile_and_counters
+    PASS [ 1.402 ] test_param_group_keys_in_the_old_words
+    PASS [ 1.642 ] test_optimizer_keywords_in_the_old_words
+    PASS [ 0.014 ] test_grouped_short_gradient_list
     PASS [ 0.022 ] test_schedule_from_config_device
-    PASS [ 0.002 ] test_dropout_key_p_and_scale
+    PASS [ 0.003 ] test_dropout_key_p_and_scale
 --------
-Summary [ 7.464 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
+Summary [ 3.226 ] 6 tests run: 6 passed , 0 failed , 0 skipped 
 
