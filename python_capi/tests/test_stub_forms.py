@@ -1359,6 +1359,9 @@ def test_an_unfitted_estimator_pickles_unfitted():
     restored = pickle.loads(pickle.dumps(model))
     assert type(restored) is ml.RandomForestClassifier and not restored.__sklearn_is_fitted__()
     assert restored.get_params(deep=False).keys() == model.get_params(deep=False).keys()
+    # (old test_boundary_pickle_clone.py test_an_unfitted_estimator_pickles_with_its_params: the values too, read from
+    # the loaded state, whose blob carries the values the construction gave)
+    assert restored.get_params(deep=False) == model.get_params(deep=False)
 
 
 @pytest.mark.parametrize("name, kw, fit", _FAMILIES, ids=[f[0] for f in _FAMILIES])
