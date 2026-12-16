@@ -24,7 +24,7 @@ packaging/macos/test_air_contract.py	4	packaging/macos/air_contract.py on small 
 packaging/macos/test_build_pins.py	3	Linker pins remain checked independently of artifact-derived wheel tags.	TOOLING	tests a tool or the verify/release machinery; never delete
 packaging/macos/test_compatibility.py	16	Wheel installability includes the shipped Metal deployment contract.	TOOLING	tests a tool or the verify/release machinery; never delete
 packaging/macos/test_gpu_embedded.py	6	Static Metal image proof must reject placeholders and missing delegates.	TOOLING	tests a tool or the verify/release machinery; never delete
-packaging/native/test_stage.py	6	Packaging checks: source isolation, complete dependencies, and preserved code.	TOOLING	tests a tool or the verify/release machinery; never delete
+tools/tests/test_stage.py	4	The core's source closure reader: Python and unresolved imports refused, the C library's closure in its roots.	TOOLING	tests a tool or the verify/release machinery; never delete
 packaging/portable_math/test_host_math.py	7	Focused installed-wheel tests; stdlib math is an independent test oracle.	TOOLING	tests a tool or the verify/release machinery; never delete
 packaging/portable_math/test_wheel.py	27	Reject independently introduced platform math from a wheel payload.	TOOLING	tests a tool or the verify/release machinery; never delete
 packaging/test_alpha_overlay.py	15	Authored file-only fixtures. Root executes; never imports native/package code.	TOOLING	tests a tool or the verify/release machinery; never delete

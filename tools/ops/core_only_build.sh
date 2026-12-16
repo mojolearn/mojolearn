@@ -11,7 +11,7 @@
 # What this does, for each ROOT (relative to the import root src/; default core/tests/core_member_smoke.mojo, the
 # Mojo-only member test):
 #   1. stages the ROOT's import closure, and nothing else, into a fresh directory with the same paths
-#      (packaging/native/stage.py `sources`: the native distribution's own closure reader; it REFUSES a closure file
+#      (tools/ops/stage.py `sources`: the core's closure reader; it REFUSES a closure file
 #      that imports Python (`python`, `std.python`) or a module of the adapter (`bindings.*`)), so the staged tree
 #      physically holds no bindings/, no python/ and no Python import;
 #   2. compiles the ROOT there with that directory as the only include root and the CPU column's defines
@@ -35,7 +35,7 @@ python3 - "$stage_dir" "${roots[@]}" <<'PY'
 import shutil
 import sys
 from pathlib import Path
-sys.path.insert(0, "packaging/native")
+sys.path.insert(0, "tools/ops")
 import stage  # noqa: E402
 
 root = Path("src").resolve()  # the Mojo import root (2026-12-09): each ROOT is import-root-relative, as the stage is

@@ -4,7 +4,7 @@
 # stand_in_build.sh: build the forms test's stand-in library (the engine src/capi/tests/stand_in/stand_in.mojo with
 # its generated words, tables and refusing exports: tools/ops/gen_stand_in.py) ALONE, as libmojolearn_core in a
 # directory of its own (tools/ops/adapter_forms.sh loads it for all nine languages), and MEASURE it:
-#   1. its import closure, by the same walk tools/ops/capi_build.sh stages with (packaging/native/stage.py
+#   1. its import closure, by the same walk tools/ops/capi_build.sh stages with (tools/ops/stage.py
 #      `sources`): every Mojo file it reads, with its line count, into $out_dir/closure.txt. Only those files are
 #      staged, so a build that succeeds also proves the build read nothing else;
 #   2. one `mojo build --emit shared-lib` of it with the host column's optimized flags (capi_build.sh --target host:
@@ -62,7 +62,7 @@ python3 - "$stage_dir" "$engine" "$out_dir/closure.txt" <<'PY' || { echo "stand_
 import shutil
 import sys
 from pathlib import Path
-sys.path.insert(0, "packaging/native")
+sys.path.insert(0, "tools/ops")
 import stage  # noqa: E402
 
 root = Path("src").resolve()
