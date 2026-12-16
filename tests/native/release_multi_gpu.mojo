@@ -20,6 +20,11 @@ in a scratch directory:
                  equals the one-process run. (The loopback form of part 2, every worker in one process, is SKIPPED by
                  the core on every column, its own words: it is not run here.)
 Each document's status must be PASS (no case DIFFER or REFUSED; a SKIPPED case is the core's statement, not a failure).
+A failing part's log line names its failing cases with the core's words (the first five, `_case_lines`), and the parts'
+documents and logs are kept (`_keep`: NC_CHECK_KEEP, which tools/ops/native_testsuite.sh `run` sets to
+<results>/logs/<check>.kept, in the job's results). The cases this library's column cannot run (the core's SKIPPED
+cases and a profile's NOT_ON_COLUMN cases: the gpu_only lanes on the CPU column) are printed on a `NOT ASSERTED on this
+build` line, decided by what the library is, never by name.
 The dist faults (tools/ops/native_fault_runner.py --rows dist_, the tool's --faults) are not run here: they rebuild the
 library per patch and are the fault runner's own job.
 
@@ -207,6 +212,70 @@ def _probe_gpus(directory: String) raises -> Int:
     return max(1, len(seen))
 
 
+def _quoted_value(text: String, key: String, start: Int, stop: Int) -> String:
+    """The text of the first `"key": "..."` member at or after byte `start` and before byte `stop` of a document the
+    core wrote (its JSON escapes kept as written); "" when there is none."""
+    var marker = "\"" + key + "\": \""
+    var at = text.find(marker, start)
+    if at < 0 or at >= stop:
+        return String("")
+    var first = at + marker.byte_length()
+    var bytes = text.as_bytes()
+    var end = first
+    while end < len(bytes):  # small-loop(one value's bytes)
+        if bytes[end] == UInt8(ord("\\")):
+            end += 2  # an escaped character, the quote included
+            continue
+        if bytes[end] == UInt8(ord("\"")):
+            break
+        end += 1
+    return String(text[byte=first:min(end, len(bytes))])
+
+
+def _case_lines(text: String, wanted: List[String], limit: Int, listed_too: Bool) -> List[String]:
+    """THE CASES OF A PART'S DOCUMENT whose verdict is one of `wanted` (and, with `listed_too`, every case that names
+    profile cases this library's column cannot run, `not_on_column`), in document order, at most `limit`, each as
+    `<case>: <verdict>: <why>`. A case's members lie between its `"case"` member and the next case's (the core writes
+    part, case, then its runs or workers, verdict and why: src/core/multi_gpu_evidence.mojo `_case`, `_devices_part`,
+    `_joined_close`, `_optimizer_part`, `_profiles_part`)."""
+    var acc = List[String]()
+    var marker = String("\"case\": \"")
+    var at = text.find(marker)
+    while at >= 0 and len(acc) < limit:  # small-loop(the document's cases: a few dozen)
+        var following = text.find(marker, at + 1)
+        var stop = following if following >= 0 else text.byte_length()
+        var verdict = _quoted_value(text, String("verdict"), at, stop)
+        var listed = _quoted_value(text, String("not_on_column"), at, stop)
+        var hit = False
+        for v in range(len(wanted)):  # small-loop(two or three verdict words)
+            if verdict == wanted[v]:
+                hit = True
+        if hit or (listed_too and listed.byte_length() > 0):
+            var line = _quoted_value(text, String("case"), at, stop) + ": " + verdict
+            var why = _quoted_value(text, String("why"), at, stop)
+            if why.byte_length() > 0:
+                line += ": " + why
+            if listed.byte_length() > 0:
+                line += " (its cases not on this library's column: " + listed + ")"
+            acc.append(line^)
+        at = following
+    return acc^
+
+
+def _keep(directory: String) raises -> String:
+    """A failing check keeps its parts' documents and logs: copied into NC_CHECK_KEEP (the directory
+    tools/ops/native_testsuite.sh `run` names beside the check's log, so the job's results carry it), the scratch
+    directory then removed; without NC_CHECK_KEEP (a run outside that runner) the scratch directory itself stays. The
+    words say where."""
+    var keep = String(getenv("NC_CHECK_KEEP"))
+    if keep.byte_length() > 0:
+        if _shell("mkdir -p " + _quoted(keep) + " && cp -R " + _quoted(directory) + "/. " + _quoted(keep)) == 0:
+            drop_dir(directory)
+            return "the parts' documents and logs are kept in " + keep
+        return "copying the parts' documents to " + keep + " failed: they stay in " + directory
+    return "the parts' documents and logs stay in " + directory + " (NC_CHECK_KEEP is not set)"
+
+
 def _status(doc: String, unit: String, log: String) raises -> String:
     """"" when the part's document says PASS, else what failed (the core's case lines that are DIFFER or REFUSED,
     or the missing document and the part's log)."""
@@ -237,6 +306,11 @@ def _status(doc: String, unit: String, log: String) raises -> String:
             from_at = hit + 1
         if n > 0:
             why += "; " + String(n) + " cases " + words[w]
+    # the failing cases by name with the core's words (the first five), so the check's log says which and why
+    var failing: List[String] = ["DIFFER", "REFUSED"]
+    var named = _case_lines(text, failing, 5, False)
+    for i in range(len(named)):  # small-loop(five at most)
+        why += "\n        " + named[i]
     return why^
 
 
@@ -275,6 +349,7 @@ struct Parts(Movable):
 def check_multi_gpu() raises:
     """Every part (module note THE PARTS) on this machine's N; each document PASS; the NOT ASSERTED line when N < 2."""
     var directory = scratch_dir(String("release-multi-gpu"))
+    var passed = False  # the scratch directory is removed only when every part passed (`_keep` otherwise)
     try:
         var n = _probe_gpus(directory)
         var gpu_column = not column_is_cpu()
@@ -322,15 +397,32 @@ def check_multi_gpu() raises:
         docs.append(doc.copy())
         logs.append(directory + "/processes_os.log")
         var problems = String("")
+        var absent = String("")
+        var skipped: List[String] = ["SKIPPED"]
         for i in range(len(units)):  # small-loop(the parts)
             var why = _status(docs[i], units[i], logs[i])
             if why.byte_length() > 0:
                 problems += "\n      " + why
             else:
                 print("release multi-gpu: " + units[i] + " PASS")
+            if _shell("test -s " + _quoted(docs[i])) == 0:
+                # THE CASES THIS LIBRARY'S COLUMN CANNOT RUN (the core's SKIPPED cases: a gpu_only lane on the CPU
+                # column; a profile's NOT_ON_COLUMN cases), by what the library is, never by name: said as NOT ASSERTED
+                var found = _case_lines(read_text(docs[i]), skipped, 20, True)
+                for k in range(len(found)):  # small-loop(a few cases)
+                    if absent.byte_length() > 0:
+                        absent += "; "
+                    absent += units[i] + " " + found[k]
+        if absent.byte_length() > 0:
+            print("NOT ASSERTED on this build: the cases this library's column cannot run (" + absent + ")")
+        if problems.byte_length() > 0:
+            problems += "\n      " + _keep(directory)
+        else:
+            passed = True
         require(problems.byte_length() == 0, "multi-GPU parts failed:" + problems)
     finally:
-        drop_dir(directory)
+        if passed:
+            drop_dir(directory)
 
 
 def run_checks() raises:
