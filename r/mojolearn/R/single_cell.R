@@ -179,7 +179,8 @@
   # (indices are R integers (a position, core/schema/int_ranges/int_ranges.json "r_int32"); indptr and shape are int64
   # answers, a bit64::integer64 or their decimal texts: R's numbers of each, `.ml_whole`, never an integer64's double
   # bytes handed to Matrix)
-  t(Matrix::sparseMatrix(i = .ml_whole(rec$indices, "the CSR indices"), p = .ml_whole(rec$indptr, "the CSR indptr"),
+  # (Matrix::t: base R's t has no method for a sparse matrix unless Matrix is attached)
+  Matrix::t(Matrix::sparseMatrix(i = .ml_whole(rec$indices, "the CSR indices"), p = .ml_whole(rec$indptr, "the CSR indptr"),
                          x = as.double(rec$data), dims = rev(as.integer(.ml_whole(shape, "the CSR shape"))),
                          index1 = FALSE))
 }
