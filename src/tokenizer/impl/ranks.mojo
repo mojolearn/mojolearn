@@ -25,6 +25,8 @@ rank of a merge and the id of the merged token are the same number -- so one
 table serves the merge loop and the encoder.
 """
 
+from core.text_utf8 import text_of_file  # the text rule: a file read as text is checked once where it enters
+
 comptime FNV_OFFSET64: UInt64 = 14695981039346656037
 comptime FNV_PRIME64: UInt64 = 1099511628211
 
@@ -146,10 +148,11 @@ def load_rank_table(path: String) raises -> RankTable:
     means the table is not a well-formed rank table, and continuing would
     produce a mismatch report that blames the merge loop.
     """
-    var text: String
+    # the file's bytes checked as text once, here (core/text_utf8.mojo `text_of_file`): a refusal below quotes its lines
+    var bytes = List[UInt8]()
     with open(path, "r") as f:
-        text = f.read()
-    return parse_rank_table(text, path)
+        bytes = f.read_bytes()
+    return parse_rank_table(text_of_file(bytes, path, "the rank file"), path)
 
 
 def parse_rank_table(text: String, path: String) raises -> RankTable:

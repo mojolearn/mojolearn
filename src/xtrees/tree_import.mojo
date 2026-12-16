@@ -69,6 +69,7 @@ from std.math import isnan, isinf, nan, inf
 from std.memory import bitcast
 from checks.numerics import identical_log, identical_div, identical_mul, ftz
 from xtrees.catboost_features import CatBoostFeatures, build_catboost_features, cb_column_combination
+from core.text_utf8 import text_of_file  # the text rule: a model file read as text is checked once where it enters
 from xtrees.tree_import_json import (
     JsonDoc, J_OBJ, J_ARR, J_STR, J_NUM, J_NULL, json_parse, _substr, imp_parse_int, imp_parse_f64,
 )
@@ -1438,10 +1439,12 @@ def imported_forest_read(source: String, is_path: Bool, format: Int) raises -> I
     """`imported_forest_load` of the text `source`, or of the file it names."""
     if not is_path:
         return imported_forest_load(source, format)
-    var text = String("")
+    # the file's bytes checked as text once, here (core/text_utf8.mojo `text_of_file`): its feature names, objective
+    # and every word a refusal quotes come from this text
+    var bytes = List[UInt8]()
     with open(source, "r") as fh:
-        text = fh.read()
-    return imported_forest_load(text, format)
+        bytes = fh.read_bytes()
+    return imported_forest_load(text_of_file(bytes, source, "the model file"), format)
 
 
 # ------------------------------------------------- GradientBoosting text --

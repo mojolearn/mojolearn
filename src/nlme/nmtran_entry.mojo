@@ -27,6 +27,7 @@ from std.collections.string import chr
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_schema_text import schema_float_repr
+from core.text_utf8 import text_of_file  # the text rule: a control stream file is checked once where it enters
 from nlme.nmtran import NmModel, nmtran_parse, nmtran_dirname
 
 comptime NMTRAN_ABI = "mojolearn.pharmacometrics.nmtran.v1"
@@ -51,16 +52,18 @@ def nmtran_text(arg: String, mut base_dir: String) raises -> String:
     if is_text:
         base_dir = String("")
         return arg
-    var text = String("")
+    var bytes = List[UInt8]()
     try:
         var f = open(arg, "r")
-        text = f.read()
+        bytes = f.read_bytes()
         f.close()
     except error:
         raise Error("ValueError: cannot read the control stream file '" + arg + "' (" + String(error) + "); a control "
                     "stream's text holds its '$' records")
     base_dir = nmtran_dirname(arg)
-    return text^
+    # the file's bytes checked as text once, here (core/text_utf8.mojo `text_of_file`): the model keeps this text and
+    # answers it (to_nmtran), and every refusal of the parse quotes it
+    return text_of_file(bytes, arg, "the control stream file")
 
 
 # ---------------------------------------------------------------- JSON as Python's json.dumps writes it
