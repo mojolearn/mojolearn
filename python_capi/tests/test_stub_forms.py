@@ -2313,3 +2313,11 @@ def test_array_keyword_sized_and_passed_to_a_result(monkeypatch):
     monkeypatch.setattr(rt, "_member_call_named", call_named)
     model.predict(np.ones((2, 1), np.float32), lengths=np.array([2], np.int64))
     assert called == [True]
+
+
+def test_a_str_where_a_list_of_texts_is_taken_is_refused_here():
+    # (old test_boundary_returned_objects.py test_chem_fingerprints_and_descriptors_return_their_dtypes: names="TPSA",
+    # a str where a list of str is taken, is no array: refused in Python's words before any C call; the descriptors'
+    # values are the C program's, member_cases_old_python.json py_chem_fingerprint_counts_and_descriptors)
+    with pytest.raises(TypeError):
+        ml.chem.molecular_descriptors(["CC"], names="TPSA")

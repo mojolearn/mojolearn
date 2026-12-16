@@ -1,0 +1,11 @@
+{
+  "source": "The broadcast forms of the old Python adapter test python_capi/tests/test_boundary_returned_objects.py test_astro_returns_float32_arrays_of_the_item_shape (git history) that no astro case had: one rotation for many vectors and many rotations for one vector, each answering float32 rows of the item grid's shape. Expectations from the definition of a rotation (SciPy Rotation.apply): a quarter turn about z takes x = (1, 0, 0) to y = (0, 1, 0) and y to -x.",
+  "cases": [
+    {"function": "astro.quaternion_rotate", "fixture": "test_astro_returns_float32_arrays_of_the_item_shape quaternion_rotate(q[0], ones((6, 3))): ONE quaternion (4,) for two vectors (2, 3): the item grid is the vectors', so the answer is (2, 3) float32; definition: R_z(90) x = y, R_z(90) y = -x",
+     "arrays": [{"key": "q", "dtype": "F64", "shape": [4], "rows": 4, "cols": 0, "data": [0.0, 0.0, 0.7071067811865476, 0.7071067811865476]}, {"key": "vectors", "dtype": "F64", "shape": [2, 3], "rows": 2, "cols": 3, "data": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0]}],
+     "expect": [{"name": "rotated", "dtype": "F32", "shape": [2, 3], "values": [0.0, 1.0, 0.0, -1.0, 0.0, 0.0], "tolerance": 1e-6}]},
+    {"function": "astro.quaternion_rotate", "fixture": "test_astro_returns_float32_arrays_of_the_item_shape quaternion_rotate(q, [1.0, 0.0, 0.0]): TWO quaternions (2, 4) for one vector (3,): the item grid is the quaternions', so the answer is (2, 3) float32; definition: the identity leaves x, R_z(90) takes it to y",
+     "arrays": [{"key": "q", "dtype": "F64", "shape": [2, 4], "rows": 2, "cols": 4, "data": [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.7071067811865476, 0.7071067811865476]}, {"key": "vectors", "dtype": "F64", "shape": [3], "rows": 3, "cols": 0, "data": [1.0, 0.0, 0.0]}],
+     "expect": [{"name": "rotated", "dtype": "F32", "shape": [2, 3], "values": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0], "tolerance": 1e-6}]}
+  ]
+}
