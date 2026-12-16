@@ -562,7 +562,7 @@ def test_generation() raises:
             require(_exit(first) == 1 and has(first, "requires identical mode"), "a fast library's verify_generation")
             return
         require(_exit(first) == 0 and has(first, '"status": "CAPTURED_UNQUALIFIED"')
-                and has(first, '"comparison": "PENDING"'), "verify_generation: " + _head(first))
+                and has(first, 'comparison\\": \\"PENDING'), "verify_generation: " + _head(first))
         var kd = _kw2(String("out"), d + "/g2.json", String("expect"), o1)
         kd.put_text("device", "cpu")
         var matched = _answer(String("verify_generation"), kd)
