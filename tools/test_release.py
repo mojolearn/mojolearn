@@ -1002,7 +1002,8 @@ def test_a_green_gates_linked_rows_are_written_and_a_column_taken_by_content_doe
     job = (RC.ROOT / "tools" / "ops" / "capi_gpu_gate_job.sh").read_text()
     assert "'install-linked/artifacts.sha256'" in job and "'install-linked/commit'" in job
     source = inspect.getsource(RC.Release.gate)
-    assert "if self.taken_by_content(vendor) and not self.linked_owed(vendor):" in source
+    assert "if self.taken_by_content(vendor) and not self.linked_owed(vendor) and not self.fast_owed(vendor):" in source
+    assert '"CAPI_FAST_CHECKS=" + self.commit' in source and 'self.write_fast(vendor, st["tag"], dest)' in source
     assert 'self.write_linked(vendor, st["tag"], dest)' in source
     assert RC.LINKED_WORD == {"nvidia": "cuda", "amd": "hip"}
     run = _linked_run(tmp_path, {"go-hip": 0})
