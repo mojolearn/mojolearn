@@ -243,11 +243,7 @@ def select_native(repo: Path, column: str, changed: list[str], lib: list[str]) -
     paths = {n: repo / rel for n, (rel, cols) in ncr.testsuite_paths(repo).items() if cols[ncr.COLUMNS.index(column)]}
     names = sorted(paths)
     sources = ntc.Sources(repo, list(paths.values()))
-    fallback = {n: u for n in names for u in [sources.key_closure(paths[n])[1]] if u}
     hit = [p for p in changed if _under(p, RUN_MACHINERY)]
-    if hit:
-        return {n: f"the toolchain pin changed ({hit[0]}): the compiler is in every check's key" for n in names}, names, \
-            fallback
     files = {(repo / p).resolve(): p for p in changed}
     mojo = [p for p in changed if p.endswith(".mojo")]
     data_changed = [p for p in changed if not p.endswith(".mojo") and _under(p, [r + "/" for r in ntc.DATA_ROOTS])]
@@ -258,27 +254,41 @@ def select_native(repo: Path, column: str, changed: list[str], lib: list[str]) -
     # build steps: none of them in its own closure) moves its key; it is selected as a linked check is, or the affected
     # tier would skip a check whose answer the change reaches
     front = {(repo / "src" / t).resolve() for t in ntc.overlay_targets(repo)} if lib else set()
-    why: dict[str, str] = {}
-    named_data: set[str] = set()
-    for n in names:
+
+    def one(n):
+        """(check N's unresolved imports, why it is selected or None, the data files it was selected for reading)."""
         closure, unresolved = sources.key_closure(paths[n])
+        if hit:
+            return unresolved, None, ()
         touched = sorted(files[f] for f in closure if f in files)
         if touched:
-            why[n] = f"imports {touched[0]}" + (f" and {len(touched) - 1} more changed" if len(touched) > 1 else "")
-            continue
+            return unresolved, f"imports {touched[0]}" + (
+                f" and {len(touched) - 1} more changed" if len(touched) > 1 else ""), ()
         if unresolved and mojo:
-            why[n] = f"an import it cannot resolve ({unresolved[0]}), and a .mojo file changed"
-            continue
+            return unresolved, f"an import it cannot resolve ({unresolved[0]}), and a .mojo file changed", ()
         if index is not None:
             refs = index.named(f for f in closure if f.suffix == ".mojo")
             if refs:
-                named_data |= refs
-                why[n] = f"reads {sorted(refs)[0]}"
-                continue
+                return unresolved, f"reads {sorted(refs)[0]}", tuple(sorted(refs))
         if lib and ntc.is_linked(paths[n]):
-            why[n] = f"a linked check, and the library changed ({lib[0]})"
-        elif lib and closure & front:
-            why[n] = f"it runs part of its answer in the built units, and the library changed ({lib[0]})"
+            return unresolved, f"a linked check, and the library changed ({lib[0]})", ()
+        if lib and closure & front:
+            return unresolved, f"it runs part of its answer in the built units, and the library changed ({lib[0]})", ()
+        return unresolved, None, ()
+    # each check decided on its own, its closure walked once for its fallback and its reason (was walked for the
+    # fallbacks, then read again): split over the cores (native_testsuite_cache.fork_map, answers in the names' order;
+    # the parsed graph is the workers' by the fork)
+    answers = ntc.fork_map(one, names)
+    fallback = {n: u for n, (u, _reason, _refs) in zip(names, answers) if u}
+    if hit:
+        return {n: f"the toolchain pin changed ({hit[0]}): the compiler is in every check's key" for n in names}, names, \
+            fallback
+    why: dict[str, str] = {}
+    named_data: set[str] = set()
+    for n, (_u, reason, refs) in zip(names, answers):
+        if reason is not None:
+            why[n] = reason
+            named_data.update(refs)
     stray = [p for p in data_changed if p not in named_data and p.startswith(("src/checks/", "tests/native/"))]
     if stray:
         for n in names:
