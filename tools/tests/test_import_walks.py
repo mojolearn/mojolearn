@@ -53,6 +53,18 @@ def test_the_reader_is_not_put_off_by_a_quoted_docstring_mark_or_a_backslash():
         ("a.b", ["c"])]
     assert bincache.parse_imports("def f():\n    from a import b, \\\n        c as d\n    import e.g\n") == [
         ("a", ["b", "c"]), ("e.g", [])]
+    # the mark in a comment after code, in a string, or quoted inside a docstring
+    for before in ('x = 1  # the mark """ in a comment\n', "x = '\"\"\"'\n", '"""quotes \\""" once"""\n', "'''it's \"\"\" '''\n"):
+        assert bincache.parse_imports(before + "from a.b import c\n") == [("a.b", ["c"])], before
+    assert bincache.parse_imports('x = "# no comment"\nimport a.b as c, d  # why; import no\n') == [("a.b", []), ("d", [])]
+
+
+def test_the_reader_takes_a_second_statement_on_a_line():
+    assert bincache.parse_imports("def f():\n    comptime if X: from a.b import c\n    var y = 1; import d.e\n") == [
+        ("a.b", ["c"]), ("d.e", [])]
+    assert bincache.parse_imports("from a import (  # one; two: from no import q\n    b as c,\n    d,\n)\n") == [("a", ["b", "d"])]
+    # a word after a colon that is no import
+    assert bincache.parse_imports("def f(x: Int):\n    var important: Int = 1\n    print(important)\n") == []
 
 
 def test_the_binary_cache_closure(tmp_path):
