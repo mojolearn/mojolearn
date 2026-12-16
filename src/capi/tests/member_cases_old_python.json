@@ -1776,7 +1776,7 @@
      "refusal": {"not_contains": "NUL"}},
     {"make": {"estimator": "LogisticRegression", "construct": [{"param": "max_iter", "kind": "int", "value": 100}]}, "as": "$n"},
     {"method": "fit", "on": "$n", "arrays": [{"key": "X", "dtype": "F64", "shape": [12, 3], "data": [0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0]}, {"key": "y", "dtype": "I32", "shape": [12], "data": [1, 1, 1, 1, 1, 1, 4, 4, 4, 4, 4, 4]}]},
-    {"attribute": "classes_", "on": "$n", "expect": [{"of": "classes_", "dtype": "I32", "values": [1, 4]}]},
+    {"present": "classes_", "on": "$n", "expect": [{"of": "classes_", "dtype": "I32", "values": [1, 4]}]},
     {"method": "predict", "on": "$n", "as": "$np", "arrays": [{"key": "X", "dtype": "F64", "shape": [12, 3], "data": [0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 0.3, 0.4, 0.0, 0.1, 0.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0, 4.1, 4.2, 4.3, 4.4, 4.0]}],
      "expect": [{"dtype": "I32", "shape": [12]}]},
     {"state_save": true, "on": "$n", "as": "$nb"},
@@ -1919,7 +1919,7 @@
     {"method": "inverse_transform", "on": "$le", "arrays": [{"key": "y", "dtype": "I32", "shape": [3], "data": [1, 0, 2]}],
      "expect": [{"count": 3}, {"at": [0], "text": "b"}, {"at": [1], "text": "a"}, {"at": [2], "text": "c"}]},
     {"function": "model_selection.train_test_split", "values": [{"key": "test_size", "kind": "float", "number": 0.2}, {"key": "shuffle", "kind": "bool", "integer": 0}],
-     "arrays": [{"key": "arrays.0", "dtype": "F64", "shape": [10, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "arrays.1", "dtype": "F64", "shape": [10], "fill": {"rule": "arange", "start": 0, "step": 1}}],
+     "arrays": [{"key": "arrays", "dtype": "F64", "shape": [10, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "arrays", "dtype": "F64", "shape": [10], "fill": {"rule": "arange", "start": 0, "step": 1}}],
      "expect": [{"of": "train.0", "shape": [8, 2], "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}, {"of": "test.0", "shape": [2, 2], "values": [16, 17, 18, 19]},
                 {"of": "train.1", "values": [0, 1, 2, 3, 4, 5, 6, 7]}, {"of": "test.1", "values": [8, 9]}]}
    ]},
