@@ -47,16 +47,7 @@ from gemm.checks.gemm_lowbit import (
 )
 from gemm.contract import INT8_MAX_K, LOWBIT_PROFILE_VERSION
 from gemm.contract import GEMM_NUMERICAL_PROFILE, GEMM_NUMERICAL_PROFILE_VERSION
-from gemm.afn_apple_gate import (
-    AFN_EPI_BIAS,
-    AFN_EPI_BIAS_GELU,
-    AFN_EPI_BIAS_RESID,
-    AFN_EPI_BIAS_SILU,
-    AFN_EPI_NONE,
-    AFN_GEMM_BF16_MMA,
-    AFN_GEMM_EPILOGUE,
-    afn_gemm_fused_into,
-)
+from gemm.afn_apple_gate import AFN_GEMM_BF16_MMA
 from gemm.afn_apple_entries import afn_gemm_bf16_bits_into
 from x_decomp.linalg_door_impl import from_f16_device, qr_r_device_into, svdvals_device_into
 from max.gpu import block_dim, block_idx, thread_idx

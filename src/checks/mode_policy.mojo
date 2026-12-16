@@ -258,8 +258,8 @@ comptime FAST_BUILD = POLICY_BUILD != POLICY_BUILD_IDENTICAL
 # The columns of the route: MAX `linalg.matmul` has NVIDIA (sm80 / sm90 / sm100: TF32 operands for fp32 inputs
 # unless `use_tf32=False`), AMD CDNA (MFMA 16x16x4 for fp32) and Apple backends (max.modular.com,
 # api/mojo/linalg/matmul/gpu, read 2026-11-19). The route is TAKEN on NVIDIA and AMD. On Apple the products
-# already have their matrix-unit route (`gemm/afn_apple_fast.mojo` AFN_GEMM_FP32_MMA): the row points at that and
-# adds no second path. The host column has no matrix unit.
+# have their own routes (`gemm/afn_apple_gate.mojo` AFN_GEMM_FAST_RAGGED_K: a k that is not whole windows on the
+# simdgroup kernel, every other k on the vendor matmul); the row adds no second path. The host column has no matrix unit.
 comptime _MATRIX_UNITS_COLUMN = (TARGET_HAS_NVIDIA_GPU or TARGET_HAS_AMD_GPU) and not TARGET_HAS_APPLE_GPU
 
 # Any row define at all. Read by the compile error below, which must not

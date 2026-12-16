@@ -452,7 +452,7 @@ def _function_sizes_bound(plan: FunctionPlanPtr, keys: List[String], values: Lis
         sizes[at + 1] = o.dtype
         if o.kind == FUNCTION_OUTPUT_SCALAR and o.text_form == FUNCTION_TEXT_BOOL:
             # lane thin6-core (item 1; was every adapter's "bool_outputs" map from the manifest: Python's bool(),
-            # Julia / R / MATLAB / Lean / C++ / Go): a scalar flag (has_fused, is_packed) is answered as
+            # Julia / R / MATLAB / Lean / C++ / Go): a scalar flag (has_bf16, is_packed) is answered as
             # MOJOLEARN_DTYPE_BOOL; its value word is still 0 or 1, and a result object keeps it as a BOOL field
             sizes[at + 1] = MEMBER_BOOL
         for axis in range(o.rank):  # small-loop(the output's axes: at most FUNCTION_RANK_MAX)

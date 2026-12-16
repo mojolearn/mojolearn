@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE LINEAR ALGEBRA'S TYPED FUNCTION ENTRY (lane P3-F3a FN-LINALG, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md
 4.4 "a RUN the door sequences" and row F3a of 7.1): the work the Python doors of `mojolearn.linalg`, `mojolearn.matmul`,
-`mojolearn.linalg_fast` (matmul_fused, has_fused, has_bf16) and `mojolearn.lowbit` do between their UNPACK and the
+`mojolearn.linalg_fast` (has_bf16) and `mojolearn.lowbit` do between their UNPACK and the
 kernels, moved into core, Python-free. The generic C function call (core/function_call.mojo) reaches it through the
 route row of core/function_rows_f3a.mojo. ONE BODY: the kernels are the column's own tables, called through the
 companion entries the route row names by address (never imported here, so this file is the same on every column):
 
   address 0  the linalg operations table `mojolearn.linalg.v1` (gemm/host/linalg_dispatch.mojo on the CPU column,
              gemm/linalg_dispatch.mojo on a GPU column: the GEMMs, the low-bit codecs, svdvals, qr(mode='r'),
-             gemm_fused, the profile read-backs)
+             the profile read-backs)
   address 1  the decomposition kit `mojolearn.x_decomp.native.v1` (x_decomp/descriptor_host.mojo `x_decomp_host_v1`
              / x_decomp/descriptor_device.mojo `x_decomp_device_v1`: the TSQR, geqrf, orgqr, the Jacobi eigh / SVD,
              driven by core/linalg_ops_kit_run.mojo `LinKit`, the Python door's own typed kit)
@@ -39,8 +39,8 @@ The same kernels on the same words in the same order: bits unchanged against the
   16  linalg.svd                            `_lin_svd` (:621), `_lin_svd_kit` (:584)
   17  linalg.expm (pharmacometrics.expm)    bindings/pkpd_native_door.mojo `_pk_expm` (:109)
   18  linalg.expm_multiply (and pmx's)      `_pk_expm_multiply` (:155)
-  19  linalg_fast.matmul_fused              bindings/linalg_ops_lowbit_door.mojo `_lin_matmul_fused` (:500)
-  20  linalg_fast.has_fused                 bindings/mojolearn/linalg_fast.py `has_fused` (the binding's gemm_fused)
+  19  retired (linalg_fast.matmul_fused, deleted 2026-12-16)
+  20  retired (linalg_fast.has_fused, deleted 2026-12-16)
   21  linalg_fast.has_bf16                  bindings/apple_fast_bf16_public_door.mojo `fast_bf16_available_binding`
   22  lowbit.widen_bf16                     bindings/lowbit_weight_pyapi_door.mojo (:321)
   23  lowbit.pack_one                       (:335), `low_pack_admitted` (:196)
@@ -70,7 +70,7 @@ THE REQUEST (all words borrowed until return; the generic call keeps every buffe
      23      reserved (0)
   ints (LINALG_FN_INTS): 0 .. 7 the params of the op (below), 8 .. 13 the dtype of input 0 .. 5 (MEMBER_* codes;
      LINALG_FN_DT_BF16 / LINALG_FN_DT_I8 for bfloat16 bits / int8 codes, SHARED NEED N1), 14 the column's
-     capabilities (the route row's word: LINALG_FN_CAP_BF16 | LINALG_FN_CAP_FUSED), 15 a lent count, 16 + 9 j ..
+     capabilities (the route row's word: LINALG_FN_CAP_BF16), 15 a lent count, 16 + 9 j ..
      24 + 9 j input j's rank and eight extents (rank -1: not given; lane W2-CORE), 70 expm_multiply's num given (1) or
      None (0)
   floats (LINALG_FN_FLOATS): 0 .. 7 the float params of the op (expm_multiply's grid and times)
@@ -94,7 +94,7 @@ from core.result_store import ResultArray, result_mint
 from core.tensor_view import shape_text
 from x_decomp.linalg_ops_lowbit_run import (
     LIN_OP_GEMM, LIN_OP_GEMM_BF16, LIN_OP_GEMM_INT8, LIN_OP_QUANTIZE_INT8, LIN_OP_DEQUANTIZE_INT8, LIN_OP_GEMM_INT15,
-    LIN_OP_QUANTIZE_INT15, LIN_OP_DEQUANTIZE_INT15, LIN_OP_TO_BF16, LIN_OP_FROM_BF16, LIN_OP_GEMM_FUSED,
+    LIN_OP_QUANTIZE_INT15, LIN_OP_DEQUANTIZE_INT15, LIN_OP_TO_BF16, LIN_OP_FROM_BF16,
     LIN_OP_SVDVALS, LIN_OP_QR_R, LIN_OP_FROM_F16,
 )
 from x_decomp.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermitian_run, _lin_tsqr_on
@@ -126,7 +126,7 @@ comptime LINALG_FN_NUM_GIVEN = 70
 comptime LINALG_FN_FLOATS = 8
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime LINALG_FN_OPERATIONS = "0 matmul -;1 numeric_mode -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;19 matmul_fused -;20 has_fused -;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -"
+comptime LINALG_FN_OPERATIONS = "0 matmul -;1 numeric_mode -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -"
 
 #: fast-kernels2 (2026-12-07): matmul's float64 route (gemm/gemm_f64_fast.mojo) exists in a fast GPU library off
 #: Apple (no float64 on Metal); in an identical library, the CPU column and Apple the C call casts float64 operands
@@ -155,8 +155,8 @@ comptime LINALG_FN_SVDVALS = 15
 comptime LINALG_FN_SVD = 16
 comptime LINALG_FN_EXPM = 17
 comptime LINALG_FN_EXPM_MULTIPLY = 18
-comptime LINALG_FN_MATMUL_FUSED = 19
-comptime LINALG_FN_HAS_FUSED = 20
+# 19 and 20 are retired (linalg_fast.matmul_fused / has_fused, deleted 2026-12-16): the numbers are not reused, so
+# every later operation and every recorded descriptor keeps its number.
 comptime LINALG_FN_HAS_BF16 = 21
 comptime LINALG_FN_WIDEN_BF16 = 22
 comptime LINALG_FN_PACK_ONE = 23
@@ -184,10 +184,9 @@ comptime LINALG_FN_DTYPE0 = 8
 comptime LINALG_FN_CAPS = 14
 comptime LINALG_FN_COUNT = 15
 
-#: The column's capabilities (the route row's word into ints 14): the Apple fast BF16 GEMM (gemm/afn_apple_fast.mojo
-#: AFN_GEMM_BF16_MMA, `has_bf16`) and the fused-epilogue arm (AFN_GEMM_EPILOGUE, `has_fused` / matmul_fused).
+#: The column's capabilities (the route row's word into ints 14): the Apple fast BF16 GEMM (gemm/afn_apple_gate.mojo
+#: AFN_GEMM_BF16_MMA, `has_bf16`). Bit 2 (LINALG_FN_CAP_FUSED, the deleted fused-epilogue arm) is retired.
 comptime LINALG_FN_CAP_BF16 = 1
-comptime LINALG_FN_CAP_FUSED = 2
 # TOMBSTONE (lane W2-CORE): LINALG_FN_NONE (expm_multiply's num None packed as -2**63, an in-band sentinel a caller could
 # give) is gone for the num's none_flag_word (int LINALG_FN_NUM_GIVEN, audit-p3-f3b SN5). Recoverable at a506095879.
 
@@ -990,71 +989,9 @@ def _matmul_int15(a: _IntP, q: _IntP) raises:
     _ = len(ob.owned_exponents)
 
 
-def _matmul_fused(a: _IntP, q: _IntP) raises:
-    """Op 19 `linalg_fast.matmul_fused(a, b, *, bias, residual, activation, transpose_a, transpose_b, out, device)`
-    (`_lin_matmul_fused`, :500-582): ints 0 transpose_a, 1 transpose_b, 2 activation (0 None, 1 'silu', 2 'gelu');
-    inputs a, b, bias, residual; output 0 the product. The arm exists only where the column's capability word says
-    so (the binding's `gemm_fused` attribute in Python)."""
-    var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
-    _profile_check()  # the door's `lin_mode` (its returned text is not read)
-    if (q[LINALG_FN_CAPS] & LINALG_FN_CAP_FUSED) == 0:
-        raise Error("NotImplementedError: mojolearn.linalg_fast.matmul_fused: the loaded linalg binding has no "
-            + "gemm_fused entry; it is a FAST, Apple-GPU build with "
-            + "-D MOJOLEARN_AFN_GEMM_EPILOGUE (gemm/afn_apple_fast.mojo). Use "
-            + "mojolearn.linalg.matmul(..., identical=False) and apply the epilogue "
-            + "yourself.")
-    var ta = q[0] != 0
-    var tb = q[1] != 0
-    if ta and tb:
-        raise Error("mojolearn.linalg_fast.matmul_fused: transpose_a=True with "
-            + "transpose_b=True is refused (three operations: NN, NT, TN)")
-    var op = OP_NN if not ta and not tb else (OP_NT if tb else OP_TN)
-    var has_bias = linalg_fn_given(a, 2)
-    var has_residual = linalg_fn_given(a, 3)
-    var activation = q[2]
-    if has_residual and activation != 0:
-        raise Error("mojolearn.linalg_fast.matmul_fused: residual and activation "
-            + "cannot be combined; one epilogue per store")
-    var epi = 0
-    if activation == 0:
-        if has_bias or has_residual:
-            epi = 2 if has_residual else 1
-    else:
-        epi = 3 if activation == 1 else 4
-    if epi != 0 and not has_bias:
-        raise Error("mojolearn.linalg_fast.matmul_fused: every epilogue needs bias")
-    var sa = linalg_fn_shape(a, 0)
-    _operand(String("a"), q[LINALG_FN_DTYPE0], sa)
-    var sb = linalg_fn_shape(a, 1)
-    _operand(String("b"), q[LINALG_FN_DTYPE0 + 1], sb)
-    var m = sa[1] if ta else sa[0]
-    var k = sa[0] if ta else sa[1]
-    var n = sb[0] if tb else sb[1]
-    var kb = sb[1] if tb else sb[0]
-    if k != kb:
-        raise Error("mojolearn.linalg_fast.matmul_fused: contracted extents disagree, "
-            + "a gives k=" + String(k) + " and b gives k=" + String(kb))
-    var bias = 0
-    var residual = 0
-    if epi != 0:
-        # `_lin_fused_bias` (:478-497): float32 (the profile's words with 'bias'), exactly n values, any rank
-        _profile_dtype_refuse(String("bias"), q[LINALG_FN_DTYPE0 + 2])
-        if linalg_fn_count(linalg_fn_shape(a, 2)) != n:
-            raise Error("mojolearn.linalg_fast.matmul_fused: bias must hold n=" + String(n) + " values")
-        bias = a[LINALG_FN_IN0 + 2]
-    if epi == 2:
-        var sr = linalg_fn_shape(a, 3)
-        _operand(String("residual"), q[LINALG_FN_DTYPE0 + 3], sr)
-        if sr[0] != m or sr[1] != n:
-            raise Error("mojolearn.linalg_fast.matmul_fused: residual must be (" + String(m) + ", "
-                + String(n) + ")")
-        residual = a[LINALG_FN_IN0 + 3]
-    if not a[LINALG_FN_OUT0]:
-        _layout()
-    # `params` is, in this exact order (gemm/linalg_fused_run.mojo `gemm_fused_native`): m, n, k, op, epi;
-    # addresses c, a, b, bias, residual
-    _ = _lin_call(lin, LIN_OP_GEMM_FUSED, [a[LINALG_FN_OUT0], a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1], bias, residual],
-                  [m, n, k, op, epi])
+# TOMBSTONE: MOJOLEARN_AFN_GEMM_EPILOGUE's public function: op 19 `linalg_fast.matmul_fused` (refused on every column:
+# no build set LINALG_FN_CAP_FUSED) and op 20 `linalg_fast.has_fused` (0 on every column) deleted 2026-12-16; code
+# recoverable at 83a4028f3c. The two operation numbers are retired, not reused. See docs/TOMBSTONES.md.
 
 
 # ---- the low-bit codecs (bindings/linalg_ops_lowbit_door.mojo:585-829)
@@ -2069,10 +2006,6 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _expm(a, q)
         elif operation == LINALG_FN_EXPM_MULTIPLY:
             _expm_multiply(a, q, f)
-        elif operation == LINALG_FN_MATMUL_FUSED:
-            _matmul_fused(a, q)
-        elif operation == LINALG_FN_HAS_FUSED:
-            _scalar_out(a, LINALG_FN_OUT0, 1 if (q[LINALG_FN_CAPS] & LINALG_FN_CAP_FUSED) != 0 else 0)
         elif operation == LINALG_FN_HAS_BF16:
             _scalar_out(a, LINALG_FN_OUT0, 1 if (q[LINALG_FN_CAPS] & LINALG_FN_CAP_BF16) != 0 else 0)
         elif operation == LINALG_FN_WIDEN_BF16:
@@ -2093,8 +2026,11 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _low_weight(a, q, _FMT_BF16)
         elif operation == LINALG_FN_WIDEN_F16:
             _widen_f16(a)
-        else:
+        elif operation == LINALG_FN_INT8_WEIGHT:
             _low_weight(a, q, _FMT_INT8)
+        else:
+            # 19 and 20, the retired linalg_fast.matmul_fused / has_fused (no schema row routes them)
+            raise Error("RuntimeError: unknown linalg function " + String(operation))
         # the RESULT word: the handle of the fields this call appended (moved, never copied), 0 when none
         var handle = linalg_fn_mint(fields)
         _ = len(fields)  # appended through `own[13]` by the ops above

@@ -21,10 +21,8 @@ comptime LIN_OP_LINALG_NUMERIC_MODE = 11
 comptime LIN_OP_LINALG_PROFILE_VERSION = 12
 comptime LIN_OP_LOWBIT_PROFILE_VERSION = 13
 comptime LIN_OP_INT15_PROFILE_VERSION = 14
-# lane dw-decomp (2026-11-21): `gemm_fused` is operation 15 of the table (it was
-# LIN_OP_NONE = -1, run by a Python entry of the binding through the door's
-# boxed-list fallback, which is deleted).
-comptime LIN_OP_GEMM_FUSED = 15
+# Operation 15 is retired: LIN_OP_GEMM_FUSED (the Apple fast epilogue arm, refused in every build) was deleted
+# 2026-12-16 (recoverable at 83a4028f3c); the number is not reused.
 # lane vdf-linalg4 (2026-11-24): the training device-array forms (gemm/linalg_dev_arrays.mojo): the address words
 # are pool handles. GPU identical sets only; the host table refuses them.
 comptime LIN_OP_GEMM_DEV = 16
