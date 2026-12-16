@@ -549,7 +549,7 @@ def owned_method(kind: Int, id: Int, query: Int, a: SessionArgs, arrays: Session
             else:
                 written = partition_save_native[DeviceExec, OPS_DEVICE](id, path)
         # output 0, the method's one "int" output (core/schema/nn_session.json save: "bytes"): into the caller's dst 0
-        # when given (the Mojo, C++ and Rust adapters return words[0]; with -1 they returned 0), else a RESULT field
+        # when given (the Mojo, C++, Rust and Go adapters return words[0]; with -1 they returned 0), else a RESULT field
         sink.put_int(0, "bytes", written)
     elif query == OWNED_Q_CLOSE:
         owned_close(kind, id)

@@ -682,8 +682,8 @@ struct SessionSink(Movable):
         `put_int(-1, ...)`)."""
         # k < 0 is refused before the read: `put_int(-1, "bytes", ...)` (Program.save) with a caller's dst block read
         # the word BEFORE the block (`dsts[-1]`), heap bytes another allocation left, and wrote the int through them
-        # (the segfault of parity_a_program_check_suite in CPU job cpc1-0008, present only after earlier tests had used
-        # the heap).
+        # (the segfault of parity_a_program_check_suite in CPU job cpc1-0008, only when that word happened to be
+        # non-zero).
         if k < 0 or k >= self.dst_count or self.dsts == 0:
             return 0
         return _IP(unsafe_from_address=self.dsts)[k]
