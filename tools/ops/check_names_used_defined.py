@@ -668,10 +668,13 @@ Writable Writer abs atol chr hex len max min open ord print range rebind swap
 #   atof                   ensemble/checks/philox_check.mojo:513 (beside atol of the core list)
 #   SIMDLength             cholesky/checks/fast_trsm.mojo:331 (a SIMD width parameter's type)
 #   materialize            dbscan/checks/dbscan_check.mojo:438 (`materialize[_SB_XY]()`)
+#   BFloat16               tests/native/parity_b_common.mojo:59 (w406, 2026-12-16): the std scalar alias beside Float16 of
+#                          the core list (std builtin simd, in the prelude); the file is compiled by the linked checks
+#                          (tools/ops/native_testsuite.sh link, package `native`) with no import of it
 # NOT prelude: InlineArray. Mojo 1.2 spells it Array (1346f25b45 'Use current Mojo array and origin type names',
 # 521990e4c4 'nlme InlineArray -> Array'); no code line of f2ed0dbf1e uses InlineArray, so a use is a break.
 PRELUDE_CALIBRATED = frozenset('''
-_ alloc __functions_in_module sort debug_assert type_of Equatable Int128 atof SIMDLength materialize
+_ alloc __functions_in_module sort debug_assert type_of Equatable Int128 atof SIMDLength materialize BFloat16
 '''.split())
 
 _G = {}
