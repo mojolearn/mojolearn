@@ -27,6 +27,7 @@ from core.member_abi import MEMBER_NOT_SIZED_BEFORE_CALL  # audit fix-py-conf: a
 from core.member_host_door import member_host_list_sizes  # lane adapters-thin (row 1, THE LIST FORM)
 from core.member_present import (
     member_present_rank_words, member_present_text_coded, member_present_label_dtype, MEMBER_Y_MATRIX,
+    member_present_step_rank,
 )
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_DTYPE_TEXT, SCHEMA_SHAPE_FORM_UNSET
@@ -241,7 +242,21 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
     var e1 = 0
     var e2 = 0
     var stages = _stages_of(record, word, sized[1]) if shape_form == SCHEMA_SHAPE_FORM_STAGES else 0
-    if stages > 0:
+    # a recurrent predict / predict_proba of one row a step (output='sequence'): (n, T) or (n, T, width), the C-order
+    # words unchanged (`member_present_step_rank`; two compares for every other family)
+    var step_rank = 0
+    if not fit_ask:
+        step_rank = member_present_step_rank(plan.family, record.fit_words, operation, query, sized[1], steps)
+    if step_rank == 2:
+        rank = 2
+        e0 = sized[0]
+        e1 = sized[1]
+    elif step_rank == 3:
+        rank = 3
+        e0 = sized[0]
+        e1 = steps
+        e2 = sized[1] // steps
+    elif stages > 0:
         # lane runtime-decisions (was python_capi `_rank3`, the schema's "python_rank3"): a rows x (s * o) staged
         # output answered at rank 3 (rows, s, o), the C-order words unchanged
         rank = 3

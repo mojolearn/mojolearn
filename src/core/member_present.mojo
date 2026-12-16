@@ -32,10 +32,12 @@ keeps the value until the next fit), exactly where each adapter made the same de
 step. The y-matrix bit costs one AND per fit.
 """
 from core.member_abi import (
-    MemberPlan, MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_F32,
+    MemberPlan, MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_INVERSE_TRANSFORM,
+    MEMBER_OP_PARTIAL_FIT, MEMBER_F32,
     MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_CAN_CLASSIFIER, MEMBER_LABEL_TRANSFORMER,
     member_keeps_label_dtype,
 )
+from core.member_families import MEMBER_FAMILY_SEQUENCE  # a leaf of family numbers
 from core.member_labels_types import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
@@ -231,6 +233,29 @@ def member_present_rank_words(shape_form: Int, rows: Int, cols: Int, steps: Int,
     rank = 2
     e0 = rows
     e1 = cols
+
+
+#: the recurrent estimators' fit option word of `output` (core/schema/sequence.json "fit_option": 1; 1.0 'sequence')
+comptime _SEQUENCE_OUTPUT_WORD = 1
+
+
+def member_present_step_rank(family: Int, fit_words: List[Float64], operation: Int, query: Int, cols: Int,
+                             steps: Int) -> Int:
+    """The rank of a recurrent estimator's predict / predict_proba answered ONE ROW A STEP (constructed with
+    output='sequence': its fit option word 1, the record's `fit_words`), 0 for every other output. The member writes
+    rows x (steps width) (sequence/sequence_member.mojo `_outputs`); it is presented as Python's (n, T) when each
+    step holds one value (a classifier's labels, a regressor of one output) and (n, T, width) otherwise (a classifier's
+    class probabilities, a regressor of several outputs), never the flat (n T,) / (n, T C) the schema's "I32[n]" /
+    "F32[n,c]" gave. `steps`: the coming X's steps (rank 3). A query method (`query` >= 0: `step`, whose outputs are
+    the member's blocks) keeps its own form. Two compares for every other family, once per sizing call or RESULT
+    call."""
+    if family != MEMBER_FAMILY_SEQUENCE or len(fit_words) <= _SEQUENCE_OUTPUT_WORD:
+        return 0
+    if fit_words[_SEQUENCE_OUTPUT_WORD] == 0.0 or steps < 2 or cols < steps or cols % steps != 0 or query >= 0:
+        return 0
+    if operation != MEMBER_OP_PREDICT and operation != MEMBER_OP_PREDICT_PROBA:
+        return 0
+    return 2 if cols == steps else 3
 
 
 def _text_values(read_cols: Int, read_data: Int) -> Int:

@@ -1116,9 +1116,15 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool, mut
     var d = 0
     var x_dtype = MEMBER_F32
     var x_words = List[Int64]()  # lane verify-in-core round 3: a CSR X's descriptor (none for every other lane)
+    var x_steps = 0  # a rank-3 X's steps (a recurrent fit on the lane's own sequences), in the call's flags
     if x_at >= 0 and len(own[x_at].shape) >= 1 and Int(own[x_at].shape[0]) > 0:
         n = Int(own[x_at].shape[0])
         d = Int(own[x_at].shape[1]) if len(own[x_at].shape) == 2 else 1
+        if len(own[x_at].shape) == 3:
+            # X (n, T, f): its rows of T f words and T in the flags, as `_fit_c` hands the shared fixture's sequences
+            # (a recurrent classifier fitted with one label a step on its own (n, T) y)
+            x_steps = Int(own[x_at].shape[1])
+            d = x_steps * Int(own[x_at].shape[2])
         if own[x_at].dtype == VERIFY_ARRAY_CSR:
             # lane verify-in-core round 3 (sub-lane P3; the old x-decomp-pca-csr): a SPARSE X, its descriptor as the C
             # caller's x with x_dtype MOJOLEARN_LAYOUT_SPARSE (the method's sparse rule admits it in core)
@@ -1149,7 +1155,7 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool, mut
     if fit_output == 0:
         var none = verify_c_call(family, handle, MEMBER_OP_FIT, x, n, d, x_dtype, y, y_rows, y_cols, y_word, 0, 0,
                                  MEMBER_F32, lane.fit_keys, fit_values, block.keys, block.ptrs, block.ranks,
-                                 block.shapes, block.dtypes, 0, 0, 0, 0, 0)
+                                 block.shapes, block.dtypes, 0, 0, 0, 0, x_steps << VERIFY_C_X_STEPS_SHIFT)
         verify_c_result_free(none)
         _ = len(own)  # the fit read the arrays through their addresses: alive past it (AGENTS.md part 6)
         _ = len(x_words)  # lane verify-in-core round 3: a CSR X's descriptor
@@ -1168,7 +1174,8 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool, mut
     var result = verify_c_call(family, handle, MEMBER_OP_FIT, x, n, d, x_dtype, y, y_rows, y_cols, y_word, 0, 0,
                                MEMBER_F32, lane.fit_keys, fit_values, block.keys, block.ptrs, block.ranks,
                                block.shapes, block.dtypes, Int(dst.unsafe_ptr()), len(lane.fit_dst_shape),
-                               Int(lane.fit_dst_shape.unsafe_ptr()), lane.fit_dst_dtype, fit_output)
+                               Int(lane.fit_dst_shape.unsafe_ptr()), lane.fit_dst_dtype,
+                               fit_output + (x_steps << VERIFY_C_X_STEPS_SHIFT))
     _ = len(own)  # the fit read the arrays through their addresses: alive past it (AGENTS.md part 6)
     _ = len(x_words)  # lane verify-in-core round 3: a CSR X's descriptor
     _ = len(block.descs)  # and the declared arrays' descriptors

@@ -35,7 +35,7 @@ from sequence.neural_model_ops import (  # the leaf (split-stack-nn)
 # sequence/xseq_steps.mojo (lane split-build round 2: model-free, so the split front compiles them alone)
 from sequence.xseq_steps import (
     XseqRunF32P, xseq_run_shape_text, xseq_run_size, xseq_run_as_f32_check, xseq_run_class_counts,
-    xseq_run_remap_codes, xseq_run_step_weights, RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE, RNN_REVIEW_SABOTAGE_LENGTHS_HOST,
+    xseq_run_step_weights, RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE, RNN_REVIEW_SABOTAGE_LENGTHS_HOST,
     RNN_REVIEW_SABOTAGE_PADDING_DEVICE, RNN_REVIEW_SABOTAGE_PADDING_HOST,
 )
 
@@ -673,4 +673,4 @@ def xseq_run_balanced_class_weights(codes: Int, n: Int, steps: Int, lengths: Int
     return out^
 
 
-# xseq_run_remap_codes, xseq_run_step_weights: sequence/xseq_steps.mojo (moved unchanged; imported above)
+# xseq_run_step_weights: sequence/xseq_steps.mojo (moved unchanged; imported above)

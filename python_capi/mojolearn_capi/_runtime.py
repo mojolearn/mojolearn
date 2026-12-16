@@ -1712,9 +1712,15 @@ def _text_in(values, joined=None):
     value is written as the core's word for it: None the missing label (MOJOLEARN_TEXT_NA), any other value
     MOJOLEARN_TEXT_MIXED and its type's name; the core refuses the fit or score in np.unique's words. Only on that
     path: str labels pay one join. (adapters-a-owed: one function for `_text_buffer` and `_text_in`; every value that
-    is no str was the missing label, so the core's words named NoneType for an int.)"""
+    is no str was the missing label, so the core's words named NoneType for an int.) A 2-D array of text labels (a
+    recurrent classifier's one label a step, (n, T)) goes as its rows x cols values in C order, rank 2; its tolist()
+    was a list of rows, each sent as a value that is no str."""
+    rows = cols = None
     if not isinstance(values, (list, tuple)):
         kind = getattr(getattr(values, "dtype", None), "kind", None)
+        if getattr(values, "ndim", 1) == 2:
+            rows, cols = (int(s) for s in values.shape)
+            values = values.reshape(-1)  # C order: row by row (a copy only for a Fortran-ordered array)
         values = values.tolist()
         if kind == "S":
             joined = b"\0".join(values).decode("utf-8")  # bytes labels: once, as text
@@ -1730,6 +1736,8 @@ def _text_in(values, joined=None):
     # (no labels: an empty buffer; the core refuses the empty y in its words)
     buf = (joined + "\0").encode("utf-8", "surrogateescape") if n else b""
     addr = ctypes.cast(c_char_p(buf), c_void_p).value
+    if rows is not None:
+        return _In(addr, rows, cols, DTYPE_TEXT, buf, True, 2)
     return _In(addr, n, 1, DTYPE_TEXT, buf, True, 1)
 
 
@@ -1771,6 +1779,8 @@ def _y_in(y):
         if arr.ndim == 1 and (kind in ("U", "S") or (kind == "O" and not (arr.size and isinstance(arr.flat[0],
                                                                                                 _datetime.date)))):
             return _text_in(y if kind == "O" else arr)  # (a list of dates is described below, as datetime64)
+        if arr.ndim == 2 and kind in ("U", "S"):
+            return _text_in(arr)  # rows of text labels (one label a step): rank 2, as a '<U' array of that shape goes
         pins = getattr(_RESIDENT_LOCAL, "pins", None)
         if pins is not None:
             pins.append(y)
@@ -7792,7 +7802,8 @@ def _function_array(a, key):
         # [1, "a"] -> '1', 'a', as scikit-learn reads it; numbers described as before)
         found = _y_in(a)
         if found.dtype == DTYPE_TEXT:
-            return found, 1, (found.rows,)
+            # (a 2-D text array, `_text_in`: rank 2, its rows x cols values in C order)
+            return found, found.ndim, ((found.rows, found.cols) if found.ndim == 2 else (found.rows,))
         d = _descriptor(found)
         return found, d.rank, tuple(d.extents[:d.rank])
     layout = _sparse_layout(a)
@@ -8473,7 +8484,9 @@ def _field_of(entry, given=None):
             return values
         # lane w14-core item 1: the field's TEXT form word (its unit word): labels of a fit on a fixed-width text y are a
         # '<U' array (scikit-learn's predict in the dtype of classes_); every other TEXT field objects, as before
-        return _np.asarray(values, dtype=str if unit == TEXT_FIXED else object)
+        text = _np.asarray(values, dtype=str if unit == TEXT_FIXED else object)
+        # a rank-2 TEXT field (a recurrent classifier's one label a step): its rows x cols values in C order, shaped
+        return text.reshape(tuple(ext[:2])) if rank == 2 and len(values) == ext[0] * ext[1] else text
     if dtype not in _DST_CODES and dtype != DTYPE_DATETIME_NS:
         return _BY_NAME  # (a dtype read as float64: the core converts it, mojolearn_result_get)
     shape = ext if rank else (1,)

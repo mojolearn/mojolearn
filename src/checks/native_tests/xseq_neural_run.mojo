@@ -21,8 +21,10 @@ from sequence.neural_model_dispatch import (
 )
 from sequence.mlp_progress import MLPProgress
 from sequence.xseq_steps import (  # moved there unchanged (lane split-build round 2)
-    XseqRunF32P, xseq_run_shape_text, xseq_run_size, xseq_run_as_f32_check, xseq_run_class_counts, xseq_run_remap_codes,
+    XseqRunF32P, xseq_run_shape_text, xseq_run_size, xseq_run_as_f32_check, xseq_run_class_counts,
 )
+from core.member_abi import MemberMatrix, MEMBER_I32
+from core.member_sequence_steps import sequence_step_labels, sequence_step_codes
 from sequence.xseq_neural_run import (
     XseqRnnFitRequest, XseqRnnPredictRequest, XseqMlpFitRequest, XseqMlpPredictRequest,
     XseqNeuralEntry, xseq_neural_run_call, xseq_run_uniform,
@@ -356,28 +358,69 @@ def run_case(unit: Int) raises:
         _ = nan_row^
         _ = bad^
     elif unit == 18:
-        # lane rnn-review-fixes, P1-b: a label seen only on padded steps is no class, and every padded step's code
-        # is 0. Two sequences of 3 steps, lengths 2 and 3; the encoder's class 2 sits only at (0, 2), a padded step.
+        # lane rnn-review-fixes, P1-b, now the core's (core/member_sequence_steps.mojo): a label at a padded step is
+        # never read, so it is no class, and every padded step's code is 0. Two sequences of 3 steps, lengths 2 and 3;
+        # the label 9 sits only at (0, 2), a padded step.
         var codes: List[Int32] = [1, 0, 2, 0, 1, 1]
         var lengths: List[Float32] = [2.0, 3.0]
         var seen = xseq_run_class_counts[DType.int32](Int(codes.unsafe_ptr()), 2, 3, Int(lengths.unsafe_ptr()), 3)
         require(seen[0] == 2 and seen[1] == 3 and seen[2] == 0, "valid-step label counts")
-        var mapping: List[Int] = [0, 1, -1]
-        var dst = List[Float32](length=6, fill=Float32(-7.0))
-        xseq_run_remap_codes(Int(codes.unsafe_ptr()), 2, 3, Int(lengths.unsafe_ptr()), mapping, Int(dst.unsafe_ptr()))
-        require(dst[0] == 1.0 and dst[1] == 0.0 and dst[2] == 0.0 and dst[3] == 0.0 and dst[4] == 1.0
-                and dst[5] == 1.0, "valid steps remapped, padded steps code 0")
-        # without lengths every step is valid (one label a sequence: steps 1)
-        var plain: List[Int32] = [1, 0]
-        var two = List[Float32](length=2, fill=Float32(-7.0))
-        var swap: List[Int] = [1, 0]
-        xseq_run_remap_codes(Int(plain.unsafe_ptr()), 2, 1, 0, swap, Int(two.unsafe_ptr()))
-        require(two[0] == 0.0 and two[1] == 1.0, "remap without lengths")
+        var rows: List[Int32] = [5, 7, 9, 7, 5, 5]  # (2, 3) row-major
+        var cols: List[Int32] = [5, 7, 7, 5, 9, 5]  # the same (2, 3) column-major
+        var starts = List[Int]()
+        var held = List[UInt8]()
+        var view = sequence_step_labels(MemberMatrix(Int(rows.unsafe_ptr()), 2, 3, MEMBER_I32), 2, 3,
+                                        Int(lengths.unsafe_ptr()), 2, String("fit"), starts, held)
+        var vp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=view.data)
+        require(view.rows == 5 and view.cols == 1 and vp[0] == 5 and vp[1] == 7 and vp[2] == 7 and vp[3] == 5
+                and vp[4] == 5, "the valid steps' labels, row-major: the padded 9 not read")
+        require(len(starts) == 3 and starts[1] == 2 and starts[2] == 5, "each sequence's first valid position")
+        var held_c = List[UInt8]()
+        var view_c = sequence_step_labels(MemberMatrix(Int(cols.unsafe_ptr()), 2, 3, MEMBER_I32 | 256), 2, 3,
+                                          Int(lengths.unsafe_ptr()), 2, String("fit"), starts, held_c)
+        var cp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=view_c.data)
+        require(view_c.rows == 5 and view_c.dtype == MEMBER_I32 and cp[0] == 5 and cp[1] == 7 and cp[2] == 7
+                and cp[3] == 5 and cp[4] == 5, "the valid steps' labels, column-major")
+        # the codes of those five labels laid out 2 x 3, 0 at the padded step
+        var five: List[Int32] = [1, 0, 0, 1, 1]
+        sequence_step_codes(five, 2, 3, starts, String(""))
+        require(len(five) == 6 and five[0] == 1 and five[1] == 0 and five[2] == 0 and five[3] == 0 and five[4] == 1
+                and five[5] == 1, "valid steps laid out, padded steps code 0")
+        # a validation target's label the fit did not see, at a valid step: refused in words
+        var unseen: List[Int32] = [1, -1, 0, 1, 1]
+        try:
+            sequence_step_codes(unseen, 2, 3, starts, String("y"))
+            require(False, "an unseen label at a valid step was admitted")
+        except problem:
+            _refuses(problem, "ValueError: y holds a label which is not one of the fitted classes")
+        # every step valid, row-major: a view of the caller's words, no copy, no layout pass
+        var plain_starts = List[Int]()
+        var plain_held = List[UInt8]()
+        var plain = sequence_step_labels(MemberMatrix(Int(rows.unsafe_ptr()), 2, 3, MEMBER_I32), 2, 3, 0, 0,
+                                         String("fit"), plain_starts, plain_held)
+        require(plain.data == Int(rows.unsafe_ptr()) and plain.rows == 6 and len(plain_starts) == 0,
+                "every step valid: the labels read in place")
+        # a y of another shape and a bad length, refused in the recurrent fit's words
+        try:
+            _ = sequence_step_labels(MemberMatrix(Int(rows.unsafe_ptr()), 3, 2, MEMBER_I32), 2, 3, 0, 0,
+                                     String("fit"), plain_starts, plain_held)
+            require(False, "a (3, 2) y of a 2 x 3 fit was admitted")
+        except problem:
+            _refuses(problem, "ValueError: y must have shape (n_samples, n_timesteps): one label per step")
+        var long: List[Float32] = [2.0, 4.0]
+        try:
+            _ = sequence_step_labels(MemberMatrix(Int(rows.unsafe_ptr()), 2, 3, MEMBER_I32), 2, 3,
+                                     Int(long.unsafe_ptr()), 2, String("fit"), plain_starts, plain_held)
+            require(False, "a length past the steps was admitted")
+        except problem:
+            _refuses(problem, "ValueError: fit: every length must be a whole number from 1 to the sequence length 3")
         _ = codes^
         _ = lengths^
-        _ = dst^
-        _ = plain^
-        _ = two^
+        _ = rows^
+        _ = cols^
+        _ = held^
+        _ = held_c^
+        _ = long^
     else:
         xseq_run_mlp_output_check(2, 2)
         try:

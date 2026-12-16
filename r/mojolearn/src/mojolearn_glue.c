@@ -1800,7 +1800,17 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
     *cols = 1;
     if (TYPEOF(y) == STRSXP || TYPEOF(y) == VECSXP) {  /* (a list: value by value, `ml_text`; adapters-a-owed) */
         *dtype = MOJOLEARN_DTYPE_TEXT;
-        return ml_text(y, "y", n);
+        const void *text = ml_text(y, "y", n);
+        SEXP tdim = Rf_getAttrib(y, R_DimSymbol);
+        if (TYPEOF(y) == STRSXP && TYPEOF(tdim) == INTSXP && XLENGTH(tdim) == 2) {
+            /* a character MATRIX (a recurrent classifier's one label a step, n x T): its values in R's column-major
+             * storage order, said so with its extents, as a numeric matrix is; was sent as one vector of n T values
+             * in that order, which the core read row by row */
+            *n = INTEGER(tdim)[0];
+            *cols = INTEGER(tdim)[1];
+            *dtype = MOJOLEARN_DTYPE_TEXT | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        }
+        return text;
     }
     if (TYPEOF(y) != REALSXP && TYPEOF(y) != LGLSXP && TYPEOF(y) != INTSXP) {
         Rf_error("mojolearn: y must be a double, integer or logical vector or matrix (R/model.R converts it)");

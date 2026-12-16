@@ -104,30 +104,8 @@ def xseq_run_class_counts[dt: DType](codes: Int, n: Int, steps: Int, lengths: In
     return counts^
 
 
-def xseq_run_remap_codes[T: DType = DType.float32](codes: Int, n: Int, steps: Int, lengths: Int, mapping: List[Int], dst: Int) raises:
-    """dst[i T + s] = Float32(mapping[codes[i T + s]]) at the valid steps of n sequences of `steps` int32 codes
-    (a label encoding of its own classes, as float32 codes of the kept or fitted classes: the fit's valid-step
-    classes, partial_fit, validation targets), and 0 at each padded step (s >= length_i; `lengths`: n float32
-    words, admitted by the boundary, or 0 for none): a padded step's label is never read through `mapping`,
-    and its code 0 is a class index the loss weighs 0 there (lane rnn-review-fixes). Contiguous chunks of
-    sequences across the host's workers."""
-    var src = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
-    var out = MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst)
-    var lp = XseqRunF32P(unsafe_from_address=lengths if lengths != 0 else dst)
-    var has_lens = lengths != 0
-    var mp = mapping.unsafe_ptr()
-    var tasks = host_predict_task_count_work(max(1, n), max(1, n * steps))
-    var chunk = host_predict_chunk(max(1, n), tasks)
-    def task(worker: Int) {imm src, imm out, imm lp, imm mp, imm has_lens, imm n, imm steps, imm chunk}:
-        for i in range(worker * chunk, min((worker + 1) * chunk, n)):
-            var valid = Int(lp[i]) if has_lens else steps
-            for s in range(steps):
-                if s < valid:
-                    out[i * steps + s] = Scalar[T](mp[Int(src[i * steps + s])])
-                else:
-                    out[i * steps + s] = Scalar[T](0)
-    host_parallelize(task, tasks)
-    _ = mapping
+# (xseq_run_remap_codes, the valid-step code remap, is deleted: the core lays out the valid steps' codes itself,
+# core/member_sequence_steps.mojo `sequence_step_codes`; its last caller was the deleted sequence_valid_step_classes)
 
 
 def xseq_run_step_weights(n: Int, steps: Int, lengths: Int, sw: Int, sw_steps: Bool, dst: Int) raises:
