@@ -1189,6 +1189,38 @@
    "calls": [
     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [1, 1, 1, 1, 1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [1, 1, 1, 1]}],
      "refusal": {"prefix": "ValueError"}}
+   ]},
+  {"name": "py_a_transformer_state_refuses_an_object_for_its_cache_a_size_or_its_cached_tokens",
+   "fixture": "test_boundary_exceptions_sessions.py test_a_state_never_runs_a_buffer_hook and test_a_state_refuses_scalar_hooks_before_converting_them (the library half): an object of the caller's language that is no value the core reads (MOJOLEARN_VALUE_OBJECT with its type's description, as the Python adapter sends a class with a Python __buffer__, or one with __int__ / __index__) given to TransformerState's k_cache or batch_size is refused at the construction as a TypeError naming the parameter (core/member_schema.mojo `_kind_phase`); the same object set as cached_tokens of a live state (its settable attribute, core/member_host_params.mojo `_set_live`) is refused as a TypeError naming cached_tokens, and the state keeps its cached_tokens. The old literals: TransformerState(1, 1, 1, 1, <buffer hook>, [0]), TransformerState(<hook>, 1, 1, 1, [0], [0]), and the old `_cache_state()` (2, 2, 2, 8, keys 0 .. 63, values 100 .. 163)",
+   "calls": [
+    {"make": {"estimator": "TransformerState", "construct": [{"param": "batch_size", "kind": "int", "value": 1}, {"param": "n_kv_heads", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 1}, {"param": "max_tokens", "kind": "int", "value": 1}, {"param": "k_cache", "kind": "object", "value": "<BufferHook object>"}, {"param": "v_cache", "kind": "array", "value": [0.0]}]}, "as": "$a",
+     "refusal": {"contains": "TypeError: TransformerState: k_cache takes no <BufferHook object>"}},
+    {"make": {"estimator": "TransformerState", "construct": [{"param": "batch_size", "kind": "object", "value": "<Hook object>"}, {"param": "n_kv_heads", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 1}, {"param": "max_tokens", "kind": "int", "value": 1}, {"param": "k_cache", "kind": "array", "value": [0.0]}, {"param": "v_cache", "kind": "array", "value": [0.0]}]}, "as": "$b",
+     "refusal": {"contains": "TypeError: TransformerState: batch_size takes no <Hook object>"}},
+    {"make": {"estimator": "TransformerState", "construct": [{"param": "batch_size", "kind": "int", "value": 2}, {"param": "n_kv_heads", "kind": "int", "value": 2}, {"param": "head_dim", "kind": "int", "value": 2}, {"param": "max_tokens", "kind": "int", "value": 8},
+      {"param": "k_cache", "kind": "array", "value": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+                                                     32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63]},
+      {"param": "v_cache", "kind": "array", "value": [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131,
+                                                     132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163]}]}, "as": "$s"},
+    {"set_params": [{"key": "cached_tokens", "kind": "object", "text": "<Hook object>"}], "on": "$s",
+     "refusal": {"contains": "TypeError: TransformerState.cached_tokens must be an integer"}},
+    {"attribute": "cached_tokens", "on": "$s", "expect": [{"of": "cached_tokens", "values": [0]}]}
+   ]},
+  {"name": "py_a_transformer_states_blob_keeps_its_cache_layout",
+   "fixture": "test_boundary_exceptions_sessions.py test_a_pickled_state_keeps_its_cache_layout (the library half; a pickle is the state blob): the old `_cache_state(window=3, cached=5)`, TransformerState(2, 2, 2, 8, keys 0 .. 23, values 100 .. 123, cached_tokens 5, window 3), saved and loaded: the loaded state's keys() and values() are the bits of the state's, its cached_tokens 5 and its capacity 3 (the window's slots)",
+   "calls": [
+    {"make": {"estimator": "TransformerState", "construct": [{"param": "batch_size", "kind": "int", "value": 2}, {"param": "n_kv_heads", "kind": "int", "value": 2}, {"param": "head_dim", "kind": "int", "value": 2}, {"param": "max_tokens", "kind": "int", "value": 8},
+      {"param": "k_cache", "kind": "array", "value": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]},
+      {"param": "v_cache", "kind": "array", "value": [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123]},
+      {"param": "cached_tokens", "kind": "int", "value": 5}, {"param": "window", "kind": "int", "value": 3}]}, "as": "$s"},
+    {"method": "keys", "on": "$s", "as": "$k"},
+    {"method": "values", "on": "$s", "as": "$v"},
+    {"state_save": true, "on": "$s", "as": "$blob"},
+    {"state_load": "$blob", "as": "$back"},
+    {"method": "keys", "on": "$back", "expect": [{"of": "keys", "same_as": "$k.keys"}]},
+    {"method": "values", "on": "$back", "expect": [{"of": "values", "same_as": "$v.values"}]},
+    {"attribute": "cached_tokens", "on": "$back", "expect": [{"of": "cached_tokens", "values": [5]}]},
+    {"attribute": "capacity", "on": "$back", "expect": [{"of": "capacity", "values": [3]}]}
    ]}
  ]
 }
