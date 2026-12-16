@@ -734,10 +734,9 @@ LONG TIME"; "maybe the full ad hoc is also done at the release only"; "per chang
 - `release` (once, on the frozen source; orchestrator only): the same table, strict; rows proven at an earlier
   commit with the same key are carried; the cross-device verify of changed lanes runs once; nothing publishes unless
   every row is green for the exact commit. `--all` carries nothing.
-- The fast tier: every tier also compiles on the CPU box, in the `fast` mode for sm_89 and gfx942, each GPU check whose
-  imports reach code only a `fast` build compiles (`tools/ops/check_tiers.py fast`; unchanged ones are carried), and the
-  release's NVIDIA and AMD gates run them, except a check that says `# fast-check: compile only: <reason>` because its
-  assertions hold for identical bits only.
+- The code only a `fast` build compiles: the `main` tier builds the changed units of the sm_89 and gfx942 fast libraries
+  through the unit store, and the release's NVIDIA and AMD gates run the few GPU checks that cover it
+  (`tools/ops/check_tiers.py fast`), their programs compiled by the release's CPU build.
 - No box or GPU is rented to rerun tests whose inputs did not change.
 
 ### One release carries every improvement in progress (Andrew, 2026-12-07)

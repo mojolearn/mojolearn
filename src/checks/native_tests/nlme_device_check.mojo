@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
-# fast-check: compile only: its device words must be the host column's, bit for bit
 """The nonlinear mixed-effects family on the device column (lane nlme-1, 2026-11-29; nlme/device_backend.mojo:
 one launch of one thread per subject per pass, the fixed-tree sums on the device).
 

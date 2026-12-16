@@ -75,18 +75,21 @@
 # a NOT RUN row for a runner that builds no library, existed only for .github/workflows/native-checks.yml; both were
 # deleted 2026-12-12, lane w13-ci: every runner of these checks is a box job that has or builds the library.)
 #
-# THE FAST TIER (2026-12-16; tools/ops/check_tiers.py THE FAST TIER says which checks): NC_MODE=fast builds and runs the
-# DEVICE column's checks as a `fast` library is built: the flags are capi_build.sh --mode fast of the column's target (no
-# numeric define), the library beside them libmojolearn_core_<target>_fast, its units keyed for that mode. Nothing else
-# differs. The CPU column has no fast form (capi_build.sh refuses --target host --mode fast), so it is refused here too.
+# THE FAST MODE (2026-12-16; tools/ops/check_tiers.py THE FAST CHECKS says which checks): NC_MODE=fast builds and runs
+# the DEVICE column's checks as a `fast` library is built: the flags are capi_build.sh --mode fast of the column's target
+# (no numeric define), the library beside them libmojolearn_core_<target>_fast, its units keyed for that mode. Nothing
+# else differs. The CPU column has no fast form (capi_build.sh refuses --target host --mode fast), so it is refused here.
 #   NC_TS_PREPARED=1        the caller wrote the generated sources and unpacked the fixtures in this tree already (two
 #                           builds side by side in one tree must not write them at once)
 #   NC_TS_LIB_COMMIT=<sha>  the library in MOJOLEARN_LIB_DIR is the release candidate's of that commit, each file checked
 #                           against the release's SHA256SUMS by the caller (tools/ops/capi_gpu_gate_job.sh): it is this
 #                           checkout's when the tree is that commit, unchanged, and its keys record is not compared (the
 #                           record holds the build machine's C compiler, which a GPU box does not have)
-# `build` writes <outdir>/logs/testsuite-built-<column>.txt: one line per check whose program is there, `<name>
-# <program> <the program's compile seconds over its members>`: what a tier that compiles and does not run records.
+#   place <column> <bindir>  programs built on ANOTHER machine (a <bindir> holding its ts/ and tsg/ only) made runnable on
+#                           this one: each program that opens the built units gets its run directory here, its links
+#                           into this machine's library (MOJOLEARN_LIB_DIR). A program needs nothing else of the machine
+#                           that runs it: it was linked against the toolchain's own runtime, which `run` names first from
+#                           this checkout's environment, and it finds the units in its run directory
 #
 # Parallel plan (AGENTS.md hard rules): the programs are sized so there are at least as many as cores (while there are
 # that many checks) and none is estimated over TARGET_SECONDS, then compiled side by side up to the allocation's cores,
@@ -695,22 +698,6 @@ build)
     fi
     link_after
     failed=$(awk '{print $1}' "$list" | while read -r x; do [ -x "$bindir/ts/$x" ] || printf '%s ' "$x"; done)
-    # the checks whose program is there, with the log stem of the compile that made it and its share of the seconds
-    # (header: what the fast tier on the CPU box records; a member of a failed group has its own compile)
-    while read -r x _; do [ ! -x "$bindir/ts/$x" ] || echo "$x"; done < "$list" | awk '
-        FILENAME == ARGV[1] {if ($1 == "group") {for (k = 3; k <= NF; k++) prog[$k] = "group-" $2; n["group-" $2] = NF - 2}; next}
-        FILENAME == ARGV[2] {
-            if ($1 == "testsuite" && $2 == "build") {
-                id = ($3 == "group" ? "group-" : "") $4; ok[id] = ($5 == "rc=0" || $5 == "reused")
-                for (i = 5; i <= NF; i++) if ($i ~ /^[0-9]+s$/) secs[id] = $i + 0
-            }
-            next
-        }
-        {
-            id = (($1 in prog) && ok[prog[$1]]) ? prog[$1] : $1
-            m = (id in n) ? n[id] : 1
-            printf "%s build-ts-%s %d\n", $1, id, (secs[id] + m - 1) / m
-        }' "$gen/plan.txt" "$out/logs/testsuite-units-$column.txt" - > "$out/logs/testsuite-built-$column.txt"
     regrouped=$(awk '{print $2}' "$out/logs/testsuite-regroup-$column.txt" | wc -l)
     echo "testsuite: $n files built in $(( $(date +%s) - start ))s ($ng groups, $ns planned singles, $regrouped files of failed groups rebuilt alone, $(grep -c ' reused ' "$out/logs/testsuite-units-$column.txt") units reused from the cache); failed to compile: ${failed:-none}"
     # THE CACHE IN ONE LINE (rel-fix-1, 2026-11-26), the last line of the build: units planned, keyed, hits (from the
@@ -722,6 +709,26 @@ build)
     compiles=$(cat "$units_f" "$regroup_f" | grep -c ' rc=')
     uploads=$(cat "$out"/logs/build-ts-*.log 2> /dev/null | grep -c '^native_testsuite_cache: R2 uploaded')
     echo "testsuite cache: column=$column units=$(( ng + ns )) keyed=$keyed hits=$(( hl + hr )) local=$hl r2=$hr misses=$(( keyed - hl - hr )) compiles=$compiles uploads=$uploads"
+    exit 0 ;;
+place)
+    # (header) the run directories of programs built elsewhere; seconds: one hard link and a few symbolic links each
+    column=${2:?place <column> <bindir>}; bindir=${3:?}
+    case "$bindir" in /*) ;; *) bindir="$PWD/$bindir" ;; esac
+    front_lib "$column"
+    [ -n "$LNK_LIB" ] || { echo "testsuite place: no lib$LNK_NAME in $LNK_DIR for the programs of $bindir to run beside"; exit 2; }
+    placed=" "; bad=0
+    for w in "$bindir"/ts/*; do
+        head -c 2 "$w" 2> /dev/null | grep -q '^#!' || continue      # a program of its own opens no unit
+        prog=$(grep -oE '/tsu/[A-Za-z0-9_-]+/' "$w" | head -n 1); prog=${prog#/tsu/}; prog=${prog%/}
+        [ -n "$prog" ] || continue
+        case "$placed" in *" $prog "*) continue ;; esac
+        placed="$placed$prog "
+        $PY tools/ops/check_overlay.py rundir --program "$bindir/tsg/$prog" --dir "$bindir/tsu/$prog" \
+            --lib-dir "$TS_LIB_DIR" --front "$TS_LIB_FRONT" > /dev/null \
+            || { echo "testsuite place: no run directory for $prog (tools/ops/check_overlay.py rundir)"; bad=1; }
+    done
+    echo "testsuite place: $(wc -w <<< "$placed" | tr -d ' ') programs beside $TS_LIB_FRONT of $TS_LIB_DIR"
+    [ "$bad" = 0 ] || exit 1
     exit 0 ;;
 link)
     column=${2:?link <column> <bindir> <outdir>}; bindir=${3:?}; out=${4:?}

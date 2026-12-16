@@ -197,6 +197,8 @@ def fake_build(tmp_path, monkeypatch, verify_doc):
     natives = []
     monkeypatch.setattr(RC.Release, "release_native",
                         lambda self, job, dest: natives.append(job) or "native archives (stub)")
+    # THE FAST CHECKS' PROGRAMS likewise (release_fast: tools/tests/test_fast_tier.py)
+    monkeypatch.setattr(RC.Release, "release_fast", lambda self, job, dest: "fast check programs (stub)")
     r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=None, only="", redo="",
                                       plan=False, refreeze=False))
     r.sent = sent
@@ -1008,7 +1010,7 @@ def test_a_green_gates_linked_rows_are_written_and_a_column_taken_by_content_doe
     assert RC.LINKED_WORD == {"nvidia": "cuda", "amd": "hip"}
     run = _linked_run(tmp_path, {"go-hip": 0})
     release = RC.Release.__new__(RC.Release)
-    release.commit = "c" * 40
+    release.state = {"commit": "c" * 40}   # (`commit` is read from the state)
     seen = []
     monkeypatch.setattr(RC.Release, "linux_artifacts", lambda self: "a" * 64)
     monkeypatch.setattr(RC, "git", lambda *a: "c" * 40)

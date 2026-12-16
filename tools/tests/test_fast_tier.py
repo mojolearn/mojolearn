@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE FAST TIER (2026-12-16): which device checks are built for `fast` (tools/ops/check_tiers.py fast_checks), what their
-keys hold, the rows a build leaves, the gates over them (tools/ops/verdict_table.py) and the jobs that build and run them.
-No compiler, no box: small trees in tmp.
+"""THE FAST CHECKS (2026-12-16): the few device checks that cover the code only a `fast` build compiles
+(tools/ops/check_tiers.py fast_checks, fast_cover), the gate over them (tools/ops/verdict_table.py release_fast_gate) and the
+jobs that build the fast libraries, compile the checks' programs and run them. No compiler, no box: small trees in tmp.
 
     python3 -m pytest -q tools/tests/test_fast_tier.py
 """
-import json
 import os
 import subprocess
 import sys
@@ -28,26 +27,31 @@ SPDX = "# SPDX-License-Identifier: Apache-2.0\n"
 GPU, BOTH, CPU = (SPDX + "# native-check: %s\n" % c for c in ("gpu", "cpu gpu", "cpu"))
 SAYS = "# fast-check: compile only: its words must be the host column's\n"
 T = "src/checks/native_tests/"
+BRANCH = "def b(x: Int) -> Int:\n    comptime if (\n        GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL\n    ):\n        return 1\n    return 2\n"
 TREE = {
-    "src/checks/__init__.mojo": "", T + "__init__.mojo": "", "src/pkg/__init__.mojo": "", "src/mojo_api/__init__.mojo": "",
+    "src/checks/__init__.mojo": "", T + "__init__.mojo": "", "src/mojo_api/__init__.mojo": "",
     # a file that defines the mode: every check reaches it, and it is no fast code
     "src/checks/mode_policy.mojo": SPDX + "comptime FAST_BUILD = 1\n\n\ndef f():\n    comptime if FAST_BUILD:\n        pass\n",
-    "src/pkg/fast_only.mojo": SPDX + fol.MARKER + "\ndef go() -> Int:\n    return 1\n",
-    "src/pkg/gate.mojo": "from checks.mode_policy import FAST_BUILD\n\n\ndef g() -> Int:\n    comptime if FAST_BUILD:\n"
-                         "        from pkg.fast_only import go\n        return go()\n    return 0\n",
-    "src/pkg/branch.mojo": "def b(x: Int) -> Int:\n    comptime if (\n        GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL\n"
-                           "    ):\n        return 1\n    return 2\n",
-    "src/pkg/plain.mojo": "from checks.mode_policy import FAST_BUILD\n\n\n# comptime if FAST_BUILD: a comment\ndef p() -> Int:\n"
-                          "    return 3\n",
+    "src/alpha/only.mojo": SPDX + fol.MARKER + "\ndef go() -> Int:\n    return 1\n",
+    "src/alpha/gate.mojo": "from checks.mode_policy import FAST_BUILD\n\n\ndef g() -> Int:\n    comptime if FAST_BUILD:\n"
+                           "        from alpha.only import go\n        return go()\n    return 0\n",
+    "src/beta/branch.mojo": BRANCH,
+    "src/beta/plain.mojo": "from alpha.gate import g\nfrom beta.branch import b\nfrom delta.far import b as d\n\n\n"
+                           "# comptime if FAST_BUILD: a comment\ndef p() -> Int:\n    return 3\n",
+    "src/delta/far.mojo": BRANCH,
+    "src/gamma/alone.mojo": BRANCH,
+    "src/gamma/quiet.mojo": "def q() -> Int:\n    return 3\n",
     "src/checks/ident_suite.mojo": "def run_checks():\n    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL\n",
-    T + "c_fast.mojo": GPU + "from pkg.gate import g\n",
-    T + "c_branch.mojo": BOTH + "from pkg.branch import b\n",
-    T + "c_plain.mojo": GPU + "from pkg.plain import p\n",
-    T + "c_cpu.mojo": CPU + "from pkg.gate import g\n",
-    T + "c_compile.mojo": GPU + SAYS + "from pkg.gate import g\n",
-    T + "c_own.mojo": GPU + "from pkg.gate import g\n\n\ndef test_a():\n"
+    "src/checks/alpha_suite.mojo": "from alpha.gate import g\n\n\ndef run_checks():\n    pass\n",
+    T + "c_alpha.mojo": GPU + "from checks.alpha_suite import run_checks\n",
+    T + "c_beta.mojo": BOTH + "from beta.plain import p\n",
+    T + "c_two.mojo": GPU + "from alpha.gate import g\nfrom beta.branch import b\n",
+    T + "c_quiet.mojo": GPU + "from gamma.quiet import q\n",
+    T + "c_cpu.mojo": CPU + "from alpha.gate import g\n",
+    T + "c_says.mojo": GPU + SAYS + "from alpha.gate import g\n",
+    T + "c_own.mojo": GPU + "from alpha.gate import g\n\n\ndef test_a():\n"
                             "    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and X, \"why\"\n",
-    T + "c_suite.mojo": GPU + "from pkg.gate import g\nfrom checks.ident_suite import run_checks\n",
+    T + "c_suite.mojo": GPU + "from alpha.gate import g\nfrom checks.ident_suite import run_checks\n",
     "tests/native/c_link.mojo": GPU + "from mojo_api import api\n",
 }
 
@@ -59,49 +63,39 @@ def write(root, files=TREE):
     return Path(root).resolve()
 
 
-# ---------------------------------------------------------------- the selection
+# ---------------------------------------------------------------- the files and the checks
 
-def test_the_checks_are_those_whose_imports_reach_fast_only_code(tmp_path):
-    got = CT.fast_checks(write(tmp_path))
-    assert got == {
-        "c_fast": ("run", "pkg/fast_only.mojo is fast-only"),
-        "c_branch": ("run", "pkg/branch.mojo branches on GLOBAL_NUMERIC_MODE"),
-        "c_compile": ("compile", "its words must be the host column's"),
-        "c_own": ("identical", "c_own.mojo:7 asserts the identical mode"),
-        "c_suite": ("identical", "ident_suite.mojo:2 asserts the identical mode"),
-    }                           # not c_plain (no fast-only reach), c_cpu (no device column), c_link (compiles no core)
-    assert CT.fast_names(got, "run") == ["c_branch", "c_fast"]
-    assert CT.fast_names(got, "run", "compile") == ["c_branch", "c_compile", "c_fast"]
-
-
-def test_a_check_joins_and_leaves_with_what_it_imports(tmp_path):
-    repo = write(tmp_path)
-    (repo / "src/pkg/plain.mojo").write_text("from pkg.branch import b\n")
-    assert CT.fast_checks(repo)["c_plain"][0] == "run"
-    (repo / T / "c_fast.mojo").write_text(GPU + "from checks.mode_policy import FAST_BUILD\n")
-    assert "c_fast" not in CT.fast_checks(repo)
+def test_the_fast_files_and_the_checks_that_reach_them_near_or_distant(tmp_path):
+    tier = CT.fast_checks(write(tmp_path))
+    assert tier.files == {"alpha/only.mojo": "fast-only", "alpha/gate.mojo": "branches on FAST_BUILD",
+                          "beta/branch.mojo": "branches on GLOBAL_NUMERIC_MODE",
+                          "delta/far.mojo": "branches on GLOBAL_NUMERIC_MODE",
+                          "gamma/alone.mojo": "branches on GLOBAL_NUMERIC_MODE"}
+    assert tier.reach == {
+        # through the check module it imports: near, the file's own family
+        "c_alpha": {"alpha/gate.mojo": True, "alpha/only.mojo": True},
+        "c_beta": {"alpha/gate.mojo": False, "alpha/only.mojo": False, "beta/branch.mojo": True, "delta/far.mojo": False},
+        "c_two": {"alpha/gate.mojo": True, "alpha/only.mojo": True, "beta/branch.mojo": True},
+    }       # not c_quiet (reaches none), c_cpu (no device column), c_link (compiles no core)
+    assert tier.identical == {"c_says": "its words must be the host column's",
+                              "c_own": "c_own.mojo:7 asserts the identical mode",
+                              "c_suite": "checks/ident_suite.mojo:2 asserts the identical mode"}
+    # a distant check stands for a file only when no check is near it
+    assert tier.holds["c_beta"] == {"beta/branch.mojo", "delta/far.mojo"}
+    assert set(tier.files) - tier.covered == {"gamma/alone.mojo"}
 
 
 def test_a_declared_line_of_another_form_is_refused_by_name(tmp_path):
     repo = write(tmp_path)
     for line in ("# fast-check: compile only\n", "# fast-check: no\n"):
-        (repo / T / "c_fast.mojo").write_text(GPU + line + "from pkg.gate import g\n")
-        with pytest.raises(ValueError, match="c_fast: .*compile only: <reason>"):
+        (repo / T / "c_two.mojo").write_text(GPU + line + "from alpha.gate import g\n")
+        with pytest.raises(ValueError, match="c_two: .*compile only: <reason>"):
             CT.fast_checks(repo)
 
 
-def test_a_tree_with_no_mode_policy_has_no_fast_tier(tmp_path):
-    assert CT.fast_checks(tmp_path) == {}
-
-
-def test_the_command_writes_the_lists_and_says_the_cost(tmp_path, capsys):
-    repo = write(tmp_path / "r")
-    assert CT.main(["--repo", str(repo), "fast", "--out", str(tmp_path / "out")]) == 0
-    assert (tmp_path / "out/fast-compile.txt").read_text().split() == ["c_branch", "c_compile", "c_fast"]
-    assert (tmp_path / "out/fast-run.txt").read_text().split() == ["c_branch", "c_fast"]
-    assert "c_own\tidentical\t" in (tmp_path / "out/fast.tsv").read_text()
-    said = capsys.readouterr().out
-    assert said.startswith("FAST TIER: 5 device checks reach fast-only code: 2 compiled and run") and "core minutes" in said
+def test_a_tree_with_no_mode_policy_has_no_fast_checks(tmp_path):
+    tier = CT.fast_checks(tmp_path)
+    assert (tier.files, tier.reach, tier.covered) == ({}, {}, frozenset()) and CT.fast_cover(tier, {}) == {}
 
 
 def test_every_declared_line_of_this_checkout_has_its_form_and_a_device_column():
@@ -111,48 +105,61 @@ def test_every_declared_line_of_this_checkout_has_its_form_and_a_device_column()
         assert not lines or (len(lines) == 1 and cols[ncr.COLUMNS.index("gpu")]), rel
 
 
-# ---------------------------------------------------------------- the keys
+# ---------------------------------------------------------------- the cover
 
-FLAGS = {"sm_89": ["-j", "1", "--target-accelerator", "sm_89"], "gfx942": ["-j", "1", "--target-accelerator", "gfx942"]}
-ENV = {"PATH": os.environ.get("PATH", "")}
-
-
-def _keys(repo, names=("c_branch", "c_compile", "c_fast", "c_link")):
-    rows = VT.fast_compile_rows(repo, list(names), FLAGS, None, ENV)
-    assert {k for k, *_ in rows} == {VT.FAST_COMPILE}
-    return {name: key for _k, name, key, _note in rows}
+def _tier(**reach):
+    """A FastTier of checks that are near every file given (one letter a file)."""
+    files = {f: "fast-only" for got in reach.values() for f in got}
+    return CT.FastTier(files, {n: dict.fromkeys(got, True) for n, got in reach.items()}, {})
 
 
-def test_a_fast_row_moves_with_the_fast_only_files_its_program_compiles_and_with_nothing_else(tmp_path):
-    repo = write(tmp_path)
-    mojo = repo / ".pixi/envs/default/bin/mojo"
-    mojo.parent.mkdir(parents=True)
-    mojo.write_text("#!/bin/sh\necho 'Mojo 1.2.0 (test)'\n")
-    mojo.chmod(0o755)
-    subprocess.run(["git", "init", "-q", str(repo)], check=True)
-    first = _keys(repo)
-    assert first["sm_89/c_link"] == VT.NO_KEY and len(set(first.values())) == 7      # six keys, one per check and target
-    assert _keys(repo) == first
-
-    def moved():
-        now = _keys(repo)
-        return sorted(n for n in now if now[n] != first[n])
-    (repo / "src/pkg/fast_only.mojo").write_text(TREE["src/pkg/fast_only.mojo"] + "# moved\n")
-    assert moved() == ["gfx942/c_compile", "gfx942/c_fast", "sm_89/c_compile", "sm_89/c_fast"]
-    write(repo)
-    (repo / "src/pkg/plain.mojo").write_text("# moved\n")
-    assert moved() == []
-    # the flags are the target's: another flag of one target moves that target's rows only
-    other = VT.fast_compile_rows(repo, ["c_fast"], {**FLAGS, "sm_89": FLAGS["sm_89"] + ["-D", "X"]}, None, ENV)
-    assert [name for _k, name, key, _n in other if key != first[name]] == ["sm_89/c_fast"]
+def test_the_cover_takes_the_widest_check_then_the_cheapest_and_holds_every_file():
+    tier = _tier(wide="abc", dear="de", cheap="de", one="a")
+    assert CT.fast_cover(tier, {"wide": 50, "dear": 9, "cheap": 2, "one": 1}) == {"wide": ["a", "b", "c"], "cheap": ["d", "e"]}
+    # with no recorded seconds a check counts the default, so a recorded one is taken before it
+    assert list(CT.fast_cover(tier, {"dear": 9})) == ["wide", "dear"]
 
 
-def test_the_keys_step_refuses_fast_checks_without_every_targets_flags(tmp_path, capsys):
-    (tmp_path / "names").write_text("c_fast\n")
-    assert VT.main(["--repo", str(tmp_path), "keys", "--sha", SHA, "--fast-names", str(tmp_path / "names"),
-                    "--fast-flags", "sm_89=-j 1", "--out", str(tmp_path / "keys.tsv")]) == 2
-    assert "no --fast-flags of gfx942" in capsys.readouterr().out and not (tmp_path / "keys.tsv").exists()
+def test_a_check_whose_files_the_later_ones_hold_is_dropped():
+    tier = _tier(middle="bcef", left="abc", right="def")
+    cover = CT.fast_cover(tier, {"middle": 5, "left": 5, "right": 5})
+    assert cover == {"left": ["a", "b", "c"], "right": ["d", "e", "f"]}
+    assert CT.fast_gaps(tier, cover) == [] and CT.fast_gaps(tier, ["middle"]) == ["a", "d"]
 
+
+def test_the_command_writes_the_cover_and_names_what_nothing_reaches(tmp_path, capsys):
+    repo, out = write(tmp_path / "r"), tmp_path / "out"
+    assert CT.main(["--repo", str(repo), "fast", "--out", str(out)]) == 0
+    assert (out / "fast-run.txt").read_text().split() == ["c_beta", "c_two"]
+    rows = [ln.split("\t") for ln in (out / "fast-cover.tsv").read_text().splitlines()]
+    assert {r[0]: (r[2], r[3]) for r in rows} == {
+        "alpha/gate.mojo": ("c_two", "near"), "alpha/only.mojo": ("c_two", "near"), "beta/branch.mojo": ("c_two", "near"),
+        "delta/far.mojo": ("c_beta", "distant"), "gamma/alone.mojo": ("-", "-")}
+    assert [ln.split("\t")[0] for ln in (out / "fast-identical.tsv").read_text().splitlines()] == ["c_own", "c_says", "c_suite"]
+    said = capsys.readouterr().out
+    assert said.startswith("FAST CHECKS: 2 to run (the cover) of 3 device checks") and "4 of 5 fast files covered" in said
+    assert "COVER c_beta: delta/far.mojo (distant)" in said and "UNREACHED gamma/alone.mojo" in said
+    assert CT.main(["--repo", str(repo), "fast", "--all", "--out", str(out)]) == 0
+    assert (out / "fast-run.txt").read_text().split() == ["c_alpha", "c_beta", "c_two"]
+
+
+def _row(name, verdict="passed", seconds=""):
+    return dict(kind="native", name=name, verdict=verdict, key="K", ran_sha=SHA, ran_date="2026-12-16", job="j",
+                seconds=seconds, log="", detail="")
+
+
+def test_the_seconds_are_the_nearest_columns_last_passed_run(tmp_path):
+    dest = tmp_path / VT.LATEST
+
+    def table(column, **secs):
+        VT.write_table(dest, {("native", n): _row(n, seconds=s) for n, s in secs.items()}, VT.column_table(column), sha=SHA)
+    table("cpu", a="90", b="7", c="")
+    table("sm_89", a="30")
+    table("sm_89_fast", a="3")
+    assert CT.recorded_seconds(tmp_path) == {"a": 3.0, "b": 7.0, "c": 0.5}
+
+
+# ---------------------------------------------------------------- the gate
 
 def test_a_fast_column_is_the_targets_fast_library():
     assert VT.column_build("sm_89_fast") == ("sm_89", "fast") and VT.column_build("gfx942") == ("gfx942", "identical")
@@ -160,107 +167,33 @@ def test_a_fast_column_is_the_targets_fast_library():
     assert VT.column_table("gfx942_fast") == "verdicts-gfx942_fast.tsv"
 
 
-# ---------------------------------------------------------------- the plan and the rows
+def test_the_publish_gate_wants_the_fast_files_covered_on_both_gpus_by_any_checks(tmp_path):
+    dest, tier = tmp_path / VT.LATEST, _tier(wide="ab", left="a", right="b")
 
-def _row(kind, name, key="K", verdict="passed", **more):
-    return dict(dict(kind=kind, name=name, verdict=verdict, key=key, ran_sha=SHA, ran_date="2026-12-16", job="j",
-                     seconds="", log="", detail=""), **more)
-
-
-F = VT.FAST_COMPILE
-KEYS = {(F, "sm_89/a"): "K", (F, "sm_89/b"): "K", (F, "gfx942/a"): "K", (F, "gfx942/b"): VT.NO_KEY}
-
-
-def test_an_unchanged_fast_compile_is_carried_and_a_failed_or_moved_one_runs(tmp_path, capsys):
-    VT.write_table(tmp_path / "t", {(F, "sm_89/a"): _row(F, "sm_89/a"), (F, "sm_89/b"): _row(F, "sm_89/b", key="old",
-                                                                                           seconds="600"),
-                                    (F, "gfx942/a"): _row(F, "gfx942/a", verdict="failed")}, sha=SHA)
-    VT.write_keys(tmp_path / "keys.tsv", SHA, "main", [(k, n, key, "") for (k, n), key in KEYS.items()])
-    assert VT.main(["plan", "--keys", str(tmp_path / "keys.tsv"), "--table", str(tmp_path / "t"), "--out",
-                    str(tmp_path / "ev"), "--adapters", "", "--cores", "4"]) == 0
-    assert (tmp_path / "ev/run-fast.txt").read_text().split() == ["gfx942/a", "gfx942/b", "sm_89/b"]
-    assert "CARRIED fast-compile sm_89/a" in (tmp_path / "ev/carried.txt").read_text()
-    said = capsys.readouterr().out
-    # 600 s recorded, and the default twice (a failed row with no seconds, one never timed)
-    minutes = round((600 + 2 * VT.DEFAULT_SECONDS[F]) / 60)
-    assert f"EVIDENCE fast tier: 3 of 4 fast compiles to make (sm_89 1, gfx942 2), about {minutes} core minutes" in said
-
-
-def test_the_rows_are_what_the_fast_build_left(tmp_path):
-    keys = {(F, f"sm_89/{n}"): "K" for n in ("made", "broke", "none", "oom")}
-    logs, results = tmp_path / "run/fast-sm_89/logs", tmp_path / "run/fast-sm_89/results"
-    logs.mkdir(parents=True)
-    results.mkdir()
-    (logs / "testsuite-built-gpu.txt").write_text("made build-ts-group-trees 40\nstray build-ts-stray 1\n")
-    (logs / "build-ts-group-trees.log").write_text("ok\n")
-    (logs / "build-ts-broke.log").write_text("x.mojo:1:1: error: no\n")
-    (results / "broke.txt").write_text("check: broke\nrc: 1\nseconds: 7\n" + ncr._ERROR_HEADER + "x.mojo:1:1: error: no\n")
-    (results / "oom.txt").write_text("check: oom\nrc: 137\nseconds: 7\n" + ncr._ERROR_HEADER
-                                     + "OUT OF MEMORY: error: the compile was killed (rc 137)\n")
-    table = tmp_path / "t"
-    VT.write_table(table, {(F, "sm_89/none"): _row(F, "sm_89/none", key="old")}, sha=SHA)
-    assert VT.update(table, keys, tmp_path / "run", SHA, "job1")[0] == 2
-    rows = VT.read_table(table)[1]
-    made, broke = rows[(F, "sm_89/made")], rows[(F, "sm_89/broke")]
-    assert (made["verdict"], made["seconds"], made["log"]) == ("passed", "40", "logs/fast-compile/sm_89/build-ts-group-trees.log")
-    assert (table / made["log"]).is_file() and "not run here" in made["detail"]
-    assert broke["verdict"] == "failed" and "error: no" in broke["detail"]
-    assert rows[(F, "sm_89/none")]["key"] == "old"                         # not compiled: its row stays as it was
-    assert (F, "sm_89/oom") not in rows and (F, "sm_89/stray") not in rows  # the machine's stop is no verdict
-
-
-# ---------------------------------------------------------------- the gates
-
-CHECKS = {"a": ("run", "w"), "b": ("compile", "w"), "c": ("identical", "w")}
-
-
-def test_the_release_gate_wants_every_fast_compile_of_both_targets(tmp_path, monkeypatch):
-    monkeypatch.setattr(CT, "fast_checks", lambda repo, tree=None: CHECKS)
-    monkeypatch.setattr(CT, "undiscovered", lambda repo: [])
-    monkeypatch.setattr(VT, "forms_gate", lambda repo, sha: [])
-    dest = tmp_path / VT.LATEST
-    rows = {(F, f"{t}/{n}"): _row(F, f"{t}/{n}") for t in CT.FAST_TARGETS for n in ("a", "b")}
-
-    def gate():
-        return [p for p in VT.release_gate(tmp_path, SHA, ())[1] if p.startswith(F)]
-    VT.write_table(dest, rows, sha=SHA)
-    assert gate() == []
-    rows.pop((F, "gfx942/b"))
-    rows[(F, "sm_89/a")]["verdict"] = "failed"
-    VT.write_table(dest, rows, sha=SHA)
-    assert [p.split(":")[0] for p in gate()] == [f"{F} sm_89/a", f"{F} gfx942/b"]
-
-    def broken(repo, tree=None):
-        raise ValueError("no list")
-    monkeypatch.setattr(CT, "fast_checks", broken)
-    assert gate() == [f"{F}: the checks of the fast tier could not be read in the checkout: no list"]
-
-
-def test_the_publish_gate_wants_the_fast_checks_run_on_both_gpus(tmp_path):
-    dest = tmp_path / VT.LATEST
-
-    def table(column, sha=SHA, verdict="passed", name="a"):
-        VT.write_table(dest, {("native", name): _row("native", name, verdict=verdict)}, VT.column_table(column), sha=sha,
+    def table(column, *names, sha=SHA, verdict="passed"):
+        VT.write_table(dest, {("native", n): _row(n, verdict) for n in names}, VT.column_table(column), sha=sha,
                        column=column, gpu="g", driver="d")
-    gate = lambda cols=("cpu", "cuda", "ptx", "hip"): VT.release_fast_gate(tmp_path, SHA, cols, CHECKS)  # noqa: E731
+    gate = lambda cols=("cpu", "cuda", "ptx", "hip"): VT.release_fast_gate(tmp_path, SHA, cols, tier)  # noqa: E731
     assert [p.split(":")[0] for p in gate()] == ["device sm_89_fast", "device gfx942_fast"]
     assert "gate-nvidia" in gate()[0] and "gate-amd" in gate()[1]
-    assert gate(("cpu", "metal")) == []                 # no GPU vendor of the tier named
-    table("sm_89_fast")
-    table("gfx942_fast", sha="0" * 40)
+    assert gate(("cpu", "metal")) == []                 # neither GPU vendor named
+    table("sm_89_fast", "wide")
+    table("gfx942_fast", "wide", sha="0" * 40)          # another commit's
     assert [p.split(":")[0] for p in gate()] == ["device gfx942_fast"]
-    table("gfx942_fast", verdict="failed")
-    assert gate() == ["native a on gfx942_fast: failed (abcdef0123)"]
-    table("gfx942_fast", name="z")
-    assert gate() == ["native a on gfx942_fast: no verdict in verdicts-gfx942_fast.tsv"]
-    table("gfx942_fast")
-    assert gate() == [] and VT.release_fast_gate(tmp_path, SHA, ("cuda",), {}) == []
+    table("gfx942_fast", "left", "right")               # other checks, the same files
+    assert gate() == []
+    table("gfx942_fast", "left")
+    assert [p.split(":")[0] for p in gate()] == ["fast file b on gfx942_fast"]
+    table("gfx942_fast", "wide", verdict="failed")
+    assert [p.split(":")[0] for p in gate()] == ["native wide on gfx942_fast", "fast file a on gfx942_fast",
+                                                "fast file b on gfx942_fast"]
+    assert VT.release_fast_gate(tmp_path, SHA, ("hip",), CT.FastTier({}, {}, {})) == []
 
 
 def test_a_fast_table_never_stands_for_a_device_columns_release_checks(tmp_path):
     (tmp_path / "tests/native").mkdir(parents=True)
     (tmp_path / "tests/native/rm.mojo").write_text(SPDX + "# native-check: cpu gpu release\n")
-    VT.write_table(tmp_path / VT.LATEST, {("native", "rm"): _row("native", "rm")}, VT.column_table("sm_89_fast"), sha=SHA,
+    VT.write_table(tmp_path / VT.LATEST, {("native", "rm"): _row("rm")}, VT.column_table("sm_89_fast"), sha=SHA,
                    column="sm_89_fast", gpu="g", driver="d")
     assert VT.release_device_gate(tmp_path, SHA, ("cuda",))[0].startswith("device sm_*: no device table")
 
@@ -271,27 +204,54 @@ def _text(rel):
     return (ROOT / rel).read_text()
 
 
-def test_the_cpu_box_compiles_both_targets_and_runs_nothing_of_them():
+def test_the_main_tier_builds_the_changed_units_of_both_fast_libraries():
     job = _text("tools/ops/cpu_box_checks_job.sh")
-    assert 'FAST_TARGETS="%s"' % " ".join(CT.FAST_TARGETS) in job
-    unit = job[job.index("\n        fast-*)\n"):job.index("\n        link-cpu)\n")]
-    assert "NC_MODE=fast" in unit and "native_testsuite.sh build gpu" in unit and "NC_LINK_BUILD_LIB=0" in unit
-    assert 'IN_FILTER_FILE="$RES/plan/$name.txt"' in unit and "native_testsuite.sh run" not in job
-    # the units are the build lock's (they compile), and start after the box's own check programs
-    assert "build-fast	$(peak_of build-fast" in job and ')	lock"); done' in job
-    done = job[job.index("sched_on_done() {"):job.index("\n}\n", job.index("sched_on_done() {"))]
-    assert 'QUEUE+=("${FAST_LINES[@]}")' in done
-    # a selection that failed is red, never a job without the rows
-    assert 'if [ -n "$FAST_RED" ]; then\n    TOTAL=$(( TOTAL + 1 )); FAILED=$(( FAILED + 1 ))' in job
+    assert 'if [ "$TIER" = main ] && [ -n "$MOJOLEARN_UNIT_STORE" ]; then FAST_LIBS=(%s)' % " ".join(CT.FAST_TARGETS) in job
+    unit = job[job.index("\n        fastlib-*)\n"):job.index("\n        build-cpu)\n")]
+    assert 'unit_store.py build --target "$0" --mode fast --out-dir "$1" --no-generate' in unit
+    assert "fast-compile" not in job and "NC_MODE" not in job          # no check is compiled for fast here
 
 
-def test_the_gpu_gate_runs_them_over_the_candidates_fast_library():
-    gate = _text("tools/ops/capi_gpu_gate_job.sh")
-    assert 'NC_MODE=fast NC_LIB_TARGET="$ftarget"' in gate and "tools/ops/native_checks_gpu_job.sh" in gate
+def test_the_release_build_compiles_the_programs_and_the_gate_only_places_them():
+    build, gate = _text("tools/ops/capi_release_build_job.sh"), _text("tools/ops/capi_gpu_gate_job.sh")
+    unit = build[build.index("\nrun_fast_checks() {"):build.index("\nrun_unit() {")]
+    assert "NC_MODE=fast" in unit and "native_testsuite.sh build gpu" in unit and "commit fast-run.txt ts tsg" in unit
+    assert 'case "$FAST_RESULT" in red:*) [ "$RESULT" = green ]' in build
+    assert "fast-checks-$1.tar.gz" in gate and "FAST-SHA256SUMS" in gate
+    assert 'NC_PROGRAMS="$RES.work/fast-bin" NC_FAST_LIST="$RES.work/fast-bin/fast-run.txt"' in gate
     assert 'NC_TS_LIB_COMMIT="$CAPI_FAST_CHECKS" NC_LINK_BUILD_LIB=0 MOJOLEARN_LIB_DIR="$RES.work/fast-lib"' in gate
     assert gate.index("release_core_columns.py\" unpack") < gate.index('rm -f "$RES"/dist/*.whl')
     device = _text("tools/ops/native_checks_gpu_job.sh")
-    assert "COLUMN=${COLUMN}_fast" in device and 'only=(--filter-file "$RES/tiers/fast-run.txt")' in device
+    assert "COLUMN=${COLUMN}_fast" in device and 'native_testsuite.sh place gpu "$BIN_DIR"' in device
+
+
+def test_programs_built_elsewhere_get_their_run_directories_beside_this_machines_library(tmp_path):
+    bindir, lib = tmp_path / "bin", tmp_path / "lib"
+    (bindir / "ts").mkdir(parents=True)
+    (bindir / "tsg").mkdir()
+    lib.mkdir()
+    front = "libmojolearn_core_sm_89_fast." + ("dylib" if sys.platform == "darwin" else "so")
+    (lib / front).write_text("the library")
+    (bindir / "tsg/group_k").write_text("a program")
+    (bindir / "tsg/group_plain").write_text("opens no unit")
+    for name, program in (("a", f"tsu/group_k/{front}"), ("b", f"tsu/group_k/{front}"), ("c", "tsg/group_plain")):
+        (bindir / "ts" / name).write_text('#!/bin/sh\nexec "$(cd "$(dirname "$0")/.." && pwd)/%s" "$@"\n' % program)
+    (bindir / "ts/own").write_text("\x7fELF")
+    env = dict(os.environ, NC_MODE="fast", NC_LIB_TARGET="sm_89", MOJOLEARN_LIB_DIR=str(lib))
+    env.pop("MOJOLEARN_LIB_NAME", None)
+
+    def place():
+        return subprocess.run(["bash", "tools/ops/native_testsuite.sh", "place", "gpu", str(bindir)], cwd=ROOT, env=env,
+                              capture_output=True, text=True)
+    res = place()
+    assert res.returncode == 0 and "1 programs beside " + front in res.stdout, res.stdout + res.stderr
+    run = bindir / "tsu/group_k"
+    assert (run / front).read_text() == "a program"
+    units = [p for p in run.iterdir() if p.name.startswith("libmojolearn_unit_") and "_sm_89_fast" in p.name]
+    assert units and all(os.readlink(p) == str(lib.resolve() / p.name) for p in units)
+    assert not (bindir / "tsu/group_plain").exists()
+    (lib / front).unlink()
+    assert place().returncode == 2                      # no library to run beside
 
 
 def test_the_runner_takes_a_candidates_library_only_at_its_own_unchanged_commit(tmp_path):
@@ -313,37 +273,43 @@ def test_the_runner_takes_a_candidates_library_only_at_its_own_unchanged_commit(
     assert taken(head) == "REFUSED"                     # changes over the commit: not the candidate's tree
 
 
-def test_the_built_list_names_each_checks_compile(tmp_path):
-    text = _text("tools/ops/native_testsuite.sh")
-    start = text.index("    while read -r x _; do [ ! -x \"$bindir/ts/$x\" ]")
-    end = text.index("testsuite-built-$column.txt\"\n", start) + len("testsuite-built-$column.txt\"\n")
-    (tmp_path / "bin/ts").mkdir(parents=True)
-    (tmp_path / "gen").mkdir()
-    (tmp_path / "out/logs").mkdir(parents=True)
-    for n in ("a", "b", "c", "s"):
-        (tmp_path / "bin/ts" / n).write_text("")
-        (tmp_path / "bin/ts" / n).chmod(0o755)
-    (tmp_path / "list").write_text("".join(f"{n} p\n" for n in ("a", "b", "c", "d", "s")))
-    (tmp_path / "gen/plan.txt").write_text("group g1 a b\ngroup g2 c d\nsingle s reason\n")
-    # g1 compiled; g2 failed, its members alone: c compiled, d did not; s reused from the cache
-    (tmp_path / "out/logs/testsuite-units-gpu.txt").write_text(
-        "testsuite build group g1 rc=0 101s peak 5 MB\ntestsuite build group g2 rc=1 50s\ntestsuite build single c rc=0 30s\n"
-        "testsuite build single d rc=1 9s\ntestsuite build single s reused abcd from local 0s\n")
-    script = f'set -u\nbindir={tmp_path}/bin; gen={tmp_path}/gen; out={tmp_path}/out; list={tmp_path}/list; column=gpu\n' \
-        + text[start:end]
-    subprocess.run(["bash", "-c", script], check=True)
-    assert (tmp_path / "out/logs/testsuite-built-gpu.txt").read_text().splitlines() == [
-        "a build-ts-group-g1 51", "b build-ts-group-g1 51", "c build-ts-c 30", "s build-ts-s 0"]
+# ---------------------------------------------------------------- the release tool
 
-
-def test_the_release_gate_step_writes_the_fast_table_of_the_frozen_commit_only(tmp_path, monkeypatch):
+def _release(tmp_path):
     import release_capi as RC
-    monkeypatch.setattr(RC.VT.CT, "fast_checks", lambda repo, tree=None: CHECKS)
+    release = RC.Release.__new__(RC.Release)
+    release.state, release.dir = {"commit": SHA}, tmp_path / "release"   # (`commit` and `rel` are read from these)
+    return RC, release
+
+
+def test_the_programs_go_from_the_build_to_the_candidate_checked(tmp_path):
+    RC, release = _release(tmp_path)
+    with pytest.raises(RC.Owed):
+        release.fast_assets()
+    with pytest.raises(RC.Failed, match="left no fast check programs"):
+        release.release_fast("cpc1-1", tmp_path / "fetched")
+    made = tmp_path / "fetched/box-out" / RC.FAST_DIR
+    made.mkdir(parents=True)
+    names = ["fast-checks-%s.tar.gz" % t for t in CT.FAST_TARGETS]
+    for name in names:
+        (made / name).write_text(name)
+    (made / RC.FAST_SUMS).write_text("".join("%s  %s\n" % (RC.sha256(made / n), n) for n in names))
+    assert "2 archives" in release.release_fast("cpc1-1", tmp_path / "fetched")
+    assert [p.name for p in release.fast_assets()] == names + [RC.FAST_SUMS]
+    (release.rel / RC.FAST_DIR / names[0]).write_text("other bytes")
+    with pytest.raises(RC.Failed, match="does not match"):
+        release.fast_assets()
+    (made / RC.FAST_SUMS).write_text("%s  %s\n" % (RC.sha256(made / names[0]), names[0]))     # one target only
+    with pytest.raises(RC.Failed, match="names"):
+        release.release_fast("cpc1-1", tmp_path / "fetched")
+
+
+def test_the_gate_step_writes_the_fast_table_of_the_frozen_commit_only(tmp_path, monkeypatch):
+    RC, release = _release(tmp_path)
+    monkeypatch.setattr(RC.VT.CT, "fast_checks", lambda repo, tree=None: _tier(a="x"))
     wrote = []
     monkeypatch.setattr(RC.VT, "write_latest", lambda repo, run, device_only=False: wrote.append((run, device_only)) or (0, "ok"))
     monkeypatch.setattr(RC.VT, "release_fast_gate", lambda *a: [] if wrote else ["owed"])
-    release = RC.Release.__new__(RC.Release)
-    release.commit = SHA
     with pytest.raises(RC.Failed, match="did not run the fast checks"):
         release.write_fast("amd", "tag-1", tmp_path)
     keys = tmp_path / "box-out" / RC.FAST_DIR / "verdict-table/keys.tsv"
@@ -354,4 +320,3 @@ def test_the_release_gate_step_writes_the_fast_table_of_the_frozen_commit_only(t
     assert release.fast_owed("amd") == ["owed"]
     release.write_fast("amd", "tag-1", tmp_path)
     assert wrote == [(keys.parent.parent, True)]
-    assert json.dumps(RC.LINKED_WORD, sort_keys=True) == '{"amd": "hip", "nvidia": "cuda"}'

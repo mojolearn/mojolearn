@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
-# fast-check: compile only: its device words must be the host column's, bit for bit
 """The device column of the pharmacometric diagnostics (pmx/device.mojo) against the host column (pmx/host.mojo),
 bit for bit, on small generated fixtures (lane nlme-sim-1, 2026-11-29). The cases share the one device context, so
 they run in order (`check_cases_serial`).
