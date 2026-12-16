@@ -141,8 +141,9 @@ from core.fit_refusal_words import fit_refusal_family, fit_refusal_reworded  # l
 from core.seed_stream import (
     SeedTaken, seed_marked, seed_redraw, seed_handles, seed_marks_copy, seed_class_draws, seed_method_draws,
     seed_given_draw,
-    SEED_NESTED, SEED_DRAWS_NONE, SEED_DRAWS_ALL,
+    SEED_NESTED, SEED_DRAWN, SEED_DRAWS_NONE, SEED_DRAWS_ALL,
 )
+from core.member_families import MEMBER_FAMILY_MIXTURE
 from core.member_state_table import member_state_hold_more, member_state_hold_held, member_state_unhold
 from core.member_host_params import _set_plain
 from core.member_schema import schema_cond_holds
@@ -945,7 +946,7 @@ def member_seed_begin(entry: MemberStatePtr, nested: Bool, mut run: SeedRun) rai
     if waiting != 0:
         entry[].record.pending = waiting
         entry[].record.pending_text = waiting_text^
-    entry[].record.seeds = 0  # (a fit this call makes of the same state draws no second seed)
+    entry[].record.seeds = SEED_DRAWN  # (a fit this call makes of the same state draws no second seed)
 
 
 def member_seed_end(mut run: SeedRun, refused: Bool):
@@ -980,13 +981,18 @@ def member_seed_end(mut run: SeedRun, refused: Bool):
 def member_seed_call(entry: MemberStatePtr, operation: Int, query: Int, mut run: SeedRun) raises:
     """`member_seed_begin` for a call of the method of (`operation`, `query`: -1 none) when that method draws and is no
     fit (a fit's own body draws, `member_state_fit`). The caller tests `record.seeds` first."""
+    if entry[].record.seeds == SEED_DRAWN:
+        return
     ref e = schema_estimator_ref(entry[].record.index)[]
     for m in range(len(e.methods)):  # small-loop(the class's methods)
         if e.methods[m].op != operation or e.methods[m].query != query:
             continue
         var draws = seed_method_draws(e.family, operation, e.methods[m].name, entry[].record.fitted)
         if draws != SEED_DRAWS_NONE:
-            run.fits = False
+            # (a mixture's sample and a conformal class's conformalize read the fit; a splitter, a sampler and an
+            # explainer have none, and the others make it again)
+            run.fits = draws == SEED_DRAWS_ALL or (e.family != MEMBER_FAMILY_MIXTURE
+                                                   and e.family != MEMBER_FAMILY_CONFORMAL)
             member_seed_begin(entry, draws == SEED_DRAWS_ALL, run)
         return
 
@@ -1019,7 +1025,7 @@ def member_seed_function(name: String, params: List[SchemaParam], answered: List
             if values[k].handles[i] <= 0:
                 continue
             var entry = member_state_find(Int(values[k].handles[i]))
-            if entry[].record.seeds == 0:
+            if entry[].record.seeds == 0 or entry[].record.seeds == SEED_DRAWN:
                 continue
             if entry[].family != MEMBER_FAMILY_SPLIT and not takes_cv:
                 if name.startswith("fit_"):
@@ -1525,6 +1531,8 @@ def _seed_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, mut r
     WAITING for this fit takes the state's place first (its values are the ones that name the streams). Two integer
     compares for every state given none; a meta-estimator also reads its nested states' words once (a stream given to its
     splitter after it was made)."""
+    if entry[].record.seeds == SEED_DRAWN:
+        return  # (the function call this fit is part of drew them)
     if entry[].record.pending != 0 and entry[].record.seeds != 0 and operation != MEMBER_OP_PARTIAL_FIT:
         member_host_apply_pending(entry[].plan, entry[].state, entry[].record, False)
         member_state_hold_callers(entry)

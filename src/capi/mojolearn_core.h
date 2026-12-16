@@ -1990,7 +1990,12 @@ int64_t mojolearn_estimator_attribute(const char *estimator, int64_t state, cons
  * points at the n handles of an ESTIMATOR_LIST value, NULL for every other value; `handles` itself may be NULL when
  * no value is a list). A meta-estimator (VotingClassifier, a search, ...) is made here from its nested estimators'
  * handles: their values are checked by the meta-estimator's parameters (role, capabilities, fitted or not) in the
- * Python class's words, then cloned. */
+ * Python class's words, then cloned.
+ * A SEED PARAMETER (random_state, seed, rng) of any construction, set_params, grid, method or function takes the handle
+ * of a RandomStream as a MOJOLEARN_VALUE_ESTIMATOR value beside an INT or NONE: each call that needs the seed (a fit, a
+ * splitter's split, a function given it) draws the stream's next integers(0, 2**31), before any work is split across
+ * workers; a refused call gives it back. The state keeps the stream alive: the caller may free its handle. Several
+ * threads may draw from one stream at once (each draw a place of its own, in the order they arrive). */
 int64_t mojolearn_estimator_new_with_handles(const char *name, int64_t n, const char *const *keys,
                                              const int64_t *kinds, const double *numbers, const int64_t *integers,
                                              const char *const *texts, const double *const *tuples,

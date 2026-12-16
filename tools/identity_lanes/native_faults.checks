@@ -1550,3 +1550,5 @@ checks/native_tests/trees_multi_output_reg.mojo	ensemble/sabotage/trees_multi_cw
 # trees-multi-device-argmax-drop-last: the device per-output argmax reads one class column fewer of every output block: the argmax-by-output case of checks/native_tests/trees_multi_output_device.mojo differs from the host vote's first maximum (gpu)
 # C smoke: none (identity.trees-multi.rf-predict on every GPU column)
 checks/native_tests/trees_multi_output_device.mojo	ensemble/sabotage/trees_multi_device_argmax_drop_last.patch
+# seed-stream-stands-still: randstreams/stream_member.mojo _seed_take draws a random_state seed without advancing the RandomStream (every column), so every split and fit repeats the first; caught by the verify tests identity.random-stream-seeds.kfold-second (the digest of the second split) and .kmeans-second-fit
+capi/tests/verify_lane_faults.mojo	core/sabotage/seed_stream_stands_still.patch	# column: cpu

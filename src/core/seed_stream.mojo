@@ -58,6 +58,8 @@ from core.seed_stream_words import SEED_STREAM_TAKE, SEED_STREAM_BACK
 #: `MemberSchemaRecord.seeds`: the state's own values (or its grid's) hold a stream / a state it names does
 comptime SEED_OWN = 1
 comptime SEED_NESTED = 2
+#: while a call that drew runs on the state: its values hold the seeds of THIS call, so nothing inside it draws again
+comptime SEED_DRAWN = 4
 #: `seed_method_draws`
 comptime SEED_DRAWS_NONE = 0
 comptime SEED_DRAWS_OWN = 1

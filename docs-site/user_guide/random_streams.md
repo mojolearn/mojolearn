@@ -25,6 +25,34 @@ own id. The methods are `random`, `uniform`, `normal`, `standard_normal`, `expon
 `standard_exponential`, `gamma`, `standard_gamma`, `integers` and `permutation`. `state_dict()` and
 `load_state_dict(state)` save and restore the position in a stream.
 
+## A stream as `random_state`
+
+Every `random_state` (and `seed` or `rng`) takes a `RandomStream`, in every language:
+
+| Given | Splits of `KFold(shuffle=True, random_state=...)` |
+|---|---|
+| `None` | fresh randomness: a new split every call |
+| `42` | the same split every call |
+| `RandomStream(42)` | different splits in a reproducible sequence |
+
+```python
+rng = mojolearn.RandomStream(42)
+folds = mojolearn.KFold(n_splits=5, shuffle=True, random_state=rng)
+first = list(folds.split(X))
+second = list(folds.split(X))        # other folds; running the program again gives the same two
+```
+
+Each call that needs a seed takes one from the stream: the value `rng.integers(0, 2**31)` would have returned next. A
+split, a fit, `GaussianMixture.sample` or `train_test_split(X, random_state=rng)` moves the stream on by one call, and
+a call that raises leaves it where it was. The seeds are the same on the CPU and on Apple, NVIDIA and AMD GPUs.
+
+`GridSearchCV.fit` and `cross_validate` take one seed for the folds and one for the estimator before they start, so
+their result does not depend on `n_jobs`; every fold fits the estimator with the same seed, as with an integer. A clone
+shares its original's stream. A saved model holds the last seed as an integer, not the stream.
+
+Threads may share one stream: each call gets its own place in the sequence, in the order the calls arrive. For a result
+that does not depend on timing, give each thread its own stream id: `RandomStream(42, stream=i)`.
+
 ## Sobol and Halton points
 
 ```python

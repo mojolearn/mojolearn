@@ -685,6 +685,7 @@ def load_functions(gen, estimators, abi):
                 out.append(f)
     if not gen._PROBLEMS:
         for f in out:
+            gen.seed_param_docs(f.get("params", []), "call")
             f["_manifest"] = manifest_function(gen, f)
     return out
 

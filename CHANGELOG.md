@@ -30,6 +30,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Language models and tokenizers** (`CausalLM`, generation streams and checkpoints, `Tokenizer`, `BpeTokenizer`,
   BPE vocabulary training, tokenized corpora) in every language.
 
+### Reproducible randomness
+
+- **`random_state` takes a `RandomStream`.** `random_state=RandomStream(42)` gives different splits, fits and samples in a
+  reproducible sequence, the same on the CPU and on Apple, NVIDIA and AMD GPUs and in every language. `None` and integers
+  mean what they did. A search's result does not depend on the number of workers, and threads may share one stream.
+
 ### Data
 
 - **Sparse input.** CSR, CSC and COO matrices (float32, float64, int32 or int64 values; 0- or 1-based indices; pattern
