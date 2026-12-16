@@ -199,6 +199,12 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
                 # lane w22-core: the fit's y word as a fit on object labels keeps it (as core/member_meta_archive.mojo's
                 # load does), so classes_ and predict answer objects after a model-file load, its pickle and its clone
                 made.record.y_dtype = MEMBER_LABELS_TEXT | MEMBER_TEXT_OBJECTS
+        if load.y_dtype >= 0 and len(made.record.labels) > 0:
+            # the dtype of the fit's numeric labels (the file's `classes_dtype` mark, checked by
+            # core/archive_member_common.mojo `archive_load_class_codes`): classes_ and predict of the loaded state
+            # answer in it as the fitted state did (int32 labels predict int32). Set once here; every predict reads the
+            # record's word as for a fitted state (core/member_host_door.mojo, core/member_present_entry.mojo)
+            made.record.y_dtype = load.y_dtype
         _ = load.labels
         # the attributes the file does not hold (lane AUDIT-P3-S1): refused in Python's words, never a placeholder
         # word (core/member_schema_state.mojo `absent_attributes`, read by core/member_schema_run.mojo

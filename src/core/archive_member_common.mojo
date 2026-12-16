@@ -54,6 +54,7 @@ from core.member_abi import (
     MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
     MEMBER_HOME_HOST,
 )
+from core.member_abi import member_keeps_label_dtype  # the label dtype mark's check (`archive_load_class_codes`)
 # lane audit-roundtrip: the class-codes mark's two hooks live here, beside the class table they mark (the file entry and
 # HostForest.from_file call the same functions)
 from core.member_abi import MEMBER_CAN_CLASSIFIER
@@ -573,6 +574,10 @@ struct ArchiveLoad(Movable):
     var labels_dtype: Int
     # lane w22-core: TEXT classes of a fit on object labels (the file's `ARCHIVE_TEXT_OBJECTS` mark); False otherwise
     var text_objects: Bool
+    # the dtype of the fit's numeric labels (the file's `ARCHIVE_LABELS_DTYPE` mark), given to the loaded record's
+    # y_dtype by `archive_load_state`; -1 for a file without the mark (an older file, an imported ONNX model, a file of
+    # text labels or of no labels): the loaded state then answers in the stored dtype, int64 or float64
+    var y_dtype: Int
     var labels_count: Int
     var labels: List[UInt8]
     var shape: List[Int]
@@ -630,6 +635,7 @@ struct ArchiveLoad(Movable):
         self.class_counts = List[Int]()
         self.labels_dtype = -1
         self.text_objects = False
+        self.y_dtype = -1
         self.labels_count = 0
         self.labels = List[UInt8]()
         self.shape = List[Int]()
@@ -780,6 +786,18 @@ comptime ARCHIVE_CLASS_CODES = "class_codes"
 comptime ARCHIVE_TEXT_OBJECTS = "classes_objects"
 
 
+#: The member a model file of a classifier FITTED ON NUMERIC LABELS holds beside its class table (`<i8` [1]): the dtype
+#: of the fit's labels (the dtype part of the record's y word: MEMBER_I32 for int32 labels, MEMBER_U8 for uint8,
+#: MEMBER_BOOL, MEMBER_F32 ...). The class table holds the labels as int64 or float64 words whatever dtype the fit's
+#: labels had, so a load answered classes_ and predict in int64 / float64 where the fitted state answered int32 (uint8,
+#: float32 ...): the same model, another answer dtype before and after a save (and after a pickle in every adapter
+#: that pickles through the model file). The load gives the word back to the record (`archive_load_state`), read once
+#: per load; predict and classes_ read the record's word as for a fitted state. A file without the mark (an older
+#: file, an ONNX model translated by core/onnx_ml_import.mojo, a fit on text labels) loads as before, in the stored
+#: dtype. A META's model file carries the same word in its own format (core/member_meta_archive.mojo, version 3).
+comptime ARCHIVE_LABELS_DTYPE = "classes_dtype"
+
+
 #: lane w31-bc (native check parity_b_cholesky test_round_trip, box job cpc1-0098): the member a model file of a state
 #: made with numeric_mode None (not given) holds (`<i8` [1]). Every file's `numeric_mode` member is the mode the state
 #: RAN in, and the load gives it back as the loaded state's numeric_mode (`archive_load_state`, so that
@@ -813,12 +831,20 @@ def archive_load_mode_none(mut load: ArchiveLoad, members: List[NativeArchiveDec
 def archive_mark_class_codes(record: MemberSchemaRecord, mut members: List[NativeArchiveMember]) raises:
     """The class table's marks, the one step every save takes after its format's members (`archive_model_save`): a
     classifier fitted on class codes (its record holds no labels) whose file holds a class table (`classes`) gets
-    `ARCHIVE_CLASS_CODES`; a fit on text labels given as objects gets `ARCHIVE_TEXT_OBJECTS`; each put at its name's
-    place (`archive_add_named`, the members in name order). Once per save: one length test and one AND for a fit on
-    labels, one mask test for every other state, a scan of the file's member names (a few tens) for a codes fit."""
+    `ARCHIVE_CLASS_CODES`; a fit on text labels given as objects gets `ARCHIVE_TEXT_OBJECTS`; a fit on numeric labels
+    gets `ARCHIVE_LABELS_DTYPE` (the dtype its labels had); each put at its name's place (`archive_add_named`, the
+    members in name order). Once per save: one length test and one AND for a fit on labels, one mask test for every
+    other state, a scan of the file's member names (a few tens) for a codes fit."""
     if len(record.labels) > 0:
-        if record.y_dtype >= 0 and (record.y_dtype & MEMBER_TEXT_OBJECTS) != 0 and record.labels[0].is_text():
-            archive_add_named(members, archive_i64_vector(String(ARCHIVE_TEXT_OBJECTS), List[Int](length=1, fill=1)))
+        if record.y_dtype < 0:
+            return
+        if record.labels[0].is_text():
+            if (record.y_dtype & MEMBER_TEXT_OBJECTS) != 0:
+                archive_add_named(members, archive_i64_vector(String(ARCHIVE_TEXT_OBJECTS),
+                                                              List[Int](length=1, fill=1)))
+            return
+        archive_add_named(members, archive_i64_vector(String(ARCHIVE_LABELS_DTYPE),
+                                                      List[Int](length=1, fill=record.y_dtype & 255)))
         return
     if (record.mask & MEMBER_CAN_CLASSIFIER) == 0:
         return
@@ -840,7 +866,27 @@ def archive_load_class_codes(mut load: ArchiveLoad, members: List[NativeArchiveD
     `host_forest_from_file`). Once per load: one scan of the member names, a few words for a marked file.
 
     Lane w22-core: a file marked `ARCHIVE_TEXT_OBJECTS` must hold text classes (refused in words otherwise); the load
-    then keeps the objects form (`load.text_objects`, set on the record by `archive_load_state`)."""
+    then keeps the objects form (`load.text_objects`, set on the record by `archive_load_state`).
+
+    A file marked `ARCHIVE_LABELS_DTYPE` holds one int64 word, the dtype of the fit's numeric labels: refused in words
+    unless it is a label dtype (int32, int64, float32, float64 or one `member_keeps_label_dtype` names) beside a
+    numeric class table; kept in `load.y_dtype` (set on the record by `archive_load_state`). Without the mark, -1 (the
+    stored dtype answers, as before). One name scan per load, a few words for a marked file."""
+    var dtype_at = native_archive_field_index(members, String(ARCHIVE_LABELS_DTYPE))
+    if dtype_at >= 0 and load.labels_count > 0:
+        ref mark = members[dtype_at]
+        if mark.layout.kind != 0 or mark.layout.dtype != "<i8" or mark.layout.count != 1:
+            raise Error("ValueError: mojolearn: the model bytes of a " + saved + " hold a malformed label dtype mark "
+                + "('" + String(ARCHIVE_LABELS_DTYPE) + "'): one int64 word is expected")
+        var word = archive_i64(mark, 0)
+        if load.labels_dtype != MEMBER_I64 and load.labels_dtype != MEMBER_F64:
+            raise Error("ValueError: mojolearn: the model bytes of a " + saved + " mark their classes with a numeric "
+                + "label dtype ('" + String(ARCHIVE_LABELS_DTYPE) + "'), but the saved class table is not numeric")
+        if not (word == MEMBER_I32 or word == MEMBER_I64 or word == MEMBER_F32 or word == MEMBER_F64
+                or member_keeps_label_dtype(word)):
+            raise Error("ValueError: mojolearn: the model bytes of a " + saved + " mark their classes with label "
+                + "dtype word " + String(word) + " ('" + String(ARCHIVE_LABELS_DTYPE) + "'), which is no label dtype")
+        load.y_dtype = word
     if native_archive_field_index(members, String(ARCHIVE_TEXT_OBJECTS)) >= 0:
         if load.labels_dtype != MEMBER_LABELS_TEXT:
             raise Error("ValueError: mojolearn: the model bytes of a " + saved + " mark their classes as text given "
