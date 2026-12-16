@@ -292,7 +292,7 @@ def gp_validate_alpha(alpha: Float32) raises:
     """
     if alpha != alpha:
         raise Error(
-            "gpr_fit_host: alpha is NaN; refused by name (DEVIATION 1768)"
+            "gpr_fit_host: alpha is NaN; it must be a finite non-negative number"
         )
     if alpha < Float32(0.0):
         raise Error(
@@ -361,9 +361,7 @@ def gp_validate_data(
                 + String(i // cols)
                 + ", feature "
                 + String(i % cols)
-                + "; refused by name before any launch, because a NaN"
-                " carries the VENDOR's payload and every stage here is a"
-                " certified card stage (IDENTITY_PATHS row 39)"
+                + "; every value must be finite"
             )
         if v > Float32(3.4028234663852886e38) or v < Float32(
             -3.4028234663852886e38
@@ -377,8 +375,7 @@ def gp_validate_data(
                 + String(i % cols)
                 + " (bits 0x"
                 + gp_hex32_bits(v)
-                + "); refused by name. An infinite coordinate reaches exp"
-                " and returns a zero or a NaN rather than an error"
+                + "); every value must be finite"
             )
 
 
@@ -390,13 +387,8 @@ def gp_validate_targets(y: List[Float32], n_train: Int) raises:
             + String(len(y))
             + " values for "
             + String(n_train)
-            + " training rows. **MULTI-OUTPUT IS NOT IMPLEMENTED**"
-            " (gaussian_process/NOT_IMPLEMENTED.tsv, DEVIATION 1763):"
-            " scikit-learn's fit accepts y of shape (n_samples, n_targets)"
-            " and sums the per-target log marginal likelihoods"
-            " (_gpr.py:613-617), which needs a multi-column cho_solve and"
-            " a per-target dot. Refused by name rather than silently"
-            " reading the first column"
+            + " training rows; y must hold one target value per training"
+            " row (a y of several target columns is not supported)"
         )
     for i in range(len(y)):
         var v = y[i]
@@ -404,7 +396,7 @@ def gp_validate_targets(y: List[Float32], n_train: Int) raises:
             raise Error(
                 "gpr_fit_host: y contains NaN at index "
                 + String(i)
-                + "; refused by name (DEVIATION 1768)"
+                + "; every target must be finite"
             )
         if v > Float32(3.4028234663852886e38) or v < Float32(
             -3.4028234663852886e38
@@ -412,7 +404,7 @@ def gp_validate_targets(y: List[Float32], n_train: Int) raises:
             raise Error(
                 "gpr_fit_host: y contains infinity at index "
                 + String(i)
-                + "; refused by name (DEVIATION 1768)"
+                + "; every target must be finite"
             )
 
 
@@ -425,53 +417,24 @@ def gp_validate_optimizer(
         raise Error(
             "gpr_fit_host: refusing optimizer='"
             + optimizer
-            + "'. Hyperparameter optimization is NOT IMPLEMENTED and"
-            " '"
+            + "'; this fit takes the kernel as given, and '"
             + GP_OPTIMIZER_NONE
-            + "' is the only accepted value; it is this lane's spelling"
-            " of scikit-learn's optimizer=None (_gpr.py:299).\n"
-            "  The reason is that an optimizer's ITERATION COUNT is data"
-            " dependent, so the convergence test is part of the"
-            " arithmetic. Two vendors that agree bit for bit on every"
-            " L-BFGS step still return two different models if one takes"
-            " 41 steps and the other 42, and nothing about per-step"
-            " agreement prevents that. Making it identical means pinning"
-            " the line search, the gradient's own fold, the scaling of"
-            " theta and the tolerance comparison, and it means a gate"
-            " that can tell a converged run from a lucky one. None of"
-            " that is written.\n"
-            "  To close this refusal, implement the kernel gradients"
-            " (scikit-learn kernels.py's eval_gradient arms) and a"
-            " convergence test that is itself bit-identical, and gate"
-            " both. To work around it today, choose the hyperparameters"
-            " outside this library, evaluate"
-            " gpr_log_marginal_likelihood on each candidate, and pick"
-            " the best -- every one of those evaluations IS identical."
-            " DEVIATION 1761"
+            + "' (scikit-learn's optimizer=None) is the only value it"
+            " accepts. To compare hyperparameters, evaluate"
+            " log_marginal_likelihood at each candidate theta"
         )
     if n_restarts_optimizer != 0:
         raise Error(
             "gpr_fit_host: refusing n_restarts_optimizer="
             + String(n_restarts_optimizer)
-            + ". There is no optimizer to restart (DEVIATION 1761), and"
-            " scikit-learn's restarts additionally draw from a random"
-            " number generator (_gpr.py:329-341), which would put an RNG"
-            " stream inside a reproducibility claim"
+            + "; this fit runs no optimizer, so there is nothing to"
+            " restart"
         )
     if normalize_y:
         raise Error(
-            "gpr_fit_host: refusing normalize_y=True. **NOT IMPLEMENTED**"
-            " (DEVIATION 1764). scikit-learn centers and scales y by its"
-            " training mean and standard deviation (_gpr.py:275-285) and"
-            " undoes it in predict (_gpr.py:81, :100, :125). The scaling"
-            " is a MEAN and a STANDARD DEVIATION over the training"
-            " targets -- two folds over n values, and a fold is exactly"
-            " what IDENTITY_PATHS row 21 is about -- so implementing it means"
-            " pinning two more summation orders and a division, and every"
-            " predicted value passes through both. It is a real feature"
-            " and it belongs in a later rung. Refused by name rather than"
-            " silently ignored, because silently ignoring it returns"
-            " numbers on the wrong scale"
+            "gpr_fit_host: refusing normalize_y=True; this fit does not"
+            " center and scale y. Normalize y before fit and undo it on"
+            " the predictions"
         )
 
 
@@ -1202,17 +1165,12 @@ def gpr_log_marginal_likelihood(model: GPRegressor) raises -> Float32:
             + String(model.info)
             + "), so the leading minor of order "
             + String(model.info)
-            + " of K + alpha I was not positive definite and there is no"
-            " marginal likelihood to report. For a Gaussian process that"
-            " is a RESULT and not a bug: this kernel and this ridge do"
-            " not describe these points. The usual causes are duplicate"
-            " or near-duplicate training rows (see"
-            " check_duplicate_inputs_need_the_ridge), a length scale far"
-            " larger than the spread of the data, and alpha = 0."
-            " scikit-learn's optimizer answers -inf here (_gpr.py:593)"
-            " because it is comparing candidates; there is no optimizer"
-            " in this lane (DEVIATION 1761), so this refuses instead."
-            " DEVIATION 1634"
+            + " of K + alpha I is not positive definite, so there is no"
+            " log marginal likelihood to report. This kernel and alpha do"
+            " not describe these points; the usual causes are duplicate"
+            " or near-duplicate training rows, a length scale far larger"
+            " than the spread of the data, and alpha = 0. Raise alpha or"
+            " change the kernel and fit again"
         )
     return model.lml
 
@@ -1284,10 +1242,9 @@ def gpr_predict_host(
             "gpr_predict_host: refusing to predict from a FAILED fit"
             " (info="
             + String(model.info)
-            + "). The factor's columns from "
-            + String(model.info - 1)
-            + " onward are unfinished, and solving against them returns"
-            " infinities that look like numbers. DEVIATION 1634"
+            + "): K + alpha I was not positive definite, so the fit has"
+            " no factor to predict with. Raise alpha or change the kernel"
+            " and fit again"
         )
     if n_star <= 0:
         raise Error(
@@ -1453,38 +1410,9 @@ def gpr_predict_host(
     )
 
 
-# ===========================================================================
-# WHAT THIS LANE REFUSES, AS ENTRY POINTS RATHER THAN AS ABSENCES
-#
-# CONTRIBUTING.md (Evidence must be able to fail)'s other failure mode is an unimplemented thing that is
-# INVISIBLE. A caller reaching for classification or for posterior sampling
-# should meet a named refusal that says where the work went, not a missing
-# symbol and a guess.
-# ===========================================================================
-
-
-def gpr_classify_host(
-    x: List[Float32],
-    n_train: Int,
-    n_features: Int,
-    y: List[Int32],
-    kernel: GPKernelSpec,
-) raises -> List[Int32]:
-    """The regressor's classification door. It still raises, and names
-    where classification lives: `gaussian_process/classifier.mojo::
-    gpc_fit_binary_host` and `gpc_predict_binary_host`, exposed as
-    `mojolearn.GaussianProcessClassifier`. DEVIATION 1766's refusal is
-    closed by DEVIATION 2830 (the Newton loop's stop test reads an identical
-    float32 likelihood, so its iteration count is the same on every column).
-    """
-    raise Error(
-        "gpr_classify_host: the REGRESSOR does not classify. Gaussian process"
-        " classification is a Laplace approximation (scikit-learn _gpc.py"
-        " _posterior_mode), not a wrapper over this fit: it is"
-        " gaussian_process/classifier.mojo (gpc_fit_binary_host,"
-        " gpc_predict_binary_host), mojolearn.GaussianProcessClassifier in"
-        " Python. DEVIATION 1766 is closed by DEVIATION 2830"
-    )
+# gpr_classify_host (a refusing classification entry of the regressor, called by no product path; only
+# checks/gp_check.mojo's refusal case reached it) was deleted 2026-12-16 with that case: classification is
+# GaussianProcessClassifier (gaussian_process/classifier.mojo).
 
 
 @fieldwise_init
@@ -1530,8 +1458,10 @@ def gpr_predict_cov_host(
     symmetric. Not clamped (theirs is not either)."""
     if model.info != 0:
         raise Error(
-            "gpr_predict_cov_host: refusing to predict from a FAILED fit"
-            " (info=" + String(model.info) + "). DEVIATION 1634"
+            "gpr_predict_cov_host: refusing to predict from a failed fit"
+            " (info=" + String(model.info) + "): K + alpha I was not"
+            " positive definite. Raise alpha or change the kernel and fit"
+            " again"
         )
     if n_star <= 0:
         raise Error("gpr_predict_cov_host: n_star must be positive, got " + String(n_star))

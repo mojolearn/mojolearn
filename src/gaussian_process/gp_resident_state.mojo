@@ -117,13 +117,12 @@ def gpr_predict_resident_device(
     query and discarding the outputs."""
     if info != 0:
         raise Error(
-            "gpr_predict_host: refusing to predict from a FAILED fit"
+            "gpr_predict_host: refusing to predict from a failed fit"
             " (info="
             + String(info)
-            + "). The factor's columns from "
-            + String(info - 1)
-            + " onward are unfinished, and solving against them returns"
-            " infinities that look like numbers. DEVIATION 1634"
+            + "): K + alpha I was not positive definite, so the fit has"
+            " no factor to predict with. Raise alpha or change the kernel"
+            " and fit again"
         )
     if n_star <= 0:
         raise Error("gpr_predict_host: n_star must be positive, got " + String(n_star))

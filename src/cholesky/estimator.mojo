@@ -434,16 +434,13 @@ def cholesky_solve_host(
     """
     if factor.info != 0:
         raise Error(
-            "cholesky_solve_host: refusing to solve against a FAILED"
+            "cholesky_solve_host: refusing to solve against a failed"
             " factorization (info="
             + String(factor.info)
             + "). The leading minor of order "
             + String(factor.info)
-            + " was not positive definite, so columns "
-            + String(factor.info - 1)
-            + " onward of the factor are unfinished and solving against"
-            " them returns infinities that look like numbers. Add a ridge"
-            " (DEVIATION 1637) or fix the matrix. DEVIATION 1634"
+            + " was not positive definite, so the factor is unfinished."
+            " Add a ridge (jitter) or fix the matrix"
         )
     var n = factor.n
     if nrhs <= 0:
@@ -468,7 +465,7 @@ def cholesky_solve_host(
                 "cholesky_solve_host: the right-hand side contains NaN at"
                 " flat index "
                 + String(i)
-                + "; refused by name (DEVIATION 1638)"
+                + "; every value must be finite"
             )
 
     var ctx = _binding_ctx()
@@ -497,7 +494,7 @@ def cholesky_logdet_host(factor: CholeskyFactor) raises -> Float32:
         raise Error(
             "cholesky_logdet_host: the factorization failed (info="
             + String(factor.info)
-            + "), so there is no determinant to report. DEVIATION 1634"
+            + "), so there is no determinant to report"
         )
     return factor.logdet
 

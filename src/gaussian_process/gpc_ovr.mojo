@@ -236,7 +236,7 @@ def _gpc_check_finite(
             + String(bad // cols)
             + ", feature "
             + String(bad % cols)
-            + "; refused by name before any model launch (DEVIATION 1768)"
+            + "; every value must be finite"
         )
 
 

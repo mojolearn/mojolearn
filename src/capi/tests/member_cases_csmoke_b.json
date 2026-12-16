@@ -899,11 +899,11 @@
         "refusal": {"text": "TypeError: mojolearn GaussianProcessRegressor: n_samples must be an int"}},
        {"method": "sample_y", "values": [{"key": "random_state", "kind": "int", "integer": -1}],
         "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
-        "refusal": {"text": "mojolearn GaussianProcessRegressor: sample_y needs random_state to be an int in [0, 2**64), got -1; it is the key of every draw (DEVIATION 2793)"}},
+        "refusal": {"text": "mojolearn GaussianProcessRegressor: sample_y needs random_state to be an int in [0, 2**64), got -1; it seeds every draw"}},
        {"attribute": "log_marginal_likelihood_value_", "as": "$stored"},
        {"method": "log_marginal_likelihood", "expect": [{"of": "log_likelihood", "same_as": "$stored.log_marginal_likelihood_value_"}]},
        {"method": "log_marginal_likelihood", "values": [{"key": "eval_gradient", "kind": "bool", "integer": 1}],
-        "refusal": {"text": "mojolearn GaussianProcessRegressor: eval_gradient=True needs a theta, scikit-learn's rule (_gpr.py:582)"}},
+        "refusal": {"text": "mojolearn GaussianProcessRegressor: eval_gradient=True needs a theta (the gradient is taken at the theta you pass), as in scikit-learn"}},
        {"method": "log_marginal_likelihood", "values": [{"key": "theta", "kind": "numbers", "tuple": [0.0]}],
         "refusal": {"text": "mojolearn GaussianProcessRegressor: theta has 1 entries, kernel_ has 0 free hyperparameters"}},
        {"method": "log_marginal_likelihood", "values": [{"key": "theta", "kind": "str", "text": "abc"}],
@@ -921,7 +921,7 @@
        {"attribute": "log_marginal_likelihood_value_", "as": "$stored"},
        {"method": "log_marginal_likelihood", "expect": [{"of": "log_likelihood", "same_as": "$stored.log_marginal_likelihood_value_"}]},
        {"method": "log_marginal_likelihood", "values": [{"key": "theta", "kind": "numbers", "tuple": [0.0]}],
-        "refusal": {"text": "NotImplementedError: mojolearn GaussianProcessClassifier: log_marginal_likelihood(theta) at other hyperparameters is refused; it serves the optimizer, which is refused (DEVIATION 1761)"}},
+        "refusal": {"text": "NotImplementedError: mojolearn GaussianProcessClassifier: log_marginal_likelihood(theta) at other hyperparameters is refused; it serves the optimizer, and only optimizer=None runs"}},
        {"attribute": "y_train_", "expect": [{"values": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]}
      ]},
 

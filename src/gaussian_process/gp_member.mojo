@@ -962,20 +962,20 @@ def _lml_call(slot: _Slot, call: _Call) raises:
     slot[].call_grad = List[Float64]()
     if not theta_given:
         if eval_given and eval_value != 0.0:  # Python's bool(eval_gradient) (NaN is truthy)
-            raise Error(String(_GPR_PUBLIC) + ": eval_gradient=True needs a theta, scikit-learn's rule (_gpr.py:582)")
+            raise Error(String(_GPR_PUBLIC) + ": eval_gradient=True needs a theta (the gradient is taken at the theta "
+                        + "you pass), as in scikit-learn")
         if slot[].info != 0:
-            raise Error("RuntimeError: " + String(_GPR_PUBLIC) + ": the factorization "
-                        + "failed (info=" + String(slot[].info) + "), so the leading minor of order "
-                        + String(slot[].info) + " of K + alpha*I was not positive definite and "
-                        + "there is no marginal likelihood to report. For a Gaussian "
-                        + "process that is a RESULT and not a bug: this kernel and "
-                        + "this ridge do not describe these points. The usual causes "
-                        + "are duplicate or near-duplicate training rows, a length "
-                        + "scale far larger than the spread of the data, and alpha=0. "
-                        + "sklearn's optimizer answers -inf here (_gpr.py:593) "
-                        + "because it is comparing candidates; there is no optimizer "
-                        + "in this lane (DEVIATION 1761), so this refuses instead. "
-                        + "DEVIATION 1634")
+            # (2026-12-16) the text named internal record numbers and an agent task; it now tells the user the cause
+            # and the remedy. The behaviour is unchanged: no theta, a failed fit: refused; a theta: -inf (`_lml_at`).
+            raise Error("RuntimeError: " + String(_GPR_PUBLIC) + ": the fit's factorization "
+                        + "failed (info=" + String(slot[].info) + "): the leading minor of order "
+                        + String(slot[].info) + " of K + alpha*I is not positive definite, so "
+                        + "there is no log marginal likelihood to report. This kernel and alpha "
+                        + "do not describe these points; the usual causes are duplicate or "
+                        + "near-duplicate training rows, a length scale far larger than the "
+                        + "spread of the data, and alpha=0. Raise alpha or change the kernel "
+                        + "and fit again. log_marginal_likelihood(theta) with a theta answers "
+                        + "-inf where the factorization fails, as scikit-learn does.")
         slot[].call_lml[0] = slot[].lml
         return
     if not eval_given or not (eval_value == 0.0 or eval_value == 1.0):

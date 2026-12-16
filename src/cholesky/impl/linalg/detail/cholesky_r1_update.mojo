@@ -419,10 +419,8 @@ def cholesky_rank1_update(
                 + " is not positive (A_22 - L_12.L_12 has bits 0x"
                 + chol_hex32_bits(v)
                 + "), so the extended matrix is not positive definite."
-                " Their ASSERT at cholesky_r1_update.cuh:117 aborts here;"
-                " this raises. Pass eps >= 0 to clamp instead, and read"
-                " DEVIATION 1633 first -- under NUMERIC_IDENTICAL the only"
-                " clamp value the profile "
+                " Pass eps >= 0 to clamp the new diagonal instead; in"
+                " identical mode the only clamp value the profile "
                 + CHOL_PROFILE
                 + " accepts is the pinned ridge."
             )
@@ -450,16 +448,12 @@ def _validate_eps(eps: Float32) raises:
         var pinned = chol_jitter_pinned()
         if eps != pinned:
             raise Error(
-                "cholesky_rank1_update: NUMERIC_IDENTICAL refuses the"
-                " unpinned eps 0x"
+                "cholesky_rank1_update: identical mode refuses eps 0x"
                 + chol_hex32_bits(eps)
-                + ". A non-negative eps REPLACES a refused pivot with a"
-                " chosen constant, so it changes the factor by a number the"
-                " caller picked and nobody recorded -- DEVIATION 1637's"
-                " question about the jitter, wearing RAFT's name for it."
-                " The accepted values under IDENTICAL are any negative eps"
-                " (their default: do not clamp, refuse instead) and exactly"
-                " 0x"
+                + ". A non-negative eps replaces a failed pivot with a"
+                " chosen constant, which changes the factor. In identical"
+                " mode eps is either negative (do not clamp: a failed pivot"
+                " raises) or exactly 0x"
                 + chol_hex32_bits(pinned)
-                + ". DEVIATION 1633."
+                + ", the pinned ridge."
             )

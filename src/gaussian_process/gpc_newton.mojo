@@ -303,7 +303,7 @@ def gpc_newton_host_loop(
                 "cholesky_solve_host: the right-hand side contains NaN at"
                 " flat index "
                 + String(nan_at)
-                + "; refused by name (DEVIATION 1638)"
+                + "; every value must be finite"
             )
         var lml = scratch.hlml.unsafe_ptr().unsafe_load(0)
         n_iter = it + 1

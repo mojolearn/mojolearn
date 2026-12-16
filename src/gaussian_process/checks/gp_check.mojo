@@ -62,7 +62,6 @@ from core.identity_trace import IdentityTrace, read_trace_lines
 from gaussian_process.estimator import (
     gp_log_marginal_likelihood_value,
     gp_profile_alpha,
-    gpr_classify_host,
     gpr_fit_host,
     gpr_log_marginal_likelihood,
     gpr_predict_host,
@@ -576,22 +575,8 @@ def check_gp_refusals() raises:
     _ = gp_kernel_matern(iso, Float32(1.5))
     _ = gp_kernel_matern(iso, Float32(2.5))
 
-    # 2. Classification.
-    var refused_clf = False
-    try:
-        var yc = List[Int32]()
-        yc.append(Int32(0))
-        yc.append(Int32(1))
-        var xc: List[Float32] = [Float32(0.0), Float32(1.0)]
-        _ = gpr_classify_host(xc, 2, 1, yc, gp_kernel_rbf(iso))
-    except:
-        refused_clf = True
-    if not refused_clf:
-        raise Error(
-            "check_gp_refusals FAILED: gpr_classify_host returned instead"
-            " of refusing. DEVIATION 1766"
-        )
-    n_refused += 1
+    # 2. (deleted 2026-12-16 with gpr_classify_host, a refusing entry no product path called; classification is
+    #    GaussianProcessClassifier, gaussian_process/classifier.mojo.)
 
     # 3. Unsupported kernels, by name, and the four supported names beside
     #    them.
