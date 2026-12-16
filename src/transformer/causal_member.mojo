@@ -496,7 +496,7 @@ struct LmCall(Movable):
 
     def put_int(self, k: Int, value: Int) raises:
         """A C55 "int" output: one int64 into dst `k` (NULL: not written)."""
-        if k >= self.dst_count or self.dsts == 0:
+        if k < 0 or k >= self.dst_count or self.dsts == 0:  # (k < 0 would read the word before the dst block)
             return
         var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=self.dsts + k * size_of[Int]())[]
         if at != 0:

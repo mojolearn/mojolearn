@@ -548,7 +548,9 @@ def owned_method(kind: Int, id: Int, query: Int, a: SessionArgs, arrays: Session
                 written = partition_save_native[HostExec, OPS_HOST](id, path)
             else:
                 written = partition_save_native[DeviceExec, OPS_DEVICE](id, path)
-        sink.put_int(-1, "bytes", written)
+        # output 0, the method's one "int" output (core/schema/nn_session.json save: "bytes"): into the caller's dst 0
+        # when given (the Mojo, C++, Rust and Go adapters return words[0]; with -1 they returned 0), else a RESULT field
+        sink.put_int(0, "bytes", written)
     elif query == OWNED_Q_CLOSE:
         owned_close(kind, id)
     elif query == OWNED_Q_PROFILE and not distributed_kind:
@@ -561,7 +563,7 @@ def owned_method(kind: Int, id: Int, query: Int, a: SessionArgs, arrays: Session
             rounds = distributed_leave_native[HostExec, OPS_HOST](id)
         else:
             rounds = distributed_leave_native[DeviceExec, OPS_DEVICE](id)
-        sink.put_int(-1, "rounds", rounds)
+        sink.put_int(0, "rounds", rounds)  # output 0, the one "int" output (leave: "rounds"): dst 0 when given
     else:
         raise Error("NotImplementedError: mojolearn core: " + owned_class_name(kind) + " has no method of query "
                     + String(query))

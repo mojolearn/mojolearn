@@ -487,10 +487,11 @@ def check_assigned_fitted_arrays_are_the_models() raises:
 
 def _answers_of_replacement(h: Int, k: Int, query: List[Float32]) raises -> List[Float64]:
     """The old test's queries: transform (and, but for the projection, inverse_transform of it) of the query rows;
-    ALS's recommend(userid 1, N 5) and similar_items(itemid 2, N 5)."""
+    ALS's recommend(userid 1, user_items None, N 5) and similar_items(itemid 2, N 5)."""
     if k == 3:
         var rec = Kw()
         rec.put_int(String("userid"), 1)
+        rec.put_none(String("user_items"))  # (required, as implicit's; the old test's recommend(1, None, N=5))
         rec.put_int(String("N"), 5)
         var ranked = _all_values(pb_call_kw(h, String("recommend"), List[Float32](), 0, 0, rec))
         var sim = Kw()

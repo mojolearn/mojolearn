@@ -137,8 +137,8 @@
     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "I32", "shape": [24], "fill": {"rule": "tile", "values": [0, 1]}}]},
     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}], "expect": [{"of": "*", "same_as": "$a.*"}]}
    ]},
-  {"name": "py_roundtrip_gaussian_process_regressor", "fixture": "test_boundary_pickle_clone.py over _boundary_models.py row GaussianProcessRegressor() (alpha=1e-10, the default, given so that set_params has a value to set), predict",
-   "estimator": "GaussianProcessRegressor", "construct": [{"param": "alpha", "kind": "float", "value": 1e-10}],
+  {"name": "py_roundtrip_gaussian_process_regressor", "fixture": "test_boundary_pickle_clone.py over _boundary_models.py row GaussianProcessRegressor() (alpha given so that set_params has a value to set: 2^-20 = 9.5367431640625e-07, Mojolearn's default and one of the two values identical mode pins; scikit-learn's 1e-10 is refused there, DEVIATION 1752), predict",
+   "estimator": "GaussianProcessRegressor", "construct": [{"param": "alpha", "kind": "float", "value": 9.5367431640625e-07}],
    "calls": [
     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [24], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 5}}]},
     {"method": "predict", "as": "$a", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}]},
@@ -152,7 +152,7 @@
     {"method": "fit", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [24], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 5}}]},
     {"method": "predict", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}], "expect": [{"of": "*", "same_as": "$a.*"}]},
     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}], "expect": [{"of": "*", "same_as": "$a.*"}]},
-    {"set_params": [{"key": "alpha", "kind": "float", "number": 1e-10}]},
+    {"set_params": [{"key": "alpha", "kind": "float", "number": 9.5367431640625e-07}]},
     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [24], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 5}}]},
     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}], "expect": [{"of": "*", "same_as": "$a.*"}]}
    ]},
