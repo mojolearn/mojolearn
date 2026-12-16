@@ -1215,6 +1215,203 @@ def test_a_registered_frameworks_answer_and_the_first_array_decide_the_answers_l
     assert "torch" in rt._HOST_FORM_SAME_LIBRARY and "cupy" not in rt._HOST_FORM_SAME_LIBRARY
 
 
+# ---- DLPACK IN (old test_device_arrays.py): an admitted library's own export is described by the library
+# (mojolearn_dlpack_describe: the stand-in copies the tensor's own fields into the descriptor's words, as the core
+# does), then sent as any array; what the core reads and refuses is the native check
+# src/checks/native_tests/interchange_check.mojo
+
+class _OnDevice:
+    """A framework's array: its DLPack export is `capsule()` (NumPy's own, or a made tensor), its device
+    `(kind, ordinal)`. `asked` counts the calls of its `__dlpack_device__`."""
+    asked = 0
+
+    def __init__(self, arr, kind=1, ordinal=0, capsule=None):
+        self.arr, self.kind, self.ordinal, self.capsule = arr, kind, ordinal, capsule
+
+    def __dlpack_device__(self):
+        type(self).asked += 1
+        return (self.kind, self.ordinal)
+
+    def __dlpack__(self, stream=None, max_version=None):
+        return self.capsule() if self.capsule is not None else self.arr.__dlpack__()
+
+
+@pytest.fixture
+def registered():
+    """`_OnDevice` registered as the own array class of a framework named "standin" (the registry a framework adapter
+    fills: `_runtime._DEVICE_CLASSES`), with a from_dlpack that tags its answer; removed after the test."""
+    rt._DEVICE_CLASSES[_OnDevice] = "standin"
+    rt._FROM_DLPACK["standin"] = lambda a: ("standin", a)
+    try:
+        yield
+    finally:
+        rt._DEVICE_CLASSES.pop(_OnDevice, None)
+        rt._FROM_DLPACK.pop("standin", None)
+
+
+class _DLTensor(ctypes.Structure):
+    _fields_ = [("data", ctypes.c_void_p), ("device_type", ctypes.c_int32), ("device_id", ctypes.c_int32),
+                ("ndim", ctypes.c_int32), ("code", ctypes.c_uint8), ("bits", ctypes.c_uint8),
+                ("lanes", ctypes.c_uint16), ("shape", ctypes.c_void_p), ("strides", ctypes.c_void_p),
+                ("byte_offset", ctypes.c_uint64)]
+
+
+class _Managed(ctypes.Structure):
+    _fields_ = [("tensor", _DLTensor), ("manager_ctx", ctypes.c_void_p), ("deleter", ctypes.c_void_p)]
+
+
+class _Versioned(ctypes.Structure):
+    _fields_ = [("major", ctypes.c_uint32), ("minor", ctypes.c_uint32), ("manager_ctx", ctypes.c_void_p),
+                ("deleter", ctypes.c_void_p), ("flags", ctypes.c_uint64), ("tensor", _DLTensor)]
+
+
+def _tensor(arr, device_type, device_id=0, code=2, bits=32):
+    """A DLManagedTensor over `arr`'s memory said to live on `device_type` (no deleter), and what keeps it alive."""
+    shape = (ctypes.c_int64 * arr.ndim)(*arr.shape)
+    m = _Managed(_DLTensor(arr.__array_interface__["data"][0], device_type, device_id, arr.ndim, code, bits, 1,
+                           ctypes.addressof(shape), None, 0), None, None)
+    return m, (shape, arr)
+
+
+def _describe(address, flags=0):
+    desc = (ctypes.c_int64 * 22)()
+    info = (ctypes.c_int64 * 4)()
+    rc = rt._dlpack_describe_c(address, flags, desc, info)
+    return rc, desc, info
+
+
+def _device_capsule(m):
+    return lambda: rt._CAPSULE_NEW(ctypes.addressof(m), b"dltensor", None)  # (no destructor: `m` is the test's)
+
+
+def test_a_registered_host_tensor_is_its_own_memory_described_by_the_library(registered):
+    a = np.arange(12, dtype=np.float32).reshape(3, 4)
+    found = rt._array_in(_OnDevice(a), "X")
+    d = rt._descriptor(found)
+    assert found.dtype == rt.LAYOUT_STRIDED and not found.copied
+    assert d.data == a.__array_interface__["data"][0]  # by pointer: no copy
+    assert (d.dtype, d.rank, tuple(d.extents[:2]), tuple(d.strides[:2])) == (0, 2, (3, 4), (16, 4))
+    assert not rt._writable(found.keep[1])  # (old: written in place only where its library lets it be)
+    est = ml.Ridge().fit(_OnDevice(a), np.ones(3, np.float32))
+    assert line(last_call(), "array X").startswith("array X dtype=F32 layout=strided rank=2 shape=3x4 strides=16,4")
+    est.close()
+
+
+def test_the_device_words_and_the_refusals_of_the_description():
+    a = np.arange(12, dtype=np.float32).reshape(3, 4)
+    m, keep = _tensor(a, 2, device_id=1)
+    rc, d, info = _describe(ctypes.addressof(m))
+    assert rc == 0
+    assert d[0] == a.__array_interface__["data"][0]
+    assert (d[1], d[2], d[3], d[4], d[5]) == (0, 2, 2, 1, 0)  # float32, rank 2, CUDA, ordinal 1, stream 0
+    assert (d[6], d[7], d[14], d[15]) == (3, 4, 16, 4)  # extents, byte strides (NULL strides: C order)
+    assert info[0] == rt.LAYOUT_DEVICE | 0 and info[1] == 1 and info[2] == 2
+    m, keep = _tensor(a, 10)
+    assert _describe(ctypes.addressof(m))[1][3] == 3  # kDLROCM -> MOJOLEARN_VENDOR_HIP
+    for device_type, words in ((8, "Metal"), (9, "device type 9")):
+        m, keep = _tensor(np.zeros(4, dtype=np.float32), device_type)
+        rc, _d, _info = _describe(ctypes.addressof(m))
+        assert rc != 0 and words in rt._text_of_error("describe", rc).text
+    z = np.zeros(4, dtype=np.float64)
+    m, keep = _tensor(z, 1, code=2, bits=64)
+    v = _Versioned(2, 0, None, None, 0, m.tensor)
+    rc, _d, _info = _describe(ctypes.addressof(v), rt._DLPACK_VERSIONED)
+    assert rc != 0 and "version 2.0" in rt._text_of_error("describe", rc).text
+    v = _Versioned(1, 0, None, None, 1, m.tensor)  # DLPACK_FLAG_BITMASK_READ_ONLY
+    rc, d, info = _describe(ctypes.addressof(v), rt._DLPACK_VERSIONED)
+    assert rc == 0 and info[0] == rt.LAYOUT_STRIDED and info[1] == 0 and d[1] == 1
+
+
+def test_a_device_array_goes_marked_in_a_block_and_to_an_estimator(registered):
+    a = np.ones((2, 2), dtype=np.float32)
+    m, keep = _tensor(a, 2)
+    lent = rt._device_array(_OnDevice(a, kind=2, capsule=_device_capsule(m)))
+    assert lent is not None and lent.desc[3] == 2
+    spec = ("tensors", 0, ("F32",), False, True)
+    n, keys, addrs, ranks, shapes, dtypes, held = rt._block_arrays((spec,), ((lent,),))
+    assert n == 1 and keys is None
+    assert dtypes[0] == 0 | rt._W["LAYOUT_DEVICE"] and ranks[0] == 2
+    assert ctypes.cast(addrs, ctypes.POINTER(ctypes.c_void_p))[0] == ctypes.addressof(lent.desc)
+    with pytest.raises(TypeError, match="a device array of standin cannot be run here"):
+        rt._torch_run(None, lambda block: None, (_OnDevice(a[0], kind=2, capsule=_device_capsule(m)),))
+    # an estimator is given the device words as they are (a framework with no host form), which the core refuses in
+    # its words (interchange_check.mojo; the stand-in records them)
+    b = np.ones((4, 3), dtype=np.float32)
+    mb, keep_b = _tensor(b, 2)
+    est = ml.Ridge().fit(_OnDevice(b, kind=2, capsule=_device_capsule(mb)), np.ones(4, dtype=np.float32))
+    assert line(last_call(), "array X") == "array X layout=device dtype=F32"
+    est.close()
+
+
+def test_a_device_array_of_a_library_with_a_host_form_is_served_through_its_copy(registered):
+    a = np.arange(12, dtype=np.float32).reshape(4, 3) / np.float32(4)
+    y = np.array([1.0, 0.0, 2.0, 3.0], dtype=np.float32)
+    m, keep = _tensor(a, 2)
+    copies = []
+    rt._HOST_FORMS["standin"] = lambda obj: copies.append(obj) or obj.arr.copy()
+    try:
+        x = _OnDevice(a, kind=2, capsule=_device_capsule(m))
+        found = rt._array_in(x, "X")
+        assert found.copied and found.dtype == rt.LAYOUT_STRIDED and len(copies) == 1
+        est = ml.Ridge().fit(x, y)
+        # the core is sent the host copy's words, never the device ones
+        assert line(last_call(), "array X").startswith("array X dtype=F32 layout=strided rank=2 shape=4x3")
+        got = est.predict(a)
+        assert np.asarray(got).tobytes() == np.asarray(ml.Ridge().fit(a, y).predict(a)).tobytes()
+    finally:
+        rt._HOST_FORMS.pop("standin", None)
+
+
+class _TorchDevice:
+    """A PyTorch device tensor as the adapter meets one (registered as torch's own class): its DLPack export says CUDA,
+    `.detach().cpu()` gives a real host tensor, `device` is torch's meta device (a device that is not the CPU on every
+    machine). Only the adapter's path is exercised; the copy and the move are PyTorch's own."""
+
+    def __init__(self, arr):
+        import torch
+        self.arr = arr
+        self.device = torch.device("meta")
+        self.made = _tensor(arr, 2)
+
+    def __dlpack_device__(self):
+        return (2, 0)
+
+    def __dlpack__(self, stream=None, max_version=None):
+        return _device_capsule(self.made[0])()
+
+    def detach(self):
+        return self
+
+    def cpu(self):
+        import torch
+        return torch.from_numpy(self.arr)
+
+
+def test_a_pytorch_tensor_in_gives_a_tensor_out_and_a_device_one_is_served_through_its_host_copy():
+    # (old test_device_arrays.py test_a_pytorch_host_tensor_gives_the_numpy_bytes_and_a_tensor_back and
+    # test_pytorch_and_cupy_device_arrays_are_served_through_their_own_host_copy; torch is in the test environment)
+    import torch
+    x = np.arange(24, dtype=np.float32).reshape(8, 3) / np.float32(8)
+    y = (x @ np.array([1.0, -2.0, 0.5], dtype=np.float32)).astype(np.float32)
+    want = np.asarray(ml.Ridge().fit(x, y).predict(x)).tobytes()
+    xt, yt = torch.from_numpy(x), torch.from_numpy(y)
+    got = ml.Ridge().fit(xt, yt).predict(xt)
+    assert isinstance(got, torch.Tensor) and got.numpy().tobytes() == want
+    assert line(last_call(), "array X").startswith("array X dtype=F32 layout=strided rank=2 shape=8x3 strides=12,4")
+    g = torch.from_numpy(x.copy()).requires_grad_(True)  # a tensor that requires grad: its detached view is read
+    assert ml.Ridge().fit(g, yt).predict(g).numpy().tobytes() == want
+    rt._DEVICE_CLASSES[_TorchDevice] = "torch"
+    try:
+        d = _TorchDevice(x)
+        found = rt._array_in(d, "X")
+        assert found.copied and found.dtype == rt.LAYOUT_STRIDED  # PyTorch's .detach().cpu(), read by its own DLPack
+        assert rt._descriptor(found).data == x.__array_interface__["data"][0]
+        out = ml.Ridge().fit(d, y).predict(d)
+        assert isinstance(out, torch.Tensor) and out.device.type == "meta" and tuple(out.shape) == (8,)
+    finally:
+        rt._DEVICE_CLASSES.pop(_TorchDevice, None)
+
+
 # ---- D. ARRAYS: the copy rule, each array one descriptor of the caller's memory (old test_runtime.py
 # test_view_or_copy / test_arrays_the_core_converts_are_described_never_copied / test_rank_3_x / test_sparse_x /
 # test_out_is_the_callers_buffer / test_without_numpy; test_boundary_value_forms.py strided / Fortran layouts;
