@@ -22,7 +22,7 @@ from sequence.ops import OP_VAR_DESIGN, OP_COLSCALE, OP_CHOLSOLVE, OP_ROWSCALE
 from sequence.ops import OP_PROPHET_FG_PART, OP_PROPHET_FG_SUM
 from sequence.ops import OP_PROPHET_LB_YMAX, OP_PROPHET_LB_INIT, OP_PROPHET_LB_YDIV, OP_PROPHET_LB_STEP, OP_PROPHET_LB_ACTIVE, OP_PROPHET_LB_OUT
 from sequence.ops_args import fptr, ival, fval
-from sequence.prophet import LB_MAX_TRIALS, prophet_lb_stride
+from sequence.prophet_fast import LB_MAX_TRIALS, prophet_lb_stride
 from sequence.recurrent import gemm
 
 

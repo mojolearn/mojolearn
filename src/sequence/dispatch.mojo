@@ -152,8 +152,13 @@ from sequence.croston import op_croston
 from sequence.ets import op_ets, op_ets_init, op_ets_lik
 from sequence.garch import op_garch
 from sequence.moe import op_moe_hidden, op_moe_out, op_moe_route
-from sequence.prophet import op_prophet_prep, op_prophet_features, op_prophet_fit, op_prophet_predict, op_prophet_fg_part, op_prophet_fg_sum
-from sequence.prophet import op_prophet_lb_ymax, op_prophet_lb_init, op_prophet_lb_ydiv, op_prophet_lb_step, op_prophet_lb_active, op_prophet_lb_out
+from sequence.prophet import op_prophet_prep, op_prophet_features, op_prophet_fit, op_prophet_predict
+# The eight bodies of the `fast` long-series Prophet fit (op_prophet_fg_part, op_prophet_fg_sum, op_prophet_lb_*) are
+# in sequence/prophet_fast.mojo (fast-only). Each is imported inside its own op branch of `apply` below, and the
+# branch carries the term `GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL`: only that fit launches these ops
+# (sequence/ops_impl_fast.mojo `prophet_fit_long_fast`, itself reached only under the same term), so an identical
+# build instantiates none of the eight and reads neither module.
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.recurrent_scan import OP_CELL_BWD_SCAN, OP_CELL_FWD_SCAN, op_cell_fwd_scan
 from autograd.kernels.recurrent_scan import op_cell_bwd_scan
 from sequence.vecar import op_cholsolve, op_colscale, op_rowscale, op_scale, op_sub, op_var_design, op_var_forecast
@@ -768,21 +773,29 @@ def apply[OP: Int](t: Int, a: Args):
         op_prophet_features(t, a)
     elif OP == OP_PROPHET_FIT:
         op_prophet_fit(t, a)
-    elif OP == OP_PROPHET_FG_PART:
+    elif OP == OP_PROPHET_FG_PART and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from sequence.prophet_fast import op_prophet_fg_part
         op_prophet_fg_part(t, a)
-    elif OP == OP_PROPHET_FG_SUM:
+    elif OP == OP_PROPHET_FG_SUM and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from sequence.prophet_fast import op_prophet_fg_sum
         op_prophet_fg_sum(t, a)
-    elif OP == OP_PROPHET_LB_YMAX:
+    elif OP == OP_PROPHET_LB_YMAX and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from sequence.prophet_fast import op_prophet_lb_ymax
         op_prophet_lb_ymax(t, a)
-    elif OP == OP_PROPHET_LB_INIT:
+    elif OP == OP_PROPHET_LB_INIT and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from sequence.prophet_fast import op_prophet_lb_init
         op_prophet_lb_init(t, a)
-    elif OP == OP_PROPHET_LB_YDIV:
+    elif OP == OP_PROPHET_LB_YDIV and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from sequence.prophet_fast import op_prophet_lb_ydiv
         op_prophet_lb_ydiv(t, a)
-    elif OP == OP_PROPHET_LB_STEP:
+    elif OP == OP_PROPHET_LB_STEP and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from sequence.prophet_fast import op_prophet_lb_step
         op_prophet_lb_step(t, a)
-    elif OP == OP_PROPHET_LB_ACTIVE:
+    elif OP == OP_PROPHET_LB_ACTIVE and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from sequence.prophet_fast import op_prophet_lb_active
         op_prophet_lb_active(t, a)
-    elif OP == OP_PROPHET_LB_OUT:
+    elif OP == OP_PROPHET_LB_OUT and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from sequence.prophet_fast import op_prophet_lb_out
         op_prophet_lb_out(t, a)
     elif OP == OP_PROPHET_PREDICT:
         op_prophet_predict(t, a)
