@@ -344,3 +344,7 @@ comptime CF_SVM_FUSED_UPDATE_F = CLASSICAL_FAST_NVAMD
 comptime CF_SVM_RBF_FUSED_TILE = CLASSICAL_FAST_NVAMD
 comptime CF_SVC_FUSED_DECISION = CLASSICAL_FAST_NVAMD
 comptime CF_YETI_FAST_SORT = CLASSICAL_FAST_NVAMD
+#: The fast forms of the binary64 word operations (core/d64_words_fast.mojo, fast-only) in NVIDIA and AMD kernels
+#: (fast default by reasoning, 2026-12-03, no A/B: Andrew 2026-12-02). The constant is here, in the table every build
+#: reads, so that core/d64_words.mojo and core/d64_math.mojo name the fast-only module only inside the branch it gates.
+comptime CF_D64_DEVICE_NATIVE = CLASSICAL_FAST_NVAMD

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`fast` forms of the binary64 word operations inside NVIDIA and AMD kernels (lane fast-4-classical, 2026-12-03).
 
@@ -38,10 +39,9 @@ No module state. Nothing here allocates, launches or reads Python.
 from std.math import sqrt
 from std.memory import bitcast
 from checks.numerics import portable_exp64, portable_log64, portable_pow64
-from core.classical_fast_nvamd import CLASSICAL_FAST_NVAMD
 
-#: The fast forms above in NVIDIA and AMD kernels (fast default by reasoning, 2026-12-03, no A/B: Andrew 2026-12-02).
-comptime CF_D64_DEVICE_NATIVE = CLASSICAL_FAST_NVAMD
+# The gate `CF_D64_DEVICE_NATIVE` is in core/classical_fast_nvamd.mojo (the table every build reads): the two shared
+# files read it there and import this module's bodies only inside the branch it gates.
 
 
 @always_inline

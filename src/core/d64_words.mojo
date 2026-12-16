@@ -67,7 +67,9 @@ from checks.numerics import (
     portable_log64,
     portable_pow64,
 )
-from core.d64_words_fast import CF_D64_DEVICE_NATIVE, d64f_mul, d64f_exp, d64f_log, d64f_sqrt, d64f_pow
+# The fast forms (core/d64_words_fast.mojo, fast-only) are imported inside the `CF_D64_DEVICE_NATIVE` branch of each
+# operation below; the gate itself is in the table every build reads.
+from core.classical_fast_nvamd import CF_D64_DEVICE_NATIVE
 
 comptime D64 = UInt64
 comptime D64_ZERO = SF64_ZERO
@@ -113,6 +115,7 @@ def dmul(a: D64, b: D64) -> D64:
     comptime if is_apple_gpu():
         return sf64_mul(a, b)
     elif CF_D64_DEVICE_NATIVE and is_gpu():
+        from core.d64_words_fast import d64f_mul
         return d64f_mul(a, b)
     elif is_gpu():
         return dw(pinned_mul_f64(dv(a), dv(b)))
@@ -134,6 +137,7 @@ def ddiv(a: D64, b: D64) -> D64:
 @always_inline
 def dsqrt(a: D64) -> D64:
     comptime if CF_D64_DEVICE_NATIVE and is_gpu():
+        from core.d64_words_fast import d64f_sqrt
         return d64f_sqrt(a)
     elif is_gpu():
         return sf64_sqrt(a)
@@ -155,6 +159,7 @@ def dpow(a: D64, p: D64) -> D64:
     """a^p: `portable_pow64` on the host, `sf64_pow` (that function statement for statement over the integer
     operations) in every kernel."""
     comptime if CF_D64_DEVICE_NATIVE and is_gpu():
+        from core.d64_words_fast import d64f_pow
         return d64f_pow(a, p)
     elif is_gpu():
         return sf64_pow(a, p)
@@ -167,6 +172,7 @@ def dexp(a: D64) -> D64:
     comptime if is_apple_gpu():
         return sf64_exp(a)
     elif CF_D64_DEVICE_NATIVE and is_gpu():
+        from core.d64_words_fast import d64f_exp
         return d64f_exp(a)
     elif is_gpu():
         return dw(_dev_exp64(dv(a)))
@@ -179,6 +185,7 @@ def dlog(a: D64) -> D64:
     comptime if is_apple_gpu():
         return sf64_log(a)
     elif CF_D64_DEVICE_NATIVE and is_gpu():
+        from core.d64_words_fast import d64f_log
         return d64f_log(a)
     elif is_gpu():
         return dw(_dev_log64(dv(a)))
