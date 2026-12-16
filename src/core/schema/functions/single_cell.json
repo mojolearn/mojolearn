@@ -125,7 +125,7 @@
       "params": [],
       "outputs": [
         {"name": "bins", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The bins, repeated for every row (rows * bins values), in the bins' dtype."},
-        {"name": "rows", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The row of each value: each row index repeated for every bin."},
+        {"name": "rows", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "positions": true, "doc": "The row of each value: each row index repeated for every bin (a position in the caller's index base)."},
         {"name": "values", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The values in row order (C order), in the values' dtype."}
       ],
       "conformance": {"note": "Its lanes are identity.extras-long-frame.* of core/schema/verify_lanes.d/G23.json; checks/native_tests/single_cell_names_check.mojo holds every cell of a light table."}

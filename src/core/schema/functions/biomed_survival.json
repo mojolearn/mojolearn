@@ -76,7 +76,7 @@
       "outputs": [
         {"name": "residuals", "kind": "data", "dtype": "F64", "shape": "[e,p]", "pack": {"address": 10}, "bound": "n", "count": "result", "doc": "x_i minus the risk set's expected covariates, per event row (covariates' units)."},
         {"name": "scaled_residuals", "kind": "data", "dtype": "F64", "shape": "[e,p]", "pack": {"address": 11}, "bound": "n", "count": "result", "doc": "n_events * variance_matrix @ r_i + params (R's cox.zph)."},
-        {"name": "rows", "kind": "data", "dtype": "F64", "shape": "[e]", "pack": {"address": 12}, "bound": "n", "count": "result", "doc": "Each residual's row of X."},
+        {"name": "rows", "kind": "data", "dtype": "F64", "shape": "[e]", "pack": {"address": 12}, "positions": true,"bound": "n", "count": "result", "doc": "Each residual's row of X."},
         {"name": "times", "kind": "data", "dtype": "F64", "shape": "[e]", "pack": {"address": 13}, "bound": "n", "count": "result", "doc": "Each residual's event time, ascending."}
       ]
     },

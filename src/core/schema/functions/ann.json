@@ -25,7 +25,7 @@
       ],
       "outputs": [
         {"name": "distances", "kind": "array", "dtype": "F32", "shape": "[m,k]", "pack": {"address": 5}, "capacity": {"int": 8}, "doc": "Exact distances, ascending; inf where a query has fewer than k valid candidates."},
-        {"name": "indices", "kind": "array", "dtype": "I32", "shape": "[m,k]", "pack": {"address": 6}, "capacity": {"int": 9}, "doc": "Row ids of the neighbors (int32); -1 pads a query with fewer than k valid candidates."}
+        {"name": "indices", "kind": "array", "dtype": "I32", "shape": "[m,k]", "pack": {"address": 6}, "capacity": {"int": 9}, "positions": true,"doc": "Row ids of the neighbors (int32); -1 pads a query with fewer than k valid candidates."}
       ],
       "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "inner_product", "text": "ValueError: mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"}}
     },

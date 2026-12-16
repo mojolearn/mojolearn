@@ -63,7 +63,7 @@
         {"name": "signal", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: compare_annotations: signal is only read by wfdb's plot; the C form has no plot", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array|None", "doc": "Must be None (wfdb reads it for plotting only)."}
       ],
       "outputs": [
-        {"name": "matching_sample_nums", "kind": "array", "dtype": "I32", "shape": "[m,a]", "pack": {"address": 2}, "doc": "The index of the test beat matched to each reference beat, or -1."},
+        {"name": "matching_sample_nums", "kind": "array", "dtype": "I32", "shape": "[m,a]", "pack": {"address": 2}, "positions": true,"doc": "The index of the test beat matched to each reference beat, or -1."},
         {"name": "tp", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 3}, "doc": "Matched beats (true positives)."},
         {"name": "fp", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 4}, "doc": "Unmatched test beats (false detections)."},
         {"name": "fn", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 5}, "doc": "Unmatched reference beats (missed beats)."},

@@ -7489,6 +7489,14 @@ def _estimator_result_arrays(entry: MemberStatePtr, state: Int, wanted: String) 
                 _free_states(_result_states(meta_arrays, wanted))
                 raise error^
         member_result_form(meta_arrays, wanted)  # interface version 14 (core-labels-out W4): "@form" words
+        if contained >= 0 and e.attributes[contained].positions and entry[].index_base != 0:
+            # (2026-12-16) a RESULT attribute the schema marks "positions" (a search's best_index_, a row of
+            # cv_results_) in the state's index base, as mojolearn_estimator_attribute writes a plain one (was: R read
+            # it 0-based and picked the next candidate's row). One compare for every other RESULT attribute
+            for f in range(len(meta_arrays)):  # small-loop(the RESULT's fields: a handful)
+                if meta_arrays[f].name == wanted:
+                    _add_base(Int(meta_arrays[f].data.unsafe_ptr()), meta_arrays[f].count(), meta_arrays[f].dtype,
+                              entry[].index_base)
         return meta_arrays^
     if e.family == MEMBER_FAMILY_LM_CAUSAL and wanted == CAUSAL_BLOCKS_NAME:
         # interface version 14 (lane core-state W-CS6, row 29): CausalLM.blocks as ONE RESULT of NEW NN_BLOCK states
