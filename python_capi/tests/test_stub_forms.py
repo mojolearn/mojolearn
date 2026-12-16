@@ -3439,3 +3439,20 @@ def test_arrow_and_polars_columns_are_arrow_pieces_by_chunk():
     assert "pieces=ARROW@0:8,ARROW@1:8" in got, got  # a dictionary column as Arrow gives it
     got = _table_x(pl.DataFrame({"c": _TCAT, "x": _TNUM}))
     assert "shape=8x2" in got and got.count("ARROW@") == 2, got
+
+
+def test_an_eval_set_frame_and_arrow_backed_categories_go_as_table_pieces():
+    # (old test_eval_set_text_forms_agree and test_arrow_categories_of_a_categorical: eval_set's held-out X goes in the
+    # call's array block as the same table form X takes; a Categorical whose categories are an Arrow-backed Index is
+    # its codes. The keys of both: interchange_check.mojo test_an_eval_set_table_is_keyed_as_x_and_refused_under_its_
+    # own_name and test_a_category_is_one_key_whatever_piece_carries_it)
+    import pandas as pd
+    rows = [[_TCAT[i], _TNUM[i]] for i in range(8)]
+    frame = pd.DataFrame({"c": pd.Series(_TCAT[4:], dtype="category"), "x": _TNUM[4:]})
+    ml.GradientBoosting(n_estimators=8, max_depth=3, cat_features=[0]).fit(rows, _TY, eval_set=(frame, _TY[4:]))
+    rec = call("stub.last")
+    tables = [t for t in rec.splitlines() if t.startswith("array eval_set") and "layout=table" in t]
+    assert len(tables) == 1 and "pieces=CODES@0:4:0,NUMBERS@1:4" in tables[0], rec
+    arrow_categories = pd.CategoricalDtype(pd.Index(["blue", "green", "red", "teal"], dtype=pd.StringDtype("pyarrow")))
+    got = _table_x(pd.DataFrame({"c": pd.Series(_TCAT, dtype=arrow_categories), "x": _TNUM}))
+    assert "pieces=CODES@0:8:0,NUMBERS@1:8" in got, got
